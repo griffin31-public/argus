@@ -78,7 +78,11 @@ export function MailboxStep({
     try {
       const b = await postJson({ action: "test-send", from: from || undefined, to: sendTo.trim() });
       if (b.success) {
-        setMsg({ ok: true, text: `Sent from ${b.data.from} to ${b.data.to}. Check your inbox.` });
+        const req = b.data.accepted?.graphRequestId as string | undefined;
+        setMsg({
+          ok: true,
+          text: `Accepted by Microsoft 365${req ? ` · request ${req.slice(0, 8)}` : ""}. Sent from ${b.data.from} to ${b.data.to}: check your inbox.`,
+        });
         onTestSent();
       } else {
         setMsg({ ok: false, text: b.error?.message ?? "Test email failed." });

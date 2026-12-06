@@ -197,7 +197,7 @@ function makeMockFetch(
 }
 
 describe("One-click Azure provisioner", () => {
-  test("create mode: polls pending, runs 9 steps, auto-creates Exchange Shared Mailbox, and cleans up temp roles", async () => {
+  test("create mode: polls pending, runs 10 steps (incl. the sender-mailbox limit), auto-creates Exchange Shared Mailbox, and cleans up temp roles", async () => {
     const mock = makeMockFetch({ mode: "create" });
     const session = await startDeploySession(
       { mode: "create", origin: "https://argus.contoso.com" },
@@ -205,7 +205,7 @@ describe("One-click Azure provisioner", () => {
     );
     expect(session.phase).toBe("awaiting_login");
     expect(session.deviceCode?.userCode).toBe("ABCD-1234");
-    expect(session.steps).toHaveLength(9);
+    expect(session.steps).toHaveLength(10);
 
     // Poll 1: authorization_pending
     const pending = await pollDeploySession(session.id, { fetch: mock.fetchImpl });

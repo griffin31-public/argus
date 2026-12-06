@@ -25,6 +25,7 @@ import {
 import { GraphConsent } from "@/components/graph-consent";
 import { useToast } from "@/components/ui/toast";
 import { ConnectionPanel } from "./integration-layout";
+import { MailScopePanel } from "./mail-scope-panel";
 
 interface Webhook {
   id: string;
@@ -1343,6 +1344,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
           </CardContent>
         </details>
       </Card>
+      <MailScopePanel />
       <Card>
         <details data-testid="webhooks-advanced">
           <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-fg">Webhooks (optional)</summary>

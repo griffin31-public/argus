@@ -382,6 +382,37 @@ export const audit = sqliteTable("audit", {
 }));
 
 /**
+ * One row per Graph sendMail call: proof Microsoft accepted it (request ids, app, auth mode)
+ * and, when a bounce (NDR) comes back to the sender mailbox, why it was not delivered.
+ * `id` is the x-argus-id header Argus puts on the message, so a bounce can be matched to it.
+ */
+export const mailSends = sqliteTable("mail_sends", {
+  id: text("id").primaryKey(),
+  kind: text("kind", { enum: ["report", "test", "alert", "auth", "other"] }).notNull().default("other"),
+  executionId: text("execution_id").references(() => executions.id, { onDelete: "cascade" }),
+  sender: text("sender").notNull(),
+  recipients: text("recipients", { mode: "json" }).$type<Recipients>().notNull(),
+  subject: text("subject").notNull(),
+  clientRequestId: text("client_request_id"),
+  graphRequestId: text("graph_request_id"),
+  graphStatus: integer("graph_status"),
+  appId: text("app_id"),
+  authMode: text("auth_mode"),
+  status: text("status", { enum: ["accepted", "bounced"] }).notNull().default("accepted"),
+  bouncedAt: text("bounced_at"),
+  bounceRecipient: text("bounce_recipient"),
+  bounceCode: text("bounce_code"),
+  bounceDiagnostic: text("bounce_diagnostic"),
+  createdAt: text("created_at").notNull().default(nowIso),
+}, (t) => ({
+  created: index("idx_mail_sends_created").on(t.createdAt),
+  execution: index("idx_mail_sends_execution").on(t.executionId),
+}));
+
+export type MailSend = typeof mailSends.$inferSelect;
+export type NewMailSend = typeof mailSends.$inferInsert;
+
+/**
  * Managed recipient groups (Entra ID Security Groups or local distribution groups).
  * Jobs can reference groups by ID; at delivery time Argus expands static + Entra
  * transitive members into deduplicated email addresses.

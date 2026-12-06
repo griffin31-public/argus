@@ -146,14 +146,18 @@ export async function POST(req: Request, { params }: Ctx) {
       throw new ValidationError("Select or verify a sender mailbox before sending a test email.");
     }
     try {
-      await sendMailboxVerificationEmail({ from, to: input.to.trim(), orgName });
+      const proof = await sendMailboxVerificationEmail({ from, to: input.to.trim(), orgName });
+      // Proof that Microsoft 365 accepted it: the ids match its sign-in logs and message trace.
+      const accepted = proof
+        ? { argusId: proof.argusId, graphStatus: proof.graphStatus, graphRequestId: proof.graphRequestId, clientRequestId: proof.clientRequestId }
+        : null;
       auditDao.record({
         action: "mailbox_test_send",
         provider,
         outcome: "success",
-        detail: { from, to: input.to.trim() },
+        detail: { from, to: input.to.trim(), ...(accepted ?? {}), appId: vaultService.get("clientId") ?? null, authMode: vaultService.authMode() },
       });
-      return ok({ sent: true, from, to: input.to.trim() });
+      return ok({ sent: true, from, to: input.to.trim(), accepted });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       auditDao.record({

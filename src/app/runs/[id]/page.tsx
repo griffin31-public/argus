@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { executionsDao, logsDao } from "@/db/dao/executions";
 import { executionRowsDao } from "@/db/dao/execution-rows";
 import { jobsDao } from "@/db/dao/jobs";
+import { mailSendsDao } from "@/db/dao/mail-sends";
 import {
   automationActionsDao,
   automationLogsDao,
@@ -56,6 +57,8 @@ function ReportRun({ execution: e }: { execution: Execution }) {
   const rows = executionRowsDao.forExecution(e.id);
   const diff = previous ? e.recordsProcessed - previous.recordsProcessed : 0;
   const recipients = e.emailRecipients ?? [];
+  const sends = mailSendsDao.listForExecution(e.id);
+  const bounce = sends.find((m) => m.status === "bounced");
 
   return (
     <AppShell title={job?.name ?? "Deleted report"}>
@@ -113,7 +116,13 @@ function ReportRun({ execution: e }: { execution: Execution }) {
           <p className="text-sm text-fg">
             {DELIVERY[e.deliveryStatus ?? (e.emailSent ? "accepted" : "not_attempted")]}
             {recipients.length > 0 && <span className="text-fg-muted"> To {recipients.join(", ")}.</span>}
+            {sends[0]?.graphRequestId && <span className="text-fg-muted"> Microsoft request {sends[0].graphRequestId}.</span>}
           </p>
+          {bounce && (
+            <Notice tone="danger" title={`Bounced: ${bounce.bounceCode} to ${bounce.bounceRecipient}`} testId="execution-bounced">
+              {bounce.bounceDiagnostic}
+            </Notice>
+          )}
         </RunSection>
 
         <RunConsole logs={logsDao.forExecution(e.id)} />

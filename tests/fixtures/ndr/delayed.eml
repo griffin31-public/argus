@@ -1,0 +1,17 @@
+From: postmaster@contoso.com
+Subject: Delivery delayed: Weekly report
+Content-Type: multipart/report; report-type=delivery-status; boundary="d1"
+
+--d1
+Content-Type: text/plain
+
+Delivery is delayed.
+--d1
+Content-Type: message/delivery-status
+
+Reporting-MTA: dns;mx.contoso.com
+
+Final-Recipient: rfc822;slow@fabrikam.example
+Action: delayed
+Status: 4.4.7
+--d1--

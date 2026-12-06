@@ -50,7 +50,7 @@ export function buildFailureAlertEmail(ctx: AlertContext): EmailMessage {
       : "") +
     `<p style="margin:0;font-size:13px;color:#4a5568">Check the execution logs in Argus for details.</p>` +
     `</div>`;
-  return { from: ctx.from, to: ctx.recipients, subject, html, replyTo: ctx.replyTo };
+  return { from: ctx.from, to: ctx.recipients, subject, html, replyTo: ctx.replyTo, context: { kind: "alert" } };
 }
 
 export interface TestSendContext {
@@ -64,5 +64,5 @@ export interface TestSendContext {
 /** Build a test-send email — the rendered sample with a clear [TEST] subject prefix. */
 export function buildTestSendEmail(ctx: TestSendContext): EmailMessage {
   const subject = ctx.subject.startsWith("[TEST]") ? ctx.subject : `[TEST] ${ctx.subject}`;
-  return { from: ctx.from, to: ctx.recipients, subject, html: ctx.html, replyTo: ctx.replyTo };
+  return { from: ctx.from, to: ctx.recipients, subject, html: ctx.html, replyTo: ctx.replyTo, context: { kind: "test" } };
 }

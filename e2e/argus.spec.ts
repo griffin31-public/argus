@@ -328,6 +328,8 @@ test.describe("Argus — navigation & workflows", () => {
 
       await page.goto("/settings/integrations/reporting");
       await expect(page.getByTestId("one-click-deploy")).toBeVisible();
+      await expect(page.getByTestId("mail-scope-panel")).toContainText("Mail access and bounces");
+      await expect(page.getByTestId("mail-scope-apply")).toBeVisible();
       await expect(page.getByTestId("deploy-azure-btn")).toBeVisible();
       await page.getByTestId("seg-advanced").click();
       await expect(page.getByTestId("sender-mailbox-panel")).toBeVisible();

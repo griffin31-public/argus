@@ -14,6 +14,8 @@ import { auditDao } from "@/db/dao/audit";
 import { agentsDao, agentRunsDao } from "@/db/dao/agents";
 import type { Agent, AutomationPolicy, Job } from "@/db/schema";
 import { MAINTENANCE_CRON, dailyBackupDue, runMaintenance } from "@/services/maintenance";
+import { pollBounces } from "@/services/bounce/watcher";
+import { vaultService } from "@/services/vault/vault";
 
 /** Resolve a job's effective cron expression, or null if invalid/missing. */
 export function resolveCron(
@@ -293,10 +295,26 @@ function safeMaintenance(): void {
   });
 }
 
-/** Daily database snapshot + history cleanup (src/services/maintenance.ts). */
+const BOUNCE_KEY = "system:bounce-poll";
+const BOUNCE_CRON = "*/10 * * * *";
+let bouncePolling = false;
+
+/** Read the sender mailbox(es) for bounces of Argus's mail (src/services/bounce/watcher.ts). */
+function safeBouncePoll(): void {
+  if (bouncePolling || !vaultService.isConfigured()) return;
+  bouncePolling = true;
+  pollBounces()
+    .catch((err) => console.error("[argus] bounce poll failed:", err))
+    .finally(() => {
+      bouncePolling = false;
+    });
+}
+
+/** Daily database snapshot + history cleanup (src/services/maintenance.ts), plus the bounce poll. */
 function scheduleMaintenanceTask(): void {
   const tz = timezone();
   setTask(MAINTENANCE_KEY, MAINTENANCE_CRON, tz, cron.schedule(MAINTENANCE_CRON, safeMaintenance, { timezone: tz }));
+  if (!state.tasks.has(BOUNCE_KEY)) setTask(BOUNCE_KEY, BOUNCE_CRON, "UTC", cron.schedule(BOUNCE_CRON, safeBouncePoll, { timezone: "UTC" }));
 }
 
 /** At boot: if the host was off at the daily time, take the missed snapshot shortly after start. */

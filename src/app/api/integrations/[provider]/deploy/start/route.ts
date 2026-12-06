@@ -8,7 +8,7 @@ import { ValidationError } from "@/lib/errors";
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
-  mode: z.enum(["create", "upgrade"]).default("create"),
+  mode: z.enum(["create", "upgrade", "scope"]).default("create"),
   appName: z.string().min(1).max(80).optional(),
   mailbox: z.string().email().optional().or(z.literal("")),
   mailboxMode: z.enum(["existing", "create"]).default("existing"),
@@ -30,6 +30,8 @@ export async function POST(req: Request, { params }: Ctx) {
 
     const app = dedicatedApp(provider);
     if (app) {
+      // The sender-mailbox limit is a Reporting app setting only.
+      if (parsed.data.mode === "scope") throw new ValidationError("The sender-mailbox limit applies to the Reporting app");
       const session = await startAutomationDeploySession({
         app,
         mode: parsed.data.mode,
