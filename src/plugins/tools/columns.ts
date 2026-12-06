@@ -53,6 +53,8 @@ const baseSource = {
   daysUntil: field.optional(),
   ageDays: field.optional(),
   latest: z.array(field).min(1).max(6).optional(),
+  /** A regular expression's capture group from a field's text (none when it does not match). */
+  regex: z.object({ field, pattern: z.string().min(1).max(200), group: z.number().int().min(0).max(9).default(1) }).strict().optional(),
   lookup: lookupSchema.optional(),
   param: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).optional(),
 };
@@ -93,11 +95,11 @@ export const columnSchema = z
       .optional(),
     /**
      * date = YYYY-MM-DD, datetime = "YYYY-MM-DD HH:MM:SSZ", minute = "YYYY-MM-DD HH:MM",
-     * boolean = "true"/"false", trim, number (lenient, else 0), round, text (HTML to plain text).
+     * boolean = "true"/"false", truthy = true/false (a real boolean), trim, number (lenient, else 0), round, text (HTML to plain text).
      */
-    format: z.enum(["date", "datetime", "minute", "boolean", "trim", "number", "round", "text"]).optional(),
+    format: z.enum(["date", "datetime", "minute", "boolean", "truthy", "trim", "number", "round", "text"]).optional(),
     /** Used when the value is null/undefined (or an empty list). */
-    default: z.union([z.string(), z.number(), z.boolean()]).optional(),
+    default: z.union([z.string(), z.number(), z.boolean(), z.null()]).optional(),
     /** Also use the default for an empty string. */
     defaultOnEmpty: z.literal(true).optional(),
   })
@@ -180,6 +182,10 @@ function fromSource(src: Source, row: Row, out: Record<string, unknown>, env: Va
     }
     return best;
   }
+  if (src.regex) {
+    const m = new RegExp(src.regex.pattern).exec(String(getField(row, src.regex.field, ctx) ?? ""));
+    return m ? m[src.regex.group] : undefined;
+  }
   if (src.lookup) return lookupValue(src.lookup, row, out, env);
   if (src.param !== undefined) return env.params?.[src.param];
   if (src.parts) {
@@ -213,6 +219,7 @@ export function htmlToText(value: string): string {
 function applyFormat(v: unknown, format: ColumnSpec["format"]): unknown {
   if (!format) return v;
   if (format === "boolean") return String(Boolean(v));
+  if (format === "truthy") return Boolean(v);
   if (format === "number") return toNumber(v);
   if (format === "round") return v === null || v === undefined ? v : Math.round(Number(v));
   if (format === "text") return htmlToText(typeof v === "string" ? v : "");

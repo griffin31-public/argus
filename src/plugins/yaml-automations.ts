@@ -30,7 +30,7 @@ import {
  * Like the YAML reports, an automation only wires shared tools together:
  *
  *   inputs:  job params, normalised (numbers with a minimum, lists, flags)
- *   plan:    read → evaluate (rows that count) → derive → where (rows that need a change)
+ *   plan:    read → derive → evaluate (rows that count) → where (rows that need a change)
  *            → one action per row, built from a value tree → summary
  *   apply:   the writes for one action, then its after-state
  *
@@ -66,6 +66,8 @@ const inputSchema = z.union([
   z.object({ list: z.string().regex(NAME), default: z.array(z.string()).default([]) }).strict(),
   z.object({ boolean: z.string().regex(NAME), default: z.boolean() }).strict(),
   z.object({ string: z.string().regex(NAME), default: z.string().default("") }).strict(),
+  /** One of `options`; anything else gives `default`. */
+  z.object({ choice: z.string().regex(NAME), options: z.array(z.string()).min(1), default: z.string() }).strict(),
 ]);
 
 const writeSchema = z
@@ -73,6 +75,8 @@ const writeSchema = z
     method: z.enum(["POST", "PATCH", "DELETE"]),
     path: z.string().min(2).max(300).refine((v) => v.startsWith("/") && !v.includes("://"), "path must be a relative Graph path"),
     body: tree.optional(),
+    /** Send this write only when these tests pass (they see the action and `input`). */
+    when: z.array(conditionSchema).max(4).optional(),
   })
   .strict();
 
@@ -102,21 +106,25 @@ export const yamlAutomationSchema = z
     plan: z
       .object({
         read: graphQuerySchema,
+        /** Fields computed on every row first (later ones see earlier ones). */
+        derive: columns.optional(),
         /** Rows that are looked at (and counted as evaluated). */
         evaluate: z.array(conditionSchema).max(8).optional(),
-        derive: columns.optional(),
         /** Evaluated rows that need a change: one action each. */
         where: z.array(conditionSchema).max(8).optional(),
+        /** One more read per action row (e.g. the user's current state), visible as `<as>.*`. */
+        readEach: z.object({ path: z.string().min(2).max(300), as: z.string().regex(NAME) }).strict().optional(),
         action: z
           .object({
             targetType: z.string().min(1),
             targetId: tree,
             targetLabel: tree,
-            actionType: z.string().regex(/^[a-z0-9_]+$/),
+            /** A fixed action type, or a value tree (e.g. `$if` on a mode). */
+            actionType: tree,
             reason: tree,
             beforeState: tree,
             plannedAfterState: tree.optional(),
-            rollback: rollbackSchema.optional(),
+            rollback: z.union([rollbackSchema, z.object({ $if: z.unknown(), then: rollbackSchema, else: rollbackSchema }).strict()]).optional(),
             irreversible: z.literal(true).optional(),
             reportOnly: z.literal(true).optional(),
             meta: tree.optional(),
@@ -168,6 +176,9 @@ export function resolveInputs(specs: YamlAutomationSpec["inputs"], params: Recor
     } else if ("boolean" in s) {
       const v = params[s.boolean];
       out[name] = typeof v === "boolean" ? v : v === "true" ? true : v === "false" ? false : s.default;
+    } else if ("choice" in s) {
+      const v = params[s.choice];
+      out[name] = typeof v === "string" && s.options.includes(v) ? v : s.default;
     } else {
       const v = params[s.string];
       out[name] = typeof v === "string" && v.trim() ? v.trim() : s.default;
@@ -192,12 +203,16 @@ export function buildYamlAutomation(
     targetId: compile(a.targetId, "plan.action.targetId"),
     targetLabel: compile(a.targetLabel, "plan.action.targetLabel"),
     reason: compile(a.reason, "plan.action.reason"),
+    actionType: compile(a.actionType, "plan.action.actionType"),
     beforeState: compile(a.beforeState, "plan.action.beforeState"),
     plannedAfterState: a.plannedAfterState === undefined ? undefined : compile(a.plannedAfterState, "plan.action.plannedAfterState"),
     rollback: a.rollback ? compile(a.rollback, "plan.action.rollback") : undefined,
     meta: a.meta === undefined ? undefined : compile(a.meta, "plan.action.meta"),
   };
-  const writes = spec.apply.writes.map((w, i) => compile(w, `apply.writes[${i}]`) as { method: string; path: string; body?: unknown });
+  const writes = spec.apply.writes.map((w, i) => ({
+    ...(compile({ method: w.method, path: w.path, body: w.body }, `apply.writes[${i}]`) as { method: string; path: string; body?: unknown }),
+    when: w.when,
+  }));
   const afterState = compile(spec.apply.afterState, "apply.afterState");
 
   return {
@@ -226,11 +241,14 @@ export function buildYamlAutomation(
       const actions: PlannedAutomationAction[] = [];
       let evaluated = 0;
       for (const raw of res.value) {
-        const base = { ...raw, input };
-        if (!matchesAll(base, spec.plan.evaluate, at)) continue;
+        let row = deriveFields(spec.plan.derive, { ...raw, input }, env);
+        if (!matchesAll(row, spec.plan.evaluate, at)) continue;
         evaluated++;
-        const row = deriveFields(spec.plan.derive, base, env);
         if (!matchesAll(row, spec.plan.where, at)) continue;
+        if (spec.plan.readEach) {
+          const path = renderTemplate(spec.plan.readEach.path, row);
+          row = { ...row, [spec.plan.readEach.as]: (await transport.getOne<Row>(path)).data };
+        }
         const out: Record<string, unknown> = {};
         out.targetId = String(renderValue(action.targetId, row, env, out));
         out.targetLabel = String(renderValue(action.targetLabel, row, env, out));
@@ -238,7 +256,7 @@ export function buildYamlAutomation(
           targetType: a.targetType,
           targetId: out.targetId as string,
           targetLabel: out.targetLabel as string,
-          actionType: a.actionType,
+          actionType: String(renderValue(action.actionType, row, env, out)),
           reason: String(renderValue(action.reason, row, env, out)),
           beforeState: renderValue(action.beforeState, row, env, out) as Record<string, unknown>,
         };
@@ -263,6 +281,7 @@ export function buildYamlAutomation(
       const env: ValueEnv = { now: at, params };
       const row = { ...plannedAction, input } as Row;
       for (const w of writes) {
+        if (!matchesAll(row, w.when, at)) continue;
         const path = String(renderValue(w.path, row, env));
         const body = w.body === undefined ? undefined : renderValue(w.body, row, env);
         if (w.method === "PATCH") await transport.patch(path, body);

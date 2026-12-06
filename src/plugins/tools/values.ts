@@ -1,4 +1,5 @@
 import { columnSchema, computeValue, type ColumnSpec, type ValueEnv } from "./columns";
+import { conditionSchema, matchesAll, type Condition } from "./conditions";
 import type { Row } from "./fields";
 import { renderTemplate } from "./template";
 
@@ -7,12 +8,19 @@ import { renderTemplate } from "./template";
  * bodies and rollback payloads. A tree is plain YAML data where
  *  - a string is a template (`"/users/{{id}}"`; text without `{{ }}` stays as is),
  *  - `{ $: { field: lastActivity } }` is a computed value (any column source, raw type kept),
+ *  - `{ $if: [tests], then: …, else: … }` picks a branch (tests see the row),
  *  - everything else (numbers, booleans, null, lists, objects) is copied as is.
  */
 export type ValueTree = unknown;
 
 const COMPUTED = Symbol("computed");
+const BRANCH = Symbol("branch");
 type Compiled = { [COMPUTED]: ColumnSpec };
+type Branch = { [BRANCH]: { when: Condition[]; then: unknown; else: unknown } };
+
+function isBranch(v: unknown): v is { $if: unknown; then?: unknown; else?: unknown } {
+  return v !== null && typeof v === "object" && !Array.isArray(v) && "$if" in v && Object.keys(v).every((k) => ["$if", "then", "else"].includes(k));
+}
 
 function isComputed(v: unknown): v is { $: Record<string, unknown> } {
   return v !== null && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 1 && "$" in (v as object);
@@ -30,6 +38,14 @@ export function compileValueTree(tree: ValueTree, path = "value"): { tree: unkno
       }
       return { [COMPUTED]: parsed.data } satisfies Compiled;
     }
+    if (isBranch(v)) {
+      const when = conditionSchema.array().min(1).safeParse(v.$if);
+      if (!when.success) {
+        errors.push(...when.error.issues.map((i) => `${at}.$if${i.path.length ? `.${i.path.join(".")}` : ""}: ${i.message}`));
+        return null;
+      }
+      return { [BRANCH]: { when: when.data, then: walk(v.then, `${at}.then`), else: walk(v.else, `${at}.else`) } } satisfies Branch;
+    }
     if (Array.isArray(v)) return v.map((x, i) => walk(x, `${at}[${i}]`));
     if (v !== null && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, `${at}.${k}`)]));
     return v;
@@ -43,6 +59,10 @@ export function renderValue(tree: unknown, row: Row, env: ValueEnv, out: Record<
   if (Array.isArray(tree)) return tree.map((x) => renderValue(x, row, env, out));
   if (tree !== null && typeof tree === "object") {
     if (COMPUTED in tree) return computeValue((tree as Compiled)[COMPUTED], row, out, env);
+    if (BRANCH in tree) {
+      const b = (tree as Branch)[BRANCH];
+      return renderValue(matchesAll(row, b.when, env.now, { out }) ? b.then : b.else, row, env, out);
+    }
     return Object.fromEntries(Object.entries(tree).map(([k, x]) => [k, renderValue(x, row, env, out)]));
   }
   return tree;

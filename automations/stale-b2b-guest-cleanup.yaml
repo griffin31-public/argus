@@ -1,0 +1,116 @@
+id: stale-b2b-guest-cleanup
+version: 1.0.0
+title: Stale & Unredeemed B2B Guest Cleanup
+summary: "Two-stage external guest hygiene: disables unredeemed B2B invitations or long-inactive guest accounts, or soft-deletes disabled guests to the 30-day Entra recycle bin."
+category: identity
+riskLevel: medium
+service: Microsoft Entra ID
+icon: entra
+permissions: [User.ReadWrite.All, AuditLog.Read.All]
+schedule: weekly
+recommendedMode: audit
+tags: [b2b, guests, external-identities, lifecycle, hygiene]
+pairedReport: inactive-guest-users
+params:
+  - key: unredeemedInviteDays
+    label: Unredeemed Invitation Threshold (Days)
+    type: number
+    description: Flag PendingAcceptance B2B invites older than this many days.
+    defaultValue: 30
+  - key: inactiveSignInDays
+    label: Guest Sign-In Inactivity Threshold (Days)
+    type: number
+    description: Flag accepted B2B guests with no interactive/non-interactive sign-in beyond N days.
+    defaultValue: 90
+  - key: remediationAction
+    label: Remediation Action
+    type: select
+    description: Disable sign-in first (safer) or soft-delete into Entra 30-day recycle bin.
+    defaultValue: disable
+    options:
+      - { value: disable, label: Block Sign-In (accountEnabled = false) }
+      - { value: delete, label: Soft-Delete Guest (30-day Entra Recycle Bin) }
+  - key: excludedDomains
+    label: Partner Allowlist Domains
+    type: string_list
+    description: Email domains never touched by guest cleanup (e.g. partnercorp.com).
+    defaultValue: []
+  - key: excludedGuestUpns
+    label: Excluded Guest UPNs / Emails
+    type: string_list
+    description: Specific guest UPNs or email addresses to skip.
+    defaultValue: []
+inputs:
+  unredeemedDays: { number: unredeemedInviteDays, default: 30, min: 1 }
+  inactiveDays: { number: inactiveSignInDays, default: 90, min: 7 }
+  mode: { choice: remediationAction, options: [disable, delete], default: disable }
+  excludedDomains: { list: excludedDomains }
+  excludedUpns: { list: excludedGuestUpns }
+plan:
+  read:
+    path: /users
+    filter: userType eq 'Guest'
+    select: [id, userPrincipalName, mail, displayName, accountEnabled, externalUserState, externalUserStateChangeDateTime, createdDateTime, signInActivity]
+    top: 999
+  derive:
+    - { key: domain, regex: { field: mail, pattern: "^[^@]*@([^@]*)" } }
+    - { key: inviteDate, fields: [externalUserStateChangeDateTime, createdDateTime] }
+    - { key: inviteAge, ageDays: inviteDate }
+    - { key: lastActivityIso, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime, createdDateTime] }
+    - { key: inactiveAge, ageDays: lastActivityIso }
+    - key: staleReason
+      cases:
+        - when: [{ field: externalUserState, equals: PendingAcceptance }, { field: inviteAge, atLeast: input.unredeemedDays }]
+          template: "Unredeemed B2B invitation pending for {{inviteAge}} days (threshold: {{input.unredeemedDays}}d)"
+        - when: [{ field: inactiveAge, atLeast: input.inactiveDays }]
+          template: "No B2B guest sign-in activity for {{inactiveAge}} days (threshold: {{input.inactiveDays}}d)"
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: userPrincipalName, notInList: input.excludedUpns, ignoreCase: true }
+    - { field: mail, notInList: input.excludedUpns, ignoreCase: true }
+    - { field: domain, notInList: input.excludedDomains, ignoreCase: true }
+    # In disable mode, guests that are already disabled are out of scope.
+    - { any: [{ field: input.mode, equals: delete }, { field: accountEnabled, notEquals: false }] }
+  where:
+    - { field: staleReason, notEmpty: true }
+  action:
+    targetType: guestUser
+    targetId: "{{id}}"
+    targetLabel: { $: { fields: [mail, userPrincipalName, displayName, id] } }
+    actionType: { $if: [{ field: input.mode, equals: delete }], then: delete_stale_guest, else: disable_stale_guest }
+    reason: "{{staleReason}}"
+    beforeState:
+      id: "{{id}}"
+      userPrincipalName: { $: { field: userPrincipalName, default: null } }
+      mail: { $: { field: mail, default: null } }
+      accountEnabled: { $: { field: accountEnabled, default: true } }
+      externalUserState: { $: { field: externalUserState, default: null } }
+      lastActivityIso: { $: { field: lastActivityIso } }
+    plannedAfterState:
+      $if: [{ field: input.mode, equals: delete }]
+      then: { deletedToRecycleBin: true }
+      else: { id: "{{id}}", accountEnabled: false }
+    rollback:
+      $if: [{ field: input.mode, equals: delete }]
+      then:
+        method: POST
+        path: "/directory/deletedItems/{{id}}/restore"
+        body: {}
+        description: 'Restore soft-deleted guest "{{@targetLabel}}" from Entra recycle bin'
+      else:
+        method: PATCH
+        path: "/users/{{id}}"
+        body: { accountEnabled: { $: { field: accountEnabled, default: true } } }
+        description: 'Re-enable guest account "{{@targetLabel}}"'
+    meta: { actionMode: "{{input.mode}}" }
+  summary:
+    some: "Identified {{count}} stale/unredeemed B2B guest account(s) for {{input.mode}}."
+    none: "All {{evaluated}} in-scope B2B guest accounts are within activity thresholds."
+apply:
+  writes:
+    - { method: DELETE, path: "/users/{{targetId}}", when: [{ field: meta.actionMode, equals: delete }] }
+    - { method: PATCH, path: "/users/{{targetId}}", body: { accountEnabled: false }, when: [{ field: meta.actionMode, notEquals: delete }] }
+  afterState:
+    $if: [{ field: meta.actionMode, equals: delete }]
+    then: { deletedToRecycleBin: true }
+    else: { id: "{{targetId}}", accountEnabled: false }

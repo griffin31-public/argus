@@ -4,8 +4,6 @@ import {
   caBaselineAndNamedLocationAutomation,
 } from "./catalog/conditional-access";
 import {
-  staleB2bGuestCleanupAutomation,
-  highRiskUserContainmentAutomation,
   externalMailboxForwardingAutomation,
   riskyWorkloadIdentityContainmentAutomation,
   riskyOauthConsentRevocationAutomation,
@@ -50,7 +48,6 @@ export const BUILTIN_AUTOMATION_ORDER: readonly string[] = [
 const TS_AUTOMATIONS: readonly AutomationDefinition[] = [
   breakGlassCaExclusionAutomation,
   caBaselineAndNamedLocationAutomation,
-  highRiskUserContainmentAutomation,
   externalMailboxForwardingAutomation,
   riskyWorkloadIdentityContainmentAutomation,
   riskyOauthConsentRevocationAutomation,
@@ -58,7 +55,6 @@ const TS_AUTOMATIONS: readonly AutomationDefinition[] = [
   tenantAuthPolicyGuardrailAutomation,
   disabledUserLicenseGroupReclaimAutomation,
   dormantUserLicenseReclaimAutomation,
-  staleB2bGuestCleanupAutomation,
   expiredAppSecretHygieneAutomation,
   ownerlessM365GroupAutomation,
   staleDeviceHygieneAutomation,
