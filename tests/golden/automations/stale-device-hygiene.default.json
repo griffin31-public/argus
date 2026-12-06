@@ -1,0 +1,77 @@
+{
+  "params": {
+    "retireIntuneAfterDays": 90,
+    "deleteEntraAfterDays": 180,
+    "excludedDeviceNames": [
+      "kiosk-01"
+    ]
+  },
+  "reads": [
+    "GET /deviceManagement/managedDevices?$select=id,deviceName,operatingSystem,lastSyncDateTime,userPrincipalName&$top=500",
+    "GET /devices?$select=id,deviceId,displayName,operatingSystem,approximateLastSignInDateTime,onPremisesSyncEnabled,physicalIds&$top=500"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 5,
+    "summary": "Evaluated 5 endpoint(s): 1 Intune retire candidate(s), 1 Entra report-only finding(s). Entra devices are not deleted.",
+    "actions": [
+      {
+        "targetType": "managedDevice",
+        "targetId": "md-stale",
+        "targetLabel": "OLD-PC (Windows)",
+        "actionType": "retire_intune_device",
+        "reason": "Intune device has not synced for 120 days (threshold: 90d)",
+        "beforeState": {
+          "managedDeviceId": "md-stale",
+          "deviceName": "OLD-PC",
+          "lastSyncDateTime": "2026-02-15T12:00:00.000Z",
+          "userPrincipalName": "a@contoso.example"
+        },
+        "plannedAfterState": {
+          "retired": true
+        },
+        "rollbackPayload": null,
+        "irreversible": true,
+        "meta": {
+          "stage": "intune"
+        }
+      },
+      {
+        "targetType": "entraDevice",
+        "targetId": "dev-stale",
+        "targetLabel": "OLD-PC (Windows)",
+        "actionType": "report_stale_entra_device",
+        "reportOnly": true,
+        "reason": "Cloud Entra device inactive for 400 days (threshold: 180d). Report only: deletion is disabled because recovery is not guaranteed.",
+        "beforeState": {
+          "id": "dev-stale",
+          "deviceId": "d1",
+          "displayName": "OLD-PC",
+          "approximateLastSignInDateTime": "2025-05-11T12:00:00.000Z"
+        },
+        "meta": {
+          "stage": "entra"
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "md-stale",
+      "actionType": "retire_intune_device",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/deviceManagement/managedDevices/md-stale/retire",
+          "body": {}
+        }
+      ],
+      "result": {
+        "afterState": {
+          "retired": true
+        },
+        "rollbackPayload": null
+      }
+    }
+  ]
+}

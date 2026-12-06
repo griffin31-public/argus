@@ -1,0 +1,45 @@
+{
+  "requests": [
+    "GET /subscribedSkus",
+    "GET /users?$select=id,displayName,userPrincipalName,accountEnabled,signInActivity,assignedLicenses&$top=999"
+  ],
+  "count": 3,
+  "variables": {
+    "licensedUsers": 5,
+    "reclaimable": 3,
+    "disabledLicensed": 1,
+    "neverSignedIn": 1,
+    "thresholdDays": 45
+  },
+  "rows": [
+    {
+      "user": "Dormant Dan",
+      "account": "dan@contoso.example",
+      "licenses": "SPE_E5, sku-unknown",
+      "status": "enabled",
+      "lastSignIn": "60d ago",
+      "recommendation": "No sign-in in 60 days — consider removing the license to free up the seat."
+    },
+    {
+      "user": "never@contoso.example",
+      "account": "never@contoso.example",
+      "licenses": "SPE_E3",
+      "status": "enabled",
+      "lastSignIn": "never",
+      "recommendation": "Has never signed in — remove the license unless this account is still being set up."
+    },
+    {
+      "user": "Disabled Dora",
+      "account": "dora@contoso.example",
+      "licenses": "SPE_E3",
+      "status": "disabled",
+      "lastSignIn": "2d ago",
+      "recommendation": "Account is disabled but still holds a license — remove it to stop paying for an unused seat."
+    }
+  ],
+  "rowKeys": [
+    "dan@contoso.example",
+    "never@contoso.example",
+    "dora@contoso.example"
+  ]
+}

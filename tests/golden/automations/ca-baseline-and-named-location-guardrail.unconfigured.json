@@ -1,0 +1,15 @@
+{
+  "params": {
+    "enforcedEnabledPolicyIds": [],
+    "namedLocationId": "",
+    "approvedCidrs": []
+  },
+  "reads": [],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 0,
+    "summary": "Configure mandatory CA Policy IDs or a Managed Named Location ID to monitor for baseline drift.",
+    "actions": []
+  },
+  "applies": []
+}

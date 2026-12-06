@@ -1,0 +1,261 @@
+{
+  "params": {
+    "highRiskScopes": [
+      "Mail.Send"
+    ],
+    "onlyUserConsented": false,
+    "approvedClientAppIds": []
+  },
+  "reads": [
+    "GET /organization?$select=id",
+    "GET /oauth2PermissionGrants?$top=999",
+    "GET1 /servicePrincipals/sp-phish?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-ms?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-own?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-approved?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-gone?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 8,
+    "summary": "Detected 4 unverified high-risk OAuth2 consent grant(s) to revoke.",
+    "actions": [
+      {
+        "targetType": "oauth2PermissionGrant",
+        "targetId": "gr-1",
+        "targetLabel": "Free PDF Tool (Principal)",
+        "actionType": "revoke_oauth2_grant",
+        "reason": "Unverified external app holds high-risk delegated scope(s): [mail.send]",
+        "beforeState": {
+          "id": "gr-1",
+          "clientId": "sp-phish",
+          "clientAppId": "app-phish",
+          "clientDisplayName": "Free PDF Tool",
+          "consentType": "Principal",
+          "principalId": "00000000-0000-4000-8000-000000000001",
+          "resourceId": "sp-graph",
+          "scope": " Mail.ReadWrite  mail.send offline_access "
+        },
+        "plannedAfterState": {
+          "revoked": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/oauth2PermissionGrants",
+          "body": {
+            "clientId": "sp-phish",
+            "consentType": "Principal",
+            "principalId": "00000000-0000-4000-8000-000000000001",
+            "resourceId": "sp-graph",
+            "scope": " Mail.ReadWrite  mail.send offline_access "
+          },
+          "description": "Recreate delegated OAuth2 grant for \"Free PDF Tool\""
+        }
+      },
+      {
+        "targetType": "oauth2PermissionGrant",
+        "targetId": "gr-2",
+        "targetLabel": "Free PDF Tool (AllPrincipals)",
+        "actionType": "revoke_oauth2_grant",
+        "reason": "Unverified external app holds high-risk delegated scope(s): [Mail.Send]",
+        "beforeState": {
+          "id": "gr-2",
+          "clientId": "sp-phish",
+          "clientAppId": "app-phish",
+          "clientDisplayName": "Free PDF Tool",
+          "consentType": "AllPrincipals",
+          "principalId": null,
+          "resourceId": "sp-graph",
+          "scope": "Mail.Send"
+        },
+        "plannedAfterState": {
+          "revoked": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/oauth2PermissionGrants",
+          "body": {
+            "clientId": "sp-phish",
+            "consentType": "AllPrincipals",
+            "resourceId": "sp-graph",
+            "scope": "Mail.Send"
+          },
+          "description": "Recreate delegated OAuth2 grant for \"Free PDF Tool\""
+        }
+      },
+      {
+        "targetType": "oauth2PermissionGrant",
+        "targetId": "gr-6",
+        "targetLabel": "app-approved (Principal)",
+        "actionType": "revoke_oauth2_grant",
+        "reason": "Unverified external app holds high-risk delegated scope(s): [Mail.Send]",
+        "beforeState": {
+          "id": "gr-6",
+          "clientId": "sp-approved",
+          "clientAppId": "app-approved",
+          "clientDisplayName": "app-approved",
+          "consentType": "Principal",
+          "principalId": "00000000-0000-4000-8000-000000000002",
+          "resourceId": "sp-graph",
+          "scope": "Mail.Send"
+        },
+        "plannedAfterState": {
+          "revoked": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/oauth2PermissionGrants",
+          "body": {
+            "clientId": "sp-approved",
+            "consentType": "Principal",
+            "principalId": "00000000-0000-4000-8000-000000000002",
+            "resourceId": "sp-graph",
+            "scope": "Mail.Send"
+          },
+          "description": "Recreate delegated OAuth2 grant for \"app-approved\""
+        }
+      },
+      {
+        "targetType": "oauth2PermissionGrant",
+        "targetId": "gr-7",
+        "targetLabel": "sp-gone (Principal)",
+        "actionType": "revoke_oauth2_grant",
+        "reason": "Unverified external app holds high-risk delegated scope(s): [Mail.Send]",
+        "beforeState": {
+          "id": "gr-7",
+          "clientId": "sp-gone",
+          "clientAppId": null,
+          "clientDisplayName": "sp-gone",
+          "consentType": "Principal",
+          "principalId": "00000000-0000-4000-8000-000000000003",
+          "resourceId": "sp-graph",
+          "scope": "Sites.ReadWrite.All Mail.Send"
+        },
+        "plannedAfterState": {
+          "revoked": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/oauth2PermissionGrants",
+          "body": {
+            "clientId": "sp-gone",
+            "consentType": "Principal",
+            "principalId": "00000000-0000-4000-8000-000000000003",
+            "resourceId": "sp-graph",
+            "scope": "Sites.ReadWrite.All Mail.Send"
+          },
+          "description": "Recreate delegated OAuth2 grant for \"sp-gone\""
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "gr-1",
+      "actionType": "revoke_oauth2_grant",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/oauth2PermissionGrants/gr-1"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "revoked": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/oauth2PermissionGrants",
+          "body": {
+            "clientId": "sp-phish",
+            "consentType": "Principal",
+            "principalId": "00000000-0000-4000-8000-000000000001",
+            "resourceId": "sp-graph",
+            "scope": " Mail.ReadWrite  mail.send offline_access "
+          },
+          "description": "Recreate delegated OAuth2 grant for \"Free PDF Tool\""
+        }
+      }
+    },
+    {
+      "targetId": "gr-2",
+      "actionType": "revoke_oauth2_grant",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/oauth2PermissionGrants/gr-2"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "revoked": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/oauth2PermissionGrants",
+          "body": {
+            "clientId": "sp-phish",
+            "consentType": "AllPrincipals",
+            "resourceId": "sp-graph",
+            "scope": "Mail.Send"
+          },
+          "description": "Recreate delegated OAuth2 grant for \"Free PDF Tool\""
+        }
+      }
+    },
+    {
+      "targetId": "gr-6",
+      "actionType": "revoke_oauth2_grant",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/oauth2PermissionGrants/gr-6"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "revoked": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/oauth2PermissionGrants",
+          "body": {
+            "clientId": "sp-approved",
+            "consentType": "Principal",
+            "principalId": "00000000-0000-4000-8000-000000000002",
+            "resourceId": "sp-graph",
+            "scope": "Mail.Send"
+          },
+          "description": "Recreate delegated OAuth2 grant for \"app-approved\""
+        }
+      }
+    },
+    {
+      "targetId": "gr-7",
+      "actionType": "revoke_oauth2_grant",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/oauth2PermissionGrants/gr-7"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "revoked": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/oauth2PermissionGrants",
+          "body": {
+            "clientId": "sp-gone",
+            "consentType": "Principal",
+            "principalId": "00000000-0000-4000-8000-000000000003",
+            "resourceId": "sp-graph",
+            "scope": "Sites.ReadWrite.All Mail.Send"
+          },
+          "description": "Recreate delegated OAuth2 grant for \"sp-gone\""
+        }
+      }
+    }
+  ]
+}

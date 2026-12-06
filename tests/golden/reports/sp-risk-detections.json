@@ -1,0 +1,57 @@
+{
+  "requests": [
+    "GET /identityProtection/riskyServicePrincipals?$top=500&$select=id,displayName,appId,servicePrincipalType,riskLevel,riskState,riskDetail,riskLastUpdatedDateTime,isEnabled,isProcessing",
+    "GET /identityProtection/servicePrincipalRiskDetections?$top=500&$filter=detectedDateTime ge 2026-06-08T12:00:00.000Z&$select=id,riskEventType,riskLevel,riskState,riskDetail,servicePrincipalDisplayName,servicePrincipalId,appId,detectedDateTime,lastUpdatedDateTime,ipAddress,activity,additionalInfo,keyIds"
+  ],
+  "count": 3,
+  "variables": {
+    "totalDetections": 4,
+    "highRisk": 2,
+    "activeRisk": 2,
+    "remediatedThisWeek": 1,
+    "types": "leakedCredentials: 1, suspiciousAPITraffic: 1, current-risky-service-principal: 1"
+  },
+  "rows": [
+    {
+      "servicePrincipal": "Payroll Connector",
+      "appId": "app-1",
+      "level": "high",
+      "state": "atRisk",
+      "why": "leakedCredentials",
+      "detected": "2026-06-14",
+      "remediatedAt": "2026-06-14 12:00:00Z",
+      "remediation": "Pending: review credential/key exposure, rotate secrets if needed, then dismiss if false positive.",
+      "servicePrincipalId": "SP-1",
+      "ipAddress": "203.0.113.9"
+    },
+    {
+      "servicePrincipal": "Backup Bot",
+      "appId": "app-2",
+      "level": "medium",
+      "state": "remediated",
+      "why": "suspiciousAPITraffic · adminConfirmedServicePrincipalCompromised",
+      "detected": "2026-06-11",
+      "remediatedAt": "2026-06-13 11:00:00Z",
+      "remediation": "Complete: adminConfirmedServicePrincipalCompromised",
+      "servicePrincipalId": "—",
+      "ipAddress": "—"
+    },
+    {
+      "servicePrincipal": "Silent Risk",
+      "appId": "app-4",
+      "level": "high",
+      "state": "confirmedCompromised",
+      "why": "Current Identity Protection state: confirmedCompromised",
+      "detected": "2026-06-12",
+      "remediatedAt": "2026-06-12 12:00:00Z",
+      "remediation": "Pending: review credential/key exposure, rotate secrets if needed, then dismiss if false positive.",
+      "servicePrincipalId": "sp-4",
+      "ipAddress": "—"
+    }
+  ],
+  "rowKeys": [
+    "SP-1|app-1|2026-06-14",
+    "—|app-2|2026-06-11",
+    "sp-4|app-4|2026-06-12"
+  ]
+}

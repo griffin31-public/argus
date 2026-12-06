@@ -1,0 +1,65 @@
+{
+  "requests": [
+    "GET /subscribedSkus"
+  ],
+  "count": 3,
+  "variables": {
+    "skus": 6,
+    "totalEnabled": 1000180,
+    "totalConsumed": 143,
+    "available": 1000037,
+    "needsAttention": 3
+  },
+  "rows": [
+    {
+      "sku": "SPE_E3",
+      "enabled": 50,
+      "consumed": 55,
+      "available": -5,
+      "recommendation": "Over-allocated by 5 — you've assigned more than you bought (compliance risk). Buy seats or unassign."
+    },
+    {
+      "sku": "PROJECTPROFESSIONAL",
+      "enabled": 20,
+      "consumed": 15,
+      "available": 5,
+      "recommendation": "5 unused seats — reclaim with License Reclamation, or drop at renewal."
+    },
+    {
+      "sku": "SPE_E5",
+      "enabled": 100,
+      "consumed": 60,
+      "available": 40,
+      "recommendation": "40 unused seats — reclaim with License Reclamation, or drop at renewal."
+    },
+    {
+      "sku": "NO_UNITS",
+      "enabled": 0,
+      "consumed": 0,
+      "available": 0,
+      "recommendation": "Healthy."
+    },
+    {
+      "sku": "VISIOCLIENT",
+      "enabled": 10,
+      "consumed": 9,
+      "available": 1,
+      "recommendation": "Healthy."
+    },
+    {
+      "sku": "POWER_BI_STANDARD_FREE",
+      "enabled": 1000000,
+      "consumed": 4,
+      "available": 999996,
+      "recommendation": "Free SKU — no cost, no action."
+    }
+  ],
+  "rowKeys": [
+    "SPE_E3",
+    "PROJECTPROFESSIONAL",
+    "SPE_E5",
+    "NO_UNITS",
+    "VISIOCLIENT",
+    "POWER_BI_STANDARD_FREE"
+  ]
+}

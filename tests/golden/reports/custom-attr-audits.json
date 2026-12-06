@@ -1,0 +1,28 @@
+{
+  "requests": [
+    "GET /beta/auditLogs/customSecurityAttributeAudits?$top=500"
+  ],
+  "count": 3,
+  "variables": {
+    "totalChanges": 3,
+    "failures": 1
+  },
+  "rows": [
+    {
+      "activity": "Update attribute values assigned to a user",
+      "by": "admin@contoso.example",
+      "result": "success"
+    },
+    {
+      "activity": "Add custom security attribute definition",
+      "by": "system",
+      "result": "failure"
+    },
+    {
+      "activity": "—",
+      "by": "system",
+      "result": "—"
+    }
+  ],
+  "rowKeys": null
+}

@@ -1,0 +1,21 @@
+{
+  "requests": [
+    "CSV /reports/getOneDriveUsageAccountDetail(period='D7')"
+  ],
+  "count": 2,
+  "variables": {
+    "totalAccounts": 4,
+    "nearQuota": 2
+  },
+  "rows": [
+    {
+      "owner": "full@contoso.example",
+      "usedBytes": 1000
+    },
+    {
+      "owner": "Concealed",
+      "usedBytes": 950
+    }
+  ],
+  "rowKeys": null
+}

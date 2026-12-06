@@ -1,0 +1,196 @@
+{
+  "params": {
+    "unredeemedInviteDays": 30,
+    "inactiveSignInDays": 90,
+    "remediationAction": "disable",
+    "excludedDomains": [
+      "partner.example"
+    ],
+    "excludedGuestUpns": [
+      "keep@vendor.example"
+    ]
+  },
+  "reads": [
+    "GET /users?$filter=userType eq 'Guest'&$select=id,userPrincipalName,mail,displayName,accountEnabled,externalUserState,externalUserStateChangeDateTime,createdDateTime,signInActivity&$top=999"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 5,
+    "summary": "Identified 3 stale/unredeemed B2B guest account(s) for disable.",
+    "actions": [
+      {
+        "targetType": "guestUser",
+        "targetId": "00000000-0000-4000-8000-000000000031",
+        "targetLabel": "old-invite@vendor.example",
+        "actionType": "disable_stale_guest",
+        "reason": "Unredeemed B2B invitation pending for 45 days (threshold: 30d)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000031",
+          "userPrincipalName": "old-invite#EXT#@contoso.example",
+          "mail": "old-invite@vendor.example",
+          "accountEnabled": true,
+          "externalUserState": "PendingAcceptance",
+          "lastActivityIso": "2026-05-01T12:00:00.000Z"
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000031",
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000031",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable guest account \"old-invite@vendor.example\""
+        },
+        "meta": {
+          "actionMode": "disable"
+        }
+      },
+      {
+        "targetType": "guestUser",
+        "targetId": "00000000-0000-4000-8000-000000000033",
+        "targetLabel": "quiet@vendor.example",
+        "actionType": "disable_stale_guest",
+        "reason": "No B2B guest sign-in activity for 200 days (threshold: 90d)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000033",
+          "userPrincipalName": "quiet#EXT#@contoso.example",
+          "mail": "quiet@vendor.example",
+          "accountEnabled": true,
+          "externalUserState": "Accepted",
+          "lastActivityIso": "2025-11-27T12:00:00.000Z"
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000033",
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000033",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable guest account \"quiet@vendor.example\""
+        },
+        "meta": {
+          "actionMode": "disable"
+        }
+      },
+      {
+        "targetType": "guestUser",
+        "targetId": "00000000-0000-4000-8000-000000000038",
+        "targetLabel": "No Mail Guest",
+        "actionType": "disable_stale_guest",
+        "reason": "No B2B guest sign-in activity for 400 days (threshold: 90d)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000038",
+          "userPrincipalName": null,
+          "mail": null,
+          "accountEnabled": true,
+          "externalUserState": null,
+          "lastActivityIso": "2025-05-11T12:00:00.000Z"
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000038",
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000038",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable guest account \"No Mail Guest\""
+        },
+        "meta": {
+          "actionMode": "disable"
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000031",
+      "actionType": "disable_stale_guest",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000031",
+          "body": {
+            "accountEnabled": false
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000031",
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000031",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable guest account \"old-invite@vendor.example\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000033",
+      "actionType": "disable_stale_guest",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000033",
+          "body": {
+            "accountEnabled": false
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000033",
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000033",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable guest account \"quiet@vendor.example\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000038",
+      "actionType": "disable_stale_guest",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000038",
+          "body": {
+            "accountEnabled": false
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000038",
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000038",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable guest account \"No Mail Guest\""
+        }
+      }
+    }
+  ]
+}

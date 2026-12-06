@@ -1,0 +1,299 @@
+{
+  "params": {
+    "protectedSkuPartNumbers": [
+      "exchangearchive_addon"
+    ],
+    "removeGroupMemberships": true,
+    "excludedUserUpns": [
+      "Keep@contoso.example"
+    ]
+  },
+  "reads": [
+    "GET /subscribedSkus?$select=skuId,skuPartNumber",
+    "GET /users?$filter=accountEnabled eq false and userType eq 'Member'&$select=id,userPrincipalName,displayName,assignedLicenses,licenseAssignmentStates&$top=500",
+    "GET /users/00000000-0000-4000-8000-000000000071/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole",
+    "GET /users/00000000-0000-4000-8000-000000000072/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole",
+    "GET /users/00000000-0000-4000-8000-000000000074/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 3,
+    "summary": "Identified 4 license/group change(s) on 2 disabled user account(s).",
+    "actions": [
+      {
+        "targetType": "disabledUser",
+        "targetId": "00000000-0000-4000-8000-000000000071",
+        "targetLabel": "leaver@contoso.example",
+        "actionType": "reclaim_direct_licenses",
+        "reason": "Disabled account still holds 2 direct SKU(s) [SPE_E5, sku-nopart]",
+        "beforeState": {
+          "userId": "00000000-0000-4000-8000-000000000071",
+          "userPrincipalName": "leaver@contoso.example",
+          "removedLicenses": [
+            {
+              "skuId": "sku-e5",
+              "disabledPlans": [
+                "plan-x"
+              ]
+            },
+            {
+              "skuId": "sku-nopart"
+            }
+          ]
+        },
+        "plannedAfterState": {
+          "userId": "00000000-0000-4000-8000-000000000071",
+          "reclaimedSkuIds": [
+            "sku-e5",
+            "sku-nopart"
+          ]
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000071/assignLicense",
+          "body": {
+            "addLicenses": [
+              {
+                "skuId": "sku-e5",
+                "disabledPlans": [
+                  "plan-x"
+                ]
+              },
+              {
+                "skuId": "sku-nopart",
+                "disabledPlans": []
+              }
+            ],
+            "removeLicenses": []
+          },
+          "description": "Re-assign reclaimed SKU(s) [SPE_E5, sku-nopart] to \"leaver@contoso.example\""
+        },
+        "meta": {
+          "removeSkuIds": [
+            "sku-e5",
+            "sku-nopart"
+          ]
+        }
+      },
+      {
+        "targetType": "disabledUser",
+        "targetId": "00000000-0000-4000-8000-000000000071",
+        "targetLabel": "leaver@contoso.example → Project A",
+        "actionType": "remove_group_member",
+        "reason": "Disabled account is still a member of cloud group \"Project A\"",
+        "beforeState": {
+          "userId": "00000000-0000-4000-8000-000000000071",
+          "userPrincipalName": "leaver@contoso.example",
+          "groupId": "grp-a",
+          "groupName": "Project A",
+          "member": true
+        },
+        "plannedAfterState": {
+          "userId": "00000000-0000-4000-8000-000000000071",
+          "groupId": "grp-a",
+          "member": false
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/groups/grp-a/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000071"
+          },
+          "description": "Re-add \"leaver@contoso.example\" to group \"Project A\""
+        },
+        "meta": {
+          "removeGroupIds": [
+            "grp-a"
+          ]
+        }
+      },
+      {
+        "targetType": "disabledUser",
+        "targetId": "00000000-0000-4000-8000-000000000071",
+        "targetLabel": "leaver@contoso.example → grp-b",
+        "actionType": "remove_group_member",
+        "reason": "Disabled account is still a member of cloud group \"grp-b\"",
+        "beforeState": {
+          "userId": "00000000-0000-4000-8000-000000000071",
+          "userPrincipalName": "leaver@contoso.example",
+          "groupId": "grp-b",
+          "groupName": "grp-b",
+          "member": true
+        },
+        "plannedAfterState": {
+          "userId": "00000000-0000-4000-8000-000000000071",
+          "groupId": "grp-b",
+          "member": false
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/groups/grp-b/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000071"
+          },
+          "description": "Re-add \"leaver@contoso.example\" to group \"grp-b\""
+        },
+        "meta": {
+          "removeGroupIds": [
+            "grp-b"
+          ]
+        }
+      },
+      {
+        "targetType": "disabledUser",
+        "targetId": "00000000-0000-4000-8000-000000000072",
+        "targetLabel": "Groups Only → Old Team",
+        "actionType": "remove_group_member",
+        "reason": "Disabled account is still a member of cloud group \"Old Team\"",
+        "beforeState": {
+          "userId": "00000000-0000-4000-8000-000000000072",
+          "userPrincipalName": null,
+          "groupId": "grp-c",
+          "groupName": "Old Team",
+          "member": true
+        },
+        "plannedAfterState": {
+          "userId": "00000000-0000-4000-8000-000000000072",
+          "groupId": "grp-c",
+          "member": false
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/groups/grp-c/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000072"
+          },
+          "description": "Re-add \"Groups Only\" to group \"Old Team\""
+        },
+        "meta": {
+          "removeGroupIds": [
+            "grp-c"
+          ]
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000071",
+      "actionType": "reclaim_direct_licenses",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000071/assignLicense",
+          "body": {
+            "addLicenses": [],
+            "removeLicenses": [
+              "sku-e5",
+              "sku-nopart"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "userId": "00000000-0000-4000-8000-000000000071",
+          "reclaimedSkuIds": [
+            "sku-e5",
+            "sku-nopart"
+          ]
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000071/assignLicense",
+          "body": {
+            "addLicenses": [
+              {
+                "skuId": "sku-e5",
+                "disabledPlans": [
+                  "plan-x"
+                ]
+              },
+              {
+                "skuId": "sku-nopart",
+                "disabledPlans": []
+              }
+            ],
+            "removeLicenses": []
+          },
+          "description": "Re-assign reclaimed SKU(s) [SPE_E5, sku-nopart] to \"leaver@contoso.example\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000071",
+      "actionType": "remove_group_member",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/groups/grp-a/members/00000000-0000-4000-8000-000000000071/$ref"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "userId": "00000000-0000-4000-8000-000000000071",
+          "groupId": "grp-a",
+          "member": false
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/groups/grp-a/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000071"
+          },
+          "description": "Re-add \"leaver@contoso.example\" to group \"Project A\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000071",
+      "actionType": "remove_group_member",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/groups/grp-b/members/00000000-0000-4000-8000-000000000071/$ref"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "userId": "00000000-0000-4000-8000-000000000071",
+          "groupId": "grp-b",
+          "member": false
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/groups/grp-b/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000071"
+          },
+          "description": "Re-add \"leaver@contoso.example\" to group \"grp-b\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000072",
+      "actionType": "remove_group_member",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/groups/grp-c/members/00000000-0000-4000-8000-000000000072/$ref"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "userId": "00000000-0000-4000-8000-000000000072",
+          "groupId": "grp-c",
+          "member": false
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/groups/grp-c/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000072"
+          },
+          "description": "Re-add \"Groups Only\" to group \"Old Team\""
+        }
+      }
+    }
+  ]
+}

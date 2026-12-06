@@ -1,0 +1,17 @@
+{
+  "params": {
+    "minWindowsVersion": "10.0.22000",
+    "minIosVersion": "17.0",
+    "minMacosVersion": "14.0",
+    "minAndroidVersion": "13",
+    "targetGroupId": " "
+  },
+  "reads": [],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 0,
+    "summary": "Configure the Unsupported OS Group (Object ID) to evaluate devices.",
+    "actions": []
+  },
+  "applies": []
+}

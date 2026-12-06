@@ -1,0 +1,20 @@
+{
+  "params": {
+    "approvedPrincipalIds": [],
+    "monitoredRoleTemplateIds": [
+      "62e90394-69f5-4237-9190-012177145e10",
+      "e8611ab8-c189-46e8-94e1-60213ab1f814",
+      "194ae4cb-b126-40b2-bd5b-6091b380977d",
+      "b1be1c3e-b65d-4f19-8427-f6fa0d97feb9",
+      "9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3"
+    ]
+  },
+  "reads": [],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 0,
+    "summary": "Configure Approved Tier-0 Principal Object IDs before evaluating standing role drift (safety guard prevents removing all admins).",
+    "actions": []
+  },
+  "applies": []
+}

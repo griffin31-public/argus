@@ -1,0 +1,19 @@
+{
+  "params": {
+    "inactivityDays": 60,
+    "targetSkuPartNumbers": [
+      "PROJECTPROFESSIONAL"
+    ],
+    "excludedUserUpns": []
+  },
+  "reads": [
+    "GET /subscribedSkus?$select=skuId,skuPartNumber"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 0,
+    "summary": "None of the configured target SKU part numbers are present in tenant subscribedSkus.",
+    "actions": []
+  },
+  "applies": []
+}

@@ -1,0 +1,34 @@
+{
+  "requests": [
+    "GET /deviceManagement/managedDevices?$top=999&$select=id,deviceName,complianceState,operatingSystem,osVersion"
+  ],
+  "count": 3,
+  "variables": {
+    "totalDevices": 6,
+    "nonCompliant": 3,
+    "compliant": 1,
+    "osBreakdown": "Windows: 2, iOS: 1, unknown: 1, macOS: 1, Android: 1"
+  },
+  "rows": [
+    {
+      "device": "LAPTOP-02",
+      "os": "Windows 10.0.19045",
+      "state": "noncompliant"
+    },
+    {
+      "device": "IPHONE-01",
+      "os": "iOS",
+      "state": "noncompliant"
+    },
+    {
+      "device": "—",
+      "os": "?",
+      "state": "noncompliant"
+    }
+  ],
+  "rowKeys": [
+    "LAPTOP-02",
+    "IPHONE-01",
+    "—"
+  ]
+}

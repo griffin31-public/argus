@@ -1,0 +1,47 @@
+{
+  "requests": [
+    "GET /beta/auditLogs/signIns?$top=500&$filter=signInEventTypes/any(t:t eq 'servicePrincipal')&$select=id,appDisplayName,servicePrincipalId,ipAddress,status,createdDateTime"
+  ],
+  "count": 4,
+  "variables": {
+    "totalSignIns": 4,
+    "failed": 2,
+    "distinctApps": 2,
+    "failedApps": 2
+  },
+  "rows": [
+    {
+      "app": "Payroll Connector",
+      "servicePrincipalId": "sp-1",
+      "ipAddress": "203.0.113.9",
+      "created": "2026-06-14",
+      "result": "success",
+      "failureReason": ""
+    },
+    {
+      "app": "Payroll Connector",
+      "servicePrincipalId": "sp-1",
+      "ipAddress": "203.0.113.9",
+      "created": "2026-06-13",
+      "result": "failed",
+      "failureReason": "Invalid client secret provided"
+    },
+    {
+      "app": "Backup Bot",
+      "servicePrincipalId": "sp-2",
+      "ipAddress": "—",
+      "created": "2026-06-12",
+      "result": "failed",
+      "failureReason": "failed"
+    },
+    {
+      "app": "—",
+      "servicePrincipalId": "—",
+      "ipAddress": "—",
+      "created": "—",
+      "result": "success",
+      "failureReason": ""
+    }
+  ],
+  "rowKeys": null
+}

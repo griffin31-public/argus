@@ -1,0 +1,38 @@
+{
+  "requests": [
+    "GET /auditLogs/directoryAudits?$top=999&$select=id,activityDisplayName,category,result,initiatedBy"
+  ],
+  "count": 4,
+  "variables": {
+    "totalEvents": 4,
+    "failures": 1,
+    "categories": "UserManagement: 2, GroupManagement: 1, other: 1"
+  },
+  "rows": [
+    {
+      "activity": "Add user",
+      "category": "UserManagement",
+      "by": "admin@contoso.example",
+      "result": "success"
+    },
+    {
+      "activity": "Update user",
+      "category": "UserManagement",
+      "by": "system",
+      "result": "failure"
+    },
+    {
+      "activity": "Add member to group",
+      "category": "GroupManagement",
+      "by": "system",
+      "result": "success"
+    },
+    {
+      "activity": "—",
+      "category": "—",
+      "by": "system",
+      "result": "—"
+    }
+  ],
+  "rowKeys": null
+}
