@@ -1,0 +1,42 @@
+id: manual-graph-query
+version: 1.0.0
+title: Manual Graph Query
+summary: Run a custom Graph endpoint + $filter + $select and email the results.
+category: custom
+service: Microsoft Graph
+icon: graph
+dataSource: graph-v1
+metrics:
+  - Custom OData path
+  - JSON row extraction
+  - Flexible vars
+permissions:
+  - (depends on endpoint)
+schedule: weekly
+tags:
+  - custom
+  - graph
+  - ad-hoc
+baselineSupport: false
+# The operator types the endpoint, $filter and $select on the job.
+graphFromParams:
+  path: endpoint
+  filter: filter
+  select: select
+  missing: Manual Graph Query requires a 'endpoint' parameter
+count: all
+stats:
+  records: { count: all }
+  fields: { keys: 6, empty: "—" }
+display:
+  from: all
+columns:
+  auto: 6
+
+fixture:
+  params:
+    endpoint: /users?$top=5
+  value:
+    - id: u-1
+      displayName: Alice
+      userPrincipalName: alice@contoso.com

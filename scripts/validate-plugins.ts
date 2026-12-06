@@ -42,11 +42,6 @@ async function main() {
     errors.push("registry.generated.ts is out of sync with src/plugins/reports/* (run `bun run plugin:sync`)");
   }
 
-  if (!existsSync(BUILTIN_PLUGINS_DIR)) {
-    console.error("[plugins] Missing directory:", BUILTIN_PLUGINS_DIR);
-    process.exit(1);
-  }
-
   // 2. Built-in folder files + security scan; every folder must be a registered built-in
   const folders = listBuiltinPluginFolders();
   const builtinIds = new Set(

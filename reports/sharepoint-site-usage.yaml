@@ -1,0 +1,41 @@
+id: sharepoint-site-usage
+version: 1.0.0
+title: SharePoint Site Usage
+summary: "Inactive SharePoint sites (no activity in the window). Note: real site names only appear if report-name concealment is OFF (M365 Admin → Settings → Org settings → Reports → uncheck “Display concealed names”)."
+category: infrastructure
+service: SharePoint Online
+icon: sharepoint
+dataSource: usage-csv
+metrics:
+  - Site storage used
+  - Active & total files
+  - Page views
+permissions:
+  - Reports.Read.All
+schedule: weekly
+group: Argus - M365 Operations
+tags:
+  - sharepoint
+  - sites
+  - usage
+concealmentNote: true
+graph:
+  format: csv
+  path: /reports/getSharePointSiteUsageDetail(period='D7')
+derive:
+  - { key: lastActivity, header: [Last Activity Date] }
+where:
+  - { field: lastActivity, moreThanDays: 7, orMissing: true }
+stats:
+  totalSites: { count: all }
+  inactiveSites: { count: matched }
+columns:
+  - { key: site, header: [Site URL, Owner Display Name, Owner Principal Name, Site Id], default: "—", defaultOnEmpty: true }
+  - { key: template, header: [Root Web Template], default: "—", defaultOnEmpty: true }
+  - { key: lastActivity, field: lastActivity, default: never, defaultOnEmpty: true }
+
+fixture:
+  csvRows:
+    - Site URL: https://contoso.sharepoint.com/sites/old-project
+      Root Web Template: "STS#3"
+      Last Activity Date: 2025-01-01

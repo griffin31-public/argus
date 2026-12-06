@@ -342,7 +342,13 @@ export function collectRegistryTargets(builtinDir = BUILTIN_PLUGINS_DIR): {
       label: yamlEntry ? `reports/${report.id}.yaml` : report.id,
       source: "builtin",
       plugin: report,
-      fixture: yamlEntry ? { rows: yamlEntry.spec.fixture.value } : readFixtureFile(join(builtinDir, report.id, "fixtures.json")),
+      fixture: yamlEntry
+        ? {
+            ...(yamlEntry.spec.fixture.params ? { params: yamlEntry.spec.fixture.params } : {}),
+            ...(yamlEntry.spec.fixture.value ? { rows: yamlEntry.spec.fixture.value } : {}),
+            ...(yamlEntry.spec.fixture.csvRows ? { csvRows: yamlEntry.spec.fixture.csvRows } : {}),
+          }
+        : readFixtureFile(join(builtinDir, report.id, "fixtures.json")),
       expectedId: report.id,
     });
   }

@@ -13,6 +13,10 @@ import {
   resolveDateTokens,
   statSchema,
   testCondition,
+  groupRows,
+  sortRows,
+  unnestRows,
+  unpivotRows,
 } from "../src/plugins/tools";
 
 /** Unit tests for the shared tools that YAML reports wire together. */
@@ -205,5 +209,102 @@ describe("graph requests", () => {
       expect(graphQuerySchema.safeParse({ path }).success).toBe(false);
     }
     expect(graphQuerySchema.safeParse({ path: "/users", filter: "a eq 1&$top=1" }).success).toBe(false);
+  });
+});
+
+describe("more tools: numbers, groups, lookups and row shaping", () => {
+  test("numeric checks, regex, ignoreCase and any/all", () => {
+    const row = { n: 5, limit: 4, s: "Office 365", sku: "POWER_BI_FREE" };
+    expect(testCondition(row, cond({ field: "n", greaterThan: "limit" }), NOW)).toBe(true);
+    expect(testCondition(row, cond({ field: "n", atMost: 4 }), NOW)).toBe(false);
+    expect(testCondition(row, cond({ field: "missing", lessThan: 1 }), NOW)).toBe(false);
+    expect(testCondition(row, cond({ field: "s", equals: "office 365", ignoreCase: true }), NOW)).toBe(true);
+    expect(testCondition(row, cond({ field: "sku", matches: "(^|_)free(_|$)" }), NOW)).toBe(true);
+    expect(testCondition(row, cond({ any: [{ field: "n", equals: 1 }, { all: [{ field: "n", atLeast: 5 }, { field: "s", notEmpty: true }] }] }), NOW)).toBe(true);
+    expect(conditionSchema.safeParse({ any: [{ field: "n", equals: 1 }], equals: 1 }).success).toBe(false);
+  });
+
+  test("computed sources", () => {
+    const row = {
+      a: 3,
+      b: "1,000",
+      end: daysAgo(-10),
+      last: daysAgo(2.5),
+      skus: [{ id: "x" }, { id: "y" }],
+      csv: { "Storage Used (Byte)": "", "Storage Allocated (Byte)": "50" },
+      html: "Tom&rsquo;s <b>apps</b>&nbsp;ok",
+      ev: "leaked",
+      detail: "none",
+    } as Record<string, unknown>;
+    const env = { now: NOW, tables: { names: { x: { label: "X-ray" } } }, params: { days: 9 } };
+    const cols = [
+      col({ key: "sum", sum: ["a", "b"] }),
+      col({ key: "diff", difference: ["a", "b"] }),
+      col({ key: "ratio", ratio: ["a", "zero"] }),
+      col({ key: "pct", percent: ["a", "b"] }),
+      col({ key: "until", daysUntil: "end" }),
+      col({ key: "since", daysSince: "last" }),
+      col({ key: "never", daysSince: "missing", default: "never" }),
+      col({ key: "names", list: { each: "@ids", template: "{{.}}" } }),
+      col({ key: "text", field: "html", format: "text" }),
+      col({ key: "param", param: "days" }),
+      col({ key: "why", parts: { separator: " · ", items: [{ field: "ev" }, { when: [{ field: "detail", notEquals: "none" }], field: "detail" }] } }),
+    ];
+    const ids = { ids: ["x", "y"] };
+    const out = buildRow(cols, row, env);
+    expect(out).toMatchObject({ sum: 1003, diff: -997, pct: 0, until: 10, since: 2, never: "never", text: "Tom's apps ok", param: 9, why: "leaked" });
+    expect("ratio" in out).toBe(false);
+    expect(buildRow([col({ key: "lic", lookup: { table: "names", key: "skus[].id", pick: "label", keepKey: true } })], row, env).lic).toBe('["X-ray","y"]');
+    expect(buildRow([col({ key: "used", header: ["Storage Used", "Storage Allocated"] })], row.csv as Record<string, unknown>, env).used).toBe("50");
+    expect(buildRow([col({ key: "x", cases: [{ field: "missing" }, { else: true, value: "fallback" }] })], ids, env).x).toBe("fallback");
+  });
+
+  test("stats: input scope, prefer, pick, keys, cases and hidden helpers", () => {
+    const input = [{ s: 9, svc: [{ a: 1 }] }, { s: 4 }];
+    const all = [{ n: "Office 365", v: 10 }, { n: "Teams", v: 3 }];
+    const vars = computeStats(
+      stats({
+        days: { count: "input" },
+        total: { sum: "v", prefer: [{ field: "n", notEquals: "office 365", ignoreCase: true }] },
+        _cur: { pick: "s", from: "input" },
+        _prev: { pick: "s", from: "input", index: 1 },
+        delta: { difference: ["_cur", "_prev"] },
+        trend: { cases: [{ when: [{ field: "delta", greaterThan: 0 }], value: "up" }, { else: true, value: "down" }] },
+        fields: { keys: 2, from: "input" },
+        none: { breakdown: "x", from: "matched", empty: "none" },
+      }),
+      { all, matched: [], input },
+      [],
+      NOW,
+    );
+    expect(vars).toEqual({ days: 2, total: 3, delta: 5, trend: "up", fields: "s, svc", none: "none" });
+  });
+
+  test("unpivot, unnest, group-by and sort", () => {
+    expect(unpivotRows([{ "Exchange Active": "9", "Exchange Inactive": "1", Date: "d" }], { from: "last", suffixes: { Active: "on", Inactive: "off" }, nameKey: "svc" })).toEqual([
+      { svc: "Exchange", on: "9", off: "1" },
+    ]);
+    expect(unpivotRows([{ a: 1 }], { from: "last", suffixes: { Active: "on" }, nameKey: "svc" })).toEqual([{ a: 1 }]);
+    expect(unnestRows([{ id: 1, p: [{ k: "a" }], q: [{ k: "b" }] }, { id: 2 }], { each: ["p", "q"], as: "c" })).toEqual([
+      { id: 1, p: [{ k: "a" }], q: [{ k: "b" }], c: { k: "a" } },
+      { id: 1, p: [{ k: "a" }], q: [{ k: "b" }], c: { k: "b" } },
+    ]);
+    const grouped = groupRows(
+      [
+        { u: "a", t: "2026-06-01T00:00:00Z" },
+        { u: "a", t: "2026-06-03T00:00:00Z" },
+        { u: "b", t: "2026-06-02T00:00:00Z" },
+      ],
+      { key: "{{u}}", count: "n", latest: "t" },
+    );
+    expect(grouped).toEqual([
+      { u: "a", t: "2026-06-03T00:00:00Z", n: 2 },
+      { u: "b", t: "2026-06-02T00:00:00Z", n: 1 },
+    ]);
+    expect(sortRows([{ a: 1, b: "y" }, { a: 2, b: "x" }, { a: 1, b: "x" }], [{ field: "a", desc: true }, { field: "b" }])).toEqual([
+      { a: 2, b: "x" },
+      { a: 1, b: "x" },
+      { a: 1, b: "y" },
+    ]);
   });
 });

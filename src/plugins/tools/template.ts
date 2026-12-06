@@ -4,16 +4,17 @@ import { getField, isEmpty, type FieldContext, type Row } from "./fields";
  * Tiny text templates for YAML:
  *  - `{{field}}`          value of a field (empty when missing)
  *  - `{{field|fallback}}` fallback text when the field is null/undefined
+ *  - `{{field||fallback}}` fallback text when the field is empty too ("", [])
  *  - `[[ ... ]]`          optional part, dropped when any field inside it is empty
  * No logic, no code: just substitution.
  */
-const TOKEN = /\{\{\s*([^}|]+?)\s*(?:\|([^}]*))?\}\}/g;
+const TOKEN = /\{\{\s*([^}|]+?)\s*(?:(\|\|?)([^}]*))?\}\}/g;
 
 function renderPlain(text: string, row: Row, ctx: FieldContext): { text: string; missing: boolean } {
   let missing = false;
-  const out = text.replace(TOKEN, (_m, field: string, fallback: string | undefined) => {
+  const out = text.replace(TOKEN, (_m, field: string, bar: string | undefined, fallback: string | undefined) => {
     const v = getField(row, field, ctx);
-    if (v === null || v === undefined) {
+    if (v === null || v === undefined || (bar === "||" && isEmpty(v))) {
       if (fallback !== undefined) return fallback;
       missing = true;
       return "";

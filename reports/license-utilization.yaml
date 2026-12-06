@@ -1,0 +1,68 @@
+id: license-utilization
+version: 1.0.0
+title: License Utilization
+summary: "Provisioning status, available vs. consumed licenses."
+category: infrastructure
+service: Microsoft 365
+icon: licenses
+dataSource: graph-v1
+metrics:
+  - Assigned vs total seats
+  - Utilization %
+  - SKU breakdown
+permissions:
+  - Organization.Read.All
+schedule: weekly
+group: Argus - M365 Operations
+tags:
+  - licenses
+  - subscriptions
+  - cost
+graph:
+  path: /subscribedSkus
+derive:
+  - { key: enabled, field: prepaidUnits.enabled, default: 0 }
+  - { key: consumed, field: consumedUnits, default: 0 }
+  - { key: available, difference: [enabled, consumed] }
+  - { key: overBy, difference: [consumed, enabled] }
+  - { key: unusedShare, ratio: [available, enabled] }
+  - key: recommendation
+    cases:
+      - when: [{ field: skuPartNumber, matches: "(^|_)FREE(_|$)" }]
+        value: Free SKU — no cost, no action.
+      - when: [{ field: available, lessThan: 0 }]
+        template: "Over-allocated by {{overBy}} — you've assigned more than you bought (compliance risk). Buy seats or unassign."
+      - when: [{ field: enabled, greaterThan: 0 }, { field: available, atLeast: 5 }, { field: unusedShare, atLeast: 0.25 }]
+        template: "{{available}} unused seats — reclaim with License Reclamation, or drop at renewal."
+      - { else: true, value: Healthy. }
+  - key: needsAttention
+    cases:
+      - { when: [{ field: recommendation, equals: Healthy. }], value: 0 }
+      - { when: [{ field: recommendation, matches: "^Free SKU" }], value: 0 }
+      - { else: true, value: 1 }
+where:
+  - { field: needsAttention, equals: 1 }
+stats:
+  skus: { count: all }
+  totalEnabled: { sum: enabled }
+  totalConsumed: { sum: consumed }
+  available: { difference: [totalEnabled, totalConsumed], min: 0 }
+  needsAttention: { count: matched }
+display:
+  from: all
+  # SKUs that need attention first, then the fewest seats left.
+  sort: [{ field: needsAttention, desc: true }, { field: available }]
+columns:
+  - { key: sku, field: skuPartNumber }
+  - { key: enabled, field: enabled }
+  - { key: consumed, field: consumed }
+  - { key: available, field: available }
+  - { key: recommendation, field: recommendation }
+rowKey: "{{sku}}"
+
+fixture:
+  value:
+    - skuPartNumber: ENTERPRISEPACK
+      prepaidUnits:
+        enabled: 50
+      consumedUnits: 30

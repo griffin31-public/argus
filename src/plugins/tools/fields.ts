@@ -3,7 +3,9 @@
  *
  *  - `a.b.c`      nested property
  *  - `a[].b`      every item of array `a`, then `b` on each (returns an array)
+ *  - `a[k=v].b`   the first item of array `a` whose `k` is `v`, then `b`
  *  - `@key`       a value already computed for the current output row (columns)
+ *  - `.`          the row itself (e.g. each string of a list)
  */
 export type Row = Record<string, unknown>;
 
@@ -12,10 +14,39 @@ export interface FieldContext {
   out?: Record<string, unknown>;
 }
 
+/** Field path syntax accepted in YAML (see above). */
+export const FIELD_PATH_RE =
+  /^(?:\.|@?[A-Za-z_][A-Za-z0-9_]*(?:\[\]|\[[A-Za-z_][A-Za-z0-9_]*=[^\]]+\])?(?:\.[A-Za-z_@][A-Za-z0-9_]*(?:\[\]|\[[A-Za-z_][A-Za-z0-9_]*=[^\]]+\])?)*)$/;
+
+/** CSV usage reports: first non-empty cell whose header contains one of `needles` (case-insensitive). */
+export function headerValue(row: Row, needles: readonly string[]): string {
+  const keys = Object.keys(row);
+  for (const n of needles) {
+    const k = keys.find((key) => key.toLowerCase().includes(n.toLowerCase()));
+    const v = k === undefined ? undefined : row[k];
+    if (typeof v === "string" ? v.trim() : v !== undefined && v !== null && v !== "") return String(v);
+  }
+  return "";
+}
+
+/** Lenient number: strips everything but digits, dot and minus ("1,000 B" → 1000); otherwise 0. */
+export function toNumber(v: unknown): number {
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  const n = Number(String(v ?? "").replace(/[^0-9.-]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+
 function walk(value: unknown, parts: string[]): unknown {
   let cur: unknown = value;
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
+    const find = /^(.+)\[([A-Za-z_][A-Za-z0-9_]*)=([^\]]*)\]$/.exec(part);
+    if (find) {
+      const arr = walk(cur, [find[1]]);
+      if (!Array.isArray(arr)) return undefined;
+      cur = arr.find((item) => item !== null && typeof item === "object" && String((item as Row)[find[2]]) === find[3]);
+      continue;
+    }
     if (part.endsWith("[]")) {
       const arr = walk(cur, [part.slice(0, -2)]);
       if (!Array.isArray(arr)) return undefined;
@@ -29,6 +60,7 @@ function walk(value: unknown, parts: string[]): unknown {
 }
 
 export function getField(row: Row, path: string, ctx: FieldContext = {}): unknown {
+  if (path === ".") return row;
   if (path.startsWith("@")) return ctx.out?.[path.slice(1)];
   return walk(row, path.split("."));
 }

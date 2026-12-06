@@ -95,7 +95,7 @@ describe("Plugin SDK, Security Sandbox & Fixture Contracts", () => {
   });
 
   test("contract flags missing metadata and over-cap row output", async () => {
-    const base = BUILTIN_REPORT_PLUGINS[0];
+    const base = listReports().find((r) => r.source === "builtin")!;
     const noMetrics = await checkPluginContract({
       label: "synthetic",
       source: "builtin",

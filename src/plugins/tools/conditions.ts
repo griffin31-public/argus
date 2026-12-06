@@ -1,56 +1,139 @@
 import { z } from "zod";
-import { coalesce, getField, isEmpty, type FieldContext, type Row } from "./fields";
+import { coalesce, FIELD_PATH_RE, getField, isEmpty, type FieldContext, type Row } from "./fields";
 
 /**
  * `where` tests shared by reports and automations. Each test names a field and
- * exactly one check. Values are compared as-is; `contains` is case-insensitive.
+ * exactly one check, or groups other tests with `any` / `all`. Values are
+ * compared as-is unless `ignoreCase` is set; `contains` is always case-insensitive.
  */
-const FIELD_RE = /^@?[A-Za-z_][A-Za-z0-9_]*(?:\[\])?(?:\.[A-Za-z_@][A-Za-z0-9_]*(?:\[\])?)*$/;
 const scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+/** A number, or the path of a field holding the number to compare with. */
+const numberOrField = z.union([z.number(), z.string().regex(FIELD_PATH_RE)]);
 
-export const conditionSchema = z
-  .object({
-    field: z.string().regex(FIELD_RE).optional(),
-    /** Several fields: the first non-empty one is tested (e.g. last sign-in, else created). */
-    fields: z.array(z.string().regex(FIELD_RE)).min(1).max(5).optional(),
-    equals: scalar.optional(),
-    notEquals: scalar.optional(),
-    in: z.array(scalar).min(1).optional(),
-    notIn: z.array(scalar).min(1).optional(),
-    isEmpty: z.literal(true).optional(),
-    notEmpty: z.literal(true).optional(),
-    truthy: z.literal(true).optional(),
-    falsy: z.literal(true).optional(),
-    contains: z.union([z.string(), z.array(z.string()).min(1)]).optional(),
-    /** Age in days is at most N. */
-    withinDays: z.number().min(0).max(3650).optional(),
-    /** Age in days is at least N. */
-    olderThanDays: z.number().min(0).max(3650).optional(),
-    /** Age in days is strictly more than N. */
-    moreThanDays: z.number().min(0).max(3650).optional(),
-    /** With a days test: a missing or unparseable date passes instead of failing. */
-    orMissing: z.literal(true).optional(),
-  })
-  .strict()
-  .refine((c) => Boolean(c.field) !== Boolean(c.fields), "a test needs exactly one of `field` or `fields`")
-  .refine(
-    (c) =>
-      ["equals", "notEquals", "in", "notIn", "isEmpty", "notEmpty", "truthy", "falsy", "contains", "withinDays", "olderThanDays", "moreThanDays"].filter(
-        (k) => (c as Record<string, unknown>)[k] !== undefined,
-      ).length === 1,
-    "each test needs exactly one check",
-  );
+const CHECKS = [
+  "equals",
+  "notEquals",
+  "in",
+  "notIn",
+  "isEmpty",
+  "notEmpty",
+  "truthy",
+  "falsy",
+  "contains",
+  "matches",
+  "notMatches",
+  "greaterThan",
+  "atLeast",
+  "lessThan",
+  "atMost",
+  "withinDays",
+  "olderThanDays",
+  "moreThanDays",
+] as const;
 
-export type Condition = z.infer<typeof conditionSchema>;
+export interface Condition {
+  field?: string;
+  fields?: string[];
+  any?: Condition[];
+  all?: Condition[];
+  equals?: string | number | boolean | null;
+  notEquals?: string | number | boolean | null;
+  in?: (string | number | boolean | null)[];
+  notIn?: (string | number | boolean | null)[];
+  ignoreCase?: true;
+  isEmpty?: true;
+  notEmpty?: true;
+  truthy?: true;
+  falsy?: true;
+  contains?: string | string[];
+  matches?: string;
+  notMatches?: string;
+  greaterThan?: number | string;
+  atLeast?: number | string;
+  lessThan?: number | string;
+  atMost?: number | string;
+  withinDays?: number;
+  olderThanDays?: number;
+  moreThanDays?: number;
+  orMissing?: true;
+}
+
+const regex = z.string().min(1).max(200).refine((v) => {
+  try {
+    new RegExp(v);
+    return true;
+  } catch {
+    return false;
+  }
+}, "not a valid regular expression");
+
+export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
+  z
+    .object({
+      field: z.string().regex(FIELD_PATH_RE).optional(),
+      /** Several fields: the first non-empty one is tested (e.g. last sign-in, else created). */
+      fields: z.array(z.string().regex(FIELD_PATH_RE)).min(1).max(5).optional(),
+      /** At least one of these tests passes. */
+      any: z.array(conditionSchema).min(1).max(8).optional(),
+      /** Every one of these tests passes (to nest inside `any`). */
+      all: z.array(conditionSchema).min(1).max(8).optional(),
+      equals: scalar.optional(),
+      notEquals: scalar.optional(),
+      in: z.array(scalar).min(1).optional(),
+      notIn: z.array(scalar).min(1).optional(),
+      /** equals / notEquals / in / notIn compare text without case. */
+      ignoreCase: z.literal(true).optional(),
+      isEmpty: z.literal(true).optional(),
+      notEmpty: z.literal(true).optional(),
+      truthy: z.literal(true).optional(),
+      falsy: z.literal(true).optional(),
+      contains: z.union([z.string(), z.array(z.string()).min(1)]).optional(),
+      /** Case-insensitive regular expression test on the text value. */
+      matches: regex.optional(),
+      notMatches: regex.optional(),
+      greaterThan: numberOrField.optional(),
+      atLeast: numberOrField.optional(),
+      lessThan: numberOrField.optional(),
+      atMost: numberOrField.optional(),
+      /** Age in days is at most N. */
+      withinDays: z.number().min(0).max(3650).optional(),
+      /** Age in days is at least N. */
+      olderThanDays: z.number().min(0).max(3650).optional(),
+      /** Age in days is strictly more than N. */
+      moreThanDays: z.number().min(0).max(3650).optional(),
+      /** With a days test: a missing or unparseable date passes instead of failing. */
+      orMissing: z.literal(true).optional(),
+    })
+    .strict()
+    .refine((c) => {
+      const sources = [c.field, c.fields, c.any, c.all].filter((x) => x !== undefined).length;
+      return sources === 1;
+    }, "a test needs exactly one of `field`, `fields`, `any` or `all`")
+    .refine((c) => {
+      const checks = CHECKS.filter((k) => (c as Record<string, unknown>)[k] !== undefined).length;
+      return c.any || c.all ? checks === 0 : checks === 1;
+    }, "each test needs exactly one check (none for any/all)"),
+);
 
 const DAY_MS = 86_400_000;
 
+function same(a: unknown, b: unknown, ignoreCase?: true): boolean {
+  if (ignoreCase && typeof a === "string" && typeof b === "string") return a.toLowerCase() === b.toLowerCase();
+  return a === b;
+}
+
+function compareTo(row: Row, target: number | string, ctx: FieldContext): number {
+  return typeof target === "number" ? target : Number(getField(row, target, ctx));
+}
+
 export function testCondition(row: Row, c: Condition, now: Date, ctx: FieldContext = {}): boolean {
+  if (c.any) return c.any.some((x) => testCondition(row, x, now, ctx));
+  if (c.all) return c.all.every((x) => testCondition(row, x, now, ctx));
   const v = c.fields ? coalesce(row, c.fields, ctx) : getField(row, c.field!, ctx);
-  if (c.equals !== undefined) return v === c.equals;
-  if (c.notEquals !== undefined) return v !== c.notEquals;
-  if (c.in) return c.in.includes(v as never);
-  if (c.notIn) return !c.notIn.includes(v as never);
+  if (c.equals !== undefined) return same(v, c.equals, c.ignoreCase);
+  if (c.notEquals !== undefined) return !same(v, c.notEquals, c.ignoreCase);
+  if (c.in) return c.in.some((x) => same(v, x, c.ignoreCase));
+  if (c.notIn) return !c.notIn.some((x) => same(v, x, c.ignoreCase));
   if (c.isEmpty) return isEmpty(v);
   if (c.notEmpty) return !isEmpty(v);
   if (c.truthy) return Boolean(v);
@@ -59,6 +142,17 @@ export function testCondition(row: Row, c: Condition, now: Date, ctx: FieldConte
     const needles = (Array.isArray(c.contains) ? c.contains : [c.contains]).map((n) => n.toLowerCase());
     const hay = Array.isArray(v) ? v.map((x) => String(x).toLowerCase()) : [String(v ?? "").toLowerCase()];
     return needles.some((n) => hay.some((h) => h.includes(n)));
+  }
+  if (c.matches !== undefined) return new RegExp(c.matches, "i").test(String(v ?? ""));
+  if (c.notMatches !== undefined) return !new RegExp(c.notMatches, "i").test(String(v ?? ""));
+  if (c.greaterThan !== undefined || c.atLeast !== undefined || c.lessThan !== undefined || c.atMost !== undefined) {
+    // A missing value never passes a numeric test (as `undefined > 5` is false).
+    if (v === null || v === undefined || v === "") return false;
+    const n = Number(v);
+    if (c.greaterThan !== undefined) return n > compareTo(row, c.greaterThan, ctx);
+    if (c.atLeast !== undefined) return n >= compareTo(row, c.atLeast, ctx);
+    if (c.lessThan !== undefined) return n < compareTo(row, c.lessThan, ctx);
+    return n <= compareTo(row, c.atMost!, ctx);
   }
   const t = typeof v === "string" ? Date.parse(v) : Number.NaN;
   if (Number.isNaN(t)) return Boolean(c.orMissing);
