@@ -5,8 +5,12 @@
 <h1 align="center">Argus</h1>
 
 <p align="center">
-  <strong>The all-seeing eye for your Microsoft 365 tenant.</strong><br/>
-  Self-hosted Microsoft 365 reporting and automation for IT admins and security teams.
+  <strong>Self-hosted Microsoft 365 reporting and automation for IT and security teams.</strong><br/>
+  Schedule Microsoft Graph reports, get an email when a rule matches, and preview remediation in Audit mode.
+</p>
+
+<p align="center">
+  <a href="#quick-start">Install Argus</a> · <a href="docs/04-Guides/report-catalog.md">Browse the report catalog</a> · <a href="https://github.com/griffin31-public/argus/releases">View releases</a>
 </p>
 
 <p align="center">
@@ -42,14 +46,19 @@ It runs in Docker on your own infrastructure, behind its own sign-in.
 
 ## Quick start
 
+Requires Git and Docker with the Compose plugin.
+
 ```bash
-git clone https://github.com/griffin31-public/argus.git && cd argus
-./install.sh docker        # → https://localhost:8100
+git clone https://github.com/griffin31-public/argus.git
+cd argus
+./install.sh docker
 ```
 
-`install.sh` generates `ARGUS_MASTER_KEY`, the only required secret, into `.env`. Open
-https://localhost:8100 (self-signed certificate), create the admin account with the one-time
-setup code from the Argus log, then connect Microsoft 365 under **Settings → Integrations**.
+1. Open <https://localhost:8100>. The default container uses a self-signed certificate; see [INSTALL.md](INSTALL.md) for HTTPS configuration.
+2. Use the one-time setup code from the Argus logs to create the first admin account.
+3. Connect Microsoft 365 under **Settings → Integrations**, then choose a report in **Catalog** and create a job.
+
+The installer generates `ARGUS_MASTER_KEY` in `.env`. Keep a secure copy: Argus cannot recover encrypted credentials without it.
 
 Prebuilt `amd64`/`arm64` images: `ghcr.io/griffin31-public/argus:latest`.
 Other install options (Bun, dev mode, manual steps): [INSTALL.md](INSTALL.md).
