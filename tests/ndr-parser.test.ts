@@ -21,6 +21,20 @@ describe("parseNdr", () => {
     expect(failedRecipients(ndr).map((r) => r.status)).toEqual(["5.7.708"]);
   });
 
+  test("real Exchange Online bounce (2026-12-06, redacted): Exchange keeps x-argus-id in the returned original headers", () => {
+    const ndr = parseNdr(fixture("exo-5-7-708-real.eml"))!;
+    expect(ndr.argusId).toBe("eeeeeeee-1111-4222-8333-ffffffffffff");
+    expect(failedRecipients(ndr)).toEqual([
+      {
+        address: "someone@fabrikam.example",
+        action: "failed",
+        status: "5.7.708",
+        diagnostic:
+          "550 5.7.708 Service unavailable. Access denied, traffic not accepted from this IP. For more information please go to http://go.microsoft.com/fwlink/?LinkId=526653 AS(7910)",
+      },
+    ]);
+  });
+
   test("base64 delivery-status with two recipients: only the failed one counts; header name case does not matter", () => {
     const ndr = parseNdr(fixture("base64-two-recipients.eml"))!;
     expect(ndr.argusId).toBe("11111111-2222-4333-8444-555555555555");
