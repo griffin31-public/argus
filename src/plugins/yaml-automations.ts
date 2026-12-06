@@ -16,7 +16,9 @@ import {
   compileValueTree,
   conditionSchema,
   computeStats,
+  computeValue,
   deriveFields,
+  type ColumnSpec,
   FIELD_PATH_RE,
   getField,
   graphQuerySchema,
@@ -68,7 +70,12 @@ const inputSchema = z.union([
   /** Rounded number, at least `min`; anything that is not a number gives `default`. */
   z.object({ number: z.string().regex(NAME), default: z.number(), min: z.number().default(0) }).strict(),
   /** A list from an array or a comma / semicolon / newline separated string. */
-  z.object({ list: z.string().regex(NAME), default: z.array(z.string()).default([]) }).strict(),
+  z.object({
+    list: z.string().regex(NAME),
+    default: z.array(z.string()).default([]),
+    /** Keep only entries matching this (case-insensitive) regular expression, e.g. GUIDs. */
+    matches: z.string().min(1).max(200).optional(),
+  }).strict(),
   z.object({ boolean: z.string().regex(NAME), default: z.boolean() }).strict(),
   z.object({ string: z.string().regex(NAME), default: z.string().default("") }).strict(),
   /** One of `options`; anything else gives `default`. */
@@ -92,10 +99,20 @@ const rollbackSchema = z
   .strict();
 
 const conditions = z.array(conditionSchema).max(8);
+const columnSchemaKeyless = z.preprocess((v) => (v && typeof v === "object" ? { key: "v", ...(v as object) } : v), columnSchema);
 
 /** One more read per row: `getOne` (an object) or, with `list`, a list read (its rows). */
 const readEachSchema = z
-  .object({ path: z.string().min(2).max(300), as: z.string().regex(NAME), list: z.literal(true).optional(), when: conditions.optional() })
+  .object({
+    path: z.string().min(2).max(300),
+    as: z.string().regex(NAME),
+    list: z.literal(true).optional(),
+    when: conditions.optional(),
+    /** On a failed read: `skip` drops the row, `empty` goes on with an empty result. Default: the plan fails. */
+    onError: z.enum(["skip", "empty"]).optional(),
+    /** Read each distinct path once per plan. */
+    cache: z.literal(true).optional(),
+  })
   .strict();
 
 /** Row steps, run in order over all rows: each step sees the fields added by earlier ones. */
@@ -134,8 +151,17 @@ const actionSchema = z
   .strict();
 
 /** Where actions come from: one read, its row steps, then the actions for each row left. */
+const rowsShape = {
+  /** A Graph list read… */
+  read: graphQuerySchema.optional(),
+  /** …or one object (`getOne`, the path is a template that sees `input`)… */
+  readOne: z.string().min(2).max(300).optional(),
+  /** …or the items of a list (e.g. `input.policyIds`), each seen as `value`. */
+  rows: z.string().regex(FIELD_PATH_RE).optional(),
+};
+
 const sourceShape = {
-  read: graphQuerySchema,
+  ...rowsShape,
   /** Shorthand steps, run as derive → evaluate → where → readEach (before any `steps`). */
   derive: columns.optional(),
   evaluate: conditions.optional(),
@@ -154,6 +180,11 @@ const sourceSchema = z
     optional: z.literal(true).optional(),
     ...sourceShape,
   })
+  .strict();
+
+/** Rows gathered before the sources, visible on every row as `lists.<name>` (rows, or `value` per row with lists flattened). */
+const collectSchema = z
+  .object({ ...rowsShape, steps: z.array(stepSchema).max(8).optional(), value: columnSchemaKeyless.optional() })
   .strict();
 
 /** A prior read turned into a table keyed by a field, for `lookup` values. */
@@ -186,17 +217,19 @@ export const yamlAutomationSchema = z
       .object({
         /** Read first; each becomes a table (`lookup: { table: <name> }`) and `lookups.<name>` (its size) for `stop`. */
         lookups: z.record(z.string().regex(NAME), lookupReadSchema).optional(),
+        collect: z.record(z.string().regex(NAME), collectSchema).optional(),
         /** End the plan early, with no actions, when a case passes (tests see `input` and `lookups.*`). */
         stop: z.array(z.object({ when: conditions, summary: z.string().min(1) }).strict()).max(4).optional(),
         /** One source written inline (`read`, steps, `action`)… */
-        ...Object.fromEntries(Object.entries(sourceShape).map(([k, v]) => [k, v.optional()])) as {
+        ...(Object.fromEntries(Object.entries(sourceShape).map(([k, v]) => [k, v.optional()])) as {
           [K in keyof typeof sourceShape]: z.ZodOptional<(typeof sourceShape)[K]>;
-        },
+        }),
         /** …or several, read in order. */
         sources: z.array(sourceSchema).min(1).max(4).optional(),
         /**
          * Plan summary. Templates see `count` (actions), `targets` (distinct targets), `evaluated`,
-         * `byType.<actionType>` (actions of that type) and `input`; the first passing case wins.
+         * `byType.<actionType>` (actions of that type), `row` (the first action's row) and `input`;
+         * the first passing case wins.
          */
         summary: z.object({ cases: z.array(textCase).max(4).optional(), some: z.string().min(1), none: z.string().min(1) }).strict(),
       })
@@ -214,10 +247,15 @@ export const yamlAutomationSchema = z
   .strict()
   .superRefine((spec, ctx) => {
     const p = spec.plan;
-    if (Boolean(p.read) === Boolean(p.sources)) ctx.addIssue({ code: "custom", path: ["plan"], message: "give either read (one source) or sources" });
-    const sources = p.sources ?? (p.read ? [p] : []);
+    const hasRows = (r: { read?: unknown; readOne?: unknown; rows?: unknown }) => [r.read, r.readOne, r.rows].filter((x) => x !== undefined).length;
+    if ((hasRows(p) > 0) === Boolean(p.sources)) ctx.addIssue({ code: "custom", path: ["plan"], message: "give either one source inline or sources" });
+    for (const [name, c] of Object.entries(p.collect ?? {})) {
+      if (hasRows(c) !== 1) ctx.addIssue({ code: "custom", path: ["plan", "collect", name], message: "give one of read, readOne or rows" });
+    }
+    const sources = p.sources ?? (hasRows(p) > 0 ? [p] : []);
     sources.forEach((src, i) => {
       const at = p.sources ? ["plan", "sources", i] : ["plan"];
+      if (hasRows(src) !== 1) ctx.addIssue({ code: "custom", path: at, message: "give one of read, readOne or rows" });
       if (Boolean(src.action) === Boolean(src.actions)) ctx.addIssue({ code: "custom", path: at, message: "give either action or actions" });
       for (const a of src.actions ?? (src.action ? [src.action] : [])) {
         if (!a.rollback && !a.irreversible && !a.reportOnly) {
@@ -249,7 +287,8 @@ export function resolveInputs(specs: YamlAutomationSpec["inputs"], params: Recor
       const n = typeof v === "number" ? v : Number(v);
       out[name] = Number.isFinite(n) ? Math.max(s.min, Math.round(n)) : s.default;
     } else if ("list" in s) {
-      out[name] = listOf(params[s.list], s.default);
+      const list = listOf(params[s.list], s.default);
+      out[name] = s.matches ? list.filter((x) => new RegExp(s.matches!, "i").test(x)) : list;
     } else if ("boolean" in s) {
       const v = params[s.boolean];
       out[name] = typeof v === "boolean" ? v : v === "true" ? true : v === "false" ? false : s.default;
@@ -265,6 +304,8 @@ export function resolveInputs(specs: YamlAutomationSpec["inputs"], params: Recor
 }
 
 type ActionSpec = z.infer<typeof actionSchema>;
+type RowsFrom = { read?: z.infer<typeof graphQuerySchema>; readOne?: string; rows?: string; keyOrder?: string[] };
+const SKIP = Symbol("skip");
 type StepSpec = z.infer<typeof stepSchema>;
 type Compiled = Record<string, unknown>;
 
@@ -298,18 +339,21 @@ export function buildYamlAutomation(
     return { ...a, compiled };
   };
   const p = spec.plan;
-  const sources = (p.sources ?? [{ ...p, read: p.read! }]).map((src, i) => {
+  const sources = (p.sources ?? [p]).map((src, i) => {
     const at = p.sources ? `plan.sources[${i}]` : "plan";
     const list = src.actions ?? [src.action!];
     return {
       when: "when" in src ? (src.when as z.infer<typeof conditions> | undefined) : undefined,
       optional: "optional" in src ? Boolean(src.optional) : false,
-      read: src.read,
-      keyOrder: order(p.sources ? `sources.${i}` : "read"),
+      from: { read: src.read, readOne: src.readOne, rows: src.rows, keyOrder: order(p.sources ? `sources.${i}` : "read") },
       steps: stepsOf(src),
       actions: list.map((a, j) => compileAction(a, src.actions ? `${at}.actions[${j}]` : `${at}.action`)),
     };
   });
+  const collect = Object.entries(p.collect ?? {}).map(([name, c]) => [
+    name,
+    { from: { read: c.read, readOne: c.readOne, rows: c.rows, keyOrder: order(`collect.${name}`) }, steps: c.steps ?? [], value: c.value as ColumnSpec | undefined },
+  ] as const);
   const writes = spec.apply.writes.map((w, i) => ({
     ...(compile({ method: w.method, path: w.path, body: w.body }, `apply.writes[${i}]`) as { method: string; path: string; body?: unknown }),
     when: w.when,
@@ -339,6 +383,54 @@ export function buildYamlAutomation(
       const at = now();
       const input = resolveInputs(spec.inputs, params);
       const env: ValueEnv = { now: at, params, tables: {} };
+      const cache = new Map<string, unknown>();
+
+      /** Rows from a list read, one object, or a list field; `base` fields go on every row. */
+      const fetchRows = async (from: RowsFrom, base: Row): Promise<Row[]> => {
+        if (from.read) return (await transport.get<Row>(buildGraphPath(from.read, at, from.keyOrder))).value.map((r) => ({ ...r, ...base }));
+        if (from.readOne) return [{ ...(await transport.getOne<Row>(renderTemplate(from.readOne, base))).data, ...base }];
+        const items = getField(base, from.rows!);
+        return (Array.isArray(items) ? items : []).map((value) => ({ value, ...base }));
+      };
+
+      /** Run row steps; returns the rows left and how many passed the last `evaluate`. */
+      const runSteps = async (start: Row[], steps: StepSpec[]): Promise<{ rows: Row[]; seen: number }> => {
+        let rows = start;
+        let seen = rows.length;
+        for (const step of steps) {
+          if ("derive" in step) rows = rows.map((r) => deriveFields(step.derive, r, env));
+          else if ("evaluate" in step) seen = (rows = rows.filter((r) => matchesAll(r, step.evaluate, at))).length;
+          else if ("where" in step) rows = rows.filter((r) => matchesAll(r, step.where, at));
+          else if ("stats" in step) {
+            const stats = computeStats(step.stats, rows, rows, at);
+            rows = rows.map((r) => ({ ...r, stats }));
+          } else {
+            const rd = step.read;
+            const next: Row[] = [];
+            for (const r of rows) {
+              if (!matchesAll(r, rd.when, at)) {
+                next.push(r);
+                continue;
+              }
+              const path = renderTemplate(rd.path, r);
+              let got: unknown;
+              if (rd.cache && cache.has(path)) got = cache.get(path);
+              else {
+                try {
+                  got = rd.list ? (await transport.get<Row>(path)).value : (await transport.getOne<Row>(path)).data;
+                } catch (err) {
+                  if (!rd.onError) throw err;
+                  got = rd.onError === "skip" ? SKIP : rd.list ? [] : {};
+                }
+                if (rd.cache) cache.set(path, got);
+              }
+              if (got !== SKIP) next.push({ ...r, [rd.as]: got });
+            }
+            rows = next;
+          }
+        }
+        return { rows, seen };
+      };
 
       // Lookups: prior reads turned into tables.
       const sizes: Record<string, number> = {};
@@ -357,41 +449,27 @@ export function buildYamlAutomation(
       const stop = p.stop?.find((s) => matchesAll({ input, lookups: sizes }, s.when, at));
       if (stop) return { evaluatedCount: 0, summary: renderTemplate(stop.summary, { input, lookups: sizes }), actions: [] };
 
+      // Collections: rows gathered first, visible later as `lists.<name>`.
+      const lists: Record<string, unknown[]> = {};
+      for (const [name, c] of collect) {
+        const { rows } = await runSteps(await fetchRows(c.from, { input, lists }), c.steps);
+        lists[name] = c.value ? rows.flatMap((r) => computeValue(c.value!, r, {}, env) as unknown) : rows;
+      }
+
       const actions: PlannedAutomationAction[] = [];
+      const actionRows: Row[] = [];
       let evaluated = 0;
       for (const src of sources) {
-        if (!matchesAll({ input }, src.when, at)) continue;
+        const base: Row = { input, lists };
+        if (!matchesAll(base, src.when, at)) continue;
         let fetched: Row[];
         try {
-          fetched = (await transport.get<Row>(buildGraphPath(src.read, at, src.keyOrder))).value;
+          fetched = await fetchRows(src.from, base);
         } catch (err) {
           if (!src.optional) throw err;
           continue;
         }
-        let rows: Row[] = fetched.map((r) => ({ ...r, input }));
-        let seen = rows.length;
-        for (const step of src.steps) {
-          if ("derive" in step) rows = rows.map((r) => deriveFields(step.derive, r, env));
-          else if ("evaluate" in step) seen = (rows = rows.filter((r) => matchesAll(r, step.evaluate, at))).length;
-          else if ("where" in step) rows = rows.filter((r) => matchesAll(r, step.where, at));
-          else if ("stats" in step) {
-            const stats = computeStats(step.stats, rows, rows, at);
-            rows = rows.map((r) => ({ ...r, stats }));
-          } else {
-            const rd = step.read;
-            const next: Row[] = [];
-            for (const r of rows) {
-              if (!matchesAll(r, rd.when, at)) {
-                next.push(r);
-                continue;
-              }
-              const path = renderTemplate(rd.path, r);
-              const got = rd.list ? (await transport.get<Row>(path)).value : (await transport.getOne<Row>(path)).data;
-              next.push({ ...r, [rd.as]: got });
-            }
-            rows = next;
-          }
-        }
+        const { rows, seen } = await runSteps(fetched, src.steps);
         evaluated += seen;
         for (const row of rows) {
           for (const a of src.actions) {
@@ -401,6 +479,7 @@ export function buildYamlAutomation(
               ctx = deriveFields(a.derive, ctx, env);
               if (!matchesAll(ctx, a.when, at)) continue;
               actions.push(planAction(a, ctx, env));
+              actionRows.push(ctx);
             }
           }
         }
@@ -408,7 +487,7 @@ export function buildYamlAutomation(
 
       const byType: Record<string, number> = {};
       for (const a of actions) byType[a.actionType] = (byType[a.actionType] ?? 0) + 1;
-      const vars = { count: actions.length, targets: new Set(actions.map((a) => a.targetId)).size, evaluated, byType, input };
+      const vars = { count: actions.length, targets: new Set(actions.map((a) => a.targetId)).size, evaluated, byType, row: actionRows[0] ?? {}, input };
       const hit = p.summary.cases?.find((c) => matchesAll(vars, c.when, at));
       return {
         evaluatedCount: evaluated,
@@ -475,6 +554,7 @@ function readKeyOrders(raw: unknown): Record<string, string[]> {
   const plan = (raw as { plan?: { read?: object; lookups?: Record<string, { read?: object }>; sources?: { read?: object }[] } }).plan ?? {};
   const out: Record<string, string[]> = { read: Object.keys(plan.read ?? {}) };
   for (const [n, l] of Object.entries(plan.lookups ?? {})) out[`lookups.${n}`] = Object.keys(l?.read ?? {});
+  for (const [n, c] of Object.entries((plan as { collect?: Record<string, { read?: object }> }).collect ?? {})) out[`collect.${n}`] = Object.keys(c?.read ?? {});
   (plan.sources ?? []).forEach((s, i) => (out[`sources.${i}`] = Object.keys(s?.read ?? {})));
   return out;
 }

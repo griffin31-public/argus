@@ -24,7 +24,8 @@ import { renderTemplate } from "./template";
  *  - `cases`       first case whose `when` tests pass and that yields a value (`else` closes the list)
  *  - `list`        one line from an array: each item rendered, then joined
  *  - `size`        how many items an array holds
- *  - `each`        filter / map the items of an array (see `eachSchema`)
+ *  - `split`       a text split into parts by a regular expression
+ *  - `each`        filter / map the items of one or more arrays (see `eachSchema`)
  */
 const field = z.string().regex(FIELD_PATH_RE);
 const pair = z.tuple([field, field]);
@@ -63,6 +64,8 @@ const baseSource = {
   param: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).optional(),
   /** How many items an array field holds (0 when it is not an array). */
   size: field.optional(),
+  /** A text split by a regular expression into its non-empty, trimmed parts. */
+  split: z.object({ field, pattern: z.string().min(1).max(50) }).strict().optional(),
 };
 const SOURCE_KEYS = Object.keys(baseSource) as (keyof typeof baseSource)[];
 
@@ -71,26 +74,29 @@ const partSchema = z
   .strict()
   .refine((p) => SOURCE_KEYS.filter((k) => p[k] !== undefined).length === 1, "a part needs exactly one source");
 
-/** One value per item of `each`: a plain source (seeing the row plus `item`) and an optional default. */
-const itemValueSchema = z
-  .object({ ...baseSource, default: z.unknown().optional() })
-  .strict()
-  .refine((p) => SOURCE_KEYS.filter((k) => p[k] !== undefined).length === 1, "an item value needs exactly one source");
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** Any value (a full column spec), defined further down; `each` nests them. */
+type LooseColumn = Record<string, unknown>;
+const anyColumn: z.ZodType<LooseColumn> = z.lazy(() => columnSchema as unknown as z.ZodType<LooseColumn>);
+/** A column spec without a key (one is filled in). */
+const keylessColumn = z.preprocess((v) => (v && typeof v === "object" ? { key: "v", ...(v as object) } : v), anyColumn);
 
 /**
- * Work over the items of an array field. Each item is seen as `item` next to the row's
- * own fields; `derive` adds helper fields per item, `where` keeps items, then each kept
- * item becomes `value` (one value), `shape` (an object) or stays as is. `first` returns
- * the first kept item only; `join` joins the results into one text.
+ * Work over the items of an array field (or several, joined). Each item is seen as `item`
+ * next to the row's own fields; `derive` adds helper fields per item, `where` keeps items,
+ * then each kept item becomes `value` (one value), `shape` (an object) or stays as is.
+ * `unique` drops repeats, `sort` sorts text; `first` returns the first kept item only and
+ * `join` joins the results into one text.
  */
 const eachSchema = z
   .object({
-    items: field,
-    derive: z.array(z.object({ key: z.string().regex(NAME_RE), ...baseSource }).strict()).max(6).optional(),
+    items: z.union([field, z.array(field).min(1).max(4)]),
+    derive: z.array(anyColumn).max(6).optional(),
     where: z.array(conditionSchema).max(8).optional(),
-    value: itemValueSchema.optional(),
-    shape: z.record(z.string().regex(NAME_RE), itemValueSchema).optional(),
+    value: keylessColumn.optional(),
+    shape: z.record(z.string().regex(NAME_RE), keylessColumn).optional(),
+    unique: z.literal(true).optional(),
+    sort: z.literal(true).optional(),
     first: z.literal(true).optional(),
     join: z.string().max(10).optional(),
   })
@@ -111,6 +117,8 @@ const caseSchema = z
   })
   .strict();
 
+const FORMAT = z.enum(["date", "datetime", "minute", "boolean", "truthy", "trim", "lower", "uri", "number", "round", "text"]);
+
 export const columnSchema = z
   .object({
     key: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/),
@@ -127,11 +135,12 @@ export const columnSchema = z
       .optional(),
     /**
      * date = YYYY-MM-DD, datetime = "YYYY-MM-DD HH:MM:SSZ", minute = "YYYY-MM-DD HH:MM",
-     * boolean = "true"/"false", truthy = true/false (a real boolean), trim, number (lenient, else 0), round, text (HTML to plain text).
+     * boolean = "true"/"false", truthy = true/false (a real boolean), trim, lower (lower case), uri (URL-encoded),
+     * number (lenient, else 0), round, text (HTML to plain text). Several apply in order.
      */
-    format: z.enum(["date", "datetime", "minute", "boolean", "truthy", "trim", "number", "round", "text"]).optional(),
+    format: z.union([FORMAT, z.array(FORMAT).min(1).max(3)]).optional(),
     /** Used when the value is null/undefined (or an empty list). */
-    default: z.union([z.string(), z.number(), z.boolean(), z.null()]).optional(),
+    default: z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.unknown()), z.record(z.string(), z.unknown())]).optional(),
     /** Also use the default for an empty string. */
     defaultOnEmpty: z.literal(true).optional(),
   })
@@ -224,6 +233,10 @@ function fromSource(src: Source, row: Row, out: Record<string, unknown>, env: Va
     const v = getField(row, src.size, ctx);
     return Array.isArray(v) ? v.length : 0;
   }
+  if (src.split) {
+    const v = getField(row, src.split.field, ctx);
+    return typeof v === "string" ? v.split(new RegExp(src.split.pattern)).map((x) => x.trim()).filter(Boolean) : [];
+  }
   if (src.each) return eachValue(src.each, row, out, env);
   if (src.parts) {
     const texts = src.parts.items
@@ -237,26 +250,31 @@ function fromSource(src: Source, row: Row, out: Record<string, unknown>, env: Va
 }
 
 function eachValue(spec: z.infer<typeof eachSchema>, row: Row, out: Record<string, unknown>, env: ValueEnv): unknown {
-  const items = getField(row, spec.items, { out });
-  const one = (src: z.infer<typeof itemValueSchema>, ctx: Row) => {
-    const v = fromSource(src as Source, ctx, out, env);
-    return (v === null || v === undefined) && src.default !== undefined ? structuredClone(src.default) : v;
-  };
-  const kept: unknown[] = [];
-  for (const item of Array.isArray(items) ? items : []) {
-    let ctx: Row = { ...row, item };
-    for (const d of spec.derive ?? []) ctx = { ...ctx, [d.key]: fromSource(d as Source, ctx, out, env) };
+  const items = (Array.isArray(spec.items) ? spec.items : [spec.items]).flatMap((p) => {
+    const v = getField(row, p, { out });
+    return Array.isArray(v) ? v : [];
+  });
+  let kept: unknown[] = [];
+  for (const item of items) {
+    const ctx = deriveFields(spec.derive as ColumnSpec[] | undefined, { ...row, item }, env);
     if (!matchesAll(ctx, spec.where, env.now, { out })) continue;
     const v = spec.value
-      ? one(spec.value, ctx)
+      ? computeValue(spec.value as ColumnSpec, ctx, out, env)
       : spec.shape
-        ? Object.fromEntries(Object.entries(spec.shape).map(([k, src]) => [k, one(src, ctx)]))
+        ? dropUndefined(Object.fromEntries(Object.entries(spec.shape).map(([k, c]) => [k, computeValue(c as ColumnSpec, ctx, out, env)])))
         : item;
     if (spec.first) return v;
     kept.push(v);
   }
   if (spec.first) return undefined;
+  if (spec.unique) kept = [...new Set(kept)];
+  if (spec.sort) kept.sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   return spec.join !== undefined ? kept.map((v) => (v === null || v === undefined ? "" : String(v))).join(spec.join) : kept;
+}
+
+function dropUndefined(o: Record<string, unknown>): Record<string, unknown> {
+  for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k];
+  return o;
 }
 
 /** HTML fragment to one line of plain text. */
@@ -278,6 +296,7 @@ export function htmlToText(value: string): string {
 
 function applyFormat(v: unknown, format: ColumnSpec["format"]): unknown {
   if (!format) return v;
+  if (Array.isArray(format)) return format.reduce<unknown>((x, f) => applyFormat(x, f), v);
   if (format === "boolean") return String(Boolean(v));
   if (format === "truthy") return Boolean(v);
   if (format === "number") return toNumber(v);
@@ -285,6 +304,8 @@ function applyFormat(v: unknown, format: ColumnSpec["format"]): unknown {
   if (format === "text") return htmlToText(typeof v === "string" ? v : "");
   if (typeof v !== "string") return v;
   if (format === "trim") return v.trim();
+  if (format === "lower") return v.toLowerCase();
+  if (format === "uri") return encodeURIComponent(v);
   if (format === "date") return v.slice(0, 10);
   if (format === "minute") return v.slice(0, 16).replace("T", " ");
   return v.replace("T", " ").replace(/\.\d{3}Z$/, "Z");
@@ -318,7 +339,7 @@ export function computeValue(col: ColumnSpec, row: Row, out: Record<string, unkn
     v = fromSource(col as Source, row, out, env);
   }
   v = applyFormat(v, col.format);
-  if ((v === null || v === undefined || (col.defaultOnEmpty && isEmpty(v))) && col.default !== undefined) v = col.default;
+  if ((v === null || v === undefined || (col.defaultOnEmpty && isEmpty(v))) && col.default !== undefined) v = structuredClone(col.default);
   return v;
 }
 

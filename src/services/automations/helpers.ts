@@ -7,7 +7,6 @@ import {
   AUTOMATION_DEFAULT_TEXT,
 } from "@/services/report-engine/automation-template";
 
-export const MICROSOFT_TENANT_APP_OWNER_ID = "f8cdef31-a31e-4b4a-93e4-5f571e91255a";
 
 export function asStringList(val: unknown, fallback: string[] = []): string[] {
   if (Array.isArray(val)) {

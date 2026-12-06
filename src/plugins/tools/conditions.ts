@@ -17,6 +17,8 @@ const CHECKS = [
   "notIn",
   "inList",
   "notInList",
+  "sameAs",
+  "notSameAs",
   "isEmpty",
   "notEmpty",
   "truthy",
@@ -45,6 +47,8 @@ export interface Condition {
   notIn?: (string | number | boolean | null)[];
   inList?: string;
   notInList?: string;
+  sameAs?: string;
+  notSameAs?: string;
   ignoreCase?: true;
   isEmpty?: true;
   notEmpty?: true;
@@ -90,7 +94,10 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       /** Like in / notIn, with the list read from a field (e.g. `input.excluded`). */
       inList: z.string().regex(FIELD_PATH_RE).optional(),
       notInList: z.string().regex(FIELD_PATH_RE).optional(),
-      /** equals / notEquals / in / notIn / inList / notInList compare text without case. */
+      /** Equal to (or different from) another field's value. */
+      sameAs: z.string().regex(FIELD_PATH_RE).optional(),
+      notSameAs: z.string().regex(FIELD_PATH_RE).optional(),
+      /** equals / notEquals / in / notIn / inList / notInList / sameAs / notSameAs compare text without case. */
       ignoreCase: z.literal(true).optional(),
       isEmpty: z.literal(true).optional(),
       notEmpty: z.literal(true).optional(),
@@ -149,6 +156,8 @@ export function testCondition(row: Row, c: Condition, now: Date, ctx: FieldConte
     const hit = Array.isArray(list) && v !== undefined && v !== null && list.some((x) => same(v, x, c.ignoreCase));
     return c.inList !== undefined ? hit : !hit;
   }
+  if (c.sameAs !== undefined) return same(v, getField(row, c.sameAs, ctx), c.ignoreCase);
+  if (c.notSameAs !== undefined) return !same(v, getField(row, c.notSameAs, ctx), c.ignoreCase);
   if (c.isEmpty) return isEmpty(v);
   if (c.notEmpty) return !isEmpty(v);
   if (c.truthy) return Boolean(v);

@@ -238,4 +238,71 @@ apply:
     expect((await def.plan(transport, {})).summary).toBe("No names.");
     expect(calls).toEqual(["/names"]);
   });
+
+  test("collect lists, single-object and list-field sources, per-row reads that may fail or repeat", async () => {
+    const yaml = `id: rows-sources
+version: 1.0.0
+title: Rows and sources
+summary: Exercises collect, readOne, rows and per-row read errors.
+category: governance
+riskLevel: low
+service: Microsoft Entra ID
+icon: entra
+permissions: [Policy.Read.All]
+schedule: daily
+recommendedMode: audit
+tags: [sample]
+inputs:
+  ids: { list: ids, matches: "^p-[0-9]+$" }
+plan:
+  collect:
+    domains: { read: { path: /organization }, value: { each: { items: domains, value: { field: item.name, format: lower } } } }
+  sources:
+    - rows: input.ids
+      steps:
+        - read: { path: "/things/{{value}}", as: thing, onError: skip }
+        - read: { path: "/owners/{{thing.owner}}", as: owner, onError: empty, cache: true }
+      action:
+        targetType: thing
+        targetId: "{{value}}"
+        targetLabel: "{{owner.name|nobody}}"
+        actionType: check
+        reason: "domains {{domainsText}}"
+        beforeState: {}
+        reportOnly: true
+        derive: [{ key: domainsText, each: { items: lists.domains, join: "+" } }]
+    - readOne: /policy
+      where: [{ field: state, notEquals: on }]
+      action: { targetType: policy, targetId: "{{id}}", targetLabel: "{{id}}", actionType: enable, reason: "{{state}}", beforeState: {}, reportOnly: true }
+  summary: { some: "{{count}} for {{row.value}}", none: "none" }
+apply:
+  writes: [{ method: PATCH, path: "/x/{{targetId}}", body: {} }]
+  afterState: {}
+`;
+    const { entries, quarantined } = loadYamlAutomations(dirWith({ "rows-sources.yaml": yaml }), { now: () => NOW });
+    expect(quarantined).toEqual([]);
+    const calls: string[] = [];
+    const one: Record<string, unknown> = { "/things/p-1": { owner: "o1" }, "/things/p-3": { owner: "o1" }, "/owners/o1": { name: "Olga" }, "/policy": { id: "pol", state: "off" } };
+    const transport = {
+      async get<T>(path: string) {
+        calls.push(path);
+        return { value: [{ domains: [{ name: "A.example" }, { name: "b.example" }] }] as T[], latencyMs: 0 };
+      },
+      async getOne<T>(path: string) {
+        calls.push(path);
+        if (!(path in one)) throw new Error("NotFound");
+        return { data: one[path] as T, latencyMs: 0 };
+      },
+    } as unknown as AutomationGraphTransport;
+    const plan = await entries[0].definition.plan(transport, { ids: ["p-1", "bad id", "p-2", "p-3"] });
+    expect(calls).toEqual(["/organization", "/things/p-1", "/things/p-2", "/things/p-3", "/owners/o1", "/policy"]);
+    expect(plan.actions.map((a) => `${a.targetId} ${a.targetLabel} ${a.reason}`)).toEqual([
+      "p-1 Olga domains a.example+b.example",
+      "p-3 Olga domains a.example+b.example",
+      "pol pol off",
+    ]);
+    // No evaluate step: every row read counts (3 ids that passed the input filter + the policy).
+    expect(plan.evaluatedCount).toBe(4);
+    expect(plan.summary).toBe("3 for p-1");
+  });
 });

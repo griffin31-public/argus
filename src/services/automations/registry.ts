@@ -3,12 +3,6 @@ import {
   breakGlassCaExclusionAutomation,
   caBaselineAndNamedLocationAutomation,
 } from "./catalog/conditional-access";
-import {
-  externalMailboxForwardingAutomation,
-  riskyWorkloadIdentityContainmentAutomation,
-  riskyOauthConsentRevocationAutomation,
-  tenantAuthPolicyGuardrailAutomation,
-} from "./catalog/identity-security";
 import { LIFECYCLE_AUTOMATIONS } from "./catalog/lifecycle";
 import { CUSTOM_AUTOMATIONS } from "./catalog/custom";
 import type { QuarantinedPlugin } from "@/plugins/declarative";
@@ -40,10 +34,6 @@ export const BUILTIN_AUTOMATION_ORDER: readonly string[] = [
 const TS_AUTOMATIONS: readonly AutomationDefinition[] = [
   breakGlassCaExclusionAutomation,
   caBaselineAndNamedLocationAutomation,
-  externalMailboxForwardingAutomation,
-  riskyWorkloadIdentityContainmentAutomation,
-  riskyOauthConsentRevocationAutomation,
-  tenantAuthPolicyGuardrailAutomation,
   ...LIFECYCLE_AUTOMATIONS,
 ];
 

@@ -4,6 +4,7 @@ import {
   buildRow,
   coalesce,
   columnSchema,
+  compileValueTree,
   computeStats,
   deriveFields,
   conditionSchema,
@@ -11,6 +12,7 @@ import {
   graphQuerySchema,
   matchesAll,
   renderTemplate,
+  renderValue,
   resolveDateTokens,
   statSchema,
   testCondition,
@@ -347,5 +349,37 @@ describe("list tools: each, size, notContains, case-insensitive lookups", () => 
   test("notContains is the opposite of contains", () => {
     expect(testCondition({ ids: ["[ZTDID]:abc"] }, cond({ field: "ids", notContains: "[ztdid]:" }), NOW)).toBe(false);
     expect(testCondition({ ids: [] }, cond({ field: "ids", notContains: "[ztdid]:" }), NOW)).toBe(true);
+  });
+});
+
+describe("more list tools: split, sort, formats, field comparisons, merged value trees", () => {
+  const env = { now: NOW };
+
+  test("split, each over several arrays with unique + sort, shape with cases", () => {
+    const row = { scope: " Mail.Send  user.read ", a: ["b", "a"], b: ["a", "c:1"] };
+    expect(deriveFields([col({ key: "s", split: { field: "scope", pattern: "\\s+" } })], row, env).s).toEqual(["Mail.Send", "user.read"]);
+    expect(deriveFields([col({ key: "u", each: { items: ["a", "b"], unique: true, sort: true } })], row, env).u).toEqual(["a", "b", "c:1"]);
+    const shaped = col({
+      key: "r",
+      each: { items: "b", shape: { kind: { cases: [{ when: [{ field: "item", contains: ":" }], value: "v6" }, { else: true, value: "v4" }] }, v: { field: "item" } } },
+    });
+    expect(deriveFields([shaped], row, env).r).toEqual([{ kind: "v4", v: "a" }, { kind: "v6", v: "c:1" }]);
+  });
+
+  test("format lists, lower and uri; object defaults", () => {
+    expect(buildRow([col({ key: "x", field: "v", format: ["trim", "lower"] })], { v: " A@B.example " }, env)).toEqual({ x: "a@b.example" });
+    expect(buildRow([col({ key: "x", field: "v", format: "uri" })], { v: "a b@c" }, env)).toEqual({ x: "a%20b%40c" });
+    expect(deriveFields([col({ key: "x", field: "nope", default: {} })], {}, env).x).toEqual({});
+  });
+
+  test("sameAs / notSameAs compare two fields", () => {
+    expect(testCondition({ a: false, b: false }, cond({ field: "a", sameAs: "b" }), NOW)).toBe(true);
+    expect(testCondition({ a: "X", b: "x" }, cond({ field: "a", notSameAs: "b", ignoreCase: true }), NOW)).toBe(false);
+  });
+
+  test("value trees merge objects and leave out missing keys", () => {
+    const { tree, errors } = compileValueTree({ m: { $merge: [{ $: { field: "cur" } }, { b: 2 }] }, gone: { $: { field: "nope" } }, kept: null });
+    expect(errors).toEqual([]);
+    expect(renderValue(tree, { cur: { a: 1, b: 1 } }, env)).toEqual({ m: { a: 1, b: 2 }, kept: null });
   });
 });
