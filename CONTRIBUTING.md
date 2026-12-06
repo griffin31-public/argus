@@ -16,7 +16,7 @@ Start with [Write your first report in 15 minutes](docs/04-Guides/write-a-report
 
 ## What we don't accept from outside contributors
 
-Automations, write actions (anything that changes a tenant), new Graph write permissions and TypeScript catalog plugins are built by the maintainers only. Pull requests from outside contributors that add them won't be accepted, however small. If you have an idea for one, open a **Report idea** issue and describe it. The `argus-plugin` skill in `.claude/skills/` is the maintainers' internal tool for this work; it isn't a contributor path.
+Automations, write actions (anything that changes a tenant), new Graph write permissions and TypeScript catalog plugins are built by the maintainers only. Pull requests from outside contributors that add them won't be accepted, however small. If you have an idea for one, open a **Report idea** issue and describe it.
 
 ## Report a bug or suggest a change
 

@@ -126,4 +126,4 @@ Both must pass. Show the user the `report:test` output.
 
 ## Not for contributors
 
-The `argus-plugin` skill (`bun run plugin:new`, TypeScript reports, automations, templates) is internal and used by the maintainers only. Pull requests from outside contributors that add automations, write actions, new Graph write scopes or TypeScript plugins won't be accepted. If a contributor's idea needs any of that, suggest a **Report idea** issue describing it.
+TypeScript reports, automations and templates (`bun run plugin:new`) are built by the maintainers only. Pull requests from outside contributors that add automations, write actions, new Graph write scopes or TypeScript plugins won't be accepted. If a contributor's idea needs any of that, suggest a **Report idea** issue describing it.
