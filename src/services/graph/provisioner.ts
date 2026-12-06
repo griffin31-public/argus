@@ -325,7 +325,7 @@ async function runProvisioningPipeline(
       const sp = await must(`/servicePrincipals?$filter=appId eq '${appId}'&$select=id`);
       const spId = (sp.json.value as Array<{ id: string }> | undefined)?.[0]?.id;
       if (!spId) throw new GraphStepError("Argus's app has no service principal in this tenant");
-      const scope = await applySenderScope(graphBetaCall(accessToken, f), { spId, appId, senders: configuredSenders() });
+      const scope = await applySenderScope(graphBetaCall(accessToken, f), { spId, senders: configuredSenders() });
       saveMailScope(scope);
       setStep(session, "mailscope", { status: "done", detail: `Limited to ${scope.senders.join(", ")} (active within 2 hours)` });
       session.phase = "succeeded";
@@ -749,7 +749,7 @@ async function runProvisioningPipeline(
     activeStep = "mailscope";
     setStep(session, "mailscope", { status: "running" });
     try {
-      const scope = await applySenderScope(graphBetaCall(accessToken, f), { spId, appId, senders: configuredSenders() });
+      const scope = await applySenderScope(graphBetaCall(accessToken, f), { spId, senders: configuredSenders() });
       saveMailScope(scope);
       setStep(session, "mailscope", { status: "done", detail: `Limited to ${scope.senders.join(", ")} (active within 2 hours)` });
     } catch (scopeErr) {

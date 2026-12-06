@@ -2,16 +2,20 @@ import { isEmailAddress } from "@/db/dao/users";
 
 /**
  * Limits Argus's app to its sender mailbox(es) with Exchange Online RBAC for Applications,
- * over Microsoft Graph (beta: /roleManagement/exchange). One custom app scope per Argus
- * app, filtered to the configured senders, plus "Application Mail.Read" (bounces) and
- * "Application Mail.Send" assignments on it. Idempotent: re-run on every sender change.
+ * over Microsoft Graph (beta: /roleManagement/exchange): one "Application Mail.Read" and one
+ * "Application Mail.Send" assignment per sender, each scoped to that sender's user object
+ * (directoryScopeId "/Users/{id}"). Idempotent: re-run on every sender change; assignments
+ * for senders no longer configured, or tenant-wide ones, are removed.
+ *
+ * SAFETY: every created assignment is read back. Exchange silently stored a custom-app-scope
+ * assignment as tenant-wide in a real tenant (2026-12-06), so anything not stored exactly as
+ * requested is deleted again and the call fails. Never trust the POST response alone.
  *
  * Runs only with the signed-in admin's delegated token (RoleManagement.ReadWrite.Exchange),
  * never with Argus's own app token. Microsoft applies it in 30 minutes to 2 hours.
- * Verified against a real tenant 2026-12-06 (tasks/bounce-back.md, "Spike results").
  */
 
-/** One Graph beta call with the admin's token. Paths start at /roleManagement/... */
+/** One Graph beta call with the admin's token. Paths start at /roleManagement/... or /users/... */
 export type ScopeCall = (
   method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
@@ -19,33 +23,24 @@ export type ScopeCall = (
 ) => Promise<{ status: number; json: Record<string, unknown> }>;
 
 export interface SenderScopeResult {
-  scopeId: string;
-  assignmentIds: string[];
   senders: string[];
-  filter: string;
-  /** False when an existing scope was updated. */
-  created: boolean;
+  /** directoryScopeId per sender, e.g. "/Users/<object id>". */
+  scopes: string[];
+  assignmentIds: string[];
+  removed: number;
+}
+
+interface Assignment {
+  id: string;
+  principalId: string;
+  roleDefinitionId: string;
+  directoryScopeId?: string | null;
+  appScopeId?: string | null;
 }
 
 const ROLES = ["Application Mail.Read", "Application Mail.Send"] as const;
 
-/** Exchange recipient filter for the senders. Refuses anything that is not a plain email address. */
-export function senderFilter(senders: string[]): string {
-  if (senders.length === 0) throw new Error("No sender mailbox to limit Argus to");
-  return senders
-    .map((s) => {
-      const a = s.trim();
-      if (!isEmailAddress(a) || /\s/.test(a)) throw new Error(`Not an email address: ${a}`);
-      return `PrimarySmtpAddress -eq '${a.replace(/'/g, "''")}'`;
-    })
-    .join(" -or ");
-}
-
-function list<T>(json: Record<string, unknown>): T[] {
-  return (json.value as T[] | undefined) ?? [];
-}
-
-function must<T extends { status: number; json: Record<string, unknown> }>(res: T, what: string): T {
+function must(res: { status: number; json: Record<string, unknown> }, what: string) {
   if (res.status >= 300) {
     const msg = (res.json.error as { message?: string } | undefined)?.message ?? `HTTP ${res.status}`;
     throw new Error(`${what} failed: ${msg}`);
@@ -53,62 +48,84 @@ function must<T extends { status: number; json: Record<string, unknown> }>(res: 
   return res;
 }
 
+/** Every page of a Graph list (Exchange returns built-in assignments too, so it pages). */
+async function listAll<T>(call: ScopeCall, path: string, what: string): Promise<T[]> {
+  const out: T[] = [];
+  let next: string | undefined = path;
+  for (let page = 0; next && page < 50; page++) {
+    const res = must(await call("GET", next), what);
+    out.push(...((res.json.value as T[] | undefined) ?? []));
+    const link = res.json["@odata.nextLink"];
+    next = typeof link === "string" ? link.replace(/^https:\/\/graph\.microsoft\.com\/beta/, "") : undefined;
+  }
+  return out;
+}
+
+export function validSenders(senders: string[]): string[] {
+  const seen = new Set<string>();
+  const unique = senders.map((s) => s.trim()).filter((s) => !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase()));
+  if (unique.length === 0) throw new Error("No sender mailbox to limit Argus to");
+  for (const a of unique) if (!isEmailAddress(a) || /\s/.test(a)) throw new Error(`Not an email address: ${a}`);
+  return unique;
+}
+
 export async function applySenderScope(
   call: ScopeCall,
-  opts: { spId: string; appId: string; senders: string[] },
+  opts: { spId: string; senders: string[] },
 ): Promise<SenderScopeResult> {
-  const senders = [...new Map(opts.senders.map((s) => [s.trim().toLowerCase(), s.trim()])).values()];
-  const filter = senderFilter(senders);
+  const senders = validSenders(opts.senders);
+  const principalId = `/ServicePrincipals/${opts.spId}`;
 
-  const defs = list<{ id: string; displayName: string }>(
-    must(await call("GET", "/roleManagement/exchange/roleDefinitions?$top=999"), "Reading Exchange roles").json,
-  );
+  const defs = await listAll<{ id: string; displayName: string }>(call, "/roleManagement/exchange/roleDefinitions?$top=999", "Reading Exchange roles");
   const roleIds = ROLES.map((name) => {
     const def = defs.find((d) => d.displayName === name);
     if (!def) throw new Error(`This tenant has no "${name}" role in Exchange Online`);
     return def.id;
   });
 
-  const name = `Argus senders (${opts.appId})`;
-  const customAttributes = { Exclusive: false, RecipientFilter: filter };
-  const existing = list<{ id: string; displayName: string; customAttributes?: { RecipientFilter?: string } }>(
-    must(await call("GET", "/roleManagement/exchange/customAppScopes"), "Reading Exchange scopes").json,
-  ).find((s) => s.displayName === name);
-
-  let scopeId: string;
-  if (existing) {
-    scopeId = existing.id;
-    if (existing.customAttributes?.RecipientFilter !== filter) {
-      must(await call("PATCH", `/roleManagement/exchange/customAppScopes/${scopeId}`, { customAttributes }), "Updating the sender scope");
-    }
-  } else {
-    const created = must(
-      await call("POST", "/roleManagement/exchange/customAppScopes", { type: "RecipientScope", displayName: name, customAttributes }),
-      "Creating the sender scope",
-    );
-    scopeId = String(created.json.id);
+  const scopes: string[] = [];
+  for (const s of senders) {
+    const user = must(await call("GET", `/users/${encodeURIComponent(s)}?$select=id`), `Finding mailbox ${s}`);
+    scopes.push(`/Users/${String(user.json.id)}`);
   }
 
-  const principalId = `/ServicePrincipals/${opts.spId}`;
-  const current = list<{ id: string; principalId: string; roleDefinitionId: string; appScopeId?: string | null }>(
-    must(await call("GET", "/roleManagement/exchange/roleAssignments"), "Reading Exchange role assignments").json,
-  ).filter((a) => a.principalId === principalId && a.appScopeId === scopeId);
+  const mine = (await listAll<Assignment>(call, "/roleManagement/exchange/roleAssignments", "Reading Exchange role assignments")).filter(
+    (a) => a.principalId === principalId && roleIds.includes(a.roleDefinitionId),
+  );
+
+  // Remove what is broader than wanted (tenant-wide, custom scopes) or for senders no longer configured.
+  let removed = 0;
+  for (const a of mine) {
+    const keep = !a.appScopeId && a.directoryScopeId && scopes.includes(a.directoryScopeId);
+    if (keep) continue;
+    must(await call("DELETE", `/roleManagement/exchange/roleAssignments/${a.id}`), "Removing an old mailbox assignment");
+    removed++;
+  }
 
   const assignmentIds: string[] = [];
-  for (const roleDefinitionId of roleIds) {
-    const have = current.find((a) => a.roleDefinitionId === roleDefinitionId);
-    if (have) {
-      assignmentIds.push(have.id);
-      continue;
+  for (const directoryScopeId of scopes) {
+    for (const roleDefinitionId of roleIds) {
+      const have = mine.find((a) => !a.appScopeId && a.directoryScopeId === directoryScopeId && a.roleDefinitionId === roleDefinitionId);
+      if (have) {
+        assignmentIds.push(have.id);
+        continue;
+      }
+      const made = must(
+        await call("POST", "/roleManagement/exchange/roleAssignments", { principalId, roleDefinitionId, directoryScopeId, appScopeId: null }),
+        "Assigning the mailbox role",
+      );
+      const id = String(made.json.id);
+      // Read back: only what Exchange actually stored counts.
+      const back = must(await call("GET", `/roleManagement/exchange/roleAssignments/${id}`), "Checking the mailbox assignment");
+      if (back.json.directoryScopeId !== directoryScopeId || back.json.appScopeId) {
+        await call("DELETE", `/roleManagement/exchange/roleAssignments/${id}`);
+        throw new Error(`Exchange stored a broader assignment than requested (${String(back.json.directoryScopeId)}); it was removed`);
+      }
+      assignmentIds.push(id);
     }
-    const made = must(
-      await call("POST", "/roleManagement/exchange/roleAssignments", { principalId, roleDefinitionId, directoryScopeId: "/", appScopeId: scopeId }),
-      "Assigning the mailbox role",
-    );
-    assignmentIds.push(String(made.json.id));
   }
 
-  return { scopeId, assignmentIds, senders, filter, created: !existing };
+  return { senders, scopes, assignmentIds, removed };
 }
 
 /** ScopeCall bound to an admin access token, using fetch against Graph beta. */
