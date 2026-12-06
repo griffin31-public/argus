@@ -58,7 +58,7 @@ drizzle/           # generated SQLite migrations (0000–0030)
 ## Contributor vs maintainer work
 
 - **Outside contributors** add only community reports: `community-reports/<id>.yaml` + `<id>.md`, read-only, built with `bun run report:new <id>` and checked with `bun run report:test <id>` and `bun run plugin:validate`. Agents follow `.claude/skills/argus-community-report/SKILL.md`.
-- **Maintainers only:** TypeScript plugins, automations, templates and anything that changes a tenant (`bun run plugin:new`, `.claude/skills/argus-plugin/SKILL.md`). PRs from outside contributors that add automations or write actions aren't accepted.
+- **Maintainers only:** TypeScript plugins, automations, templates and anything that changes a tenant (`bun run plugin:new`). PRs from outside contributors that add automations or write actions aren't accepted.
 
 ## Conventions & Anti-Patterns
 
