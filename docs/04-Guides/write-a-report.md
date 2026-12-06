@@ -173,6 +173,7 @@ I want an Argus community report that: <describe what it should find, e.g. "list
 app registrations whose owners are all disabled users">.
 
 Rules (follow exactly):
+- If you can load skills, use the argus-community-report skill in .claude/skills/.
 - Read docs/04-Guides/write-a-report.md and the two examples in community-reports/.
 - Create exactly two files: community-reports/<id>.yaml and community-reports/<id>.md.
   Do not change any other file.
@@ -198,8 +199,8 @@ Rules (follow exactly):
 
 **My Graph query needs `ConsistencyLevel: eventual` / `$count` (advanced queries).** Not supported in YAML yet. Use a simpler `filter` plus `where`, or open a Report idea issue.
 
-**My Graph path isn't supported.** `report:test` says so. Open a **Report idea** issue, or add the path and its read permission to `PATH_PERMISSIONS` in your PR so a maintainer can review it.
+**My Graph path isn't supported.** `report:test` says so. Open a **Report idea** issue with the path you need, and a maintainer will add it.
 
-**My report needs logic YAML can't express (joins, scoring, several calls).** Write a TypeScript plugin instead: `bun run plugin:new <id>` (see the `argus-plugin` skill in `.claude/skills/`). Same contract, more power, more review.
+**My report needs logic YAML can't express (joins, scoring, several calls).** Open a **Report idea** issue and describe it. TypeScript plugins and automations are built by the maintainers only, so pull requests from outside contributors that add them, or any write action, won't be accepted.
 
 **Where does my report show up?** In the Argus catalog with a *Community report* badge and your GitHub handle, and in [report-catalog.md](report-catalog.md) under *Community reports*.
