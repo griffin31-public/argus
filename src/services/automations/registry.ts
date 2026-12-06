@@ -1,14 +1,8 @@
 import type { AutomationDefinition } from "./types";
-import {
-  breakGlassCaExclusionAutomation,
-  caBaselineAndNamedLocationAutomation,
-} from "./catalog/conditional-access";
-import { LIFECYCLE_AUTOMATIONS } from "./catalog/lifecycle";
-import { CUSTOM_AUTOMATIONS } from "./catalog/custom";
 import type { QuarantinedPlugin } from "@/plugins/declarative";
 import { loadYamlAutomations, type YamlAutomationEntry } from "@/plugins/yaml-automations";
 
-/** Catalog order of every built-in automation, TypeScript or YAML (`automations/`). */
+/** Catalog order of the built-in automations (`automations/*.yaml`). */
 export const BUILTIN_AUTOMATION_ORDER: readonly string[] = [
   "break-glass-ca-exclusion-guardrail",
   "ca-baseline-and-named-location-guardrail",
@@ -31,31 +25,18 @@ export const BUILTIN_AUTOMATION_ORDER: readonly string[] = [
   "unsupported-os-lifecycle",
 ];
 
-const TS_AUTOMATIONS: readonly AutomationDefinition[] = [
-  breakGlassCaExclusionAutomation,
-  caBaselineAndNamedLocationAutomation,
-  ...LIFECYCLE_AUTOMATIONS,
-];
-
 const yamlLoad = loadYamlAutomations();
 const YAML_ENTRIES = new Map<string, YamlAutomationEntry>(yamlLoad.entries.map((e) => [e.spec.id, e]));
 const QUARANTINED: QuarantinedPlugin[] = [...yamlLoad.quarantined];
-for (const e of yamlLoad.entries) {
-  if (TS_AUTOMATIONS.some((d) => d.id === e.spec.id)) {
-    QUARANTINED.push({ id: e.spec.id, file: e.file, errors: [`id "${e.spec.id}" collides with a TypeScript automation`] });
-    YAML_ENTRIES.delete(e.spec.id);
-  }
-}
 
 function rank(id: string): number {
   const i = BUILTIN_AUTOMATION_ORDER.indexOf(id);
   return i === -1 ? BUILTIN_AUTOMATION_ORDER.length : i;
 }
 
-export const BUILTIN_AUTOMATIONS: readonly AutomationDefinition[] = [
-  ...[...TS_AUTOMATIONS, ...[...YAML_ENTRIES.values()].map((e) => e.definition)].sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id)),
-  ...CUSTOM_AUTOMATIONS,
-];
+export const BUILTIN_AUTOMATIONS: readonly AutomationDefinition[] = [...YAML_ENTRIES.values()]
+  .map((e) => e.definition)
+  .sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
 
 /** YAML automation files that failed to load (they fail `plugin:validate`). */
 export function getQuarantinedAutomations(): QuarantinedPlugin[] {

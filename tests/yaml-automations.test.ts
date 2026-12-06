@@ -295,7 +295,8 @@ apply:
       },
     } as unknown as AutomationGraphTransport;
     const plan = await entries[0].definition.plan(transport, { ids: ["p-1", "bad id", "p-2", "p-3"] });
-    expect(calls).toEqual(["/organization", "/things/p-1", "/things/p-2", "/things/p-3", "/owners/o1", "/policy"]);
+    // Rows go through the steps one at a time; the second /owners/o1 comes from the cache.
+    expect(calls).toEqual(["/organization", "/things/p-1", "/owners/o1", "/things/p-2", "/things/p-3", "/policy"]);
     expect(plan.actions.map((a) => `${a.targetId} ${a.targetLabel} ${a.reason}`)).toEqual([
       "p-1 Olga domains a.example+b.example",
       "p-3 Olga domains a.example+b.example",
@@ -304,5 +305,52 @@ apply:
     // No evaluate step: every row read counts (3 ids that passed the input filter + the policy).
     expect(plan.evaluatedCount).toBe(4);
     expect(plan.summary).toBe("3 for p-1");
+  });
+
+  test("fail cases stop the plan; collect when/unique; evaluated from a list; list counts in the summary", async () => {
+    const yaml = `id: fail-and-count
+version: 1.0.0
+title: Fail and count
+summary: Exercises fail steps, collect options and the evaluated override.
+category: governance
+riskLevel: low
+service: Microsoft Entra ID
+icon: entra
+permissions: [Group.Read.All]
+schedule: daily
+recommendedMode: audit
+tags: [sample]
+inputs:
+  names: { list: names }
+plan:
+  collect:
+    names:
+      rows: input.names
+      steps:
+        - fail: [{ when: [{ field: value, matches: "^bad" }], message: 'Bad name "{{value}}"' }]
+    unique: { rows: input.names, value: { field: value, format: lower }, unique: true }
+    people: { when: [{ field: input.names, notEmpty: true }], read: { path: /people } }
+  stop:
+    - { when: [{ field: counts.names, equals: 0 }], summary: "No names." }
+  rows: lists.unique
+  action: { targetType: name, targetId: "{{value}}", targetLabel: "{{value}}", actionType: note, reason: x, beforeState: {}, reportOnly: true }
+  evaluated: lists.people
+  summary: { some: "{{count}} of {{counts.names}} names, {{evaluated}} people", none: none }
+apply:
+  writes: [{ method: PATCH, path: "/x", body: {} }]
+  afterState: {}
+`;
+    const { entries, quarantined } = loadYamlAutomations(dirWith({ "fail-and-count.yaml": yaml }), { now: () => NOW });
+    expect(quarantined).toEqual([]);
+    const def = entries[0].definition;
+    const read = recorder([{ id: "p1" }, { id: "p2" }, { id: "p3" }]);
+    const plan = await def.plan(read.transport, { names: ["Ann", "ann", "Bob"] });
+    expect(plan.actions.map((a) => a.targetId)).toEqual(["ann", "bob"]);
+    expect(plan.evaluatedCount).toBe(3);
+    expect(plan.summary).toBe("2 of 3 names, 3 people");
+    await expect(def.plan(read.transport, { names: ["ok", "bad-1"] })).rejects.toThrow('Bad name "bad-1"');
+    read.calls.length = 0;
+    expect((await def.plan(read.transport, {})).summary).toBe("No names.");
+    expect(read.calls).toEqual([]);
   });
 });

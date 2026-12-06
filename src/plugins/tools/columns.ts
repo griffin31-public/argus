@@ -82,7 +82,7 @@ const anyColumn: z.ZodType<LooseColumn> = z.lazy(() => columnSchema as unknown a
 const keylessColumn = z.preprocess((v) => (v && typeof v === "object" ? { key: "v", ...(v as object) } : v), anyColumn);
 
 /**
- * Work over the items of an array field (or several, joined). Each item is seen as `item`
+ * Work over the items of an array field (or several, joined; a plain value counts as one item). Each item is seen as `item` (or `as`)
  * next to the row's own fields; `derive` adds helper fields per item, `where` keeps items,
  * then each kept item becomes `value` (one value), `shape` (an object) or stays as is.
  * `unique` drops repeats, `sort` sorts text; `first` returns the first kept item only and
@@ -90,11 +90,14 @@ const keylessColumn = z.preprocess((v) => (v && typeof v === "object" ? { key: "
  */
 const eachSchema = z
   .object({
-    items: z.union([field, z.array(field).min(1).max(4)]),
+    items: z.union([field, z.array(field).min(1).max(8)]),
+    /** Name for the current item (default `item`), so an `each` inside another can see both. */
+    as: z.string().regex(NAME_RE).default("item"),
     derive: z.array(anyColumn).max(6).optional(),
     where: z.array(conditionSchema).max(8).optional(),
     value: keylessColumn.optional(),
-    shape: z.record(z.string().regex(NAME_RE), keylessColumn).optional(),
+    /** Object keys are names, or Graph annotations such as `@odata.type`. */
+    shape: z.record(z.string().regex(/^@?[A-Za-z_][A-Za-z0-9_.]*$/), keylessColumn).optional(),
     unique: z.literal(true).optional(),
     sort: z.literal(true).optional(),
     first: z.literal(true).optional(),
@@ -252,11 +255,11 @@ function fromSource(src: Source, row: Row, out: Record<string, unknown>, env: Va
 function eachValue(spec: z.infer<typeof eachSchema>, row: Row, out: Record<string, unknown>, env: ValueEnv): unknown {
   const items = (Array.isArray(spec.items) ? spec.items : [spec.items]).flatMap((p) => {
     const v = getField(row, p, { out });
-    return Array.isArray(v) ? v : [];
+    return Array.isArray(v) ? v : v === null || v === undefined ? [] : [v];
   });
   let kept: unknown[] = [];
   for (const item of items) {
-    const ctx = deriveFields(spec.derive as ColumnSpec[] | undefined, { ...row, item }, env);
+    const ctx = deriveFields(spec.derive as ColumnSpec[] | undefined, { ...row, [spec.as]: item }, env);
     if (!matchesAll(ctx, spec.where, env.now, { out })) continue;
     const v = spec.value
       ? computeValue(spec.value as ColumnSpec, ctx, out, env)

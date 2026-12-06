@@ -21,6 +21,7 @@ const CHECKS = [
   "notSameAs",
   "isEmpty",
   "notEmpty",
+  "exists",
   "truthy",
   "falsy",
   "contains",
@@ -31,6 +32,7 @@ const CHECKS = [
   "atLeast",
   "lessThan",
   "atMost",
+  "versionBelow",
   "withinDays",
   "olderThanDays",
   "moreThanDays",
@@ -52,6 +54,8 @@ export interface Condition {
   ignoreCase?: true;
   isEmpty?: true;
   notEmpty?: true;
+  exists?: true;
+  versionBelow?: string;
   truthy?: true;
   falsy?: true;
   contains?: string | string[];
@@ -101,6 +105,10 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       ignoreCase: z.literal(true).optional(),
       isEmpty: z.literal(true).optional(),
       notEmpty: z.literal(true).optional(),
+      /** Not null/undefined (an empty list or text still exists). */
+      exists: z.literal(true).optional(),
+      /** A dotted version (e.g. 10.0.19045) lower than the version in this field. */
+      versionBelow: z.string().regex(FIELD_PATH_RE).optional(),
       truthy: z.literal(true).optional(),
       falsy: z.literal(true).optional(),
       contains: z.union([z.string(), z.array(z.string()).min(1)]).optional(),
@@ -134,6 +142,17 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
 
 const DAY_MS = 86_400_000;
 
+/** Numeric dotted-version compare: <0, 0 or >0. Non-numeric parts count as 0. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split(".").map((p) => Number.parseInt(p, 10) || 0);
+  const pb = b.split(".").map((p) => Number.parseInt(p, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
 function same(a: unknown, b: unknown, ignoreCase?: true): boolean {
   if (ignoreCase && typeof a === "string" && typeof b === "string") return a.toLowerCase() === b.toLowerCase();
   return a === b;
@@ -160,6 +179,12 @@ export function testCondition(row: Row, c: Condition, now: Date, ctx: FieldConte
   if (c.notSameAs !== undefined) return !same(v, getField(row, c.notSameAs, ctx), c.ignoreCase);
   if (c.isEmpty) return isEmpty(v);
   if (c.notEmpty) return !isEmpty(v);
+  if (c.exists) return v !== null && v !== undefined;
+  if (c.versionBelow !== undefined) {
+    const min = getField(row, c.versionBelow, ctx);
+    if (isEmpty(v) || isEmpty(min)) return false;
+    return compareVersions(String(v), String(min)) < 0;
+  }
   if (c.truthy) return Boolean(v);
   if (c.falsy) return !v;
   if (c.contains !== undefined || c.notContains !== undefined) {

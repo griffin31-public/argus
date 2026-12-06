@@ -36,8 +36,8 @@ import {
  * Like the YAML reports, an automation only wires shared tools together:
  *
  *   inputs:  job params, normalised (numbers with a minimum, lists, flags)
- *   plan:    lookups (tables) → stop cases → for each source: read → row steps
- *            (derive / evaluate / where / per-row read / stats) → actions built from
+ *   plan:    lookups (tables) → collect (lists) → stop cases → for each source: rows → row steps
+ *            (derive / evaluate / where / per-row read / stats / fail) → actions built from
  *            value trees (one per row, or one per item with `forEach`) → summary
  *   apply:   require → the writes for one action → its after-state
  *
@@ -124,6 +124,8 @@ const stepSchema = z.union([
   z.object({ read: readEachSchema }).strict(),
   /** Variables over the rows so far (e.g. how many approved admins remain), added to every row as `stats.*`. */
   z.object({ stats: z.record(z.string().regex(NAME), statSchema) }).strict(),
+  /** Fail the plan with `message` (a template) on the first row where a case passes, e.g. a bad rule or a dynamic group. */
+  z.object({ fail: z.array(z.object({ when: conditions, message: z.string().min(1).max(300) }).strict()).min(1).max(4) }).strict(),
 ]);
 
 const actionSchema = z
@@ -184,7 +186,15 @@ const sourceSchema = z
 
 /** Rows gathered before the sources, visible on every row as `lists.<name>` (rows, or `value` per row with lists flattened). */
 const collectSchema = z
-  .object({ ...rowsShape, steps: z.array(stepSchema).max(8).optional(), value: columnSchemaKeyless.optional() })
+  .object({
+    /** Only collect when these tests pass (they see `input` and earlier lists); otherwise the list is empty. */
+    when: conditions.optional(),
+    ...rowsShape,
+    steps: z.array(stepSchema).max(8).optional(),
+    value: columnSchemaKeyless.optional(),
+    /** Drop repeated values. */
+    unique: z.literal(true).optional(),
+  })
   .strict();
 
 /** A prior read turned into a table keyed by a field, for `lookup` values. */
@@ -218,7 +228,7 @@ export const yamlAutomationSchema = z
         /** Read first; each becomes a table (`lookup: { table: <name> }`) and `lookups.<name>` (its size) for `stop`. */
         lookups: z.record(z.string().regex(NAME), lookupReadSchema).optional(),
         collect: z.record(z.string().regex(NAME), collectSchema).optional(),
-        /** End the plan early, with no actions, when a case passes (tests see `input` and `lookups.*`). */
+        /** End the plan early, with no actions, when a case passes (tests see `input`, `lookups.*` and `counts.*`, the sizes of the lists). */
         stop: z.array(z.object({ when: conditions, summary: z.string().min(1) }).strict()).max(4).optional(),
         /** One source written inline (`read`, steps, `action`)… */
         ...(Object.fromEntries(Object.entries(sourceShape).map(([k, v]) => [k, v.optional()])) as {
@@ -227,8 +237,13 @@ export const yamlAutomationSchema = z
         /** …or several, read in order. */
         sources: z.array(sourceSchema).min(1).max(4).optional(),
         /**
+         * What the evaluated count is, when it isn't the rows each source evaluates: a list
+         * (its size) or number among `lists.*`, `input.*` or `row.*` (the first row a source kept).
+         */
+        evaluated: z.string().regex(FIELD_PATH_RE).optional(),
+        /**
          * Plan summary. Templates see `count` (actions), `targets` (distinct targets), `evaluated`,
-         * `byType.<actionType>` (actions of that type), `row` (the first action's row) and `input`;
+         * `byType.<actionType>` (actions of that type), `row` (the first action's row), `counts.<list>` and `input`;
          * the first passing case wins.
          */
         summary: z.object({ cases: z.array(textCase).max(4).optional(), some: z.string().min(1), none: z.string().min(1) }).strict(),
@@ -352,7 +367,13 @@ export function buildYamlAutomation(
   });
   const collect = Object.entries(p.collect ?? {}).map(([name, c]) => [
     name,
-    { from: { read: c.read, readOne: c.readOne, rows: c.rows, keyOrder: order(`collect.${name}`) }, steps: c.steps ?? [], value: c.value as ColumnSpec | undefined },
+    {
+      when: c.when,
+      unique: c.unique,
+      from: { read: c.read, readOne: c.readOne, rows: c.rows, keyOrder: order(`collect.${name}`) },
+      steps: c.steps ?? [],
+      value: c.value as ColumnSpec | undefined,
+    },
   ] as const);
   const writes = spec.apply.writes.map((w, i) => ({
     ...(compile({ method: w.method, path: w.path, body: w.body }, `apply.writes[${i}]`) as { method: string; path: string; body?: unknown }),
@@ -393,43 +414,68 @@ export function buildYamlAutomation(
         return (Array.isArray(items) ? items : []).map((value) => ({ value, ...base }));
       };
 
-      /** Run row steps; returns the rows left and how many passed the last `evaluate`. */
-      const runSteps = async (start: Row[], steps: StepSpec[]): Promise<{ rows: Row[]; seen: number }> => {
-        let rows = start;
-        let seen = rows.length;
-        for (const step of steps) {
-          if ("derive" in step) rows = rows.map((r) => deriveFields(step.derive, r, env));
-          else if ("evaluate" in step) seen = (rows = rows.filter((r) => matchesAll(r, step.evaluate, at))).length;
-          else if ("where" in step) rows = rows.filter((r) => matchesAll(r, step.where, at));
-          else if ("stats" in step) {
-            const stats = computeStats(step.stats, rows, rows, at);
-            rows = rows.map((r) => ({ ...r, stats }));
-          } else {
+      /** One row through steps (until a `stats` barrier); null when a step drops it. */
+      const stepRow = async (start: Row, steps: StepSpec[], lastEvaluate: number, offset: number, counted: { n: number }): Promise<Row | null> => {
+        let r = start;
+        for (let i = 0; i < steps.length; i++) {
+          const step = steps[i];
+          if ("derive" in step) r = deriveFields(step.derive, r, env);
+          else if ("evaluate" in step || "where" in step) {
+            if (!matchesAll(r, "evaluate" in step ? step.evaluate : step.where, at)) return null;
+          } else if ("fail" in step) {
+            const hit = step.fail.find((f) => matchesAll(r, f.when, at));
+            if (hit) throw new Error(renderTemplate(hit.message, r));
+          } else if ("read" in step) {
             const rd = step.read;
-            const next: Row[] = [];
-            for (const r of rows) {
-              if (!matchesAll(r, rd.when, at)) {
-                next.push(r);
-                continue;
+            if (!matchesAll(r, rd.when, at)) continue;
+            const path = renderTemplate(rd.path, r);
+            let got: unknown;
+            if (rd.cache && cache.has(path)) got = cache.get(path);
+            else {
+              try {
+                got = rd.list ? (await transport.get<Row>(path)).value : (await transport.getOne<Row>(path)).data;
+              } catch (err) {
+                if (!rd.onError) throw err;
+                got = rd.onError === "skip" ? SKIP : rd.list ? [] : {};
               }
-              const path = renderTemplate(rd.path, r);
-              let got: unknown;
-              if (rd.cache && cache.has(path)) got = cache.get(path);
-              else {
-                try {
-                  got = rd.list ? (await transport.get<Row>(path)).value : (await transport.getOne<Row>(path)).data;
-                } catch (err) {
-                  if (!rd.onError) throw err;
-                  got = rd.onError === "skip" ? SKIP : rd.list ? [] : {};
-                }
-                if (rd.cache) cache.set(path, got);
-              }
-              if (got !== SKIP) next.push({ ...r, [rd.as]: got });
+              if (rd.cache) cache.set(path, got);
             }
-            rows = next;
+            if (got === SKIP) return null;
+            r = { ...r, [rd.as]: got };
           }
+          if (offset + i === lastEvaluate) counted.n++;
         }
-        return { rows, seen };
+        return r;
+      };
+
+      /**
+       * Run row steps: each row goes through them in turn (so per-row reads keep row order),
+       * with `stats` as a barrier over all rows. Returns the rows left and how many passed the
+       * last `evaluate` (all rows when there is none).
+       */
+      const runSteps = async (start: Row[], steps: StepSpec[]): Promise<{ rows: Row[]; seen: number }> => {
+        const lastEvaluate = steps.map((st) => "evaluate" in st).lastIndexOf(true);
+        const counted = { n: lastEvaluate < 0 ? start.length : 0 };
+        let rows = start;
+        let from = 0;
+        while (from <= steps.length) {
+          let to = steps.findIndex((st, i) => i >= from && "stats" in st);
+          if (to < 0) to = steps.length;
+          const part = steps.slice(from, to);
+          const next: Row[] = [];
+          for (const r of rows) {
+            const out = await stepRow(r, part, lastEvaluate, from, counted);
+            if (out) next.push(out);
+          }
+          rows = next;
+          if (to < steps.length) {
+            const st = steps[to] as { stats: Record<string, z.infer<typeof statSchema>> };
+            const stats = computeStats(st.stats, rows, rows, at);
+            rows = rows.map((r) => ({ ...r, stats }));
+          }
+          from = to + 1;
+        }
+        return { rows, seen: counted.n };
       };
 
       // Lookups: prior reads turned into tables.
@@ -446,18 +492,29 @@ export function buildYamlAutomation(
         env.tables![name] = table;
         sizes[name] = Object.keys(table).length;
       }
-      const stop = p.stop?.find((s) => matchesAll({ input, lookups: sizes }, s.when, at));
-      if (stop) return { evaluatedCount: 0, summary: renderTemplate(stop.summary, { input, lookups: sizes }), actions: [] };
-
       // Collections: rows gathered first, visible later as `lists.<name>`.
       const lists: Record<string, unknown[]> = {};
+      const counts: Record<string, number> = {};
       for (const [name, c] of collect) {
-        const { rows } = await runSteps(await fetchRows(c.from, { input, lists }), c.steps);
-        lists[name] = c.value ? rows.flatMap((r) => computeValue(c.value!, r, {}, env) as unknown) : rows;
+        let list: unknown[] = [];
+        if (matchesAll({ input, lists }, c.when, at)) {
+          const { rows } = await runSteps(await fetchRows(c.from, { input, lists }), c.steps);
+          list = c.value
+            ? rows.flatMap((r) => computeValue(c.value!, r, {}, env) as unknown)
+            : rows.map(({ input: _i, lists: _l, ...rest }) => rest);
+          if (c.unique) list = [...new Set(list)];
+        }
+        lists[name] = list;
+        counts[name] = list.length;
       }
+
+      const stopVars = { input, lookups: sizes, counts };
+      const stop = p.stop?.find((s) => matchesAll(stopVars, s.when, at));
+      if (stop) return { evaluatedCount: 0, summary: renderTemplate(stop.summary, stopVars), actions: [] };
 
       const actions: PlannedAutomationAction[] = [];
       const actionRows: Row[] = [];
+      let firstRow: Row | undefined;
       let evaluated = 0;
       for (const src of sources) {
         const base: Row = { input, lists };
@@ -471,6 +528,7 @@ export function buildYamlAutomation(
         }
         const { rows, seen } = await runSteps(fetched, src.steps);
         evaluated += seen;
+        firstRow ??= rows[0];
         for (const row of rows) {
           for (const a of src.actions) {
             const items = a.forEach ? getField(row, a.forEach) : [undefined];
@@ -485,9 +543,13 @@ export function buildYamlAutomation(
         }
       }
 
+      if (p.evaluated) {
+        const v = getField({ input, lists, row: firstRow ?? {} }, p.evaluated);
+        evaluated = Array.isArray(v) ? v.length : Number(v) || 0;
+      }
       const byType: Record<string, number> = {};
       for (const a of actions) byType[a.actionType] = (byType[a.actionType] ?? 0) + 1;
-      const vars = { count: actions.length, targets: new Set(actions.map((a) => a.targetId)).size, evaluated, byType, row: actionRows[0] ?? {}, input };
+      const vars = { count: actions.length, targets: new Set(actions.map((a) => a.targetId)).size, evaluated, byType, row: actionRows[0] ?? {}, counts, input };
       const hit = p.summary.cases?.find((c) => matchesAll(vars, c.when, at));
       return {
         evaluatedCount: evaluated,

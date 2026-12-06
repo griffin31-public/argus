@@ -1,0 +1,122 @@
+id: unsupported-os-lifecycle
+version: 1.0.0
+title: End-of-Support OS Device Lifecycle
+summary: "Finds Intune devices running an OS below your supported minimum per platform (e.g. Windows 10) and keeps them in an 'Unsupported OS' Entra group, removing devices once upgraded. Target that group with Conditional Access or Intune policies."
+category: devices
+riskLevel: low
+service: Microsoft Intune & Entra
+icon: intune
+permissions: [DeviceManagementManagedDevices.Read.All, Device.Read.All, GroupMember.ReadWrite.All, Group.Create]
+schedule: daily
+recommendedMode: audit
+tags: [lifecycle, devices, os, end-of-support, patching]
+pairedReport: device-compliance
+params:
+  - key: targetGroupId
+    label: Unsupported OS Group (Object ID)
+    type: string
+    description: Assigned cloud security group that holds end-of-support devices.
+    required: true
+    placeholder: 00000000-0000-0000-0000-000000000000
+    provision:
+      kind: securityGroup
+      displayName: Argus - Unsupported OS Devices
+      description: Devices below the supported OS minimum. Membership managed by Argus; target with CA/Intune.
+  - { key: minWindowsVersion, label: Minimum Windows Version, type: string, description: "10.0.22000 = Windows 11 (Windows 10 ended support Oct 2025).", defaultValue: "10.0.22000" }
+  - { key: minIosVersion, label: Minimum iOS / iPadOS Version, type: string, description: Leave empty to skip the platform., defaultValue: "17.0" }
+  - { key: minMacosVersion, label: Minimum macOS Version, type: string, description: Leave empty to skip the platform., defaultValue: "14.0" }
+  - { key: minAndroidVersion, label: Minimum Android Version, type: string, description: Leave empty to skip the platform., defaultValue: "13" }
+inputs:
+  group: { list: targetGroupId }
+  minWindows: { string: minWindowsVersion }
+  minIos: { string: minIosVersion }
+  minMacos: { string: minMacosVersion }
+  minAndroid: { string: minAndroidVersion }
+plan:
+  stop:
+    - { when: [{ field: input.group, isEmpty: true }], summary: Configure the Unsupported OS Group (Object ID) to evaluate devices. }
+  # One row: the target group, then the devices read next to it.
+  rows: input.group
+  steps:
+    - derive: [{ key: groupId, field: value, format: lower }]
+    # Only an assigned cloud group can be written to.
+    - fail:
+        - { when: [{ field: groupId, notMatches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }], message: '"{{groupId}}" is not a group object id (GUID)' }
+    - read: { path: "/groups/{{groupId}}?$select=id,displayName,groupTypes,onPremisesSyncEnabled", as: group }
+    - fail:
+        - { when: [{ field: group.groupTypes, contains: DynamicMembership }], message: "Group {{groupId}} is dynamic" }
+        - { when: [{ field: group.onPremisesSyncEnabled, truthy: true }], message: "Group {{groupId}} is synced from on-prem AD" }
+    - read: { path: "/deviceManagement/managedDevices?$select=id,deviceName,operatingSystem,osVersion,azureADDeviceId&$top=999", as: managed, list: true }
+    # Group membership uses the Entra device object id, not Intune's id or the deviceId GUID.
+    - read: { path: "/devices?$select=id,deviceId&$top=999", as: entra, list: true }
+    - read: { path: "/groups/{{groupId}}/members/microsoft.graph.device?$select=id&$top=999", as: members, list: true }
+    - derive:
+        - { key: groupName, fields: [group.displayName, groupId] }
+        # Devices with a minimum for their platform, an OS version and an Entra object.
+        - key: devices
+          each:
+            items: managed
+            as: d
+            derive:
+              - key: min
+                cases:
+                  - { when: [{ field: d.operatingSystem, equals: windows, ignoreCase: true }], field: input.minWindows }
+                  - { when: [{ field: d.operatingSystem, in: [ios, ipados], ignoreCase: true }], field: input.minIos }
+                  - { when: [{ field: d.operatingSystem, equals: macos, ignoreCase: true }], field: input.minMacos }
+                  - { when: [{ field: d.operatingSystem, equals: android, ignoreCase: true }], field: input.minAndroid }
+              - { key: objectId, each: { items: entra, where: [{ field: item.deviceId, notEmpty: true }, { field: item.deviceId, sameAs: d.azureADDeviceId, ignoreCase: true }], value: { field: item.id }, first: true } }
+            where:
+              - { field: min, notEmpty: true }
+              - { field: d.osVersion, notEmpty: true }
+              - { field: objectId, notEmpty: true }
+            shape:
+              objectId: { field: objectId }
+              label: { parts: { items: [{ fields: [d.deviceName, d.id] }, { template: "({{d.operatingSystem}} {{d.osVersion}})" }], separator: " " } }
+              reason: { template: "{{d.operatingSystem}} {{d.osVersion}} is below minimum {{min}}" }
+              below: { cases: [{ when: [{ field: d.osVersion, versionBelow: min }], value: true }, { else: true, value: false }] }
+        - { key: unsupported, each: { items: devices, where: [{ field: item.below, truthy: true }, { field: item.objectId, notInList: "members[].id" }] } }
+        - { key: supportedIds, each: { items: devices, where: [{ field: item.below, falsy: true }], value: { field: item.objectId } } }
+        # Upgraded devices leave the group; members we could not evaluate are left alone.
+        - { key: upgraded, each: { items: members, where: [{ field: item.id, inList: supportedIds }], value: { field: item.id } } }
+  actions:
+    - forEach: unsupported
+      targetType: device
+      targetId: "{{item.objectId}}"
+      targetLabel: "{{item.label}}"
+      actionType: add_group_member
+      reason: "{{item.reason}}"
+      beforeState: { groupId: "{{groupId}}", groupName: "{{groupName}}", member: false }
+      plannedAfterState: { groupId: "{{groupId}}", groupName: "{{groupName}}", member: true }
+      rollback:
+        method: DELETE
+        path: "/groups/{{groupId}}/members/{{item.objectId}}/$ref"
+        description: 'Remove "{{item.label}}" from group "{{groupName}}"'
+      meta: { groupId: "{{groupId}}", op: add }
+    - forEach: upgraded
+      targetType: device
+      targetId: "{{item}}"
+      targetLabel: "{{item}}"
+      actionType: remove_group_member
+      reason: OS upgraded to a supported version
+      beforeState: { groupId: "{{groupId}}", groupName: "{{groupName}}", member: true }
+      plannedAfterState: { groupId: "{{groupId}}", groupName: "{{groupName}}", member: false }
+      rollback:
+        method: POST
+        path: "/groups/{{groupId}}/members/$ref"
+        body: { "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/{{item}}" }
+        description: 'Re-add "{{item}}" to group "{{groupName}}"'
+      meta: { groupId: "{{groupId}}", op: remove }
+  evaluated: row.devices
+  summary:
+    some: '{{count}} device membership change(s) for "{{row.groupName}}".'
+    none: "All {{evaluated}} evaluated device(s) are correctly classified."
+apply:
+  writes:
+    - method: POST
+      path: "/groups/{{meta.groupId}}/members/$ref"
+      body: { "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/{{targetId}}" }
+      when: [{ field: meta.op, equals: add }]
+    - method: DELETE
+      path: "/groups/{{meta.groupId}}/members/{{targetId}}/$ref"
+      when: [{ field: meta.op, notEquals: add }]
+  afterState: { $: { field: plannedAfterState, default: {} } }

@@ -7,65 +7,6 @@ import {
   AUTOMATION_DEFAULT_TEXT,
 } from "@/services/report-engine/automation-template";
 
-
-export function asStringList(val: unknown, fallback: string[] = []): string[] {
-  if (Array.isArray(val)) {
-    return val
-      .map((x) => String(x ?? "").trim())
-      .filter(Boolean);
-  }
-  if (typeof val === "string") {
-    return val
-      .split(/[\n,;]+/)
-      .map((x) => x.trim())
-      .filter(Boolean);
-  }
-  return fallback;
-}
-
-export function asNumber(val: unknown, fallback: number, min = 0): number {
-  const n = typeof val === "number" ? val : Number(val);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.max(min, Math.round(n));
-}
-
-export function asBoolean(val: unknown, fallback: boolean): boolean {
-  if (typeof val === "boolean") return val;
-  if (val === "true") return true;
-  if (val === "false") return false;
-  return fallback;
-}
-
-export function asString(val: unknown, fallback = ""): string {
-  return typeof val === "string" && val.trim() ? val.trim() : fallback;
-}
-
-/**
- * Whole days since `iso`, or null when the date is unknown. Graph reports a never-set
- * DateTimeOffset as "0001-01-01T00:00:00Z" (e.g. an Intune device that has never synced),
- * so any pre-1970 date is treated as unknown. Callers must read null as "don't act".
- */
-export function daysSinceIso(iso: string | null | undefined, nowMs = Date.now()): number | null {
-  if (!iso) return null;
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts) || ts < 0) return null;
-  return Math.floor((nowMs - ts) / 86_400_000);
-}
-
-export function latestIso(...dates: Array<string | null | undefined>): string | null {
-  let best: string | null = null;
-  let bestMs = -Infinity;
-  for (const d of dates) {
-    if (!d) continue;
-    const ms = Date.parse(d);
-    if (!Number.isNaN(ms) && ms > bestMs) {
-      bestMs = ms;
-      best = d;
-    }
-  }
-  return best;
-}
-
 export function escapeHtml(raw: string): string {
   return raw
     .replace(/&/g, "&amp;")

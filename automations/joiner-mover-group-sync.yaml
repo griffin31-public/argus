@@ -1,0 +1,183 @@
+id: joiner-mover-group-sync
+version: 1.0.0
+title: Joiner / Mover Group Sync
+summary: "Keeps assigned cloud groups in sync with HR attributes (department, jobTitle, company, office, country, employeeType). Adds joiners/movers and, optionally, removes users who no longer match. No Entra P1 dynamic groups needed."
+category: governance
+riskLevel: medium
+service: Microsoft Entra ID
+icon: groups
+permissions: [User.Read.All, GroupMember.ReadWrite.All]
+schedule: daily
+recommendedMode: audit
+tags: [lifecycle, joiner, mover, groups, rbac]
+params:
+  - key: rules
+    label: Rules
+    type: string_list
+    description: "One per entry: attribute=value => groupObjectId (e.g. department=Sales => 0f1c…). Matching is case-insensitive."
+    required: true
+    placeholder: department=Sales => 00000000-0000-0000-0000-000000000000
+    defaultValue: []
+  - key: removeNonMatching
+    label: Remove Users Who No Longer Match (Movers/Leavers)
+    type: boolean
+    description: Remove group members whose attribute changed. Off = add-only.
+    defaultValue: true
+  - key: excludedUserUpns
+    label: Excluded User UPNs
+    type: string_list
+    description: Break-glass, service and shared accounts that must never be touched.
+    defaultValue: []
+inputs:
+  rules: { list: rules }
+  removeStale: { boolean: removeNonMatching, default: true }
+  excluded: { list: excludedUserUpns }
+plan:
+  collect:
+    # "attribute=value => groupObjectId"; a bad rule fails the plan.
+    rules:
+      rows: input.rules
+      steps:
+        - derive:
+            - { key: rawAttribute, regex: { field: value, pattern: "^\\s*([A-Za-z]+)\\s*=\\s*(.+?)\\s*=>\\s*([0-9a-fA-F-]{36})\\s*$", group: 1 } }
+            - { key: ruleValue, regex: { field: value, pattern: "^\\s*([A-Za-z]+)\\s*=\\s*(.+?)\\s*=>\\s*([0-9a-fA-F-]{36})\\s*$", group: 2 } }
+            - { key: groupId, regex: { field: value, pattern: "^\\s*([A-Za-z]+)\\s*=\\s*(.+?)\\s*=>\\s*([0-9a-fA-F-]{36})\\s*$", group: 3 }, format: lower }
+            - key: attribute
+              cases:
+                - { when: [{ field: rawAttribute, equals: department, ignoreCase: true }], value: department }
+                - { when: [{ field: rawAttribute, equals: jobTitle, ignoreCase: true }], value: jobTitle }
+                - { when: [{ field: rawAttribute, equals: companyName, ignoreCase: true }], value: companyName }
+                - { when: [{ field: rawAttribute, equals: officeLocation, ignoreCase: true }], value: officeLocation }
+                - { when: [{ field: rawAttribute, equals: country, ignoreCase: true }], value: country }
+                - { when: [{ field: rawAttribute, equals: employeeType, ignoreCase: true }], value: employeeType }
+        - fail:
+            - when: [{ field: rawAttribute, isEmpty: true }]
+              message: 'Invalid rule "{{value}}". Expected: attribute=value => groupObjectId'
+            - when: [{ field: attribute, isEmpty: true }]
+              message: 'Unsupported attribute "{{rawAttribute}}". Use one of: department, jobTitle, companyName, officeLocation, country, employeeType'
+        - derive:
+            - { key: key, template: "{{attribute}}={{ruleValue}}", format: lower }
+            - { key: label, template: "{{attribute}}={{ruleValue}}" }
+    # Each group once, in rule order; several rules may feed one group.
+    groupIds: { rows: lists.rules, value: { field: value.groupId }, unique: true }
+    users:
+      when: [{ field: input.rules, notEmpty: true }]
+      read:
+        path: /users
+        filter: accountEnabled eq true and userType eq 'Member'
+        select: [id, userPrincipalName, department, jobTitle, companyName, officeLocation, country, employeeType]
+        top: 999
+      steps:
+        - where:
+            - { field: id, notEmpty: true }
+            - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
+        # "attribute=value" keys (value trimmed, lower case) to match against the rules.
+        - derive:
+            - { key: n_department, field: department, format: [trim, lower] }
+            - { key: n_jobTitle, field: jobTitle, format: [trim, lower] }
+            - { key: n_companyName, field: companyName, format: [trim, lower] }
+            - { key: n_officeLocation, field: officeLocation, format: [trim, lower] }
+            - { key: n_country, field: country, format: [trim, lower] }
+            - { key: n_employeeType, field: employeeType, format: [trim, lower] }
+            - { key: k_department, template: "department={{n_department}}" }
+            - { key: k_jobTitle, template: "jobtitle={{n_jobTitle}}" }
+            - { key: k_companyName, template: "companyname={{n_companyName}}" }
+            - { key: k_officeLocation, template: "officelocation={{n_officeLocation}}" }
+            - { key: k_country, template: "country={{n_country}}" }
+            - { key: k_employeeType, template: "employeetype={{n_employeeType}}" }
+            - { key: keys, each: { items: [k_department, k_jobTitle, k_companyName, k_officeLocation, k_country, k_employeeType] } }
+  stop:
+    - { when: [{ field: input.rules, isEmpty: true }], summary: No rules configured. }
+  rows: lists.groupIds
+  steps:
+    # Only assigned cloud groups can be written to.
+    - fail:
+        - { when: [{ field: value, notMatches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }], message: '"{{value}}" is not a group object id (GUID)' }
+    - read: { path: "/groups/{{value}}?$select=id,displayName,groupTypes,onPremisesSyncEnabled", as: group }
+    - fail:
+        - { when: [{ field: group.groupTypes, contains: DynamicMembership }], message: "Group {{value}} is dynamic" }
+        - { when: [{ field: group.onPremisesSyncEnabled, truthy: true }], message: "Group {{value}} is synced from on-prem AD" }
+    - read: { path: "/groups/{{value}}/members/microsoft.graph.user?$select=id&$top=999", as: members, list: true }
+    - derive:
+        - { key: groupName, fields: [group.displayName, value] }
+        - { key: groupRules, each: { items: lists.rules, where: [{ field: item.groupId, sameAs: value }] } }
+        - { key: rulesText, each: { items: groupRules, value: { field: item.label }, join: " or " } }
+        # Users matching any rule for the group who are not members yet.
+        - key: joiners
+          each:
+            items: lists.users
+            as: user
+            derive:
+              - { key: rule, each: { items: groupRules, where: [{ field: item.key, inList: user.keys }], first: true } }
+              - key: raw
+                cases:
+                - { when: [{ field: rule.attribute, equals: department }], field: user.department }
+                - { when: [{ field: rule.attribute, equals: jobTitle }], field: user.jobTitle }
+                - { when: [{ field: rule.attribute, equals: companyName }], field: user.companyName }
+                - { when: [{ field: rule.attribute, equals: officeLocation }], field: user.officeLocation }
+                - { when: [{ field: rule.attribute, equals: country }], field: user.country }
+                - { when: [{ field: rule.attribute, equals: employeeType }], field: user.employeeType }
+            where:
+              - { field: rule, notEmpty: true }
+              - { field: user.id, notInList: "members[].id" }
+            shape:
+              id: { field: user.id }
+              label: { fields: [user.userPrincipalName, user.id] }
+              reason: { template: '{{rule.attribute}} is "{{raw}}" (joiner/mover)' }
+        # Members we evaluated (enabled, not excluded) who match no rule for the group.
+        - key: leavers
+          each:
+            items: members
+            as: member
+            derive:
+              - { key: user, each: { items: lists.users, where: [{ field: item.id, sameAs: member.id }], first: true } }
+              - { key: rule, each: { items: groupRules, where: [{ field: item.key, inList: user.keys }], first: true } }
+            where:
+              - { field: user, notEmpty: true }
+              - { field: rule, isEmpty: true }
+            shape:
+              id: { field: user.id }
+              label: { fields: [user.userPrincipalName, user.id] }
+  actions:
+    - forEach: joiners
+      targetType: user
+      targetId: "{{item.id}}"
+      targetLabel: "{{item.label}}"
+      actionType: add_group_member
+      reason: "{{item.reason}}"
+      beforeState: { groupId: "{{value}}", groupName: "{{groupName}}", member: false }
+      plannedAfterState: { groupId: "{{value}}", groupName: "{{groupName}}", member: true }
+      rollback:
+        method: DELETE
+        path: "/groups/{{value}}/members/{{item.id}}/$ref"
+        description: 'Remove "{{item.label}}" from group "{{groupName}}"'
+      meta: { groupId: "{{value}}", op: add }
+    - forEach: leavers
+      when: [{ field: input.removeStale, truthy: true }]
+      targetType: user
+      targetId: "{{item.id}}"
+      targetLabel: "{{item.label}}"
+      actionType: remove_group_member
+      reason: "No longer matches {{rulesText}}"
+      beforeState: { groupId: "{{value}}", groupName: "{{groupName}}", member: true }
+      plannedAfterState: { groupId: "{{value}}", groupName: "{{groupName}}", member: false }
+      rollback:
+        method: POST
+        path: "/groups/{{value}}/members/$ref"
+        body: { "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/{{item.id}}" }
+        description: 'Re-add "{{item.label}}" to group "{{groupName}}"'
+      meta: { groupId: "{{value}}", op: remove }
+  evaluated: lists.users
+  summary:
+    some: "{{count}} membership change(s) across {{counts.groupIds}} group(s)."
+    none: "All {{counts.groupIds}} rule group(s) are in sync."
+apply:
+  writes:
+    - method: POST
+      path: "/groups/{{meta.groupId}}/members/$ref"
+      body: { "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/{{targetId}}" }
+      when: [{ field: meta.op, equals: add }]
+    - method: DELETE
+      path: "/groups/{{meta.groupId}}/members/{{targetId}}/$ref"
+      when: [{ field: meta.op, notEquals: add }]
+  afterState: { $: { field: plannedAfterState, default: {} } }

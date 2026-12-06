@@ -383,3 +383,23 @@ describe("more list tools: split, sort, formats, field comparisons, merged value
     expect(renderValue(tree, { cur: { a: 1, b: 1 } }, env)).toEqual({ m: { a: 1, b: 2 }, kept: null });
   });
 });
+
+describe("version and presence checks, named items", () => {
+  test("exists and versionBelow", () => {
+    expect(testCondition({ a: [] }, cond({ field: "a", exists: true }), NOW)).toBe(true);
+    expect(testCondition({}, cond({ field: "a", exists: true }), NOW)).toBe(false);
+    expect(testCondition({ v: "10.0.19045", min: "10.0.22000" }, cond({ field: "v", versionBelow: "min" }), NOW)).toBe(true);
+    expect(testCondition({ v: "13", min: "13.0" }, cond({ field: "v", versionBelow: "min" }), NOW)).toBe(false);
+    expect(testCondition({ v: "13" }, cond({ field: "v", versionBelow: "min" }), NOW)).toBe(false);
+  });
+
+  test("each: `as` names the item so a nested each sees both; plain values count as one item", () => {
+    const row = { users: [{ id: "u1", keys: ["a"] }, { id: "u2", keys: ["b"] }], rules: [{ key: "b" }], x: "one", y: null };
+    const spec = col({
+      key: "m",
+      each: { items: "users", as: "user", derive: [{ key: "rule", each: { items: "rules", where: [{ field: "item.key", inList: "user.keys" }], first: true } }], where: [{ field: "rule", notEmpty: true }], value: { field: "user.id" } },
+    });
+    expect(deriveFields([spec], row, { now: NOW }).m).toEqual(["u2"]);
+    expect(deriveFields([col({ key: "s", each: { items: ["x", "y", "users[].id"] } })], row, { now: NOW }).s).toEqual(["one", "u1", "u2"]);
+  });
+});

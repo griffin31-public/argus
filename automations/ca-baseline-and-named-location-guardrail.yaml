@@ -1,0 +1,113 @@
+id: ca-baseline-and-named-location-guardrail
+version: 1.0.0
+title: Conditional Access Baseline & Trusted IP Guardrail
+summary: "Prevents configuration drift on mandatory Conditional Access policies (re-enabling any baseline policy left disabled/report-only) and reconciles corporate CIDR ranges on Trusted IP Named Locations."
+category: conditional-access
+riskLevel: high
+service: Microsoft Entra ID
+icon: conditional-access
+permissions: [Policy.Read.All, Policy.ReadWrite.ConditionalAccess]
+schedule: hourly
+recommendedMode: audit
+tags: [conditional-access, named-locations, trusted-ip, drift, zero-trust]
+pairedReport: conditional-access-failures
+params:
+  - key: enforcedEnabledPolicyIds
+    label: Mandatory Enabled CA Policy IDs
+    type: string_list
+    description: Conditional Access policy GUIDs that must remain in state = 'enabled'.
+    placeholder: 11111111-1111-1111-1111-111111111111
+    defaultValue: []
+  - key: namedLocationId
+    label: Managed Trusted IP Named Location ID (Optional)
+    type: string
+    description: GUID of an ipNamedLocation in Entra ID to keep synced with Approved CIDRs.
+    placeholder: 22222222-2222-2222-2222-222222222222
+    defaultValue: ""
+  - key: approvedCidrs
+    label: Approved Corporate Egress CIDRs
+    type: string_list
+    description: IPv4 or IPv6 CIDR ranges (e.g. 203.0.113.0/24, 2001:db8::/32) for the managed Named Location.
+    placeholder: 203.0.113.0/24
+    defaultValue: []
+inputs:
+  policyIds: { list: enforcedEnabledPolicyIds, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+  locationId: { string: namedLocationId }
+  cidrs: { list: approvedCidrs }
+plan:
+  sources:
+    # Mandatory policies must stay enabled.
+    - rows: input.policyIds
+      steps:
+        - read: { path: "/identity/conditionalAccess/policies/{{value}}?$select=id,displayName,state", as: pol }
+        - where: [{ field: pol.state, notEquals: enabled }]
+        - derive: [{ key: label, fields: [pol.displayName, pol.id] }]
+      action:
+        targetType: conditionalAccessPolicy
+        targetId: "{{pol.id}}"
+        targetLabel: "{{label}}"
+        actionType: enable_ca_policy
+        reason: 'Mandatory baseline CA policy drifted to state "{{pol.state}}" (expected "enabled")'
+        beforeState: { id: { $: { field: pol.id } }, displayName: { $: { field: pol.displayName } }, state: { $: { field: pol.state } } }
+        plannedAfterState: { id: { $: { field: pol.id } }, displayName: { $: { field: pol.displayName } }, state: enabled }
+        rollback:
+          method: PATCH
+          path: "/identity/conditionalAccess/policies/{{pol.id}}"
+          body: { state: { $: { field: pol.state } } }
+          description: 'Revert CA policy "{{label}}" state to "{{pol.state}}"'
+        meta: { kind: policy }
+    # The managed Trusted IP location keeps exactly the approved CIDRs.
+    - when: [{ field: input.locationId, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }, { field: input.cidrs, notEmpty: true }]
+      readOne: "/identity/conditionalAccess/namedLocations/{{input.locationId}}"
+      derive:
+        - key: current
+          each: { items: ipRanges, derive: [{ key: cidr, field: item.cidrAddress, format: trim }], where: [{ field: cidr, notEmpty: true }], value: { field: cidr }, sort: true }
+        - { key: desired, each: { items: input.cidrs, unique: true, sort: true } }
+        - { key: currentText, each: { items: current, join: ", " } }
+        - { key: desiredText, each: { items: desired, join: ", " } }
+        - { key: label, fields: [displayName, id] }
+        - key: newRanges
+          each:
+            items: desired
+            shape:
+              "@odata.type": { cases: [{ when: [{ field: item, contains: ":" }], value: "#microsoft.graph.iPv6CidrRange" }, { else: true, value: "#microsoft.graph.iPv4CidrRange" }] }
+              cidrAddress: { field: item }
+      where:
+        - any: [{ field: isTrusted, notEquals: true }, { field: currentText, notSameAs: desiredText }]
+      action:
+        targetType: ipNamedLocation
+        targetId: "{{id}}"
+        targetLabel: "{{label}}"
+        actionType: sync_named_location_cidrs
+        reason: "Trusted IP Named Location drifted (current: [{{currentText||none}}], desired: [{{desiredText}}])"
+        beforeState:
+          id: { $: { field: id } }
+          displayName: { $: { field: displayName } }
+          isTrusted: { $: { field: isTrusted, default: false } }
+          ipRanges: { $: { field: ipRanges, default: [] } }
+        plannedAfterState: { id: { $: { field: id } }, displayName: { $: { field: displayName } }, isTrusted: true, ipRanges: { $: { field: newRanges } } }
+        rollback:
+          method: PATCH
+          path: "/identity/conditionalAccess/namedLocations/{{id}}"
+          body:
+            "@odata.type": "#microsoft.graph.ipNamedLocation"
+            isTrusted: { $: { field: isTrusted, default: false } }
+            ipRanges: { $: { field: ipRanges, default: [] } }
+          description: 'Restore previous CIDR list on Named Location "{{label}}"'
+        meta: { kind: location, ipRanges: { $: { field: newRanges } } }
+  summary:
+    cases:
+      - { when: [{ field: evaluated, equals: 0 }], text: Configure mandatory CA Policy IDs or a Managed Named Location ID to monitor for baseline drift. }
+    some: "Detected drift on {{count}} of {{evaluated}} Conditional Access baseline resource(s)."
+    none: "All {{evaluated}} monitored Conditional Access baseline policies and Named Locations match desired state."
+apply:
+  writes:
+    - method: PATCH
+      path: "/identity/conditionalAccess/policies/{{targetId}}"
+      body: { state: enabled }
+      when: [{ field: meta.kind, equals: policy }]
+    - method: PATCH
+      path: "/identity/conditionalAccess/namedLocations/{{targetId}}"
+      body: { "@odata.type": "#microsoft.graph.ipNamedLocation", isTrusted: true, ipRanges: { $: { field: meta.ipRanges } } }
+      when: [{ field: meta.kind, equals: location }]
+  afterState: { $: { field: plannedAfterState, default: {} } }
