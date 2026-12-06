@@ -13,7 +13,7 @@ import {
 import { listReports } from "@/services/reports/registry";
 import { COMMUNITY_REPORTS_DIR } from "@/plugins/community";
 import { loadYamlReports } from "@/plugins/yaml-reports";
-import { listAutomations } from "@/services/automations/registry";
+import { getQuarantinedAutomations, listAutomations } from "@/services/automations/registry";
 import { runAutomationContracts } from "@/services/automations/contract";
 import { generateRegistrySource } from "./generate-plugin-registry";
 
@@ -113,6 +113,7 @@ async function main() {
   }
 
   // Automation plugins: the same idea — one shared contract (src/services/automations/contract.ts).
+  for (const q of getQuarantinedAutomations()) errors.push(`${q.file ?? q.id}: quarantined (${q.errors.join("; ")})`);
   const automationResults = await runAutomationContracts(listAutomations());
   console.log(`\n[plugins] ${automationResults.length} automation plugin(s):`);
   for (const r of automationResults) {

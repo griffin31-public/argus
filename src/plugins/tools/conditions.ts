@@ -15,6 +15,8 @@ const CHECKS = [
   "notEquals",
   "in",
   "notIn",
+  "inList",
+  "notInList",
   "isEmpty",
   "notEmpty",
   "truthy",
@@ -40,6 +42,8 @@ export interface Condition {
   notEquals?: string | number | boolean | null;
   in?: (string | number | boolean | null)[];
   notIn?: (string | number | boolean | null)[];
+  inList?: string;
+  notInList?: string;
   ignoreCase?: true;
   isEmpty?: true;
   notEmpty?: true;
@@ -81,7 +85,10 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       notEquals: scalar.optional(),
       in: z.array(scalar).min(1).optional(),
       notIn: z.array(scalar).min(1).optional(),
-      /** equals / notEquals / in / notIn compare text without case. */
+      /** Like in / notIn, with the list read from a field (e.g. `input.excluded`). */
+      inList: z.string().regex(FIELD_PATH_RE).optional(),
+      notInList: z.string().regex(FIELD_PATH_RE).optional(),
+      /** equals / notEquals / in / notIn / inList / notInList compare text without case. */
       ignoreCase: z.literal(true).optional(),
       isEmpty: z.literal(true).optional(),
       notEmpty: z.literal(true).optional(),
@@ -134,6 +141,11 @@ export function testCondition(row: Row, c: Condition, now: Date, ctx: FieldConte
   if (c.notEquals !== undefined) return !same(v, c.notEquals, c.ignoreCase);
   if (c.in) return c.in.some((x) => same(v, x, c.ignoreCase));
   if (c.notIn) return !c.notIn.some((x) => same(v, x, c.ignoreCase));
+  if (c.inList !== undefined || c.notInList !== undefined) {
+    const list = getField(row, (c.inList ?? c.notInList)!, ctx);
+    const hit = Array.isArray(list) && v !== undefined && v !== null && list.some((x) => same(v, x, c.ignoreCase));
+    return c.inList !== undefined ? hit : !hit;
+  }
   if (c.isEmpty) return isEmpty(v);
   if (c.notEmpty) return !isEmpty(v);
   if (c.truthy) return Boolean(v);

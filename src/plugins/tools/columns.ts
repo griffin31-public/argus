@@ -16,6 +16,8 @@ import { renderTemplate } from "./template";
  *                  `percent` round(a / b * 100), 0 when b is 0
  *  - `daysSince`   whole days since a date (rounded down; none when missing);
  *                  `daysUntil` days until a date (rounded)
+ *  - `ageDays`     like daysSince, but dates before 1970 (Graph's "never" 0001-01-01) count as unknown
+ *  - `latest`      the most recent of several date fields (as written)
  *  - `lookup`      a value from a table (`tables:` in the YAML, or fetched with `lookups:`)
  *  - `parts`       several parts (each with an optional `when`), empty ones dropped, then joined
  *  - `param`       a job parameter (only while fetching)
@@ -49,6 +51,8 @@ const baseSource = {
   percent: pair.optional(),
   daysSince: field.optional(),
   daysUntil: field.optional(),
+  ageDays: field.optional(),
+  latest: z.array(field).min(1).max(6).optional(),
   lookup: lookupSchema.optional(),
   param: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).optional(),
 };
@@ -158,6 +162,23 @@ function fromSource(src: Source, row: Row, out: Record<string, unknown>, env: Va
   if (src.daysUntil !== undefined) {
     const t = dateMs(getField(row, src.daysUntil, ctx));
     return Number.isNaN(t) ? null : Math.round((t - env.now.getTime()) / DAY_MS);
+  }
+  if (src.ageDays !== undefined) {
+    const t = dateMs(getField(row, src.ageDays, ctx));
+    return Number.isNaN(t) || t < 0 ? null : Math.floor((env.now.getTime() - t) / DAY_MS);
+  }
+  if (src.latest) {
+    let best: unknown = null;
+    let bestMs = -Infinity;
+    for (const p of src.latest) {
+      const v = getField(row, p, ctx);
+      const ms = dateMs(v);
+      if (!Number.isNaN(ms) && ms > bestMs) {
+        bestMs = ms;
+        best = v;
+      }
+    }
+    return best;
   }
   if (src.lookup) return lookupValue(src.lookup, row, out, env);
   if (src.param !== undefined) return env.params?.[src.param];

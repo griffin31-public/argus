@@ -2,14 +2,16 @@ import { describe, expect, test } from "bun:test";
 import type { AutomationGraphTransport } from "@/services/automations/types";
 import {
   compareVersions,
-  disabledUserCleanupAutomation,
-  inactiveUserDisableAutomation,
   joinerMoverGroupSyncAutomation,
-  leaverOffboardingAutomation,
   parseGroupSyncRules,
   unsupportedOsLifecycleAutomation,
 } from "@/services/automations/catalog/lifecycle";
-import { listAutomations } from "@/services/automations/registry";
+import { getAutomation, listAutomations } from "@/services/automations/registry";
+
+// Defined in automations/*.yaml.
+const leaverOffboardingAutomation = getAutomation("leaver-offboarding")!;
+const inactiveUserDisableAutomation = getAutomation("inactive-user-disable")!;
+const disabledUserCleanupAutomation = getAutomation("disabled-user-cleanup")!;
 
 const GROUP = "11111111-1111-1111-1111-111111111111";
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();

@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { listAutomations } from "../src/services/automations/registry";
+import { getQuarantinedAutomations, listAutomations } from "../src/services/automations/registry";
 import {
   checkAutomationBehaviour,
   checkAutomationStatic,
@@ -10,6 +10,10 @@ import type { AutomationDefinition } from "../src/services/automations/types";
 
 // Every automation in the catalog must pass the plugin contract (CI gate).
 describe("automation plugin contract", () => {
+  test("every automations/*.yaml file loads", () => {
+    expect(getQuarantinedAutomations()).toEqual([]);
+  });
+
   test("every registered automation passes", async () => {
     const results = await runAutomationContracts(listAutomations());
     const failures = results.filter((r) => r.errors.length > 0).map((r) => `${r.id}: ${r.errors.join("; ")}`);

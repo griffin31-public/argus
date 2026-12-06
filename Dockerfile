@@ -55,6 +55,7 @@ COPY drizzle ./drizzle
 COPY examples ./examples
 COPY community-reports ./community-reports
 COPY reports ./reports
+COPY automations ./automations
 COPY scripts ./scripts
 COPY src ./src
 

@@ -1,0 +1,61 @@
+id: leaver-offboarding
+version: 1.0.0
+title: Leaver Offboarding (Leave Date)
+summary: "Disables sign-in and revokes all refresh tokens for cloud members whose HR employeeLeaveDateTime has passed (plus optional grace days). Rollback re-enables the account."
+category: identity
+riskLevel: high
+service: Microsoft Entra ID
+icon: entra
+permissions: [User.ReadWrite.All, User-LifeCycleInfo.Read.All]
+schedule: daily
+recommendedMode: audit
+tags: [lifecycle, leaver, offboarding, users]
+params:
+  - key: graceDays
+    label: Grace Days After Leave Date
+    type: number
+    description: Wait this many days after employeeLeaveDateTime before disabling (0 = same day).
+    defaultValue: 0
+  - key: excludedUserUpns
+    label: Excluded User UPNs
+    type: string_list
+    description: Break-glass, service and shared accounts that must never be touched.
+    defaultValue: []
+inputs:
+  grace: { number: graceDays, default: 0, min: 0 }
+  excluded: { list: excludedUserUpns }
+plan:
+  read:
+    path: /users
+    filter: accountEnabled eq true and userType eq 'Member'
+    select: [id, userPrincipalName, displayName, onPremisesSyncEnabled, employeeLeaveDateTime]
+    top: 999
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
+    - { field: onPremisesSyncEnabled, falsy: true }
+  derive:
+    - { key: daysPastLeave, ageDays: employeeLeaveDateTime }
+  where:
+    - { field: daysPastLeave, atLeast: input.grace }
+  action:
+    targetType: user
+    targetId: "{{id}}"
+    targetLabel: { $: { fields: [userPrincipalName, id] } }
+    actionType: disable_and_revoke_sessions
+    reason: "Leave date {{employeeLeaveDateTime}} passed {{daysPastLeave}} day(s) ago"
+    beforeState: { accountEnabled: true, employeeLeaveDateTime: { $: { field: employeeLeaveDateTime } } }
+    plannedAfterState: { accountEnabled: false, sessionsRevoked: true }
+    rollback:
+      method: PATCH
+      path: "/users/{{id}}"
+      body: { accountEnabled: true }
+      description: 'Re-enable sign-in for "{{@targetLabel}}"'
+  summary:
+    some: "{{count}} leaver(s) past their leave date still have active accounts."
+    none: "Checked {{evaluated}} enabled cloud member(s); no leavers past their leave date."
+apply:
+  writes:
+    - { method: PATCH, path: "/users/{{targetId}}", body: { accountEnabled: false } }
+    - { method: POST, path: "/users/{{targetId}}/revokeSignInSessions", body: {} }
+  afterState: { accountEnabled: false, sessionsRevoked: true }
