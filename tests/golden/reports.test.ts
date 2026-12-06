@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
-import { BUILTIN_REPORT_PLUGINS } from "../../src/services/reports/registry.generated";
+import { listReports } from "../../src/services/reports/registry";
 import type { GraphTransport } from "../../src/services/graph/client";
 import { NOW } from "./clock";
 import { expectGolden } from "./golden-file";
@@ -35,6 +35,9 @@ function fakeTransport(scenario: ReportScenario) {
 
 beforeAll(() => setSystemTime(NOW));
 afterAll(() => setSystemTime());
+
+/** Every built-in report, TypeScript or YAML (community and runtime plugins have their own checks). */
+const BUILTIN_REPORT_PLUGINS = listReports().filter((r) => (r.source ?? "builtin") === "builtin");
 
 describe("report goldens", () => {
   test("every built-in report has a golden scenario", () => {

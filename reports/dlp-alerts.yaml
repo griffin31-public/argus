@@ -1,0 +1,45 @@
+id: dlp-alerts
+version: 1.0.0
+title: DLP Alerts
+summary: Data loss prevention incidents from security alerts.
+category: security
+service: Microsoft Purview
+icon: purview
+dataSource: graph-v1
+metrics:
+  - DLP policy matches
+  - Alert severity
+  - Matched workloads
+permissions:
+  - SecurityAlert.Read.All
+schedule: daily
+group: Argus - Security Alerts
+tags:
+  - dlp
+  - purview
+  - data-protection
+graph:
+  path: /security/alerts_v2
+  filter: category eq 'DataLossPrevention'
+  top: 999
+  select: [id, title, severity, status, category, createdDateTime]
+count: all
+stats:
+  dlpIncidents: { count: all }
+  high: { count: all, where: [{ field: severity, equals: high }] }
+  medium: { count: all, where: [{ field: severity, equals: medium }] }
+  low: { count: all, where: [{ field: severity, equals: low }] }
+display:
+  from: all
+columns:
+  - { key: title, field: title, default: "—" }
+  - { key: severity, field: severity, default: "—" }
+rowKey: "{{title}}"
+
+fixture:
+  value:
+    - id: dlp-1
+      title: DLP policy match in SharePoint
+      severity: medium
+      status: new
+      category: DataLossPrevention

@@ -6,6 +6,7 @@ import { listReports, getQuarantinedPlugins, getReport, reloadReports } from "..
 import { BUILTIN_REPORT_PLUGINS } from "../src/services/reports/registry.generated";
 import { isAllowedReadOnlyPermission, scanPluginSource } from "../src/plugins/security";
 import { loadDeclarativePlugins } from "../src/plugins/declarative";
+import { loadYamlReports } from "../src/plugins/yaml-reports";
 import {
   DECLARATIVE_EXAMPLES_DIR,
   checkBuiltinFolder,
@@ -44,16 +45,17 @@ describe("Plugin SDK, Security Sandbox & Fixture Contracts", () => {
     for (const d of tempDirs.splice(0)) rmSync(d, { recursive: true, force: true });
   });
 
-  test("every built-in folder is registered, has its files, and passes the source security scan", () => {
+  test("every built-in folder and YAML report is registered, has its files, and passes the source security scan", () => {
     const folders = listBuiltinPluginFolders();
-    expect(folders.length).toBeGreaterThanOrEqual(26);
+    const yamlIds = loadYamlReports().entries.map((e) => e.spec.id);
+    expect(folders.length + yamlIds.length).toBeGreaterThanOrEqual(26);
     expect(BUILTIN_REPORT_PLUGINS.length).toBe(folders.length);
     expect(getQuarantinedPlugins()).toEqual([]);
     const builtinIds = listReports()
       .filter((r) => r.source === "builtin")
       .map((r) => r.id)
       .sort();
-    expect(builtinIds).toEqual(folders);
+    expect(builtinIds).toEqual([...folders, ...yamlIds].sort());
     for (const folder of folders) expect(checkBuiltinFolder(folder)).toEqual([]);
   });
 

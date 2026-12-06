@@ -1,0 +1,48 @@
+id: risky-service-principals
+version: 1.0.0
+title: Risky Service Principals
+summary: "Non-human identities (apps, managed identities) flagged by Identity Protection."
+category: security
+service: Microsoft Entra ID
+icon: credentials
+dataSource: graph-v1
+metrics:
+  - Compromised app IDs
+  - Risk level
+  - Last updated
+permissions:
+  - IdentityRiskyServicePrincipal.Read.All
+schedule: daily
+group: Argus - Security Alerts
+tags:
+  - workload-identity
+  - apps
+  - risk
+graph:
+  path: /identityProtection/riskyServicePrincipals
+  # Identity Protection caps $top at 500; the transport pages the rest.
+  top: 500
+  select: [id, displayName, appId, isEnabled, riskLevel, riskState]
+where:
+  - { field: riskState, in: [atRisk, confirmedCompromised] }
+stats:
+  totalFlagged: { count: all }
+  highRisk: { count: all, where: [{ field: riskLevel, equals: high }] }
+  atRisk: { count: matched }
+  compromised: { count: all, where: [{ field: riskState, equals: confirmedCompromised }] }
+  topRisky: { list: [displayName, appId], itemDefault: "—", where: [{ field: riskLevel, equals: high }] }
+columns:
+  - { key: servicePrincipal, field: displayName, default: "—" }
+  - { key: appId, field: appId, default: "—" }
+  - { key: level, field: riskLevel, default: none }
+  - { key: state, field: riskState, default: "—" }
+rowKey: "{{appId}}"
+
+fixture:
+  value:
+    - id: sp-risk-1
+      displayName: Legacy CI Connector
+      appId: 33333333-3333-3333-3333-333333333333
+      isEnabled: true
+      riskLevel: high
+      riskState: atRisk

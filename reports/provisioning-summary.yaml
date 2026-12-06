@@ -1,0 +1,49 @@
+id: provisioning-summary
+version: 1.0.0
+title: Provisioning Log Summary
+summary: HR-to-Entra and SCIM sync events — surfaces failed and skipped provisioning.
+category: infrastructure
+service: Microsoft Entra ID
+icon: entra
+dataSource: graph-v1
+metrics:
+  - Sync failures
+  - Created & skipped
+  - Target apps
+permissions:
+  - AuditLog.Read.All
+  - Directory.Read.All
+schedule: daily
+group: Argus - M365 Operations
+tags:
+  - scim
+  - provisioning
+  - sync
+graph:
+  # /auditLogs/provisioning does not allow $select.
+  path: /auditLogs/provisioning
+  top: 999
+where:
+  - { field: provisioningStatusInfo.status, equals: failure }
+stats:
+  totalEvents: { count: all }
+  failures: { count: matched }
+  skipped: { count: all, where: [{ field: provisioningStatusInfo.status, equals: skipped }] }
+  actions: { breakdown: provisioningAction, default: other }
+columns:
+  - { key: target, field: targetIdentity.displayName, default: "—" }
+  - { key: app, field: servicePrincipal.displayName, default: "—" }
+  - { key: action, field: provisioningAction, default: "—" }
+  - { key: status, field: provisioningStatusInfo.status, default: unknown }
+
+fixture:
+  value:
+    - id: prov-1
+      activityDateTime: 2026-11-24T07:00:00Z
+      provisioningAction: create
+      provisioningStatusInfo:
+        status: failure
+      targetIdentity:
+        displayName: jdoe@contoso.com
+      servicePrincipal:
+        displayName: Workday Sync

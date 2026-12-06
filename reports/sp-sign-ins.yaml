@@ -1,0 +1,70 @@
+id: sp-sign-ins
+version: 1.0.0
+title: Service Principal Sign-Ins
+summary: Non-human identity sign-ins (best-effort; the filter may be unsupported on some tenants).
+category: security
+service: Microsoft Entra ID
+icon: credentials
+dataSource: graph-beta
+metrics:
+  - Workload sign-in fails
+  - App IDs & IPs
+  - Error frequency
+permissions:
+  - AuditLog.Read.All
+schedule: daily
+group: Argus - Security Alerts
+tags:
+  - workload-identity
+  - sign-in
+  - beta
+graph:
+  # The signInEventTypes filter is beta only.
+  api: beta
+  path: /auditLogs/signIns
+  top: 500
+  filter: signInEventTypes/any(t:t eq 'servicePrincipal')
+  select: [id, appDisplayName, servicePrincipalId, ipAddress, status, createdDateTime]
+count: all
+stats:
+  totalSignIns: { count: all }
+  failed:
+    count: all
+    where:
+      - { field: status.errorCode, notEmpty: true }
+      - { field: status.errorCode, notEquals: 0 }
+  distinctApps: { distinct: appDisplayName }
+  failedApps:
+    distinct: appDisplayName
+    where:
+      - { field: status.errorCode, notEmpty: true }
+      - { field: status.errorCode, notEquals: 0 }
+display:
+  from: all
+columns:
+  - { key: app, field: appDisplayName, default: "—" }
+  - { key: servicePrincipalId, field: servicePrincipalId, default: "—" }
+  - { key: ipAddress, field: ipAddress, default: "—" }
+  - { key: created, field: createdDateTime, format: date, default: "—" }
+  - key: result
+    cases:
+      - when: [{ field: status.errorCode, notEmpty: true }, { field: status.errorCode, notEquals: 0 }]
+        value: failed
+      - { else: true, value: success }
+  - key: failureReason
+    default: failed
+    cases:
+      - { when: [{ field: status, isEmpty: true }], value: "" }
+      - { when: [{ field: status.errorCode, equals: 0 }], value: "" }
+      - { else: true, field: status.failureReason }
+
+fixture:
+  value:
+    - id: spsi-1
+      appDisplayName: Grafana M365
+      servicePrincipalId: sp-grafana
+      ipAddress: 198.51.100.12
+      status:
+        errorCode: 7000215
+        failureReason: Invalid client secret
+      createdDateTime: 2026-11-24T08:00:00Z

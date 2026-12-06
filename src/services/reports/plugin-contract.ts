@@ -5,7 +5,7 @@ import type { ReportDefinition, ReportPlugin } from "./types";
 import { scanPluginSource, validatePlugin } from "@/plugins/security";
 import { loadDeclarativePlugins, type DeclarativePluginEntry } from "@/plugins/declarative";
 import { materializeFixture, type CommunityReportEntry } from "@/plugins/community";
-import { getCommunityEntry, getDeclarativeEntry, getQuarantinedPlugins, listReports } from "./registry";
+import { getCommunityEntry, getDeclarativeEntry, getQuarantinedPlugins, getYamlReportEntry, listReports } from "./registry";
 
 /**
  * Shared report-plugin contract (`argus.report/v1`).
@@ -337,11 +337,12 @@ export function collectRegistryTargets(builtinDir = BUILTIN_PLUGINS_DIR): {
       targets.push(declarativeTarget(entry));
       continue;
     }
+    const yamlEntry = getYamlReportEntry(report.id);
     targets.push({
-      label: report.id,
+      label: yamlEntry ? `reports/${report.id}.yaml` : report.id,
       source: "builtin",
       plugin: report,
-      fixture: readFixtureFile(join(builtinDir, report.id, "fixtures.json")),
+      fixture: yamlEntry ? { rows: yamlEntry.spec.fixture.value } : readFixtureFile(join(builtinDir, report.id, "fixtures.json")),
       expectedId: report.id,
     });
   }

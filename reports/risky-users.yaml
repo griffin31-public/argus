@@ -1,0 +1,44 @@
+id: risky-users
+version: 1.0.0
+title: Risky Users Report
+summary: "Users flagged by Identity Protection, with risk levels."
+category: identity
+service: Microsoft Entra ID
+icon: entra
+dataSource: graph-v1
+metrics:
+  - High & medium risk
+  - Risk detail
+  - Remediation state
+permissions:
+  - IdentityRiskyUser.Read.All
+schedule: daily
+group: Argus - Security Alerts
+tags:
+  - identity-protection
+  - risk
+  - entra
+graph:
+  path: /identityProtection/riskyUsers
+  # Identity Protection caps $top at 500; the transport pages the rest.
+  top: 500
+  select: [id, userPrincipalName, riskLevel, riskState]
+where:
+  - { field: riskState, notIn: [remediated, dismissed] }
+stats:
+  totalFlagged: { count: all }
+  highRisk: { count: all, where: [{ field: riskLevel, equals: high }] }
+  atRisk: { count: matched }
+  topRiskUsers: { list: userPrincipalName, where: [{ field: riskLevel, equals: high }] }
+columns:
+  - { key: user, field: userPrincipalName }
+  - { key: level, field: riskLevel, default: none }
+  - { key: state, field: riskState, default: "—" }
+rowKey: "{{user}}"
+
+fixture:
+  value:
+    - id: ru-1
+      userPrincipalName: bob@contoso.com
+      riskLevel: high
+      riskState: atRisk

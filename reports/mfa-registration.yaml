@@ -1,0 +1,42 @@
+id: mfa-registration
+version: 1.0.0
+title: MFA Registration Status
+summary: "Who enrolled in MFA, who bypassed, who is pending."
+category: identity
+service: Microsoft Entra ID
+icon: entra
+dataSource: graph-v1
+metrics:
+  - MFA coverage %
+  - Unregistered users
+  - Default auth method
+permissions:
+  - AuditLog.Read.All
+  - UserAuthenticationMethod.Read.All
+schedule: weekly
+group: Argus - Identity & Access
+tags:
+  - mfa
+  - authentication
+  - coverage
+graph:
+  path: /reports/authenticationMethods/userRegistrationDetails
+  top: 999
+  select: [userPrincipalName, isMfaRegistered, isMfaCapable]
+where:
+  - { field: isMfaRegistered, falsy: true }
+stats:
+  totalUsers: { count: all }
+  registered: { count: all, where: [{ field: isMfaRegistered, truthy: true }] }
+  notRegistered: { count: matched }
+  registeredPercent: { percent: [registered, totalUsers] }
+columns:
+  - { key: user, field: userPrincipalName }
+  - { key: capable, field: isMfaCapable, format: boolean }
+rowKey: "{{user}}"
+
+fixture:
+  value:
+    - userPrincipalName: carol@contoso.com
+      isMfaRegistered: false
+      isMfaCapable: false

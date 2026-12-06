@@ -1,0 +1,44 @@
+id: device-compliance
+version: 1.0.0
+title: Device Compliance (Intune)
+summary: "Non-compliant devices, pending actions, OS versions."
+category: infrastructure
+service: Microsoft Intune
+icon: intune
+dataSource: graph-v1
+metrics:
+  - Non-compliant devices
+  - OS breakdown
+  - Last sync age
+permissions:
+  - DeviceManagementManagedDevices.Read.All
+schedule: daily
+group: Argus - M365 Operations
+tags:
+  - intune
+  - devices
+  - compliance
+graph:
+  path: /deviceManagement/managedDevices
+  top: 999
+  select: [id, deviceName, complianceState, operatingSystem, osVersion]
+where:
+  - { field: complianceState, equals: noncompliant }
+stats:
+  totalDevices: { count: all }
+  nonCompliant: { count: matched }
+  compliant: { count: all, where: [{ field: complianceState, equals: compliant }] }
+  osBreakdown: { breakdown: operatingSystem, default: unknown }
+columns:
+  - { key: device, field: deviceName, default: "—" }
+  - { key: os, template: "{{operatingSystem|?}} {{osVersion|}}", format: trim }
+  - { key: state, field: complianceState, default: unknown }
+rowKey: "{{device}}"
+
+fixture:
+  value:
+    - id: dev-1
+      deviceName: CORP-LAPTOP-042
+      complianceState: noncompliant
+      operatingSystem: Windows
+      osVersion: 10.0.22631

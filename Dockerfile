@@ -54,6 +54,7 @@ COPY tsconfig.json next.config.mjs ./
 COPY drizzle ./drizzle
 COPY examples ./examples
 COPY community-reports ./community-reports
+COPY reports ./reports
 COPY scripts ./scripts
 COPY src ./src
 

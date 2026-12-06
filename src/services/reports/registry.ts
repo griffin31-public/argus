@@ -3,6 +3,8 @@ import { BUILTIN_REPORT_PLUGINS } from "./registry.generated";
 import { validatePlugin } from "@/plugins/security";
 import { loadDeclarativePlugins, type DeclarativePluginEntry, type QuarantinedPlugin } from "@/plugins/declarative";
 import { loadCommunityReports, type CommunityReportEntry } from "@/plugins/community";
+import { compareBuiltinOrder } from "./builtin-order";
+import { loadYamlReports, type YamlReportEntry } from "@/plugins/yaml-reports";
 
 interface LoadedCatalog {
   reports: Map<string, ReportDefinition<object>>;
@@ -11,6 +13,8 @@ interface LoadedCatalog {
   declarative: Map<string, DeclarativePluginEntry>;
   /** Validated community YAML reports (`community-reports/`), with their fixtures and docs. */
   community: Map<string, CommunityReportEntry>;
+  /** Built-in reports written in YAML (`reports/`), with their fixtures. */
+  yaml: Map<string, YamlReportEntry>;
 }
 
 function buildCatalog(): LoadedCatalog {
@@ -18,6 +22,7 @@ function buildCatalog(): LoadedCatalog {
   const quarantined: QuarantinedPlugin[] = [];
   const declarative = new Map<string, DeclarativePluginEntry>();
   const community = new Map<string, CommunityReportEntry>();
+  const yaml = new Map<string, YamlReportEntry>();
 
   for (const candidate of BUILTIN_REPORT_PLUGINS) {
     const check = validatePlugin(candidate);
@@ -32,6 +37,27 @@ function buildCatalog(): LoadedCatalog {
       reports.set(check.plugin.id, check.plugin as ReportDefinition<object>);
     }
   }
+
+  // Built-in YAML reports (`reports/`): same trust as the TypeScript built-ins.
+  const builtinYaml = loadYamlReports();
+  quarantined.push(...builtinYaml.quarantined);
+  for (const entry of builtinYaml.entries) {
+    const check = validatePlugin(entry.plugin);
+    if (!check.ok) {
+      quarantined.push({ id: entry.spec.id, file: entry.file, errors: check.errors });
+      continue;
+    }
+    if (reports.has(entry.spec.id)) {
+      quarantined.push({ id: entry.spec.id, file: entry.file, errors: [`id "${entry.spec.id}" collides with an existing report`] });
+      continue;
+    }
+    reports.set(entry.spec.id, entry.plugin as unknown as ReportDefinition<object>);
+    yaml.set(entry.spec.id, entry);
+  }
+  // One catalog order for every built-in, whatever it is written in.
+  const ordered = [...reports.entries()].sort(([a], [b]) => compareBuiltinOrder(a, b));
+  reports.clear();
+  for (const [id, report] of ordered) reports.set(id, report);
 
   // Community YAML reports may only use scopes the built-in reports already need
   // (the Reporting app's read list) — they can never widen the app's consent.
@@ -62,7 +88,7 @@ function buildCatalog(): LoadedCatalog {
     declarative.set(decl.id, entry);
   }
 
-  return { reports, quarantined, declarative, community };
+  return { reports, quarantined, declarative, community, yaml };
 }
 
 let cachedCatalog: LoadedCatalog | null = null;
@@ -98,4 +124,16 @@ export function getDeclarativeEntry(id: string): DeclarativePluginEntry | undefi
 /** Spec, fixture and doc of a registered community report (contract tests / report:test). */
 export function getCommunityEntry(id: string): CommunityReportEntry | undefined {
   return ensureLoaded().community.get(id);
+}
+
+/** Spec and fixture of a built-in YAML report (contract tests / validation). */
+export function getYamlReportEntry(id: string): YamlReportEntry | undefined {
+  return ensureLoaded().yaml.get(id);
+}
+
+/** A built-in report that must exist (YAML or TypeScript); throws when it is missing. */
+export function requireReport(id: string): ReportDefinition<object> {
+  const report = getReport(id);
+  if (!report) throw new Error(`built-in report ${id} is not registered`);
+  return report;
 }

@@ -1,0 +1,46 @@
+id: audit-log-summary
+version: 1.0.0
+title: Audit Log Summary
+summary: "User creation, role changes, policy modifications."
+category: infrastructure
+service: Microsoft Entra ID
+icon: entra
+dataSource: graph-v1
+metrics:
+  - Directory changes
+  - Activity breakdown
+  - Failed operations
+permissions:
+  - AuditLog.Read.All
+schedule: daily
+group: Argus - M365 Operations
+tags:
+  - audit
+  - directory
+  - changes
+graph:
+  path: /auditLogs/directoryAudits
+  top: 999
+  select: [id, activityDisplayName, category, result, initiatedBy]
+count: all
+stats:
+  totalEvents: { count: all }
+  failures: { count: all, where: [{ field: result, equals: failure }] }
+  categories: { breakdown: category, default: other }
+display:
+  from: all
+columns:
+  - { key: activity, field: activityDisplayName, default: "—" }
+  - { key: category, field: category, default: "—" }
+  - { key: by, field: initiatedBy.user.userPrincipalName, default: system }
+  - { key: result, field: result, default: "—" }
+
+fixture:
+  value:
+    - id: audit-1
+      activityDisplayName: Add member to role
+      category: RoleManagement
+      result: success
+      initiatedBy:
+        user:
+          userPrincipalName: admin@contoso.com
