@@ -8,7 +8,6 @@ import {
 } from "@/services/report-engine/automation-template";
 
 export const MICROSOFT_TENANT_APP_OWNER_ID = "f8cdef31-a31e-4b4a-93e4-5f571e91255a";
-export const GLOBAL_ADMIN_ROLE_TEMPLATE_ID = "62e90394-69f5-4237-9190-012177145e10";
 
 export function asStringList(val: unknown, fallback: string[] = []): string[] {
   if (Array.isArray(val)) {

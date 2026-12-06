@@ -15,11 +15,15 @@ import {
   columnSchema,
   compileValueTree,
   conditionSchema,
+  computeStats,
   deriveFields,
+  FIELD_PATH_RE,
+  getField,
   graphQuerySchema,
   matchesAll,
   renderTemplate,
   renderValue,
+  statSchema,
   type Row,
   type ValueEnv,
 } from "./tools";
@@ -30,9 +34,10 @@ import {
  * Like the YAML reports, an automation only wires shared tools together:
  *
  *   inputs:  job params, normalised (numbers with a minimum, lists, flags)
- *   plan:    read → derive → evaluate (rows that count) → where (rows that need a change)
- *            → one action per row, built from a value tree → summary
- *   apply:   the writes for one action, then its after-state
+ *   plan:    lookups (tables) → stop cases → for each source: read → row steps
+ *            (derive / evaluate / where / per-row read / stats) → actions built from
+ *            value trees (one per row, or one per item with `forEach`) → summary
+ *   apply:   require → the writes for one action → its after-state
  *
  * plan() only reads; every write lives in `apply.writes`.
  */
@@ -77,12 +82,86 @@ const writeSchema = z
     body: tree.optional(),
     /** Send this write only when these tests pass (they see the action and `input`). */
     when: z.array(conditionSchema).max(4).optional(),
+    /** Send it once per item of this list in the action (e.g. `meta.removeGroupIds`), seen as `item`. */
+    forEach: z.string().regex(FIELD_PATH_RE).optional(),
   })
   .strict();
 
 const rollbackSchema = z
   .object({ method: z.enum(["POST", "PATCH", "DELETE"]), path: z.string().min(2).max(300), body: tree.optional(), description: z.string().min(1).max(300) })
   .strict();
+
+const conditions = z.array(conditionSchema).max(8);
+
+/** One more read per row: `getOne` (an object) or, with `list`, a list read (its rows). */
+const readEachSchema = z
+  .object({ path: z.string().min(2).max(300), as: z.string().regex(NAME), list: z.literal(true).optional(), when: conditions.optional() })
+  .strict();
+
+/** Row steps, run in order over all rows: each step sees the fields added by earlier ones. */
+const stepSchema = z.union([
+  z.object({ derive: columns }).strict(),
+  /** Rows that are looked at; the rows left after the last `evaluate` are the evaluated count. */
+  z.object({ evaluate: conditions }).strict(),
+  z.object({ where: conditions }).strict(),
+  z.object({ read: readEachSchema }).strict(),
+  /** Variables over the rows so far (e.g. how many approved admins remain), added to every row as `stats.*`. */
+  z.object({ stats: z.record(z.string().regex(NAME), statSchema) }).strict(),
+]);
+
+const actionSchema = z
+  .object({
+    /** One action per item of this list field (seen as `item`), instead of one per row. */
+    forEach: z.string().regex(FIELD_PATH_RE).optional(),
+    /** Fields for this action only (they see `item`). */
+    derive: columns.optional(),
+    /** Plan this action only when these tests pass. */
+    when: conditions.optional(),
+    targetType: z.string().min(1),
+    targetId: tree,
+    targetLabel: tree,
+    /** A fixed action type, or a value tree (e.g. `$if` on a mode). */
+    actionType: tree,
+    reason: tree,
+    beforeState: tree,
+    plannedAfterState: tree.optional(),
+    /** The request that undoes the change; `null` when there is none (with `irreversible`). */
+    rollback: z.union([rollbackSchema, z.object({ $if: z.unknown(), then: rollbackSchema, else: rollbackSchema }).strict(), z.null()]).optional(),
+    irreversible: z.literal(true).optional(),
+    reportOnly: z.literal(true).optional(),
+    meta: tree.optional(),
+  })
+  .strict();
+
+/** Where actions come from: one read, its row steps, then the actions for each row left. */
+const sourceShape = {
+  read: graphQuerySchema,
+  /** Shorthand steps, run as derive → evaluate → where → readEach (before any `steps`). */
+  derive: columns.optional(),
+  evaluate: conditions.optional(),
+  where: conditions.optional(),
+  readEach: readEachSchema.optional(),
+  steps: z.array(stepSchema).max(12).optional(),
+  action: actionSchema.optional(),
+  actions: z.array(actionSchema).min(1).max(4).optional(),
+};
+
+const sourceSchema = z
+  .object({
+    /** Only read this source when these tests pass (they see `input`). */
+    when: conditions.optional(),
+    /** A failing read gives no rows instead of failing the plan (e.g. a tenant without Intune). */
+    optional: z.literal(true).optional(),
+    ...sourceShape,
+  })
+  .strict();
+
+/** A prior read turned into a table keyed by a field, for `lookup` values. */
+const lookupReadSchema = z
+  .object({ read: graphQuerySchema, key: z.string().regex(FIELD_PATH_RE), ignoreCase: z.literal(true).optional(), where: conditions.optional() })
+  .strict();
+
+const textCase = z.object({ when: conditions, text: z.string().min(1) }).strict();
 
 export const yamlAutomationSchema = z
   .object({
@@ -105,37 +184,27 @@ export const yamlAutomationSchema = z
 
     plan: z
       .object({
-        read: graphQuerySchema,
-        /** Fields computed on every row first (later ones see earlier ones). */
-        derive: columns.optional(),
-        /** Rows that are looked at (and counted as evaluated). */
-        evaluate: z.array(conditionSchema).max(8).optional(),
-        /** Evaluated rows that need a change: one action each. */
-        where: z.array(conditionSchema).max(8).optional(),
-        /** One more read per action row (e.g. the user's current state), visible as `<as>.*`. */
-        readEach: z.object({ path: z.string().min(2).max(300), as: z.string().regex(NAME) }).strict().optional(),
-        action: z
-          .object({
-            targetType: z.string().min(1),
-            targetId: tree,
-            targetLabel: tree,
-            /** A fixed action type, or a value tree (e.g. `$if` on a mode). */
-            actionType: tree,
-            reason: tree,
-            beforeState: tree,
-            plannedAfterState: tree.optional(),
-            rollback: z.union([rollbackSchema, z.object({ $if: z.unknown(), then: rollbackSchema, else: rollbackSchema }).strict()]).optional(),
-            irreversible: z.literal(true).optional(),
-            reportOnly: z.literal(true).optional(),
-            meta: tree.optional(),
-          })
-          .strict(),
-        /** Plan summary; templates see `count` (actions), `evaluated` and `input`. */
-        summary: z.object({ some: z.string().min(1), none: z.string().min(1) }).strict(),
+        /** Read first; each becomes a table (`lookup: { table: <name> }`) and `lookups.<name>` (its size) for `stop`. */
+        lookups: z.record(z.string().regex(NAME), lookupReadSchema).optional(),
+        /** End the plan early, with no actions, when a case passes (tests see `input` and `lookups.*`). */
+        stop: z.array(z.object({ when: conditions, summary: z.string().min(1) }).strict()).max(4).optional(),
+        /** One source written inline (`read`, steps, `action`)… */
+        ...Object.fromEntries(Object.entries(sourceShape).map(([k, v]) => [k, v.optional()])) as {
+          [K in keyof typeof sourceShape]: z.ZodOptional<(typeof sourceShape)[K]>;
+        },
+        /** …or several, read in order. */
+        sources: z.array(sourceSchema).min(1).max(4).optional(),
+        /**
+         * Plan summary. Templates see `count` (actions), `targets` (distinct targets), `evaluated`,
+         * `byType.<actionType>` (actions of that type) and `input`; the first passing case wins.
+         */
+        summary: z.object({ cases: z.array(textCase).max(4).optional(), some: z.string().min(1), none: z.string().min(1) }).strict(),
       })
       .strict(),
     apply: z
       .object({
+        /** Refuse to apply (throw `message`) unless these tests pass on the action. */
+        require: z.object({ when: conditions, message: z.string().min(1) }).strict().optional(),
         /** Sent in order for each action; templates see the action (`targetId`, `meta.*`, …) and `input`. */
         writes: z.array(writeSchema).min(1).max(6),
         afterState: tree,
@@ -144,10 +213,18 @@ export const yamlAutomationSchema = z
   })
   .strict()
   .superRefine((spec, ctx) => {
-    const a = spec.plan.action;
-    if (!a.rollback && !a.irreversible && !a.reportOnly) {
-      ctx.addIssue({ code: "custom", path: ["plan", "action"], message: "an action needs a rollback, or irreversible: true" });
-    }
+    const p = spec.plan;
+    if (Boolean(p.read) === Boolean(p.sources)) ctx.addIssue({ code: "custom", path: ["plan"], message: "give either read (one source) or sources" });
+    const sources = p.sources ?? (p.read ? [p] : []);
+    sources.forEach((src, i) => {
+      const at = p.sources ? ["plan", "sources", i] : ["plan"];
+      if (Boolean(src.action) === Boolean(src.actions)) ctx.addIssue({ code: "custom", path: at, message: "give either action or actions" });
+      for (const a of src.actions ?? (src.action ? [src.action] : [])) {
+        if (!a.rollback && !a.irreversible && !a.reportOnly) {
+          ctx.addIssue({ code: "custom", path: at, message: "an action needs a rollback, or irreversible: true" });
+        }
+      }
+    });
   });
 
 export type YamlAutomationSpec = z.infer<typeof yamlAutomationSchema>;
@@ -187,31 +264,56 @@ export function resolveInputs(specs: YamlAutomationSpec["inputs"], params: Recor
   return out;
 }
 
+type ActionSpec = z.infer<typeof actionSchema>;
+type StepSpec = z.infer<typeof stepSchema>;
+type Compiled = Record<string, unknown>;
+
+/** A source's steps: the shorthand ones first, then `steps`. */
+function stepsOf(src: { derive?: unknown; evaluate?: unknown; where?: unknown; readEach?: unknown; steps?: StepSpec[] }): StepSpec[] {
+  const out: StepSpec[] = [];
+  if (src.derive) out.push({ derive: src.derive } as StepSpec);
+  if (src.evaluate) out.push({ evaluate: src.evaluate } as StepSpec);
+  if (src.where) out.push({ where: src.where } as StepSpec);
+  if (src.readEach) out.push({ read: src.readEach } as StepSpec);
+  return [...out, ...(src.steps ?? [])];
+}
+
 /** Compile a validated spec into a catalog automation. `now` is injectable for tests. */
 export function buildYamlAutomation(
   spec: YamlAutomationSpec,
-  opts: { readKeyOrder?: string[]; now?: () => Date } = {},
+  opts: { readKeyOrders?: Record<string, string[]>; now?: () => Date } = {},
 ): AutomationDefinition {
   const now = opts.now ?? (() => new Date());
+  const order = (k: string) => opts.readKeyOrders?.[k];
   const compile = (v: unknown, at: string) => {
     const c = compileValueTree(v, at);
     if (c.errors.length) throw new Error(c.errors.join("; "));
     return c.tree;
   };
-  const a = spec.plan.action;
-  const action = {
-    targetId: compile(a.targetId, "plan.action.targetId"),
-    targetLabel: compile(a.targetLabel, "plan.action.targetLabel"),
-    reason: compile(a.reason, "plan.action.reason"),
-    actionType: compile(a.actionType, "plan.action.actionType"),
-    beforeState: compile(a.beforeState, "plan.action.beforeState"),
-    plannedAfterState: a.plannedAfterState === undefined ? undefined : compile(a.plannedAfterState, "plan.action.plannedAfterState"),
-    rollback: a.rollback ? compile(a.rollback, "plan.action.rollback") : undefined,
-    meta: a.meta === undefined ? undefined : compile(a.meta, "plan.action.meta"),
+  const compileAction = (a: ActionSpec, at: string): ActionSpec & { compiled: Compiled } => {
+    const compiled: Compiled = {};
+    for (const k of ["targetId", "targetLabel", "actionType", "reason", "beforeState", "plannedAfterState", "rollback", "meta"] as const) {
+      if (a[k] !== undefined) compiled[k] = compile(a[k], `${at}.${k}`);
+    }
+    return { ...a, compiled };
   };
+  const p = spec.plan;
+  const sources = (p.sources ?? [{ ...p, read: p.read! }]).map((src, i) => {
+    const at = p.sources ? `plan.sources[${i}]` : "plan";
+    const list = src.actions ?? [src.action!];
+    return {
+      when: "when" in src ? (src.when as z.infer<typeof conditions> | undefined) : undefined,
+      optional: "optional" in src ? Boolean(src.optional) : false,
+      read: src.read,
+      keyOrder: order(p.sources ? `sources.${i}` : "read"),
+      steps: stepsOf(src),
+      actions: list.map((a, j) => compileAction(a, src.actions ? `${at}.actions[${j}]` : `${at}.action`)),
+    };
+  });
   const writes = spec.apply.writes.map((w, i) => ({
     ...(compile({ method: w.method, path: w.path, body: w.body }, `apply.writes[${i}]`) as { method: string; path: string; body?: unknown }),
     when: w.when,
+    forEach: w.forEach,
   }));
   const afterState = compile(spec.apply.afterState, "apply.afterState");
 
@@ -236,41 +338,81 @@ export function buildYamlAutomation(
     async plan(transport, params): Promise<AutomationPlanResult> {
       const at = now();
       const input = resolveInputs(spec.inputs, params);
-      const env: ValueEnv = { now: at, params };
-      const res = await transport.get<Row>(buildGraphPath(spec.plan.read, at, opts.readKeyOrder));
+      const env: ValueEnv = { now: at, params, tables: {} };
+
+      // Lookups: prior reads turned into tables.
+      const sizes: Record<string, number> = {};
+      for (const [name, l] of Object.entries(p.lookups ?? {})) {
+        const res = await transport.get<Row>(buildGraphPath(l.read, at, order(`lookups.${name}`)));
+        const table: Record<string, unknown> = {};
+        for (const r of res.value) {
+          if (!matchesAll({ ...r, input }, l.where, at)) continue;
+          const k = getField(r, l.key);
+          if (k === null || k === undefined || k === "") continue;
+          table[l.ignoreCase ? String(k).toLowerCase() : String(k)] = r;
+        }
+        env.tables![name] = table;
+        sizes[name] = Object.keys(table).length;
+      }
+      const stop = p.stop?.find((s) => matchesAll({ input, lookups: sizes }, s.when, at));
+      if (stop) return { evaluatedCount: 0, summary: renderTemplate(stop.summary, { input, lookups: sizes }), actions: [] };
+
       const actions: PlannedAutomationAction[] = [];
       let evaluated = 0;
-      for (const raw of res.value) {
-        let row = deriveFields(spec.plan.derive, { ...raw, input }, env);
-        if (!matchesAll(row, spec.plan.evaluate, at)) continue;
-        evaluated++;
-        if (!matchesAll(row, spec.plan.where, at)) continue;
-        if (spec.plan.readEach) {
-          const path = renderTemplate(spec.plan.readEach.path, row);
-          row = { ...row, [spec.plan.readEach.as]: (await transport.getOne<Row>(path)).data };
+      for (const src of sources) {
+        if (!matchesAll({ input }, src.when, at)) continue;
+        let fetched: Row[];
+        try {
+          fetched = (await transport.get<Row>(buildGraphPath(src.read, at, src.keyOrder))).value;
+        } catch (err) {
+          if (!src.optional) throw err;
+          continue;
         }
-        const out: Record<string, unknown> = {};
-        out.targetId = String(renderValue(action.targetId, row, env, out));
-        out.targetLabel = String(renderValue(action.targetLabel, row, env, out));
-        const planned: PlannedAutomationAction = {
-          targetType: a.targetType,
-          targetId: out.targetId as string,
-          targetLabel: out.targetLabel as string,
-          actionType: String(renderValue(action.actionType, row, env, out)),
-          reason: String(renderValue(action.reason, row, env, out)),
-          beforeState: renderValue(action.beforeState, row, env, out) as Record<string, unknown>,
-        };
-        if (a.reportOnly) planned.reportOnly = true;
-        if (a.irreversible) planned.irreversible = true;
-        if (action.plannedAfterState !== undefined) planned.plannedAfterState = renderValue(action.plannedAfterState, row, env, out) as Record<string, unknown>;
-        if (action.rollback) planned.rollbackPayload = renderValue(action.rollback, row, env, out) as AutomationRollbackSpec;
-        if (action.meta !== undefined) planned.meta = renderValue(action.meta, row, env, out) as Record<string, unknown>;
-        actions.push(planned);
+        let rows: Row[] = fetched.map((r) => ({ ...r, input }));
+        let seen = rows.length;
+        for (const step of src.steps) {
+          if ("derive" in step) rows = rows.map((r) => deriveFields(step.derive, r, env));
+          else if ("evaluate" in step) seen = (rows = rows.filter((r) => matchesAll(r, step.evaluate, at))).length;
+          else if ("where" in step) rows = rows.filter((r) => matchesAll(r, step.where, at));
+          else if ("stats" in step) {
+            const stats = computeStats(step.stats, rows, rows, at);
+            rows = rows.map((r) => ({ ...r, stats }));
+          } else {
+            const rd = step.read;
+            const next: Row[] = [];
+            for (const r of rows) {
+              if (!matchesAll(r, rd.when, at)) {
+                next.push(r);
+                continue;
+              }
+              const path = renderTemplate(rd.path, r);
+              const got = rd.list ? (await transport.get<Row>(path)).value : (await transport.getOne<Row>(path)).data;
+              next.push({ ...r, [rd.as]: got });
+            }
+            rows = next;
+          }
+        }
+        evaluated += seen;
+        for (const row of rows) {
+          for (const a of src.actions) {
+            const items = a.forEach ? getField(row, a.forEach) : [undefined];
+            for (const item of Array.isArray(items) ? items : []) {
+              let ctx = a.forEach ? { ...row, item } : row;
+              ctx = deriveFields(a.derive, ctx, env);
+              if (!matchesAll(ctx, a.when, at)) continue;
+              actions.push(planAction(a, ctx, env));
+            }
+          }
+        }
       }
-      const vars = { count: actions.length, evaluated, input };
+
+      const byType: Record<string, number> = {};
+      for (const a of actions) byType[a.actionType] = (byType[a.actionType] ?? 0) + 1;
+      const vars = { count: actions.length, targets: new Set(actions.map((a) => a.targetId)).size, evaluated, byType, input };
+      const hit = p.summary.cases?.find((c) => matchesAll(vars, c.when, at));
       return {
         evaluatedCount: evaluated,
-        summary: renderTemplate(actions.length ? spec.plan.summary.some : spec.plan.summary.none, vars),
+        summary: renderTemplate(hit ? hit.text : actions.length ? p.summary.some : p.summary.none, vars),
         actions,
       };
     },
@@ -280,13 +422,18 @@ export function buildYamlAutomation(
       const input = resolveInputs(spec.inputs, params);
       const env: ValueEnv = { now: at, params };
       const row = { ...plannedAction, input } as Row;
+      if (spec.apply.require && !matchesAll(row, spec.apply.require.when, at)) throw new Error(spec.apply.require.message);
       for (const w of writes) {
         if (!matchesAll(row, w.when, at)) continue;
-        const path = String(renderValue(w.path, row, env));
-        const body = w.body === undefined ? undefined : renderValue(w.body, row, env);
-        if (w.method === "PATCH") await transport.patch(path, body);
-        else if (w.method === "POST") await transport.post(path, body);
-        else await transport.delete(path);
+        const items = w.forEach ? getField(row, w.forEach) : [undefined];
+        for (const item of Array.isArray(items) ? items : []) {
+          const ctx = w.forEach ? { ...row, item } : row;
+          const path = String(renderValue(w.path, ctx, env));
+          const body = w.body === undefined ? undefined : renderValue(w.body, ctx, env);
+          if (w.method === "PATCH") await transport.patch(path, body);
+          else if (w.method === "POST") await transport.post(path, body);
+          else await transport.delete(path);
+        }
       }
       return {
         afterState: renderValue(afterState, row, env) as Record<string, unknown>,
@@ -296,10 +443,40 @@ export function buildYamlAutomation(
   };
 }
 
+function planAction(a: ActionSpec & { compiled: Compiled }, row: Row, env: ValueEnv): PlannedAutomationAction {
+  const c = a.compiled;
+  const out: Record<string, unknown> = {};
+  out.targetId = String(renderValue(c.targetId, row, env, out));
+  out.targetLabel = String(renderValue(c.targetLabel, row, env, out));
+  const planned: PlannedAutomationAction = {
+    targetType: a.targetType,
+    targetId: out.targetId as string,
+    targetLabel: out.targetLabel as string,
+    actionType: String(renderValue(c.actionType, row, env, out)),
+    reason: String(renderValue(c.reason, row, env, out)),
+    beforeState: renderValue(c.beforeState, row, env, out) as Record<string, unknown>,
+  };
+  if (a.reportOnly) planned.reportOnly = true;
+  if (a.irreversible) planned.irreversible = true;
+  if ("plannedAfterState" in c) planned.plannedAfterState = renderValue(c.plannedAfterState, row, env, out) as Record<string, unknown>;
+  if ("rollback" in c) planned.rollbackPayload = (c.rollback === null ? null : renderValue(c.rollback, row, env, out)) as AutomationRollbackSpec | null;
+  if ("meta" in c) planned.meta = renderValue(c.meta, row, env, out) as Record<string, unknown>;
+  return planned;
+}
+
 function parseYaml(raw: string): unknown {
   const bunYaml = (globalThis as { Bun?: { YAML?: { parse?: (s: string) => unknown } } }).Bun?.YAML?.parse;
   if (typeof bunYaml === "function") return bunYaml(raw);
   throw new Error("YAML parsing requires Bun runtime");
+}
+
+/** Query keys of every read as written (Zod does not keep input order), so request strings stay exact. */
+function readKeyOrders(raw: unknown): Record<string, string[]> {
+  const plan = (raw as { plan?: { read?: object; lookups?: Record<string, { read?: object }>; sources?: { read?: object }[] } }).plan ?? {};
+  const out: Record<string, string[]> = { read: Object.keys(plan.read ?? {}) };
+  for (const [n, l] of Object.entries(plan.lookups ?? {})) out[`lookups.${n}`] = Object.keys(l?.read ?? {});
+  (plan.sources ?? []).forEach((s, i) => (out[`sources.${i}`] = Object.keys(s?.read ?? {})));
+  return out;
 }
 
 /** Load every `automations/*.yaml`. Invalid files are quarantined (and fail `plugin:validate`). */
@@ -326,8 +503,7 @@ export function loadYamlAutomations(dirOverride?: string, opts: { now?: () => Da
         quarantined.push({ id: stem, file, errors: [`file name must be ${parsed.data.id}.yaml (matches id)`] });
         continue;
       }
-      const readKeyOrder = Object.keys((raw as { plan?: { read?: object } }).plan?.read ?? {});
-      entries.push({ definition: buildYamlAutomation(parsed.data, { readKeyOrder, now: opts.now }), spec: parsed.data, file });
+      entries.push({ definition: buildYamlAutomation(parsed.data, { readKeyOrders: readKeyOrders(raw), now: opts.now }), spec: parsed.data, file });
     } catch (err) {
       quarantined.push({ id: stem, file, errors: [err instanceof Error ? err.message : String(err)] });
     }

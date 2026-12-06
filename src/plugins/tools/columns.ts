@@ -23,6 +23,8 @@ import { renderTemplate } from "./template";
  *  - `param`       a job parameter (only while fetching)
  *  - `cases`       first case whose `when` tests pass and that yields a value (`else` closes the list)
  *  - `list`        one line from an array: each item rendered, then joined
+ *  - `size`        how many items an array holds
+ *  - `each`        filter / map the items of an array (see `eachSchema`)
  */
 const field = z.string().regex(FIELD_PATH_RE);
 const pair = z.tuple([field, field]);
@@ -36,6 +38,8 @@ const lookupSchema = z
     pick: field.optional(),
     /** Use the key itself when the table has no entry for it. */
     keepKey: z.literal(true).optional(),
+    /** The table's keys are lower case: look the key up in lower case too. */
+    ignoreCase: z.literal(true).optional(),
   })
   .strict();
 
@@ -57,6 +61,8 @@ const baseSource = {
   regex: z.object({ field, pattern: z.string().min(1).max(200), group: z.number().int().min(0).max(9).default(1) }).strict().optional(),
   lookup: lookupSchema.optional(),
   param: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).optional(),
+  /** How many items an array field holds (0 when it is not an array). */
+  size: field.optional(),
 };
 const SOURCE_KEYS = Object.keys(baseSource) as (keyof typeof baseSource)[];
 
@@ -65,9 +71,35 @@ const partSchema = z
   .strict()
   .refine((p) => SOURCE_KEYS.filter((k) => p[k] !== undefined).length === 1, "a part needs exactly one source");
 
+/** One value per item of `each`: a plain source (seeing the row plus `item`) and an optional default. */
+const itemValueSchema = z
+  .object({ ...baseSource, default: z.unknown().optional() })
+  .strict()
+  .refine((p) => SOURCE_KEYS.filter((k) => p[k] !== undefined).length === 1, "an item value needs exactly one source");
+const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * Work over the items of an array field. Each item is seen as `item` next to the row's
+ * own fields; `derive` adds helper fields per item, `where` keeps items, then each kept
+ * item becomes `value` (one value), `shape` (an object) or stays as is. `first` returns
+ * the first kept item only; `join` joins the results into one text.
+ */
+const eachSchema = z
+  .object({
+    items: field,
+    derive: z.array(z.object({ key: z.string().regex(NAME_RE), ...baseSource }).strict()).max(6).optional(),
+    where: z.array(conditionSchema).max(8).optional(),
+    value: itemValueSchema.optional(),
+    shape: z.record(z.string().regex(NAME_RE), itemValueSchema).optional(),
+    first: z.literal(true).optional(),
+    join: z.string().max(10).optional(),
+  })
+  .strict();
+
 const valueSource = {
   ...baseSource,
   parts: z.object({ items: z.array(partSchema).min(1).max(8), separator: z.string().max(10).default(", ") }).strict().optional(),
+  each: eachSchema.optional(),
 };
 const ALL_SOURCE_KEYS = Object.keys(valueSource) as (keyof typeof valueSource)[];
 
@@ -131,7 +163,7 @@ function lookupValue(spec: z.infer<typeof lookupSchema>, row: Row, out: Record<s
   const table = env.tables?.[spec.table] ?? {};
   const one = (k: unknown) => {
     if (k === null || k === undefined) return undefined;
-    const entry = table[String(k)];
+    const entry = table[spec.ignoreCase ? String(k).toLowerCase() : String(k)];
     if (entry === undefined) return spec.keepKey ? k : undefined;
     return spec.pick ? getField(entry as Row, spec.pick) : entry;
   };
@@ -188,6 +220,11 @@ function fromSource(src: Source, row: Row, out: Record<string, unknown>, env: Va
   }
   if (src.lookup) return lookupValue(src.lookup, row, out, env);
   if (src.param !== undefined) return env.params?.[src.param];
+  if (src.size !== undefined) {
+    const v = getField(row, src.size, ctx);
+    return Array.isArray(v) ? v.length : 0;
+  }
+  if (src.each) return eachValue(src.each, row, out, env);
   if (src.parts) {
     const texts = src.parts.items
       .filter((p) => matchesAll(row, p.when, env.now, ctx))
@@ -197,6 +234,29 @@ function fromSource(src: Source, row: Row, out: Record<string, unknown>, env: Va
     return texts.length ? texts.join(src.parts.separator) : undefined;
   }
   return src.value;
+}
+
+function eachValue(spec: z.infer<typeof eachSchema>, row: Row, out: Record<string, unknown>, env: ValueEnv): unknown {
+  const items = getField(row, spec.items, { out });
+  const one = (src: z.infer<typeof itemValueSchema>, ctx: Row) => {
+    const v = fromSource(src as Source, ctx, out, env);
+    return (v === null || v === undefined) && src.default !== undefined ? structuredClone(src.default) : v;
+  };
+  const kept: unknown[] = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    let ctx: Row = { ...row, item };
+    for (const d of spec.derive ?? []) ctx = { ...ctx, [d.key]: fromSource(d as Source, ctx, out, env) };
+    if (!matchesAll(ctx, spec.where, env.now, { out })) continue;
+    const v = spec.value
+      ? one(spec.value, ctx)
+      : spec.shape
+        ? Object.fromEntries(Object.entries(spec.shape).map(([k, src]) => [k, one(src, ctx)]))
+        : item;
+    if (spec.first) return v;
+    kept.push(v);
+  }
+  if (spec.first) return undefined;
+  return spec.join !== undefined ? kept.map((v) => (v === null || v === undefined ? "" : String(v))).join(spec.join) : kept;
 }
 
 /** HTML fragment to one line of plain text. */

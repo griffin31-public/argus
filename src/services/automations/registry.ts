@@ -9,14 +9,6 @@ import {
   riskyOauthConsentRevocationAutomation,
   tenantAuthPolicyGuardrailAutomation,
 } from "./catalog/identity-security";
-import {
-  disabledUserLicenseGroupReclaimAutomation,
-  dormantUserLicenseReclaimAutomation,
-  privilegedRoleDriftGuardAutomation,
-  expiredAppSecretHygieneAutomation,
-  ownerlessM365GroupAutomation,
-  staleDeviceHygieneAutomation,
-} from "./catalog/licensing-governance-devices";
 import { LIFECYCLE_AUTOMATIONS } from "./catalog/lifecycle";
 import { CUSTOM_AUTOMATIONS } from "./catalog/custom";
 import type { QuarantinedPlugin } from "@/plugins/declarative";
@@ -51,13 +43,7 @@ const TS_AUTOMATIONS: readonly AutomationDefinition[] = [
   externalMailboxForwardingAutomation,
   riskyWorkloadIdentityContainmentAutomation,
   riskyOauthConsentRevocationAutomation,
-  privilegedRoleDriftGuardAutomation,
   tenantAuthPolicyGuardrailAutomation,
-  disabledUserLicenseGroupReclaimAutomation,
-  dormantUserLicenseReclaimAutomation,
-  expiredAppSecretHygieneAutomation,
-  ownerlessM365GroupAutomation,
-  staleDeviceHygieneAutomation,
   ...LIFECYCLE_AUTOMATIONS,
 ];
 

@@ -135,4 +135,107 @@ describe("YAML automations", () => {
       ),
     ).toEqual({ n: 30, l: ["a", "b", "c"], b: true, s: "x" });
   });
+
+  test("lookups, stop cases, several sources, per-item actions, stats and per-item writes", async () => {
+    const yaml = `id: multi-source
+version: 1.0.0
+title: Multi-source automation
+summary: Exercises lookups, stop cases, sources and per-item actions.
+category: governance
+riskLevel: low
+service: Microsoft Entra ID
+icon: entra
+permissions: [Group.ReadWrite.All]
+schedule: daily
+recommendedMode: audit
+tags: [sample]
+inputs:
+  keep: { list: keep }
+  skipSecond: { boolean: skipSecond, default: false }
+plan:
+  lookups:
+    names: { read: { path: /names }, key: id, ignoreCase: true, where: [{ field: name, notEmpty: true }] }
+  stop:
+    - { when: [{ field: lookups.names, equals: 0 }], summary: "No names." }
+  sources:
+    - read: { path: /groups }
+      optional: true
+      evaluate: [{ field: id, notEmpty: true }]
+      steps:
+        - stats: { kept: { count: all, where: [{ field: id, inList: input.keep }] } }
+        - read: { path: "/groups/{{id}}/members", as: members, list: true, when: [{ field: stats.kept, greaterThan: 0 }] }
+        - derive: [{ key: name, lookup: { table: names, key: id, pick: name, ignoreCase: true } }]
+      actions:
+        - forEach: members
+          when: [{ field: item.id, notInList: input.keep }]
+          targetType: member
+          targetId: "{{id}}"
+          targetLabel: "{{name}} / {{item.id}}"
+          actionType: remove_member
+          reason: "Not kept"
+          beforeState: { member: true }
+          rollback: null
+          irreversible: true
+          meta: { ids: ["{{item.id}}"] }
+    - when: [{ field: input.skipSecond, falsy: true }]
+      optional: true
+      read: { path: /broken }
+      action: { targetType: x, targetId: x, targetLabel: x, actionType: x, reason: x, beforeState: {}, reportOnly: true }
+  summary:
+    cases: [{ when: [{ field: byType.remove_member, atLeast: 2 }], text: "{{count}} removals on {{targets}} group(s)." }]
+    some: "{{count}} removal."
+    none: "Nothing."
+apply:
+  require: { when: [{ field: actionType, equals: remove_member }], message: "Only removals." }
+  writes:
+    - { method: DELETE, path: "/groups/{{targetId}}/members/{{item}}", forEach: meta.ids }
+  afterState: { removed: true }
+`;
+    const { entries, quarantined } = loadYamlAutomations(dirWith({ "multi-source.yaml": yaml }), { now: () => NOW });
+    expect(quarantined).toEqual([]);
+    const def = entries[0].definition;
+    const calls: string[] = [];
+    const answers: Record<string, unknown> = {
+      "/names": [{ id: "G1", name: "Group one" }, { id: "g2" }],
+      "/groups": [{ id: "g1" }, { id: "" }],
+      "/groups/g1/members": [{ id: "keep" }, { id: "m1" }, { id: "m2" }],
+    };
+    const transport = {
+      async get<T>(path: string) {
+        calls.push(path);
+        if (path === "/broken") throw new Error("Forbidden");
+        return { value: (answers[path] ?? []) as T[], latencyMs: 0 };
+      },
+      async getOne<T>() {
+        return { data: {} as T, latencyMs: 0 };
+      },
+      async post<T>() {
+        return { data: {} as T, latencyMs: 0 };
+      },
+      async patch<T>() {
+        return { data: {} as T, latencyMs: 0 };
+      },
+      async delete(path: string) {
+        calls.push(`DELETE ${path}`);
+        return { latencyMs: 0 };
+      },
+    } as AutomationGraphTransport;
+    const plan = await def.plan(transport, { keep: ["keep", "g1"] });
+    expect(calls).toEqual(["/names", "/groups", "/groups/g1/members", "/broken"]);
+    expect(plan.evaluatedCount).toBe(1);
+    expect(plan.summary).toBe("2 removals on 1 group(s).");
+    expect(plan.actions.map((a) => [a.targetLabel, a.rollbackPayload, a.irreversible])).toEqual([
+      ["Group one / m1", null, true],
+      ["Group one / m2", null, true],
+    ]);
+    calls.length = 0;
+    expect(await def.apply(transport, plan.actions[0], {})).toEqual({ afterState: { removed: true }, rollbackPayload: null });
+    expect(calls).toEqual(["DELETE /groups/g1/members/m1"]);
+    await expect(def.apply(transport, { ...plan.actions[0], actionType: "other" }, {})).rejects.toThrow("Only removals.");
+
+    answers["/names"] = [{ id: "g9" }];
+    calls.length = 0;
+    expect((await def.plan(transport, {})).summary).toBe("No names.");
+    expect(calls).toEqual(["/names"]);
+  });
 });

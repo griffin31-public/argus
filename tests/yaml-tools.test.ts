@@ -5,6 +5,7 @@ import {
   coalesce,
   columnSchema,
   computeStats,
+  deriveFields,
   conditionSchema,
   getField,
   graphQuerySchema,
@@ -306,5 +307,45 @@ describe("more tools: numbers, groups, lookups and row shaping", () => {
       { a: 1, b: "x" },
       { a: 1, b: "y" },
     ]);
+  });
+});
+
+describe("list tools: each, size, notContains, case-insensitive lookups", () => {
+  const env = { now: NOW, tables: { skus: { "sku-a": { part: "A" }, "sku-b": {} } } };
+  const row = {
+    licenses: [{ skuId: "SKU-A", plans: ["p"] }, { skuId: "sku-b" }, { skuId: "sku-x" }, {}],
+    groupSkus: ["sku-x"],
+  };
+
+  test("each filters, derives per item, maps and joins", () => {
+    const kept = col({
+      key: "k",
+      each: {
+        items: "licenses",
+        derive: [{ key: "part", lookup: { table: "skus", key: "item.skuId", pick: "part", ignoreCase: true } }],
+        where: [{ field: "item.skuId", notEmpty: true }, { field: "item.skuId", notInList: "groupSkus", ignoreCase: true }],
+        value: { fields: ["part", "item.skuId"] },
+        join: ", ",
+      },
+    });
+    expect(buildRow([kept], row, env)).toEqual({ k: "A, sku-b" });
+    const shaped = col({ key: "k", each: { items: "licenses", where: [{ field: "item.skuId", notEmpty: true }], shape: { id: { field: "item.skuId" }, plans: { field: "item.plans", default: [] } } } });
+    expect(deriveFields([shaped], row, env).k).toEqual([
+      { id: "SKU-A", plans: ["p"] },
+      { id: "sku-b", plans: [] },
+      { id: "sku-x", plans: [] },
+    ]);
+    const first = col({ key: "k", each: { items: "licenses", where: [{ field: "item.plans", notEmpty: true }], first: true } });
+    expect(deriveFields([first], row, env).k).toEqual({ skuId: "SKU-A", plans: ["p"] });
+    expect(deriveFields([col({ key: "k", each: { items: "missing" } })], row, env).k).toEqual([]);
+  });
+
+  test("size counts array items", () => {
+    expect(deriveFields([col({ key: "n", size: "licenses" }), col({ key: "z", size: "nope" })], row, env)).toMatchObject({ n: 4, z: 0 });
+  });
+
+  test("notContains is the opposite of contains", () => {
+    expect(testCondition({ ids: ["[ZTDID]:abc"] }, cond({ field: "ids", notContains: "[ztdid]:" }), NOW)).toBe(false);
+    expect(testCondition({ ids: [] }, cond({ field: "ids", notContains: "[ztdid]:" }), NOW)).toBe(true);
   });
 });

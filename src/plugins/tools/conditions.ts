@@ -22,6 +22,7 @@ const CHECKS = [
   "truthy",
   "falsy",
   "contains",
+  "notContains",
   "matches",
   "notMatches",
   "greaterThan",
@@ -50,6 +51,7 @@ export interface Condition {
   truthy?: true;
   falsy?: true;
   contains?: string | string[];
+  notContains?: string | string[];
   matches?: string;
   notMatches?: string;
   greaterThan?: number | string;
@@ -95,6 +97,7 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       truthy: z.literal(true).optional(),
       falsy: z.literal(true).optional(),
       contains: z.union([z.string(), z.array(z.string()).min(1)]).optional(),
+      notContains: z.union([z.string(), z.array(z.string()).min(1)]).optional(),
       /** Case-insensitive regular expression test on the text value. */
       matches: regex.optional(),
       notMatches: regex.optional(),
@@ -150,10 +153,12 @@ export function testCondition(row: Row, c: Condition, now: Date, ctx: FieldConte
   if (c.notEmpty) return !isEmpty(v);
   if (c.truthy) return Boolean(v);
   if (c.falsy) return !v;
-  if (c.contains !== undefined) {
-    const needles = (Array.isArray(c.contains) ? c.contains : [c.contains]).map((n) => n.toLowerCase());
+  if (c.contains !== undefined || c.notContains !== undefined) {
+    const want = (c.contains ?? c.notContains)!;
+    const needles = (Array.isArray(want) ? want : [want]).map((n) => n.toLowerCase());
     const hay = Array.isArray(v) ? v.map((x) => String(x).toLowerCase()) : [String(v ?? "").toLowerCase()];
-    return needles.some((n) => hay.some((h) => h.includes(n)));
+    const hit = needles.some((n) => hay.some((h) => h.includes(n)));
+    return c.contains !== undefined ? hit : !hit;
   }
   if (c.matches !== undefined) return new RegExp(c.matches, "i").test(String(v ?? ""));
   if (c.notMatches !== undefined) return !new RegExp(c.notMatches, "i").test(String(v ?? ""));
