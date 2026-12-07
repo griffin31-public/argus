@@ -20,10 +20,11 @@ export default function GroupsPage() {
   const [msg, setMsg] = useState<Msg>(null);
 
   const loadSenders = useCallback(async () => {
-    const [jobs, policies] = await Promise.all([api<Sender[]>("/api/jobs"), api<Sender[]>("/api/automations")]);
+    // GET /api/automations returns { policies, recentRuns }, not a list.
+    const [jobs, policies] = await Promise.all([api<Sender[]>("/api/jobs"), api<{ policies: Sender[] }>("/api/automations")]);
     setSenders([
       ...(jobs.ok ? jobs.data : []).map((j) => ({ key: `job:${j.id}`, name: j.name, recipientGroupIds: j.recipientGroupIds ?? [] })),
-      ...(policies.ok ? policies.data : []).map((p) => ({ key: `automation:${p.id}`, name: `${p.name} (automation)`, recipientGroupIds: p.recipientGroupIds ?? [] })),
+      ...(policies.ok ? policies.data.policies : []).map((p) => ({ key: `automation:${p.id}`, name: `${p.name} (automation)`, recipientGroupIds: p.recipientGroupIds ?? [] })),
     ]);
   }, []);
 
