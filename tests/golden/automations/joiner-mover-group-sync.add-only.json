@@ -8,8 +8,8 @@
   },
   "reads": [
     "GET /users?$filter=accountEnabled eq true and userType eq 'Member'&$select=id,userPrincipalName,department,jobTitle,companyName,officeLocation,country,employeeType&$top=999",
-    "GET1 /groups/00000000-0000-4000-8000-000000000121?$select=id,displayName,groupTypes,onPremisesSyncEnabled",
-    "GET /groups/00000000-0000-4000-8000-000000000121/members/microsoft.graph.user?$select=id&$top=999"
+    "GET1 /groups/00000000-0000-4000-8000-000000000121?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole,mailEnabled",
+    "GET /groups/00000000-0000-4000-8000-000000000121/members?$select=id&$top=999"
   ],
   "planError": null,
   "plan": {

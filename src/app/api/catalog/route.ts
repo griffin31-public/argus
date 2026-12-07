@@ -19,6 +19,7 @@ export async function GET() {
       recommendedSchedule: r.recommendedSchedule ?? "weekly",
       recommendedGroup: r.recommendedGroup ?? null,
       usageConcealmentNote: Boolean(r.usageConcealmentNote),
+      prerequisites: r.prerequisites ?? [],
       source: r.source ?? "builtin",
       service: r.service ?? "Microsoft 365",
       icon: r.icon ?? "graph",

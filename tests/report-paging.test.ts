@@ -23,15 +23,17 @@ describe("Identity Protection reports cap $top at 500 (not 999 → 400)", () => 
     { name: "riskyUsers", report: riskyUsersReport, endpoint: "/identityProtection/riskyUsers" },
     { name: "riskyServicePrincipals", report: riskyServicePrincipalsReport, endpoint: "/identityProtection/riskyServicePrincipals" },
     { name: "riskDetections", report: riskDetectionsReport, endpoint: "/identityProtection/riskDetections" },
-    { name: "spRiskDetections", report: spRiskDetectionsReport, endpoint: "/identityProtection/servicePrincipalRiskDetections" },
+    // The workload risk event API documents no $top: it pages with the default size.
+    { name: "spRiskDetections", report: spRiskDetectionsReport, endpoint: "/identityProtection/servicePrincipalRiskDetections", noTop: true },
   ];
 
   for (const c of cases) {
-    test(`${c.name} requests $top=500`, async () => {
+    test(`${c.name} ${c.noTop ? "sends no $top" : "requests $top=500"}`, async () => {
       const { transport, paths } = recordingTransport();
       await c.report.fetch(transport, {});
       const p = paths.find((x) => x.includes(c.endpoint))!;
-      expect(p).toContain("$top=500");
+      if (c.noTop) expect(p).not.toContain("$top=");
+      else expect(p).toContain("$top=500");
       expect(p).not.toContain("$top=999");
     });
   }

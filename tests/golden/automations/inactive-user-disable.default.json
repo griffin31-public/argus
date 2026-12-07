@@ -6,6 +6,7 @@
     ]
   },
   "reads": [
+    "GET /roleManagement/directory/roleAssignments?$select=principalId",
     "GET /users?$filter=accountEnabled eq true and userType eq 'Member'&$select=id,userPrincipalName,onPremisesSyncEnabled,createdDateTime,signInActivity&$top=999"
   ],
   "planError": null,

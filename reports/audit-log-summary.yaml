@@ -1,7 +1,7 @@
 id: audit-log-summary
 version: 1.0.0
-title: Audit Log Summary
-summary: "User creation, role changes, policy modifications."
+title: Entra Directory Audit Summary
+summary: Microsoft Entra directory audit events from the last 24 hours (UTC), including user, role and policy changes. This is not the Purview Unified Audit Log.
 category: infrastructure
 service: Microsoft Entra ID
 icon: entra
@@ -20,8 +20,8 @@ tags:
   - changes
 graph:
   path: /auditLogs/directoryAudits
+  filter: "activityDateTime ge {{daysAgo:1}} and activityDateTime le {{now}}"
   top: 999
-  select: [id, activityDisplayName, category, result, initiatedBy]
 count: all
 stats:
   totalEvents: { count: all }
@@ -29,18 +29,25 @@ stats:
   categories: { breakdown: category, default: other }
 display:
   from: all
+  sort: [{ field: activityDateTime, desc: true }]
 columns:
+  - { key: id, field: id }
+  - { key: time, field: activityDateTime, format: datetime, default: unknown }
   - { key: activity, field: activityDisplayName, default: "—" }
   - { key: category, field: category, default: "—" }
-  - { key: by, field: initiatedBy.user.userPrincipalName, default: system }
+  - { key: by, fields: [initiatedBy.user.userPrincipalName, initiatedBy.app.displayName, initiatedBy.app.servicePrincipalId, initiatedBy.app.appId, initiatedBy.user.id], default: unknown }
   - { key: result, field: result, default: "—" }
+rowKey: "{{id}}"
 
 fixture:
   value:
     - id: audit-1
       activityDisplayName: Add member to role
+      activityDateTime: '2026-11-24T10:00:00Z'
       category: RoleManagement
       result: success
       initiatedBy:
         user:
           userPrincipalName: admin@contoso.com
+    - { id: audit-2, activityDisplayName: Update application, activityDateTime: '2026-11-24T10:01:00Z', result: failure, initiatedBy: { app: { displayName: Directory sync } } }
+    - { id: audit-3, activityDisplayName: Update policy, initiatedBy: {} }

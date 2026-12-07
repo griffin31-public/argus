@@ -25,6 +25,7 @@ import type { AutomationAction, AutomationLog, AutomationPolicy } from "@/db/sch
 import type { AutomationRunSummary } from "@/db/dao/automations";
 import {
   LEGACY_ENTRA_DEVICE_DELETE_ACTION,
+  isPartiallyApplied,
   type AutomationCategory,
   type AutomationParamField,
   type AutomationRiskLevel,
@@ -566,7 +567,7 @@ function RunsTab({
                         <span className="text-fg-muted">
                           {a.actionType} · {a.reason}
                         </span>
-                        {r.endedAt && a.status === "applied" && a.rollbackPayload && a.actionType !== LEGACY_ENTRA_DEVICE_DELETE_ACTION && (
+                        {r.endedAt && (a.status === "applied" || isPartiallyApplied(a)) && a.rollbackPayload && a.actionType !== LEGACY_ENTRA_DEVICE_DELETE_ACTION && (
                           <Button
                             size="sm"
                             variant="outline"

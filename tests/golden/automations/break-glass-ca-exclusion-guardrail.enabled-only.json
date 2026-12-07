@@ -1,26 +1,29 @@
 {
   "params": {
     "breakGlassUsers": [
-      "00000000-0000-4000-8000-000000000141"
+      "00000000-0000-4000-8000-000000000141",
+      "bg01@contoso.example"
     ],
     "breakGlassGroups": [],
     "includeReportOnlyPolicies": false,
     "ignoredPolicyIds": []
   },
   "reads": [
+    "GET1 /users/00000000-0000-4000-8000-000000000141?$select=id,userPrincipalName,accountEnabled",
+    "GET1 /users/bg01%40contoso.example?$select=id,userPrincipalName,accountEnabled",
     "GET /identity/conditionalAccess/policies?$select=id,displayName,state,conditions"
   ],
   "planError": null,
   "plan": {
     "evaluatedCount": 4,
-    "summary": "Detected 3 of 4 Conditional Access policies missing break-glass exclusions.",
+    "summary": "Detected 2 of 4 Conditional Access policies missing break-glass exclusions.",
     "actions": [
       {
         "targetType": "conditionalAccessPolicy",
         "targetId": "pol-all",
         "targetLabel": "Require MFA for all",
         "actionType": "exclude_breakglass_principals",
-        "reason": "Policy (enabled) is missing break-glass exclusion for: user 00000000-0000-4000-8000-000000000141",
+        "reason": "Policy (enabled) is missing break-glass exclusion for: user bg00@contoso.example",
         "beforeState": {
           "policyId": "pol-all",
           "displayName": "Require MFA for all",
@@ -98,7 +101,7 @@
         "targetId": "POL-IGNORED",
         "targetLabel": "Ignored",
         "actionType": "exclude_breakglass_principals",
-        "reason": "Policy (enabled) is missing break-glass exclusion for: user 00000000-0000-4000-8000-000000000141",
+        "reason": "Policy (enabled) is missing break-glass exclusion for: user bg00@contoso.example, user bg01@contoso.example",
         "beforeState": {
           "policyId": "POL-IGNORED",
           "displayName": "Ignored",
@@ -118,7 +121,8 @@
               "All"
             ],
             "excludeUsers": [
-              "00000000-0000-4000-8000-000000000141"
+              "00000000-0000-4000-8000-000000000141",
+              "00000000-0000-4000-8000-000000000143"
             ],
             "includeGroups": [],
             "excludeGroups": [],
@@ -146,73 +150,8 @@
               "All"
             ],
             "excludeUsers": [
-              "00000000-0000-4000-8000-000000000141"
-            ],
-            "includeGroups": [],
-            "excludeGroups": [],
-            "includeRoles": [],
-            "excludeRoles": []
-          }
-        }
-      },
-      {
-        "targetType": "conditionalAccessPolicy",
-        "targetId": "pol-only-bg",
-        "targetLabel": "Only targets BG",
-        "actionType": "exclude_breakglass_principals",
-        "reason": "Policy (enabled) is missing break-glass exclusion for: user 00000000-0000-4000-8000-000000000141",
-        "beforeState": {
-          "policyId": "pol-only-bg",
-          "displayName": "Only targets BG",
-          "state": "enabled",
-          "conditionsUsers": {
-            "includeUsers": [
               "00000000-0000-4000-8000-000000000141",
               "00000000-0000-4000-8000-000000000143"
-            ]
-          }
-        },
-        "plannedAfterState": {
-          "policyId": "pol-only-bg",
-          "displayName": "Only targets BG",
-          "state": "enabled",
-          "conditionsUsers": {
-            "includeUsers": [
-              "00000000-0000-4000-8000-000000000141",
-              "00000000-0000-4000-8000-000000000143"
-            ],
-            "excludeUsers": [
-              "00000000-0000-4000-8000-000000000141"
-            ],
-            "includeGroups": [],
-            "excludeGroups": [],
-            "includeRoles": [],
-            "excludeRoles": []
-          }
-        },
-        "rollbackPayload": {
-          "method": "PATCH",
-          "path": "/identity/conditionalAccess/policies/pol-only-bg",
-          "body": {
-            "conditions": {
-              "users": {
-                "includeUsers": [
-                  "00000000-0000-4000-8000-000000000141",
-                  "00000000-0000-4000-8000-000000000143"
-                ]
-              }
-            }
-          },
-          "description": "Restore previous conditions.users on CA policy \"Only targets BG\""
-        },
-        "meta": {
-          "updatedUsersCondition": {
-            "includeUsers": [
-              "00000000-0000-4000-8000-000000000141",
-              "00000000-0000-4000-8000-000000000143"
-            ],
-            "excludeUsers": [
-              "00000000-0000-4000-8000-000000000141"
             ],
             "includeGroups": [],
             "excludeGroups": [],
@@ -306,7 +245,8 @@
                   "All"
                 ],
                 "excludeUsers": [
-                  "00000000-0000-4000-8000-000000000141"
+                  "00000000-0000-4000-8000-000000000141",
+                  "00000000-0000-4000-8000-000000000143"
                 ],
                 "includeGroups": [],
                 "excludeGroups": [],
@@ -327,7 +267,8 @@
               "All"
             ],
             "excludeUsers": [
-              "00000000-0000-4000-8000-000000000141"
+              "00000000-0000-4000-8000-000000000141",
+              "00000000-0000-4000-8000-000000000143"
             ],
             "includeGroups": [],
             "excludeGroups": [],
@@ -348,68 +289,6 @@
             }
           },
           "description": "Restore previous conditions.users on CA policy \"Ignored\""
-        }
-      }
-    },
-    {
-      "targetId": "pol-only-bg",
-      "actionType": "exclude_breakglass_principals",
-      "writes": [
-        {
-          "method": "PATCH",
-          "path": "/identity/conditionalAccess/policies/pol-only-bg",
-          "body": {
-            "conditions": {
-              "users": {
-                "includeUsers": [
-                  "00000000-0000-4000-8000-000000000141",
-                  "00000000-0000-4000-8000-000000000143"
-                ],
-                "excludeUsers": [
-                  "00000000-0000-4000-8000-000000000141"
-                ],
-                "includeGroups": [],
-                "excludeGroups": [],
-                "includeRoles": [],
-                "excludeRoles": []
-              }
-            }
-          }
-        }
-      ],
-      "result": {
-        "afterState": {
-          "policyId": "pol-only-bg",
-          "displayName": "Only targets BG",
-          "state": "enabled",
-          "conditionsUsers": {
-            "includeUsers": [
-              "00000000-0000-4000-8000-000000000141",
-              "00000000-0000-4000-8000-000000000143"
-            ],
-            "excludeUsers": [
-              "00000000-0000-4000-8000-000000000141"
-            ],
-            "includeGroups": [],
-            "excludeGroups": [],
-            "includeRoles": [],
-            "excludeRoles": []
-          }
-        },
-        "rollbackPayload": {
-          "method": "PATCH",
-          "path": "/identity/conditionalAccess/policies/pol-only-bg",
-          "body": {
-            "conditions": {
-              "users": {
-                "includeUsers": [
-                  "00000000-0000-4000-8000-000000000141",
-                  "00000000-0000-4000-8000-000000000143"
-                ]
-              }
-            }
-          },
-          "description": "Restore previous conditions.users on CA policy \"Only targets BG\""
         }
       }
     }

@@ -9,6 +9,7 @@ import type {
   AutomationPlanResult,
   PlannedAutomationAction,
 } from "@/services/automations/types";
+import { PartialApplyError } from "@/services/automations/types";
 import type { QuarantinedPlugin } from "./declarative";
 import {
   buildGraphPath,
@@ -108,8 +109,11 @@ const readEachSchema = z
     as: z.string().regex(NAME),
     list: z.literal(true).optional(),
     when: conditions.optional(),
-    /** On a failed read: `skip` drops the row, `empty` goes on with an empty result. Default: the plan fails. */
-    onError: z.enum(["skip", "empty"]).optional(),
+    /**
+     * On a failed read: `skip` drops the row, `empty` goes on with an empty result, `mark` goes on
+     * with an empty result and the error text in `<as>Error`. Default: the plan fails.
+     */
+    onError: z.enum(["skip", "empty", "mark"]).optional(),
     /** Read each distinct path once per plan. */
     cache: z.literal(true).optional(),
   })
@@ -189,6 +193,8 @@ const collectSchema = z
   .object({
     /** Only collect when these tests pass (they see `input` and earlier lists); otherwise the list is empty. */
     when: conditions.optional(),
+    /** A failing read gives an empty list instead of failing the plan (e.g. PIM data in a tenant without P2). */
+    optional: z.literal(true).optional(),
     ...rowsShape,
     steps: z.array(stepSchema).max(8).optional(),
     value: columnSchemaKeyless.optional(),
@@ -220,6 +226,8 @@ export const yamlAutomationSchema = z
     recommendedMode: z.enum(["audit", "enforce"]),
     tags: z.array(z.string().min(1).max(40)).max(10),
     pairedReport: z.string().optional(),
+    /** Licences or services the tenant needs for this to return data (e.g. "Microsoft Entra ID P1"). */
+    prerequisites: z.array(z.string().min(2).max(120)).max(6).optional(),
     params: z.array(paramFieldSchema).max(20).default([]),
     inputs: z.record(z.string().regex(NAME), inputSchema).default({}),
 
@@ -369,6 +377,7 @@ export function buildYamlAutomation(
     name,
     {
       when: c.when,
+      optional: c.optional,
       unique: c.unique,
       from: { read: c.read, readOne: c.readOne, rows: c.rows, keyOrder: order(`collect.${name}`) },
       steps: c.steps ?? [],
@@ -397,6 +406,7 @@ export function buildYamlAutomation(
     icon: spec.icon as PluginIconKey,
     dataSource: spec.dataSource,
     tags: [...spec.tags],
+    ...(spec.prerequisites ? { prerequisites: [...spec.prerequisites] } : {}),
     ...(spec.pairedReport ? { pairedReportId: spec.pairedReport } : {}),
     paramSchema: structuredClone(spec.params) as AutomationDefinition["paramSchema"],
 
@@ -437,6 +447,7 @@ export function buildYamlAutomation(
               } catch (err) {
                 if (!rd.onError) throw err;
                 got = rd.onError === "skip" ? SKIP : rd.list ? [] : {};
+                if (rd.onError === "mark") r = { ...r, [`${rd.as}Error`]: err instanceof Error ? err.message : String(err) };
               }
               if (rd.cache) cache.set(path, got);
             }
@@ -498,7 +509,13 @@ export function buildYamlAutomation(
       for (const [name, c] of collect) {
         let list: unknown[] = [];
         if (matchesAll({ input, lists }, c.when, at)) {
-          const { rows } = await runSteps(await fetchRows(c.from, { input, lists }), c.steps);
+          let fetched: Row[] = [];
+          try {
+            fetched = await fetchRows(c.from, { input, lists });
+          } catch (err) {
+            if (!c.optional) throw err;
+          }
+          const { rows } = await runSteps(fetched, c.steps);
           list = c.value
             ? rows.flatMap((r) => computeValue(c.value!, r, {}, env) as unknown)
             : rows.map(({ input: _i, lists: _l, ...rest }) => rest);
@@ -564,6 +581,7 @@ export function buildYamlAutomation(
       const env: ValueEnv = { now: at, params };
       const row = { ...plannedAction, input } as Row;
       if (spec.apply.require && !matchesAll(row, spec.apply.require.when, at)) throw new Error(spec.apply.require.message);
+      const completed: string[] = [];
       for (const w of writes) {
         if (!matchesAll(row, w.when, at)) continue;
         const items = w.forEach ? getField(row, w.forEach) : [undefined];
@@ -571,9 +589,16 @@ export function buildYamlAutomation(
           const ctx = w.forEach ? { ...row, item } : row;
           const path = String(renderValue(w.path, ctx, env));
           const body = w.body === undefined ? undefined : renderValue(w.body, ctx, env);
-          if (w.method === "PATCH") await transport.patch(path, body);
-          else if (w.method === "POST") await transport.post(path, body);
-          else await transport.delete(path);
+          try {
+            if (w.method === "PATCH") await transport.patch(path, body);
+            else if (w.method === "POST") await transport.post(path, body);
+            else await transport.delete(path);
+          } catch (err) {
+            // Nothing landed yet: an ordinary failure. Otherwise the tenant changed.
+            if (completed.length === 0) throw err;
+            throw new PartialApplyError(completed, `${w.method} ${path}`, err);
+          }
+          completed.push(`${w.method} ${path}`);
         }
       }
       return {
@@ -627,7 +652,12 @@ export function loadYamlAutomations(dirOverride?: string, opts: { now?: () => Da
   quarantined: QuarantinedPlugin[];
 } {
   const dir = dirOverride ?? process.env.ARGUS_BUILTIN_AUTOMATIONS_DIR ?? BUILTIN_AUTOMATIONS_DIR;
-  if (!existsSync(dir)) return { entries: [], quarantined: [] };
+  if (!existsSync(dir)) {
+    // A test may point at a folder that isn't there; the built-in folder must exist.
+    if (dirOverride !== undefined) return { entries: [], quarantined: [] };
+    console.error(`[argus] built-in automations folder not found: ${dir} (set ARGUS_BUILTIN_AUTOMATIONS_DIR or start Argus from its install folder)`);
+    return { entries: [], quarantined: [{ id: "automations", file: dir, errors: [`built-in automations folder not found: ${dir}`] }] };
+  }
   const entries: YamlAutomationEntry[] = [];
   const quarantined: QuarantinedPlugin[] = [];
   for (const name of readdirSync(dir).sort()) {

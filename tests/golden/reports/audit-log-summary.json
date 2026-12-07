@@ -1,6 +1,6 @@
 {
   "requests": [
-    "GET /auditLogs/directoryAudits?$top=999&$select=id,activityDisplayName,category,result,initiatedBy"
+    "GET /auditLogs/directoryAudits?$filter=activityDateTime ge 2026-06-14T12:00:00Z and activityDateTime le 2026-06-15T12:00:00Z&$top=999"
   ],
   "count": 4,
   "variables": {
@@ -10,29 +10,42 @@
   },
   "rows": [
     {
+      "id": "da-1",
+      "time": "unknown",
       "activity": "Add user",
       "category": "UserManagement",
       "by": "admin@contoso.example",
       "result": "success"
     },
     {
+      "id": "da-2",
+      "time": "unknown",
       "activity": "Update user",
       "category": "UserManagement",
-      "by": "system",
+      "by": "HR Sync",
       "result": "failure"
     },
     {
+      "id": "da-3",
+      "time": "unknown",
       "activity": "Add member to group",
       "category": "GroupManagement",
-      "by": "system",
+      "by": "unknown",
       "result": "success"
     },
     {
+      "id": "da-4",
+      "time": "unknown",
       "activity": "—",
       "category": "—",
-      "by": "system",
+      "by": "unknown",
       "result": "—"
     }
   ],
-  "rowKeys": null
+  "rowKeys": [
+    "da-1",
+    "da-2",
+    "da-3",
+    "da-4"
+  ]
 }

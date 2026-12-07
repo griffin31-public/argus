@@ -82,7 +82,7 @@ describe("Visual Template Studio & Table Formatting", () => {
     );
     const body = await res.json();
     expect(body.success).toBe(true);
-    expect(body.data.sampleValues?.reportName).toBe("Daily Sign-in Anomalies");
+    expect(body.data.sampleValues?.reportName).toBe("Daily Interactive Sign-in Failures and Legacy Clients");
     expect(body.data.html).toContain("white-space:nowrap");
     expect(body.data.html).not.toContain("overflow-wrap:anywhere");
   });

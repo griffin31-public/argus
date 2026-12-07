@@ -38,6 +38,28 @@ export interface AutomationGraphTransport {
 
 export const LEGACY_ENTRA_DEVICE_DELETE_ACTION = "delete_stale_entra_device";
 
+/**
+ * apply() failed after at least one of its writes reached Graph. The tenant has
+ * changed, so the engine records what landed and keeps the rollback available.
+ */
+export class PartialApplyError extends Error {
+  readonly completedWrites: string[];
+  readonly failedWrite: string;
+
+  constructor(completedWrites: string[], failedWrite: string, cause: unknown) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    super(`Partially applied: ${completedWrites.join(", ")} succeeded; ${failedWrite} failed: ${reason}`, { cause });
+    this.name = "PartialApplyError";
+    this.completedWrites = completedWrites;
+    this.failedWrite = failedWrite;
+  }
+}
+
+/** A failed action whose first write(s) reached Graph before a later one failed: it can still be rolled back. */
+export function isPartiallyApplied(action: { status: string; afterState: unknown }): boolean {
+  return action.status === "failed" && (action.afterState as { partial?: unknown } | null)?.partial === true;
+}
+
 export interface PlannedAutomationAction {
   targetType: string;
   targetId: string;
@@ -89,6 +111,8 @@ export interface AutomationDefinition {
   icon: PluginIconKey;
   dataSource: "graph-v1" | "graph-beta";
   tags: string[];
+  /** Licences or services the tenant needs (e.g. "Microsoft Entra ID P1"). */
+  prerequisites?: string[];
   /** Paired read-only report id in `/catalog`, if applicable. */
   pairedReportId?: string;
   paramSchema: AutomationParamField[];

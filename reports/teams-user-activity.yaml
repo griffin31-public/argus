@@ -1,7 +1,7 @@
 id: teams-user-activity
 version: 1.0.0
 title: Teams User Activity
-summary: "Per-user Teams messages, calls, meetings — spot inactive licensed users."
+summary: Teams activity for licensed, non-deleted users. Shows stale or unknown activity relative to the report snapshot, with message, call and meeting counts from the seven-day report.
 category: infrastructure
 service: Microsoft Teams
 icon: teams
@@ -9,9 +9,11 @@ dataSource: usage-csv
 metrics:
   - Chats & channel msgs
   - Meetings & calls
-  - Active Teams users
+  - Inactive and unknown activity
 permissions:
   - Reports.Read.All
+prerequisites:
+  - "Microsoft Teams"
 schedule: weekly
 group: Argus - M365 Operations
 tags:
@@ -23,18 +25,50 @@ graph:
   format: csv
   path: /reports/getTeamsUserActivityUserDetail(period='D7')
 derive:
+  - { key: deleted, header: [Is Deleted], format: [trim, lower] }
+  - { key: licensed, header: [Is Licensed], format: [trim, lower] }
+  - { key: snapshot, header: [Report Refresh Date] }
   - { key: lastActivity, header: [Last Activity Date] }
+  - { key: snapshotAge, daysSince: snapshot }
+  - { key: activityAge, daysSince: lastActivity }
+  - key: daysInactive
+    cases:
+      - { when: [{ field: snapshotAge, notEmpty: true }, { field: activityAge, atLeast: snapshotAge }], difference: [activityAge, snapshotAge] }
 where:
-  # No activity in the last 7 days (or no date at all).
-  - { field: lastActivity, moreThanDays: 7, orMissing: true }
+  - { field: deleted, notEquals: 'true' }
+  - { field: licensed, equals: 'true' }
+  - any:
+      - { field: daysInactive, greaterThan: 7 }
+      - { field: daysInactive, isEmpty: true }
+count: inactiveUsers
 stats:
-  totalUsers: { count: all }
-  inactiveUsers: { count: matched }
+  totalUsers: { count: all, where: [{ field: deleted, notEquals: 'true' }, { field: licensed, equals: 'true' }] }
+  inactiveUsers: { count: matched, where: [{ field: daysInactive, greaterThan: 7 }] }
+  unknownActivity: { count: matched, where: [{ field: daysInactive, isEmpty: true }] }
+display:
+  sort: [{ field: daysInactive, desc: true }]
 columns:
   - { key: user, header: [User Principal Name] }
-  - { key: lastActivity, field: lastActivity, default: never, defaultOnEmpty: true }
+  - { key: reportDate, field: snapshot, default: unknown, defaultOnEmpty: true }
+  - { key: lastActivity, field: lastActivity, default: unknown, defaultOnEmpty: true }
+  - { key: daysInactive, field: daysInactive, default: unknown }
+  - { key: teamChatMessages, header: [Team Chat Message Count], default: unknown, defaultOnEmpty: true }
+  - { key: privateChatMessages, header: [Private Chat Message Count], default: unknown, defaultOnEmpty: true }
+  - { key: calls, header: [Call Count], default: unknown, defaultOnEmpty: true }
+  - { key: meetings, header: [Meeting Count], default: unknown, defaultOnEmpty: true }
 
 fixture:
   csvRows:
     - User Principal Name: alice@contoso.com
-      Last Activity Date: 2025-01-01
+      Report Refresh Date: '2025-01-12'
+      Last Activity Date: '2025-01-01'
+      Is Deleted: 'False'
+      Is Licensed: 'True'
+      Team Chat Message Count: '0'
+      Private Chat Message Count: '0'
+      Call Count: '0'
+      Meeting Count: '0'
+    - { User Principal Name: unknown@example.test, Report Refresh Date: '2025-01-12', Is Licensed: 'True', Is Deleted: 'False' }
+    - { User Principal Name: active@example.test, Report Refresh Date: '2025-01-12', Last Activity Date: '2025-01-11', Is Licensed: 'True', Is Deleted: 'False' }
+    - { User Principal Name: unlicensed@example.test, Report Refresh Date: '2025-01-12', Is Licensed: 'False', Is Deleted: 'False' }
+    - { User Principal Name: deleted@example.test, Report Refresh Date: '2025-01-12', Is Licensed: 'True', Is Deleted: 'True' }

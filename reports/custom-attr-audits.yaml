@@ -6,6 +6,7 @@ category: infrastructure
 service: Microsoft Entra ID
 icon: entra
 dataSource: graph-beta
+maturity: preview
 metrics:
   - Attribute mutations
   - Actor & target
@@ -29,10 +30,21 @@ stats:
   failures: { count: all, where: [{ field: result, equals: failure }] }
 display:
   from: all
+  sort: [{ field: activityDateTime, desc: true }]
 columns:
+  - { key: id, field: id }
+  - { key: time, field: activityDateTime, format: datetime, default: unknown }
   - { key: activity, field: activityDisplayName, default: "—" }
-  - { key: by, field: initiatedBy.user.userPrincipalName, default: system }
+  - { key: by, fields: [initiatedBy.user.userPrincipalName, initiatedBy.app.displayName, initiatedBy.app.servicePrincipalId, initiatedBy.app.appId, initiatedBy.user.id], default: unknown }
+  - key: targets
+    each:
+      items: targetResources
+      value: { fields: [item.displayName, item.userPrincipalName, item.id], default: unknown }
+      join: "; "
+    default: unknown
+    defaultOnEmpty: true
   - { key: result, field: result, default: "—" }
+rowKey: "{{id}}"
 
 fixture:
   value:
@@ -43,3 +55,5 @@ fixture:
         user:
           userPrincipalName: admin@contoso.com
       activityDateTime: 2026-11-24T09:00:00Z
+      targetResources: [{ id: target-1, displayName: Engineering }]
+    - { id: caud-2, activityDisplayName: Assign attribute, initiatedBy: { app: { servicePrincipalId: sync-app } }, targetResources: [{ id: target-2 }, { userPrincipalName: target@example.test }] }

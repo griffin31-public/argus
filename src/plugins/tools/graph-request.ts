@@ -42,11 +42,43 @@ export const graphFromParamsSchema = z
   })
   .strict();
 
+/**
+ * A typed endpoint must be a relative Graph path: one leading "/", no scheme or
+ * host, no "." or ".." segments (also percent-encoded), no backslash or fragment,
+ * and the version only as "/beta/..." (v1.0 is the default).
+ */
+function assertRelativeGraphPath(endpoint: string): void {
+  const [path] = endpoint.split("?");
+  let decoded = path;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    /* keep the raw path: an invalid escape is rejected below */
+  }
+  const ok =
+    path.startsWith("/") &&
+    !path.startsWith("//") &&
+    !endpoint.includes("://") &&
+    !/[\\#\s]/.test(endpoint) &&
+    !path.startsWith("/v1.0/") &&
+    !decoded.split("/").some((seg) => seg === "." || seg === "..") &&
+    !/%(?![0-9a-fA-F]{2})/.test(path);
+  if (!ok) throw new Error(`Endpoint "${endpoint}" must be a relative Microsoft Graph path such as /users or /beta/auditLogs/signIns`);
+}
+
+/** $filter / $select text may not add more query options. */
+function assertOptionText(name: "filter" | "select", value: string): void {
+  if (/[&#?]|:\/\//.test(value)) throw new Error(`The ${name} parameter can't contain &, #, ? or a URL`);
+}
+
 /** Build the request from job parameters (Manual Graph Query). */
 export function buildGraphPathFromParams(spec: z.infer<typeof graphFromParamsSchema>, params: Record<string, unknown>): string {
   const text = (k?: string) => (k && typeof params[k] === "string" ? (params[k] as string) : "");
-  const endpoint = text(spec.path);
+  const endpoint = text(spec.path).trim();
   if (!endpoint) throw new Error(spec.missing);
+  assertRelativeGraphPath(endpoint);
+  if (text(spec.filter)) assertOptionText("filter", text(spec.filter));
+  if (text(spec.select)) assertOptionText("select", text(spec.select));
   const qs: string[] = [];
   if (text(spec.filter)) qs.push(`$filter=${text(spec.filter)}`);
   if (text(spec.select)) qs.push(`$select=${text(spec.select)}`);

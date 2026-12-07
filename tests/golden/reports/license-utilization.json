@@ -1,65 +1,90 @@
 {
   "requests": [
-    "GET /subscribedSkus"
+    "GET /subscribedSkus?$select=skuId,skuPartNumber,capabilityStatus,prepaidUnits,consumedUnits,appliesTo"
   ],
-  "count": 3,
+  "count": 6,
   "variables": {
     "skus": 6,
-    "totalEnabled": 1000180,
-    "totalConsumed": 143,
-    "available": 1000037,
-    "needsAttention": 3
+    "totalEnabled": 0,
+    "totalConsumed": 0,
+    "available": 0,
+    "overageSeats": 0,
+    "needsAttention": 6
   },
   "rows": [
     {
-      "sku": "SPE_E3",
-      "enabled": 50,
-      "consumed": 55,
-      "available": -5,
-      "recommendation": "Over-allocated by 5 — you've assigned more than you bought (compliance risk). Buy seats or unassign."
-    },
-    {
-      "sku": "PROJECTPROFESSIONAL",
-      "enabled": 20,
-      "consumed": 15,
-      "available": 5,
-      "recommendation": "5 unused seats — reclaim with License Reclamation, or drop at renewal."
-    },
-    {
       "sku": "SPE_E5",
+      "status": "unknown",
+      "appliesTo": "unknown",
       "enabled": 100,
       "consumed": 60,
-      "available": 40,
-      "recommendation": "40 unused seats — reclaim with License Reclamation, or drop at renewal."
+      "available": "unavailable",
+      "overage": "unavailable",
+      "utilizationPercent": 60,
+      "recommendation": "Usable headroom is unavailable. Review SKU status and counts."
     },
     {
-      "sku": "NO_UNITS",
-      "enabled": 0,
-      "consumed": 0,
-      "available": 0,
-      "recommendation": "Healthy."
-    },
-    {
-      "sku": "VISIOCLIENT",
-      "enabled": 10,
-      "consumed": 9,
-      "available": 1,
-      "recommendation": "Healthy."
+      "sku": "SPE_E3",
+      "status": "unknown",
+      "appliesTo": "unknown",
+      "enabled": 50,
+      "consumed": 55,
+      "available": "unavailable",
+      "overage": "unavailable",
+      "utilizationPercent": 110,
+      "recommendation": "Usable headroom is unavailable. Review SKU status and counts."
     },
     {
       "sku": "POWER_BI_STANDARD_FREE",
+      "status": "unknown",
+      "appliesTo": "unknown",
       "enabled": 1000000,
       "consumed": 4,
-      "available": 999996,
-      "recommendation": "Free SKU — no cost, no action."
+      "available": "unavailable",
+      "overage": "unavailable",
+      "utilizationPercent": 0,
+      "recommendation": "Usable headroom is unavailable. Review SKU status and counts."
+    },
+    {
+      "sku": "VISIOCLIENT",
+      "status": "unknown",
+      "appliesTo": "unknown",
+      "enabled": 10,
+      "consumed": 9,
+      "available": "unavailable",
+      "overage": "unavailable",
+      "utilizationPercent": 90,
+      "recommendation": "Usable headroom is unavailable. Review SKU status and counts."
+    },
+    {
+      "sku": "PROJECTPROFESSIONAL",
+      "status": "unknown",
+      "appliesTo": "unknown",
+      "enabled": 20,
+      "consumed": 15,
+      "available": "unavailable",
+      "overage": "unavailable",
+      "utilizationPercent": 75,
+      "recommendation": "Usable headroom is unavailable. Review SKU status and counts."
+    },
+    {
+      "sku": "NO_UNITS",
+      "status": "unknown",
+      "appliesTo": "unknown",
+      "enabled": "unknown",
+      "consumed": "unknown",
+      "available": "unavailable",
+      "overage": "unavailable",
+      "utilizationPercent": "unavailable",
+      "recommendation": "Usable headroom is unavailable. Review SKU status and counts."
     }
   ],
   "rowKeys": [
-    "SPE_E3",
-    "PROJECTPROFESSIONAL",
-    "SPE_E5",
-    "NO_UNITS",
-    "VISIOCLIENT",
-    "POWER_BI_STANDARD_FREE"
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
   ]
 }

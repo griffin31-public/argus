@@ -23,12 +23,14 @@ describe("full catalog", () => {
 
 test("inactive-guest-users flags 90d+ inactive", () => {
   const s = inactiveGuestUsersReport.summarize([
-    { id: "1", userPrincipalName: "g1@x", signInActivity: { lastSignInDateTime: old } },
-    { id: "2", userPrincipalName: "g2@x", signInActivity: { lastSignInDateTime: new Date().toISOString() } },
+    { id: "1", userPrincipalName: "g1@x", signInActivity: { lastSuccessfulSignInDateTime: old, lastSignInDateTime: old } },
+    { id: "2", userPrincipalName: "g2@x", signInActivity: { lastSuccessfulSignInDateTime: new Date().toISOString() } },
     { id: "3", userPrincipalName: "g3@x" },
   ]);
-  expect(s.count).toBe(2); // g1 stale + g3 never
-  expect(s.variables.neverSignedIn).toBe(1);
+  // Successful sign-ins only; no data is listed as unknown, not counted as stale.
+  expect(s.count).toBe(1);
+  expect(s.variables.unknownActivity).toBe(1);
+  expect(s.rows?.map((r) => r.activity)).toEqual(["stale", "unknown"]);
 });
 
 test("license-reclamation: disabled/never/dormant get reclaim recommendations", async () => {
@@ -38,10 +40,10 @@ test("license-reclamation: disabled/never/dormant get reclaim recommendations", 
   const rows = await dormantLicensedUsersReport.fetch(
     txPath(
       [
-        { id: "1", displayName: "Disabled", userPrincipalName: "d@x", accountEnabled: false, assignedLicenses: [{ skuId: "s1" }], signInActivity: { lastSignInDateTime: new Date().toISOString() } },
-        { id: "2", displayName: "Active", userPrincipalName: "a@x", accountEnabled: true, assignedLicenses: [{ skuId: "s1" }], signInActivity: { lastSignInDateTime: new Date().toISOString() } },
+        { id: "1", displayName: "Disabled", userPrincipalName: "d@x", accountEnabled: false, assignedLicenses: [{ skuId: "s1" }], signInActivity: { lastSuccessfulSignInDateTime: new Date().toISOString() } },
+        { id: "2", displayName: "Active", userPrincipalName: "a@x", accountEnabled: true, assignedLicenses: [{ skuId: "s1" }], signInActivity: { lastSuccessfulSignInDateTime: new Date().toISOString() } },
         { id: "3", displayName: "Never", userPrincipalName: "n@x", accountEnabled: true, assignedLicenses: [{ skuId: "s2" }] },
-        { id: "4", displayName: "Stale", userPrincipalName: "st@x", accountEnabled: true, assignedLicenses: [{ skuId: "s1" }], signInActivity: { lastSignInDateTime: old } },
+        { id: "4", displayName: "Stale", userPrincipalName: "st@x", accountEnabled: true, assignedLicenses: [{ skuId: "s1" }], signInActivity: { lastSuccessfulSignInDateTime: old } },
         { id: "5", displayName: "Unlicensed", userPrincipalName: "u@x", accountEnabled: true, assignedLicenses: [] },
       ],
       [{ skuId: "s1", skuPartNumber: "E5" }, { skuId: "s2", skuPartNumber: "E3" }],
@@ -50,10 +52,12 @@ test("license-reclamation: disabled/never/dormant get reclaim recommendations", 
   );
   const s = dormantLicensedUsersReport.summarize(rows);
   expect(s.variables.licensedUsers).toBe(4); // unlicensed excluded
-  expect(s.count).toBe(3); // disabled + never + stale (active kept)
+  expect(s.count).toBe(3); // disabled + unknown + dormant (active kept)
   expect(s.variables.disabledLicensed).toBe(1);
-  expect(s.variables.neverSignedIn).toBe(1);
-  expect(s.rows?.find((r) => r.user === "Disabled")?.recommendation).toContain("disabled");
+  expect(s.variables.dormantLicensed).toBe(1);
+  expect(s.variables.unknownActivity).toBe(1); // no sign-in data is unknown, not "never"
+  // Review, never "remove": a licence can back a retention hold.
+  expect(s.rows?.find((r) => r.user === "Disabled")?.recommendation).toContain("Review");
   expect(s.rows?.find((r) => r.user === "Disabled")?.licenses).toBe("E5");
 });
 
@@ -66,21 +70,31 @@ test("security-alerts-digest counts active + severity", () => {
   expect(s.variables.high).toBe(1);
 });
 
-test("dlp-alerts counts incidents", () => {
-  expect(dlpAlertsReport.summarize([{ id: "1", severity: "high" }]).count).toBe(1);
+test("dlp-alerts counts distinct Purview DLP alerts only", () => {
+  const s = dlpAlertsReport.summarize([
+    { id: "1", severity: "high", serviceSource: "dataLossPrevention" },
+    { id: "1", severity: "high", serviceSource: "dataLossPrevention" },
+    { id: "2", severity: "high", serviceSource: "microsoftDefenderForEndpoint" },
+  ]);
+  expect(s.count).toBe(1);
+  expect(s.variables.high).toBe(1);
 });
 
 test("conditional-access-failures shows users, apps, policies, reason, and remediation", () => {
   const s = conditionalAccessFailuresReport.summarize([
-    { id: "1", userPrincipalName: "a@x", appDisplayName: "App1", status: { failureReason: "Multi-factor authentication required" }, appliedConditionalAccessPolicies: [{ displayName: "Require MFA", result: "failure" }] },
-    { id: "2", userPrincipalName: "a@x", appDisplayName: "App2", appliedConditionalAccessPolicies: [{ displayName: "Require compliant device", result: "failure" }] },
+    { id: "1", userId: "u1", userPrincipalName: "a@x", appId: "app1", appDisplayName: "App1", conditionalAccessStatus: "failure", status: { failureReason: "Multi-factor authentication required" }, appliedConditionalAccessPolicies: [{ displayName: "Require MFA", result: "failure" }, { displayName: "Block legacy auth", result: "success" }] },
+    { id: "2", userId: "u1", userPrincipalName: "a@x", appId: "app2", appDisplayName: "App2", conditionalAccessStatus: "failure", appliedConditionalAccessPolicies: [{ displayName: "Require compliant device", result: "failure" }] },
+    { id: "3", userId: "u2", userPrincipalName: "b@x", appId: "app2", conditionalAccessStatus: "success", appliedConditionalAccessPolicies: [{ displayName: "Require MFA", result: "success" }] },
   ]);
   expect(s.count).toBe(2);
   expect(s.variables.affectedUsers).toBe(1);
   expect(s.variables.affectedApps).toBe(2);
+  // Only the failed policy is attributed, never the ones that passed.
   expect(s.variables.policies).toContain("Require MFA: 1");
-  expect(s.rows?.[0]).toMatchObject({ user: "a@x", app: "App1", policy: "Require MFA (failure)", reason: "Multi-factor authentication required", recommendation: "Complete MFA registration/enrollment or review the MFA Conditional Access policy." });
-  expect(s.rows?.[1]).toMatchObject({ app: "App2", policy: "Require compliant device (failure)", reason: "failure", recommendation: "Review the Conditional Access policy, user context, and app context before changing policy." });
+  expect(String(s.variables.policies)).not.toContain("Block legacy auth");
+  const byId = (id: string) => s.rows?.find((r) => r.id === id);
+  expect(byId("1")).toMatchObject({ user: "a@x", app: "App1", policy: "Require MFA", reason: "Multi-factor authentication required", recommendation: "Complete MFA registration/enrollment or review the MFA Conditional Access policy." });
+  expect(byId("2")).toMatchObject({ app: "App2", policy: "Require compliant device", reason: "Conditional Access failure (details unavailable)" });
 });
 
 test("conditional-access-failures fetches last-week failures with policy detail", async () => {
@@ -96,7 +110,8 @@ test("conditional-access-failures fetches last-week failures with policy detail"
   );
   expect(path).toContain("/auditLogs/signIns?$filter=createdDateTime ge ");
   expect(path).toContain("and conditionalAccessStatus eq 'failure'&$top=999");
-  expect(path).toContain("&$select=id,userPrincipalName,createdDateTime,conditionalAccessStatus,status,appDisplayName,ipAddress,clientAppUsed,appliedConditionalAccessPolicies");
+  // No $select: sign-in logs don't document it for appliedConditionalAccessPolicies.
+  expect(path).not.toContain("$select");
   expect(rows).toEqual([]);
 });
 

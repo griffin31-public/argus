@@ -1,7 +1,7 @@
 id: license-utilization
 version: 1.0.0
 title: License Utilization
-summary: "Provisioning status, available vs. consumed licenses."
+summary: Enabled and consumed seats, overages and usable headroom by SKU. Headroom applies to enabled user SKUs only. Seats cannot offset shortages on another SKU.
 category: infrastructure
 service: Microsoft 365
 icon: licenses
@@ -11,7 +11,7 @@ metrics:
   - Utilization %
   - SKU breakdown
 permissions:
-  - Organization.Read.All
+  - LicenseAssignment.Read.All
 schedule: weekly
 group: Argus - M365 Operations
 tags:
@@ -20,49 +20,68 @@ tags:
   - cost
 graph:
   path: /subscribedSkus
+  select: [skuId, skuPartNumber, capabilityStatus, prepaidUnits, consumedUnits, appliesTo]
 derive:
-  - { key: enabled, field: prepaidUnits.enabled, default: 0 }
-  - { key: consumed, field: consumedUnits, default: 0 }
-  - { key: available, difference: [enabled, consumed] }
-  - { key: overBy, difference: [consumed, enabled] }
-  - { key: unusedShare, ratio: [available, enabled] }
+  - { key: enabled, field: prepaidUnits.enabled }
+  - { key: consumed, field: consumedUnits }
+  - key: overBy
+    cases:
+      - { when: [{ field: appliesTo, equals: User }, { field: enabled, atLeast: 0 }, { field: consumed, greaterThan: enabled }], difference: [consumed, enabled] }
+      - { when: [{ field: appliesTo, equals: User }, { field: enabled, atLeast: 0 }, { field: consumed, atLeast: 0 }], value: 0 }
+  - key: available
+    cases:
+      - when: [{ field: appliesTo, equals: User }, { field: capabilityStatus, equals: Enabled }, { field: consumed, atLeast: 0 }, { field: enabled, atLeast: consumed }]
+        difference: [enabled, consumed]
+      - { when: [{ field: appliesTo, equals: User }, { field: overBy, greaterThan: 0 }], value: 0 }
   - key: recommendation
     cases:
-      - when: [{ field: skuPartNumber, matches: "(^|_)FREE(_|$)" }]
-        value: Free SKU — no cost, no action.
-      - when: [{ field: available, lessThan: 0 }]
-        template: "Over-allocated by {{overBy}} — you've assigned more than you bought (compliance risk). Buy seats or unassign."
-      - when: [{ field: enabled, greaterThan: 0 }, { field: available, atLeast: 5 }, { field: unusedShare, atLeast: 0.25 }]
-        template: "{{available}} unused seats — reclaim with License Reclamation, or drop at renewal."
-      - { else: true, value: Healthy. }
+      - { when: [{ field: appliesTo, equals: Company }], value: Not assignable to users. }
+      - { when: [{ field: overBy, greaterThan: 0 }], template: "Assigned seats exceed enabled seats by {{overBy}}. Review this SKU's entitlement and assignments." }
+      - { when: [{ field: available, isEmpty: true }], value: Usable headroom is unavailable. Review SKU status and counts. }
+      - { else: true, value: No seat overage reported. }
   - key: needsAttention
     cases:
-      - { when: [{ field: recommendation, equals: Healthy. }], value: 0 }
-      - { when: [{ field: recommendation, matches: "^Free SKU" }], value: 0 }
-      - { else: true, value: 1 }
+      - { when: [{ field: appliesTo, equals: Company }], value: 0 }
+      - { when: [{ field: overBy, greaterThan: 0 }], value: 1 }
+      - { when: [{ field: available, isEmpty: true }], value: 1 }
+      - { else: true, value: 0 }
 where:
   - { field: needsAttention, equals: 1 }
 stats:
   skus: { count: all }
-  totalEnabled: { sum: enabled }
-  totalConsumed: { sum: consumed }
-  available: { difference: [totalEnabled, totalConsumed], min: 0 }
+  totalEnabled: { sum: enabled, where: [{ field: appliesTo, equals: User }] }
+  totalConsumed: { sum: consumed, where: [{ field: appliesTo, equals: User }] }
+  available: { sum: available }
+  overageSeats: { sum: overBy }
   needsAttention: { count: matched }
 display:
   from: all
   # SKUs that need attention first, then the fewest seats left.
-  sort: [{ field: needsAttention, desc: true }, { field: available }]
+  sort: [{ field: needsAttention, desc: true }, { field: overBy, desc: true }, { field: available }]
 columns:
+  - { key: skuId, field: skuId }
   - { key: sku, field: skuPartNumber }
-  - { key: enabled, field: enabled }
-  - { key: consumed, field: consumed }
-  - { key: available, field: available }
+  - { key: status, field: capabilityStatus, default: unknown }
+  - { key: appliesTo, field: appliesTo, default: unknown }
+  - { key: enabled, field: enabled, default: unknown }
+  - { key: consumed, field: consumed, default: unknown }
+  - { key: available, field: available, default: unavailable }
+  - { key: overage, field: overBy, default: unavailable }
+  - key: utilizationPercent
+    cases:
+      - { when: [{ field: enabled, greaterThan: 0 }, { field: consumed, atLeast: 0 }], percent: [consumed, enabled] }
+      - { else: true, value: unavailable }
   - { key: recommendation, field: recommendation }
-rowKey: "{{sku}}"
+rowKey: "{{skuId}}"
 
 fixture:
   value:
     - skuPartNumber: ENTERPRISEPACK
+      skuId: sku-1
+      capabilityStatus: Enabled
+      appliesTo: User
       prepaidUnits:
         enabled: 50
       consumedUnits: 30
+    - { skuId: sku-2, skuPartNumber: EXAMPLE_FREE, capabilityStatus: Enabled, appliesTo: User, prepaidUnits: { enabled: 5 }, consumedUnits: 8 }
+    - { skuId: sku-3, skuPartNumber: SUSPENDED_SKU, capabilityStatus: Suspended, appliesTo: User, prepaidUnits: { enabled: 0 }, consumedUnits: 0 }

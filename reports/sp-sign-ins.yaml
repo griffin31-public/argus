@@ -1,17 +1,20 @@
 id: sp-sign-ins
 version: 1.0.0
 title: Service Principal Sign-Ins
-summary: Non-human identity sign-ins (best-effort; the filter may be unsupported on some tenants).
+summary: Service principal sign-ins in the last 24 hours (UTC), using Microsoft Graph beta. Managed identity sign-ins are not included.
 category: security
 service: Microsoft Entra ID
 icon: credentials
 dataSource: graph-beta
+maturity: preview
 metrics:
   - Workload sign-in fails
   - App IDs & IPs
-  - Error frequency
+  - Failed and unknown results
 permissions:
   - AuditLog.Read.All
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (sign-in logs)"
 schedule: daily
 group: Argus - Security Alerts
 tags:
@@ -23,40 +26,36 @@ graph:
   api: beta
   path: /auditLogs/signIns
   top: 500
-  filter: signInEventTypes/any(t:t eq 'servicePrincipal')
-  select: [id, appDisplayName, servicePrincipalId, ipAddress, status, createdDateTime]
+  filter: "(createdDateTime ge {{daysAgo:1}} and createdDateTime le {{now}}) and signInEventTypes/any(t:t eq 'servicePrincipal')"
 count: all
+derive:
+  - key: outcome
+    cases:
+      - { when: [{ field: status.errorCode, isEmpty: true }], value: unknown }
+      - { when: [{ field: status.errorCode, in: [0, '0'] }], value: success }
+      - { else: true, value: failed }
 stats:
   totalSignIns: { count: all }
-  failed:
-    count: all
-    where:
-      - { field: status.errorCode, notEmpty: true }
-      - { field: status.errorCode, notEquals: 0 }
-  distinctApps: { distinct: appDisplayName }
-  failedApps:
-    distinct: appDisplayName
-    where:
-      - { field: status.errorCode, notEmpty: true }
-      - { field: status.errorCode, notEquals: 0 }
+  failed: { count: all, where: [{ field: outcome, equals: failed }] }
+  unknown: { count: all, where: [{ field: outcome, equals: unknown }] }
+  distinctApps: { distinct: servicePrincipalId }
+  failedApps: { distinct: servicePrincipalId, where: [{ field: outcome, equals: failed }] }
 display:
   from: all
 columns:
-  - { key: app, field: appDisplayName, default: "—" }
+  - { key: id, field: id }
+  - { key: app, fields: [servicePrincipalName, appDisplayName], default: "—" }
   - { key: servicePrincipalId, field: servicePrincipalId, default: "—" }
   - { key: ipAddress, field: ipAddress, default: "—" }
-  - { key: created, field: createdDateTime, format: date, default: "—" }
-  - key: result
-    cases:
-      - when: [{ field: status.errorCode, notEmpty: true }, { field: status.errorCode, notEquals: 0 }]
-        value: failed
-      - { else: true, value: success }
+  - { key: created, field: createdDateTime, format: datetime, default: "—" }
+  - { key: result, field: outcome }
+  - { key: errorCode, field: status.errorCode, default: "—" }
   - key: failureReason
-    default: failed
+    default: "—"
     cases:
-      - { when: [{ field: status, isEmpty: true }], value: "" }
-      - { when: [{ field: status.errorCode, equals: 0 }], value: "" }
-      - { else: true, field: status.failureReason }
+      - { when: [{ field: outcome, equals: failed }], field: status.failureReason }
+      - { else: true, value: "—" }
+rowKey: "{{id}}"
 
 fixture:
   value:
@@ -68,3 +67,5 @@ fixture:
         errorCode: 7000215
         failureReason: Invalid client secret
       createdDateTime: 2026-11-24T08:00:00Z
+    - { id: spsi-2, appDisplayName: Grafana M365, servicePrincipalId: sp-other }
+    - { id: spsi-3, appDisplayName: Grafana M365, servicePrincipalId: sp-grafana, status: { errorCode: 0 } }

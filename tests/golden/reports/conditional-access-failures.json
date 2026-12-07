@@ -1,19 +1,21 @@
 {
   "requests": [
-    "GET /auditLogs/signIns?$filter=createdDateTime ge 2026-06-08T12:00:00.000Z and conditionalAccessStatus eq 'failure'&$top=999&$select=id,userPrincipalName,createdDateTime,conditionalAccessStatus,status,appDisplayName,ipAddress,clientAppUsed,appliedConditionalAccessPolicies"
+    "GET /auditLogs/signIns?$filter=createdDateTime ge 2026-06-08T12:00:00.000Z and createdDateTime le 2026-06-15T12:00:00Z and conditionalAccessStatus eq 'failure'&$top=999"
   ],
   "count": 5,
   "variables": {
     "blockedSignIns": 5,
-    "affectedUsers": 5,
-    "affectedApps": 3,
-    "policies": "Require compliant device: 1, Require MFA: 2, unknown policy: 1"
+    "affectedUsers": 0,
+    "affectedApps": 0,
+    "policies": "Require compliant device: 1, Require MFA: 1, unknown policy: 1",
+    "unknownPolicyDetails": 2
   },
   "rows": [
     {
+      "id": "ca-1",
       "user": "alice@contoso.example",
       "app": "SharePoint Online",
-      "policy": "Require compliant device (failure); Require MFA (success)",
+      "policy": "Require compliant device",
       "reason": "Device is not in required device state: compliant",
       "recommendation": "Use a compliant managed device or review device compliance policy assignment.",
       "created": "2026-06-14 08:30:00Z",
@@ -21,9 +23,10 @@
       "clientApp": "Browser"
     },
     {
+      "id": "ca-2",
       "user": "bob@contoso.example",
       "app": "Azure Portal",
-      "policy": "Require MFA (failure)",
+      "policy": "Require MFA",
       "reason": "Strong authentication (MFA) is required",
       "recommendation": "Complete MFA registration/enrollment or review the MFA Conditional Access policy.",
       "created": "2026-06-13 10:00:00Z",
@@ -31,19 +34,21 @@
       "clientApp": "—"
     },
     {
+      "id": "ca-3",
       "user": "carol@contoso.example",
       "app": "—",
-      "policy": "unknown policy (failure)",
-      "reason": "failure",
+      "policy": "unknown policy",
+      "reason": "Conditional Access failure (details unavailable)",
       "recommendation": "Review the Conditional Access policy, user context, and app context before changing policy.",
       "created": "2026-06-12 09:00:00Z",
       "ipAddress": "—",
       "clientApp": "—"
     },
     {
+      "id": "ca-4",
       "user": "dave@contoso.example",
       "app": "Teams",
-      "policy": "—",
+      "policy": "unavailable",
       "reason": "Access blocked from this location",
       "recommendation": "Sign in from an allowed location/network or adjust named-location policy.",
       "created": "2026-06-11 09:00:00Z",
@@ -51,10 +56,11 @@
       "clientApp": "—"
     },
     {
+      "id": "ca-5",
       "user": "erin@contoso.example",
       "app": "—",
-      "policy": "—",
-      "reason": "policy block",
+      "policy": "unavailable",
+      "reason": "Conditional Access failure (details unavailable)",
       "recommendation": "Review the Conditional Access policy, user context, and app context before changing policy.",
       "created": "—",
       "ipAddress": "—",
@@ -62,10 +68,10 @@
     }
   ],
   "rowKeys": [
-    "alice@contoso.example|SharePoint Online|2026-06-14 08:30:00Z",
-    "bob@contoso.example|Azure Portal|2026-06-13 10:00:00Z",
-    "carol@contoso.example|—|2026-06-12 09:00:00Z",
-    "dave@contoso.example|Teams|2026-06-11 09:00:00Z",
-    "erin@contoso.example|—|—"
+    "ca-1",
+    "ca-2",
+    "ca-3",
+    "ca-4",
+    "ca-5"
   ]
 }

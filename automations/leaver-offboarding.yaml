@@ -6,7 +6,7 @@ category: identity
 riskLevel: high
 service: Microsoft Entra ID
 icon: entra
-permissions: [User.ReadWrite.All, User-LifeCycleInfo.Read.All]
+permissions: [User.EnableDisableAccount.All, User.RevokeSessions.All, User.Read.All, User-LifeCycleInfo.Read.All, RoleManagement.Read.Directory]
 schedule: daily
 recommendedMode: audit
 tags: [lifecycle, leaver, offboarding, users]
@@ -25,6 +25,14 @@ inputs:
   grace: { number: graceDays, default: 0, min: 0 }
   excluded: { list: excludedUserUpns }
 plan:
+  collect:
+    # Directory role holders are never changed by a bulk lifecycle rule: handle admins by hand.
+    privileged:
+      read:
+        path: /roleManagement/directory/roleAssignments
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
   read:
     path: /users
     filter: accountEnabled eq true and userType eq 'Member'
@@ -32,6 +40,7 @@ plan:
     top: 999
   evaluate:
     - { field: id, notEmpty: true }
+    - { field: id, notInList: lists.privileged, ignoreCase: true }
     - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
     - { field: onPremisesSyncEnabled, falsy: true }
   derive:

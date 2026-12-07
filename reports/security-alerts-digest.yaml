@@ -1,7 +1,7 @@
 id: security-alerts-digest
 version: 1.0.0
 title: Security Alerts Digest
-summary: Aggregated alerts from Microsoft Defender / Sentinel.
+summary: Open alerts created in the last seven days (UTC) from products connected to Microsoft Defender. The table shows up to 50, highest severity first.
 category: security
 service: Microsoft Defender
 icon: defender
@@ -12,6 +12,9 @@ metrics:
   - Detection provider
 permissions:
   - SecurityAlert.Read.All
+prerequisites:
+  - "An entitled, onboarded source product that sends alerts to Microsoft Defender"
+  - "Microsoft Sentinel onboarded to the Defender portal (for Sentinel alerts)"
 schedule: hourly
 group: Argus - Security Alerts
 tags:
@@ -20,10 +23,17 @@ tags:
   - alerts
 graph:
   path: /security/alerts_v2
-  top: 999
-  select: [id, title, severity, status, category, createdDateTime]
+  filter: "createdDateTime ge {{daysAgo:7}} and createdDateTime le {{now}}"
+derive:
+  - key: severityOrder
+    cases:
+      - { when: [{ field: severity, equals: high }], value: 4 }
+      - { when: [{ field: severity, equals: medium }], value: 3 }
+      - { when: [{ field: severity, equals: low }], value: 2 }
+      - { when: [{ field: severity, equals: informational }], value: 1 }
+      - { else: true, value: 0 }
 where:
-  - { field: status, notEquals: resolved }
+  - { field: status, in: [new, inProgress] }
 stats:
   totalAlerts: { count: all }
   activeAlerts: { count: matched }
@@ -31,14 +41,17 @@ stats:
   medium: { count: matched, where: [{ field: severity, equals: medium }] }
   low: { count: matched, where: [{ field: severity, equals: low }] }
 display:
-  # Lead with high and medium alerts when there are any.
-  prefer:
-    - { field: severity, in: [high, medium] }
+  sort: [{ field: severityOrder, desc: true }, { field: createdDateTime, desc: true }]
 columns:
+  - { key: id, field: id }
   - { key: title, field: title, default: "—" }
   - { key: severity, field: severity, default: "—" }
   - { key: status, field: status, default: "—" }
-rowKey: "{{title}}"
+  - { key: serviceSource, field: serviceSource, default: unknown }
+  - { key: categories, each: { items: categories, join: ", " }, default: "—", defaultOnEmpty: true }
+  - { key: alertWebUrl, field: alertWebUrl, default: "—" }
+  - { key: created, field: createdDateTime, format: datetime, default: "—" }
+rowKey: "{{id}}"
 
 fixture:
   value:
@@ -46,4 +59,9 @@ fixture:
       title: Suspicious inbox manipulation rule
       severity: high
       status: new
-      category: InitialAccess
+      serviceSource: microsoftDefenderForOffice365
+      categories: [InitialAccess, Persistence]
+      alertWebUrl: https://security.microsoft.com/alerts/alert-1
+      createdDateTime: '2026-11-24T08:00:00Z'
+    - { id: alert-2, title: Low severity alert, severity: low, status: inProgress, serviceSource: microsoftSentinel, categories: [Discovery] }
+    - { id: alert-3, title: Closed alert, severity: high, status: resolved, serviceSource: microsoftSentinel }

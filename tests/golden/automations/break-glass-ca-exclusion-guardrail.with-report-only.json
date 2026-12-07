@@ -2,8 +2,7 @@
   "params": {
     "breakGlassUsers": [
       "00000000-0000-4000-8000-000000000141",
-      "bg01@contoso.example",
-      "missing@contoso.example"
+      "bg01@contoso.example"
     ],
     "breakGlassGroups": [
       "00000000-0000-4000-8000-000000000142",
@@ -15,8 +14,9 @@
     ]
   },
   "reads": [
-    "GET1 /users/bg01%40contoso.example?$select=id,userPrincipalName",
-    "GET1 /users/missing%40contoso.example?$select=id,userPrincipalName",
+    "GET1 /users/00000000-0000-4000-8000-000000000141?$select=id,userPrincipalName,accountEnabled",
+    "GET1 /users/bg01%40contoso.example?$select=id,userPrincipalName,accountEnabled",
+    "GET /groups/00000000-0000-4000-8000-000000000142/members?$select=id",
     "GET /identity/conditionalAccess/policies?$select=id,displayName,state,conditions"
   ],
   "planError": null,
@@ -29,7 +29,7 @@
         "targetId": "pol-all",
         "targetLabel": "Require MFA for all",
         "actionType": "exclude_breakglass_principals",
-        "reason": "Policy (enabled) is missing break-glass exclusion for: user 00000000-0000-4000-8000-000000000141, group 00000000-0000-4000-8000-000000000142",
+        "reason": "Policy (enabled) is missing break-glass exclusion for: user bg00@contoso.example, group 00000000-0000-4000-8000-000000000142",
         "beforeState": {
           "policyId": "pol-all",
           "displayName": "Require MFA for all",
@@ -111,7 +111,7 @@
         "targetId": "pol-report",
         "targetLabel": "Report-only block legacy",
         "actionType": "exclude_breakglass_principals",
-        "reason": "Policy (enabledForReportingButNotEnforced) is missing break-glass exclusion for: user 00000000-0000-4000-8000-000000000141, user bg01@contoso.example, group 00000000-0000-4000-8000-000000000142",
+        "reason": "Policy (enabledForReportingButNotEnforced) is missing break-glass exclusion for: user bg00@contoso.example, user bg01@contoso.example, group 00000000-0000-4000-8000-000000000142",
         "beforeState": {
           "policyId": "pol-report",
           "displayName": "Report-only block legacy",

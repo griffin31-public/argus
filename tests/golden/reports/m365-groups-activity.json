@@ -2,23 +2,13 @@
   "requests": [
     "CSV /reports/getOffice365GroupsActivityDetail(period='D7')"
   ],
-  "count": 2,
+  "count": 0,
   "variables": {
     "totalGroups": 3,
-    "staleGroups": 2,
-    "withExternalMembers": 2
+    "staleGroups": 0,
+    "withGuests": 0,
+    "unknownActivity": 3
   },
-  "rows": [
-    {
-      "group": "Finance",
-      "members": 12,
-      "external": 2
-    },
-    {
-      "group": "",
-      "members": 0,
-      "external": 0
-    }
-  ],
+  "rows": [],
   "rowKeys": null
 }

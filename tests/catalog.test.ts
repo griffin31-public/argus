@@ -48,12 +48,14 @@ describe("mfa-registration", () => {
 describe("license-utilization", () => {
   test("computes available + overprovisioned", () => {
     const s = licenseUtilizationReport.summarize([
-      { skuPartNumber: "E3", prepaidUnits: { enabled: 100 }, consumedUnits: 80 },
-      { skuPartNumber: "E5", prepaidUnits: { enabled: 10 }, consumedUnits: 12 },
+      { skuPartNumber: "E3", appliesTo: "User", capabilityStatus: "Enabled", prepaidUnits: { enabled: 100 }, consumedUnits: 80 },
+      { skuPartNumber: "E5", appliesTo: "User", capabilityStatus: "Enabled", prepaidUnits: { enabled: 10 }, consumedUnits: 12 },
     ]);
     expect(s.variables.totalEnabled).toBe(110);
-    expect(s.variables.available).toBe(18);
-    expect(s.count).toBe(1); // E5 overprovisioned
+    // Headroom per SKU, not netted: E5's shortage doesn't eat E3's free seats.
+    expect(s.variables.available).toBe(20);
+    expect(s.variables.overageSeats).toBe(2);
+    expect(s.count).toBe(1); // E5 over-assigned
   });
 });
 

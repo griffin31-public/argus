@@ -10,11 +10,12 @@
       "203.0.113.0/24",
       "2001:db8::/32",
       "203.0.113.0/24"
-    ]
+    ],
+    "trustSetting": "keep"
   },
   "reads": [
-    "GET1 /identity/conditionalAccess/policies/00000000-0000-4000-8000-000000000151?$select=id,displayName,state",
-    "GET1 /identity/conditionalAccess/policies/00000000-0000-4000-8000-000000000152?$select=id,displayName,state",
+    "GET1 /identity/conditionalAccess/policies/00000000-0000-4000-8000-000000000151?$select=id,displayName,state,conditions",
+    "GET1 /identity/conditionalAccess/policies/00000000-0000-4000-8000-000000000152?$select=id,displayName,state,conditions",
     "GET1 /identity/conditionalAccess/namedLocations/00000000-0000-4000-8000-000000000153"
   ],
   "planError": null,
@@ -73,7 +74,7 @@
         "plannedAfterState": {
           "id": "00000000-0000-4000-8000-000000000153",
           "displayName": "HQ",
-          "isTrusted": true,
+          "isTrusted": false,
           "ipRanges": [
             {
               "@odata.type": "#microsoft.graph.iPv6CidrRange",
@@ -105,6 +106,7 @@
         },
         "meta": {
           "kind": "location",
+          "trusted": false,
           "ipRanges": [
             {
               "@odata.type": "#microsoft.graph.iPv6CidrRange",
@@ -157,7 +159,7 @@
           "path": "/identity/conditionalAccess/namedLocations/00000000-0000-4000-8000-000000000153",
           "body": {
             "@odata.type": "#microsoft.graph.ipNamedLocation",
-            "isTrusted": true,
+            "isTrusted": false,
             "ipRanges": [
               {
                 "@odata.type": "#microsoft.graph.iPv6CidrRange",
@@ -175,7 +177,7 @@
         "afterState": {
           "id": "00000000-0000-4000-8000-000000000153",
           "displayName": "HQ",
-          "isTrusted": true,
+          "isTrusted": false,
           "ipRanges": [
             {
               "@odata.type": "#microsoft.graph.iPv6CidrRange",

@@ -1,18 +1,19 @@
 id: mfa-registration
 version: 1.0.0
 title: MFA Registration Status
-summary: "Who enrolled in MFA, who bypassed, who is pending."
+summary: MFA registration and capability for enabled users visible in the registration report. Neither metric shows MFA enforcement or bypass.
 category: identity
 service: Microsoft Entra ID
 icon: entra
 dataSource: graph-v1
 metrics:
-  - MFA coverage %
+  - MFA registration percentage
   - Unregistered users
-  - Default auth method
+  - MFA capability
 permissions:
   - AuditLog.Read.All
-  - UserAuthenticationMethod.Read.All
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (authentication methods registration report)"
 schedule: weekly
 group: Argus - Identity & Access
 tags:
@@ -21,18 +22,20 @@ tags:
   - coverage
 graph:
   path: /reports/authenticationMethods/userRegistrationDetails
-  top: 999
-  select: [userPrincipalName, isMfaRegistered, isMfaCapable]
 where:
-  - { field: isMfaRegistered, falsy: true }
+  - { field: isMfaRegistered, equals: false }
 stats:
   totalUsers: { count: all }
-  registered: { count: all, where: [{ field: isMfaRegistered, truthy: true }] }
+  registered: { count: all, where: [{ field: isMfaRegistered, equals: true }] }
+  capable: { count: all, where: [{ field: isMfaCapable, equals: true }] }
+  unknownRegistration: { count: all, where: [{ field: isMfaRegistered, isEmpty: true }] }
   notRegistered: { count: matched }
-  registeredPercent: { percent: [registered, totalUsers] }
+  knownRegistration: { count: all, where: [{ field: isMfaRegistered, in: [true, false] }] }
+  registeredPercent: { percent: [registered, knownRegistration] }
 columns:
   - { key: user, field: userPrincipalName }
-  - { key: capable, field: isMfaCapable, format: boolean }
+  - { key: registered, field: isMfaRegistered, default: unknown }
+  - { key: capable, field: isMfaCapable, default: unknown }
 rowKey: "{{user}}"
 
 fixture:
@@ -40,3 +43,6 @@ fixture:
     - userPrincipalName: carol@contoso.com
       isMfaRegistered: false
       isMfaCapable: false
+    - { userPrincipalName: registered@example.test, isMfaRegistered: true, isMfaCapable: false }
+    - { userPrincipalName: capable@example.test, isMfaRegistered: true, isMfaCapable: true }
+    - { userPrincipalName: unknown@example.test }

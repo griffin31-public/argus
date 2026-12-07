@@ -9,6 +9,7 @@
     ]
   },
   "reads": [
+    "GET /roleManagement/directory/roleAssignmentScheduleInstances?$filter=assignmentType eq 'Activated'&$select=principalId,roleDefinitionId,directoryScopeId",
     "GET /roleManagement/directory/roleAssignments?$select=id,principalId,roleDefinitionId,directoryScopeId&$expand=principal($select=id,displayName,userPrincipalName)"
   ],
   "planError": null,

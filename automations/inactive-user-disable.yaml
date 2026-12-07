@@ -6,7 +6,9 @@ category: identity
 riskLevel: high
 service: Microsoft Entra ID
 icon: entra
-permissions: [User.ReadWrite.All, AuditLog.Read.All]
+permissions: [User.EnableDisableAccount.All, User.Read.All, AuditLog.Read.All, RoleManagement.Read.Directory]
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (signInActivity)"
 schedule: weekly
 recommendedMode: audit
 tags: [lifecycle, inactive-users, zero-trust, users]
@@ -26,6 +28,14 @@ inputs:
   days: { number: inactivityDays, default: 90, min: 30 }
   excluded: { list: excludedUserUpns }
 plan:
+  collect:
+    # Directory role holders are never changed by a bulk lifecycle rule: handle admins by hand.
+    privileged:
+      read:
+        path: /roleManagement/directory/roleAssignments
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
   read:
     path: /users
     filter: accountEnabled eq true and userType eq 'Member'
@@ -34,6 +44,7 @@ plan:
   # Cloud accounts only, never an excluded one.
   evaluate:
     - { field: id, notEmpty: true }
+    - { field: id, notInList: lists.privileged, ignoreCase: true }
     - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
     - { field: onPremisesSyncEnabled, falsy: true }
   derive:

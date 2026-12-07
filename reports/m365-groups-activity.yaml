@@ -1,15 +1,15 @@
 id: m365-groups-activity
 version: 1.0.0
 title: M365 Groups Activity
-summary: Stale groups and groups with external members.
+summary: Non-deleted groups with guests or with last activity more than seven days before the report snapshot. Missing activity is counted separately.
 category: infrastructure
 service: Microsoft 365
 icon: groups
 dataSource: usage-csv
 metrics:
-  - Active M365 groups
-  - Storage consumed
-  - Exchange & SP ops
+  - Stale groups
+  - Guest count
+  - Unknown activity
 permissions:
   - Reports.Read.All
 schedule: weekly
@@ -23,22 +23,43 @@ graph:
   format: csv
   path: /reports/getOffice365GroupsActivityDetail(period='D7')
 derive:
+  - { key: deleted, header: [Is Deleted], format: [trim, lower] }
+  - { key: snapshot, header: [Report Refresh Date] }
   - { key: lastActivity, header: [Last Activity Date] }
-  - { key: externalMembers, header: [External Member Count], format: number }
+  - { key: snapshotAge, daysSince: snapshot }
+  - { key: activityAge, daysSince: lastActivity }
+  - { key: guestCount, header: [Guest Count] }
+  - key: daysInactive
+    cases:
+      - { when: [{ field: snapshotAge, notEmpty: true }, { field: activityAge, atLeast: snapshotAge }], difference: [activityAge, snapshotAge] }
 where:
-  - { field: lastActivity, moreThanDays: 7, orMissing: true }
+  - { field: deleted, notEquals: 'true' }
+  - any:
+      - { field: daysInactive, greaterThan: 7 }
+      - { field: guestCount, greaterThan: 0 }
 stats:
-  totalGroups: { count: all }
-  staleGroups: { count: matched }
-  withExternalMembers: { count: all, where: [{ field: externalMembers, greaterThan: 0 }] }
+  totalGroups: { count: all, where: [{ field: deleted, notEquals: 'true' }] }
+  staleGroups: { count: matched, where: [{ field: daysInactive, greaterThan: 7 }] }
+  withGuests: { count: matched, where: [{ field: guestCount, greaterThan: 0 }] }
+  unknownActivity: { count: all, where: [{ field: deleted, notEquals: 'true' }, { field: daysInactive, isEmpty: true }] }
+display:
+  sort: [{ field: daysInactive, desc: true }]
 columns:
-  - { key: group, header: [Group Display Name, Display Name] }
+  - { key: group, header: [Group Display Name, Group Id], default: "—", defaultOnEmpty: true }
   - { key: members, header: [Member Count], format: number }
-  - { key: external, field: externalMembers }
+  - { key: guestCount, field: guestCount, default: unknown, defaultOnEmpty: true }
+  - { key: reportDate, field: snapshot, default: unknown, defaultOnEmpty: true }
+  - { key: lastActivity, field: lastActivity, default: unknown, defaultOnEmpty: true }
+  - { key: daysInactive, field: daysInactive, default: unknown }
 
 fixture:
   csvRows:
     - Group Display Name: Project Archive
-      Last Activity Date: 2025-01-01
+      Report Refresh Date: '2025-01-12'
+      Last Activity Date: '2025-01-01'
+      Is Deleted: 'False'
       Member Count: "12"
-      External Member Count: "2"
+      Guest Count: '0'
+    - { Group Display Name: Active with guests, Report Refresh Date: '2025-01-12', Last Activity Date: '2025-01-11', Is Deleted: 'False', Guest Count: '2' }
+    - { Group Display Name: Deleted with guests, Report Refresh Date: '2025-01-12', Guest Count: '3', Is Deleted: 'True' }
+    - { Group Display Name: Unknown activity, Report Refresh Date: '2025-01-12', Is Deleted: 'False', Guest Count: '0' }

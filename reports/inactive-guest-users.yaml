@@ -1,7 +1,7 @@
 id: inactive-guest-users
 version: 1.0.0
-title: Inactive Guest Users
-summary: External users who have not signed in for 90+ days.
+title: Guest Sign-in Activity Review
+summary: Guests whose last successful sign-in to this tenant was 90 or more days ago. Missing activity is shown separately as unknown, not as evidence for deletion.
 category: identity
 service: Microsoft Entra ID
 icon: entra
@@ -13,6 +13,8 @@ metrics:
 permissions:
   - User.Read.All
   - AuditLog.Read.All
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (signInActivity)"
 schedule: weekly
 group: Argus - Identity & Access
 tags:
@@ -22,23 +24,42 @@ tags:
 graph:
   path: /users
   filter: userType eq 'Guest'
-  select: [id, userPrincipalName, userType, signInActivity, createdDateTime]
-  top: 999
+  select: [id, userPrincipalName, userType, accountEnabled, signInActivity]
+  top: 500
+derive:
+  - { key: daysInactive, ageDays: signInActivity.lastSuccessfulSignInDateTime }
+  - key: activity
+    cases:
+      - { when: [{ field: daysInactive, isEmpty: true }], value: unknown }
+      - { when: [{ field: daysInactive, lessThan: 0 }], value: unknown }
+      - { when: [{ field: daysInactive, atLeast: 90 }], value: stale }
+      - { else: true, value: recent }
 where:
-  # Last sign-in (or creation, for guests who never signed in) over 90 days ago.
-  - { fields: [signInActivity.lastSignInDateTime, createdDateTime], moreThanDays: 90, orMissing: true }
+  - { field: activity, in: [stale, unknown] }
+count: inactiveGuests
 stats:
   totalGuests: { count: all }
-  inactiveGuests: { count: matched }
-  neverSignedIn: { count: all, where: [{ field: signInActivity.lastSignInDateTime, isEmpty: true }] }
+  inactiveGuests: { count: matched, where: [{ field: activity, equals: stale }] }
+  unknownActivity: { count: matched, where: [{ field: activity, equals: unknown }] }
+display:
+  sort: [{ field: daysInactive, desc: true }]
 columns:
+  - { key: id, field: id }
   - { key: user, field: userPrincipalName }
-  - { key: lastSignIn, field: signInActivity.lastSignInDateTime, default: never }
-rowKey: "{{user}}"
+  - { key: accountEnabled, field: accountEnabled, default: unknown }
+  - { key: activity, field: activity }
+  - key: lastSignIn
+    cases:
+      - { when: [{ field: activity, equals: unknown }], value: unknown }
+      - { else: true, field: signInActivity.lastSuccessfulSignInDateTime }
+  - { key: daysInactive, field: daysInactive, default: "—" }
+rowKey: "{{id}}"
 
 fixture:
   value:
     - id: guest-1
       userPrincipalName: "partner_ext#EXT#@contoso.onmicrosoft.com"
       userType: Guest
-      createdDateTime: 2025-01-01T00:00:00Z
+      accountEnabled: true
+      signInActivity: { lastSuccessfulSignInDateTime: '2025-01-01T00:00:00Z', lastSignInDateTime: '2026-11-24T08:00:00Z' }
+    - { id: guest-2, userPrincipalName: unknown@example.test, userType: Guest, accountEnabled: false, signInActivity: { lastSignInDateTime: '2025-01-01T00:00:00Z' } }

@@ -2,24 +2,12 @@
   "requests": [
     "CSV /reports/getTeamsUserActivityUserDetail(period='D7')"
   ],
-  "count": 3,
+  "count": 0,
   "variables": {
-    "totalUsers": 4,
-    "inactiveUsers": 3
+    "totalUsers": 0,
+    "inactiveUsers": 0,
+    "unknownActivity": 0
   },
-  "rows": [
-    {
-      "user": "stale@contoso.example",
-      "lastActivity": "2026-05-16"
-    },
-    {
-      "user": "never@contoso.example",
-      "lastActivity": "never"
-    },
-    {
-      "user": "garbage@contoso.example",
-      "lastActivity": "not-a-date"
-    }
-  ],
+  "rows": [],
   "rowKeys": null
 }

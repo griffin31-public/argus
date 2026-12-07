@@ -9,6 +9,8 @@
   "reads": [
     "GET /organization?$select=id",
     "GET /oauth2PermissionGrants?$top=999",
+    "GET1 /servicePrincipals/sp-graph?$select=id,appId,displayName",
+    "GET1 /servicePrincipals/sp-phish?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
     "GET1 /servicePrincipals/sp-phish?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
     "GET1 /servicePrincipals/sp-ms?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
     "GET1 /servicePrincipals/sp-own?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
@@ -119,33 +121,15 @@
         "targetType": "oauth2PermissionGrant",
         "targetId": "gr-7",
         "targetLabel": "sp-gone (Principal)",
-        "actionType": "revoke_oauth2_grant",
-        "reason": "Unverified external app holds high-risk delegated scope(s): [Mail.Send]",
+        "actionType": "oauth2_grant_not_checked",
+        "reason": "Client app could not be read (Request_ResourceNotFound); grant with [Mail.Send] not checked",
         "beforeState": {
           "id": "gr-7",
           "clientId": "sp-gone",
-          "clientAppId": null,
-          "clientDisplayName": "sp-gone",
-          "consentType": "Principal",
-          "principalId": "00000000-0000-4000-8000-000000000003",
-          "resourceId": "sp-graph",
           "scope": "Sites.ReadWrite.All Mail.Send"
         },
-        "plannedAfterState": {
-          "revoked": true
-        },
-        "rollbackPayload": {
-          "method": "POST",
-          "path": "/oauth2PermissionGrants",
-          "body": {
-            "clientId": "sp-gone",
-            "consentType": "Principal",
-            "principalId": "00000000-0000-4000-8000-000000000003",
-            "resourceId": "sp-graph",
-            "scope": "Sites.ReadWrite.All Mail.Send"
-          },
-          "description": "Recreate delegated OAuth2 grant for \"sp-gone\""
-        }
+        "reportOnly": true,
+        "rollbackPayload": null
       }
     ]
   },
@@ -227,33 +211,6 @@
             "scope": "Mail.Send"
           },
           "description": "Recreate delegated OAuth2 grant for \"app-approved\""
-        }
-      }
-    },
-    {
-      "targetId": "gr-7",
-      "actionType": "revoke_oauth2_grant",
-      "writes": [
-        {
-          "method": "DELETE",
-          "path": "/oauth2PermissionGrants/gr-7"
-        }
-      ],
-      "result": {
-        "afterState": {
-          "revoked": true
-        },
-        "rollbackPayload": {
-          "method": "POST",
-          "path": "/oauth2PermissionGrants",
-          "body": {
-            "clientId": "sp-gone",
-            "consentType": "Principal",
-            "principalId": "00000000-0000-4000-8000-000000000003",
-            "resourceId": "sp-graph",
-            "scope": "Sites.ReadWrite.All Mail.Send"
-          },
-          "description": "Recreate delegated OAuth2 grant for \"sp-gone\""
         }
       }
     }

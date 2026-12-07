@@ -3,8 +3,8 @@
 > **What Argus is:** a self-hosted Microsoft 365 reporting and remediation app. Scheduled reports
 > email your team when your rules match; audit-first automations fix what they find, with rollback;
 > AI investigations (experimental) look into the tenant with read-only tools.
-> **Stack:** Bun 1.3 · Next.js 16 (App Router, React 19, `--webpack`) · TypeScript 6.0 strict ·
-> SQLite (WAL) + Drizzle ORM 0.36 · node-cron · Vercel AI SDK for model providers
+> **Stack:** Bun 1.3 · Next.js 16.5 (App Router, React 19.3, `--webpack`) · TypeScript 6.0 strict ·
+> Tailwind CSS 4.3 · SQLite (WAL) + Drizzle ORM 0.45 · Zod 4 · node-cron · Vercel AI SDK 7 for model providers
 
 ---
 

@@ -6,7 +6,9 @@ category: identity
 riskLevel: medium
 service: Microsoft Entra ID
 icon: entra
-permissions: [User.ReadWrite.All, AuditLog.Read.All]
+permissions: [User.ReadWrite.All, AuditLog.Read.All, RoleManagement.Read.Directory]
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (signInActivity)"
 schedule: weekly
 recommendedMode: audit
 tags: [b2b, guests, external-identities, lifecycle, hygiene]
@@ -25,7 +27,7 @@ params:
   - key: remediationAction
     label: Remediation Action
     type: select
-    description: Disable sign-in first (safer) or soft-delete into Entra 30-day recycle bin.
+    description: Disable sign-in first. Delete mode only soft-deletes guests that are already disabled (30-day Entra recycle bin).
     defaultValue: disable
     options:
       - { value: disable, label: Block Sign-In (accountEnabled = false) }
@@ -47,6 +49,14 @@ inputs:
   excludedDomains: { list: excludedDomains }
   excludedUpns: { list: excludedGuestUpns }
 plan:
+  collect:
+    # Directory role holders are never changed by a bulk lifecycle rule: handle admins by hand.
+    privileged:
+      read:
+        path: /roleManagement/directory/roleAssignments
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
   read:
     path: /users
     filter: userType eq 'Guest'
@@ -66,11 +76,15 @@ plan:
           template: "No B2B guest sign-in activity for {{inactiveAge}} days (threshold: {{input.inactiveDays}}d)"
   evaluate:
     - { field: id, notEmpty: true }
+    - { field: id, notInList: lists.privileged, ignoreCase: true }
     - { field: userPrincipalName, notInList: input.excludedUpns, ignoreCase: true }
     - { field: mail, notInList: input.excludedUpns, ignoreCase: true }
     - { field: domain, notInList: input.excludedDomains, ignoreCase: true }
-    # In disable mode, guests that are already disabled are out of scope.
-    - { any: [{ field: input.mode, equals: delete }, { field: accountEnabled, notEquals: false }] }
+    # Two stages: disable mode blocks enabled guests; delete mode only removes guests
+    # that are already disabled (by an earlier disable run or an admin).
+    - any:
+        - { all: [{ field: input.mode, equals: delete }, { field: accountEnabled, equals: false }] }
+        - { all: [{ field: input.mode, notEquals: delete }, { field: accountEnabled, notEquals: false }] }
   where:
     - { field: staleReason, notEmpty: true }
   action:

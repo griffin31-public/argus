@@ -52,8 +52,8 @@ describe("pagination (AC-G2)", () => {
   test("follows @odata.nextLink and concatenates pages", async () => {
     __setGraphClientForTests(
       fakeClient([
-        { value: [1, 2], "@odata.nextLink": "next1" },
-        { value: [3], "@odata.nextLink": "next2" },
+        { value: [1, 2], "@odata.nextLink": "https://graph.microsoft.com/v1.0/x?$skiptoken=1" },
+        { value: [3], "@odata.nextLink": "https://graph.microsoft.com/v1.0/x?$skiptoken=2" },
         { value: [4] },
       ]),
     );
@@ -63,7 +63,7 @@ describe("pagination (AC-G2)", () => {
   });
 
   test("caps at MAX_PAGES and flags truncation", async () => {
-    const always = { api: () => ({ get: async () => ({ value: [1], "@odata.nextLink": "n" }) }) };
+    const always = { api: () => ({ get: async () => ({ value: [1], "@odata.nextLink": "https://graph.microsoft.com/v1.0/x?$skiptoken=n" }) }) };
     __setGraphClientForTests(always);
     const page = await liveGraphTransport.get<number>("/y");
     expect(page.truncated).toBe(true);

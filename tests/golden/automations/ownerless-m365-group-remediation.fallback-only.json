@@ -7,6 +7,7 @@
     ]
   },
   "reads": [
+    "GET1 /users/00000000-0000-4000-8000-000000000110?$select=id,userPrincipalName,accountEnabled,userType",
     "GET /groups?$filter=groupTypes/any(c:c eq 'Unified')&$select=id,displayName,mail&$expand=owners($select=id,accountEnabled)&$top=500"
   ],
   "planError": null,
@@ -25,15 +26,12 @@
           "displayName": "Orphan Team",
           "previousOwnerIds": []
         },
+        "irreversible": true,
         "plannedAfterState": {
           "groupId": "grp-orphan",
           "addedOwnerId": "00000000-0000-4000-8000-000000000110"
         },
-        "rollbackPayload": {
-          "method": "DELETE",
-          "path": "/groups/grp-orphan/owners/00000000-0000-4000-8000-000000000110/$ref",
-          "description": "Remove assigned owner 00000000-0000-4000-8000-000000000110 from M365 Group \"Orphan Team\""
-        },
+        "rollbackPayload": null,
         "meta": {
           "newOwnerId": "00000000-0000-4000-8000-000000000110"
         }
@@ -51,15 +49,12 @@
             "00000000-0000-4000-8000-000000000111"
           ]
         },
+        "irreversible": true,
         "plannedAfterState": {
           "groupId": "grp-disabled-owner",
           "addedOwnerId": "00000000-0000-4000-8000-000000000110"
         },
-        "rollbackPayload": {
-          "method": "DELETE",
-          "path": "/groups/grp-disabled-owner/owners/00000000-0000-4000-8000-000000000110/$ref",
-          "description": "Remove assigned owner 00000000-0000-4000-8000-000000000110 from M365 Group \"dis@contoso.example\""
-        },
+        "rollbackPayload": null,
         "meta": {
           "newOwnerId": "00000000-0000-4000-8000-000000000110"
         }
@@ -75,15 +70,12 @@
           "displayName": "Nobody",
           "previousOwnerIds": []
         },
+        "irreversible": true,
         "plannedAfterState": {
           "groupId": "grp-no-members",
           "addedOwnerId": "00000000-0000-4000-8000-000000000110"
         },
-        "rollbackPayload": {
-          "method": "DELETE",
-          "path": "/groups/grp-no-members/owners/00000000-0000-4000-8000-000000000110/$ref",
-          "description": "Remove assigned owner 00000000-0000-4000-8000-000000000110 from M365 Group \"Nobody\""
-        },
+        "rollbackPayload": null,
         "meta": {
           "newOwnerId": "00000000-0000-4000-8000-000000000110"
         }
@@ -108,11 +100,7 @@
           "groupId": "grp-orphan",
           "addedOwnerId": "00000000-0000-4000-8000-000000000110"
         },
-        "rollbackPayload": {
-          "method": "DELETE",
-          "path": "/groups/grp-orphan/owners/00000000-0000-4000-8000-000000000110/$ref",
-          "description": "Remove assigned owner 00000000-0000-4000-8000-000000000110 from M365 Group \"Orphan Team\""
-        }
+        "rollbackPayload": null
       }
     },
     {
@@ -132,11 +120,7 @@
           "groupId": "grp-disabled-owner",
           "addedOwnerId": "00000000-0000-4000-8000-000000000110"
         },
-        "rollbackPayload": {
-          "method": "DELETE",
-          "path": "/groups/grp-disabled-owner/owners/00000000-0000-4000-8000-000000000110/$ref",
-          "description": "Remove assigned owner 00000000-0000-4000-8000-000000000110 from M365 Group \"dis@contoso.example\""
-        }
+        "rollbackPayload": null
       }
     },
     {
@@ -156,11 +140,7 @@
           "groupId": "grp-no-members",
           "addedOwnerId": "00000000-0000-4000-8000-000000000110"
         },
-        "rollbackPayload": {
-          "method": "DELETE",
-          "path": "/groups/grp-no-members/owners/00000000-0000-4000-8000-000000000110/$ref",
-          "description": "Remove assigned owner 00000000-0000-4000-8000-000000000110 from M365 Group \"Nobody\""
-        }
+        "rollbackPayload": null
       }
     }
   ]

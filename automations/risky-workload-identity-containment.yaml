@@ -7,6 +7,8 @@ riskLevel: high
 service: Entra Workload ID
 icon: credentials
 permissions: [IdentityRiskyServicePrincipal.ReadWrite.All, Application.ReadWrite.All]
+prerequisites:
+  - "Microsoft Entra Workload ID Premium"
 schedule: hourly
 recommendedMode: audit
 tags: [service-principal, workload-id, containment, compromise]
@@ -24,7 +26,7 @@ params:
     label: Confirm Compromised in Workload ID Protection
     type: boolean
     description: Mark service principal as confirmedCompromised after disabling sign-in.
-    defaultValue: true
+    defaultValue: false
   - key: protectedAppIds
     label: Protected Application (Client) IDs
     type: string_list
@@ -32,7 +34,7 @@ params:
     defaultValue: []
 inputs:
   minRisk: { choice: minRiskLevel, options: [high, medium], default: high }
-  confirm: { boolean: confirmCompromised, default: true }
+  confirm: { boolean: confirmCompromised, default: false }
   protected: { list: protectedAppIds }
 plan:
   read:
@@ -48,12 +50,16 @@ plan:
         - all: [{ field: input.minRisk, equals: medium }, { field: riskLevel, equals: medium, ignoreCase: true }]
     - { field: appId, notInList: input.protected, ignoreCase: true }
   readEach:
-    path: "/servicePrincipals/{{id}}?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId"
+    path: "/servicePrincipals/{{id}}?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType"
     as: sp
   steps:
-    # Never touch Microsoft first-party apps; an already disabled app only needs confirming.
+    # Only third-party application principals with a known owner tenant: never Microsoft
+    # first-party apps, managed identities or principals whose owner can't be read.
+    # An already disabled app only needs confirming.
     - where:
-        - { field: sp.appOwnerOrganizationId, notEquals: f8cdef31-a31e-4b4a-93e4-5f571e91255a }
+        - { field: sp.servicePrincipalType, equals: Application, ignoreCase: true }
+        - { field: sp.appOwnerOrganizationId, notEmpty: true }
+        - { field: sp.appOwnerOrganizationId, notIn: [f8cdef31-a31e-4b4a-93e4-5f571e91255a, 72f988bf-86f1-41af-91ab-2d7cd011db47], ignoreCase: true }
         - any: [{ field: sp.accountEnabled, notEquals: false }, { field: input.confirm, truthy: true }]
     - derive:
         - { key: label, fields: [sp.displayName, displayName, appId, id] }

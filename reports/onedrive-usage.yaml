@@ -1,7 +1,7 @@
 id: onedrive-usage
 version: 1.0.0
 title: OneDrive Storage & Quota
-summary: OneDrive accounts approaching their storage allocation.
+summary: Non-deleted OneDrive accounts using at least 90% of allocated storage, ordered by utilization. Unknown utilization is counted separately.
 category: infrastructure
 service: OneDrive
 icon: onedrive
@@ -9,9 +9,11 @@ dataSource: usage-csv
 metrics:
   - Storage vs quota
   - Active files
-  - Top consumers
+  - Highest utilization
 permissions:
   - Reports.Read.All
+prerequisites:
+  - "OneDrive for Business"
 schedule: weekly
 group: Argus - M365 Operations
 tags:
@@ -23,20 +25,34 @@ graph:
   format: csv
   path: /reports/getOneDriveUsageAccountDetail(period='D7')
 derive:
-  - { key: usedBytes, header: [Storage Used], format: number }
-  - { key: allocatedBytes, header: [Storage Allocated], format: number }
-  - { key: usedShare, ratio: [usedBytes, allocatedBytes] }
+  - { key: deleted, header: [Is Deleted], format: [trim, lower] }
+  - { key: rawUsed, header: [Storage Used (Byte)], format: trim }
+  - { key: rawAllocated, header: [Storage Allocated (Byte)], format: trim }
+  - key: usedShare
+    cases:
+      - { when: [{ field: rawUsed, matches: '^[0-9]+$' }, { field: rawAllocated, matches: '^[0-9]+$' }], ratio: [rawUsed, rawAllocated] }
 where:
+  - { field: deleted, notEquals: 'true' }
   - { field: usedShare, atLeast: 0.9 }
 stats:
-  totalAccounts: { count: all }
+  totalAccounts: { count: all, where: [{ field: deleted, notEquals: 'true' }] }
   nearQuota: { count: matched }
+  unknownUtilization: { count: all, where: [{ field: deleted, notEquals: 'true' }, { field: usedShare, isEmpty: true }] }
+display:
+  sort: [{ field: usedShare, desc: true }]
 columns:
   - { key: owner, header: [Owner Principal Name, Owner Display Name] }
-  - { key: usedBytes, field: usedBytes }
+  - { key: usedBytes, field: rawUsed, format: number }
+  - { key: allocatedBytes, field: rawAllocated, format: number }
+  - { key: usedPercent, percent: [rawUsed, rawAllocated] }
+  - { key: activeFiles, header: [Active File Count], default: unknown, defaultOnEmpty: true }
 
 fixture:
   csvRows:
     - Owner Principal Name: bob@contoso.com
       Storage Used (Byte): "950000000000"
       Storage Allocated (Byte): "1000000000000"
+      Active File Count: '42'
+      Is Deleted: 'False'
+    - { Owner Principal Name: fuller@example.test, Storage Used (Byte): '98', Storage Allocated (Byte): '100', Is Deleted: 'False', Active File Count: '5' }
+    - { Owner Principal Name: deleted@example.test, Storage Used (Byte): '99', Storage Allocated (Byte): '100', Is Deleted: 'True' }

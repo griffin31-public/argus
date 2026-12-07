@@ -6,6 +6,29 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- **Licence prerequisites** — reports and automations declare the licences they need (Entra ID P1/P2,
+  Workload ID Premium, Intune, Exchange Online…) in YAML; the catalog shows them under **Requires**.
+
+### Changed
+- **Irreversible changes need a reviewed audit** — Enforce applies a change Argus can't undo only to
+  targets the latest audit of the current settings listed; new targets are held and the run ends in warning.
+- **Partly applied actions can be rolled back** — when a later write of an action fails, the writes that
+  landed are recorded and the action stays rollbackable.
+- **Narrower automation scopes** — user writes use `User.EnableDisableAccount.All`, `User.RevokeSessions.All`,
+  `User.DeleteRestore.All` and `LicenseAssignment.ReadWrite.All` instead of `User.ReadWrite.All`. Existing
+  automation apps need a re-grant.
+- **Safer defaults** — Intune retire, joiner/mover member removal, disabled-user group removal and compromise
+  confirmation (risky users and workload identities) are now opt-in.
+
+### Fixed
+- Catalog review fixes for all 19 automations and the built-in reports (see `docs/04-Guides/automations.md`):
+  admins skipped by lifecycle automations, break-glass users verified, CA lockout and CIDR checks, two
+  Global Admins kept, unread mailboxes and OAuth clients reported instead of treated as clean, valid
+  authorization-policy values only, and more.
+- **Manual Graph Query** only sends relative Graph paths, and paging only follows Graph nextLinks.
+- A missing built-in `reports/` or `automations/` folder is reported instead of loading an empty catalog.
+
 ## [0.6.3] — 2026-12-03
 
 ### Changed

@@ -2,31 +2,62 @@
   "requests": [
     "CSV /reports/getSharePointSiteUsageDetail(period='D7')"
   ],
-  "count": 4,
+  "count": 0,
   "variables": {
     "totalSites": 5,
-    "inactiveSites": 4
+    "inactiveSites": 0,
+    "unknownActivity": 5
   },
   "rows": [
     {
       "site": "https://contoso.sharepoint.com/sites/hr",
       "template": "Team Site",
-      "lastActivity": "2026-04-16"
-    },
-    {
-      "site": "Concealed Owner",
-      "template": "—",
-      "lastActivity": "never"
-    },
-    {
-      "site": "site-guid-3",
-      "template": "—",
-      "lastActivity": "2026-06-06"
+      "reportDate": "unknown",
+      "lastActivity": "2026-04-16",
+      "daysInactive": "unknown",
+      "usedBytes": "unknown",
+      "activeFiles": "unknown",
+      "pageViews": "unknown"
     },
     {
       "site": "—",
       "template": "—",
-      "lastActivity": "never"
+      "reportDate": "unknown",
+      "lastActivity": "unknown",
+      "daysInactive": "unknown",
+      "usedBytes": "unknown",
+      "activeFiles": "unknown",
+      "pageViews": "unknown"
+    },
+    {
+      "site": "site-guid-3",
+      "template": "—",
+      "reportDate": "unknown",
+      "lastActivity": "2026-06-06",
+      "daysInactive": "unknown",
+      "usedBytes": "unknown",
+      "activeFiles": "unknown",
+      "pageViews": "unknown"
+    },
+    {
+      "site": "https://contoso.sharepoint.com/sites/active",
+      "template": "Communication Site",
+      "reportDate": "unknown",
+      "lastActivity": "2026-06-14",
+      "daysInactive": "unknown",
+      "usedBytes": "unknown",
+      "activeFiles": "unknown",
+      "pageViews": "unknown"
+    },
+    {
+      "site": "—",
+      "template": "—",
+      "reportDate": "unknown",
+      "lastActivity": "unknown",
+      "daysInactive": "unknown",
+      "usedBytes": "unknown",
+      "activeFiles": "unknown",
+      "pageViews": "unknown"
     }
   ],
   "rowKeys": null

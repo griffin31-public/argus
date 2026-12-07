@@ -1,16 +1,17 @@
 id: external-mailbox-forwarding-remediation
 version: 1.0.0
 title: External Mailbox Forwarding Rule Remediation
-summary: "Scans Exchange Online Inbox messageRules for Business Email Compromise (BEC) auto-forwarding or redirect rules pointing outside verified tenant domains, disabling or deleting offending rules."
+summary: "Scans Exchange Online Inbox rules for Business Email Compromise (BEC) forwarding or redirect rules pointing outside verified tenant domains, and disables (or deletes) them. Inbox rules only: mailbox-level forwarding and transport rules are not covered. Mailboxes Argus could not read are listed. Limit which mailboxes the automation app can change with Exchange RBAC for Applications."
 category: security
 riskLevel: medium
 service: Exchange Online
 icon: exchange
 permissions: [MailboxSettings.ReadWrite, User.Read.All, Organization.Read.All]
+prerequisites:
+  - "Exchange Online"
 schedule: hourly
 recommendedMode: audit
 tags: [exchange, bec, forwarding, exfiltration, inbox-rules]
-pairedReport: dlp-alerts
 params:
   - key: allowedExternalDomains
     label: Approved External Forwarding Domains
@@ -52,60 +53,76 @@ plan:
     - { field: mail, notInList: input.excluded, ignoreCase: true }
   derive:
     - { key: mailbox, fields: [mail, userPrincipalName, id] }
-  # A mailbox not yet in Exchange Online can't be read: skip it.
-  readEach: { path: "/users/{{id}}/mailFolders/inbox/messageRules", as: rules, list: true, onError: skip }
-  action:
-    forEach: rules
-    derive:
-      - key: recipients
-        each:
-          items: [item.actions.forwardTo, item.actions.forwardAsAttachmentTo, item.actions.redirectTo]
-          derive: [{ key: address, field: item.emailAddress.address, format: [trim, lower], default: "" }]
-          where: [{ field: address, contains: "@" }]
-          value: { field: address }
-      - key: external
-        each:
-          items: recipients
-          derive: [{ key: domain, regex: { field: item, pattern: "^[^@]*@([^@]*)" } }]
-          where:
-            - { field: domain, notEmpty: true }
-            - { field: domain, notInList: input.allowedDomains, ignoreCase: true }
-            - { field: domain, notInList: lists.tenantDomains, ignoreCase: true }
-      - { key: externalText, each: { items: external, join: ", " } }
-      - { key: ruleName, fields: [item.displayName, item.id] }
-    when:
-      - { field: item.id, notEmpty: true }
-      - { field: item.isEnabled, notEquals: false }
-      - { field: external, notEmpty: true }
-    targetType: inboxMessageRule
-    targetId: "{{id}}:{{item.id}}"
-    targetLabel: '{{mailbox}} → "{{ruleName}}"'
-    actionType: { $if: [{ field: input.mode, equals: delete }], then: delete_forwarding_rule, else: disable_forwarding_rule }
-    reason: "Forwards/redirects mail externally to [{{externalText}}]"
-    beforeState: { userId: "{{id}}", mailbox: "{{mailbox}}", rule: { $: { field: item } } }
-    plannedAfterState:
-      $if: [{ field: input.mode, equals: delete }]
-      then: { deleted: true }
-      else: { userId: "{{id}}", ruleId: "{{item.id}}", isEnabled: false }
-    rollback:
-      $if: [{ field: input.mode, equals: delete }]
-      then:
-        method: POST
-        path: "/users/{{id}}/mailFolders/inbox/messageRules"
-        body:
-          displayName: { $: { field: item.displayName, default: Restored Rule } }
-          sequence: { $: { field: item.sequence, default: 1 } }
-          isEnabled: true
-          conditions: { $: { field: item.conditions, default: {} } }
-          actions: { $: { field: item.actions, default: {} } }
-          exceptions: { $: { cases: [{ when: [{ field: item.exceptions, truthy: true }], field: item.exceptions }] } }
-        description: 'Recreate deleted Inbox rule "{{ruleName}}" on {{mailbox}}'
-      else:
-        method: PATCH
-        path: "/users/{{id}}/mailFolders/inbox/messageRules/{{item.id}}"
-        body: { isEnabled: true }
-        description: 'Re-enable Inbox rule "{{ruleName}}" on {{mailbox}}'
-    meta: { userId: "{{id}}", ruleId: "{{item.id}}", remediationMode: "{{input.mode}}" }
+  # A licensed user without an Exchange Online mailbox can't be read: skip it.
+  # Any other failed read is reported, so an unchecked mailbox never looks clean.
+  readEach: { path: "/users/{{id}}/mailFolders/inbox/messageRules", as: rules, list: true, onError: mark }
+  steps:
+    - where:
+        - any:
+            - { field: rulesError, isEmpty: true }
+            - { field: rulesError, notMatches: "MailboxNotEnabledForRESTAPI|ErrorMailboxNotFound|ResourceNotFound" }
+  actions:
+    - when: [{ field: rulesError, notEmpty: true }]
+      reportOnly: true
+      targetType: mailbox
+      targetId: "{{id}}"
+      targetLabel: "{{mailbox}}"
+      actionType: mailbox_not_checked
+      reason: "Inbox rules not checked: {{rulesError}}"
+      beforeState: { userId: "{{id}}", mailbox: "{{mailbox}}" }
+      rollback: null
+    # One action per forwarding rule (none when the read failed).
+    - forEach: rules
+      derive:
+        - key: recipients
+          each:
+            items: [item.actions.forwardTo, item.actions.forwardAsAttachmentTo, item.actions.redirectTo]
+            derive: [{ key: address, field: item.emailAddress.address, format: [trim, lower], default: "" }]
+            where: [{ field: address, contains: "@" }]
+            value: { field: address }
+        - key: external
+          each:
+            items: recipients
+            derive: [{ key: domain, regex: { field: item, pattern: "^[^@]*@([^@]*)" } }]
+            where:
+              - { field: domain, notEmpty: true }
+              - { field: domain, notInList: input.allowedDomains, ignoreCase: true }
+              - { field: domain, notInList: lists.tenantDomains, ignoreCase: true }
+        - { key: externalText, each: { items: external, join: ", " } }
+        - { key: ruleName, fields: [item.displayName, item.id] }
+      when:
+        - { field: item.id, notEmpty: true }
+        - { field: item.isEnabled, notEquals: false }
+        - { field: external, notEmpty: true }
+      targetType: inboxMessageRule
+      targetId: "{{id}}:{{item.id}}"
+      targetLabel: '{{mailbox}} → "{{ruleName}}"'
+      actionType: { $if: [{ field: input.mode, equals: delete }], then: delete_forwarding_rule, else: disable_forwarding_rule }
+      reason: "Forwards/redirects mail externally to [{{externalText}}]"
+      beforeState: { userId: "{{id}}", mailbox: "{{mailbox}}", rule: { $: { field: item } } }
+      plannedAfterState:
+        $if: [{ field: input.mode, equals: delete }]
+        then: { deleted: true }
+        else: { userId: "{{id}}", ruleId: "{{item.id}}", isEnabled: false }
+      rollback:
+        $if: [{ field: input.mode, equals: delete }]
+        then:
+          method: POST
+          path: "/users/{{id}}/mailFolders/inbox/messageRules"
+          body:
+            displayName: { $: { field: item.displayName, default: Restored Rule } }
+            sequence: { $: { field: item.sequence, default: 1 } }
+            isEnabled: true
+            conditions: { $: { field: item.conditions, default: {} } }
+            actions: { $: { field: item.actions, default: {} } }
+            exceptions: { $: { cases: [{ when: [{ field: item.exceptions, truthy: true }], field: item.exceptions }] } }
+          description: 'Recreate deleted Inbox rule "{{ruleName}}" on {{mailbox}}'
+        else:
+          method: PATCH
+          path: "/users/{{id}}/mailFolders/inbox/messageRules/{{item.id}}"
+          body: { isEnabled: true }
+          description: 'Re-enable Inbox rule "{{ruleName}}" on {{mailbox}}'
+      meta: { userId: "{{id}}", ruleId: "{{item.id}}", remediationMode: "{{input.mode}}" }
   summary:
     some: "Detected {{count}} unauthorized external Inbox forwarding rule(s) across {{evaluated}} mailbox(es)."
     none: "Scanned {{evaluated}} licensed mailbox(es); zero unauthorized external Inbox forwarding rules found."

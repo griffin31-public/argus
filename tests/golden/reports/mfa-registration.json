@@ -1,31 +1,31 @@
 {
   "requests": [
-    "GET /reports/authenticationMethods/userRegistrationDetails?$top=999&$select=userPrincipalName,isMfaRegistered,isMfaCapable"
+    "GET /reports/authenticationMethods/userRegistrationDetails"
   ],
-  "count": 3,
+  "count": 2,
   "variables": {
     "totalUsers": 5,
     "registered": 2,
-    "notRegistered": 3,
-    "registeredPercent": 40
+    "capable": 2,
+    "unknownRegistration": 1,
+    "notRegistered": 2,
+    "knownRegistration": 4,
+    "registeredPercent": 50
   },
   "rows": [
     {
       "user": "b@contoso.example",
+      "registered": "false",
       "capable": "true"
     },
     {
       "user": "c@contoso.example",
-      "capable": "false"
-    },
-    {
-      "user": "d@contoso.example",
+      "registered": "false",
       "capable": "false"
     }
   ],
   "rowKeys": [
     "b@contoso.example",
-    "c@contoso.example",
-    "d@contoso.example"
+    "c@contoso.example"
   ]
 }

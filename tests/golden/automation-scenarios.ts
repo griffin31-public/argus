@@ -177,11 +177,11 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
           { id: g(65), appId: "app-off", riskLevel: "high", riskState: "atRisk" },
           { id: g(66), appId: "app-low", riskLevel: "low", riskState: "atRisk" },
         ];
-      if (b === `/servicePrincipals/${g(61)}`) return { id: g(61), appId: "app-leaky", displayName: "Leaky SP", accountEnabled: true, appOwnerOrganizationId: g(7777) };
-      if (b === `/servicePrincipals/${g(62)}`) return { id: g(62), appOwnerOrganizationId: MS_OWNER, accountEnabled: true };
+      if (b === `/servicePrincipals/${g(61)}`) return { id: g(61), appId: "app-leaky", displayName: "Leaky SP", accountEnabled: true, appOwnerOrganizationId: g(7777), servicePrincipalType: "Application" };
+      if (b === `/servicePrincipals/${g(62)}`) return { id: g(62), appOwnerOrganizationId: MS_OWNER, accountEnabled: true, servicePrincipalType: "Application" };
       if (b === `/servicePrincipals/${g(63)}`) return { id: g(63), accountEnabled: true };
-      if (b === `/servicePrincipals/${g(64)}`) return { id: g(64), accountEnabled: true };
-      if (b === `/servicePrincipals/${g(65)}`) return { id: g(65), displayName: "Already off", accountEnabled: false };
+      if (b === `/servicePrincipals/${g(64)}`) return { id: g(64), accountEnabled: true, appOwnerOrganizationId: g(7777), servicePrincipalType: "Application" };
+      if (b === `/servicePrincipals/${g(65)}`) return { id: g(65), displayName: "Already off", accountEnabled: false, appOwnerOrganizationId: g(7777), servicePrincipalType: "Application" };
       return undefined;
     },
   })),
@@ -206,6 +206,7 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
           { id: "gr-8", clientId: "sp-phish", consentType: "Principal", principalId: g(4), resourceId: "sp-graph", scope: "User.Read" },
           { id: "", clientId: "sp-phish", scope: "Mail.Send" },
         ];
+      if (b === "/servicePrincipals/sp-graph") return { id: "sp-graph", appId: "00000003-0000-0000-c000-000000000000", displayName: "Microsoft Graph" };
       if (b === "/servicePrincipals/sp-phish") return { appId: "app-phish", displayName: "Free PDF Tool", appOwnerOrganizationId: g(8888), verifiedPublisher: { verifiedPublisherId: null } };
       if (b === "/servicePrincipals/sp-verified") return { appId: "app-v", displayName: "Verified", appOwnerOrganizationId: g(8889), verifiedPublisher: { verifiedPublisherId: "123" } };
       if (b === "/servicePrincipals/sp-ms") return { appId: "app-ms", appOwnerOrganizationId: MS_OWNER };
@@ -227,10 +228,10 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
     },
     {
       name: "compliant",
-      params: { allowedToCreateApps: false, allowedToCreateTenants: false, allowInvitesFrom: "adminsOnly", blockMsolPowerShell: false },
+      params: { allowedToCreateApps: false, allowedToCreateTenants: false, allowInvitesFrom: "none", blockMsolPowerShell: false },
       read: (p) =>
         bare(p) === "/policies/authorizationPolicy"
-          ? { id: "authorizationPolicy", allowInvitesFrom: "adminsOnly", blockMsolPowerShell: false, defaultUserRolePermissions: { allowedToCreateApps: false, allowedToCreateTenants: false } }
+          ? { id: "authorizationPolicy", allowInvitesFrom: "none", blockMsolPowerShell: false, defaultUserRolePermissions: { allowedToCreateApps: false, allowedToCreateTenants: false } }
           : undefined,
     },
   ],
@@ -328,7 +329,9 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
             { id: "obj-4", appId: "app-4" },
             { id: "", appId: "app-noid" },
           ]
-        : undefined,
+        : bare(p) === `/users/${g(100)}`
+          ? { id: g(100), userPrincipalName: "custodian@contoso.example", accountEnabled: true, userType: "Member" }
+          : undefined,
   })),
 
   "ownerless-m365-group-remediation": [
@@ -348,13 +351,14 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
           { id: "grp-excluded", displayName: "Excluded", owners: [] },
           { id: "grp-no-members", displayName: "Nobody", owners: [] },
         ];
-      if (b === "/groups/grp-orphan/members/microsoft.graph.user")
+      if (b === `/users/${g(110)}`) return { id: g(110), userPrincipalName: "custodian@contoso.example", accountEnabled: true, userType: "Member" };
+      if (b === "/groups/grp-orphan/members")
         return [
           { id: g(114), userPrincipalName: "guest#EXT#@contoso.example", accountEnabled: true, userType: "Guest" },
           { id: g(115), userPrincipalName: "off@contoso.example", accountEnabled: false, userType: "Member" },
           { id: g(116), userPrincipalName: "steward@contoso.example", accountEnabled: true, userType: "Member" },
         ];
-      if (b.endsWith("/members/microsoft.graph.user")) return [];
+      if (b.endsWith("/members")) return [];
       return undefined;
     },
   })),
@@ -388,8 +392,8 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
       if (b === "/users") return enabledMembers.filter((u) => u.id);
       if (b === `/groups/${SALES}`) return { id: SALES, displayName: "Sales Team", groupTypes: [] };
       if (b === `/groups/${FIN}`) return { id: FIN, displayName: "Finance", groupTypes: ["Unified"], onPremisesSyncEnabled: null };
-      if (b === `/groups/${SALES}/members/microsoft.graph.user`) return [{ id: g(1) }, { id: g(5) }, { id: g(999) }];
-      if (b === `/groups/${FIN}/members/microsoft.graph.user`) return [];
+      if (b === `/groups/${SALES}/members`) return [{ id: g(1) }, { id: g(5) }, { id: g(999) }];
+      if (b === `/groups/${FIN}/members`) return [];
       return undefined;
     };
     return [
@@ -426,7 +430,7 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
           { id: "obj-6", deviceId: "aad-6" },
           { id: "obj-orphan" },
         ];
-      if (b === `/groups/${GROUP}/members/microsoft.graph.device`) return [{ id: "obj-2" }, { id: "obj-5" }, { id: "obj-unknown" }];
+      if (b === `/groups/${GROUP}/members`) return [{ id: "obj-2" }, { id: "obj-5" }, { id: "obj-unknown" }];
       return undefined;
     };
     return [
@@ -442,6 +446,8 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
       const b = bare(p);
       if (b === "/users/bg01%40contoso.example") return { id: g(143), userPrincipalName: "bg01@contoso.example" };
       if (b === "/users/missing%40contoso.example") return {};
+      if (b === `/users/${BG_ID}`) return { id: BG_ID, userPrincipalName: "bg00@contoso.example" };
+      if (b === `/groups/${BG_GROUP}/members`) return [{ id: BG_ID }, { id: g(143) }];
       if (b === "/identity/conditionalAccess/policies")
         return [
           { id: "pol-all", displayName: "Require MFA for all", state: "enabled", conditions: { users: { includeUsers: ["All"], excludeUsers: [g(143)], includeGroups: [], excludeGroups: [], includeRoles: [], excludeRoles: [] } } },
@@ -456,8 +462,10 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
       return undefined;
     };
     return [
-      { name: "with-report-only", params: { breakGlassUsers: [BG_ID, "bg01@contoso.example", "missing@contoso.example"], breakGlassGroups: [BG_GROUP, "not-a-guid"], includeReportOnlyPolicies: true, ignoredPolicyIds: ["pol-ignored"] }, read },
-      { name: "enabled-only", params: { breakGlassUsers: [BG_ID], breakGlassGroups: [], includeReportOnlyPolicies: false, ignoredPolicyIds: [] }, read },
+      { name: "with-report-only", params: { breakGlassUsers: [BG_ID, "bg01@contoso.example"], breakGlassGroups: [BG_GROUP, "not-a-guid"], includeReportOnlyPolicies: true, ignoredPolicyIds: ["pol-ignored"] }, read },
+      { name: "enabled-only", params: { breakGlassUsers: [BG_ID, "bg01@contoso.example"], breakGlassGroups: [], includeReportOnlyPolicies: false, ignoredPolicyIds: [] }, read },
+      { name: "one-user", params: { breakGlassUsers: [BG_ID], breakGlassGroups: [] }, read },
+      { name: "unknown-user", params: { breakGlassUsers: [BG_ID, "missing@contoso.example"], breakGlassGroups: [] }, read },
       { name: "unconfigured", params: { breakGlassUsers: [], breakGlassGroups: ["not-a-guid"] }, read },
     ];
   })(),

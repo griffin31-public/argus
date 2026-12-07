@@ -1,7 +1,7 @@
 id: active-users-counts
 version: 1.0.0
 title: Active Users per Service
-summary: Active vs inactive user counts per Microsoft 365 service.
+summary: Active and inactive users by service in the seven-day usage report. Tenant totals use the Office 365 roll-up, not a sum of services.
 category: infrastructure
 service: Microsoft 365
 icon: graph
@@ -9,7 +9,7 @@ dataSource: usage-csv
 metrics:
   - Active users by app
   - Exchange & Teams
-  - 30-day adoption
+  - Seven-day adoption
 permissions:
   - Reports.Read.All
 schedule: weekly
@@ -22,9 +22,9 @@ concealmentNote: true
 graph:
   format: csv
   path: /reports/getOffice365ServicesUserCounts(period='D7')
-# One row per service from the latest day's "<Service> Active" / "<Service> Inactive" columns.
+# The DSL can unpivot one CSV row, but cannot select it by maximum refresh date.
 unpivot:
-  suffixes: { Active: Active Users, Inactive: Inactive Users }
+  suffixes: { Active: Active Users, Inactive: Inactive Users, Period: Snapshot Period, Refresh Date: Snapshot Date }
   nameKey: Service Display Name
 derive:
   - { key: service, header: [Service Display Name], default: Microsoft 365, defaultOnEmpty: true }
@@ -32,32 +32,37 @@ derive:
   - { key: inactiveUsers, header: [Inactive Users], format: number }
   - { key: totalUsers, sum: [activeUsers, inactiveUsers] }
   - { key: inactivePercent, percent: [inactiveUsers, totalUsers] }
-  - key: recommendation
-    cases:
-      - when: [{ field: inactiveUsers, greaterThan: 0 }]
-        value: Review inactive users and remove stale access if no longer needed.
-      - { else: true, value: No inactive users detected for this service. }
+  - { key: snapshotPeriod, header: [Snapshot Period, Report Period], format: number }
+  - { key: snapshotDate, header: [Snapshot Date, Report Refresh Date] }
+where:
+  - { field: service, notEquals: Report, ignoreCase: true }
 count: inactiveUsers
 stats:
-  reportDays: { count: input }
-  # Totals leave out the "Office 365" roll-up row, unless it is the only one.
-  activeUsers: { sum: activeUsers, prefer: [{ field: service, notEquals: office 365, ignoreCase: true }] }
-  inactiveUsers: { sum: inactiveUsers, prefer: [{ field: service, notEquals: office 365, ignoreCase: true }] }
-  totalUsers: { sum: totalUsers, prefer: [{ field: service, notEquals: office 365, ignoreCase: true }] }
+  reportDays: { sum: snapshotPeriod }
+  snapshotDate: { list: snapshotDate, where: [{ field: snapshotDate, notEmpty: true }], limit: 1, empty: unavailable }
+  rollupRows: { count: matched, where: [{ field: service, equals: Office 365, ignoreCase: true }] }
+  rollupStatus:
+    cases:
+      - { when: [{ field: rollupRows, equals: 0 }], value: unavailable }
+      - { else: true, value: available }
+  activeUsers: { sum: activeUsers, from: matched, where: [{ field: service, equals: Office 365, ignoreCase: true }] }
+  inactiveUsers: { sum: inactiveUsers, from: matched, where: [{ field: service, equals: Office 365, ignoreCase: true }] }
+  totalUsers: { sum: totalUsers, from: matched, where: [{ field: service, equals: Office 365, ignoreCase: true }] }
   inactivePercent: { percent: [inactiveUsers, totalUsers] }
-display:
-  from: all
 columns:
   - { key: service, field: service }
   - { key: activeUsers, field: activeUsers }
   - { key: inactiveUsers, field: inactiveUsers }
   - { key: totalUsers, field: totalUsers }
   - { key: inactivePercent, field: inactivePercent }
-  - { key: recommendation, field: recommendation }
 
 fixture:
   csvRows:
-    - Exchange Active: "40"
+    - Report Refresh Date: '2026-11-24'
+      Report Period: '7'
+      Exchange Active: "40"
       Exchange Inactive: "5"
       Teams Active: "42"
       Teams Inactive: "3"
+      Office 365 Active: '45'
+      Office 365 Inactive: '6'

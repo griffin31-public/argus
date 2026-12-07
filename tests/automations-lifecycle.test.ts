@@ -18,6 +18,8 @@ function fakeTransport(routes: Record<string, unknown[] | Record<string, unknown
   const writes: Array<{ method: string; path: string; body?: unknown }> = [];
   const find = (path: string) => {
     const key = Object.keys(routes).sort((a, b) => b.length - a.length).find((k) => path.startsWith(k));
+    // No directory role holders unless a test says so.
+    if (!key && path.startsWith("/roleManagement/directory/roleAssignments")) return [];
     if (!key) throw new Error(`unexpected GET ${path}`);
     return routes[key];
   };
@@ -106,7 +108,7 @@ describe("user lifecycle", () => {
         { id: "mover", userPrincipalName: "m@x.com", department: "Finance" },
       ],
     });
-    const plan = await joinerMoverGroupSyncAutomation.plan(transport, { rules: [`department=Sales => ${GROUP}`] });
+    const plan = await joinerMoverGroupSyncAutomation.plan(transport, { rules: [`department=Sales => ${GROUP}`], removeNonMatching: true });
     expect(plan.actions.map((a) => `${a.actionType}:${a.targetId}`).sort()).toEqual([
       "add_group_member:joiner",
       "remove_group_member:mover",

@@ -8,11 +8,13 @@ icon: entra
 dataSource: graph-v1
 metrics:
   - Sync failures
-  - Created & skipped
+  - Skipped events
   - Target apps
 permissions:
   - AuditLog.Read.All
   - Directory.Read.All
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (provisioning logs)"
 schedule: daily
 group: Argus - M365 Operations
 tags:
@@ -24,17 +26,24 @@ graph:
   path: /auditLogs/provisioning
   top: 999
 where:
-  - { field: provisioningStatusInfo.status, equals: failure }
+  - { field: provisioningStatusInfo.status, in: [failure, skipped] }
 stats:
   totalEvents: { count: all }
-  failures: { count: matched }
-  skipped: { count: all, where: [{ field: provisioningStatusInfo.status, equals: skipped }] }
+  failures: { count: matched, where: [{ field: provisioningStatusInfo.status, equals: failure }] }
+  skipped: { count: matched, where: [{ field: provisioningStatusInfo.status, equals: skipped }] }
   actions: { breakdown: provisioningAction, default: other }
+display:
+  sort: [{ field: activityDateTime, desc: true }]
 columns:
+  - { key: id, field: id }
   - { key: target, field: targetIdentity.displayName, default: "—" }
-  - { key: app, field: servicePrincipal.displayName, default: "—" }
+  - { key: app, fields: [servicePrincipal.name, servicePrincipal.displayName, servicePrincipal.id], default: "—" }
+  - { key: sourceSystem, field: sourceSystem.displayName, default: "—" }
+  - { key: targetSystem, field: targetSystem.displayName, default: "—" }
+  - { key: time, field: activityDateTime, format: datetime, default: "—" }
   - { key: action, field: provisioningAction, default: "—" }
   - { key: status, field: provisioningStatusInfo.status, default: unknown }
+rowKey: "{{id}}"
 
 fixture:
   value:
@@ -46,4 +55,8 @@ fixture:
       targetIdentity:
         displayName: jdoe@contoso.com
       servicePrincipal:
-        displayName: Workday Sync
+        name: Workday Sync
+      sourceSystem: { displayName: Workday }
+      targetSystem: { displayName: Microsoft Entra ID }
+    - { id: prov-2, activityDateTime: '2026-11-24T07:01:00Z', provisioningAction: update, provisioningStatusInfo: { status: skipped }, servicePrincipal: { displayName: HR connector } }
+    - { id: prov-3, provisioningStatusInfo: { status: success } }

@@ -4,6 +4,7 @@
     "minIosVersion": "17.0",
     "minMacosVersion": "14.0",
     "minAndroidVersion": "13",
+    "excludedDeviceNames": [],
     "targetGroupId": " "
   },
   "reads": [],

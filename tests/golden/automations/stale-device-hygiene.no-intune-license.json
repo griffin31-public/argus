@@ -18,7 +18,6 @@
         "targetId": "dev-stale",
         "targetLabel": "OLD-PC (Windows)",
         "actionType": "report_stale_entra_device",
-        "reportOnly": true,
         "reason": "Cloud Entra device inactive for 400 days (threshold: 180d). Report only: deletion is disabled because recovery is not guaranteed.",
         "beforeState": {
           "id": "dev-stale",
@@ -26,6 +25,7 @@
           "displayName": "OLD-PC",
           "approximateLastSignInDateTime": "2025-05-11T12:00:00.000Z"
         },
+        "reportOnly": true,
         "meta": {
           "stage": "entra"
         }
@@ -35,7 +35,6 @@
         "targetId": "dev-excluded",
         "targetLabel": "KIOSK-01 (Entra)",
         "actionType": "report_stale_entra_device",
-        "reportOnly": true,
         "reason": "Cloud Entra device inactive for 400 days (threshold: 180d). Report only: deletion is disabled because recovery is not guaranteed.",
         "beforeState": {
           "id": "dev-excluded",
@@ -43,6 +42,7 @@
           "displayName": "KIOSK-01",
           "approximateLastSignInDateTime": "2025-05-11T12:00:00.000Z"
         },
+        "reportOnly": true,
         "meta": {
           "stage": "entra"
         }

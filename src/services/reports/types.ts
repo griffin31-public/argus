@@ -33,6 +33,8 @@ export interface ReportDefinition<Row = Record<string, unknown>> {
   tags?: string[];
   /** Optional maturity; unset/missing is treated as stable in the catalog UI. */
   maturity?: "stable" | "preview";
+  /** Licences or services the tenant needs (e.g. "Microsoft Entra ID P1"). */
+  prerequisites?: string[];
   /** Plugin contract metadata (populated by `defineReportPlugin` & declarative loader). */
   apiVersion?: "argus.report/v1";
   version?: string;

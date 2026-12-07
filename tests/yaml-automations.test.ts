@@ -354,3 +354,31 @@ apply:
     expect(read.calls).toEqual([]);
   });
 });
+
+describe("built-in catalog folders", () => {
+  test("a missing built-in automations folder is reported, not an empty catalog", async () => {
+    const { loadYamlAutomations } = await import("../src/plugins/yaml-automations");
+    const prev = process.env.ARGUS_BUILTIN_AUTOMATIONS_DIR;
+    process.env.ARGUS_BUILTIN_AUTOMATIONS_DIR = "/nonexistent/argus-automations";
+    try {
+      const res = loadYamlAutomations();
+      expect(res.entries).toEqual([]);
+      expect(res.quarantined.map((q) => q.errors.join(" ")).join(" ")).toMatch(/not found/);
+    } finally {
+      if (prev === undefined) delete process.env.ARGUS_BUILTIN_AUTOMATIONS_DIR;
+      else process.env.ARGUS_BUILTIN_AUTOMATIONS_DIR = prev;
+    }
+  });
+
+  test("a missing built-in reports folder is reported, not an empty catalog", async () => {
+    const { loadYamlReports } = await import("../src/plugins/yaml-reports");
+    const prev = process.env.ARGUS_BUILTIN_REPORTS_DIR;
+    process.env.ARGUS_BUILTIN_REPORTS_DIR = "/nonexistent/argus-reports";
+    try {
+      expect(loadYamlReports().quarantined.map((q) => q.errors.join(" ")).join(" ")).toMatch(/not found/);
+    } finally {
+      if (prev === undefined) delete process.env.ARGUS_BUILTIN_REPORTS_DIR;
+      else process.env.ARGUS_BUILTIN_REPORTS_DIR = prev;
+    }
+  });
+});

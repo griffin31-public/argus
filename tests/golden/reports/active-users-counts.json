@@ -2,13 +2,16 @@
   "requests": [
     "CSV /reports/getOffice365ServicesUserCounts(period='D7')"
   ],
-  "count": 30,
+  "count": 20,
   "variables": {
-    "reportDays": 1,
-    "activeUsers": 170,
-    "inactiveUsers": 30,
-    "totalUsers": 200,
-    "inactivePercent": 15
+    "reportDays": 7,
+    "snapshotDate": "2026-06-14",
+    "rollupRows": 1,
+    "rollupStatus": "available",
+    "activeUsers": 100,
+    "inactiveUsers": 20,
+    "totalUsers": 120,
+    "inactivePercent": 17
   },
   "rows": [
     {
@@ -16,24 +19,21 @@
       "activeUsers": 100,
       "inactiveUsers": 20,
       "totalUsers": 120,
-      "inactivePercent": 17,
-      "recommendation": "Review inactive users and remove stale access if no longer needed."
+      "inactivePercent": 17
     },
     {
       "service": "Exchange",
       "activeUsers": 90,
       "inactiveUsers": 30,
       "totalUsers": 120,
-      "inactivePercent": 25,
-      "recommendation": "Review inactive users and remove stale access if no longer needed."
+      "inactivePercent": 25
     },
     {
       "service": "Teams",
       "activeUsers": 80,
       "inactiveUsers": 0,
       "totalUsers": 80,
-      "inactivePercent": 0,
-      "recommendation": "No inactive users detected for this service."
+      "inactivePercent": 0
     }
   ],
   "rowKeys": null

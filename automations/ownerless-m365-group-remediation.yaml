@@ -32,6 +32,19 @@ inputs:
   promote: { boolean: promoteActiveMemberFirst, default: false }
   excluded: { list: excludedGroupIds }
 plan:
+  collect:
+    # The fallback custodian must be a real, enabled member account before Argus makes it an owner.
+    custodian:
+      when: [{ field: input.fallbackOwner, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }]
+      readOne: "/users/{{input.fallbackOwner}}?$select=id,userPrincipalName,accountEnabled,userType"
+      steps:
+        - fail:
+            - when: [{ field: id, isEmpty: true }]
+              message: "Fallback custodian {{input.fallbackOwner}} was not found."
+            - when: [{ field: accountEnabled, falsy: true }]
+              message: "Fallback custodian {{input.fallbackOwner}} is disabled."
+            - when: [{ field: userType, equals: Guest, ignoreCase: true }]
+              message: "Fallback custodian {{input.fallbackOwner}} is a guest; use a member account."
   read:
     path: /groups
     filter: groupTypes/any(c:c eq 'Unified')
@@ -47,7 +60,8 @@ plan:
           each: { items: owners, where: [{ field: item.id, notEmpty: true }, { field: item.accountEnabled, notEquals: false }] }
     - where: [{ field: activeOwners, isEmpty: true }]
     - read:
-        path: "/groups/{{id}}/members/microsoft.graph.user?$select=id,userPrincipalName,accountEnabled,userType&$top=25"
+        # Plain member read (a type cast needs advanced query headers); non-users have no userType.
+        path: "/groups/{{id}}/members?$select=id,userPrincipalName,accountEnabled,userType&$top=25"
         as: members
         list: true
         when: [{ field: input.promote, truthy: true }]
@@ -81,10 +95,10 @@ plan:
       displayName: "{{label}}"
       previousOwnerIds: { $: { field: previousOwnerIds } }
     plannedAfterState: { groupId: "{{id}}", addedOwnerId: "{{newOwner}}" }
-    rollback:
-      method: DELETE
-      path: "/groups/{{id}}/owners/{{newOwner}}/$ref"
-      description: 'Remove assigned owner {{newOwner}} from M365 Group "{{label}}"'
+    # No automatic rollback: removing the only owner again would leave the group
+    # ownerless, and Graph refuses to remove a group's last owner. Hand over manually.
+    rollback: null
+    irreversible: true
     meta: { newOwnerId: "{{newOwner}}" }
   summary:
     cases:

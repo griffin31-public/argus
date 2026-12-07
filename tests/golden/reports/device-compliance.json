@@ -1,34 +1,45 @@
 {
   "requests": [
-    "GET /deviceManagement/managedDevices?$top=999&$select=id,deviceName,complianceState,operatingSystem,osVersion"
+    "GET /deviceManagement/managedDevices?$top=999&$select=id,deviceName,complianceState,operatingSystem,osVersion,lastSyncDateTime"
   ],
   "count": 3,
   "variables": {
     "totalDevices": 6,
     "nonCompliant": 3,
     "compliant": 1,
+    "unknownCompliance": 1,
+    "otherCompliance": 1,
     "osBreakdown": "Windows: 2, iOS: 1, unknown: 1, macOS: 1, Android: 1"
   },
   "rows": [
     {
+      "id": "md-2",
       "device": "LAPTOP-02",
       "os": "Windows 10.0.19045",
-      "state": "noncompliant"
+      "state": "noncompliant",
+      "lastSync": "unknown",
+      "daysSinceSync": "unknown"
     },
     {
+      "id": "md-3",
       "device": "IPHONE-01",
       "os": "iOS",
-      "state": "noncompliant"
+      "state": "noncompliant",
+      "lastSync": "unknown",
+      "daysSinceSync": "unknown"
     },
     {
+      "id": "md-4",
       "device": "—",
       "os": "?",
-      "state": "noncompliant"
+      "state": "noncompliant",
+      "lastSync": "unknown",
+      "daysSinceSync": "unknown"
     }
   ],
   "rowKeys": [
-    "LAPTOP-02",
-    "IPHONE-01",
-    "—"
+    "md-2",
+    "md-3",
+    "md-4"
   ]
 }

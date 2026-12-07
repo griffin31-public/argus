@@ -1,12 +1,14 @@
 id: stale-device-hygiene
 version: 1.1.0
 title: Stale Intune & Entra Device Lifecycle Hygiene
-summary: "Retires stale Intune managed devices and reports stale cloud Entra device records without deleting them. Autopilot and on-premises-synced Entra devices are excluded from the Entra findings."
+summary: "Optionally retires stale Intune managed devices (off by default) and reports stale cloud Entra device records without deleting them. Autopilot and on-premises-synced Entra devices are excluded from the Entra findings."
 category: devices
 riskLevel: medium
 service: Microsoft Intune & Entra
 icon: intune
 permissions: [DeviceManagementManagedDevices.ReadWrite.All, DeviceManagementManagedDevices.PrivilegedOperations.All, Device.Read.All]
+prerequisites:
+  - "Microsoft Intune"
 schedule: weekly
 recommendedMode: audit
 tags: [intune, devices, endpoints, stale-devices, autopilot-safe]
@@ -15,8 +17,8 @@ params:
   - key: retireIntuneAfterDays
     label: Retire Intune Managed Devices Inactive > N Days
     type: number
-    description: Send Intune retire action to MDM devices not synced for N days (0 to skip Intune stage).
-    defaultValue: 90
+    description: Send the Intune retire action to MDM devices not synced for N days (minimum 30). 0 (default) skips retiring; retire can't be undone.
+    defaultValue: 0
   - key: deleteEntraAfterDays
     label: Report Cloud Entra Devices Inactive > N Days
     type: number
@@ -28,7 +30,7 @@ params:
     description: Kiosk or lab device display names exempt from cleanup.
     defaultValue: []
 inputs:
-  retireDays: { number: retireIntuneAfterDays, default: 90, min: 0 }
+  retireDays: { number: retireIntuneAfterDays, default: 0, min: 0 }
   reportDays: { number: deleteEntraAfterDays, default: 180, min: 0 }
   excluded: { list: excludedDeviceNames }
 plan:
@@ -59,7 +61,8 @@ plan:
           deviceName: { $: { field: deviceName, default: null } }
           lastSyncDateTime: { $: { field: lastSyncDateTime, default: null } }
           userPrincipalName: { $: { field: userPrincipalName, default: null } }
-        plannedAfterState: { retired: true }
+        # Intune only accepts the request here; the device retires at its next check-in.
+        plannedAfterState: { retireRequested: true }
         rollback: null
         irreversible: true
         meta: { stage: intune }
@@ -104,5 +107,5 @@ apply:
       - { field: actionType, equals: retire_intune_device }
     message: Only Intune retire actions can be enforced; stale Entra devices are report-only.
   writes:
-    - { method: POST, path: "/deviceManagement/managedDevices/{{targetId}}/retire", body: {} }
-  afterState: { retired: true }
+    - { method: POST, path: "/deviceManagement/managedDevices/{{targetId}}/retire" }
+  afterState: { retireRequested: true }

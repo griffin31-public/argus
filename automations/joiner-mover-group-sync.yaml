@@ -21,8 +21,8 @@ params:
   - key: removeNonMatching
     label: Remove Users Who No Longer Match (Movers/Leavers)
     type: boolean
-    description: Remove group members whose attribute changed. Off = add-only.
-    defaultValue: true
+    description: Also remove group members whose attribute no longer matches. Off (default) = add-only.
+    defaultValue: false
   - key: excludedUserUpns
     label: Excluded User UPNs
     type: string_list
@@ -30,7 +30,7 @@ params:
     defaultValue: []
 inputs:
   rules: { list: rules }
-  removeStale: { boolean: removeNonMatching, default: true }
+  removeStale: { boolean: removeNonMatching, default: false }
   excluded: { list: excludedUserUpns }
 plan:
   collect:
@@ -93,11 +93,14 @@ plan:
     # Only assigned cloud groups can be written to.
     - fail:
         - { when: [{ field: value, notMatches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }], message: '"{{value}}" is not a group object id (GUID)' }
-    - read: { path: "/groups/{{value}}?$select=id,displayName,groupTypes,onPremisesSyncEnabled", as: group }
+    - read: { path: "/groups/{{value}}?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole,mailEnabled", as: group }
     - fail:
         - { when: [{ field: group.groupTypes, contains: DynamicMembership }], message: "Group {{value}} is dynamic" }
         - { when: [{ field: group.onPremisesSyncEnabled, truthy: true }], message: "Group {{value}} is synced from on-prem AD" }
-    - read: { path: "/groups/{{value}}/members/microsoft.graph.user?$select=id&$top=999", as: members, list: true }
+        - { when: [{ field: group.isAssignableToRole, truthy: true }], message: "Group {{value}} is role-assignable: membership grants directory roles, so Argus won't manage it" }
+        - { when: [{ field: group.mailEnabled, truthy: true }, { field: group.groupTypes, notContains: Unified }], message: "Group {{value}} is a mail-enabled security or distribution group; manage it in Exchange" }
+    # Plain member read: a type cast needs advanced query headers. Non-user members never match a user rule.
+    - read: { path: "/groups/{{value}}/members?$select=id&$top=999", as: members, list: true }
     - derive:
         - { key: groupName, fields: [group.displayName, value] }
         - { key: groupRules, each: { items: lists.rules, where: [{ field: item.groupId, sameAs: value }] } }

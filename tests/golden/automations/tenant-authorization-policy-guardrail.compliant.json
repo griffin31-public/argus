@@ -2,7 +2,7 @@
   "params": {
     "allowedToCreateApps": false,
     "allowedToCreateTenants": false,
-    "allowInvitesFrom": "adminsOnly",
+    "allowInvitesFrom": "none",
     "blockMsolPowerShell": false
   },
   "reads": [
@@ -11,7 +11,7 @@
   "planError": null,
   "plan": {
     "evaluatedCount": 1,
-    "summary": "Tenant authorizationPolicy matches CIS hardening baseline.",
+    "summary": "Tenant authorizationPolicy matches the configured settings.",
     "actions": []
   },
   "applies": []

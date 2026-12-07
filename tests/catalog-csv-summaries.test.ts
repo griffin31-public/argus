@@ -11,18 +11,23 @@ import {
 
 const OLD = "2000-01-01"; // definitely stale
 const FRESH = new Date().toISOString(); // definitely active
+const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+/** Columns every usage CSV row carries: the snapshot date, and not deleted. */
+const snap = { "Report Refresh Date": day(0), "Is Deleted": "False" };
 
 describe("catalog-csv summaries (Tier-2 usage reports)", () => {
   test("teams: flags users with stale last-activity (substring header match)", () => {
     const s = teamsUserActivityReport.summarize([
-      { "User Principal Name": "a@x", "Last Activity Date": OLD },
-      { "User Principal Name": "b@x", "Last Activity Date": FRESH },
-      { "User Principal Name": "c@x", "Last Activity Date": "" }, // empty = stale
+      { ...snap, "Is Licensed": "True", "User Principal Name": "a@x", "Last Activity Date": day(30) },
+      { ...snap, "Is Licensed": "True", "User Principal Name": "b@x", "Last Activity Date": day(0) },
+      { ...snap, "Is Licensed": "True", "User Principal Name": "c@x", "Last Activity Date": "" }, // empty = unknown
+      { ...snap, "Is Licensed": "False", "User Principal Name": "d@x", "Last Activity Date": day(30) }, // unlicensed: out of scope
     ]);
     expect(s.variables.totalUsers).toBe(3);
-    expect(s.variables.inactiveUsers).toBe(2);
-    expect(s.count).toBe(2);
-    expect(s.rows?.find((r) => r.user === "c@x")?.lastActivity).toBe("never");
+    expect(s.variables.inactiveUsers).toBe(1);
+    expect(s.variables.unknownActivity).toBe(1);
+    expect(s.count).toBe(1);
+    expect(s.rows?.find((r) => r.user === "c@x")?.lastActivity).toBe("unknown");
   });
 
   test("mailbox quota: near-quota at >=90% used (num strips units)", () => {
@@ -36,16 +41,17 @@ describe("catalog-csv summaries (Tier-2 usage reports)", () => {
     expect(s.rows?.[0]).toMatchObject({ mailbox: "a@x", usedBytes: 95 });
   });
 
-  test("m365 groups: stale count + external-member count", () => {
-    // Real M365 CSVs list "Member Count" before "External Member Count"; col() matches
-    // the first header containing the needle, so order matters here.
+  test("m365 groups: stale count + groups with guests (Graph's Guest Count)", () => {
     const s = m365GroupsActivityReport.summarize([
-      { "Group Display Name": "G1", "Last Activity Date": OLD, "Member Count": "5", "External Member Count": "2" },
-      { "Group Display Name": "G2", "Last Activity Date": FRESH, "Member Count": "3", "External Member Count": "0" },
+      { ...snap, "Group Display Name": "G1", "Group Id": "g1", "Last Activity Date": day(30), "Member Count": "5", "Guest Count": "2" },
+      { ...snap, "Group Display Name": "G2", "Group Id": "g2", "Last Activity Date": day(0), "Member Count": "3", "Guest Count": "1" },
+      { ...snap, "Group Display Name": "G3", "Group Id": "g3", "Last Activity Date": day(0), "Member Count": "3", "Guest Count": "0" },
     ]);
     expect(s.variables.staleGroups).toBe(1);
-    expect(s.variables.withExternalMembers).toBe(1);
-    expect(s.rows?.[0]).toMatchObject({ group: "G1", members: 5, external: 2 });
+    // An active group with guests is listed too, not hidden.
+    expect(s.variables.withGuests).toBe(2);
+    expect(s.count).toBe(2);
+    expect(s.rows?.[0]).toMatchObject({ group: "G1", members: 5, guestCount: "2" });
   });
 
   test("onedrive: near-quota at >=90% allocated", () => {
@@ -59,29 +65,21 @@ describe("catalog-csv summaries (Tier-2 usage reports)", () => {
 
   test("sharepoint: inactive sites by last activity", () => {
     const s = sharepointSiteUsageReport.summarize([
-      { "Site URL": "/s1", "Last Activity Date": OLD },
-      { "Site URL": "/s2", "Last Activity Date": FRESH },
+      { ...snap, "Site URL": "https://c/s1", "Site Id": "s1", "Last Activity Date": day(30) },
+      { ...snap, "Site URL": "https://c/s2", "Site Id": "s2", "Last Activity Date": day(0) },
     ]);
     expect(s.variables.inactiveSites).toBe(1);
-    expect(s.rows?.[0]).toMatchObject({ site: "/s1" });
+    expect(s.rows?.[0]).toMatchObject({ site: "https://c/s1", daysInactive: 30 });
   });
 
-  test("active users counts: service-level active/inactive summary", () => {
+  test("active users counts: tenant totals come from the Office 365 roll-up, not a sum of services", () => {
     const s = activeUsersCountsReport.summarize([
-      { "Report Date": "2026-06-13", "Service Display Name": "Exchange", "Active Users": "90", "Inactive Users": "10" },
-      { "Report Date": "2026-06-13", "Service Display Name": "Teams", "Active Users": "100", "Inactive Users": "0" },
+      { "Report Refresh Date": "2026-06-15", "Report Period": "7", "Office 365 Active": "90", "Office 365 Inactive": "10", "Exchange Active": "80", "Exchange Inactive": "20", "Teams Active": "70", "Teams Inactive": "30" },
     ]);
     expect(s.count).toBe(10);
-    expect(s.variables.reportDays).toBe(2);
-    expect(s.variables.totalUsers).toBe(200);
-    expect(s.rows?.[0]).toMatchObject({
-      service: "Exchange",
-      activeUsers: 90,
-      inactiveUsers: 10,
-      totalUsers: 100,
-      inactivePercent: 10,
-    });
-    expect(s.rows?.[1]?.recommendation).toContain("No inactive users");
+    expect(s.variables.reportDays).toBe(7);
+    expect(s.variables.totalUsers).toBe(100); // not 300
+    expect(s.rows?.[0]).toMatchObject({ service: "Office 365", activeUsers: 90, inactiveUsers: 10, totalUsers: 100, inactivePercent: 10 });
   });
 
   test("active users counts: parses Office 365 service active/inactive columns", () => {

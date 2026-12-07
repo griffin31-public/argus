@@ -1,12 +1,14 @@
 id: unsupported-os-lifecycle
 version: 1.0.0
-title: End-of-Support OS Device Lifecycle
-summary: "Finds Intune devices running an OS below your supported minimum per platform (e.g. Windows 10) and keeps them in an 'Unsupported OS' Entra group, removing devices once upgraded. Target that group with Conditional Access or Intune policies."
+title: Minimum OS Version Device Group
+summary: "OS-floor policy: finds Intune devices running an OS below your minimum per platform (e.g. Windows 10) and keeps them in an 'Unsupported OS' Entra group, removing devices once upgraded. A version floor is not the vendor's support status: exempt LTSC or ESU devices by name. Use the group for Intune targeting or reporting; for Conditional Access prefer device filters."
 category: devices
 riskLevel: low
 service: Microsoft Intune & Entra
 icon: intune
-permissions: [DeviceManagementManagedDevices.Read.All, Device.Read.All, GroupMember.ReadWrite.All, Group.Create]
+permissions: [DeviceManagementManagedDevices.Read.All, Device.ReadWrite.All, GroupMember.ReadWrite.All, Group.Create]
+prerequisites:
+  - "Microsoft Intune"
 schedule: daily
 recommendedMode: audit
 tags: [lifecycle, devices, os, end-of-support, patching]
@@ -26,11 +28,13 @@ params:
   - { key: minIosVersion, label: Minimum iOS / iPadOS Version, type: string, description: Leave empty to skip the platform., defaultValue: "17.0" }
   - { key: minMacosVersion, label: Minimum macOS Version, type: string, description: Leave empty to skip the platform., defaultValue: "14.0" }
   - { key: minAndroidVersion, label: Minimum Android Version, type: string, description: Leave empty to skip the platform., defaultValue: "13" }
+  - { key: excludedDeviceNames, label: Exempt Device Names, type: string_list, description: "Devices kept out of the group, e.g. Windows LTSC or ESU-covered machines.", defaultValue: [] }
 inputs:
   group: { list: targetGroupId }
   minWindows: { string: minWindowsVersion }
   minIos: { string: minIosVersion }
   minMacos: { string: minMacosVersion }
+  excluded: { list: excludedDeviceNames }
   minAndroid: { string: minAndroidVersion }
 plan:
   stop:
@@ -42,14 +46,17 @@ plan:
     # Only an assigned cloud group can be written to.
     - fail:
         - { when: [{ field: groupId, notMatches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }], message: '"{{groupId}}" is not a group object id (GUID)' }
-    - read: { path: "/groups/{{groupId}}?$select=id,displayName,groupTypes,onPremisesSyncEnabled", as: group }
+    - read: { path: "/groups/{{groupId}}?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole,mailEnabled", as: group }
     - fail:
         - { when: [{ field: group.groupTypes, contains: DynamicMembership }], message: "Group {{groupId}} is dynamic" }
         - { when: [{ field: group.onPremisesSyncEnabled, truthy: true }], message: "Group {{groupId}} is synced from on-prem AD" }
+        - { when: [{ field: group.isAssignableToRole, truthy: true }], message: "Group {{groupId}} is role-assignable; use a dedicated security group" }
+        - { when: [{ field: group.mailEnabled, truthy: true }], message: "Group {{groupId}} is mail-enabled; use a dedicated security group" }
     - read: { path: "/deviceManagement/managedDevices?$select=id,deviceName,operatingSystem,osVersion,azureADDeviceId&$top=999", as: managed, list: true }
     # Group membership uses the Entra device object id, not Intune's id or the deviceId GUID.
     - read: { path: "/devices?$select=id,deviceId&$top=999", as: entra, list: true }
-    - read: { path: "/groups/{{groupId}}/members/microsoft.graph.device?$select=id&$top=999", as: members, list: true }
+    # Plain member read (a type cast needs advanced query headers); only device ids ever match below.
+    - read: { path: "/groups/{{groupId}}/members?$select=id&$top=999", as: members, list: true }
     - derive:
         - { key: groupName, fields: [group.displayName, groupId] }
         # Devices with a minimum for their platform, an OS version and an Entra object.
@@ -66,6 +73,7 @@ plan:
                   - { when: [{ field: d.operatingSystem, equals: android, ignoreCase: true }], field: input.minAndroid }
               - { key: objectId, each: { items: entra, where: [{ field: item.deviceId, notEmpty: true }, { field: item.deviceId, sameAs: d.azureADDeviceId, ignoreCase: true }], value: { field: item.id }, first: true } }
             where:
+              - { field: d.deviceName, notInList: input.excluded, ignoreCase: true }
               - { field: min, notEmpty: true }
               - { field: d.osVersion, notEmpty: true }
               - { field: objectId, notEmpty: true }

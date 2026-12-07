@@ -1,45 +1,84 @@
 {
   "requests": [
-    "GET /subscribedSkus",
-    "GET /users?$select=id,displayName,userPrincipalName,accountEnabled,signInActivity,assignedLicenses&$top=999"
+    "GET /subscribedSkus?$select=skuId,skuPartNumber",
+    "GET /users?$select=id,displayName,userPrincipalName,accountEnabled,signInActivity,assignedLicenses,licenseAssignmentStates&$top=500"
   ],
-  "count": 3,
+  "count": 5,
   "variables": {
     "licensedUsers": 5,
-    "reclaimable": 3,
+    "reviewCandidates": 5,
+    "dormantLicensed": 0,
     "disabledLicensed": 1,
-    "neverSignedIn": 1,
+    "unknownActivity": 5,
     "thresholdDays": 45
   },
   "rows": [
     {
+      "id": "u-1",
+      "user": "Active Alice",
+      "account": "alice@contoso.example",
+      "licenses": "SPE_E5",
+      "directLicenses": "—",
+      "groupLicenses": "—",
+      "accountEnabled": "true",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "recommendation": "Verify activity and license need. Missing data is not evidence of disuse."
+    },
+    {
+      "id": "u-2",
       "user": "Dormant Dan",
       "account": "dan@contoso.example",
       "licenses": "SPE_E5, sku-unknown",
-      "status": "enabled",
-      "lastSignIn": "60d ago",
-      "recommendation": "No sign-in in 60 days — consider removing the license to free up the seat."
+      "directLicenses": "—",
+      "groupLicenses": "—",
+      "accountEnabled": "true",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "recommendation": "Verify activity and license need. Missing data is not evidence of disuse."
     },
     {
+      "id": "u-3",
       "user": "never@contoso.example",
       "account": "never@contoso.example",
       "licenses": "SPE_E3",
-      "status": "enabled",
-      "lastSignIn": "never",
-      "recommendation": "Has never signed in — remove the license unless this account is still being set up."
+      "directLicenses": "—",
+      "groupLicenses": "—",
+      "accountEnabled": "true",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "recommendation": "Verify activity and license need. Missing data is not evidence of disuse."
     },
     {
+      "id": "u-4",
       "user": "Disabled Dora",
       "account": "dora@contoso.example",
       "licenses": "SPE_E3",
-      "status": "disabled",
-      "lastSignIn": "2d ago",
-      "recommendation": "Account is disabled but still holds a license — remove it to stop paying for an unused seat."
+      "directLicenses": "—",
+      "groupLicenses": "—",
+      "accountEnabled": "false",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "recommendation": "Verify activity and license need. Missing data is not evidence of disuse."
+    },
+    {
+      "id": "u-6",
+      "user": "Boundary Ben",
+      "account": "ben@contoso.example",
+      "licenses": "SPE_E5",
+      "directLicenses": "—",
+      "groupLicenses": "—",
+      "accountEnabled": "unknown",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "recommendation": "Verify activity and license need. Missing data is not evidence of disuse."
     }
   ],
   "rowKeys": [
-    "dan@contoso.example",
-    "never@contoso.example",
-    "dora@contoso.example"
+    "u-1",
+    "u-2",
+    "u-3",
+    "u-4",
+    "u-6"
   ]
 }

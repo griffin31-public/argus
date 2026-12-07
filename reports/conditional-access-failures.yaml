@@ -1,7 +1,7 @@
 id: conditional-access-failures
 version: 1.0.0
 title: Conditional Access Failures
-summary: "Blocked sign-ins, policy gaps, device non-compliance, and MFA failures."
+summary: Interactive user sign-ins that failed Conditional Access in the last seven days (UTC). Only failed policy evaluations are attributed to a policy.
 category: security
 service: Microsoft Entra ID
 icon: conditional-access
@@ -13,6 +13,8 @@ metrics:
 permissions:
   - AuditLog.Read.All
   - Policy.Read.ConditionalAccess
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (sign-in logs and Conditional Access)"
 schedule: daily
 group: Argus - Identity & Access
 tags:
@@ -21,29 +23,40 @@ tags:
   - policies
 graph:
   path: /auditLogs/signIns
-  filter: "createdDateTime ge {{isoDaysAgo:7}} and conditionalAccessStatus eq 'failure'"
+  filter: "createdDateTime ge {{isoDaysAgo:7}} and createdDateTime le {{now}} and conditionalAccessStatus eq 'failure'"
   top: 999
-  select: [id, userPrincipalName, createdDateTime, conditionalAccessStatus, status, appDisplayName, ipAddress, clientAppUsed, appliedConditionalAccessPolicies]
-count: all
+derive:
+  - key: failedPolicies
+    each:
+      items: appliedConditionalAccessPolicies
+      where: [{ field: item.result, equals: failure }]
+      value: { fields: [item.displayName, item.id], default: unknown policy }
+  - key: policyDetails
+    cases:
+      - { when: [{ field: appliedConditionalAccessPolicies, isEmpty: true }], value: unavailable }
+      - { when: [{ field: failedPolicies, isEmpty: true }], value: no failed policy listed }
+      - { else: true, value: attributed }
+where:
+  - { field: conditionalAccessStatus, equals: failure }
 stats:
-  blockedSignIns: { count: all }
-  affectedUsers: { distinct: userPrincipalName, includeEmpty: true }
-  affectedApps: { distinct: appDisplayName }
-  policies: { breakdown: "appliedConditionalAccessPolicies[].displayName", default: unknown policy }
+  blockedSignIns: { count: matched }
+  affectedUsers: { distinct: userId, from: matched }
+  affectedApps: { distinct: appId, from: matched }
+  policies: { breakdown: "failedPolicies[]", from: matched, empty: none }
+  unknownPolicyDetails: { count: matched, where: [{ field: policyDetails, equals: unavailable }] }
 display:
-  from: all
+  sort: [{ field: createdDateTime, desc: true }]
 columns:
+  - { key: id, field: id }
   - { key: user, field: userPrincipalName }
   - { key: app, field: appDisplayName, default: "—" }
   - key: policy
-    list:
-      each: appliedConditionalAccessPolicies
-      template: "{{displayName|unknown policy}}[[ ({{result}})]]"
-      separator: "; "
-    default: "—"
+    cases:
+      - { when: [{ field: failedPolicies, notEmpty: true }], each: { items: failedPolicies, join: "; " } }
+      - { else: true, field: policyDetails }
   - key: reason
-    fields: [status.failureReason, "appliedConditionalAccessPolicies[].result"]
-    default: policy block
+    field: status.failureReason
+    default: Conditional Access failure (details unavailable)
   - key: recommendation
     cases:
       - when: [{ field: "@reason", contains: [mfa, multi-factor] }]
@@ -57,7 +70,7 @@ columns:
   - { key: created, field: createdDateTime, format: datetime, default: "—" }
   - { key: ipAddress, field: ipAddress, default: "—" }
   - { key: clientApp, field: clientAppUsed, default: "—" }
-rowKey: "{{user}}|{{app}}|{{created}}"
+rowKey: "{{id}}"
 
 fixture:
   value:
@@ -74,3 +87,7 @@ fixture:
       appliedConditionalAccessPolicies:
         - displayName: Require MFA for Admins
           result: failure
+        - { displayName: Allow approved app, result: success }
+        - { displayName: Report-only device policy, result: reportOnlyFailure }
+        - { displayName: Unrelated policy, result: notApplied }
+    - { id: ca-2, userPrincipalName: missing-policy@example.test, conditionalAccessStatus: failure }

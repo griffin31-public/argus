@@ -1377,6 +1377,17 @@ export function CatalogClient({
                 </div>
               )}
 
+              {selected.prerequisites.length > 0 && (
+                <div data-testid="catalog-prerequisites">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-fg-muted/70">Requires</p>
+                  <ul className="space-y-1 text-[12px] text-fg">
+                    {selected.prerequisites.map((p) => (
+                      <li key={p}>{p}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {/* Graph permissions (read-only for reports; write for automations, on the automation app) */}
               <div>
                 <div className="mb-2 flex items-center justify-between">
