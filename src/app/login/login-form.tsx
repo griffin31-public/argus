@@ -101,10 +101,10 @@ export function LoginForm() {
     : null;
 
   return (
-    <div className="w-full max-w-sm">
+    <div className="w-full max-w-[440px] [&_input]:h-12 [&_input]:text-base [&_label]:text-sm">
       <div className="mb-9 flex flex-col items-center text-center">
-        <ArgusMark className="h-[72px] w-[72px] text-fg" />
-        <h1 className="mt-3 text-[28px] font-semibold leading-tight tracking-tight text-fg">{title}</h1>
+        <ArgusMark className="h-[88px] w-[88px] text-fg" />
+        <h1 className="mt-3 text-[34px] font-semibold leading-tight tracking-tight text-fg">{title}</h1>
         {subtitle && <p className="mt-2 text-xs text-fg-muted">{subtitle}</p>}
       </div>
 
@@ -223,13 +223,13 @@ export function LoginForm() {
                 {error}
               </p>
             )}
-            <Button type="submit" disabled={busy || mode === "loading" || !username || !password || (isSetup && (!setupCode || !email.trim()))}>
+            <Button type="submit" className="h-12 text-base" disabled={busy || mode === "loading" || !username || !password || (isSetup && (!setupCode || !email.trim()))}>
               {busy ? (isSetup ? "Creating…" : "Signing in…") : isSetup ? "Create account" : "Sign in"}
             </Button>
             {!isSetup && mode === "login" && canReset && (
               <button
                 type="button"
-                className="self-center text-xs text-fg-muted hover:text-fg"
+                className="self-center text-sm text-fg-muted hover:text-fg"
                 data-testid="forgot-password-link"
                 onClick={() => {
                   setForgot(true);

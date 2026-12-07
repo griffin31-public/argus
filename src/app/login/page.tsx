@@ -4,6 +4,16 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in — Argus" };
 
+function CoffeeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z" />
+      <path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17" />
+      <path d="M8 3.5c-.6.8-.6 1.7 0 2.5M11.5 3.5c-.6.8-.6 1.7 0 2.5" />
+    </svg>
+  );
+}
+
 export default function LoginPage() {
   return (
     <main className="flex min-h-screen flex-col bg-bg px-4">
@@ -12,7 +22,7 @@ export default function LoginPage() {
           <LoginForm />
         </Suspense>
       </div>
-      <footer className="pb-6 text-center text-xs text-fg-muted" data-testid="login-footer">
+      <footer className="pb-7 text-center text-sm text-fg-muted" data-testid="login-footer">
         <a
           href="https://www.griffin31.com/"
           target="_blank"
@@ -21,11 +31,14 @@ export default function LoginPage() {
         >
           Powered by
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static wordmark, no optimizer needed */}
-          <img src="/brand/griffin31-wordmark-dark.png" alt="Griffin31" width={81} height={22} className="h-[22px] w-auto dark:hidden" />
+          <img src="/brand/griffin31-wordmark-dark.png" alt="Griffin31" width={95} height={26} className="h-[26px] w-auto dark:hidden" />
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static wordmark, no optimizer needed */}
-          <img src="/brand/griffin31-wordmark-light.png" alt="Griffin31" width={81} height={22} className="hidden h-[22px] w-auto dark:block" />
+          <img src="/brand/griffin31-wordmark-light.png" alt="Griffin31" width={95} height={26} className="hidden h-[26px] w-auto dark:block" />
         </a>
-        <p className="mt-1.5">Caffeine and questionable life choices.</p>
+        <p className="mt-2 flex items-center justify-center gap-1.5">
+          <CoffeeIcon />
+          Caffeine and questionable life choices.
+        </p>
       </footer>
     </main>
   );
