@@ -7,6 +7,7 @@ riskLevel: high
 service: Microsoft Entra ID
 icon: entra
 permissions: [RoleManagement.ReadWrite.Directory, Directory.Read.All]
+protects: [users]
 schedule: hourly
 recommendedMode: audit
 tags: [tier-0, global-admin, rbac, pim, privilege-escalation]
@@ -78,6 +79,7 @@ plan:
     targetType: unifiedRoleAssignment
     targetId: "{{id}}"
     targetLabel: "{{principalName}} (role {{roleShort}}…)"
+    principals: ["{{principalId}}", "{{principal.userPrincipalName}}"]
     actionType: remove_unauthorized_role_assignment
     reason: "Standing Tier-0 role assignment ({{roleDefinitionId}}) is not in approvedPrincipalIds"
     beforeState:

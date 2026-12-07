@@ -7,6 +7,7 @@ riskLevel: low
 service: Microsoft Teams & Groups
 icon: groups
 permissions: [Group.ReadWrite.All, User.Read.All]
+protects: [users]
 schedule: weekly
 recommendedMode: audit
 tags: [m365-groups, teams, ownerless, governance, sprawl]
@@ -69,7 +70,12 @@ plan:
         - key: member
           each:
             items: members
-            where: [{ field: item.id, notEmpty: true }, { field: item.accountEnabled, equals: true }, { field: item.userType, equals: Member }]
+            where:
+              - { field: item.id, notEmpty: true }
+              - { field: item.accountEnabled, equals: true }
+              - { field: item.userType, equals: Member }
+              # Never promote an account on the protected accounts list in Settings.
+              - { field: item.id, notInList: lists.protected, ignoreCase: true }
             first: true
         - key: newOwner
           cases:

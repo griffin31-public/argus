@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { getAutomation } from "../src/services/automations/registry";
-import { defaultParamsForAutomation } from "../src/services/automations/registry";
+import { defaultParamsForAutomation, listAutomations } from "../src/services/automations/registry";
+import { tier0Permissions } from "../src/lib/tier0-permissions";
 import type { AutomationGraphTransport, PlannedAutomationAction } from "../src/services/automations/types";
 
 /**
@@ -600,5 +601,20 @@ describe("unsupported-os-lifecycle", () => {
     const seen: string[] = [];
     await planOf("unsupported-os-lifecycle", { targetGroupId: GRP }, (p) => (seen.push(p), reader({})(p)));
     expect(seen.some((p) => p.includes("microsoft.graph.device"))).toBe(false);
+  });
+});
+
+describe("tier-0 automations", () => {
+  test("exactly the automations that can grant themselves more access are flagged", () => {
+    const flagged = listAutomations().filter((a) => tier0Permissions(a.requiredPermissions).length > 0).map((a) => a.id).sort();
+    expect(flagged).toEqual(["expired-app-secret-hygiene", "privileged-role-drift-guard", "risky-workload-identity-containment"]);
+  });
+});
+
+describe("risky-oauth-consent-revocation default scopes", () => {
+  test("cover read-only mail and file access, the usual consent-phishing ask", () => {
+    const def = getAutomation("risky-oauth-consent-revocation")!;
+    const scopes = defaultParamsForAutomation(def).highRiskScopes as string[];
+    expect(scopes).toEqual(expect.arrayContaining(["Mail.Read", "Files.Read.All", "Sites.Read.All"]));
   });
 });

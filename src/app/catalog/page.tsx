@@ -75,6 +75,7 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     dataSource: a.dataSource,
     tags: a.tags,
     pairedReportId: a.pairedReportId ?? null,
+    protects: a.protects ?? [],
     prerequisites: a.prerequisites,
     paramSchema: a.paramSchema,
     defaultParams: defaultParamsForAutomation(a),

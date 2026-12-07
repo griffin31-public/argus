@@ -6,8 +6,10 @@ import type { AutomationRollbackSpec } from "@/db/schema";
 import type {
   AutomationApplyResult,
   AutomationDefinition,
+  AutomationPlanContext,
   AutomationPlanResult,
   PlannedAutomationAction,
+  ProtectedAccounts,
 } from "@/services/automations/types";
 import { PartialApplyError } from "@/services/automations/types";
 import type { QuarantinedPlugin } from "./declarative";
@@ -76,6 +78,11 @@ const inputSchema = z.union([
     default: z.array(z.string()).default([]),
     /** Keep only entries matching this (case-insensitive) regular expression, e.g. GUIDs. */
     matches: z.string().min(1).max(200).optional(),
+    /**
+     * When the param is empty, use the break-glass entries of the protected accounts list in
+     * Settings: `users` (as typed), `groups` (object IDs) or `ids` (user and group object IDs).
+     */
+    orBreakGlass: z.enum(["users", "groups", "ids"]).optional(),
   }).strict(),
   z.object({ boolean: z.string().regex(NAME), default: z.boolean() }).strict(),
   z.object({ string: z.string().regex(NAME), default: z.string().default("") }).strict(),
@@ -153,6 +160,11 @@ const actionSchema = z
     irreversible: z.literal(true).optional(),
     reportOnly: z.literal(true).optional(),
     meta: tree.optional(),
+    /**
+     * The IDs / UPNs this action changes, checked against the protected accounts list in
+     * Settings (a value tree giving a string or a list). Default: `targetId` and `targetLabel`.
+     */
+    principals: tree.optional(),
   })
   .strict();
 
@@ -229,6 +241,12 @@ export const yamlAutomationSchema = z
     /** Licences or services the tenant needs for this to return data (e.g. "Microsoft Entra ID P1"). */
     prerequisites: z.array(z.string().min(2).max(120)).max(6).optional(),
     params: z.array(paramFieldSchema).max(20).default([]),
+    /**
+     * What it keeps off the protected accounts list in Settings: `users` (users, and members of
+     * protected groups), `apps`, `breakGlass` (break-glass entries feed `orBreakGlass` inputs).
+     * Required, so a new automation can't forget it; `[]` when it changes no account or app.
+     */
+    protects: z.array(z.enum(["users", "apps", "breakGlass"])).max(3),
     inputs: z.record(z.string().regex(NAME), inputSchema).default({}),
 
     plan: z
@@ -269,6 +287,7 @@ export const yamlAutomationSchema = z
   })
   .strict()
   .superRefine((spec, ctx) => {
+    for (const [i, need] of protectsPermissionProblems(spec).entries()) ctx.addIssue({ code: "custom", path: ["permissions", i], message: need });
     const p = spec.plan;
     const hasRows = (r: { read?: unknown; readOne?: unknown; rows?: unknown }) => [r.read, r.readOne, r.rows].filter((x) => x !== undefined).length;
     if ((hasRows(p) > 0) === Boolean(p.sources)) ctx.addIssue({ code: "custom", path: ["plan"], message: "give either one source inline or sources" });
@@ -290,6 +309,28 @@ export const yamlAutomationSchema = z
 
 export type YamlAutomationSpec = z.infer<typeof yamlAutomationSchema>;
 
+/** Scopes that read what the protected accounts list needs (any one of each group). */
+const PROTECTS_SCOPES: Record<string, { what: string; any: string[] }[]> = {
+  users: [
+    { what: "users", any: ["User.Read.All", "User.ReadWrite.All", "Directory.Read.All", "Directory.ReadWrite.All"] },
+    { what: "group members", any: ["GroupMember.Read.All", "GroupMember.ReadWrite.All", "Group.Read.All", "Group.ReadWrite.All", "Directory.Read.All", "Directory.ReadWrite.All"] },
+  ],
+  apps: [{ what: "apps", any: ["Application.Read.All", "Application.ReadWrite.All", "Directory.Read.All", "Directory.ReadWrite.All"] }],
+  breakGlass: [{ what: "break-glass users", any: ["User.Read.All", "User.ReadWrite.All", "Directory.Read.All", "Directory.ReadWrite.All"] }],
+};
+
+/** What `permissions` is missing to resolve the protected accounts list for `protects`. */
+function protectsPermissionProblems(spec: { protects: string[]; permissions: string[] }): string[] {
+  const have = new Set(spec.permissions.map((p) => p.toLowerCase()));
+  const out: string[] = [];
+  for (const kind of spec.protects) {
+    for (const need of PROTECTS_SCOPES[kind] ?? []) {
+      if (!need.any.some((p) => have.has(p.toLowerCase()))) out.push(`protects ${kind} needs a scope that reads ${need.what} (e.g. ${need.any[0]})`);
+    }
+  }
+  return out;
+}
+
 export interface YamlAutomationEntry {
   definition: AutomationDefinition;
   spec: YamlAutomationSpec;
@@ -302,7 +343,11 @@ function listOf(v: unknown, fallback: string[]): string[] {
   return fallback;
 }
 
-export function resolveInputs(specs: YamlAutomationSpec["inputs"], params: Record<string, unknown>): Record<string, unknown> {
+export function resolveInputs(
+  specs: YamlAutomationSpec["inputs"],
+  params: Record<string, unknown>,
+  prot?: ProtectedAccounts,
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [name, s] of Object.entries(specs)) {
     if ("number" in s) {
@@ -310,7 +355,13 @@ export function resolveInputs(specs: YamlAutomationSpec["inputs"], params: Recor
       const n = typeof v === "number" ? v : Number(v);
       out[name] = Number.isFinite(n) ? Math.max(s.min, Math.round(n)) : s.default;
     } else if ("list" in s) {
-      const list = listOf(params[s.list], s.default);
+      let list = listOf(params[s.list], s.default);
+      if (list.length === 0 && s.orBreakGlass && prot) {
+        list =
+          s.orBreakGlass === "users" ? [...prot.breakGlassUsers]
+          : s.orBreakGlass === "groups" ? [...prot.breakGlassGroupIds]
+          : [...prot.breakGlassUserIds, ...prot.breakGlassGroupIds];
+      }
       out[name] = s.matches ? list.filter((x) => new RegExp(s.matches!, "i").test(x)) : list;
     } else if ("boolean" in s) {
       const v = params[s.boolean];
@@ -356,7 +407,7 @@ export function buildYamlAutomation(
   };
   const compileAction = (a: ActionSpec, at: string): ActionSpec & { compiled: Compiled } => {
     const compiled: Compiled = {};
-    for (const k of ["targetId", "targetLabel", "actionType", "reason", "beforeState", "plannedAfterState", "rollback", "meta"] as const) {
+    for (const k of ["targetId", "targetLabel", "actionType", "reason", "beforeState", "plannedAfterState", "rollback", "meta", "principals"] as const) {
       if (a[k] !== undefined) compiled[k] = compile(a[k], `${at}.${k}`);
     }
     return { ...a, compiled };
@@ -409,10 +460,17 @@ export function buildYamlAutomation(
     ...(spec.prerequisites ? { prerequisites: [...spec.prerequisites] } : {}),
     ...(spec.pairedReport ? { pairedReportId: spec.pairedReport } : {}),
     paramSchema: structuredClone(spec.params) as AutomationDefinition["paramSchema"],
+    protects: [...spec.protects],
 
-    async plan(transport, params): Promise<AutomationPlanResult> {
+    async plan(transport, params, context?: AutomationPlanContext): Promise<AutomationPlanResult> {
       const at = now();
-      const input = resolveInputs(spec.inputs, params);
+      const prot = context?.protected;
+      const input = resolveInputs(spec.inputs, params, prot);
+      // The protected accounts list: targets on it are never changed.
+      const guarded = new Set<string>([
+        ...(prot && spec.protects.includes("users") ? prot.users : []),
+        ...(prot && spec.protects.includes("apps") ? prot.apps : []),
+      ]);
       const env: ValueEnv = { now: at, params, tables: {} };
       const cache = new Map<string, unknown>();
 
@@ -504,7 +562,10 @@ export function buildYamlAutomation(
         sizes[name] = Object.keys(table).length;
       }
       // Collections: rows gathered first, visible later as `lists.<name>`.
-      const lists: Record<string, unknown[]> = {};
+      const lists: Record<string, unknown[]> = {
+        protected: prot && spec.protects.includes("users") ? [...prot.users] : [],
+        protectedApps: prot && spec.protects.includes("apps") ? [...prot.apps] : [],
+      };
       const counts: Record<string, number> = {};
       for (const [name, c] of collect) {
         let list: unknown[] = [];
@@ -531,6 +592,7 @@ export function buildYamlAutomation(
 
       const actions: PlannedAutomationAction[] = [];
       const actionRows: Row[] = [];
+      const protectedHits: PlannedAutomationAction[] = [];
       let firstRow: Row | undefined;
       let evaluated = 0;
       for (const src of sources) {
@@ -553,7 +615,12 @@ export function buildYamlAutomation(
               let ctx = a.forEach ? { ...row, item } : row;
               ctx = deriveFields(a.derive, ctx, env);
               if (!matchesAll(ctx, a.when, at)) continue;
-              actions.push(planAction(a, ctx, env));
+              const planned = planAction(a, ctx, env);
+              if (guarded.size && !planned.reportOnly && principalsOf(a, planned, ctx, env).some((x) => guarded.has(x))) {
+                protectedHits.push(planned);
+                continue;
+              }
+              actions.push(planned);
               actionRows.push(ctx);
             }
           }
@@ -568,11 +635,13 @@ export function buildYamlAutomation(
       for (const a of actions) byType[a.actionType] = (byType[a.actionType] ?? 0) + 1;
       const vars = { count: actions.length, targets: new Set(actions.map((a) => a.targetId)).size, evaluated, byType, row: actionRows[0] ?? {}, counts, input };
       const hit = p.summary.cases?.find((c) => matchesAll(vars, c.when, at));
-      return {
-        evaluatedCount: evaluated,
-        summary: renderTemplate(hit ? hit.text : actions.length ? p.summary.some : p.summary.none, vars),
-        actions,
-      };
+      let summary = renderTemplate(hit ? hit.text : actions.length ? p.summary.some : p.summary.none, vars);
+      if (protectedHits.length) {
+        const n = new Set(protectedHits.map((a) => a.targetId)).size;
+        summary += ` Skipped ${n} protected target${n === 1 ? "" : "s"} (Settings → Protected accounts).`;
+        if (prot?.mode !== "skip") actions.push(...protectedHits.map(protectedSkip));
+      }
+      return { evaluatedCount: evaluated, summary, actions };
     },
 
     async apply(transport, plannedAction, params): Promise<AutomationApplyResult> {
@@ -606,6 +675,29 @@ export function buildYamlAutomation(
         rollbackPayload: plannedAction.rollbackPayload ?? null,
       };
     },
+  };
+}
+
+/** The lower-cased IDs / UPNs an action changes: `principals`, or its target ID and label. */
+function principalsOf(a: ActionSpec & { compiled: Compiled }, planned: PlannedAutomationAction, row: Row, env: ValueEnv): string[] {
+  const raw = "principals" in a.compiled ? renderValue(a.compiled.principals, row, env, { targetId: planned.targetId, targetLabel: planned.targetLabel }) : [planned.targetId, planned.targetLabel];
+  return (Array.isArray(raw) ? raw : [raw])
+    .flat()
+    .map((x) => String(x ?? "").trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** A planned change on a protected target, shown as a skipped, report-only line. */
+function protectedSkip(a: PlannedAutomationAction): PlannedAutomationAction {
+  return {
+    targetType: a.targetType,
+    targetId: a.targetId,
+    targetLabel: a.targetLabel,
+    actionType: "skip_protected",
+    reason: `On the protected accounts list in Settings, so Argus did not plan ${a.actionType}.`,
+    beforeState: a.beforeState,
+    reportOnly: true,
+    meta: { skippedActionType: a.actionType },
   };
 }
 

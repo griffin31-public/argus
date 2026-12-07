@@ -7,6 +7,7 @@ riskLevel: high
 service: Entra ID Protection
 icon: defender
 permissions: [IdentityRiskyUser.ReadWrite.All, User.EnableDisableAccount.All, User.Read.All, User.RevokeSessions.All, RoleManagement.Read.Directory, GroupMember.Read.All]
+protects: [users]
 prerequisites:
   - "Microsoft Entra ID P2"
 schedule: hourly

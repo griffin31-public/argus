@@ -8,7 +8,8 @@ import { integrationsDao } from "@/db/dao/integrations";
 import { automationPoliciesDao } from "@/db/dao/automations";
 import { addOrReplaceJob, removeAutomationPolicy, removeJob, rescheduleAll } from "@/services/scheduler";
 import { ValidationError } from "@/lib/errors";
-import type { AutomationPolicy, Job, MaintenanceWindow, RecipientGroup, Settings, Template } from "@/db/schema";
+import type { AutomationPolicy, Job, MaintenanceWindow, ProtectedPrincipal, RecipientGroup, Settings, Template } from "@/db/schema";
+import { protectedPrincipalsSchema } from "@/lib/validation";
 
 /** Portable config snapshot — jobs + templates + maintenance windows + recipient groups + automation policies + non-secret settings. NEVER includes vault credentials or the master key (BK-1). */
 export interface BackupPayload {
@@ -31,6 +32,8 @@ export interface BackupPayload {
     organizationDisplayName?: string | null;
     alertThreshold?: number;
     suppressEmptyReports?: boolean;
+    protectedPrincipals?: ProtectedPrincipal[];
+    protectedMode?: "report" | "skip";
   };
 }
 
@@ -56,6 +59,8 @@ export function exportBackup(): BackupPayload {
       organizationDisplayName: s.organizationDisplayName ?? null,
       alertThreshold: s.alertThreshold,
       suppressEmptyReports: s.suppressEmptyReports,
+      protectedPrincipals: s.protectedPrincipals,
+      protectedMode: s.protectedMode,
     },
   };
 }
@@ -96,6 +101,8 @@ const IMPORTABLE_SETTINGS = [
   "organizationDisplayName",
   "alertThreshold",
   "suppressEmptyReports",
+  "protectedPrincipals",
+  "protectedMode",
 ] as const satisfies readonly (keyof BackupPayload["settings"])[];
 
 type ImportableSettingKey = (typeof IMPORTABLE_SETTINGS)[number];
@@ -118,6 +125,8 @@ export function settingsPatchFor(bundle: Partial<BackupPayload["settings"]> | un
     if (!Object.prototype.hasOwnProperty.call(bundle, key)) continue;
     const next = bundle[key];
     if (next === undefined) continue;
+    if (key === "protectedPrincipals" && !protectedPrincipalsSchema.safeParse(next).success) continue;
+    if (key === "protectedMode" && next !== "report" && next !== "skip") continue;
     const cur = current[key];
     if (isEmptyValue(next) && !isEmptyValue(cur)) continue;
     if (JSON.stringify(next) === JSON.stringify(cur)) continue;

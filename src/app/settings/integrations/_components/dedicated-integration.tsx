@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ConnectionPanel } from "./integration-layout";
 import { AiInvestigationSetup } from "./ai-investigation-setup";
 import { useToast } from "@/components/ui/toast";
+import { tier0Permissions } from "@/lib/tier0-permissions";
 import {
   IconEye,
   IconEyeOff,
@@ -444,6 +445,19 @@ export function DedicatedIntegration({
 
                     </div>
                   </div>
+
+                  {variant === "automation" && tier0Permissions(configInfo.grantedScopes ?? []).length > 0 && (
+                    <p
+                      role="note"
+                      data-testid="automation-tier0-note"
+                      className="rounded-lg border border-danger/40 bg-danger/5 p-3 text-xs leading-relaxed text-fg"
+                    >
+                      <span className="font-semibold text-danger">Tier-0 app.</span> It holds{" "}
+                      {tier0Permissions(configInfo.grantedScopes ?? []).join(", ")}, so it can give itself or anyone more
+                      access. Protect it like a Global Admin: certificate credentials only, a Conditional Access policy for
+                      the app, and alerts on its sign-ins.
+                    </p>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-2">
                     <LinkButton href={v.workspaceHref} variant="secondary" size="sm">
