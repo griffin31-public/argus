@@ -7,6 +7,8 @@
   },
   "reads": [
     "GET /roleManagement/directory/roleAssignments?$select=principalId",
+    "GET /roleManagement/directory/roleEligibilityScheduleInstances?$select=principalId",
+    "GET /groups?$filter=isAssignableToRole eq true&$select=id",
     "GET /users?$filter=accountEnabled eq true and userType eq 'Member'&$select=id,userPrincipalName,displayName,onPremisesSyncEnabled,employeeLeaveDateTime&$top=999"
   ],
   "planError": null,

@@ -6,7 +6,7 @@ category: licensing
 riskLevel: medium
 service: Microsoft 365 Licensing
 icon: licenses
-permissions: [LicenseAssignment.ReadWrite.All, User.Read.All, AuditLog.Read.All, Organization.Read.All]
+permissions: [LicenseAssignment.ReadWrite.All, User.Read.All, AuditLog.Read.All]
 prerequisites:
   - "Microsoft Entra ID P1 or P2 (signInActivity)"
 schedule: weekly

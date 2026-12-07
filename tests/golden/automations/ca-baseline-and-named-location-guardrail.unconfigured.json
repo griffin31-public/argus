@@ -1,6 +1,7 @@
 {
   "params": {
     "enforcedEnabledPolicyIds": [],
+    "breakGlassIds": [],
     "namedLocationId": "",
     "approvedCidrs": [],
     "trustSetting": "keep"

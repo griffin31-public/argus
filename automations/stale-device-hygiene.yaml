@@ -6,7 +6,7 @@ category: devices
 riskLevel: medium
 service: Microsoft Intune & Entra
 icon: intune
-permissions: [DeviceManagementManagedDevices.ReadWrite.All, DeviceManagementManagedDevices.PrivilegedOperations.All, Device.Read.All]
+permissions: [DeviceManagementManagedDevices.Read.All, DeviceManagementManagedDevices.PrivilegedOperations.All, Device.Read.All]
 prerequisites:
   - "Microsoft Intune"
 schedule: weekly

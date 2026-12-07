@@ -6,7 +6,7 @@ category: identity
 riskLevel: high
 service: Microsoft Entra ID
 icon: entra
-permissions: [User.DeleteRestore.All, User.Read.All, AuditLog.Read.All, RoleManagement.Read.Directory]
+permissions: [User.DeleteRestore.All, User.Read.All, AuditLog.Read.All, RoleManagement.Read.Directory, GroupMember.Read.All]
 prerequisites:
   - "Microsoft Entra ID P1 or P2 (signInActivity)"
 schedule: weekly
@@ -29,11 +29,29 @@ inputs:
 plan:
   collect:
     # Directory role holders are never changed by a bulk lifecycle rule: handle admins by hand.
+    # Standing assignments, PIM-eligible ones, and members of role-assignable groups all count.
     privileged:
       read:
         path: /roleManagement/directory/roleAssignments
         select: [principalId]
       value: { field: principalId }
+      unique: true
+    # Needs P2; a tenant without PIM has no eligible assignments.
+    eligible:
+      optional: true
+      read:
+        path: /roleManagement/directory/roleEligibilityScheduleInstances
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
+    roleGroupMembers:
+      read:
+        path: /groups
+        filter: isAssignableToRole eq true
+        select: [id]
+      steps:
+        - read: { path: "/groups/{{id}}/members?$select=id", as: members, list: true }
+      value: { each: { items: members, value: { field: item.id } } }
       unique: true
   read:
     path: /users
@@ -43,6 +61,8 @@ plan:
   evaluate:
     - { field: id, notEmpty: true }
     - { field: id, notInList: lists.privileged, ignoreCase: true }
+    - { field: id, notInList: lists.eligible, ignoreCase: true }
+    - { field: id, notInList: lists.roleGroupMembers, ignoreCase: true }
     - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
     - { field: onPremisesSyncEnabled, falsy: true }
   derive:

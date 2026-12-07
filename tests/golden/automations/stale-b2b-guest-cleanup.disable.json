@@ -3,6 +3,7 @@
     "unredeemedInviteDays": 30,
     "inactiveSignInDays": 90,
     "remediationAction": "disable",
+    "deleteWaitDays": 30,
     "excludedDomains": [
       "partner.example"
     ],
@@ -12,6 +13,8 @@
   },
   "reads": [
     "GET /roleManagement/directory/roleAssignments?$select=principalId",
+    "GET /roleManagement/directory/roleEligibilityScheduleInstances?$select=principalId",
+    "GET /groups?$filter=isAssignableToRole eq true&$select=id",
     "GET /users?$filter=userType eq 'Guest'&$select=id,userPrincipalName,mail,displayName,accountEnabled,externalUserState,externalUserStateChangeDateTime,createdDateTime,signInActivity&$top=999"
   ],
   "planError": null,

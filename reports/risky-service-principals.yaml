@@ -30,7 +30,7 @@ where:
 stats:
   totalFlagged: { count: matched }
   highRisk: { count: matched, where: [{ field: riskLevel, equals: high }] }
-  atRisk: { count: matched }
+  atRisk: { count: matched, where: [{ field: riskState, equals: atRisk }] }
   compromised: { count: matched, where: [{ field: riskState, equals: confirmedCompromised }] }
   topRisky: { list: [displayName, appId], from: matched, itemDefault: "—", where: [{ field: riskLevel, equals: high }] }
 columns:

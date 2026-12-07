@@ -12,7 +12,8 @@ function readOnlyGraph(fixture: (path: string) => unknown[]): AutomationGraphTra
     throw new Error("plan() must not write");
   };
   return {
-    get: async <T,>(path: string) => ({ value: fixture(path) as T[], latencyMs: 1 }),
+    // Role and group reads find no admins; everything else comes from the fixture.
+    get: async <T,>(path: string) => ({ value: (/^\/(roleManagement|groups)\b/.test(path) ? [] : fixture(path)) as T[], latencyMs: 1 }),
     getOne: async <T,>() => ({ data: {} as T, latencyMs: 1 }),
     post: refuse,
     patch: refuse,

@@ -1,7 +1,7 @@
 id: mfa-registration
 version: 1.0.0
 title: MFA Registration Status
-summary: MFA registration and capability for enabled users visible in the registration report. Neither metric shows MFA enforcement or bypass.
+summary: MFA registration and capability for member users in the authentication methods registration report; guests are left out. Neither metric shows MFA enforcement or bypass.
 category: identity
 service: Microsoft Entra ID
 icon: entra
@@ -22,6 +22,7 @@ tags:
   - coverage
 graph:
   path: /reports/authenticationMethods/userRegistrationDetails
+  filter: userType eq 'member'
 where:
   - { field: isMfaRegistered, equals: false }
 stats:

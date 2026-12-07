@@ -1,6 +1,6 @@
 {
   "requests": [
-    "GET /beta/auditLogs/customSecurityAttributeAudits?$top=500"
+    "GET /beta/auditLogs/customSecurityAttributeAudits?$filter=activityDateTime ge 2026-06-08T12:00:00Z and activityDateTime le 2026-06-15T12:00:00Z&$top=100"
   ],
   "count": 3,
   "variables": {

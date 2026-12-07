@@ -6,7 +6,7 @@
   "variables": {
     "totalFlagged": 3,
     "highRisk": 2,
-    "atRisk": 3,
+    "atRisk": 2,
     "mediumRisk": 1,
     "compromised": 1,
     "topRiskUsers": "high.atrisk@contoso.example, high.old@contoso.example"
