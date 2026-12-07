@@ -22,6 +22,10 @@ Argus runs scheduled Microsoft 365 reports and emails your team only when someth
 Argus runs in a single Docker container on your own infrastructure, over HTTPS, behind its own sign-in.
 
 <p align="center">
+  <img src="docs/assets/argus-tour.gif" alt="A tour of Argus: dashboard, jobs, catalog, a report run and protected accounts" width="100%" />
+</p>
+
+<p align="center">
   <img src="docs/assets/argus-pipeline.png" alt="Argus execution pipeline: fetch, analyze, decide, render, deliver" width="100%" />
 </p>
 
