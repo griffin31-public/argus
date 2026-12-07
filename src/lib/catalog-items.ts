@@ -7,6 +7,7 @@
  */
 import type { PluginDataSource, PluginIconKey } from "@/services/reports/types";
 import type { AutomationCategory, AutomationRiskLevel } from "@/services/automations/types";
+import { tier0Permissions } from "./tier0-permissions";
 
 export type CatalogItemType = "report" | "automation";
 export type CatalogTypeFilter = "all" | CatalogItemType;
@@ -102,6 +103,8 @@ export type CatalogItem = {
   prerequisites: string[];
   /** Automations only. */
   riskLevel?: AutomationRiskLevel;
+  /** Automations only: permissions that make the automation app tenant-admin grade (see `tier0-permissions.ts`). */
+  tier0Permissions?: string[];
   recommendedMode?: "audit" | "enforce";
   pairedReportId?: string | null;
 };
@@ -171,6 +174,7 @@ export function automationToCatalogItem(a: CatalogAutomationInput): CatalogItem 
     maturity: "stable",
     prerequisites: a.prerequisites ?? [],
     riskLevel: a.riskLevel,
+    tier0Permissions: tier0Permissions(a.requiredPermissions),
     recommendedMode: a.recommendedMode,
     pairedReportId: a.pairedReportId,
   };

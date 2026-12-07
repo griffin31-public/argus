@@ -11,6 +11,11 @@ All notable changes to Argus are documented here. Format follows
   Workload ID Premium, Intune, Exchange Online…) in YAML; the catalog shows them under **Requires**.
 
 ### Changed
+- **Tier-0 automations are marked** — the catalog and the automation integration page warn when an automation
+  needs a permission that lets the app grant itself more access (`Application.ReadWrite.All`,
+  `RoleManagement.ReadWrite.Directory`), with steps to protect the app.
+- **OAuth consent revocation checks read scopes** — `Mail.Read`, `Files.Read.All`, `Sites.Read.All`,
+  `Notes.Read.All` and `Contacts.Read` are in the default high-risk list. Existing policies keep their own list.
 - **Irreversible changes need a reviewed audit** — Enforce applies a change Argus can't undo only to
   targets the latest audit of the current settings listed; new targets are held and the run ends in warning.
 - **Partly applied actions can be rolled back** — when a later write of an action fails, the writes that

@@ -1,7 +1,7 @@
 id: risky-oauth-consent-revocation
 version: 1.0.0
 title: Unverified OAuth2 Phishing Consent Revocation
-summary: "Neutralizes illicit consent-phishing grants by revoking delegated oauth2PermissionGrants from unverified external publishers holding high-impact mail, files, or directory scopes."
+summary: "Neutralizes illicit consent-phishing grants by revoking delegated oauth2PermissionGrants from unverified external publishers holding high-impact mail, files, or directory scopes, read-only ones included."
 category: security
 riskLevel: medium
 service: Microsoft Entra ID
@@ -15,7 +15,20 @@ params:
     label: High-Risk Delegated Scopes
     type: string_list
     description: Delegated scopes that trigger revocation on unverified external apps.
-    defaultValue: [Mail.ReadWrite, Mail.Send, MailboxSettings.ReadWrite, Files.ReadWrite.All, Sites.ReadWrite.All, Directory.AccessAsUser.All, RoleManagement.ReadWrite.Directory]
+    # Read scopes too: consent phishing usually asks only to read mail or files (with offline_access).
+    defaultValue:
+      - Mail.Read
+      - Mail.ReadWrite
+      - Mail.Send
+      - MailboxSettings.ReadWrite
+      - Contacts.Read
+      - Notes.Read.All
+      - Files.Read.All
+      - Files.ReadWrite.All
+      - Sites.Read.All
+      - Sites.ReadWrite.All
+      - Directory.AccessAsUser.All
+      - RoleManagement.ReadWrite.Directory
   - key: onlyUserConsented
     label: Only User-Consented Grants (consentType = Principal)
     type: boolean
