@@ -32,6 +32,7 @@ import {
 import { resolveOrganizationName } from "@/lib/org-name";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getAutomation } from "./registry";
+import { resolveProtectedAccounts } from "./protected-accounts";
 import { lastAuditSinceChange } from "./safety";
 import { renderAutomationRunHtml } from "./helpers";
 import { templatesDao } from "@/db/dao/templates";
@@ -180,8 +181,16 @@ export async function runAutomationPolicy(
 
     // 1. Read-Only Plan Phase (protected by ReadOnlyGuardTransport).
     const planStart = performance.now();
-    const planResult = await def
-      .plan(createReadOnlyPlanGuard(transport), policy.params)
+    const planTransport = createReadOnlyPlanGuard(transport);
+    // The protected accounts list in Settings, resolved before the plan (an unknown entry fails it).
+    const protects = def.protects ?? [];
+    const protectedSettings = protects.length ? settingsDao.get() : undefined;
+    const planResult = await (async () => {
+      const protectedAccounts = protectedSettings
+        ? await resolveProtectedAccounts(planTransport, protectedSettings.protectedPrincipals ?? [], protectedSettings.protectedMode ?? "report", protects)
+        : undefined;
+      return def.plan(planTransport, policy.params, protectedAccounts ? { protected: protectedAccounts } : undefined);
+    })()
       .catch((err: unknown) => {
         const e = err as { graphStatus?: number; message?: string };
         if (e?.graphStatus === 403) {

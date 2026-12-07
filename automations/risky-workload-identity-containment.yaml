@@ -7,6 +7,7 @@ riskLevel: high
 service: Entra Workload ID
 icon: credentials
 permissions: [IdentityRiskyServicePrincipal.ReadWrite.All, Application.ReadWrite.All]
+protects: [apps]
 prerequisites:
   - "Microsoft Entra Workload ID Premium"
 schedule: hourly
@@ -67,6 +68,7 @@ plan:
     targetType: servicePrincipal
     targetId: "{{id}}"
     targetLabel: "{{label}}"
+    principals: ["{{id}}", "{{appId}}", "{{sp.appId}}"]
     actionType: contain_risky_service_principal
     reason: "Workload identity flagged at {{riskLevel}} risk ({{riskDetail|atRisk}})"
     beforeState:

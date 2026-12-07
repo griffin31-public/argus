@@ -7,6 +7,7 @@ riskLevel: high
 service: Microsoft Entra ID
 icon: conditional-access
 permissions: [Policy.Read.All, Policy.ReadWrite.ConditionalAccess, User.Read.All, Group.Create, Group.Read.All]
+protects: [breakGlass]
 prerequisites:
   - "Microsoft Entra ID P1 or P2 (Conditional Access)"
 schedule: hourly
@@ -41,8 +42,8 @@ params:
     description: Conditional Access policy GUIDs intentionally targeting emergency accounts.
     defaultValue: []
 inputs:
-  users: { list: breakGlassUsers }
-  groups: { list: breakGlassGroups, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+  users: { list: breakGlassUsers, orBreakGlass: users }
+  groups: { list: breakGlassGroups, orBreakGlass: groups, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
   includeReportOnly: { boolean: includeReportOnlyPolicies, default: true }
   ignored: { list: ignoredPolicyIds }
 plan:

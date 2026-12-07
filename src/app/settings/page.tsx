@@ -6,6 +6,7 @@ import { IconAlert } from "@/components/icons";
 import { Card, CardContent, CardHeader, CardTitle, Button, Input, Label, Segmented, Select } from "@/components/ui/primitives";
 import { ThemePicker } from "@/components/theme-picker";
 import { BackupImportPreview, type ImportPreviewData } from "@/components/backup-import-preview";
+import { ProtectedAccountsCard } from "@/components/protected-accounts-card";
 
 interface GeneralState {
   globalRecipients: string;
@@ -473,6 +474,8 @@ export default function GeneralSettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <ProtectedAccountsCard />
 
       <Card data-testid="maintenance-windows-card">
         <CardHeader>

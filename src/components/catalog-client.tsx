@@ -1407,6 +1407,16 @@ export function CatalogClient({
                 </div>
               )}
 
+              {(selected.protects?.length ?? 0) > 0 && (
+                <p data-testid="catalog-protects" className="text-[12px] leading-relaxed text-fg-muted">
+                  {selected.protects!.includes("breakGlass")
+                    ? "Uses the break-glass entries of "
+                    : `Never changes the ${selected.protects!.includes("users") ? "users and groups" : "apps"} on `}
+                  <a href="/settings" className="underline">Settings → Protected accounts</a>
+                  {selected.protects!.includes("breakGlass") ? " when its own break-glass setting is empty." : "."}
+                </p>
+              )}
+
               {/* Graph permissions (read-only for reports; write for automations, on the automation app) */}
               <div>
                 <div className="mb-2 flex items-center justify-between">

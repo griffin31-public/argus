@@ -77,6 +77,7 @@ export type CatalogAutomationInput = {
   tags: string[];
   pairedReportId: string | null;
   prerequisites?: string[];
+  protects?: ("users" | "apps" | "breakGlass")[];
 };
 
 /** One row of the unified catalog. `key` is unique across both types. */
@@ -105,6 +106,8 @@ export type CatalogItem = {
   riskLevel?: AutomationRiskLevel;
   /** Automations only: permissions that make the automation app tenant-admin grade (see `tier0-permissions.ts`). */
   tier0Permissions?: string[];
+  /** Automations only: what it keeps off the protected accounts list in Settings. */
+  protects?: ("users" | "apps" | "breakGlass")[];
   recommendedMode?: "audit" | "enforce";
   pairedReportId?: string | null;
 };
@@ -175,6 +178,7 @@ export function automationToCatalogItem(a: CatalogAutomationInput): CatalogItem 
     prerequisites: a.prerequisites ?? [],
     riskLevel: a.riskLevel,
     tier0Permissions: tier0Permissions(a.requiredPermissions),
+    protects: a.protects ?? [],
     recommendedMode: a.recommendedMode,
     pairedReportId: a.pairedReportId,
   };

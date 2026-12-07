@@ -9,6 +9,11 @@ All notable changes to Argus are documented here. Format follows
 ### Added
 - **Licence prerequisites** — reports and automations declare the licences they need (Entra ID P1/P2,
   Workload ID Premium, Intune, Exchange Online…) in YAML; the catalog shows them under **Requires**.
+- **Protected accounts** — one list in Settings of users, groups and apps that no automation changes
+  (break-glass, service accounts). Every run resolves it first and stops on an entry it can't find. Choose
+  whether a protected target shows as a skipped line or is skipped quietly. Break-glass entries are the
+  default for the Conditional Access guardrails. Dormant licence reclaim and mailbox forwarding now also
+  ask for `GroupMember.Read.All`, and the CA baseline guardrail for `User.Read.All`.
 
 ### Changed
 - **Tier-0 automations are marked** — the catalog and the automation integration page warn when an automation

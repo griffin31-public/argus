@@ -7,6 +7,7 @@ riskLevel: low
 service: Microsoft Intune & Entra
 icon: intune
 permissions: [DeviceManagementManagedDevices.Read.All, Device.ReadWrite.All, GroupMember.ReadWrite.All, Group.Create]
+protects: []
 prerequisites:
   - "Microsoft Intune"
 schedule: daily

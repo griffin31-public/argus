@@ -6,7 +6,8 @@ category: security
 riskLevel: medium
 service: Exchange Online
 icon: exchange
-permissions: [MailboxSettings.ReadWrite, User.Read.All, Organization.Read.All]
+permissions: [MailboxSettings.ReadWrite, User.Read.All, Organization.Read.All, GroupMember.Read.All]
+protects: [users]
 prerequisites:
   - "Exchange Online"
 schedule: hourly
@@ -96,6 +97,7 @@ plan:
         - { field: external, notEmpty: true }
       targetType: inboxMessageRule
       targetId: "{{id}}:{{item.id}}"
+      principals: ["{{id}}", "{{mailbox}}"]
       targetLabel: '{{mailbox}} → "{{ruleName}}"'
       actionType: { $if: [{ field: input.mode, equals: delete }], then: delete_forwarding_rule, else: disable_forwarding_rule }
       reason: "Forwards/redirects mail externally to [{{externalText}}]"

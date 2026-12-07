@@ -12,6 +12,16 @@ import { sql } from "drizzle-orm";
 const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
 export type Recipients = string[];
+
+/** One entry of the tenant-wide protected accounts list (Settings → Automations). */
+export interface ProtectedPrincipal {
+  /** A user (UPN or object ID), a group (object ID, its members are protected) or an app (appId). */
+  kind: "user" | "group" | "app";
+  value: string;
+  note?: string;
+  /** Break-glass account or group: the default for the Conditional Access guardrails. */
+  breakGlass?: boolean;
+}
 export type Tags = string[];
 export interface CachedGroupMember {
   id?: string;
@@ -297,6 +307,9 @@ export const settings = sqliteTable("settings", {
   alertThreshold: integer("alert_threshold").notNull().default(0),
   // When true (default), a report run with 0 items is suppressed instead of emailed.
   suppressEmptyReports: integer("suppress_empty_reports", { mode: "boolean" }).notNull().default(true),
+  // Accounts and apps no automation may change, and how runs show them ("report": a skipped line, "skip": only a count).
+  protectedPrincipals: text("protected_principals", { mode: "json" }).$type<ProtectedPrincipal[]>().notNull().default([]),
+  protectedMode: text("protected_mode", { enum: ["report", "skip"] }).notNull().default("report"),
 });
 
 /** Operator accounts (username + password). Passwords are argon2id hashes (Bun.password). */

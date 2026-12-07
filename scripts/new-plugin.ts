@@ -88,7 +88,9 @@ category: ${category}
 riskLevel: high
 service: Microsoft Entra ID
 icon: entra
-permissions: [User.ReadWrite.All]
+permissions: [User.ReadWrite.All, GroupMember.Read.All]
+# Accounts on the protected list in Settings are never changed: users, apps, breakGlass, or [] for none.
+protects: [users]
 schedule: weekly
 recommendedMode: audit
 tags: [${category}]

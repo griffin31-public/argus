@@ -7,6 +7,7 @@ riskLevel: medium
 service: Microsoft Entra ID
 icon: defender
 permissions: [DelegatedPermissionGrant.ReadWrite.All, Application.Read.All, Organization.Read.All]
+protects: [apps]
 schedule: daily
 recommendedMode: audit
 tags: [oauth, consent-phishing, permissions, shadow-it, security]
@@ -94,6 +95,7 @@ plan:
       targetType: oauth2PermissionGrant
       targetId: "{{id}}"
       targetLabel: "{{appLabel}} ({{consentType|Principal}})"
+      principals: ["{{clientId}}", "{{sp.appId}}"]
       actionType: revoke_oauth2_grant
       reason: "Unverified external app holds high-risk delegated scope(s): [{{matchedText}}]"
       beforeState:

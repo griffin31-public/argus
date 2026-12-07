@@ -6,7 +6,8 @@ category: conditional-access
 riskLevel: high
 service: Microsoft Entra ID
 icon: conditional-access
-permissions: [Policy.Read.All, Policy.ReadWrite.ConditionalAccess]
+permissions: [Policy.Read.All, Policy.ReadWrite.ConditionalAccess, User.Read.All]
+protects: [breakGlass]
 prerequisites:
   - "Microsoft Entra ID P1 or P2 (Conditional Access)"
 schedule: hourly
@@ -49,7 +50,7 @@ params:
       - { value: untrusted, label: Keep untrusted }
 inputs:
   policyIds: { list: enforcedEnabledPolicyIds, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
-  breakGlass: { list: breakGlassIds, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+  breakGlass: { list: breakGlassIds, orBreakGlass: ids, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
   locationId: { string: namedLocationId }
   cidrs: { list: approvedCidrs }
   trust: { choice: trustSetting, options: [keep, trusted, untrusted], default: keep }
