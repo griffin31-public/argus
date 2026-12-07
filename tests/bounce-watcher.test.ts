@@ -85,6 +85,24 @@ describe("pollBounces", () => {
     expect(second).toMatchObject({ bounced: 0, unmatched: 0 });
   });
 
+  test("a bounced report email turns its run from Success into Needs a look", async () => {
+    const { jobsDao } = await import("../src/db/dao/jobs");
+    const { executionsDao, logsDao } = await import("../src/db/dao/executions");
+    const job = jobsDao.create({ name: "Bounce job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" });
+    const run = executionsDao.create({ jobId: job.id, status: "success", deliveryStatus: "accepted", emailSent: true, startedAt: new Date().toISOString() });
+    const sendId = "0b0b0b0b-1111-4222-8333-444444444444";
+    mailSendsDao.record({ id: sendId, executionId: run.id, sender: "argus@contoso.com", recipients: ["someone@fabrikam.example"], subject: "Report", kind: "report", graphStatus: 202 });
+    const { graph } = fakeGraph({
+      "argus@contoso.com": [
+        { id: "m9", receivedDateTime: "2026-12-07T09:00:00Z", subject: "Undeliverable: Report", from: "argus-relay@contoso.com", messageClass: "REPORT.IPM.Note.NDR", mime: ndrMime.replace(ARGUS_ID, sendId) },
+      ],
+    });
+
+    expect(await pollBounces({ graph, senders: ["argus@contoso.com"] })).toMatchObject({ bounced: 1 });
+    expect(executionsDao.findById(run.id)).toMatchObject({ status: "warning", deliveryStatus: "failed" });
+    expect(logsDao.forExecution(run.id).some((l) => l.level === "warning" && l.message.includes("5.7.708"))).toBe(true);
+  });
+
   test("a bounce for mail Argus did not send is recorded as unmatched, without touching any send", async () => {
     const other = ndrMime.replace(ARGUS_ID, "99999999-0000-4000-8000-000000000000");
     const { graph } = fakeGraph({

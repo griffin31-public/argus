@@ -4,6 +4,7 @@ import { integrationsDao } from "@/db/dao/integrations";
 import { settingsDao } from "@/db/dao/settings";
 import { mailSendsDao } from "@/db/dao/mail-sends";
 import { auditDao } from "@/db/dao/audit";
+import { executionsDao, logsDao } from "@/db/dao/executions";
 import { vaultService } from "@/services/vault/vault";
 import { parseNdr, failedRecipients } from "./ndr-parser";
 
@@ -138,6 +139,7 @@ export async function pollBounces(deps: BounceDeps = {}): Promise<BouncePollResu
       const first = failed[0];
       if (mailSendsDao.markBounced(send.id, { recipient: first.address, code: first.status, diagnostic: first.diagnostic })) {
         result.bounced++;
+        flagRun(send.executionId, `Email bounced: ${first.status} to ${first.address}`);
         auditDao.record({
           action: "mail_bounced",
           provider: PROVIDER,
@@ -150,4 +152,13 @@ export async function pollBounces(deps: BounceDeps = {}): Promise<BouncePollResu
 
   saveCursors(cursor);
   return result;
+}
+
+/** A bounced report email means nobody got it: the run needs a look, not "Success". */
+function flagRun(executionId: string | null, message: string) {
+  if (!executionId) return;
+  const run = executionsDao.findById(executionId);
+  if (!run) return;
+  executionsDao.update(run.id, { deliveryStatus: "failed", ...(run.status === "success" ? { status: "warning" } : {}) });
+  logsDao.append(run.id, "warning", message);
 }
