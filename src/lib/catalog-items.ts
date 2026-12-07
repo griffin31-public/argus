@@ -71,7 +71,11 @@ export type CatalogReportInput = {
   dataSource?: PluginDataSource;
   metrics?: string[];
   author?: string;
+  /** Community reports: "What it finds" and "How to fix" from the report's `.md`. */
+  guide?: CatalogGuide;
 };
+
+export type CatalogGuide = { finds: string; fix: string[] };
 
 export type CatalogAutomationInput = {
   id: string;
@@ -123,6 +127,8 @@ export type CatalogItem = {
   protects?: ("users" | "apps" | "breakGlass")[];
   recommendedMode?: "audit" | "enforce";
   pairedReportId?: string | null;
+  /** Community reports only. */
+  guide?: CatalogGuide;
 };
 
 export function catalogItemKey(type: CatalogItemType, id: string): string {
@@ -167,6 +173,7 @@ export function reportToCatalogItem(r: CatalogReportInput): CatalogItem {
     maturity: r.maturity ?? "stable",
     prerequisites: r.prerequisites ?? [],
     origin: r.source === "community" ? "community" : r.source === "declarative" ? "custom" : "builtin",
+    ...(r.guide ? { guide: r.guide } : {}),
   };
 }
 

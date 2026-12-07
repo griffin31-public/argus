@@ -12,7 +12,7 @@ import {
   LinkButton,
   Segmented,
 } from "@/components/ui/primitives";
-import { IconClose, WorkloadIcon } from "@/components/icons";
+import { IconClose, IconUsers, WorkloadIcon } from "@/components/icons";
 import { useToast } from "@/components/ui/toast";
 import {
   CreatePolicyDialog,
@@ -283,6 +283,19 @@ function ItemLink({
     >
       {label}
     </button>
+  );
+}
+
+/** Marks a report the community contributed, at the top of its card and drawer. */
+function CommunityTag({ testId }: { testId?: string }) {
+  return (
+    <span
+      data-testid={testId}
+      className="inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[12px] font-semibold text-primary"
+    >
+      <IconUsers className="h-3.5 w-3.5" />
+      Community
+    </span>
   );
 }
 
@@ -801,7 +814,7 @@ export function CatalogClient({
             )}
           </summary>
 
-          <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
             {visiblePacks.map((pack) => {
               const packItems = pack.itemKeys
                 .map((k) => itemByKey.get(k))
@@ -1096,7 +1109,7 @@ export function CatalogClient({
         />
       ) : viewMode === "cards" ? (
         <div className="@container">
-          <div className="grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3" data-testid="catalog-grid">
+          <div className="grid gap-3 @2xl:grid-cols-2" data-testid="catalog-grid">
           {filtered.map((item) => {
             const readiness = readinessFor(item);
             const cadence = CADENCE_LABEL[item.recommendedSchedule];
@@ -1117,8 +1130,12 @@ export function CatalogClient({
                     openDrawer(item.key);
                   }
                 }}
-                className="group flex h-full cursor-pointer flex-col gap-2.5 rounded-xl border border-border/60 bg-surface p-4 transition-colors duration-150 hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(
+                  "group flex h-full cursor-pointer flex-col gap-2.5 rounded-xl border bg-surface p-4 transition-colors duration-150 hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  item.origin === "community" ? "border-primary/40" : "border-border/60",
+                )}
               >
+                {item.origin === "community" && <CommunityTag testId={`catalog-community-tag-${item.id}`} />}
                 {/* Title row: icon + name, with only the signals that matter at a glance on the right */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
@@ -1145,7 +1162,7 @@ export function CatalogClient({
                             Preview
                           </span>
                         )}
-                        {item.origin !== "builtin" && (
+                        {item.origin === "custom" && (
                           <span data-testid={`catalog-origin-tag-${item.id}`} className="ml-1.5 font-medium text-primary">
                             {CATALOG_ORIGIN_LABEL[item.origin]}
                           </span>
@@ -1156,7 +1173,7 @@ export function CatalogClient({
                   {catalogState(runnersOf(item)) !== "available" && <div className="shrink-0">{renderStateTag(item)}</div>}
                 </div>
 
-                <p className="line-clamp-2 flex-1 text-xs leading-relaxed text-fg-muted">{item.description}</p>
+                <p className="line-clamp-1 flex-1 text-xs leading-relaxed text-fg-muted">{item.description}</p>
 
                 {renderPairingLine(item)}
 
@@ -1168,9 +1185,16 @@ export function CatalogClient({
                         {readiness.label}
                       </span>
                     ) : item.type === "automation" ? (
-                      "Starts in Audit · makes changes"
+                      "Starts in Audit"
                     ) : (
-                      `${cadence} · ${report?.baselineSupport ? "tracks changes" : "snapshot"} · read-only`
+                      <>
+                        {item.origin === "community" && (
+                          <span className="font-medium text-fg" data-testid={`catalog-author-${item.id}`}>
+                            {item.author} ·{" "}
+                          </span>
+                        )}
+                        {`${cadence} · read-only`}
+                      </>
                     )}
                   </span>
                   {renderPrimaryCta(item)}
@@ -1266,6 +1290,7 @@ export function CatalogClient({
                   <WorkloadIcon icon={selected.icon} className="h-6 w-6" />
                 </span>
                 <div className="min-w-0 space-y-1.5">
+                  {selected.origin === "community" && <CommunityTag testId="catalog-drawer-community-tag" />}
                   <h2 className="text-base font-semibold text-fg" data-testid="catalog-drawer-name">
                     {selected.name}
                   </h2>
@@ -1281,9 +1306,9 @@ export function CatalogClient({
                     {selected.type === "report" ? (
                       <>
                         <Badge className="border-success/30 bg-success/10 text-[11px] text-success">✓ Verified Read-Only</Badge>
-                        <Badge className="text-[11px]">
-                          {CATALOG_ORIGIN_LABEL[selected.origin]} report
-                        </Badge>
+                        {selected.origin !== "community" && (
+                          <Badge className="text-[11px]">{CATALOG_ORIGIN_LABEL[selected.origin]} report</Badge>
+                        )}
                       </>
                     ) : (
                       <Badge className="border-warning/30 bg-warning/10 text-[11px] text-warning">Makes changes</Badge>
@@ -1308,6 +1333,17 @@ export function CatalogClient({
                 {selected.description}
               </p>
 
+              {selected.guide && selected.guide.fix.length > 0 && (
+                <div data-testid="catalog-drawer-how-to-fix">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-fg-muted">How to fix</p>
+                  <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-fg">
+                    {selected.guide.fix.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
               {/* Report ↔ automation link */}
               {selected.type === "report" && (pairedAutomations.get(selected.id)?.length ?? 0) > 0 && (
                 <div
@@ -1315,9 +1351,6 @@ export function CatalogClient({
                   data-testid="catalog-drawer-automations"
                 >
                   <p className="font-semibold text-fg">Can be automated</p>
-                  <p className="mt-0.5 text-fg-muted">
-                    This report finds the issues; an automation can fix them (Audit mode first).
-                  </p>
                   <ul className="mt-1.5 space-y-1">
                     {pairedAutomations.get(selected.id)!.map((a) => (
                       <li key={a.id}>

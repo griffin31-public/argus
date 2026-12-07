@@ -7,6 +7,7 @@ import {
   communityReportSchema,
   loadCommunityReports,
   materializeFixture,
+  readCommunityGuide,
   resolveTokens,
 } from "@/plugins/community";
 import { createFixtureTransport } from "@/services/reports/plugin-contract";
@@ -172,6 +173,24 @@ describe("community YAML reports", () => {
     for (const id of ["guests-invited-last-7-days", "users-without-manager"]) {
       expect(getReport(id)?.source).toBe("community");
       expect(getCommunityEntry(id)?.docFile).toEndWith(`${id}.md`);
+    }
+  });
+});
+
+describe("readCommunityGuide", () => {
+  test("pulls What it finds and the How to fix steps as plain text", () => {
+    const dir = mkdtempSync(join(tmpdir(), "argus-guide-"));
+    writeFileSync(
+      join(dir, "x.md"),
+      "# X\n\n## What it finds\n\nGuests added **this week**.\n\n## Why it matters\n\nRisk.\n\n## How to fix\n\n1. Open **Users** in `Entra`.\n2. Block *unexpected* guests.\n\n## Notes\n\nNone.\n",
+    );
+    expect(readCommunityGuide("x", dir)).toEqual({ finds: "Guests added this week.", fix: ["Open Users in Entra.", "Block unexpected guests."] });
+    expect(readCommunityGuide("missing", dir)).toBeNull();
+  });
+
+  test("every shipped community report has a guide with fix steps", () => {
+    for (const id of ["guests-invited-last-7-days", "users-without-manager"]) {
+      expect(readCommunityGuide(id)?.fix.length).toBeGreaterThan(0);
     }
   });
 });

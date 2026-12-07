@@ -45,7 +45,7 @@ never in a form on the page and never on a separate edit page.
   - Several from a long or searchable set → lookup field + tags with ×
     (`GroupLookup`, the people lookup in `GroupPanel`).
   - An on/off state → an action button (`Pause` / `Resume`, `Disable` / `Activate`).
-- **One column, never two.** No side-by-side fields or list/detail split panes (see `CLAUDE.md`).
+- **One column, never two.** No side-by-side fields or list/detail split panes (see `CLAUDE.md`). One exception: the Catalog shows its cards in a grid of two.
 - Tabs are allowed only for switching what a list shows (Activity: Runs / Logs).
 - Row actions in tables are text buttons at the end of the row, quiet until hover.
 

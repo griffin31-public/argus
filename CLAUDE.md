@@ -32,7 +32,7 @@
 
 ## Code Style & Conventions
 - **UI rules: read `docs/DESIGN.md` before building or changing a screen** (sidebar, list vs settings pages, side panel for every add/edit, no toggles, words).
-- **UI layout: one column, never two.** No side-by-side layouts: no list/detail split panes (`lg:grid-cols-[260px_1fr]`), no two-column form or settings grids (`sm:grid-cols-2`, `md:grid-cols-2`, `lg:grid-cols-2`). Stack sections and fields vertically; use a full-width table for lists and open details on their own page or in a drawer. The owner finds two-column layouts hard to read.
+- **UI layout: one column, never two.** No side-by-side layouts: no list/detail split panes (`lg:grid-cols-[260px_1fr]`), no two-column form or settings grids (`sm:grid-cols-2`, `md:grid-cols-2`, `lg:grid-cols-2`). Stack sections and fields vertically; use a full-width table for lists and open details on their own page or in a drawer. The owner finds two-column layouts hard to read. Only exception: the Catalog card grid (two cards per row).
 - **Naming:** `kebab-case` for all files; `{name}Dao` plain objects in `src/db/dao/`; `"use client"` on interactive components.
 - **API routes:** validate input via `parseBody(req, schema)`, return `ok(data, meta?)` or `fail(err)`. Never expose stack traces or raw secrets.
 - **Errors:** throw typed `ArgusError` subclasses (`ValidationError`, `NotFoundError`, `ConflictError`, `VaultError`, `GraphAuthError`, `GraphApiError`, `DispatchError`); `fail()` maps them to HTTP status codes and masks unknown errors as `InternalError`.
