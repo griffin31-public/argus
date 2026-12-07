@@ -126,7 +126,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   }
 
   if (!loaded || !meta) return <Skeleton className="h-96" />;
-  const err = (k: string) => errors[k] && <p className="mt-1 text-[11px] text-danger">{errors[k]}</p>;
+  const err = (k: string) => errors[k] && <p className="mt-1 text-[12px] text-danger">{errors[k]}</p>;
 
   return (
     <div className="space-y-5" data-testid="agent-form">
@@ -154,7 +154,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
               placeholder={"Find admins without MFA and admins who have not signed in for 60 days.\nRank: no MFA = critical, stale = medium."}
               data-testid="agent-instructions"
             />
-            <p className="mt-1 text-[11px] text-fg-muted/60">
+            <p className="mt-1 text-[12px] text-fg-muted/60">
               Write it like a task for a colleague: what to check, which data to use, and how serious each kind of issue is.
             </p>
             {err("instructions")}
@@ -165,7 +165,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
       <Card>
         <CardHeader>
           <CardTitle>Tools</CardTitle>
-          <span className="text-[11px] text-fg-muted">Everything is read-only</span>
+          <span className="text-[12px] text-fg-muted">Everything is read-only</span>
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
@@ -193,7 +193,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                 />
                 <span>
                   <span className="text-sm text-fg">{meta.tools[t].label}</span>
-                  <span className="mt-0.5 block text-[11px] text-fg-muted/70">{meta.tools[t].description}</span>
+                  <span className="mt-0.5 block text-[12px] text-fg-muted/70">{meta.tools[t].description}</span>
                 </span>
               </label>
             ))}
@@ -202,7 +202,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
           {v.tools.includes("run_report") && (
             <div>
               <Label className="mb-1">Reports it may run</Label>
-              <p className="mb-2 text-[11px] text-fg-muted/60">None selected means any report.</p>
+              <p className="mb-2 text-[12px] text-fg-muted/60">None selected means any report.</p>
               <div className="flex flex-wrap gap-1.5" data-testid="agent-reports">
                 {meta.reports.map((r) => (
                   <button key={r.id} type="button" className={chip(v.reportIds.includes(r.id))} onClick={() => set("reportIds", toggle(v.reportIds, r.id))}>
@@ -277,7 +277,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
               <div>
                 <Label htmlFor="agent-recipients">Recipients <span className="text-fg-muted/50">(comma-separated)</span></Label>
                 <Input id="agent-recipients" value={v.recipients} onChange={(e) => set("recipients", e.target.value)} placeholder="secops@contoso.com" />
-                <p className="mt-1 text-[11px] text-fg-muted/60">Empty uses the global default recipients from Settings.</p>
+                <p className="mt-1 text-[12px] text-fg-muted/60">Empty uses the global default recipients from Settings.</p>
                 {err("recipients")}
               </div>
               {groups.length > 0 && (

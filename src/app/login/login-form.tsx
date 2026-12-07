@@ -152,7 +152,7 @@ export function LoginForm() {
                 </svg>
                 Sign in with Microsoft
               </a>
-              <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-fg-muted">
+              <div className="flex items-center gap-3 text-[12px] uppercase tracking-wider text-fg-muted">
                 <span className="h-px flex-1 bg-border" />
                 or with an Argus account
                 <span className="h-px flex-1 bg-border" />
@@ -269,7 +269,7 @@ export function LoginForm() {
               </button>
             )}
             {!isSetup && mode === "login" && !canReset && (
-              <p className="text-[11px] text-fg-muted">
+              <p className="text-[12px] text-fg-muted">
                 Forgot your password? On the host run{" "}
                 <code className="font-mono" data-testid="reset-cli-hint">
                   docker exec {containerName} bun run auth:reset-password &lt;username&gt;

@@ -121,7 +121,7 @@ export function ActivityLogs() {
         <Card className="overflow-hidden border-border/40">
           <div className="max-h-[72vh] overflow-auto">
             <div className="sticky top-0 z-10 border-b border-sidebar-border/40 bg-sidebar-bg px-4 py-2.5">
-              <span className="text-[10px] font-medium uppercase tracking-widest text-sidebar-fg-muted/70" data-testid="log-count">
+              <span className="text-[11px] font-medium uppercase tracking-widest text-sidebar-fg-muted/70" data-testid="log-count">
                 Console · {logs.length}
                 {total !== null && total !== logs.length ? ` of ${total}` : ""} entries
               </span>

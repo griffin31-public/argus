@@ -29,11 +29,11 @@ function CompareSide({
   return (
     <div className="space-y-1 rounded-lg border border-border/60 bg-surface p-4">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-fg-muted/60">{label}</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted/60">{label}</span>
         <StatusPill status={e.status as JobStatus} />
       </div>
       {job && <p className="truncate text-sm font-semibold text-fg">{job.name}</p>}
-      <p className="font-mono text-[11px] text-fg-muted/70">{e.id}</p>
+      <p className="font-mono text-[12px] text-fg-muted/70">{e.id}</p>
       <p className="text-xs text-fg-muted/60">{new Date(e.startedAt).toLocaleString()}</p>
     </div>
   );
@@ -67,10 +67,10 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
 
         {/* Metric diff */}
         <div className="rounded-lg border border-border/60 bg-surface p-4">
-          <p className="mb-3 text-[10px] uppercase tracking-wider text-fg-muted/60">Metrics</p>
+          <p className="mb-3 text-[11px] uppercase tracking-wider text-fg-muted/60">Metrics</p>
           <table className="w-full text-sm" data-testid="compare-metrics">
             <thead>
-              <tr className="text-left text-[10px] uppercase tracking-wider text-fg-muted/50">
+              <tr className="text-left text-[11px] uppercase tracking-wider text-fg-muted/50">
                 <th className="pb-2 font-medium">Metric</th>
                 <th className="pb-2 text-right font-medium">A</th>
                 <th className="pb-2 text-right font-medium">B</th>
@@ -96,10 +96,10 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         <div className="grid gap-4 sm:grid-cols-2">
           {[{ label: "A", logs: la }, { label: "B", logs: lb }].map((side) => (
             <div key={side.label} className="overflow-hidden rounded-lg border border-border/60">
-              <div className="border-b border-sidebar-border/40 bg-sidebar-bg px-3 py-2 text-[10px] uppercase tracking-wider text-sidebar-fg-muted/70">
+              <div className="border-b border-sidebar-border/40 bg-sidebar-bg px-3 py-2 text-[11px] uppercase tracking-wider text-sidebar-fg-muted/70">
                 {side.label} · {side.logs.length} log entries
               </div>
-              <div className="max-h-[360px] overflow-auto bg-sidebar-bg p-3 font-mono text-[11px] leading-relaxed">
+              <div className="max-h-[360px] overflow-auto bg-sidebar-bg p-3 font-mono text-[12px] leading-relaxed">
                 {side.logs.length === 0 ? (
                   <span className="text-sidebar-fg-muted/50">no log entries</span>
                 ) : (

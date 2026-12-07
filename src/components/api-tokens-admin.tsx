@@ -141,7 +141,7 @@ export function ApiTokensAdmin() {
           ) : (
             <div className="overflow-x-auto rounded-lg border border-border/60">
               <table className="w-full text-sm" data-testid="api-tokens-table">
-                <thead className="whitespace-nowrap bg-surface-2/50 text-left text-[11px] uppercase tracking-wider text-fg-muted">
+                <thead className="whitespace-nowrap bg-surface-2/50 text-left text-[12px] uppercase tracking-wider text-fg-muted">
                   <tr>
                     <th className="px-3 py-2 font-medium">Token</th>
                     <th className="px-3 py-2 font-medium">Role</th>
@@ -156,7 +156,7 @@ export function ApiTokensAdmin() {
                     <tr key={t.id} data-testid={`api-token-row-${t.id}`} className={cn(t.status !== "active" && "opacity-70")}>
                       <td className="px-3 py-2.5">
                         <div className="font-medium text-fg">{t.name}</div>
-                        <div className="text-[11px] text-fg-muted">
+                        <div className="text-[12px] text-fg-muted">
                           <span className="font-mono">{t.prefix}…</span> · created {fmtDate(t.createdAt)}
                           {t.createdBy ? ` by ${t.createdBy}` : ""}
                         </div>
@@ -167,7 +167,7 @@ export function ApiTokensAdmin() {
                       <td className="px-3 py-2.5">
                         <span
                           data-testid={`api-token-status-${t.id}`}
-                          className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", STATUS_META[t.status].cls)}
+                          className={cn("rounded-full border px-2 py-0.5 text-[12px] font-medium", STATUS_META[t.status].cls)}
                         >
                           {STATUS_META[t.status].label}
                         </span>
@@ -238,7 +238,7 @@ export function ApiTokensAdmin() {
             The OpenAPI 3.1 description lists every endpoint under <code className="font-mono">/api/v1</code>, its request
             body and the minimum token role. Import it into Postman, Insomnia or a client generator.
           </p>
-          <pre className="overflow-x-auto rounded-lg border border-border/60 bg-surface-2/40 p-3 font-mono text-[11px] text-fg">
+          <pre className="overflow-x-auto rounded-lg border border-border/60 bg-surface-2/40 p-3 font-mono text-[12px] text-fg">
             {`curl -H "Authorization: Bearer $ARGUS_TOKEN" \\\n  ${typeof window === "undefined" ? "" : window.location.origin}/api/v1/jobs`}
           </pre>
         </CardContent>
@@ -309,7 +309,7 @@ function CreateToken({ onCreated }: { onCreated: (token: string, name: string) =
           {busy ? "Creating…" : "Create"}
         </Button>
       </div>
-      <p className="text-[11px] text-fg-muted" data-testid="api-token-role-hint">
+      <p className="text-[12px] text-fg-muted" data-testid="api-token-role-hint">
         {ROLE_LABEL[role]}: {ROLE_DESCRIPTION[role]}
         {expiry === "never" && " A token without expiry works until you revoke it."}
       </p>

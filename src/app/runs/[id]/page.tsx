@@ -174,10 +174,10 @@ function AutomationRun({ run }: { run: AutomationRunRow }) {
                     <p className="mt-2 text-xs text-fg-muted">{a.reason}</p>
                     {a.errorMessage && <p className="mt-1 text-xs text-danger">{a.errorMessage}</p>}
                     <div className="mt-2 grid gap-2 md:grid-cols-2">
-                      <pre className="max-h-64 overflow-auto rounded-md bg-surface-2/60 p-2.5 font-mono text-[11px] text-fg-muted" data-testid="action-before">
+                      <pre className="max-h-64 overflow-auto rounded-md bg-surface-2/60 p-2.5 font-mono text-[12px] text-fg-muted" data-testid="action-before">
                         Before: {JSON.stringify(a.beforeState, null, 2)}
                       </pre>
-                      <pre className="max-h-64 overflow-auto rounded-md bg-surface-2/60 p-2.5 font-mono text-[11px] text-fg-muted" data-testid="action-after">
+                      <pre className="max-h-64 overflow-auto rounded-md bg-surface-2/60 p-2.5 font-mono text-[12px] text-fg-muted" data-testid="action-after">
                         After: {a.afterState ? JSON.stringify(a.afterState, null, 2) : "—"}
                       </pre>
                     </div>

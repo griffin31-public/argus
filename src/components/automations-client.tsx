@@ -223,7 +223,7 @@ export function PolicyFields({
           </Label>
           <ParamInput field={f} value={draft.params[f.key]} onChange={(v) => setParam(f.key, v)} />
           <ProvisionButton automationType={automationType} field={f} value={draft.params[f.key]} onChange={(v) => setParam(f.key, v)} />
-          <p className="mt-1 text-[11px] text-fg-muted">{f.description}</p>
+          <p className="mt-1 text-[12px] text-fg-muted">{f.description}</p>
         </div>
       ))}
     </>

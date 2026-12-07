@@ -690,7 +690,7 @@ function TemplatesEditor() {
           {selected && (
             <div className="flex min-w-0 items-center gap-2">
               <span className="truncate font-semibold text-fg">{selected.name}</span>
-              <span className="hidden font-mono text-[11px] text-fg-muted sm:inline">{scopeLabel(selected.reportType)}</span>
+              <span className="hidden font-mono text-[12px] text-fg-muted sm:inline">{scopeLabel(selected.reportType)}</span>
               {isSharedDefault(selected) && <Badge className="text-success/90">shared default</Badge>}
               {isDirty && <Badge className="border-warning/40 bg-warning/10 text-warning">Unsaved</Badge>}
             </div>
@@ -726,7 +726,7 @@ function TemplatesEditor() {
           <CardHeader>
             <div className="min-w-0">
               <CardTitle>Studio</CardTitle>
-              <p className="mt-0.5 text-[11px] text-fg-muted/75">
+              <p className="mt-0.5 text-[12px] text-fg-muted/75">
                 {mode === "visual"
                   ? "Configure layout & branding visually"
                   : mode === "html"
@@ -756,7 +756,7 @@ function TemplatesEditor() {
                   className="text-xs"
                   data-testid="template-name"
                 />
-                {fieldErrors.name && <p className="mt-1 text-[11px] text-danger">{fieldErrors.name}</p>}
+                {fieldErrors.name && <p className="mt-1 text-[12px] text-danger">{fieldErrors.name}</p>}
               </div>
 
               <div>
@@ -770,7 +770,7 @@ function TemplatesEditor() {
                   className="font-mono text-xs"
                   data-testid="template-subject"
                 />
-                {fieldErrors.subject && <p className="mt-1 text-[11px] text-danger">{fieldErrors.subject}</p>}
+                {fieldErrors.subject && <p className="mt-1 text-[12px] text-danger">{fieldErrors.subject}</p>}
               </div>
             </div>
 
@@ -784,7 +784,7 @@ function TemplatesEditor() {
                     type="button"
                     onClick={() => setHtml((src) => formatHtmlSource(src))}
                     data-testid="format-html"
-                    className="rounded border border-border/60 bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-fg-muted transition-colors hover:border-border hover:text-fg"
+                    className="rounded border border-border/60 bg-surface-2 px-2 py-0.5 text-[12px] font-medium text-fg-muted transition-colors hover:border-border hover:text-fg"
                   >
                     Format HTML
                   </button>
@@ -803,7 +803,7 @@ function TemplatesEditor() {
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <Label>Plain-text body</Label>
-                  <span className="text-[10px] text-fg-muted/70">Used for text preview &amp; export (live emails use HTML)</span>
+                  <span className="text-[11px] text-fg-muted/70">Used for text preview &amp; export (live emails use HTML)</span>
                 </div>
                 <Textarea
                   ref={textRef}
@@ -817,10 +817,10 @@ function TemplatesEditor() {
               </div>
             )}
 
-            {fieldErrors.htmlBody && <p className="text-[11px] text-danger">{fieldErrors.htmlBody}</p>}
-            {syntaxWarning && <p className="text-[11px] text-warning">{syntaxWarning}</p>}
+            {fieldErrors.htmlBody && <p className="text-[12px] text-danger">{fieldErrors.htmlBody}</p>}
+            {syntaxWarning && <p className="text-[12px] text-warning">{syntaxWarning}</p>}
             {unknownVars.length > 0 && (
-              <p className="text-[11px] text-warning/90">
+              <p className="text-[12px] text-warning/90">
                 Unrecognized tokens (will render blank unless emitted by report): {unknownVars.map((v) => `{{${v}}}`).join(", ")}
               </p>
             )}
@@ -838,7 +838,7 @@ function TemplatesEditor() {
               <Button onClick={() => void save()} disabled={saving} data-testid="save-template">
                 <IconSave className="h-3.5 w-3.5" /> {saving ? "Saving…" : "Save template"}
               </Button>
-              <span className="text-[11px] text-fg-muted/60">⌘S / Ctrl+S</span>
+              <span className="text-[12px] text-fg-muted/60">⌘S / Ctrl+S</span>
               {msg && (
                 <span className={`text-xs ${msg.startsWith("Error") ? "text-danger" : "text-fg-muted"}`} data-testid="template-save-msg">
                   {msg}
@@ -866,9 +866,9 @@ function TemplatesEditor() {
                         <li key={v.id} className="space-y-2 px-3 py-2">
                           <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0">
-                              <span className="font-mono text-[11px] text-fg">v{v.version}</span>
-                              <span className="ml-2 truncate text-[11px] text-fg-muted/80">{v.subject}</span>
-                              <span className="ml-2 text-[10px] text-fg-muted/50">{new Date(v.createdAt).toLocaleString()}</span>
+                              <span className="font-mono text-[12px] text-fg">v{v.version}</span>
+                              <span className="ml-2 truncate text-[12px] text-fg-muted/80">{v.subject}</span>
+                              <span className="ml-2 text-[11px] text-fg-muted/50">{new Date(v.createdAt).toLocaleString()}</span>
                             </div>
                             <div className="flex shrink-0 items-center gap-1">
                               <Button
@@ -905,7 +905,7 @@ function TemplatesEditor() {
                             </div>
                           </div>
                           {inspectedVersion?.id === v.id && (
-                            <pre className="max-h-36 overflow-auto rounded-md border border-border/40 bg-surface-2/60 p-2 font-mono text-[11px] text-fg-muted">
+                            <pre className="max-h-36 overflow-auto rounded-md border border-border/40 bg-surface-2/60 p-2 font-mono text-[12px] text-fg-muted">
                               {mode === "text" ? v.textBody ?? "(empty plain-text body)" : v.htmlBody}
                             </pre>
                           )}
@@ -924,7 +924,7 @@ function TemplatesEditor() {
           <CardHeader className="flex-wrap gap-2">
             <div>
               <CardTitle>Live preview</CardTitle>
-              <span className="text-[10px] uppercase tracking-wider text-fg-muted/70">
+              <span className="text-[11px] uppercase tracking-wider text-fg-muted/70">
                 {previewLoading
                   ? "rendering…"
                   : `${mode === "text" ? "text" : previewDevice} · ${previewDataSource === "live" ? "live tenant" : "fixture data"}`}
@@ -936,7 +936,7 @@ function TemplatesEditor() {
                   aria-label="Preview as report"
                   value={previewReport ?? ""}
                   onChange={(e) => setPreviewReportPick(e.target.value)}
-                  className="h-7 max-w-[180px] py-0 text-[11px]"
+                  className="h-7 max-w-[180px] py-0 text-[12px]"
                   data-testid="preview-report"
                 >
                   {reports.map((r) => (
@@ -945,7 +945,7 @@ function TemplatesEditor() {
                 </Select>
               )}
               {mode !== "text" && (
-                <div className="inline-flex rounded-md border border-border/60 bg-surface-2 p-0.5 text-[11px]">
+                <div className="inline-flex rounded-md border border-border/60 bg-surface-2 p-0.5 text-[12px]">
                   <button
                     type="button"
                     data-testid="preview-device-desktop"
@@ -969,7 +969,7 @@ function TemplatesEditor() {
                 </div>
               )}
 
-              <div className="inline-flex rounded-md border border-border/60 bg-surface-2 p-0.5 text-[11px]">
+              <div className="inline-flex rounded-md border border-border/60 bg-surface-2 p-0.5 text-[12px]">
                 <button
                   type="button"
                   data-testid="preview-source-fixture"
@@ -1023,7 +1023,7 @@ function TemplatesEditor() {
                 {sendingTest ? "Sending…" : "Send test email"}
               </Button>
               {testSendMsg && (
-                <span className={`w-full text-[11px] ${testSendMsg.ok ? "text-success" : "text-danger"}`}>
+                <span className={`w-full text-[12px] ${testSendMsg.ok ? "text-success" : "text-danger"}`}>
                   {testSendMsg.ok ? "✓ " : "✕ "}
                   {testSendMsg.text}
                 </span>

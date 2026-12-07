@@ -116,7 +116,7 @@ export function ProtectedAccountsCard() {
     <Card data-testid="protected-accounts-card">
       <CardHeader>
         <CardTitle>Protected accounts</CardTitle>
-        <span className="font-mono text-[10px] uppercase tracking-wider text-fg-muted/60">{entries.length} protected</span>
+        <span className="font-mono text-[11px] uppercase tracking-wider text-fg-muted/60">{entries.length} protected</span>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-xs text-fg-muted/80 leading-relaxed">

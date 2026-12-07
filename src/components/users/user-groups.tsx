@@ -55,7 +55,7 @@ export function UserGroups({ user: u, setNotice }: { user: UserRow; setNotice: (
                 data-testid={`user-group-${g.id}`}
               />
               <span className="flex-1 text-fg">{g.name}</span>
-              <span className="text-[11px] text-fg-muted">{g.entraGroupId ? "Entra group" : "List"}</span>
+              <span className="text-[12px] text-fg-muted">{g.entraGroupId ? "Entra group" : "List"}</span>
             </label>
           </li>
         );

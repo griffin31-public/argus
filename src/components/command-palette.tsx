@@ -145,7 +145,7 @@ export function CommandPalette() {
                   )}
                 >
                   <span className="text-fg">{c.label}</span>
-                  <span className="text-[10px] uppercase tracking-wider text-fg-muted/60">{c.hint ?? c.group}</span>
+                  <span className="text-[11px] uppercase tracking-wider text-fg-muted/60">{c.hint ?? c.group}</span>
                 </button>
               </li>
             ))

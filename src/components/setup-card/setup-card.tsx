@@ -140,7 +140,7 @@ export function SetupCard({ state }: { state: SetupState }) {
       >
         <span
           aria-hidden
-          className="flex h-9 w-9 items-center justify-center rounded-full text-[11px] font-bold text-fg"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-[12px] font-bold text-fg"
           style={{ background: `conic-gradient(hsl(var(--primary)) ${pct}%, hsl(var(--border)) 0)`, boxShadow: "inset 0 0 0 4px hsl(var(--surface))" }}
         >
           {doneCount}/3

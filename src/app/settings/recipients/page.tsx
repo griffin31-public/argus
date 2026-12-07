@@ -96,7 +96,7 @@ export default function GroupsPage() {
                   <tr key={g.id} onClick={() => setPanel(g.id)} className="cursor-pointer transition-colors hover:bg-surface-2/40" data-testid={`group-row-${g.id}`}>
                     <td className="px-4 py-3">
                       <button type="button" className="text-left font-medium text-fg hover:underline">{g.name}</button>
-                      {g.lastSyncError && <span className="ml-2 text-[11px] text-warning">sync problem</span>}
+                      {g.lastSyncError && <span className="ml-2 text-[12px] text-warning">sync problem</span>}
                     </td>
                     <td className="px-4 py-3 text-fg-muted">{g.entraGroupId ? "Entra group" : "List"}</td>
                     <td className="px-4 py-3 tabular-nums text-fg" data-testid={`group-people-count-${g.id}`}>{g.memberCount}</td>

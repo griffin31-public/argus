@@ -151,7 +151,7 @@ function Chip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors duration-150",
+        "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors duration-150",
         active
           ? "border-primary/45 bg-primary/12 text-fg"
           : "border-border/60 bg-surface text-fg-muted hover:border-border hover:text-fg",
@@ -179,7 +179,7 @@ function FacetSection({
     <details open={open} className="group/facet border-b border-border/40 py-1" data-testid={testId}>
       <summary className="flex cursor-pointer list-none items-center justify-between rounded-md px-1 py-1.5 text-xs font-semibold text-fg hover:text-fg [&::-webkit-details-marker]:hidden">
         {title}
-        <span aria-hidden className="text-[10px] text-fg-muted transition-transform group-open/facet:rotate-90">
+        <span aria-hidden className="text-[11px] text-fg-muted transition-transform group-open/facet:rotate-90">
           ›
         </span>
       </summary>
@@ -225,7 +225,7 @@ function FacetRow({
         </span>
         <span className="truncate">{label}</span>
       </span>
-      {count !== undefined && <span className="font-mono text-[10px] opacity-70">{count}</span>}
+      {count !== undefined && <span className="font-mono text-[11px] opacity-70">{count}</span>}
     </button>
   );
 }
@@ -237,7 +237,7 @@ function TypeTag({ item }: { item: CatalogItem }) {
       data-testid={`catalog-type-tag-${item.id}`}
       data-type={item.type}
       title={meta.title}
-      className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold", meta.cls)}
+      className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold", meta.cls)}
     >
       {meta.label}
     </span>
@@ -287,7 +287,7 @@ function ItemLink({
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-fg-muted/70">{children}</p>;
+  return <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted/70">{children}</p>;
 }
 
 function formatParamDefault(value: unknown): string {
@@ -679,7 +679,7 @@ export function CatalogClient({
     const label = compact || state !== "automated" ? STATE_META[state].label : automatedStateLabel(runners);
     return (
       <span
-        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${STATE_META[state].cls}`}
+        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${STATE_META[state].cls}`}
         data-testid={compact ? undefined : `catalog-kind-tag-${item.id}`}
         data-kind={state}
         title={
@@ -706,7 +706,7 @@ export function CatalogClient({
       const autos = pairedAutomations.get(item.id) ?? [];
       if (autos.length === 0) return null;
       return (
-        <p className="truncate text-[11px] text-fg-muted" data-testid={`catalog-pairing-${item.id}`}>
+        <p className="truncate text-[12px] text-fg-muted" data-testid={`catalog-pairing-${item.id}`}>
           Can be automated:{" "}
           <ItemLink
             label={autos[0].name}
@@ -720,7 +720,7 @@ export function CatalogClient({
     const report = item.pairedReportId ? reportById.get(item.pairedReportId) : undefined;
     if (!report) return null;
     return (
-      <p className="truncate text-[11px] text-fg-muted" data-testid={`catalog-pairing-${item.id}`}>
+      <p className="truncate text-[12px] text-fg-muted" data-testid={`catalog-pairing-${item.id}`}>
         Based on report:{" "}
         <ItemLink
           label={report.name}
@@ -789,7 +789,7 @@ export function CatalogClient({
                 Solution packs <span className="font-normal text-fg-muted">· {visiblePacks.length} ready-made bundles</span>
                 <span aria-hidden className="ml-2 inline-block text-xs text-fg-muted transition-transform group-open/packs:rotate-90">›</span>
               </h2>
-              <p className="text-[11px] text-fg-muted/80">
+              <p className="text-[12px] text-fg-muted/80">
                 Set up several reports at once, or add automation policies in Audit mode (no changes until you enforce).
               </p>
             </div>
@@ -834,7 +834,7 @@ export function CatalogClient({
                       </div>
                       <span
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium",
+                          "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium",
                           remainingCount === 0
                             ? "border-success/35 bg-success/10 text-success"
                             : "border-border/60 bg-surface-2/60 text-fg-muted",
@@ -847,7 +847,7 @@ export function CatalogClient({
                     <div>
                       <span
                         className={cn(
-                          "mb-1 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                          "mb-1 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold",
                           TYPE_META[pack.type].cls,
                         )}
                         data-testid={`catalog-pack-type-${pack.id}`}
@@ -855,7 +855,7 @@ export function CatalogClient({
                         {isAutomation ? "Automation pack" : "Report pack"}
                       </span>
                       <h3 className="text-[13px] font-semibold text-fg">{pack.name}</h3>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-fg-muted">{pack.tagline}</p>
+                      <p className="mt-0.5 text-[12px] leading-relaxed text-fg-muted">{pack.tagline}</p>
                     </div>
                   </div>
 
@@ -866,7 +866,7 @@ export function CatalogClient({
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-2 text-[12px]">
                       <button
                         type="button"
                         onClick={() => setActivePackKey(pack.key)}
@@ -880,7 +880,7 @@ export function CatalogClient({
                           disabled={enablingPackKey !== null}
                           data-testid={`catalog-pack-enable-${pack.id}`}
                           onClick={() => void (isAutomation ? deployAutomationPack(pack) : enableReportPack(pack))}
-                          className="rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/20 disabled:opacity-50"
+                          className="rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-[12px] font-medium text-primary transition-colors hover:bg-primary/20 disabled:opacity-50"
                         >
                           {isBusy
                             ? isAutomation
@@ -904,12 +904,12 @@ export function CatalogClient({
       <div className="lg:grid lg:grid-cols-[208px_minmax(0,1fr)] lg:items-start lg:gap-6">
         <aside className="mb-5 space-y-1 lg:sticky lg:top-[72px] lg:mb-0" data-testid="catalog-toolbar" aria-label="Filters">
           <div className="flex items-center justify-between px-1 pb-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">Filters</span>
+            <span className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">Filters</span>
             {anyFilter && (
               <button
                 type="button"
                 onClick={clearFilters}
-                className="text-[11px] font-medium text-primary hover:underline"
+                className="text-[12px] font-medium text-primary hover:underline"
                 data-testid="toolbar-clear-filters"
               >
                 Reset
@@ -1034,7 +1034,7 @@ export function CatalogClient({
             {activePack && (
               <Chip active onClick={() => setActivePackKey(null)} testId="catalog-pack-active">
                 <span>Pack: {activePack.name}</span>
-                <span className="font-mono text-[10px]">×</span>
+                <span className="font-mono text-[11px]">×</span>
               </Chip>
             )}
             <select
@@ -1128,7 +1128,7 @@ export function CatalogClient({
                     </span>
                     <div className="min-w-0">
                       <h3 className="truncate text-sm font-semibold leading-snug text-fg">{item.name}</h3>
-                      <p className="truncate text-[11px] text-fg-muted">
+                      <p className="truncate text-[12px] text-fg-muted">
                         {TYPE_META[item.type].label} · {CATEGORY_LABEL[item.category]} · {item.service.replace(/^Microsoft /, "")}
                         {item.riskLevel && (
                           <span data-testid={`catalog-risk-${item.id}`} className={cn("ml-1 font-medium", RISK_TEXT[item.riskLevel])}>
@@ -1161,7 +1161,7 @@ export function CatalogClient({
                 {renderPairingLine(item)}
 
                 {/* One quiet meta line + CTA (CTA must not open the drawer) */}
-                <div className="flex items-center justify-between gap-2 text-[11px] text-fg-muted">
+                <div className="flex items-center justify-between gap-2 text-[12px] text-fg-muted">
                   <span className="min-w-0 truncate">
                     {readiness.hasGap && !(item.type === "automation" && automationNotConnected) ? (
                       <span className="font-medium text-warning" title="Grant the missing permissions in Settings → Integrations">
@@ -1209,19 +1209,19 @@ export function CatalogClient({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-fg">{item.name}</span>
-                        <span className="text-[11px] text-fg-muted">
+                        <span className="text-[12px] text-fg-muted">
                           {CATEGORY_LABEL[item.category]} · {item.service}
                         </span>
                         <RiskBadge item={item} />
                         {item.origin !== "builtin" && (
-                          <Badge className="text-[10px]">{CATALOG_ORIGIN_LABEL[item.origin]}</Badge>
+                          <Badge className="text-[11px]">{CATALOG_ORIGIN_LABEL[item.origin]}</Badge>
                         )}
                         {catalogState(runnersOf(item)) !== "available" && renderStateTag(item, true)}
                       </div>
-                      <p className="mt-0.5 truncate text-[11px] text-fg-muted">{item.description}</p>
+                      <p className="mt-0.5 truncate text-[12px] text-fg-muted">{item.description}</p>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-4 font-mono text-[11px]">
+                  <div className="flex shrink-0 items-center gap-4 font-mono text-[12px]">
                     <span className="hidden text-fg-muted md:inline">{cadence}</span>
                     <span className={readiness.hasGap ? "text-warning" : "text-fg-muted"}>{readiness.label}</span>
                     {renderPrimaryCta(item, true)}
@@ -1277,16 +1277,16 @@ export function CatalogClient({
                     <RiskBadge item={selected} />
                     <BadgeCategory category={selected.category} />
                     {renderStateTag(selected)}
-                    <Badge className="font-mono text-[10px]">v{selected.version}</Badge>
+                    <Badge className="font-mono text-[11px]">v{selected.version}</Badge>
                     {selected.type === "report" ? (
                       <>
-                        <Badge className="border-success/30 bg-success/10 text-[10px] text-success">✓ Verified Read-Only</Badge>
-                        <Badge className="text-[10px]">
+                        <Badge className="border-success/30 bg-success/10 text-[11px] text-success">✓ Verified Read-Only</Badge>
+                        <Badge className="text-[11px]">
                           {CATALOG_ORIGIN_LABEL[selected.origin]} report
                         </Badge>
                       </>
                     ) : (
-                      <Badge className="border-warning/30 bg-warning/10 text-[10px] text-warning">Makes changes</Badge>
+                      <Badge className="border-warning/30 bg-warning/10 text-[11px] text-warning">Makes changes</Badge>
                     )}
                     {selected.maturity === "preview" && <Badge className="uppercase tracking-wider">Preview</Badge>}
                   </div>
@@ -1400,7 +1400,7 @@ export function CatalogClient({
 
               {selected.prerequisites.length > 0 && (
                 <div data-testid="catalog-prerequisites">
-                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-fg-muted/70">Requires</p>
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted/70">Requires</p>
                   <ul className="space-y-1 text-[12px] text-fg">
                     {selected.prerequisites.map((p) => (
                       <li key={p}>{p}</li>
@@ -1416,7 +1416,7 @@ export function CatalogClient({
                 >
                   <p className="font-semibold text-danger">Tier-0 permission</p>
                   <p className="mt-1">
-                    This automation needs <code className="font-mono text-[11px]">{selected.tier0Permissions!.join(", ")}</code>.
+                    This automation needs <code className="font-mono text-[12px]">{selected.tier0Permissions!.join(", ")}</code>.
                     With it, the automation app can give itself or anyone more access, so protect it like a Global Admin:
                     certificate credentials only, a Conditional Access policy for the app, and alerts on its sign-ins.
                   </p>
@@ -1436,11 +1436,11 @@ export function CatalogClient({
               {/* Graph permissions (read-only for reports; write for automations, on the automation app) */}
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-fg-muted/70">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted/70">
                     {selected.type === "automation" ? "Graph Permissions (write · automation app)" : "Read-Only Graph Permissions"}
                   </p>
                   {hasGap(selected) && (
-                    <Link href="/settings/integrations/reporting" className="text-[11px] font-medium text-primary hover:underline">
+                    <Link href="/settings/integrations/reporting" className="text-[12px] font-medium text-primary hover:underline">
                       Grant in Integrations →
                     </Link>
                   )}
@@ -1460,16 +1460,16 @@ export function CatalogClient({
                           key={p}
                           className="flex items-center justify-between gap-2 rounded-md border border-border/50 bg-surface px-2.5 py-1.5 text-xs"
                         >
-                          <code className="truncate font-mono text-[11px] text-fg">
+                          <code className="truncate font-mono text-[12px] text-fg">
                             {p}
                             {selected.tier0Permissions?.includes(p) && <span className="ml-1.5 font-sans font-semibold text-danger">Tier-0</span>}
                           </code>
                           {isMissing ? (
-                            <span className="shrink-0 text-[10px] font-semibold text-warning">Missing</span>
+                            <span className="shrink-0 text-[11px] font-semibold text-warning">Missing</span>
                           ) : isGranted ? (
-                            <span className="shrink-0 text-[10px] font-semibold text-success">✓ Granted</span>
+                            <span className="shrink-0 text-[11px] font-semibold text-success">✓ Granted</span>
                           ) : (
-                            <span className="shrink-0 text-[10px] text-fg-muted">Required</span>
+                            <span className="shrink-0 text-[11px] text-fg-muted">Required</span>
                           )}
                         </div>
                       );
@@ -1490,11 +1490,11 @@ export function CatalogClient({
                             {f.label}
                             {f.required && <span className="text-danger"> *</span>}
                           </span>
-                          <code className="truncate font-mono text-[10px] text-fg-muted">
+                          <code className="truncate font-mono text-[11px] text-fg-muted">
                             {formatParamDefault(selectedAutomation.defaultParams[f.key])}
                           </code>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-fg-muted">{f.description}</p>
+                        <p className="mt-0.5 text-[12px] text-fg-muted">{f.description}</p>
                       </div>
                     ))}
                   </div>
@@ -1504,23 +1504,23 @@ export function CatalogClient({
               {/* Specification grid */}
               <div className="grid grid-cols-2 gap-3 rounded-lg border border-border/50 bg-surface p-3.5 text-xs">
                 <div>
-                  <span className="block text-[10px] uppercase tracking-wider text-fg-muted/70">Recommended cadence</span>
+                  <span className="block text-[11px] uppercase tracking-wider text-fg-muted/70">Recommended cadence</span>
                   <span className="mt-0.5 block font-medium capitalize text-fg">{selected.recommendedSchedule}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] uppercase tracking-wider text-fg-muted/70">Data source</span>
+                  <span className="block text-[11px] uppercase tracking-wider text-fg-muted/70">Data source</span>
                   <span className="mt-0.5 block font-medium text-fg">{DATA_SOURCE_BADGE[selected.dataSource].long}</span>
                 </div>
                 {selected.type === "automation" ? (
                   <>
                     <div>
-                      <span className="block text-[10px] uppercase tracking-wider text-fg-muted/70">Recommended mode</span>
+                      <span className="block text-[11px] uppercase tracking-wider text-fg-muted/70">Recommended mode</span>
                       <span className="mt-0.5 block font-medium text-fg" data-testid="catalog-drawer-mode">
                         {selected.recommendedMode === "enforce" ? "Enforce (after an audit)" : "Audit"}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[10px] uppercase tracking-wider text-fg-muted/70">Area</span>
+                      <span className="block text-[11px] uppercase tracking-wider text-fg-muted/70">Area</span>
                       <span className="mt-0.5 block font-medium capitalize text-fg">
                         {selected.subcategory.replace("-", " ")}
                       </span>
@@ -1528,21 +1528,21 @@ export function CatalogClient({
                   </>
                 ) : (
                   <div>
-                    <span className="block text-[10px] uppercase tracking-wider text-fg-muted/70">Baseline diffing</span>
+                    <span className="block text-[11px] uppercase tracking-wider text-fg-muted/70">Baseline diffing</span>
                     <span className="mt-0.5 block font-medium text-fg">
                       {selectedReport?.baselineSupport ? "Enabled (delta alerts)" : "Snapshot only"}
                     </span>
                   </div>
                 )}
                 <div>
-                  <span className="block text-[10px] uppercase tracking-wider text-fg-muted/70">
+                  <span className="block text-[11px] uppercase tracking-wider text-fg-muted/70">
                     {selected.type === "automation" ? "Automation ID" : "Plugin ID"}
                   </span>
-                  <code className="mt-0.5 block truncate font-mono text-[11px] text-fg">{selected.id}</code>
+                  <code className="mt-0.5 block truncate font-mono text-[12px] text-fg">{selected.id}</code>
                 </div>
                 {selectedReport?.recommendedGroup && (
                   <div className="col-span-2 border-t border-border/40 pt-2">
-                    <span className="block text-[10px] uppercase tracking-wider text-fg-muted/70">Default recipient group</span>
+                    <span className="block text-[11px] uppercase tracking-wider text-fg-muted/70">Default recipient group</span>
                     <span className="mt-0.5 block font-medium text-fg">{selectedReport.recommendedGroup}</span>
                   </div>
                 )}
@@ -1577,7 +1577,7 @@ export function CatalogClient({
                         </span>
                         <Link
                           href={selected.type === "automation" ? `?edit=automation:${encodeURIComponent(r.id)}` : `?edit=job:${encodeURIComponent(r.id)}`}
-                          className="shrink-0 text-[11px] font-medium text-primary hover:underline"
+                          className="shrink-0 text-[12px] font-medium text-primary hover:underline"
                         >
                           {selected.type === "automation" ? "Manage →" : "Edit →"}
                         </Link>

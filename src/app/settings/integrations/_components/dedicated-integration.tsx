@@ -503,7 +503,7 @@ export function DedicatedIntegration({
                         />
                         <span>
                           <span className="font-medium text-fg">{opt.label}</span>
-                          <span className="mt-0.5 block text-[11px] text-fg-muted">{opt.hint}</span>
+                          <span className="mt-0.5 block text-[12px] text-fg-muted">{opt.hint}</span>
                         </span>
                       </label>
                     ))}
@@ -700,7 +700,7 @@ export function DedicatedIntegration({
                           { value: "az", label: "Azure CLI" },
                         ]}
                       />
-                      <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-bg p-3 font-mono text-[11px] text-fg">
+                      <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-bg p-3 font-mono text-[12px] text-fg">
                         {scriptTab === "ps" ? certInfo.scripts.powerShell : certInfo.scripts.azCli}
                       </pre>
                     </div>

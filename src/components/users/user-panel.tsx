@@ -45,7 +45,7 @@ export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onCl
       title={
         <>
           {name}
-          {self && <span className="ml-2 text-[11px] font-normal text-fg-muted">(you)</span>}
+          {self && <span className="ml-2 text-[12px] font-normal text-fg-muted">(you)</span>}
         </>
       }
       subtitle={`${ROLE_LABEL[u.role]} · ${STATUS_META[status].label} · ${local ? "Password" : "Microsoft"}`}
@@ -229,7 +229,7 @@ function EmailsForm({ user: u, onSave }: { user: UserRow; onSave: (body: object)
             />
           </div>
         ) : (
-          <button type="button" className="mt-1.5 text-[11px] font-medium text-primary hover:underline" onClick={() => setPicking(true)}>
+          <button type="button" className="mt-1.5 text-[12px] font-medium text-primary hover:underline" onClick={() => setPicking(true)}>
             Pick from Entra ID
           </button>
         )}
@@ -243,7 +243,7 @@ function EmailsForm({ user: u, onSave }: { user: UserRow; onSave: (body: object)
           value={recovery}
           onChange={(e) => setRecovery(e.target.value)}
         />
-        <p className="mt-1.5 text-[11px] text-fg-muted">If set, password reset codes go here instead.</p>
+        <p className="mt-1.5 text-[12px] text-fg-muted">If set, password reset codes go here instead.</p>
       </div>
       {Object.keys(changes).length > 0 && (
         <Button size="sm" type="submit" variant="primary" data-testid="user-email-save">

@@ -14,7 +14,7 @@ export function NeedsALook({ items, totalJobs, activeJobs }: { items: WorkItem[]
   return (
     <section className="space-y-2" data-testid="needs-a-look">
       <div className="flex items-center justify-between">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">Needs a look</h2>
+        <h2 className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">Needs a look</h2>
         {items.length > 0 && (
           <span className="text-xs text-fg-muted">
             {items.length} of {totalJobs} {totalJobs === 1 ? "job" : "jobs"}
@@ -108,7 +108,7 @@ export function ComingUp({ items, totalJobs }: { items: WorkItem[]; totalJobs: n
   return (
     <section className="space-y-2" data-testid="coming-up">
       <div className="flex items-center justify-between">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">Coming up next</h2>
+        <h2 className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">Coming up next</h2>
         <Link href="/jobs" className="text-xs font-medium text-fg-muted hover:text-fg">
           All {totalJobs} {totalJobs === 1 ? "job" : "jobs"} →
         </Link>

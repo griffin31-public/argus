@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 export function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <h2 className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">{title}</h2>
+      <h2 className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">{title}</h2>
       <div className="divide-y divide-border/40 overflow-hidden rounded-lg border border-border/60 bg-surface">{children}</div>
     </section>
   );

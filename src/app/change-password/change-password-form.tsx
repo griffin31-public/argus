@@ -115,7 +115,7 @@ export function ChangePasswordForm() {
           <Button type="submit" variant="primary" disabled={busy || !current || next.length < MIN || !confirm}>
             {busy ? "Saving…" : forced ? "Set password and continue" : "Change password"}
           </Button>
-          <div className="flex justify-between text-[11px] text-fg-muted">
+          <div className="flex justify-between text-[12px] text-fg-muted">
             {forced ? (
               <button
                 type="button"

@@ -75,7 +75,7 @@ export function CatalogAgents({
       {heading && (
         <div className="flex items-center justify-between pt-2">
           <h2 className="text-sm font-semibold text-fg">AI investigations</h2>
-          <Link href="/agents" className="text-[11px] font-medium text-primary hover:underline">
+          <Link href="/agents" className="text-[12px] font-medium text-primary hover:underline">
             Open Investigations →
           </Link>
         </div>
@@ -106,19 +106,19 @@ export function CatalogAgents({
                   </span>
                   <div className="min-w-0">
                     <h3 className="truncate text-sm font-semibold leading-snug text-fg">{t.name}</h3>
-                    <p className="truncate text-[11px] text-fg-muted">
+                    <p className="truncate text-[12px] text-fg-muted">
                       AI investigation · {CATEGORY_LABEL[t.category] ?? t.category} · {firstRun ? "Run on demand" : `runs ${t.schedulePreset}`}
                     </p>
                   </div>
                 </div>
                 {added.length > 0 && (
-                  <span className="shrink-0 rounded-md border border-success/25 bg-success/10 px-1.5 py-0.5 text-[10px] font-medium text-success">
+                  <span className="shrink-0 rounded-md border border-success/25 bg-success/10 px-1.5 py-0.5 text-[11px] font-medium text-success">
                     Added
                   </span>
                 )}
               </div>
               <p className="line-clamp-2 flex-1 text-xs leading-relaxed text-fg-muted">{t.description}</p>
-              <div className="flex items-center justify-between gap-2 text-[11px] text-fg-muted">
+              <div className="flex items-center justify-between gap-2 text-[12px] text-fg-muted">
                 <span className="min-w-0 truncate">
                   {t.tools.includes("propose_automation") ? "Read-only · can suggest fixes" : "Read-only · findings by email"}
                 </span>

@@ -52,7 +52,7 @@ export function SidePanel({
           {icon}
           <div className="min-w-0 flex-1">
             <h2 id="side-panel-title" className="truncate text-sm font-semibold">{title}</h2>
-            {subtitle && <p className="text-[11px] text-fg-muted">{subtitle}</p>}
+            {subtitle && <p className="text-[12px] text-fg-muted">{subtitle}</p>}
           </div>
           <Button size="sm" variant="ghost" onClick={() => ref.current?.close()} aria-label="Close" data-testid={testId ? `${testId}-close` : undefined}>
             ✕
@@ -68,7 +68,7 @@ export function SidePanel({
 export function PanelSection({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
   return (
     <section className={cn("space-y-2.5", className)}>
-      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">{title}</h3>
+      <h3 className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">{title}</h3>
       {children}
     </section>
   );

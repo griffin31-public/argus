@@ -103,7 +103,7 @@ export function RunConsole({ logs }: { logs: Array<{ id: string; timestamp: stri
           logs.map((l) => (
             <div key={l.id} className="flex items-start gap-3 rounded px-2 py-0.5">
               <span className="shrink-0 tabular-nums text-sidebar-fg-muted/50">{new Date(l.timestamp).toLocaleTimeString()}</span>
-              <span className={cn(LEVEL_COLOR[l.level], "shrink-0 text-[10px] font-semibold uppercase")}>[{l.level}]</span>
+              <span className={cn(LEVEL_COLOR[l.level], "shrink-0 text-[11px] font-semibold uppercase")}>[{l.level}]</span>
               <span className="text-sidebar-fg-muted">{l.message}</span>
             </div>
           ))
@@ -121,7 +121,7 @@ export function RowsTable({ rows, total }: { rows: Array<Record<string, string |
     <div className="overflow-x-auto">
       <table className="w-full text-sm" data-testid="run-rows">
         <thead>
-          <tr className="text-left text-[11px] uppercase tracking-wider text-fg-muted">
+          <tr className="text-left text-[12px] uppercase tracking-wider text-fg-muted">
             {cols.map((c) => (
               <th key={c} className="py-1.5 pr-4 font-semibold">{c}</th>
             ))}

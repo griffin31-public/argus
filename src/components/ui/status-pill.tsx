@@ -90,12 +90,12 @@ export function LifecyclePill({ state, title, className }: { state: LifecycleSta
       data-testid="lifecycle-pill"
       data-state={state}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold",
+        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[12px] font-semibold",
         s.cls,
         className,
       )}
     >
-      <span aria-hidden className="font-mono text-[10px]">{s.glyph}</span>
+      <span aria-hidden className="font-mono text-[11px]">{s.glyph}</span>
       {s.label}
     </span>
   );
@@ -106,13 +106,13 @@ export function StatusPill({ status, className }: { status: JobStatus; className
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold",
+        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[12px] font-semibold",
         "transition-all duration-200",
         s.cls,
         className,
       )}
     >
-      <span aria-hidden className="font-mono text-[10px]">{s.glyph}</span>
+      <span aria-hidden className="font-mono text-[11px]">{s.glyph}</span>
       {s.label}
     </span>
   );

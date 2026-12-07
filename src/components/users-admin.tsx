@@ -92,7 +92,7 @@ export function UsersAdmin() {
         onClick={() => setSort((s) => ({ key, dir: s.key === key && s.dir === "asc" ? "desc" : "asc" }))}
       >
         {label}
-        <span aria-hidden className="text-[10px] text-fg-muted/70">{sort.key === key ? (sort.dir === "asc" ? "↑" : "↓") : "↕"}</span>
+        <span aria-hidden className="text-[11px] text-fg-muted/70">{sort.key === key ? (sort.dir === "asc" ? "↑" : "↓") : "↕"}</span>
       </button>
     </th>
   );
@@ -246,9 +246,9 @@ function UserTableRow({
         <button type="button" className="break-all text-left text-fg hover:underline" data-testid={`user-open-${u.username}`}>
           {u.email ?? u.username}
         </button>
-        {self && <span className="ml-2 text-[11px] text-fg-muted">(you)</span>}
+        {self && <span className="ml-2 text-[12px] text-fg-muted">(you)</span>}
         {u.recoveryEmail && (
-          <div className="mt-0.5 break-all text-[11px] text-fg-muted" data-testid={`user-recovery-${u.username}`}>
+          <div className="mt-0.5 break-all text-[12px] text-fg-muted" data-testid={`user-recovery-${u.username}`}>
             Recovery: {u.recoveryEmail}
           </div>
         )}

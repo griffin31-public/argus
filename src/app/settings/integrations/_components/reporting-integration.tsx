@@ -162,7 +162,7 @@ const STEP_TONE: Record<DeployStep["status"], string> = {
 
 function StepNumber({ n }: { n: number }) {
   return (
-    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/70 bg-surface-2 font-mono text-[11px] font-semibold text-fg">
+    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/70 bg-surface-2 font-mono text-[12px] font-semibold text-fg">
       {n}
     </span>
   );
@@ -640,7 +640,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
             <span className={testSteps.auth?.ok ? "text-success" : "text-danger"}>
               {testSteps.auth?.ok ? `✓ 1. Entra Auth (${testSteps.auth.latencyMs} ms)` : `✕ 1. Entra Auth: ${testSteps.auth?.error}`}
             </span>
-            {testSteps.auth?.requestId && !testSteps.auth.ok && <span className="font-mono text-[10px] text-fg-muted">req: {testSteps.auth.requestId}</span>}
+            {testSteps.auth?.requestId && !testSteps.auth.ok && <span className="font-mono text-[11px] text-fg-muted">req: {testSteps.auth.requestId}</span>}
           </div>
           <div className="flex items-center justify-between">
             <span className={testSteps.permissions?.ok ? "text-success" : "text-warning"}>
@@ -648,14 +648,14 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                 ? `✓ 2. Permissions (${testSteps.permissions.granted.length} verified)`
                 : `! 2. Permissions: ${testSteps.permissions?.error ?? `${testSteps.permissions?.missing.length ?? 0} missing`}`}
             </span>
-            {testSteps.permissions?.requestId && !testSteps.permissions.ok && <span className="font-mono text-[10px] text-fg-muted">req: {testSteps.permissions.requestId}</span>}
+            {testSteps.permissions?.requestId && !testSteps.permissions.ok && <span className="font-mono text-[11px] text-fg-muted">req: {testSteps.permissions.requestId}</span>}
           </div>
           <div className={testSteps.mailbox?.ok ? "text-success" : "text-warning"}>
             {testSteps.mailbox?.ok ? `✓ 3. Mailbox (${testSteps.mailbox.note})` : `! 3. Mailbox: ${testSteps.mailbox?.note}`}
           </div>
           {testSteps.ok && (
             <div className="pt-1">
-              <Link href="/dashboard" className="text-[11px] font-medium text-primary hover:underline">
+              <Link href="/dashboard" className="text-[12px] font-medium text-primary hover:underline">
                 Continue to Dashboard →
               </Link>
             </div>
@@ -714,24 +714,24 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
 
                     <div className="grid gap-3 rounded-lg border border-border/50 bg-surface-2/20 p-3.5 text-xs sm:grid-cols-3">
                       <div>
-                        <p className="text-[10px] uppercase tracking-wider text-fg-muted/70">Domain</p>
+                        <p className="text-[11px] uppercase tracking-wider text-fg-muted/70">Domain</p>
                         <p className="mt-0.5 font-mono text-fg">{primaryDomain ?? "—"}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] uppercase tracking-wider text-fg-muted/70">Sender mailbox</p>
+                        <p className="text-[11px] uppercase tracking-wider text-fg-muted/70">Sender mailbox</p>
                         <div className="mt-0.5 flex items-center gap-2">
                           <p className="truncate font-mono text-fg">{mailboxData?.configuredMailbox ?? "Not configured"}</p>
                           <button
                             type="button"
                             onClick={() => { setAdvanced(true); requestAnimationFrame(() => document.getElementById("reporting-advanced")?.scrollIntoView({ block: "start" })); }}
-                            className="shrink-0 text-[11px] font-medium text-primary hover:underline"
+                            className="shrink-0 text-[12px] font-medium text-primary hover:underline"
                           >
                             {mailboxData?.configuredMailbox ? "Change / create" : "Configure"}
                           </button>
                         </div>
                       </div>
                       <div>
-                        <p className="text-[10px] uppercase tracking-wider text-fg-muted/70">Permissions</p>
+                        <p className="text-[11px] uppercase tracking-wider text-fg-muted/70">Permissions</p>
                         <p className="mt-0.5 font-medium uppercase text-fg">{permStatus}</p>
                       </div>
                     </div>
@@ -809,13 +809,13 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                                 <span className={`font-mono font-semibold ${STEP_TONE[s.status]}`}>{STEP_MARK[s.status]}</span>
                                 <div>
                                   <span className="font-medium text-fg">{s.label}</span>
-                                  {s.detail && <p className="text-[11px] text-fg-muted">{s.detail}</p>}
+                                  {s.detail && <p className="text-[12px] text-fg-muted">{s.detail}</p>}
                                   {s.correlationId && (
-                                    <p className="font-mono text-[10px] text-fg-muted/70">Correlation ID: {s.correlationId}</p>
+                                    <p className="font-mono text-[11px] text-fg-muted/70">Correlation ID: {s.correlationId}</p>
                                   )}
                                 </div>
                               </div>
-                              <span className={`font-mono text-[10px] uppercase ${STEP_TONE[s.status]}`}>{s.status}</span>
+                              <span className={`font-mono text-[11px] uppercase ${STEP_TONE[s.status]}`}>{s.status}</span>
                             </li>
                           ))}
                         </ul>
@@ -841,7 +841,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                                   <span className="text-xs font-medium text-fg">
                                     Entra ID recipient groups provisioned ({deploySession.result.provisionedGroups.filter((g) => g.entraLinked).length}/{deploySession.result.provisionedGroups.length})
                                   </span>
-                                  <Link href="/settings/recipients" className="text-[11px] font-medium text-primary hover:underline">
+                                  <Link href="/settings/recipients" className="text-[12px] font-medium text-primary hover:underline">
                                     Manage members →
                                   </Link>
                                 </div>
@@ -860,7 +860,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                   <p className="text-xs font-semibold text-fg">Sender mailbox (Mail.Send)</p>
-                                  <p className="text-[11px] text-fg-muted">
+                                  <p className="text-[12px] text-fg-muted">
                                     Active:{" "}
                                     <code className="font-mono text-fg">
                                       {mailboxData?.configuredMailbox ?? deploySession.result.mailbox ?? "Not configured"}
@@ -879,7 +879,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                                     <button
                                       type="button"
                                       onClick={() => { setAdvanced(true); requestAnimationFrame(() => document.getElementById("reporting-advanced")?.scrollIntoView({ block: "start" })); }}
-                                      className="text-[11px] font-medium text-primary hover:underline"
+                                      className="text-[12px] font-medium text-primary hover:underline"
                                     >
                                       Configure in Advanced →
                                     </button>
@@ -888,7 +888,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               </div>
 
                               {deploySession.result.mailboxNote && !deploySession.result.dedicatedMailboxExists && (
-                                <p className="text-[11px] text-fg-muted">{deploySession.result.mailboxNote}</p>
+                                <p className="text-[12px] text-fg-muted">{deploySession.result.mailboxNote}</p>
                               )}
 
                               <div className="flex flex-wrap items-center gap-2">
@@ -910,7 +910,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               </div>
 
                               {testEmailMsg && (
-                                <p className={`text-[11px] ${testEmailMsg.ok ? "text-success" : "text-danger"}`}>
+                                <p className={`text-[12px] ${testEmailMsg.ok ? "text-success" : "text-danger"}`}>
                                   {testEmailMsg.ok ? "✓ " : "✕ "}
                                   {testEmailMsg.text}
                                 </p>
@@ -984,7 +984,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                             {certInfo?.present ? "Local X.509 certificate ready" : "Generate local RSA-2048 X.509 certificate"}
                           </span>
                           {certInfo?.present && certInfo.thumbprint && (
-                            <p className="font-mono text-[10px] text-fg-muted">
+                            <p className="font-mono text-[11px] text-fg-muted">
                               Thumbprint: {certInfo.thumbprint} · Expires {certInfo.expiresAt?.slice(0, 10)}
                             </p>
                           )}
@@ -1013,7 +1013,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       {showCertScript && certInfo?.present && certInfo.scripts && (
                         <div className="space-y-2 border-t border-border/50 pt-2.5">
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] text-fg-muted">Creates the Entra app, uploads the public <code className="font-mono">.cer</code>, and grants scopes:</span>
+                            <span className="text-[12px] text-fg-muted">Creates the Entra app, uploads the public <code className="font-mono">.cer</code>, and grants scopes:</span>
                             <div className="flex gap-1">
                               <Button type="button" variant={scriptTab === "az" ? "secondary" : "ghost"} size="sm" onClick={() => setScriptTab("az")}>
                                 az CLI
@@ -1023,7 +1023,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               </Button>
                             </div>
                           </div>
-                          <pre className="max-h-48 overflow-auto rounded-md bg-sidebar-bg p-3 font-mono text-[10px] leading-relaxed text-sidebar-fg">
+                          <pre className="max-h-48 overflow-auto rounded-md bg-sidebar-bg p-3 font-mono text-[11px] leading-relaxed text-sidebar-fg">
                             {scriptTab === "az" ? certInfo.scripts.azCli : certInfo.scripts.powerShell}
                           </pre>
                         </div>
@@ -1038,7 +1038,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                         <div key={f.key}>
                           <Label>
                             {f.label}
-                            {current && <span className="ml-2 font-mono text-[10px] text-fg-muted/60">stored: {current.masked}</span>}
+                            {current && <span className="ml-2 font-mono text-[11px] text-fg-muted/60">stored: {current.masked}</span>}
                           </Label>
                           <div className="relative">
                             <Input
@@ -1078,7 +1078,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               </button>
                             )}
                           </div>
-                          {fieldErrors[f.key] && <p className="mt-1 text-[11px] text-danger">{fieldErrors[f.key]}</p>}
+                          {fieldErrors[f.key] && <p className="mt-1 text-[12px] text-danger">{fieldErrors[f.key]}</p>}
                         </div>
                       );
                     })}
@@ -1106,7 +1106,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       </div>
                     </div>
                     <span
-                      className={`rounded-md border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                      className={`rounded-md border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${
                         PERM_TONE[permStatus] ?? "bg-surface-2 text-fg-muted border-border/40"
                       }`}
                     >
@@ -1137,7 +1137,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                         {auditLog.map((a) => {
                           const errText = typeof a.detail?.error === "string" ? a.detail.error : null;
                           return (
-                            <li key={a.id} className="px-3 py-2 text-[11px]">
+                            <li key={a.id} className="px-3 py-2 text-[12px]">
                               <div className="flex items-center justify-between gap-3">
                                 <span className="font-mono text-fg-muted/80">{new Date(a.createdAt).toLocaleString()}</span>
                                 <span className="truncate font-medium text-fg">{a.action}</span>
@@ -1153,7 +1153,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                                   {a.outcome}
                                 </span>
                               </div>
-                              {errText && <p className="mt-1 text-[10px] text-danger">{errText}</p>}
+                              {errText && <p className="mt-1 text-[11px] text-danger">{errText}</p>}
                             </li>
                           );
                         })}
@@ -1195,7 +1195,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                           <button
                             type="button"
                             onClick={() => void loadMailboxes()}
-                            className="mb-1 inline-flex items-center gap-1 text-[11px] text-fg-muted hover:text-fg"
+                            className="mb-1 inline-flex items-center gap-1 text-[12px] text-fg-muted hover:text-fg"
                           >
                             <IconRefresh className="h-3 w-3" /> Refresh
                           </button>
@@ -1296,7 +1296,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                             </div>
                           </div>
                           {showMailboxScript && (
-                            <pre className="max-h-44 overflow-auto rounded bg-sidebar-bg p-3 font-mono text-[10px] leading-relaxed text-sidebar-fg">
+                            <pre className="max-h-44 overflow-auto rounded bg-sidebar-bg p-3 font-mono text-[11px] leading-relaxed text-sidebar-fg">
                               {generatedMailboxScript ?? mailboxData?.sharedMailboxScript}
                             </pre>
                           )}
@@ -1377,7 +1377,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                     <div key={w.id} className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-surface-2/30">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-fg">{w.name}</p>
-                        <p className="truncate font-mono text-[11px] text-fg-muted/60">{w.url}</p>
+                        <p className="truncate font-mono text-[12px] text-fg-muted/60">{w.url}</p>
                       </div>
                       <div className="flex items-center gap-1">
                         {w.lastDeliveryStatus && (

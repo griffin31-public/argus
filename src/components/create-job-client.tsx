@@ -56,7 +56,7 @@ export function CreateJobClient({
     <div className="space-y-5">
       {!cloneId && (
         <div>
-          <p className="mb-2 text-[10px] uppercase tracking-wider text-fg-muted/60">Quick setup</p>
+          <p className="mb-2 text-[11px] uppercase tracking-wider text-fg-muted/60">Quick setup</p>
           <div className="grid gap-3 sm:grid-cols-3" data-testid="quick-presets">
             {PRESETS.map((p) => (
               <button
@@ -69,7 +69,7 @@ export function CreateJobClient({
                 }`}
               >
                 <p className="text-xs font-semibold text-fg">{p.label}</p>
-                <p className="mt-1 text-[11px] text-fg-muted leading-snug">{p.hint}</p>
+                <p className="mt-1 text-[12px] text-fg-muted leading-snug">{p.hint}</p>
               </button>
             ))}
           </div>

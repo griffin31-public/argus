@@ -91,7 +91,7 @@ export function TemplateVisualComposer({
                       style={{ backgroundColor: p.config.accentColor }}
                     />
                   </div>
-                  <p className="mt-1 text-[11px] leading-snug text-fg-muted">{p.description}</p>
+                  <p className="mt-1 text-[12px] leading-snug text-fg-muted">{p.description}</p>
                 </button>
               );
             },

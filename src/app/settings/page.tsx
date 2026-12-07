@@ -309,7 +309,7 @@ export default function GeneralSettingsPage() {
               placeholder={state.detectedOrganizationName || "e.g. Acme Corp"}
               data-testid="organization-display-name"
             />
-            <p className="mt-1 text-[11px] text-fg-muted">
+            <p className="mt-1 text-[12px] text-fg-muted">
               Shown in report headers and emails. Empty uses the name from Microsoft 365
               {state.detectedOrganizationName ? ` (${state.detectedOrganizationName})` : ""}.
             </p>
@@ -318,7 +318,7 @@ export default function GeneralSettingsPage() {
             <div className="flex items-center justify-between gap-2">
               <Label className="mb-0">Time zone</Label>
               {browserTz && TIMEZONES.includes(browserTz) && browserTz !== state.timezone && (
-                <button type="button" onClick={() => setState((s) => ({ ...s, timezone: browserTz }))} className="text-[11px] font-medium text-primary hover:underline">
+                <button type="button" onClick={() => setState((s) => ({ ...s, timezone: browserTz }))} className="text-[12px] font-medium text-primary hover:underline">
                   Use {browserTz.replace(/_/g, " ")}
                 </button>
               )}
@@ -328,7 +328,7 @@ export default function GeneralSettingsPage() {
                 <option key={tz} value={tz}>{tz.replace(/_/g, " ")}</option>
               ))}
             </Select>
-            <p className="mt-1 text-[11px] text-fg-muted">Schedules run and show in this zone.</p>
+            <p className="mt-1 text-[12px] text-fg-muted">Schedules run and show in this zone.</p>
           </div>
           <ThemePicker />
           {saveBar}
@@ -340,7 +340,7 @@ export default function GeneralSettingsPage() {
           <div>
             <Label>Send from</Label>
             <Input type="email" value={state.fromAddress} onChange={(e) => setState((s) => ({ ...s, fromAddress: e.target.value }))} placeholder="The connected mailbox" data-testid="from-address" />
-            <p className="mt-1 text-[11px] text-fg-muted">Leave empty to use the mailbox set up under Integrations.</p>
+            <p className="mt-1 text-[12px] text-fg-muted">Leave empty to use the mailbox set up under Integrations.</p>
           </div>
           <div>
             <Label>Reply-To</Label>
@@ -355,7 +355,7 @@ export default function GeneralSettingsPage() {
           <div>
             <Label>Who gets problem alerts</Label>
             <Input value={state.adminContacts} onChange={(e) => setState((s) => ({ ...s, adminContacts: e.target.value }))} placeholder="ops@contoso.com" data-testid="admin-contacts" />
-            <p className="mt-1 text-[11px] text-fg-muted">Comma-separated. For connection failures and reports that keep failing.</p>
+            <p className="mt-1 text-[12px] text-fg-muted">Comma-separated. For connection failures and reports that keep failing.</p>
           </div>
           <div>
             <Label>Alert when a report fails</Label>
@@ -372,13 +372,13 @@ export default function GeneralSettingsPage() {
                 <option key={v} value={v}>{v === "365" ? "1 year" : `${v} days`}</option>
               ))}
             </Select>
-            <p className="mt-1 text-[11px] text-fg-muted">Older runs are deleted every night. The audit log is kept a year or more.</p>
+            <p className="mt-1 text-[12px] text-fg-muted">Older runs are deleted every night. The audit log is kept a year or more.</p>
           </div>
           <label className="flex cursor-pointer items-start gap-2.5">
             <input type="checkbox" checked={state.suppressEmptyReports} onChange={(e) => setState((s) => ({ ...s, suppressEmptyReports: e.target.checked }))} className="mt-0.5 h-4 w-4 accent-accent" data-testid="suppress-empty" />
             <span>
               <span className="text-sm text-fg">Don&apos;t email empty reports</span>
-              <span className="mt-0.5 block text-[11px] text-fg-muted">When a run finds nothing, no email goes out. Applies to every report.</span>
+              <span className="mt-0.5 block text-[12px] text-fg-muted">When a run finds nothing, no email goes out. Applies to every report.</span>
             </span>
           </label>
           {saveBar}
@@ -396,7 +396,7 @@ export default function GeneralSettingsPage() {
                 <li key={w.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5" data-testid={`mw-row-${w.id}`}>
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium text-fg">{w.name}{w.enabled ? "" : " (paused)"}</span>
-                    <span className="block text-[11px] text-fg-muted">{describeWindow(w)}</span>
+                    <span className="block text-[12px] text-fg-muted">{describeWindow(w)}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
                     <Button variant="ghost" size="sm" onClick={() => void toggleWindow(w)}>{w.enabled ? "Pause" : "Resume"}</Button>

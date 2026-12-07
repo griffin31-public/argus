@@ -79,7 +79,7 @@ function Help({ target }: { target: Target }) {
       </>
     ),
   };
-  return <p className="rounded-lg border border-border/60 bg-surface-2/60 px-3 py-2 text-[11px] leading-relaxed text-fg-muted">{steps[target]}</p>;
+  return <p className="rounded-lg border border-border/60 bg-surface-2/60 px-3 py-2 text-[12px] leading-relaxed text-fg-muted">{steps[target]}</p>;
 }
 
 /** Backups (sidebar): settings rows, each opening its side panel (docs/DESIGN.md). */
@@ -263,15 +263,15 @@ export function BackupsClient() {
           </Button>
           <p className="text-xs leading-relaxed text-fg-muted">
             Argus copies its whole database every day at 03:17 and before each upgrade, keeping the newest {view.keepDaily}{" "}
-            daily copies in <code className="text-[11px]">{view.dir}</code>. A copy restores only with the same{" "}
-            <code className="text-[11px]">ARGUS_MASTER_KEY</code>, so keep that key somewhere other than this server.
+            daily copies in <code className="text-[12px]">{view.dir}</code>. A copy restores only with the same{" "}
+            <code className="text-[12px]">ARGUS_MASTER_KEY</code>, so keep that key somewhere other than this server.
           </p>
           {nowMsg && <p className={cn("text-xs", nowMsg.ok ? "text-success" : "text-danger")} data-testid="backup-now-result">{nowMsg.text}</p>}
           {view.snapshots.length === 0 ? (
             <p className="text-xs text-fg-muted/70">No snapshots yet. The first one is taken tonight, or now with Back up now.</p>
           ) : (
             <table className="w-full text-left text-xs" data-testid="backup-list">
-              <thead className="text-[10px] uppercase tracking-wider text-fg-muted/70">
+              <thead className="text-[11px] uppercase tracking-wider text-fg-muted/70">
                 <tr>
                   <th className="py-1.5 font-medium">Taken</th>
                   <th className="py-1.5 font-medium">Kind</th>
@@ -299,7 +299,7 @@ export function BackupsClient() {
             take the backups with it. Argus holds a key that can only write there.
           </p>
           {last && (
-            <p className={cn("text-[11px]", last.ok ? "text-fg-muted" : "text-danger")} data-testid="remote-last">
+            <p className={cn("text-[12px]", last.ok ? "text-fg-muted" : "text-danger")} data-testid="remote-last">
               Last upload {fmtDate(last.at)}: {last.ok ? `${last.object}${last.bytes ? ` (${fmtSize(last.bytes)})` : ""}` : last.error}
             </p>
           )}
@@ -376,7 +376,7 @@ export function BackupsClient() {
               </label>
             </div>
           </div>
-          <p className="-mt-2 text-[11px] text-fg-muted/60">
+          <p className="-mt-2 text-[12px] text-fg-muted/60">
             Credentials are encrypted in the Argus vault and never shown again. Encrypted copies (<code>.db.enc</code>) open
             only with this server&apos;s master key: <code>bun run db:backup --decrypt in.db.enc out.db</code>.
           </p>

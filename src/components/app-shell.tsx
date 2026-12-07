@@ -177,11 +177,11 @@ function AccountMenu({ me, onNavigate }: { me: CurrentUser | null; onNavigate?: 
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium text-sidebar-fg">{name}</span>
-          <span className="block text-[11px] text-sidebar-fg-muted" data-testid="account-role-label">
+          <span className="block text-[12px] text-sidebar-fg-muted" data-testid="account-role-label">
             {me ? ROLE_LABEL[me.role] : ""}
           </span>
         </span>
-        <span aria-hidden className="text-[10px] text-sidebar-fg-muted">
+        <span aria-hidden className="text-[11px] text-sidebar-fg-muted">
           {open ? "▾" : "▴"}
         </span>
       </button>
@@ -217,7 +217,7 @@ function SidebarBody({
         {NAV_GROUPS.map((group, i) => (
           <div key={group.label} className={cn("flex flex-col gap-0.5", i > 0 && "mt-3 border-t border-sidebar-border/60 pt-3")}>
             {group.label && (
-              <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-sidebar-fg-muted/70">{group.label}</p>
+              <p className="px-3 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-sidebar-fg-muted/70">{group.label}</p>
             )}
             {group.items.filter((n) => (!n.adminOnly || me?.role === "admin") && (!n.needsAi || health.aiEnabled || pathname.startsWith(n.href))).map(({ href, label, icon: Icon, testId }) => {
               const active = activeNavHref(pathname) === href;
@@ -260,14 +260,14 @@ function SidebarBody({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className={cn("status-dot", health.dotClass)} />
-            <span className="text-[11px] font-medium text-sidebar-fg-muted">{health.label}</span>
+            <span className="text-[12px] font-medium text-sidebar-fg-muted">{health.label}</span>
           </div>
           <div className="flex items-center gap-1">
             <ThemeToggle />
           </div>
         </div>
         <div className="mt-1 flex items-center gap-2">
-          {health.version && <p className="font-mono text-[10px] text-sidebar-fg-muted/50">v{health.version}</p>}
+          {health.version && <p className="font-mono text-[11px] text-sidebar-fg-muted/50">v{health.version}</p>}
           {health.env && health.env !== "production" && (
             <span
               data-testid="env-badge"
@@ -384,7 +384,7 @@ export function AppShell({ title, actions, children }: { title: string; actions?
               <span
                 data-testid="view-only-badge"
                 title="Your role can look but not change anything. Ask an admin for Operator access."
-                className="shrink-0 rounded-full border border-border/70 px-2 py-0.5 text-[11px] font-medium text-fg-muted"
+                className="shrink-0 rounded-full border border-border/70 px-2 py-0.5 text-[12px] font-medium text-fg-muted"
               >
                 View only
               </span>
@@ -401,7 +401,7 @@ export function AppShell({ title, actions, children }: { title: string; actions?
               className="hidden h-8 items-center gap-1.5 rounded-lg border border-border/70 px-2.5 text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg sm:inline-flex"
             >
               <span>Search</span>
-              <kbd className="rounded border border-border/70 bg-surface-2 px-1 font-mono text-[10px]">⌘K</kbd>
+              <kbd className="rounded border border-border/70 bg-surface-2 px-1 font-mono text-[11px]">⌘K</kbd>
             </button>
             {actions}
           </div>

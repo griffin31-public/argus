@@ -114,7 +114,7 @@ export function ActivityRuns({ initialSource = "all" }: { initialSource?: "all" 
           <option value="failed">Failed</option>
         </Select>
         {total !== null && (
-          <span className="ml-auto text-[11px] text-fg-muted" data-testid="run-count">
+          <span className="ml-auto text-[12px] text-fg-muted" data-testid="run-count">
             {rows.length}
             {total !== rows.length ? ` of ${total}` : ""} runs
           </span>
@@ -149,13 +149,13 @@ export function ActivityRuns({ initialSource = "all" }: { initialSource?: "all" 
                   <span className="min-w-0 flex-1 truncate font-medium text-fg" title={r.errorMessage ?? undefined}>
                     {r.name}
                     {r.mode && (
-                      <span className="ml-2 text-[10px] font-normal capitalize text-fg-muted">{r.mode}</span>
+                      <span className="ml-2 text-[11px] font-normal capitalize text-fg-muted">{r.mode}</span>
                     )}
                   </span>
-                  <span className="w-[150px] text-right font-mono text-[11px] text-fg-muted">{runSummary(r)}</span>
-                  <span className="w-[56px] text-right font-mono text-[11px] text-fg-muted">{formatDuration(r.durationMs)}</span>
-                  <span className="w-[72px] text-right text-[11px] capitalize text-fg-muted">{r.trigger ?? "—"}</span>
-                  <RelativeTime iso={r.startedAt} className="w-[80px] text-right text-[11px] text-fg-muted" />
+                  <span className="w-[150px] text-right font-mono text-[12px] text-fg-muted">{runSummary(r)}</span>
+                  <span className="w-[56px] text-right font-mono text-[12px] text-fg-muted">{formatDuration(r.durationMs)}</span>
+                  <span className="w-[72px] text-right text-[12px] capitalize text-fg-muted">{r.trigger ?? "—"}</span>
+                  <RelativeTime iso={r.startedAt} className="w-[80px] text-right text-[12px] text-fg-muted" />
                 </Link>
               ))
             )}

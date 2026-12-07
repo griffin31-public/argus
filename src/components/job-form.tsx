@@ -330,7 +330,7 @@ export function JobForm({
 
         {requiredPermissions.length > 0 && (
           permStatus === "ok" && !showPerms ? (
-            <p className="text-[11px] text-fg-muted" data-testid="permissions-ok-line">
+            <p className="text-[12px] text-fg-muted" data-testid="permissions-ok-line">
               ✓ Microsoft Graph permissions for this report are granted.{" "}
               <button type="button" onClick={() => setShowPerms(true)} className="underline underline-offset-2 hover:text-fg">Show</button>
             </p>
@@ -339,9 +339,9 @@ export function JobForm({
               <p className="text-xs font-semibold text-fg">Microsoft Graph permissions for this report</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {requiredPermissions.map((perm) => (
-                  <span key={perm} className="rounded-md border border-border/60 bg-surface px-2 py-0.5 font-mono text-[10px] text-fg">{perm}</span>
+                  <span key={perm} className="rounded-md border border-border/60 bg-surface px-2 py-0.5 font-mono text-[11px] text-fg">{perm}</span>
                 ))}
-                <span className="rounded-md border border-warning/40 bg-warning/10 px-2 py-0.5 font-mono text-[10px] text-warning">Mail.Send</span>
+                <span className="rounded-md border border-warning/40 bg-warning/10 px-2 py-0.5 font-mono text-[11px] text-warning">Mail.Send</span>
               </div>
               <GraphConsent variant="compact" reportScopes={requiredPermissions} />
             </div>
@@ -352,7 +352,7 @@ export function JobForm({
         <div>
           <div className="flex items-center justify-between gap-2">
             <Label className="mb-0">Send to</Label>
-            <Link href="/settings/recipients" className="text-[11px] font-medium text-primary hover:underline">Manage groups →</Link>
+            <Link href="/settings/recipients" className="text-[12px] font-medium text-primary hover:underline">Manage groups →</Link>
           </div>
           <div className="mt-1.5">
             <GroupLookup groups={recipientGroups} value={v.recipientGroupIds} onChange={(ids) => set("recipientGroupIds", ids)} />
@@ -369,7 +369,7 @@ export function JobForm({
             </div>
           )}
           {v.recipientGroupIds.length === 0 && legacyEmails.length === 0 && (
-            <p className="mt-1 text-[11px] text-fg-muted/70">
+            <p className="mt-1 text-[12px] text-fg-muted/70">
               {globalRecipients.length > 0
                 ? `No group picked: goes to the default recipients (${globalRecipients.join(", ")}).`
                 : "Pick at least one group, or the report has no one to go to."}
@@ -402,7 +402,7 @@ export function JobForm({
               data-testid="job-cron"
             />
           )}
-          <p className="mt-1 text-[11px] text-fg-muted" data-testid="schedule-summary">
+          <p className="mt-1 text-[12px] text-fg-muted" data-testid="schedule-summary">
             {runs.length > 0 ? `Next: ${runs.slice(0, 2).map((d) => formatInZone(d, tz)).join(" · ")} (${tz})` : "No upcoming runs: check the schedule."}
           </p>
         </div>
@@ -472,7 +472,7 @@ export function JobForm({
     <Card>
       <CardHeader>
         <CardTitle>{mode === "edit" ? "Edit report" : "Set up report"}</CardTitle>
-        {reportName && <span className="text-[10px] uppercase tracking-wider text-fg-muted/60">{reportName}</span>}
+        {reportName && <span className="text-[11px] uppercase tracking-wider text-fg-muted/60">{reportName}</span>}
       </CardHeader>
       <CardContent className="space-y-5">{body}</CardContent>
     </Card>

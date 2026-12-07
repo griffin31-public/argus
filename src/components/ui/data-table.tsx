@@ -87,7 +87,7 @@ export function DataTable<T>({
                   key={col.key}
                   aria-sort={sortable ? ariaSort : undefined}
                   className={cn(
-                    "border-b border-border/70 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-fg-muted",
+                    "border-b border-border/70 px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wider text-fg-muted",
                     col.align === "right" ? "text-right" : "text-left",
                     col.headerClassName,
                   )}

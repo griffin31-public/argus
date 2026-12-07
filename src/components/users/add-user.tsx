@@ -105,11 +105,11 @@ export function AddUser({ onDone }: { onDone: (n: Notice) => Promise<void> }) {
           Email them an invitation to sign in with Microsoft
         </label>
       ) : (
-        <p className="text-[11px] text-fg-muted">
+        <p className="text-[12px] text-fg-muted">
           Argus emails them a one-time password. It works for one sign-in, then they must choose their own.
         </p>
       )}
-      <p className="text-[11px] text-fg-muted" data-testid="user-add-role-hint">
+      <p className="text-[12px] text-fg-muted" data-testid="user-add-role-hint">
         {ROLE_LABEL[role]}: {ROLE_DESCRIPTION[role]}
       </p>
       {error && (

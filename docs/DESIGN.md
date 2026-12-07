@@ -56,6 +56,12 @@ never in a form on the page and never on a separate edit page.
   not "Send condition: count_gt 0".
 - Things not in this release say **Coming soon** and are not clickable (AI).
 
+## Text size
+
+- The type scale is one step larger than Tailwind's default (`--text-xs` 13px, `--text-sm` 15px,
+  `--text-base` 17px in `src/app/globals.css`). Use those classes; change the scale there, not per screen.
+- Small labels are 12px at the least; 11px only for tiny tags and badges. Never below 11px.
+
 ## Status and colour
 
 - Green = fine, amber = needs a look, red = broken or destructive, blue = Audit / informational.

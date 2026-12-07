@@ -21,11 +21,11 @@ interface CapabilityData {
 }
 
 function State({ ok, unknown }: { ok: boolean; unknown?: boolean }) {
-  if (unknown) return <span className="text-[11px] font-medium text-fg-muted">Not verified yet</span>;
+  if (unknown) return <span className="text-[12px] font-medium text-fg-muted">Not verified yet</span>;
   return ok ? (
-    <span className="text-[11px] font-medium text-success">Ready</span>
+    <span className="text-[12px] font-medium text-success">Ready</span>
   ) : (
-    <span className="text-[11px] font-medium text-warning">Needs attention</span>
+    <span className="text-[12px] font-medium text-warning">Needs attention</span>
   );
 }
 
@@ -84,11 +84,11 @@ export function CapabilityPanel() {
         <div className="flex items-start justify-between gap-4 px-5 py-3">
           <div>
             <p className="text-sm text-fg">Read reports</p>
-            <p className="mt-0.5 text-[11px] text-fg-muted">
+            <p className="mt-0.5 text-[12px] text-fg-muted">
               {data.groups.read.length} read-only application permissions used by the report catalog.
             </p>
             {v && v.read.missing.length > 0 && v.readable && (
-              <p className="mt-1 text-[11px] text-warning">Missing: {v.read.missing.join(", ")}</p>
+              <p className="mt-1 text-[12px] text-warning">Missing: {v.read.missing.join(", ")}</p>
             )}
           </div>
           <State ok={Boolean(v?.read.ok)} unknown={unknown} />
@@ -97,7 +97,7 @@ export function CapabilityPanel() {
         <div className="flex items-start justify-between gap-4 px-5 py-3">
           <div>
             <p className="text-sm text-fg">Send email</p>
-            <p className="mt-0.5 text-[11px] text-fg-muted">
+            <p className="mt-0.5 text-[12px] text-fg-muted">
               Mail.Send, from one sender
               {v?.deliver.sender.address ? (
                 <>
@@ -125,7 +125,7 @@ export function CapabilityPanel() {
             />
             <span>
               <span className="text-sm text-fg">Manage Entra groups (optional)</span>
-              <span className="mt-0.5 block text-[11px] text-fg-muted">
+              <span className="mt-0.5 block text-[12px] text-fg-muted">
                 Lets Argus create Entra security groups and change their members. Requests
                 Group.ReadWrite.All, a broad write permission. Off: recipient groups stay local,
                 and linked Entra groups are read-only.
@@ -133,7 +133,7 @@ export function CapabilityPanel() {
             </span>
           </label>
           {data.directoryWrites ? <State ok={Boolean(v?.directoryWrite.ok)} unknown={unknown} /> : (
-            <span className="text-[11px] font-medium text-fg-muted">Off</span>
+            <span className="text-[12px] font-medium text-fg-muted">Off</span>
           )}
         </div>
       </CardContent>

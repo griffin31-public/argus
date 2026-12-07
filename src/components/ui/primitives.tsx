@@ -96,7 +96,7 @@ export function Badge({ className, ...props }: React.HTMLAttributes<HTMLSpanElem
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border border-border/40 bg-surface-2/80 px-2 py-0.5 text-[10px] font-medium text-fg-muted",
+        "inline-flex items-center rounded-md border border-border/40 bg-surface-2/80 px-2 py-0.5 text-[11px] font-medium text-fg-muted",
         className,
       )}
       {...props}
@@ -114,7 +114,7 @@ export function BadgeCategory({ category, className }: { category: string; class
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider border",
+        "inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider border",
         tones[category] ?? "bg-surface-2 text-fg-muted border-border/40",
         className,
       )}

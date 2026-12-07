@@ -45,10 +45,10 @@ export function Metric({ label, value, hint, trend, tone = "default" }: MetricPr
           </span>
         )}
       </div>
-      <p className="mt-2 text-[10px] font-medium uppercase tracking-widest text-fg-muted">
+      <p className="mt-2 text-[11px] font-medium uppercase tracking-widest text-fg-muted">
         {label}
       </p>
-      {hint && <p className="mt-1 text-[11px] leading-relaxed text-fg-muted/70">{hint}</p>}
+      {hint && <p className="mt-1 text-[12px] leading-relaxed text-fg-muted/70">{hint}</p>}
     </div>
   );
 }
