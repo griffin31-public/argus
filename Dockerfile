@@ -50,6 +50,7 @@ RUN bun install --frozen-lockfile --production \
 # directly with Bun (migrate, seed, container-start, auth:*, db:backup), the
 # migrations, and the report plugin manifests/fixtures read from disk.
 COPY --from=build /app/.next ./.next
+COPY public ./public
 COPY tsconfig.json next.config.mjs ./
 COPY drizzle ./drizzle
 COPY examples ./examples
