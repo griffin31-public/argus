@@ -27,6 +27,8 @@ import {
   CATALOG_CATEGORIES,
   automatedStateLabel,
   automationsByPairedReport,
+  CATALOG_ORIGIN_LABEL,
+  CATALOG_ORIGINS,
   catalogItemKey,
   catalogState,
   countCatalogItems,
@@ -36,6 +38,7 @@ import {
   type CatalogCategory,
   type CatalogItem,
   type CatalogItemType,
+  type CatalogOrigin,
   type CatalogReportInput,
   type CatalogRunnerRef,
   type CatalogSortMode,
@@ -334,6 +337,7 @@ export function CatalogClient({
   const typeFilter: CatalogTypeFilter = agentView ? "all" : typeView;
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [serviceFilter, setServiceFilter] = useState<string>("all");
+  const [originFilter, setOriginFilter] = useState<"all" | CatalogOrigin>("all");
   const [activePackKey, setActivePackKey] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<CatalogSortMode>("recommended");
   const [viewMode, setViewMode] = useState<ViewMode>("cards");
@@ -466,6 +470,7 @@ export function CatalogClient({
         type: typeFilter,
         category,
         service: serviceFilter,
+        origin: originFilter,
         state: stateFilter,
         keys: activePack ? new Set(activePack.itemKeys) : null,
         previewOnly,
@@ -480,6 +485,7 @@ export function CatalogClient({
     typeFilter,
     category,
     serviceFilter,
+    originFilter,
     stateFilter,
     activePack,
     previewOnly,
@@ -498,6 +504,7 @@ export function CatalogClient({
     query.trim() !== "" ||
     category !== "all" ||
     serviceFilter !== "all" ||
+    originFilter !== "all" ||
     activePackKey !== null ||
     stateFilter !== "all" ||
     previewOnly ||
@@ -507,6 +514,7 @@ export function CatalogClient({
     setQuery("");
     setCategory("all");
     setServiceFilter("all");
+    setOriginFilter("all");
     setActivePackKey(null);
     setStateFilter("all");
     setPreviewOnly(false);
@@ -972,6 +980,21 @@ export function CatalogClient({
             ))}
           </FacetSection>
 
+          {typedCounts.origins.builtin < typedItems.length && (
+            <FacetSection title="Source" open testId="catalog-origin-chips">
+              {CATALOG_ORIGINS.filter((o) => typedCounts.origins[o] > 0).map((o) => (
+                <FacetRow
+                  key={o}
+                  active={originFilter === o}
+                  onClick={() => setOriginFilter((cur) => (cur === o ? "all" : o))}
+                  label={CATALOG_ORIGIN_LABEL[o]}
+                  count={typedCounts.origins[o]}
+                  testId={`catalog-origin-${o}`}
+                />
+              ))}
+            </FacetSection>
+          )}
+
           <FacetSection title="Status" open={stateFilter !== "all"} testId="catalog-kind-chips">
             {(["automated", "paused", "available"] as const).map((k) =>
               typedCounts.states[k] > 0 || k !== "paused" ? (
@@ -1136,6 +1159,11 @@ export function CatalogClient({
                             Preview
                           </span>
                         )}
+                        {item.origin !== "builtin" && (
+                          <span data-testid={`catalog-origin-tag-${item.id}`} className="ml-1.5 font-medium text-primary">
+                            {CATALOG_ORIGIN_LABEL[item.origin]}
+                          </span>
+                        )}
                       </p>
                     </div>
                   </div>
@@ -1200,6 +1228,9 @@ export function CatalogClient({
                           {CATEGORY_LABEL[item.category]} · {item.service}
                         </span>
                         <RiskBadge item={item} />
+                        {item.origin !== "builtin" && (
+                          <Badge className="text-[10px]">{CATALOG_ORIGIN_LABEL[item.origin]}</Badge>
+                        )}
                         {catalogState(runnersOf(item)) !== "available" && renderStateTag(item, true)}
                       </div>
                       <p className="mt-0.5 truncate text-[11px] text-fg-muted">{item.description}</p>
@@ -1267,11 +1298,7 @@ export function CatalogClient({
                       <>
                         <Badge className="border-success/30 bg-success/10 text-[10px] text-success">✓ Verified Read-Only</Badge>
                         <Badge className="text-[10px]">
-                          {selectedReport?.source === "community"
-                            ? "Community report"
-                            : selectedReport?.source === "declarative"
-                              ? "Custom YAML/JSON"
-                              : "Built-in plugin"}
+                          {CATALOG_ORIGIN_LABEL[selected.origin]} report
                         </Badge>
                       </>
                     ) : (
