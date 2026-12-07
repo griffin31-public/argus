@@ -21,22 +21,24 @@ export default function LoginPage() {
         <LoginForm />
       </Suspense>
       {/* Sits right under the form, so the page reads as one block on tall screens. */}
-      <footer className="mt-12 w-full max-w-[440px] border-t border-border pt-6 text-center text-sm text-fg-muted" data-testid="login-footer">
-        <a
-          href="https://www.griffin31.com/"
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-2 hover:text-fg"
-        >
-          Powered by
-          {/* eslint-disable-next-line @next/next/no-img-element -- tiny static wordmark, no optimizer needed */}
-          <img src="/brand/griffin31-wordmark-dark.png" alt="Griffin31" width={95} height={26} className="h-[26px] w-auto dark:hidden" />
-          {/* eslint-disable-next-line @next/next/no-img-element -- tiny static wordmark, no optimizer needed */}
-          <img src="/brand/griffin31-wordmark-light.png" alt="Griffin31" width={95} height={26} className="hidden h-[26px] w-auto dark:block" />
-        </a>
-        <p className="mt-2 flex items-center justify-center gap-1.5">
+      <footer className="mt-12 w-full max-w-[560px] text-sm text-fg-muted" data-testid="login-footer">
+        <div className="mx-auto mb-6 max-w-[440px] border-t border-border" />
+        <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
+          <a
+            href="https://www.griffin31.com/"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 hover:text-fg"
+          >
+            Powered by
+            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static wordmark, no optimizer needed */}
+            <img src="/brand/griffin31-wordmark-dark.png" alt="Griffin31" width={95} height={26} className="h-[26px] w-auto dark:hidden" />
+            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static wordmark, no optimizer needed */}
+            <img src="/brand/griffin31-wordmark-light.png" alt="Griffin31" width={95} height={26} className="hidden h-[26px] w-auto dark:block" />
+          </a>
+          <span className="-ml-1">,</span>
           <CoffeeIcon />
-          Caffeine and questionable life choices.
+          caffeine and questionable life choices.
         </p>
       </footer>
     </main>
