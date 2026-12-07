@@ -205,7 +205,7 @@ function SidebarBody({
     <>
       {/* Logo area */}
       <div className="relative z-10 mx-4 mt-5 mb-6 flex items-center gap-3">
-        <ArgusMark className="h-7 w-7 shrink-0" />
+        <ArgusMark className="h-7 w-7 shrink-0 text-sidebar-fg" />
         <div>
           <p className="text-base font-semibold leading-none tracking-[-0.01em] text-sidebar-fg">Argus</p>
           <p className="mt-1 text-[9px] uppercase tracking-[0.22em] text-sidebar-fg-muted/70">M365 Notifications</p>

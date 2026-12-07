@@ -254,37 +254,18 @@ export function ArgusEmptyArt({ className }: { className?: string }) {
 }
 
 /**
- * Argus logo — an eye set within a shield, flat theme-aware vector mark.
+ * Argus logo: three bars and an offset accent bar. The bars follow the text color,
+ * so the mark reads on light and dark backgrounds; the accent uses the theme's primary.
  */
 export function ArgusMark({ className, mono = false }: { className?: string; mono?: boolean }) {
   return (
-    <svg className={className} width={28} height={28} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      {/* Shield */}
-      <path
-        d="M16 2.5 5 6.2v8.3c0 6.3 4.4 11.4 11 13 6.6-1.6 11-6.7 11-13V6.2Z"
-        fill={mono ? "none" : "hsl(var(--primary))"}
-        stroke={mono ? "currentColor" : "none"}
-        strokeWidth={mono ? 1.6 : 0}
-      />
-      {/* Eye */}
-      <path
-        d="M9 13.5S11.6 9.5 16 9.5 23 13.5 23 13.5 20.4 17.5 16 17.5 9 13.5 9 13.5Z"
-        fill="none"
-        stroke={mono ? "currentColor" : "hsl(var(--primary-fg))"}
-        strokeWidth={1.7}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Pupil */}
-      <circle cx="16" cy="13.5" r="2.1" fill={mono ? "currentColor" : "hsl(var(--primary-fg))"} />
-      {/* Vigilance rays below the eye */}
-      <path
-        d="M12.5 21h7M14 23.5h4"
-        stroke={mono ? "currentColor" : "hsl(var(--primary-fg))"}
-        strokeOpacity={mono ? 0.6 : 0.85}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-      />
+    <svg className={className} width={28} height={28} viewBox="0 0 96 96" aria-hidden="true">
+      <g transform="translate(5.5 18.5)" fill="currentColor">
+        <rect x="0" y="0" width="62" height="11" rx="0.7" />
+        <rect x="0" y="16" width="62" height="11" rx="0.7" />
+        <rect x="0" y="32" width="62" height="11" rx="0.7" />
+        <rect x="23" y="48" width="62" height="11" rx="0.7" fill={mono ? "currentColor" : "hsl(var(--primary))"} />
+      </g>
     </svg>
   );
 }
