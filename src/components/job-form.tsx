@@ -274,6 +274,13 @@ export function JobForm({
         setBusy(false);
         // The edit page remounts this form, so pass the reason along by code (not free text).
         if (!jobId && json.data?.id && !onDone) router.replace(`/jobs/${json.data.id}/edit?paused=${blockers[0].code}`);
+        if (onDone && !jobId && json.data?.id) {
+          // Created inside the side panel: reopen it on the saved job, so the next Save edits it instead of creating another.
+          const url = new URL(window.location.href);
+          url.searchParams.delete("new");
+          url.searchParams.set("edit", `job:${json.data.id}`);
+          router.replace(`${url.pathname}?${url.searchParams.toString()}`, { scroll: false });
+        }
         if (onDone) router.refresh();
       } else if (json.success) {
         if (onDone) onDone();
