@@ -46,7 +46,7 @@ Install Argus, a self-hosted Microsoft 365 reporting app, on this machine with D
 2. Get the code: `git clone https://github.com/griffin31-public/argus.git && cd argus` (if an `argus` folder with install.sh already exists, cd into it and `git pull` instead).
 3. Run `./install.sh` (no argument = Docker). It is safe to re-run. It writes ARGUS_MASTER_KEY into .env, pulls ghcr.io/griffin31-public/argus:latest, starts the `argus` container, waits until it is healthy and prints a one-time setup code. If port 8100 is taken, run `PORT=<free port> ./install.sh`.
 4. Verify: `curl -fsk https://localhost:8100/api/health` (use your port if you changed it) must return `"status":"healthy"`. If it does not, read `docker compose logs --tail 100 argus` and fix what it shows.
-5. Report back to me: the sign-in link install.sh printed (https://localhost:8100/login?setup=<code>, or your port; if you missed it, get the code with `docker exec argus bun run --silent auth:setup-code`), and that my browser will warn about the self-signed certificate once.
+5. Report back to me: the sign-in link install.sh printed (https://localhost:8100/login#setup=<code>, or your port; if you missed it, get the code with `docker exec argus bun run --silent auth:setup-code`), and that my browser will warn about the self-signed certificate once.
 
 Rules: do NOT create the admin account yourself, I choose my own password. Never print, commit or upload .env or ARGUS_MASTER_KEY; tell me to back up .env, because losing that key makes stored credentials unrecoverable. Do not use `./install.sh local` or `./install.sh dev`: they run in the foreground and never return.
 ```

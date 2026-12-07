@@ -33,7 +33,7 @@ Using an AI coding agent? Copy the prompt in [README.md](README.md#quick-start).
 ## First sign-in
 
 1. Open **`https://localhost:8100`** (`http://localhost:8100` for local Bun installs). Your browser will warn about the self-signed certificate once — accept it to continue.
-2. Open the link `./install.sh` prints (`…/login?setup=…`): the **one-time setup code** is already filled in. Choose a username and password, and add your email: your first reports go there.
+2. Open the link `./install.sh` prints (`…/login#setup=…`): the **one-time setup code** is already filled in. Choose a username and password, and add your email: your first reports go there.
    - Need the code again? Run `docker exec argus bun run auth:setup-code` (local: `bun run auth:setup-code`).
 3. Follow [SETUP.md](docs/04-Guides/SETUP.md) to connect Microsoft 365 and turn on your first reports.
 

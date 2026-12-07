@@ -22,7 +22,7 @@ export function LoginForm() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  // install.sh prints /login?setup=<code> so first sign-in needs no typing.
+  // install.sh prints /login#setup=<code> (a fragment never reaches server logs); ?setup= still works.
   const [setupCode, setSetupCode] = useState(params.get("setup") ?? "");
   // Errors from the Microsoft sign-in callback arrive as ?error=…
   const [error, setError] = useState<string | null>(params.get("error"));
@@ -37,9 +37,12 @@ export function LoginForm() {
 
   useEffect(() => {
     // Keep the code out of the address bar once it is in the form.
-    if (params.has("setup")) {
+    const fromHash = new URLSearchParams(window.location.hash.slice(1)).get("setup");
+    if (fromHash) setSetupCode(fromHash);
+    if (fromHash || params.has("setup")) {
       const url = new URL(window.location.href);
       url.searchParams.delete("setup");
+      url.hash = "";
       window.history.replaceState(null, "", url);
     }
   }, [params]);
