@@ -1,7 +1,7 @@
 id: sign-in-anomalies
 version: 1.0.0
 title: Daily Interactive Sign-in Failures and Legacy Clients
-summary: Interactive sign-ins over the last 24 hours (UTC). The table groups failures by user, app and error code. Legacy-client activity is counted separately.
+summary: Interactive sign-ins over the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client activity is counted separately.
 category: identity
 service: Microsoft Entra ID
 icon: entra
@@ -29,9 +29,6 @@ tables:
     "50053": { reason: Account locked after too many attempts, recommendation: "Investigate the source IP for brute force, then unlock the user if it's legitimate." }
     "50055": { reason: Password expired, recommendation: Have the user reset their password. }
     "50057": { reason: Account is disabled, recommendation: "Expected for offboarded users; otherwise investigate why it's being used." }
-    "50074": { reason: MFA required but not completed, recommendation: Confirm the user can complete MFA on their device. }
-    "50076": { reason: MFA required, recommendation: Make sure the user is registered for MFA. }
-    "50079": { reason: MFA registration required, recommendation: Ask the user to finish MFA registration. }
     "53003": { reason: Blocked by a Conditional Access policy, recommendation: "Usually expected policy enforcement — confirm it's intended." }
     "65001": { reason: Consent is required, recommendation: "Verify the app and requested permissions before approving any consent." }
     "50011": { reason: App redirect URL mismatch, recommendation: "The app's reply/redirect URI doesn't match its Entra registration — fix the app's redirect URI." }
@@ -43,13 +40,40 @@ derive:
   - { key: client, field: clientAppUsed, format: [trim, lower] }
   - { key: userKey, fields: [userId, userPrincipalName, id] }
   - { key: appKey, fields: [appId, appDisplayName] }
+  # Interrupts (MFA prompt, MFA registration, "stay signed in", device auth, SSO hand-offs) are
+  # steps of a normal sign-in, not failures.
+  - key: interrupted
+    cases:
+      - { when: [{ field: status.errorCode, in: [50072, 50074, 50076, 50079, 50097, 50125, 50140, 50158, 81010, 81012, '50072', '50074', '50076', '50079', '50097', '50125', '50140', '50158', '81010', '81012'] }], value: true }
+      - { else: true, value: false }
 where:
   - { field: status.errorCode, notEmpty: true }
   - { field: status.errorCode, notIn: [0, '0'] }
+  - { field: interrupted, equals: false }
 stats:
   totalSignIns: { count: all }
   failedSignIns: { count: matched }
-  legacyAuthSignIns: { count: all, where: [{ field: client, in: [other clients, imap, imap4, pop, pop3, smtp, authenticated smtp, exchange activesync] }] }
+  interruptedSignIns: { count: all, where: [{ field: interrupted, equals: true }] }
+  legacyAuthSignIns:
+    count: all
+    where:
+      - field: client
+        in:
+          - other clients
+          - imap
+          - imap4
+          - pop
+          - pop3
+          - smtp
+          - authenticated smtp
+          - exchange activesync
+          - mapi over http
+          - exchange web services
+          - autodiscover
+          - outlook anywhere (rpc over http)
+          - offline address book
+          - exchange online powershell
+          - reporting web services
   distinctCountries: { distinct: location.countryOrRegion }
   usersWithFailures: { list: userPrincipalName, from: matched, unique: true }
 display:

@@ -1,7 +1,7 @@
 id: dlp-alerts
 version: 1.0.0
 title: DLP Alerts
-summary: Microsoft Purview DLP alerts from the shared security alert feed. Multiple alerts can belong to one incident.
+summary: Microsoft Purview DLP alerts created in the last seven days (UTC) from the shared security alert feed. Multiple alerts can belong to one incident.
 category: security
 service: Microsoft Purview
 icon: purview
@@ -23,7 +23,7 @@ tags:
   - data-protection
 graph:
   path: /security/alerts_v2
-  filter: serviceSource eq 'dataLossPrevention'
+  filter: "serviceSource eq 'dataLossPrevention' and createdDateTime ge {{daysAgo:7}}"
 where:
   - { field: serviceSource, equals: dataLossPrevention }
   - { field: id, notEmpty: true }

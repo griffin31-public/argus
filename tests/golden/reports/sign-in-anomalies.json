@@ -4,9 +4,10 @@
   ],
   "count": 5,
   "variables": {
-    "totalSignIns": 7,
+    "totalSignIns": 8,
     "failedSignIns": 5,
-    "legacyAuthSignIns": 2,
+    "interruptedSignIns": 1,
+    "legacyAuthSignIns": 3,
     "distinctCountries": 3,
     "usersWithFailures": "alice@contoso.example, bob@contoso.example, carol@contoso.example, erin@contoso.example"
   },

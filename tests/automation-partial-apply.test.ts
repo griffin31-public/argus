@@ -29,8 +29,9 @@ function tenant(failOn: "PATCH" | "POST") {
     if (method === failOn && !writes.some((w) => w.startsWith("ROLLBACK"))) throw new Error(`Graph 503 on ${method} ${path}`);
   };
   const transport: AutomationGraphTransport = {
-    get: async <T,>() => ({
-      value: [{ id: USER, userPrincipalName: "leaver@contoso.com", displayName: "Leaver", onPremisesSyncEnabled: null, employeeLeaveDateTime: "2026-01-01T00:00:00Z" }] as T[],
+    // Only the user read answers; role and group reads find no admins.
+    get: async <T,>(path: string) => ({
+      value: (!path.startsWith("/users") ? [] : [{ id: USER, userPrincipalName: "leaver@contoso.com", displayName: "Leaver", onPremisesSyncEnabled: null, employeeLeaveDateTime: "2026-01-01T00:00:00Z" }]) as T[],
       latencyMs: 1,
     }),
     getOne: async <T,>() => ({ data: {} as T, latencyMs: 1 }),

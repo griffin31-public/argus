@@ -1,6 +1,6 @@
 {
   "requests": [
-    "GET /security/alerts_v2?$filter=serviceSource eq 'dataLossPrevention'"
+    "GET /security/alerts_v2?$filter=serviceSource eq 'dataLossPrevention' and createdDateTime ge 2026-06-08T12:00:00Z"
   ],
   "count": 0,
   "variables": {

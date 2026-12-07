@@ -8,6 +8,9 @@
     ]
   },
   "reads": [
+    "GET /roleManagement/directory/roleAssignments?$select=principalId",
+    "GET /roleManagement/directory/roleEligibilityScheduleInstances?$select=principalId",
+    "GET /groups?$filter=isAssignableToRole eq true&$select=id",
     "GET /identityProtection/riskyUsers?$filter=riskState eq 'atRisk'&$select=id,userPrincipalName,userDisplayName,riskLevel,riskState,riskDetail,riskLastUpdatedDateTime&$top=500",
     "GET1 /users/00000000-0000-4000-8000-000000000041?$select=id,userPrincipalName,accountEnabled,onPremisesSyncEnabled,signInSessionsValidFromDateTime"
   ],

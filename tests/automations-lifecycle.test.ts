@@ -19,7 +19,8 @@ function fakeTransport(routes: Record<string, unknown[] | Record<string, unknown
   const find = (path: string) => {
     const key = Object.keys(routes).sort((a, b) => b.length - a.length).find((k) => path.startsWith(k));
     // No directory role holders unless a test says so.
-    if (!key && path.startsWith("/roleManagement/directory/roleAssignments")) return [];
+    if (!key && path.startsWith("/roleManagement/directory/")) return [];
+    if (!key && path.startsWith("/groups?$filter=isAssignableToRole")) return [];
     if (!key) throw new Error(`unexpected GET ${path}`);
     return routes[key];
   };

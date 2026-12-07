@@ -11,9 +11,9 @@
   "reads": [
     "GET /subscribedSkus?$select=skuId,skuPartNumber",
     "GET /users?$filter=accountEnabled eq false and userType eq 'Member'&$select=id,userPrincipalName,displayName,assignedLicenses,licenseAssignmentStates&$top=500",
-    "GET /users/00000000-0000-4000-8000-000000000071/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole",
-    "GET /users/00000000-0000-4000-8000-000000000072/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole",
-    "GET /users/00000000-0000-4000-8000-000000000074/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole"
+    "GET /users/00000000-0000-4000-8000-000000000071/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole,mailEnabled",
+    "GET /users/00000000-0000-4000-8000-000000000072/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole,mailEnabled",
+    "GET /users/00000000-0000-4000-8000-000000000074/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole,mailEnabled"
   ],
   "planError": null,
   "plan": {

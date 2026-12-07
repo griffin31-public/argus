@@ -45,6 +45,8 @@ const signIns = [
   { id: "si-5", userPrincipalName: "dave@contoso.example", appDisplayName: "Teams", status: { errorCode: 0 }, location: { countryOrRegion: "DE" }, clientAppUsed: "Mobile Apps and Desktop clients", createdDateTime: daysAgo(0.4) },
   { id: "si-6", userPrincipalName: "erin@contoso.example", appDisplayName: "Teams", status: { errorCode: 53003 }, location: {}, createdDateTime: daysAgo(0.5) },
   { id: "si-7", userPrincipalName: "frank@contoso.example" },
+  // An MFA prompt is an interrupt, not a failure; MAPI over HTTP is a legacy client.
+  { id: "si-8", userPrincipalName: "gina@contoso.example", appDisplayName: "Outlook", status: { errorCode: 50074 }, location: { countryOrRegion: "IL" }, clientAppUsed: "MAPI Over HTTP", createdDateTime: daysAgo(0.6) },
 ];
 
 const caSignIns = [

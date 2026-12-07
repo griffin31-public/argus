@@ -1,7 +1,7 @@
 id: provisioning-summary
 version: 1.0.0
 title: Provisioning Log Summary
-summary: HR-to-Entra and SCIM sync events — surfaces failed and skipped provisioning.
+summary: Failed and skipped HR-to-Entra and SCIM provisioning events from the last 24 hours (UTC).
 category: infrastructure
 service: Microsoft Entra ID
 icon: entra
@@ -23,7 +23,9 @@ tags:
   - sync
 graph:
   # /auditLogs/provisioning does not allow $select.
+  # The endpoint filters with gt / lt, not ge / le.
   path: /auditLogs/provisioning
+  filter: "activityDateTime gt {{daysAgo:1}}"
   top: 999
 where:
   - { field: provisioningStatusInfo.status, in: [failure, skipped] }

@@ -26,6 +26,13 @@ All notable changes to Argus are documented here. Format follows
   admins skipped by lifecycle automations, break-glass users verified, CA lockout and CIDR checks, two
   Global Admins kept, unread mailboxes and OAuth clients reported instead of treated as clean, valid
   authorization-policy values only, and more.
+- Second catalog review: PIM-eligible admins and members of role-assignable groups count as admins in the
+  lifecycle automations and high-risk containment; containment skips accounts already disabled; the CA baseline
+  checks break-glass exclusions before enabling a policy; guest delete waits past the disable threshold;
+  disabled-user group removal skips mail-enabled groups. Guest cleanup, device hygiene, licence reclaim and app
+  secret hygiene ask for narrower scopes. DLP alerts, provisioning and custom attribute audit reports read a
+  fixed time window; sign-in interrupts (MFA prompts) are no longer counted as failures; risky user and app
+  `atRisk` counts no longer include confirmed compromises; MFA registration leaves guests out.
 - **Manual Graph Query** only sends relative Graph paths, and paging only follows Graph nextLinks.
 - A missing built-in `reports/` or `automations/` folder is reported instead of loading an empty catalog.
 
