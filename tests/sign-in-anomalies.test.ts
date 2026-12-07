@@ -1,5 +1,8 @@
 import { test, expect, describe } from "bun:test";
-import { signInAnomaliesReport, type SignIn } from "../src/services/reports/sign-in-anomalies";
+import { requireReport } from "../src/services/reports/registry";
+
+const signInAnomaliesReport = requireReport("sign-in-anomalies");
+type SignIn = Record<string, unknown>;
 
 describe("sign-in-anomalies summarize", () => {
   const rows: SignIn[] = [

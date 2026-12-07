@@ -1,8 +1,11 @@
 import { expect, test, describe } from "bun:test";
 import type { GraphTransport } from "../src/services/graph/client";
-import { riskyUsersReport } from "../src/services/reports/catalog";
-import { riskyServicePrincipalsReport } from "../src/services/reports/catalog-new";
-import { riskDetectionsReport, spRiskDetectionsReport } from "../src/services/reports/catalog-tier3";
+import { requireReport } from "../src/services/reports/registry";
+
+const riskDetectionsReport = requireReport("risk-detections");
+const riskyServicePrincipalsReport = requireReport("risky-service-principals");
+const riskyUsersReport = requireReport("risky-users");
+const spRiskDetectionsReport = requireReport("sp-risk-detections");
 
 /** Records every path the report asks the transport for. */
 function recordingTransport(): { transport: GraphTransport; paths: string[] } {

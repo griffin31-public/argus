@@ -1,7 +1,12 @@
 import { expect, test, describe } from "bun:test";
 import { parseCsv } from "../src/services/graph/client";
-import { mailboxQuotaReport, teamsUserActivityReport, activeUsersCountsReport } from "../src/services/reports/catalog-csv";
-import { riskDetectionsReport, spSignInsReport } from "../src/services/reports/catalog-tier3";
+import { requireReport } from "../src/services/reports/registry";
+
+const activeUsersCountsReport = requireReport("active-users-counts");
+const mailboxQuotaReport = requireReport("mailbox-quota");
+const riskDetectionsReport = requireReport("risk-detections");
+const spSignInsReport = requireReport("sp-sign-ins");
+const teamsUserActivityReport = requireReport("teams-user-activity");
 
 describe("parseCsv", () => {
   test("parses headers + rows, handles quoted fields with commas/quotes", () => {

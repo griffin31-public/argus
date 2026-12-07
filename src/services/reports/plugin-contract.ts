@@ -1,8 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { GraphTransport } from "@/services/graph/client";
 import type { ReportDefinition, ReportPlugin } from "./types";
-import { scanPluginSource, validatePlugin } from "@/plugins/security";
+import { validatePlugin } from "@/plugins/security";
 import { loadDeclarativePlugins, type DeclarativePluginEntry } from "@/plugins/declarative";
 import { materializeFixture, type CommunityReportEntry } from "@/plugins/community";
 import { getCommunityEntry, getDeclarativeEntry, getQuarantinedPlugins, getYamlReportEntry, listReports } from "./registry";
@@ -11,14 +10,13 @@ import { getCommunityEntry, getDeclarativeEntry, getQuarantinedPlugins, getYamlR
  * Shared report-plugin contract (`argus.report/v1`).
  *
  * Single source of truth for `scripts/validate-plugins.ts` (CI) and
- * `tests/plugin-contract.test.ts`. Covers BOTH built-in plugins
- * (`src/plugins/reports/<id>/plugin.ts` + `fixtures.json`) and declarative
- * runtime plugins (`*.json|*.yaml` with an inline `fixtures` block).
+ * `tests/plugin-contract.test.ts`. Covers built-in YAML reports (`reports/`),
+ * community reports and declarative runtime plugins (`*.json|*.yaml` with an
+ * inline `fixtures` block).
  *
  * Server/CLI only — uses `node:fs`; never import from client components.
  */
 
-export const BUILTIN_PLUGINS_DIR = join(process.cwd(), "src", "plugins", "reports");
 /** Declarative example plugins shipped with the repo (contract-tested in CI). */
 export const DECLARATIVE_EXAMPLES_DIR = join(process.cwd(), "examples", "plugins");
 
@@ -40,7 +38,7 @@ export interface PluginContractTarget {
   label: string;
   source: PluginSource;
   plugin: unknown;
-  /** Raw fixture (fixtures.json contents or inline declarative `fixtures`). `undefined` = missing. */
+  /** Raw fixture (the YAML `fixture` or inline declarative `fixtures`). `undefined` = missing. */
   fixture: unknown;
   /** Declarative only: the declared output columns every summarized row must match exactly. */
   declaredColumns?: string[];
@@ -92,12 +90,6 @@ export function parsePluginFixture(raw: unknown): { ok: true; fixture: PluginFix
       csvRows: raw.csvRows as Record<string, string>[] | undefined,
     },
   };
-}
-
-/** Read a fixture JSON file. Returns `undefined` when the file does not exist. */
-export function readFixtureFile(path: string): unknown {
-  if (!existsSync(path)) return undefined;
-  return JSON.parse(readFileSync(path, "utf8")) as unknown;
 }
 
 /** An offline `GraphTransport` that replays a fixture for every call. */
@@ -259,32 +251,6 @@ export function findDuplicateIds(results: Array<{ id: string; label: string }>):
   return errors;
 }
 
-/** Built-in plugin folders (`src/plugins/reports/*`), sorted. */
-export function listBuiltinPluginFolders(dir = BUILTIN_PLUGINS_DIR): string[] {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .map((d) => d.name)
-    .sort();
-}
-
-/**
- * Static checks for one built-in folder: required files and the plugin source
- * security scan over every non-test `.ts` file.
- */
-export function checkBuiltinFolder(folder: string, dir = BUILTIN_PLUGINS_DIR): string[] {
-  const folderPath = join(dir, folder);
-  const errors: string[] = [];
-  if (!existsSync(join(folderPath, "plugin.ts"))) errors.push(`${folder}: missing plugin.ts`);
-  if (!existsSync(join(folderPath, "fixtures.json"))) errors.push(`${folder}: missing fixtures.json`);
-  for (const file of readdirSync(folderPath)) {
-    if (!file.endsWith(".ts") || file.endsWith(".test.ts")) continue;
-    const src = readFileSync(join(folderPath, file), "utf8");
-    errors.push(...scanPluginSource(src, `src/plugins/reports/${folder}/${file}`));
-  }
-  return errors;
-}
-
 /** Contract target for a declarative plugin entry (manifest + inline fixture). */
 export function declarativeTarget(entry: DeclarativePluginEntry): PluginContractTarget {
   return {
@@ -311,7 +277,7 @@ export function communityTarget(entry: CommunityReportEntry): PluginContractTarg
  * Contract targets for every report the runtime registry exposes (built-in AND
  * declarative), plus registry quarantine entries reported as errors.
  */
-export function collectRegistryTargets(builtinDir = BUILTIN_PLUGINS_DIR): {
+export function collectRegistryTargets(): {
   targets: PluginContractTarget[];
   errors: string[];
 } {
@@ -348,7 +314,7 @@ export function collectRegistryTargets(builtinDir = BUILTIN_PLUGINS_DIR): {
             ...(yamlEntry.spec.fixture.value ? { rows: yamlEntry.spec.fixture.value } : {}),
             ...(yamlEntry.spec.fixture.csvRows ? { csvRows: yamlEntry.spec.fixture.csvRows } : {}),
           }
-        : readFixtureFile(join(builtinDir, report.id, "fixtures.json")),
+        : undefined,
       expectedId: report.id,
     });
   }

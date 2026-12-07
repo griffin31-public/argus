@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import type { ReportPlugin, ReportSummary } from "@/services/reports/types";
+import type { ReportPlugin } from "@/services/reports/types";
+import { buildReportRuntime, type ReportPipeline } from "./yaml-reports";
 import { PLUGIN_API_VERSION } from "./sdk";
 import { isAllowedReadOnlyPermission, pluginManifestSchema } from "./security";
 
@@ -57,18 +58,31 @@ function parseYamlOrJson(raw: string, ext: ".json" | ".yaml" | ".yml"): unknown 
   throw new Error("YAML parsing requires Bun runtime");
 }
 
-function toFlatCell(value: unknown): string | number {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string") return value;
-  if (typeof value === "boolean") return String(value);
-  if (value === null || value === undefined) return "—";
-  return JSON.stringify(value);
+/**
+ * The same steps a built-in YAML report runs, from the shared tools: the
+ * request as written, `filterEquals` as equals tests, up to `rowLimit` rows
+ * with "—" for empty cells.
+ */
+export function declarativePipeline(spec: DeclarativePluginSpec): ReportPipeline {
+  const { query } = spec;
+  return {
+    graph: { api: "v1.0", format: query.mode, path: query.endpoint },
+    where: Object.entries(query.filterEquals ?? {}).map(([field, equals]) => ({ field, equals })),
+    count: "matched",
+    stats: {
+      totalRecords: { count: "input" },
+      matchedRecords: { count: "matched" },
+      columns: { value: query.columns.join(", ") },
+    } as ReportPipeline["stats"],
+    display: { from: "matched", limit: query.rowLimit ?? 50 },
+    columns: query.columns.map((c) => ({ key: c, field: c, default: "—" })) as ReportPipeline["columns"],
+    ...(query.rowKeyColumn ? { rowKey: `{{${query.rowKeyColumn}}}` } : {}),
+  };
 }
 
 /** Compile a validated declarative JSON/YAML plugin into a sandboxed `ReportPlugin`. */
 export function buildDeclarativePlugin(spec: DeclarativePluginSpec): ReportPlugin<Record<string, unknown>> {
   const { query } = spec;
-  const limit = query.rowLimit ?? 50;
   return {
     apiVersion: PLUGIN_API_VERSION,
     id: spec.id,
@@ -89,39 +103,7 @@ export function buildDeclarativePlugin(spec: DeclarativePluginSpec): ReportPlugi
     dataSource: spec.dataSource ?? (query.mode === "csv" ? "usage-csv" : "graph-v1"),
     metrics: spec.metrics ? (Object.freeze([...spec.metrics]) as string[]) : undefined,
     author: spec.author ?? "Custom Plugin",
-    async fetch(transport) {
-      if (query.mode === "csv") {
-        if (!transport.getCsv) throw new Error("CSV transport unavailable");
-        return (await transport.getCsv(query.endpoint)).rows;
-      }
-      return (await transport.get<Record<string, unknown>>(query.endpoint)).value;
-    },
-    summarize(rows): ReportSummary {
-      const filters = Object.entries(query.filterEquals ?? {});
-      const matched =
-        filters.length === 0
-          ? rows
-          : rows.filter((r) => filters.every(([k, expected]) => r[k] === expected));
-      const mapped = matched.slice(0, limit).map((r) => {
-        const out: Record<string, string | number> = {};
-        for (const col of query.columns) {
-          out[col] = toFlatCell(r[col]);
-        }
-        return out;
-      });
-      return {
-        count: matched.length,
-        variables: {
-          totalRecords: rows.length,
-          matchedRecords: matched.length,
-          columns: query.columns.join(", "),
-        },
-        rows: mapped,
-      };
-    },
-    ...(query.rowKeyColumn
-      ? { rowKey: (row: Record<string, string | number>) => String(row[query.rowKeyColumn!] ?? "") }
-      : {}),
+    ...buildReportRuntime(declarativePipeline(spec)),
   };
 }
 
