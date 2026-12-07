@@ -286,6 +286,8 @@ export function isPublicPath(pathname: string): boolean {
     pathname === "/api/auth/microsoft/callback" ||
     pathname === "/icon.svg" ||
     pathname === "/favicon.ico" ||
+    // Static brand images shown on the login page.
+    pathname.startsWith("/brand/") ||
     pathname.startsWith("/_next/")
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { safeNextPath } from "@/lib/auth/access";
 import { ArgusMark } from "@/components/icons";
-import { Button, Card, CardContent, Input, Label } from "@/components/ui/primitives";
+import { Button, Input, Label } from "@/components/ui/primitives";
 import { ForgotPassword } from "./forgot-password";
 
 type Mode = "loading" | "login" | "setup";
@@ -27,7 +27,6 @@ export function LoginForm() {
   // Errors from the Microsoft sign-in callback arrive as ?error=…
   const [error, setError] = useState<string | null>(params.get("error"));
   const [busy, setBusy] = useState(false);
-  const [microsoft, setMicrosoft] = useState(false);
   const [canReset, setCanReset] = useState(false);
   const [resetChannel, setResetChannel] = useState<"email" | "log">("email");
   const [containerName, setContainerName] = useState("argus");
@@ -58,7 +57,6 @@ export function LoginForm() {
     void fetch("/api/auth/providers")
       .then((r) => r.json())
       .then((b) => {
-        setMicrosoft(Boolean(b.data?.microsoft));
         setCanReset(Boolean(b.data?.passwordReset));
         if (b.data?.resetChannel === "log") setResetChannel("log");
         if (typeof b.data?.containerName === "string") setContainerName(b.data.containerName);
@@ -95,27 +93,20 @@ export function LoginForm() {
   }
 
   const isSetup = mode === "setup";
-  const title = forgot ? "Reset your password" : isSetup ? "Create the admin account" : "Sign in to Argus";
+  const title = forgot ? "Reset your password" : isSetup ? "Set up Argus" : "Argus";
   const subtitle = forgot
     ? resetChannel === "log"
       ? "Argus writes a code to its log, then you choose a new password."
       : "We email you a code, then you choose a new password."
-    : isSetup
-    ? "First run: choose the username and password you will sign in with."
-    : microsoft
-      ? "Use your Microsoft 365 account, or an Argus account."
-      : "Enter your username and password.";
+    : null;
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardContent className="p-6">
-        <div className="mb-6 flex items-center gap-3">
-          <ArgusMark className="h-8 w-8 shrink-0 text-fg" />
-          <div>
-            <h1 className="text-base font-semibold leading-none text-fg">{title}</h1>
-            <p className="mt-1.5 text-xs text-fg-muted">{subtitle}</p>
-          </div>
-        </div>
+    <div className="w-full max-w-sm">
+      <div className="mb-9 flex flex-col items-center text-center">
+        <ArgusMark className="h-[72px] w-[72px] text-fg" />
+        <h1 className="mt-3 text-[28px] font-semibold leading-tight tracking-tight text-fg">{title}</h1>
+        {subtitle && <p className="mt-2 text-xs text-fg-muted">{subtitle}</p>}
+      </div>
 
         {forgot ? (
           <ForgotPassword
@@ -140,28 +131,6 @@ export function LoginForm() {
               {notice}
             </p>
           )}
-          {microsoft && !isSetup && (
-            <div className="mb-5 space-y-4">
-              <a
-                href={`/api/auth/microsoft/start?next=${encodeURIComponent(safeNextPath(params.get("next")))}`}
-                data-testid="sign-in-microsoft"
-                className="flex h-10 w-full items-center justify-center gap-2.5 rounded-md border border-border bg-surface text-sm font-medium text-fg transition-colors hover:bg-surface-2"
-              >
-                <svg aria-hidden viewBox="0 0 21 21" className="h-4 w-4">
-                  <rect x="1" y="1" width="9" height="9" fill="#f25022" />
-                  <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
-                  <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
-                  <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
-                </svg>
-                Sign in with Microsoft
-              </a>
-              <div className="flex items-center gap-3 text-[12px] uppercase tracking-wider text-fg-muted">
-                <span className="h-px flex-1 bg-border" />
-                or with an Argus account
-                <span className="h-px flex-1 bg-border" />
-              </div>
-            </div>
-          )}
           <form onSubmit={submit} className="flex flex-col gap-4" data-testid="login-form">
             {isSetup && (
               <div>
@@ -180,8 +149,7 @@ export function LoginForm() {
                   aria-describedby="setup-code-hint"
                 />
                 <p id="setup-code-hint" className="mt-1.5 text-xs text-fg-muted">
-                  Proves you run this server. <code className="font-mono text-fg">./install.sh</code> printed it when
-                  Argus started; it&apos;s also in the Argus log.
+                  Printed by <code className="font-mono text-fg">./install.sh</code> and in the Argus log.
                 </p>
               </div>
             )}
@@ -261,7 +229,7 @@ export function LoginForm() {
             {!isSetup && mode === "login" && canReset && (
               <button
                 type="button"
-                className="self-center text-xs font-medium text-primary hover:underline"
+                className="self-center text-xs text-fg-muted hover:text-fg"
                 data-testid="forgot-password-link"
                 onClick={() => {
                   setForgot(true);
@@ -283,7 +251,6 @@ export function LoginForm() {
           </form>
         </>
         )}
-      </CardContent>
-    </Card>
+    </div>
   );
 }
