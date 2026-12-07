@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, Button, Input, Label, Segmented, Select } from "@/components/ui/primitives";
+import { Card, CardContent, CardHeader, CardTitle, Button, Input, Label, Select } from "@/components/ui/primitives";
 
 type Kind = "user" | "group" | "app";
 type Mode = "report" | "skip";
@@ -166,17 +166,18 @@ export function ProtectedAccountsCard() {
 
         <div className="space-y-2 border-t border-border/50 pt-4">
           <Label className="mb-0">When an automation would change a protected account</Label>
-          <Segmented<Mode>
+          <Select
             value={mode}
-            onChange={(v) => {
-              setMode(v);
+            aria-label="When an automation would change a protected account"
+            onChange={(e) => {
+              setMode(e.target.value as Mode);
               setMsg(null);
             }}
-            options={[
-              { value: "report", label: "Show it as skipped" },
-              { value: "skip", label: "Skip quietly" },
-            ]}
-          />
+            data-testid="protected-mode"
+          >
+            <option value="report">Show it as skipped</option>
+            <option value="skip">Skip quietly</option>
+          </Select>
           <p className="text-xs text-fg-muted/80">
             {mode === "report"
               ? "Listed in the run as skipped."
