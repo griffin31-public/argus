@@ -6,7 +6,7 @@ category: identity
 riskLevel: medium
 service: Microsoft Entra ID
 icon: entra
-permissions: [User.ReadWrite.All, AuditLog.Read.All, RoleManagement.Read.Directory]
+permissions: [User.EnableDisableAccount.All, User.DeleteRestore.All, User.Read.All, AuditLog.Read.All, RoleManagement.Read.Directory, GroupMember.Read.All]
 prerequisites:
   - "Microsoft Entra ID P1 or P2 (signInActivity)"
 schedule: weekly
@@ -27,11 +27,16 @@ params:
   - key: remediationAction
     label: Remediation Action
     type: select
-    description: Disable sign-in first. Delete mode only soft-deletes guests that are already disabled (30-day Entra recycle bin).
+    description: Disable sign-in first. Delete mode only soft-deletes guests that are already disabled and stale for the threshold plus the waiting days (30-day Entra recycle bin).
     defaultValue: disable
     options:
       - { value: disable, label: Block Sign-In (accountEnabled = false) }
       - { value: delete, label: Soft-Delete Guest (30-day Entra Recycle Bin) }
+  - key: deleteWaitDays
+    label: Extra Days Before Delete
+    type: number
+    description: In delete mode a guest must be stale for the threshold plus this many days, so a guest disabled by the last disable run is not deleted straight away (minimum 7).
+    defaultValue: 30
   - key: excludedDomains
     label: Partner Allowlist Domains
     type: string_list
@@ -46,16 +51,35 @@ inputs:
   unredeemedDays: { number: unredeemedInviteDays, default: 30, min: 1 }
   inactiveDays: { number: inactiveSignInDays, default: 90, min: 7 }
   mode: { choice: remediationAction, options: [disable, delete], default: disable }
+  deleteWait: { number: deleteWaitDays, default: 30, min: 7 }
   excludedDomains: { list: excludedDomains }
   excludedUpns: { list: excludedGuestUpns }
 plan:
   collect:
     # Directory role holders are never changed by a bulk lifecycle rule: handle admins by hand.
+    # Standing assignments, PIM-eligible ones, and members of role-assignable groups all count.
     privileged:
       read:
         path: /roleManagement/directory/roleAssignments
         select: [principalId]
       value: { field: principalId }
+      unique: true
+    # Needs P2; a tenant without PIM has no eligible assignments.
+    eligible:
+      optional: true
+      read:
+        path: /roleManagement/directory/roleEligibilityScheduleInstances
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
+    roleGroupMembers:
+      read:
+        path: /groups
+        filter: isAssignableToRole eq true
+        select: [id]
+      steps:
+        - read: { path: "/groups/{{id}}/members?$select=id", as: members, list: true }
+      value: { each: { items: members, value: { field: item.id } } }
       unique: true
   read:
     path: /users
@@ -68,15 +92,24 @@ plan:
     - { key: inviteAge, ageDays: inviteDate }
     - { key: lastActivityIso, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime, createdDateTime] }
     - { key: inactiveAge, ageDays: lastActivityIso }
+    # Delete waits longer than disable, so the two runs never act on a guest at once.
+    - key: waitDays
+      cases:
+        - { when: [{ field: input.mode, equals: delete }], field: input.deleteWait }
+        - { else: true, value: 0 }
+    - { key: inviteLimit, sum: [input.unredeemedDays, waitDays] }
+    - { key: inactiveLimit, sum: [input.inactiveDays, waitDays] }
     - key: staleReason
       cases:
-        - when: [{ field: externalUserState, equals: PendingAcceptance }, { field: inviteAge, atLeast: input.unredeemedDays }]
-          template: "Unredeemed B2B invitation pending for {{inviteAge}} days (threshold: {{input.unredeemedDays}}d)"
-        - when: [{ field: inactiveAge, atLeast: input.inactiveDays }]
-          template: "No B2B guest sign-in activity for {{inactiveAge}} days (threshold: {{input.inactiveDays}}d)"
+        - when: [{ field: externalUserState, equals: PendingAcceptance }, { field: inviteAge, atLeast: inviteLimit }]
+          template: "Unredeemed B2B invitation pending for {{inviteAge}} days (threshold: {{inviteLimit}}d)"
+        - when: [{ field: inactiveAge, atLeast: inactiveLimit }]
+          template: "No B2B guest sign-in activity for {{inactiveAge}} days (threshold: {{inactiveLimit}}d)"
   evaluate:
     - { field: id, notEmpty: true }
     - { field: id, notInList: lists.privileged, ignoreCase: true }
+    - { field: id, notInList: lists.eligible, ignoreCase: true }
+    - { field: id, notInList: lists.roleGroupMembers, ignoreCase: true }
     - { field: userPrincipalName, notInList: input.excludedUpns, ignoreCase: true }
     - { field: mail, notInList: input.excludedUpns, ignoreCase: true }
     - { field: domain, notInList: input.excludedDomains, ignoreCase: true }

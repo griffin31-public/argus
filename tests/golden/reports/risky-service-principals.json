@@ -6,7 +6,7 @@
   "variables": {
     "totalFlagged": 3,
     "highRisk": 3,
-    "atRisk": 3,
+    "atRisk": 2,
     "compromised": 1,
     "topRisky": "Payroll Connector, app-2, —"
   },

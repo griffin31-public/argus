@@ -1,7 +1,7 @@
 id: custom-attr-audits
 version: 1.0.0
 title: Custom Security Attribute Audit
-summary: Audit log of custom security attribute definition and assignment changes.
+summary: Custom security attribute definition and assignment changes from the last seven days (UTC).
 category: infrastructure
 service: Microsoft Entra ID
 icon: entra
@@ -20,10 +20,11 @@ tags:
   - audit
   - beta
 graph:
-  # Beta only, and the endpoint rejects $select.
+  # Beta only, and the endpoint rejects $select. $top is capped at 100; the transport pages the rest.
   api: beta
   path: /auditLogs/customSecurityAttributeAudits
-  top: 500
+  filter: "activityDateTime ge {{daysAgo:7}} and activityDateTime le {{now}}"
+  top: 100
 count: all
 stats:
   totalChanges: { count: all }

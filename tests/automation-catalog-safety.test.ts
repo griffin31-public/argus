@@ -61,6 +61,12 @@ describe("stale-b2b-guest-cleanup", () => {
     expect(actions.map((a) => a.targetId)).toEqual([gid(2)]);
   });
 
+  test("delete mode waits past the threshold, so a guest disabled by the last run is not deleted at once", async () => {
+    const justDisabled = [{ ...guests[1], signInActivity: { lastSignInDateTime: daysAgo(100) } }];
+    const actions = await planOf("stale-b2b-guest-cleanup", { remediationAction: "delete" }, (p) => (bare(p) === "/users" ? justDisabled : undefined));
+    expect(actions).toEqual([]);
+  });
+
   test("disable mode only disables enabled guests", async () => {
     const actions = await planOf("stale-b2b-guest-cleanup", { remediationAction: "disable" }, read);
     expect(actions.map((a) => a.targetId)).toEqual([gid(1)]);
@@ -192,6 +198,20 @@ describe("ca-baseline-and-named-location-guardrail", () => {
     expect(actions.map((a) => a.actionType)).toEqual(["enable_ca_policy"]);
   });
 
+  test("with break-glass IDs set, an all-users policy is only enabled when they are all excluded", async () => {
+    const BG = gid(411), BG_GROUP = gid(412);
+    const params = { ...enableParams, breakGlassIds: [BG, BG_GROUP] };
+    const other = await planOf("ca-baseline-and-named-location-guardrail", params, reader(policy({ includeUsers: ["All"], excludeUsers: [gid(1)], excludeGroups: [] })));
+    expect(other).toEqual([]);
+    const ok = await planOf("ca-baseline-and-named-location-guardrail", params, reader(policy({ includeUsers: ["All"], excludeUsers: [BG], excludeGroups: [BG_GROUP] })));
+    expect(ok.map((a) => a.actionType)).toEqual(["enable_ca_policy"]);
+  });
+
+  test("a policy for admin roles that excludes nobody is reported, not enabled", async () => {
+    const actions = await planOf("ca-baseline-and-named-location-guardrail", enableParams, reader(policy({ includeUsers: [], includeRoles: ["62e90394-69f5-4237-9190-012177145e10"], excludeUsers: [], excludeGroups: [] })));
+    expect(actions).toEqual([]);
+  });
+
   test("keeps the location's trust flag unless told otherwise", async () => {
     const actions = await planOf("ca-baseline-and-named-location-guardrail", locParams(["198.51.100.0/24"]), reader(null));
     expect(actions).toHaveLength(1);
@@ -241,7 +261,30 @@ describe("user lifecycle automations never touch directory role holders", () => 
       });
       expect(actions.map((a) => a.targetId)).toEqual([USER]);
     });
+
+    test(`${id}: PIM-eligible admins and role-assignable group members count as admins too`, async () => {
+      const ELIGIBLE = gid(503), IN_GROUP = gid(504), ROLE_GROUP = gid(505);
+      const actions = await planOf(id, params, (p) => {
+        const b = bare(p);
+        if (b === "/users") return [person(ELIGIBLE, extra), person(IN_GROUP, extra), person(USER, extra)];
+        if (b === "/roleManagement/directory/roleEligibilityScheduleInstances") return [{ principalId: ELIGIBLE }];
+        if (b === "/groups" && p.includes("isAssignableToRole")) return [{ id: ROLE_GROUP }];
+        if (b === `/groups/${ROLE_GROUP}/members`) return [{ id: IN_GROUP }];
+        return undefined;
+      });
+      expect(actions.map((a) => a.targetId)).toEqual([USER]);
+    });
   }
+
+  test("a tenant without PIM (eligibility read fails) still plans", async () => {
+    const actions = await planOf("inactive-user-disable", {}, (p) => {
+      const b = bare(p);
+      if (b === "/users") return [person(USER, { accountEnabled: true })];
+      if (b === "/roleManagement/directory/roleEligibilityScheduleInstances") return new Error("403 needs P2");
+      return undefined;
+    });
+    expect(actions.map((a) => a.targetId)).toEqual([USER]);
+  });
 });
 
 describe("least-privilege permissions on user writes", () => {
@@ -254,6 +297,14 @@ describe("least-privilege permissions on user writes", () => {
   });
   test("leaver offboarding declares the session revoke scope", () => {
     expect(perms("leaver-offboarding")).toContain("User.RevokeSessions.All");
+  });
+  test("guest cleanup uses the narrow disable and delete scopes", () => {
+    expect(perms("stale-b2b-guest-cleanup")).not.toContain("User.ReadWrite.All");
+    expect(perms("stale-b2b-guest-cleanup")).toEqual(expect.arrayContaining(["User.EnableDisableAccount.All", "User.DeleteRestore.All"]));
+  });
+  test("no automation asks for Directory.Read.All when a narrower scope does", () => {
+    for (const id of ["disabled-user-license-group-reclaim", "expired-app-secret-hygiene"]) expect(perms(id)).not.toContain("Directory.Read.All");
+    expect(perms("stale-device-hygiene")).not.toContain("DeviceManagementManagedDevices.ReadWrite.All");
   });
   test("deleting and restoring users uses User.DeleteRestore.All", () => {
     expect(perms("disabled-user-cleanup")).toContain("User.DeleteRestore.All");
@@ -279,6 +330,18 @@ describe("high-risk-user-containment", () => {
   test("an on-premises synced user is reported, not disabled in the cloud", async () => {
     const actions = await planOf("high-risk-user-containment", {}, read);
     expect(actions.map((a) => a.targetId)).toEqual([RISKY]);
+  });
+
+  test("a directory role holder is reported for a person, never disabled", async () => {
+    const def = getAutomation("high-risk-user-containment")!;
+    const plan = await def.plan(fake((p) => (bare(p) === "/roleManagement/directory/roleEligibilityScheduleInstances" ? [{ principalId: RISKY }] : read(p))).transport, defaultParamsForAutomation(def));
+    const admin = plan.actions.find((a) => a.targetId === RISKY)!;
+    expect(admin).toMatchObject({ actionType: "contain_privileged_risky_user", reportOnly: true });
+  });
+
+  test("an account that is already disabled is not contained again", async () => {
+    const actions = await planOf("high-risk-user-containment", {}, (p) => (bare(p) === `/users/${RISKY}` ? { id: RISKY, accountEnabled: false } : read(p)));
+    expect(actions).toEqual([]);
   });
 });
 
@@ -332,6 +395,15 @@ describe("license reclaim", () => {
     const actions = await planOf("disabled-user-license-group-reclaim", { protectedSkuPartNumbers: [] }, read);
     const removed = actions.flatMap((a) => (a.meta as { removeSkuIds?: string[] }).removeSkuIds ?? []);
     expect(removed).toEqual(["sku-known"]);
+  });
+
+  test("never tries to change a mail-enabled security group or distribution list", async () => {
+    const groups = [
+      { id: gid(803), displayName: "DL", groupTypes: [], mailEnabled: true },
+      { id: gid(804), displayName: "M365", groupTypes: ["Unified"], mailEnabled: true },
+    ];
+    const actions = await planOf("disabled-user-license-group-reclaim", { protectedSkuPartNumbers: [], removeGroupMemberships: true }, (p) => (bare(p).startsWith(`/users/${U}/memberOf`) ? groups : read(p)));
+    expect(actions.filter((a) => a.actionType === "remove_group_member").map((a) => (a.beforeState as { groupId: string }).groupId)).toEqual([gid(804)]);
   });
 
   test("leaves group memberships alone by default", async () => {

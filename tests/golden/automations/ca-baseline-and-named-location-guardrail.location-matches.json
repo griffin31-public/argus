@@ -3,6 +3,7 @@
     "enforcedEnabledPolicyIds": [
       "00000000-0000-4000-8000-000000000151"
     ],
+    "breakGlassIds": [],
     "namedLocationId": "00000000-0000-4000-8000-000000000153",
     "approvedCidrs": [
       "198.51.100.0/24"

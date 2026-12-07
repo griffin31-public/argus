@@ -6,7 +6,7 @@ category: licensing
 riskLevel: medium
 service: Microsoft 365 Licensing
 icon: licenses
-permissions: [LicenseAssignment.ReadWrite.All, GroupMember.ReadWrite.All, Directory.Read.All]
+permissions: [LicenseAssignment.ReadWrite.All, GroupMember.ReadWrite.All, User.Read.All]
 schedule: daily
 recommendedMode: audit
 tags: [licensing, offboarding, finops, cost-savings, groups]
@@ -20,7 +20,7 @@ params:
   - key: removeGroupMemberships
     label: Also Remove Cloud Group Memberships
     type: boolean
-    description: Also remove disabled users from cloud-managed non-dynamic, non-role-assignable groups. Off by default; a group can carry the licence behind a retention hold.
+    description: Also remove disabled users from cloud-managed non-dynamic, non-role-assignable groups (not mail-enabled security groups or distribution lists). Off by default; a group can carry the licence behind a retention hold.
     defaultValue: false
   - key: excludedUserUpns
     label: Excluded User UPNs
@@ -69,7 +69,7 @@ plan:
             value: { fields: [part, item.skuId] }
             join: ", "
     - read:
-        path: "/users/{{id}}/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole"
+        path: "/users/{{id}}/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole,mailEnabled"
         as: memberOf
         list: true
         when: [{ field: input.removeGroups, truthy: true }]
@@ -83,6 +83,8 @@ plan:
               - { field: item.groupTypes, notContains: DynamicMembership }
               - { field: item.onPremisesSyncEnabled, falsy: true }
               - { field: item.isAssignableToRole, falsy: true }
+              # Graph can't change mail-enabled security groups or distribution lists: Exchange owns them.
+              - any: [{ field: item.mailEnabled, falsy: true }, { field: item.groupTypes, contains: Unified }]
             shape: { id: { field: item.id }, displayName: { fields: [item.displayName, item.id] } }
     - where:
         - any: [{ field: removable, notEmpty: true }, { field: groups, notEmpty: true }]

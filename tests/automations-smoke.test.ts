@@ -294,7 +294,8 @@ describe("queued Enforce interruptions", () => {
         name: "Interruption test", automationType: "inactive-user-disable", mode: "enforce",
         params: {}, scheduleType: "manual", maxActionsPerRun: 3,
       });
-      const g = fakeGraph(() => ["first", "second", "third"].map((id) => ({ ...MEMBER, id })));
+      // Only the user read answers; role and group reads find no admins.
+      const g = fakeGraph((path) => (path.startsWith("/users") ? ["first", "second", "third"].map((id) => ({ ...MEMBER, id })) : []));
       let secondStarted!: () => void;
       let finishSecond!: () => void;
       const inFlight = new Promise<void>((resolve) => { secondStarted = resolve; });

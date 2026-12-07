@@ -1,12 +1,12 @@
 id: high-risk-user-containment
 version: 1.0.0
 title: High-Risk User Auto-Containment
-summary: "Contains users flagged at risk by Entra ID Protection: blocks sign-in first, revokes all refresh/session tokens, and confirms compromise while never touching protected/break-glass accounts."
+summary: "Contains users flagged at risk by Entra ID Protection: blocks sign-in first, revokes all refresh/session tokens, and confirms compromise while never touching protected/break-glass accounts or directory role holders, which are listed for a person to handle. Accounts that are already disabled are skipped."
 category: security
 riskLevel: high
 service: Entra ID Protection
 icon: defender
-permissions: [IdentityRiskyUser.ReadWrite.All, User.EnableDisableAccount.All, User.Read.All, User.RevokeSessions.All]
+permissions: [IdentityRiskyUser.ReadWrite.All, User.EnableDisableAccount.All, User.Read.All, User.RevokeSessions.All, RoleManagement.Read.Directory, GroupMember.Read.All]
 prerequisites:
   - "Microsoft Entra ID P2"
 schedule: hourly
@@ -37,6 +37,32 @@ inputs:
   confirm: { boolean: confirmCompromised, default: false }
   protected: { list: protectedUsers }
 plan:
+  collect:
+    # Admins are never contained automatically: they are listed for a person to handle.
+    # Standing assignments, PIM-eligible ones, and members of role-assignable groups all count.
+    privileged:
+      read:
+        path: /roleManagement/directory/roleAssignments
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
+    # Needs P2; a tenant without PIM has no eligible assignments.
+    eligible:
+      optional: true
+      read:
+        path: /roleManagement/directory/roleEligibilityScheduleInstances
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
+    roleGroupMembers:
+      read:
+        path: /groups
+        filter: isAssignableToRole eq true
+        select: [id]
+      steps:
+        - read: { path: "/groups/{{id}}/members?$select=id", as: members, list: true }
+      value: { each: { items: members, value: { field: item.id } } }
+      unique: true
   read:
     path: /identityProtection/riskyUsers
     filter: riskState eq 'atRisk'
@@ -54,9 +80,33 @@ plan:
   readEach:
     path: "/users/{{id}}?$select=id,userPrincipalName,accountEnabled,onPremisesSyncEnabled,signInSessionsValidFromDateTime"
     as: user
+  steps:
+    # An account that is already disabled is contained: don't disable and revoke it again every hour.
+    - where:
+        - { field: user.accountEnabled, notEquals: false }
+    - derive:
+        - key: privileged
+          cases:
+            - when:
+                - any:
+                    - { field: id, inList: lists.privileged, ignoreCase: true }
+                    - { field: id, inList: lists.eligible, ignoreCase: true }
+                    - { field: id, inList: lists.roleGroupMembers, ignoreCase: true }
+              value: true
+            - { else: true, value: false }
   actions:
+    # A directory role holder is handled by a person, never disabled by Argus.
+    - when: [{ field: privileged, truthy: true }]
+      reportOnly: true
+      targetType: riskyUser
+      targetId: "{{id}}"
+      targetLabel: { $: { fields: [userPrincipalName, userDisplayName, id] } }
+      actionType: contain_privileged_risky_user
+      reason: "{{riskLevel}}-risk user holds or is eligible for a directory role: contain it by hand."
+      beforeState: { id: "{{id}}", riskLevel: "{{riskLevel}}", privileged: true }
+      rollback: null
     # A synced user re-enables at the next directory sync: contain it on-premises.
-    - when: [{ field: user.onPremisesSyncEnabled, truthy: true }]
+    - when: [{ field: privileged, falsy: true }, { field: user.onPremisesSyncEnabled, truthy: true }]
       reportOnly: true
       targetType: riskyUser
       targetId: "{{id}}"
@@ -65,7 +115,7 @@ plan:
       reason: "{{riskLevel}}-risk user is synced from on-premises AD: disable it there and revoke sessions in Entra."
       beforeState: { id: "{{id}}", riskLevel: "{{riskLevel}}", onPremisesSyncEnabled: true }
       rollback: null
-    - when: [{ field: user.onPremisesSyncEnabled, falsy: true }]
+    - when: [{ field: privileged, falsy: true }, { field: user.onPremisesSyncEnabled, falsy: true }]
       targetType: riskyUser
       targetId: "{{id}}"
       targetLabel: { $: { fields: [userPrincipalName, userDisplayName, id] } }

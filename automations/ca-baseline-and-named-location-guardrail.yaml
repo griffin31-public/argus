@@ -20,6 +20,12 @@ params:
     description: Conditional Access policy GUIDs that must remain in state = 'enabled'.
     placeholder: 11111111-1111-1111-1111-111111111111
     defaultValue: []
+  - key: breakGlassIds
+    label: Break-Glass User or Group IDs
+    type: string_list
+    description: Object IDs (GUID) of the emergency-access users, or of the group that holds them. A policy for all users or for admin roles is only enabled when every ID here is excluded from it.
+    placeholder: 00000000-0000-0000-0000-000000000000
+    defaultValue: []
   - key: namedLocationId
     label: Managed Trusted IP Named Location ID (Optional)
     type: string
@@ -43,6 +49,7 @@ params:
       - { value: untrusted, label: Keep untrusted }
 inputs:
   policyIds: { list: enforcedEnabledPolicyIds, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+  breakGlass: { list: breakGlassIds, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
   locationId: { string: namedLocationId }
   cidrs: { list: approvedCidrs }
   trust: { choice: trustSetting, options: [keep, trusted, untrusted], default: keep }
@@ -69,10 +76,28 @@ plan:
         - derive:
             - { key: label, fields: [pol.displayName, pol.id] }
             - { key: includesAll, each: { items: pol.conditions.users.includeUsers, where: [{ field: item, equals: All }], first: true } }
-            # Enabling an all-users policy that excludes nobody can lock every admin out.
+            # Break-glass IDs that are neither an excluded user nor an excluded group.
+            - key: bgMissing
+              each:
+                items: input.breakGlass
+                where:
+                  - { field: item, notInList: pol.conditions.users.excludeUsers, ignoreCase: true }
+                  - { field: item, notInList: pol.conditions.users.excludeGroups, ignoreCase: true }
+            # Enabling a policy for all users or for admin roles can lock every admin out. It is only
+            # enabled when the configured break-glass accounts are excluded; with none configured,
+            # when it excludes someone at all.
             - key: lockoutRisk
               cases:
-                - when: [{ field: includesAll, notEmpty: true }, { field: pol.conditions.users.excludeUsers, isEmpty: true }, { field: pol.conditions.users.excludeGroups, isEmpty: true }]
+                - when:
+                    - any: [{ field: includesAll, notEmpty: true }, { field: pol.conditions.users.includeRoles, notEmpty: true }]
+                    - { field: input.breakGlass, notEmpty: true }
+                    - { field: bgMissing, notEmpty: true }
+                  value: true
+                - when:
+                    - any: [{ field: includesAll, notEmpty: true }, { field: pol.conditions.users.includeRoles, notEmpty: true }]
+                    - { field: input.breakGlass, isEmpty: true }
+                    - { field: pol.conditions.users.excludeUsers, isEmpty: true }
+                    - { field: pol.conditions.users.excludeGroups, isEmpty: true }
                   value: true
                 - { else: true, value: false }
       actions:
@@ -82,7 +107,7 @@ plan:
           targetId: "{{pol.id}}"
           targetLabel: "{{label}}"
           actionType: enable_ca_policy_needs_exclusion
-          reason: 'Mandatory policy is "{{pol.state}}" but targets all users with no exclusions. Add break-glass exclusions, then Argus can enable it.'
+          reason: 'Mandatory policy is "{{pol.state}}" and targets all users or admin roles without excluding the break-glass accounts. Add the exclusions, then Argus can enable it.'
           beforeState: { id: { $: { field: pol.id } }, displayName: { $: { field: pol.displayName } }, state: { $: { field: pol.state } } }
           rollback: null
         - when: [{ field: lockoutRisk, falsy: true }]

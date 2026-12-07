@@ -1,6 +1,6 @@
 {
   "requests": [
-    "GET /auditLogs/provisioning?$top=999"
+    "GET /auditLogs/provisioning?$filter=activityDateTime gt 2026-06-14T12:00:00Z&$top=999"
   ],
   "count": 3,
   "variables": {

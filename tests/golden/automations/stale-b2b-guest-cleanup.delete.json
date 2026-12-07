@@ -3,6 +3,7 @@
     "unredeemedInviteDays": 30,
     "inactiveSignInDays": 90,
     "remediationAction": "delete",
+    "deleteWaitDays": 30,
     "excludedDomains": [
       "partner.example"
     ],
@@ -12,6 +13,8 @@
   },
   "reads": [
     "GET /roleManagement/directory/roleAssignments?$select=principalId",
+    "GET /roleManagement/directory/roleEligibilityScheduleInstances?$select=principalId",
+    "GET /groups?$filter=isAssignableToRole eq true&$select=id",
     "GET /users?$filter=userType eq 'Guest'&$select=id,userPrincipalName,mail,displayName,accountEnabled,externalUserState,externalUserStateChangeDateTime,createdDateTime,signInActivity&$top=999"
   ],
   "planError": null,
@@ -24,7 +27,7 @@
         "targetId": "00000000-0000-4000-8000-000000000035",
         "targetLabel": "off@vendor.example",
         "actionType": "delete_stale_guest",
-        "reason": "No B2B guest sign-in activity for 300 days (threshold: 90d)",
+        "reason": "No B2B guest sign-in activity for 300 days (threshold: 120d)",
         "beforeState": {
           "id": "00000000-0000-4000-8000-000000000035",
           "userPrincipalName": "off#EXT#@contoso.example",
