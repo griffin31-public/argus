@@ -1,17 +1,19 @@
 id: sharepoint-site-usage
 version: 1.0.0
 title: SharePoint Site Usage
-summary: "Inactive SharePoint sites (no activity in the window). Note: real site names only appear if report-name concealment is OFF (M365 Admin → Settings → Org settings → Reports → uncheck “Display concealed names”)."
+summary: Non-deleted sites with activity older than seven days relative to the report snapshot or with unknown activity. Site identifiers may be concealed by tenant settings.
 category: infrastructure
 service: SharePoint Online
 icon: sharepoint
 dataSource: usage-csv
 metrics:
   - Site storage used
-  - Active & total files
+  - Active files
   - Page views
 permissions:
   - Reports.Read.All
+prerequisites:
+  - "SharePoint Online"
 schedule: weekly
 group: Argus - M365 Operations
 tags:
@@ -23,19 +25,47 @@ graph:
   format: csv
   path: /reports/getSharePointSiteUsageDetail(period='D7')
 derive:
+  - { key: deleted, header: [Is Deleted], format: [trim, lower] }
+  - { key: snapshot, header: [Report Refresh Date] }
   - { key: lastActivity, header: [Last Activity Date] }
+  - { key: snapshotAge, daysSince: snapshot }
+  - { key: activityAge, daysSince: lastActivity }
+  - key: daysInactive
+    cases:
+      - { when: [{ field: snapshotAge, notEmpty: true }, { field: activityAge, atLeast: snapshotAge }], difference: [activityAge, snapshotAge] }
 where:
-  - { field: lastActivity, moreThanDays: 7, orMissing: true }
+  - { field: deleted, notEquals: 'true' }
+  - any:
+      - { field: daysInactive, greaterThan: 7 }
+      - { field: daysInactive, isEmpty: true }
+count: inactiveSites
 stats:
-  totalSites: { count: all }
-  inactiveSites: { count: matched }
+  totalSites: { count: all, where: [{ field: deleted, notEquals: 'true' }] }
+  inactiveSites: { count: matched, where: [{ field: daysInactive, greaterThan: 7 }] }
+  unknownActivity: { count: matched, where: [{ field: daysInactive, isEmpty: true }] }
+display:
+  sort: [{ field: daysInactive, desc: true }]
 columns:
-  - { key: site, header: [Site URL, Owner Display Name, Owner Principal Name, Site Id], default: "—", defaultOnEmpty: true }
+  - { key: site, header: [Site URL, Site Id], default: "—", defaultOnEmpty: true }
   - { key: template, header: [Root Web Template], default: "—", defaultOnEmpty: true }
-  - { key: lastActivity, field: lastActivity, default: never, defaultOnEmpty: true }
+  - { key: reportDate, field: snapshot, default: unknown, defaultOnEmpty: true }
+  - { key: lastActivity, field: lastActivity, default: unknown, defaultOnEmpty: true }
+  - { key: daysInactive, field: daysInactive, default: unknown }
+  - { key: usedBytes, header: [Storage Used (Byte)], default: unknown, defaultOnEmpty: true }
+  - { key: activeFiles, header: [Active File Count], default: unknown, defaultOnEmpty: true }
+  - { key: pageViews, header: [Page View Count], default: unknown, defaultOnEmpty: true }
 
 fixture:
   csvRows:
     - Site URL: https://contoso.sharepoint.com/sites/old-project
       Root Web Template: "STS#3"
-      Last Activity Date: 2025-01-01
+      Report Refresh Date: '2025-01-12'
+      Last Activity Date: '2025-01-01'
+      Is Deleted: 'False'
+      Storage Used (Byte): '1000'
+      File Count: '20'
+      Active File Count: '0'
+      Page View Count: '0'
+    - { Site Id: concealed-site, Owner Display Name: Example Owner, Is Deleted: 'False', Report Refresh Date: '2025-01-12' }
+    - { Site Id: recent-site, Is Deleted: 'False', Report Refresh Date: '2025-01-12', Last Activity Date: '2025-01-11' }
+    - { Site Id: deleted-site, Is Deleted: 'True', Report Refresh Date: '2025-01-12' }

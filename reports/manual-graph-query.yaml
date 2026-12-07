@@ -1,7 +1,7 @@
 id: manual-graph-query
 version: 1.0.0
 title: Manual Graph Query
-summary: Run a custom Graph endpoint + $filter + $select and email the results.
+summary: "Run a read-only Microsoft Graph request (a relative path such as /users or /beta/auditLogs/signIns, plus optional $filter and $select) with the reporting app and email the results. Absolute URLs and other hosts are refused."
 category: custom
 service: Microsoft Graph
 icon: graph

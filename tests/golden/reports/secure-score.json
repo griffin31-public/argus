@@ -19,48 +19,39 @@
     "activeUsers": 42,
     "licensedUsers": 50,
     "enabledServices": "HasExchange, HasSharePoint",
-    "snapshotDate": "2026-06-14"
+    "snapshotDate": "2026-06-14",
+    "comparisonDate": "2026-06-13"
   },
   "rows": [
     {
       "category": "Apps",
       "control": "AdminConsentWorkflow",
       "score": 0,
-      "pct": 0,
-      "status": "Tom's & Jerry's \"apps\"",
-      "recommendation": "Not implemented — implement this control to raise Secure Score."
+      "description": "—"
     },
     {
       "category": "Identity",
       "control": "BlockLegacyAuthentication",
       "score": 0,
-      "pct": 0,
-      "status": "Legacy auth \"allowed\" for all users",
-      "recommendation": "Not implemented — implement this control to raise Secure Score."
+      "description": "—"
     },
     {
       "category": "Data",
       "control": "DLPEnabled",
       "score": 2.5,
-      "pct": 30,
-      "status": "—",
-      "recommendation": "Partially implemented — finish remaining implementation steps."
+      "description": "—"
     },
     {
       "category": "Device",
       "control": "IntuneCompliance",
       "score": 4,
-      "pct": 80,
-      "status": "—",
-      "recommendation": "Implemented — keep configuration in place."
+      "description": "—"
     },
     {
       "category": "Identity",
       "control": "MFARegistrationV2",
       "score": 9,
-      "pct": 100,
-      "status": "You have 42 of 42 users registered for MFA",
-      "recommendation": "Implemented — keep configuration in place."
+      "description": "—"
     }
   ],
   "rowKeys": [

@@ -1,7 +1,7 @@
 id: risk-detections
 version: 1.0.0
 title: User Risk Detections
-summary: Individual Identity Protection risk detection events (per-event granularity).
+summary: Microsoft Entra ID Protection user risk events detected in the last seven days, with current user risk shown separately when available.
 category: security
 service: Microsoft Defender
 icon: defender
@@ -9,110 +9,63 @@ dataSource: graph-v1
 metrics:
   - Identity risk events
   - IP & location
-  - Risk level & state
+  - Event risk and current user risk
 permissions:
   - IdentityRiskEvent.Read.All
   - IdentityRiskyUser.Read.All
+prerequisites:
+  - "Microsoft Entra ID P2 (current risky-user context; the detection API alone supports P1 or P2)"
 schedule: daily
 group: Argus - Security Alerts
-tags:
-  - identity-protection
-  - risk-events
-  - users
+tags: [identity-protection, risk-events, users]
 graph:
   path: /identityProtection/riskDetections
   top: 500
   filter: "detectedDateTime ge {{isoDaysAgo:7}}"
-  select: [id, riskEventType, riskLevel, riskState, riskDetail, userPrincipalName, userDisplayName, detectedDateTime, lastUpdatedDateTime, ipAddress, activity, additionalInfo]
-# Each detection gets the user's current Identity Protection state. Users at risk now
-# (updated this week) with no detection in the window are added as their own rows.
+  select: [id, userId, userPrincipalName, userDisplayName, riskEventType, riskLevel, riskState, riskDetail, detectedDateTime, lastUpdatedDateTime, ipAddress, location]
 join:
   graph:
     path: /identityProtection/riskyUsers
     top: 500
-    select: [id, userPrincipalName, riskLevel, riskState, riskLastUpdatedDateTime]
-  on: [{ left: userPrincipalName, right: userPrincipalName }]
+    select: [id, riskState, riskLevel]
+  on: [{ left: userId, right: id }]
   ignoreCase: true
   as: current
   set:
-    - { key: currentRiskLevel, field: current.riskLevel, default: none }
-    - { key: currentRiskState, field: current.riskState, default: notInRiskyUsers }
-    - { key: currentRiskLastUpdatedDateTime, field: current.riskLastUpdatedDateTime }
-  appendUnmatched:
-    where:
-      - { field: riskState, in: [atRisk, confirmedCompromised] }
-      - { field: riskLastUpdatedDateTime, withinDays: 7, orMissing: true }
-    set:
-      - key: id
-        cases:
-          - { when: [{ field: id, notEmpty: true }], template: "current-{{id}}" }
-          - { else: true, template: "current-{{userPrincipalName}}" }
-      - { key: riskEventType, value: current-risky-user }
-      - { key: riskLevel, field: riskLevel, default: none }
-      - { key: riskState, field: riskState }
-      - { key: riskDetail, template: "Current Identity Protection state: {{riskState}}" }
-      - { key: userPrincipalName, field: userPrincipalName }
-      - { key: detectedDateTime, field: riskLastUpdatedDateTime }
-      - { key: lastUpdatedDateTime, field: riskLastUpdatedDateTime }
-      - { key: currentRiskLevel, field: riskLevel, default: none }
-      - { key: currentRiskState, field: riskState }
-      - { key: currentRiskLastUpdatedDateTime, field: riskLastUpdatedDateTime }
-derive:
-  - { key: _state, fields: [currentRiskState, riskState] }
-  - key: _active
-    cases:
-      - when: [{ any: [{ field: currentRiskState, in: [atRisk, confirmedCompromised] }, { field: riskState, in: [atRisk, confirmedCompromised] }] }]
-        value: true
-      - { else: true, value: false }
-  - key: _remediatedThisWeek
-    cases:
-      - when:
-          - { field: _state, in: [remediated, dismissed, confirmedSafe] }
-          - { fields: [lastUpdatedDateTime, currentRiskLastUpdatedDateTime, detectedDateTime], withinDays: 7, orMissing: true }
-        value: true
-      - { else: true, value: false }
+    - { key: currentRiskState, field: current.riskState }
+    - { key: currentRiskLevel, field: current.riskLevel }
 where:
-  # Risk that is still active, or was closed this week.
-  - { any: [{ field: _active, truthy: true }, { field: _remediatedThisWeek, truthy: true }] }
+  - { field: id, notEmpty: true }
+  - { field: riskEventType, notEmpty: true }
+count: totalDetections
 stats:
-  totalDetections: { count: all }
-  highRisk: { count: all, where: [{ field: riskLevel, equals: high }] }
-  activeRisk: { count: all, where: [{ field: _active, truthy: true }] }
-  remediatedThisWeek: { count: all, where: [{ field: _remediatedThisWeek, truthy: true }] }
-  types: { breakdown: riskEventType, from: matched, default: unknown }
+  totalDetections: { distinct: id, from: matched }
+  highRisk: { distinct: id, from: matched, where: [{ field: riskLevel, equals: high }] }
+  activeEvents: { distinct: id, from: matched, where: [{ field: riskState, in: [atRisk, confirmedCompromised] }] }
+  activeUsers: { distinct: userId, from: matched, where: [{ field: currentRiskState, in: [atRisk, confirmedCompromised] }] }
+  types: { breakdown: riskEventType, from: matched, empty: none }
+display:
+  groupBy: { key: "{{id}}" }
+  sort: [{ field: detectedDateTime, desc: true }]
 columns:
-  - { key: user, field: userPrincipalName, default: "—" }
-  - { key: type, field: riskEventType, default: "—" }
-  - { key: level, field: riskLevel, default: none }
-  - key: why
-    cases:
-      - parts:
-          separator: " · "
-          items:
-            - { when: [{ field: riskEventType, notEquals: current-risky-user }], field: riskEventType }
-            - { when: [{ field: riskDetail, notEquals: none }], field: riskDetail }
-      - { when: [{ field: currentRiskState, truthy: true }], field: currentRiskState }
-      - { else: true, value: unknown }
-  - { key: currentState, field: currentRiskState, default: "—" }
-  - { key: detected, field: detectedDateTime, format: date, default: "—", defaultOnEmpty: true }
-  - { key: remediatedAt, fields: [lastUpdatedDateTime, currentRiskLastUpdatedDateTime], format: datetime, default: "—", defaultOnEmpty: true }
-  - key: remediation
-    cases:
-      - { when: [{ field: _active, truthy: true }], value: "Pending: verify credential reset, revoke sessions, then dismiss if false positive." }
-      - { when: [{ field: _state, equals: remediated }], template: "Complete: {{riskDetail||remediated}}" }
-      - { when: [{ field: _state, equals: dismissed }], template: "Dismissed: {{riskDetail||dismissed}}" }
-      - { when: [{ field: _state, equals: confirmedSafe }], template: "Confirmed safe: {{riskDetail||confirmed safe}}" }
-      - { else: true, value: No current remediation state. }
+  - { key: id, field: id }
+  - { key: user, fields: [userPrincipalName, userDisplayName, userId], default: "—" }
+  - { key: type, field: riskEventType }
+  - { key: level, field: riskLevel, default: unknown }
+  - { key: eventState, field: riskState, default: unknown }
+  - { key: riskDetail, field: riskDetail, default: "—" }
+  - { key: currentState, field: currentRiskState, default: unknown }
+  - { key: currentLevel, field: currentRiskLevel, default: unknown }
+  - { key: detected, field: detectedDateTime, format: datetime, default: "—" }
+  - { key: eventUpdated, field: lastUpdatedDateTime, format: datetime, default: "—" }
   - { key: ipAddress, field: ipAddress, default: "—" }
-rowKey: "{{user}}|{{type}}|{{detected}}"
+  - { key: country, field: location.countryOrRegion, default: "—" }
+rowKey: "{{id}}"
 
 fixture:
   value:
-    - id: det-1
-      riskEventType: unfamiliarFeatures
-      riskLevel: high
-      riskState: atRisk
-      riskDetail: Sign-in from unfamiliar properties
-      userPrincipalName: frank@contoso.com
-      detectedDateTime: 2026-11-24T12:00:00Z
-      ipAddress: 198.51.100.77
+    - { id: det-1, userId: user-1, riskEventType: unfamiliarFeatures, riskLevel: high, riskState: atRisk, userPrincipalName: renamed@example.test, detectedDateTime: '2026-11-24T12:00:00Z', ipAddress: 198.51.100.77 }
+    - { id: det-2, userId: user-1, riskEventType: unfamiliarFeatures, riskLevel: medium, riskState: remediated, userPrincipalName: renamed@example.test, detectedDateTime: '2026-11-24T12:00:00Z', lastUpdatedDateTime: '2026-11-24T13:00:00Z' }
+    # The fixture transport replays this list for both requests.
+    - { id: user-1, userPrincipalName: current@example.test, riskState: dismissed, riskLevel: none }
+    - { id: user-without-event, userPrincipalName: unmatched@example.test, riskState: atRisk, riskLevel: high }

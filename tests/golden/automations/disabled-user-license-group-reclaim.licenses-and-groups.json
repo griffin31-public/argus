@@ -25,7 +25,7 @@
         "targetId": "00000000-0000-4000-8000-000000000071",
         "targetLabel": "leaver@contoso.example",
         "actionType": "reclaim_direct_licenses",
-        "reason": "Disabled account still holds 2 direct SKU(s) [SPE_E5, sku-nopart]",
+        "reason": "Disabled account still holds 1 direct SKU(s) [SPE_E5]",
         "beforeState": {
           "userId": "00000000-0000-4000-8000-000000000071",
           "userPrincipalName": "leaver@contoso.example",
@@ -35,17 +35,13 @@
               "disabledPlans": [
                 "plan-x"
               ]
-            },
-            {
-              "skuId": "sku-nopart"
             }
           ]
         },
         "plannedAfterState": {
           "userId": "00000000-0000-4000-8000-000000000071",
           "reclaimedSkuIds": [
-            "sku-e5",
-            "sku-nopart"
+            "sku-e5"
           ]
         },
         "rollbackPayload": {
@@ -58,20 +54,15 @@
                 "disabledPlans": [
                   "plan-x"
                 ]
-              },
-              {
-                "skuId": "sku-nopart",
-                "disabledPlans": []
               }
             ],
             "removeLicenses": []
           },
-          "description": "Re-assign reclaimed SKU(s) [SPE_E5, sku-nopart] to \"leaver@contoso.example\""
+          "description": "Re-assign reclaimed SKU(s) [SPE_E5] to \"leaver@contoso.example\""
         },
         "meta": {
           "removeSkuIds": [
-            "sku-e5",
-            "sku-nopart"
+            "sku-e5"
           ]
         }
       },
@@ -184,8 +175,7 @@
           "body": {
             "addLicenses": [],
             "removeLicenses": [
-              "sku-e5",
-              "sku-nopart"
+              "sku-e5"
             ]
           }
         }
@@ -194,8 +184,7 @@
         "afterState": {
           "userId": "00000000-0000-4000-8000-000000000071",
           "reclaimedSkuIds": [
-            "sku-e5",
-            "sku-nopart"
+            "sku-e5"
           ]
         },
         "rollbackPayload": {
@@ -208,15 +197,11 @@
                 "disabledPlans": [
                   "plan-x"
                 ]
-              },
-              {
-                "skuId": "sku-nopart",
-                "disabledPlans": []
               }
             ],
             "removeLicenses": []
           },
-          "description": "Re-assign reclaimed SKU(s) [SPE_E5, sku-nopart] to \"leaver@contoso.example\""
+          "description": "Re-assign reclaimed SKU(s) [SPE_E5] to \"leaver@contoso.example\""
         }
       }
     },

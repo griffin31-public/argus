@@ -2,23 +2,36 @@
   "requests": [
     "CSV /reports/getMailboxUsageDetail(period='D7')"
   ],
-  "count": 3,
+  "count": 2,
   "variables": {
     "totalMailboxes": 5,
-    "nearQuota": 3
+    "nearQuota": 2,
+    "unknownQuota": 2
   },
   "rows": [
     {
       "mailbox": "full@contoso.example",
-      "usedBytes": 95000
+      "usedBytes": 95000,
+      "quotaBytes": 100000,
+      "usedPercent": 95
     },
     {
       "mailbox": "edge@contoso.example",
-      "usedBytes": 90000
+      "usedBytes": 90000,
+      "quotaBytes": 100000,
+      "usedPercent": 90
     },
     {
       "mailbox": "Concealed",
-      "usedBytes": 99
+      "usedBytes": 99,
+      "quotaBytes": "unknown",
+      "usedPercent": "unknown"
+    },
+    {
+      "mailbox": "noquota@contoso.example",
+      "usedBytes": 5000,
+      "quotaBytes": "unknown",
+      "usedPercent": "unknown"
     }
   ],
   "rowKeys": null

@@ -1,16 +1,15 @@
 id: tenant-authorization-policy-guardrail
 version: 1.0.0
-title: Entra Tenant Authorization & Consent Hardening
-summary: "Enforces CIS Microsoft 365 Benchmark defaults on the Entra singleton authorizationPolicy: restricts non-admin app registrations, shadow tenant creation, open guest invites, and legacy MSOnline PowerShell."
+title: Entra Tenant Authorization Policy Guardrail
+summary: "Keeps the Entra authorizationPolicy on CIS-aligned defaults: no app registrations or tenant creation by standard users, limited guest invitations, and MSOnline PowerShell blocked. It does not change user consent settings."
 category: identity
 riskLevel: high
 service: Microsoft Entra ID
 icon: entra
-permissions: [Policy.Read.All, Policy.ReadWrite.Authorization]
+permissions: [Policy.ReadWrite.Authorization]
 schedule: daily
 recommendedMode: audit
-tags: [cis-benchmark, authorization-policy, hardening, user-consent, shadow-it]
-pairedReport: secure-score
+tags: [cis-benchmark, authorization-policy, hardening, shadow-it]
 params:
   - key: allowedToCreateApps
     label: Allow Standard Users to Register Apps
@@ -29,17 +28,17 @@ params:
     defaultValue: adminsAndGuestInviters
     options:
       - { value: adminsAndGuestInviters, label: Admins & Guest Inviter Role Only (CIS) }
-      - { value: adminsOnly, label: Admins Only }
+      - { value: adminsGuestInvitersAndAllMembers, label: "Admins, Guest Inviters and Members" }
       - { value: none, label: No One }
   - key: blockMsolPowerShell
     label: Block Legacy MSOnline PowerShell
     type: boolean
-    description: Block deprecated MSOnline PowerShell module access.
+    description: Block the MSOnline PowerShell module (retired by Microsoft in 2025; kept for tenants that still report the setting).
     defaultValue: true
 inputs:
   createApps: { boolean: allowedToCreateApps, default: false }
   createTenants: { boolean: allowedToCreateTenants, default: false }
-  invites: { string: allowInvitesFrom, default: adminsAndGuestInviters }
+  invites: { choice: allowInvitesFrom, options: [none, adminsAndGuestInviters, adminsGuestInvitersAndAllMembers, everyone], default: adminsAndGuestInviters }
   blockMsol: { boolean: blockMsolPowerShell, default: true }
 plan:
   # The tenant's single authorizationPolicy, compared with the wanted settings.
@@ -87,7 +86,7 @@ plan:
     meta: { patchBody: *wanted }
   summary:
     some: "Tenant authorizationPolicy drifted on {{row.diffCount}} setting(s): {{row.diffs}}"
-    none: Tenant authorizationPolicy matches CIS hardening baseline.
+    none: Tenant authorizationPolicy matches the configured settings.
 apply:
   require: { when: [{ field: meta.patchBody, notEmpty: true }], message: Missing patchBody for authorizationPolicy }
   writes:

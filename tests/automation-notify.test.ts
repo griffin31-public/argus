@@ -27,7 +27,8 @@ afterAll(() => {
 
 const transport: AutomationGraphTransport = {
   get: async <T,>() => ({ value: [] as T[], latencyMs: 1 }),
-  getOne: async <T,>() => ({ data: {} as T, latencyMs: 1 }),
+  // Any user read is an enabled member (the fallback custodian check).
+  getOne: async <T,>() => ({ data: { id: "44444444-4444-4444-4444-444444444444", accountEnabled: true, userType: "Member" } as T, latencyMs: 1 }),
   post: async <T,>() => ({ data: {} as T, latencyMs: 1 }),
   patch: async <T,>() => ({ data: {} as T, latencyMs: 1 }),
   delete: async () => ({ latencyMs: 1 }),

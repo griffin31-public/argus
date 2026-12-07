@@ -2,7 +2,8 @@
   "params": {
     "enforcedEnabledPolicyIds": [],
     "namedLocationId": "",
-    "approvedCidrs": []
+    "approvedCidrs": [],
+    "trustSetting": "keep"
   },
   "reads": [],
   "planError": null,

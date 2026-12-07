@@ -1,17 +1,20 @@
 id: dlp-alerts
 version: 1.0.0
 title: DLP Alerts
-summary: Data loss prevention incidents from security alerts.
+summary: Microsoft Purview DLP alerts from the shared security alert feed. Multiple alerts can belong to one incident.
 category: security
 service: Microsoft Purview
 icon: purview
 dataSource: graph-v1
 metrics:
-  - DLP policy matches
+  - DLP alert count
   - Alert severity
-  - Matched workloads
+  - Alert status
 permissions:
   - SecurityAlert.Read.All
+prerequisites:
+  - "Microsoft Purview DLP policies with alerting turned on"
+  - "Purview entitlement for the configured alert mode; threshold-based alerts have higher licence requirements"
 schedule: daily
 group: Argus - Security Alerts
 tags:
@@ -20,21 +23,26 @@ tags:
   - data-protection
 graph:
   path: /security/alerts_v2
-  filter: category eq 'DataLossPrevention'
-  top: 999
-  select: [id, title, severity, status, category, createdDateTime]
-count: all
+  filter: serviceSource eq 'dataLossPrevention'
+where:
+  - { field: serviceSource, equals: dataLossPrevention }
+  - { field: id, notEmpty: true }
+count: dlpAlerts
 stats:
-  dlpIncidents: { count: all }
-  high: { count: all, where: [{ field: severity, equals: high }] }
-  medium: { count: all, where: [{ field: severity, equals: medium }] }
-  low: { count: all, where: [{ field: severity, equals: low }] }
+  dlpAlerts: { distinct: id, from: matched }
+  high: { distinct: id, from: matched, where: [{ field: severity, equals: high }] }
+  medium: { distinct: id, from: matched, where: [{ field: severity, equals: medium }] }
+  low: { distinct: id, from: matched, where: [{ field: severity, equals: low }] }
 display:
-  from: all
+  groupBy: { key: "{{id}}" }
+  sort: [{ field: createdDateTime, desc: true }]
 columns:
+  - { key: id, field: id }
   - { key: title, field: title, default: "—" }
   - { key: severity, field: severity, default: "—" }
-rowKey: "{{title}}"
+  - { key: status, field: status, default: unknown }
+  - { key: alertWebUrl, field: alertWebUrl, default: "—" }
+rowKey: "{{id}}"
 
 fixture:
   value:
@@ -42,4 +50,7 @@ fixture:
       title: DLP policy match in SharePoint
       severity: medium
       status: new
-      category: DataLossPrevention
+      serviceSource: dataLossPrevention
+      incidentId: incident-1
+    - { id: dlp-2, title: DLP policy match in SharePoint, severity: low, status: new, serviceSource: dataLossPrevention, incidentId: incident-1 }
+    - { id: other-1, title: Unrelated alert, severity: high, serviceSource: microsoftDefenderForEndpoint }

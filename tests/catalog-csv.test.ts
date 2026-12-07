@@ -26,11 +26,17 @@ describe("CSV report summaries (P7)", () => {
     expect(s.count).toBe(1);
   });
   test("teams-user-activity flags stale last-activity", () => {
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+    const row = (upn: string, last: string, licensed = "True") => ({ "User Principal Name": upn, "Last Activity Date": last, "Is Licensed": licensed, "Is Deleted": "False", "Report Refresh Date": day(0) });
     const s = teamsUserActivityReport.summarize([
-      { "User Principal Name": "a@x", "Last Activity Date": "" },
-      { "User Principal Name": "b@x", "Last Activity Date": new Date().toISOString().slice(0, 10) },
+      row("a@x", ""),
+      row("b@x", day(0)),
+      row("c@x", day(30)),
+      row("d@x", day(30), "False"),
     ]);
+    // Licensed users only; a blank last activity is unknown, not stale.
     expect(s.count).toBe(1);
+    expect(s.variables.unknownActivity).toBe(1);
   });
   test("active-users-counts fetches the Office 365 services CSV endpoint", async () => {
     let path = "";
@@ -49,17 +55,17 @@ describe("CSV report summaries (P7)", () => {
 });
 
 describe("tier-3 summaries (P8)", () => {
-  test("risk-detections counts current risk + remediation this week", () => {
+  test("risk-detections counts real detections and active ones", () => {
     const now = new Date().toISOString();
     const s = riskDetectionsReport.summarize([
-      { id: "1", riskEventType: "anonymizedIPAddress", riskLevel: "high", currentRiskState: "atRisk", detectedDateTime: now, lastUpdatedDateTime: now },
-      { id: "2", riskEventType: "unfamiliarFeatures", riskLevel: "low", riskState: "remediated", riskDetail: "userPerformedSecuredPasswordReset", currentRiskState: "remediated", detectedDateTime: now, lastUpdatedDateTime: now },
+      { id: "1", userId: "u1", riskEventType: "anonymizedIPAddress", riskLevel: "high", riskState: "atRisk", currentRiskState: "atRisk", detectedDateTime: now },
+      { id: "2", userId: "u2", riskEventType: "unfamiliarFeatures", riskLevel: "low", riskState: "remediated", riskDetail: "userPerformedSecuredPasswordReset", currentRiskState: "remediated", detectedDateTime: now },
     ]);
     expect(s.count).toBe(2);
     expect(s.variables.highRisk).toBe(1);
-    expect(s.variables.activeRisk).toBe(1);
-    expect(s.variables.remediatedThisWeek).toBe(1);
-    expect(s.rows?.[0]).toMatchObject({ user: "—", why: "anonymizedIPAddress", remediation: "Pending: verify credential reset, revoke sessions, then dismiss if false positive." });
+    expect(s.variables.activeEvents).toBe(1);
+    expect(s.variables.activeUsers).toBe(1);
+    expect(s.rows?.[0]).toMatchObject({ type: "anonymizedIPAddress", eventState: "atRisk" });
   });
   test("sp-sign-ins counts failures", () => {
     const s = spSignInsReport.summarize([

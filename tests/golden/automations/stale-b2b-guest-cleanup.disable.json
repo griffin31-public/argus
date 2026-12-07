@@ -11,6 +11,7 @@
     ]
   },
   "reads": [
+    "GET /roleManagement/directory/roleAssignments?$select=principalId",
     "GET /users?$filter=userType eq 'Guest'&$select=id,userPrincipalName,mail,displayName,accountEnabled,externalUserState,externalUserStateChangeDateTime,createdDateTime,signInActivity&$top=999"
   ],
   "planError": null,

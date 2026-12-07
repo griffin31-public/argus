@@ -2,7 +2,7 @@
   "requests": [
     "GET /auditLogs/provisioning?$top=999"
   ],
-  "count": 2,
+  "count": 3,
   "variables": {
     "totalEvents": 5,
     "failures": 2,
@@ -11,17 +11,39 @@
   },
   "rows": [
     {
+      "id": "pv-2",
       "target": "Bob",
       "app": "Workday",
+      "sourceSystem": "—",
+      "targetSystem": "—",
+      "time": "—",
       "action": "update",
       "status": "failure"
     },
     {
+      "id": "pv-3",
+      "target": "Carol",
+      "app": "—",
+      "sourceSystem": "—",
+      "targetSystem": "—",
+      "time": "—",
+      "action": "delete",
+      "status": "skipped"
+    },
+    {
+      "id": "pv-4",
       "target": "—",
       "app": "—",
+      "sourceSystem": "—",
+      "targetSystem": "—",
+      "time": "—",
       "action": "—",
       "status": "failure"
     }
   ],
-  "rowKeys": null
+  "rowKeys": [
+    "pv-2",
+    "pv-3",
+    "pv-4"
+  ]
 }

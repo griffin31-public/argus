@@ -40,6 +40,7 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     recommendedSchedule: r.recommendedSchedule,
     recommendedGroup: r.recommendedGroup,
     usageConcealmentNote: r.usageConcealmentNote,
+    prerequisites: r.prerequisites,
     source: r.source,
     service: r.service ?? "Microsoft 365",
     icon: r.icon ?? "graph",
@@ -74,6 +75,7 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     dataSource: a.dataSource,
     tags: a.tags,
     pairedReportId: a.pairedReportId ?? null,
+    prerequisites: a.prerequisites,
     paramSchema: a.paramSchema,
     defaultParams: defaultParamsForAutomation(a),
   }));

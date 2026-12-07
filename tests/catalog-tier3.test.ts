@@ -9,48 +9,45 @@ import {
 } from "../src/services/reports/catalog-tier3";
 
 describe("catalog-tier3 summaries", () => {
-  test("user risk detections: current at-risk users + remediation this week", () => {
-    const now = new Date().toISOString();
+  const now = new Date().toISOString();
+
+  test("user risk detections: one row per real detection, event state apart from current user risk", () => {
     const s = riskDetectionsReport.summarize([
-      { id: "1", riskEventType: "maliciousIPAddress", riskLevel: "high", riskState: "atRisk", riskDetail: "maliciousIPAddress", userPrincipalName: "a@x", detectedDateTime: now, lastUpdatedDateTime: now, currentRiskLevel: "high", currentRiskState: "atRisk", currentRiskLastUpdatedDateTime: now, ipAddress: "203.0.113.10" },
-      { id: "2", riskEventType: "leakedCredentials", riskLevel: "medium", riskState: "remediated", riskDetail: "userPerformedSecuredPasswordReset", userPrincipalName: "b@x", detectedDateTime: now, lastUpdatedDateTime: now, currentRiskLevel: "none", currentRiskState: "remediated", currentRiskLastUpdatedDateTime: now },
-      { id: "3", riskEventType: "maliciousIPAddress", riskLevel: "high", riskState: "remediated", riskDetail: "userPerformedSecuredPasswordReset", userPrincipalName: "c@x", detectedDateTime: new Date(Date.now() - 14 * 604_800_000).toISOString(), lastUpdatedDateTime: new Date(Date.now() - 14 * 604_800_000).toISOString(), currentRiskLevel: "none", currentRiskState: "remediated", currentRiskLastUpdatedDateTime: new Date(Date.now() - 14 * 604_800_000).toISOString() },
+      { id: "1", userId: "u1", riskEventType: "maliciousIPAddress", riskLevel: "high", riskState: "atRisk", userPrincipalName: "a@x", detectedDateTime: now, currentRiskLevel: "high", currentRiskState: "atRisk", ipAddress: "203.0.113.10" },
+      { id: "2", userId: "u2", riskEventType: "leakedCredentials", riskLevel: "medium", riskState: "remediated", riskDetail: "userPerformedSecuredPasswordReset", userPrincipalName: "b@x", detectedDateTime: now, currentRiskState: "remediated" },
     ]);
     expect(s.count).toBe(2);
-    expect(s.variables.highRisk).toBe(2);
-    expect(s.variables.activeRisk).toBe(1);
-    expect(s.variables.remediatedThisWeek).toBe(1);
+    expect(s.variables.totalDetections).toBe(2);
+    expect(s.variables.highRisk).toBe(1);
+    expect(s.variables.activeEvents).toBe(1);
+    expect(s.variables.activeUsers).toBe(1);
     expect(s.variables.types).toContain("maliciousIPAddress: 1");
-    expect(s.rows?.[0]).toMatchObject({ user: "a@x", level: "high", why: "maliciousIPAddress · maliciousIPAddress", currentState: "atRisk", remediation: "Pending: verify credential reset, revoke sessions, then dismiss if false positive.", ipAddress: "203.0.113.10" });
-    expect(s.rows?.[1]).toMatchObject({ user: "b@x", currentState: "remediated", remediation: "Complete: userPerformedSecuredPasswordReset" });
+    expect(s.rows?.[0]).toMatchObject({ id: "1", user: "a@x", level: "high", eventState: "atRisk", currentState: "atRisk", ipAddress: "203.0.113.10" });
+    expect(s.rows?.[1]).toMatchObject({ id: "2", user: "b@x", eventState: "remediated", currentState: "remediated", riskDetail: "userPerformedSecuredPasswordReset" });
   });
 
-  test("user risk detections: empty + unknown type fallback", () => {
-    const s = riskDetectionsReport.summarize([{ id: "1" }]);
+  test("user risk detections: empty input stays zero", () => {
+    const s = riskDetectionsReport.summarize([]);
     expect(s.count).toBe(0);
     expect(s.variables.highRisk).toBe(0);
-    expect(s.variables.activeRisk).toBe(0);
-    expect(s.variables.remediatedThisWeek).toBe(0);
-    expect(s.variables.types).toEqual("");
+    expect(s.variables.activeEvents).toBe(0);
     expect(s.rows).toEqual([]);
   });
 
-  test("SP risk detections: current active + remediation this week", () => {
-    const now = new Date().toISOString();
+  test("SP risk detections: one row per real detection with current principal state", () => {
     const s = spRiskDetectionsReport.summarize([
-      { id: "1", riskEventType: "investigationsThreatIntelligence", riskLevel: "high", riskState: "atRisk", riskDetail: "none", servicePrincipalDisplayName: "App A", servicePrincipalId: "sp-a", appId: "app-a", detectedDateTime: now, lastUpdatedDateTime: now, currentRiskLevel: "high", currentRiskState: "atRisk", currentRiskLastUpdatedDateTime: now, ipAddress: "203.0.113.20" },
-      { id: "2", riskEventType: "leakedCredentials", riskLevel: "medium", riskState: "remediated", riskDetail: "microsoftRevokedSessions", servicePrincipalDisplayName: "App B", servicePrincipalId: "sp-b", appId: "app-b", detectedDateTime: now, lastUpdatedDateTime: now, currentRiskLevel: "none", currentRiskState: "remediated", currentRiskLastUpdatedDateTime: now },
-      { id: "3", riskEventType: "maliciousIPAddress", riskLevel: "high", riskState: "remediated", riskDetail: "microsoftRevokedSessions", servicePrincipalDisplayName: "Old App", servicePrincipalId: "sp-c", appId: "app-c", detectedDateTime: new Date(Date.now() - 14 * 604_800_000).toISOString(), lastUpdatedDateTime: new Date(Date.now() - 14 * 604_800_000).toISOString(), currentRiskLevel: "none", currentRiskState: "remediated", currentRiskLastUpdatedDateTime: new Date(Date.now() - 14 * 604_800_000).toISOString() },
+      { id: "1", riskEventType: "investigationsThreatIntelligence", riskLevel: "high", riskState: "atRisk", servicePrincipalDisplayName: "App A", servicePrincipalId: "sp-a", appId: "app-a", detectedDateTime: now, currentRiskState: "atRisk" },
+      { id: "2", riskEventType: "leakedCredentials", riskLevel: "medium", riskState: "remediated", servicePrincipalDisplayName: "App B", servicePrincipalId: "sp-b", detectedDateTime: now, currentRiskState: "remediated" },
     ]);
     expect(s.count).toBe(2);
-    expect(s.variables.highRisk).toBe(2);
-    expect(s.variables.activeRisk).toBe(1);
-    expect(s.variables.remediatedThisWeek).toBe(1);
-    expect(s.rows?.[0]).toMatchObject({ servicePrincipal: "App A", appId: "app-a", level: "high", state: "atRisk", why: "investigationsThreatIntelligence", remediation: "Pending: review credential/key exposure, rotate secrets if needed, then dismiss if false positive.", ipAddress: "203.0.113.20" });
-    expect(s.rows?.[1]).toMatchObject({ servicePrincipal: "App B", state: "remediated", remediation: "Complete: microsoftRevokedSessions" });
+    expect(s.variables.highRisk).toBe(1);
+    expect(s.variables.activeEvents).toBe(1);
+    expect(s.variables.activeServicePrincipals).toBe(1);
+    expect(s.rows?.[0]).toMatchObject({ servicePrincipal: "App A", servicePrincipalId: "sp-a", appId: "app-a", level: "high", eventState: "atRisk", currentState: "atRisk" });
+    expect(s.rows?.[1]).toMatchObject({ servicePrincipal: "App B", eventState: "remediated" });
   });
 
-  test("SP risk detections: fetch annotates current risky service principal state", async () => {
+  test("SP risk detections: no synthetic rows, no $top on the event API, current state joined by id", async () => {
     const paths: string[] = [];
     const rows = await spRiskDetectionsReport.fetch(
       {
@@ -60,56 +57,58 @@ describe("catalog-tier3 summaries", () => {
             return { value: [{ id: "1", riskEventType: "investigationsThreatIntelligence", riskLevel: "high", riskState: "atRisk", servicePrincipalDisplayName: "App A", servicePrincipalId: "sp-a", appId: "app-a", detectedDateTime: "2026-06-17T08:00:00Z" }] as T[], latencyMs: 1 };
           }
           if (path.includes("/identityProtection/riskyServicePrincipals")) {
-            return { value: [{ id: "sp-a", displayName: "App A", appId: "app-a", riskLevel: "none", riskState: "remediated", riskLastUpdatedDateTime: "2026-06-17T09:00:00Z" }] as T[], latencyMs: 1 };
+            // sp-z has risk state but no detection: it must not become a fake detection row.
+            return { value: [{ id: "sp-a", riskLevel: "none", riskState: "remediated" }, { id: "sp-z", riskLevel: "high", riskState: "atRisk" }] as T[], latencyMs: 1 };
           }
           return { value: [] as T[], latencyMs: 1 };
         },
       } satisfies GraphTransport,
       {},
     );
-    expect(paths[0]).toContain("/identityProtection/servicePrincipalRiskDetections?$top=500&$filter=detectedDateTime ge ");
-    expect(paths[0]).toContain("&$select=id,riskEventType,riskLevel,riskState,riskDetail,servicePrincipalDisplayName,servicePrincipalId,appId,detectedDateTime,lastUpdatedDateTime,ipAddress,activity,additionalInfo,keyIds");
-    expect(paths[1]).toBe("/identityProtection/riskyServicePrincipals?$top=500&$select=id,displayName,appId,servicePrincipalType,riskLevel,riskState,riskDetail,riskLastUpdatedDateTime,isEnabled,isProcessing");
-    expect(rows[0]).toMatchObject({ currentRiskLevel: "none", currentRiskState: "remediated" });
+    expect(paths[0]).toContain("/identityProtection/servicePrincipalRiskDetections?$filter=detectedDateTime ge ");
+    expect(paths[0]).not.toContain("$top=");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: "1", currentRiskState: "remediated" });
   });
 
-  test("custom attribute audits: counts failures + actor fallback", () => {
+  test("custom attribute audits: counts failures, shows targets, unknown actor stays unknown", () => {
     const s = customAttrAuditsReport.summarize([
-      { id: "1", activityDisplayName: "Add", result: "success", initiatedBy: { user: { userPrincipalName: "admin@x" } } },
-      { id: "2", activityDisplayName: "Delete", result: "failure" },
+      { id: "1", activityDisplayName: "Add", result: "success", activityDateTime: now, initiatedBy: { user: { userPrincipalName: "admin@x" } }, targetResources: [{ displayName: "u1" }] },
+      { id: "2", activityDisplayName: "Delete", result: "failure", activityDateTime: now },
     ]);
     expect(s.count).toBe(2);
     expect(s.variables.failures).toBe(1);
-    expect(s.rows?.[0]).toMatchObject({ activity: "Add", by: "admin@x" });
-    expect(s.rows?.[1]).toMatchObject({ by: "system", result: "failure" });
+    expect(s.rows?.[0]).toMatchObject({ activity: "Add", by: "admin@x", targets: "u1" });
+    expect(s.rows?.[1]).toMatchObject({ by: "unknown", result: "failure" });
   });
 
-  test("SP sign-ins: failed count + distinct apps + result label", () => {
+  test("SP sign-ins: failed count, distinct apps, missing status is unknown (not success)", () => {
     const s = spSignInsReport.summarize([
-      { id: "1", appDisplayName: "App A", servicePrincipalId: "sp-a", ipAddress: "203.0.113.10", createdDateTime: "2026-06-17T08:00:00Z", status: { errorCode: 0 } },
-      { id: "2", appDisplayName: "App A", servicePrincipalId: "sp-a", ipAddress: "203.0.113.11", createdDateTime: "2026-06-17T08:01:00Z", status: { errorCode: 50126, failureReason: "bad cred" } },
-      { id: "3", appDisplayName: "App B", servicePrincipalId: "sp-b", createdDateTime: "2026-06-17T08:02:00Z" },
+      { id: "1", appDisplayName: "App A", servicePrincipalId: "sp-a", createdDateTime: now, status: { errorCode: 0 } },
+      { id: "2", appDisplayName: "App A", servicePrincipalId: "sp-a", createdDateTime: now, status: { errorCode: 50126, failureReason: "bad cred" } },
+      { id: "3", appDisplayName: "App B", servicePrincipalId: "sp-b", createdDateTime: now },
     ]);
     expect(s.count).toBe(3);
     expect(s.variables.failed).toBe(1);
+    expect(s.variables.unknown).toBe(1);
     expect(s.variables.distinctApps).toBe(2);
     expect(s.variables.failedApps).toBe(1);
-    expect(s.rows?.[0]).toMatchObject({ app: "App A", servicePrincipalId: "sp-a", ipAddress: "203.0.113.10", created: "2026-06-17", result: "success", failureReason: "" });
-    expect(s.rows?.[1]).toMatchObject({ ipAddress: "203.0.113.11", result: "failed", failureReason: "bad cred" });
-    expect(s.rows?.[2]).toMatchObject({ ipAddress: "—" });
+    expect(s.rows?.find((r) => r.id === "1")).toMatchObject({ result: "success" });
+    expect(s.rows?.find((r) => r.id === "2")).toMatchObject({ result: "failed", failureReason: "bad cred" });
+    expect(s.rows?.find((r) => r.id === "3")?.result).not.toBe("success");
   });
 
-  test("user risk detections: fetch annotates current risky-user state", async () => {
+  test("user risk detections: fetch joins current risky-user state by user id", async () => {
     const paths: string[] = [];
     const rows = await riskDetectionsReport.fetch(
       {
         get: async <T>(path: string) => {
           paths.push(path);
           if (path.includes("/identityProtection/riskDetections")) {
-            return { value: [{ id: "1", riskEventType: "maliciousIPAddress", riskLevel: "high", riskState: "atRisk", userPrincipalName: "A@X", detectedDateTime: "2026-06-17T08:00:00Z" }] as T[], latencyMs: 1 };
+            return { value: [{ id: "1", userId: "u1", riskEventType: "maliciousIPAddress", riskLevel: "high", riskState: "atRisk", userPrincipalName: "A@X", detectedDateTime: "2026-06-17T08:00:00Z" }] as T[], latencyMs: 1 };
           }
           if (path.includes("/identityProtection/riskyUsers")) {
-            return { value: [{ userPrincipalName: "a@x", riskLevel: "none", riskState: "remediated" }] as T[], latencyMs: 1 };
+            return { value: [{ id: "u1", riskLevel: "none", riskState: "remediated" }, { id: "u9", riskLevel: "high", riskState: "atRisk" }] as T[], latencyMs: 1 };
           }
           return { value: [] as T[], latencyMs: 1 };
         },
@@ -117,8 +116,8 @@ describe("catalog-tier3 summaries", () => {
       {},
     );
     expect(paths[0]).toContain("/identityProtection/riskDetections?$top=500&$filter=detectedDateTime ge ");
-    expect(paths[0]).toContain("&$select=id,riskEventType,riskLevel,riskState,riskDetail,userPrincipalName,userDisplayName,detectedDateTime,lastUpdatedDateTime,ipAddress,activity,additionalInfo");
-    expect(paths[1]).toBe("/identityProtection/riskyUsers?$top=500&$select=id,userPrincipalName,riskLevel,riskState,riskLastUpdatedDateTime");
+    expect(paths[0]).toContain("userId");
+    expect(rows).toHaveLength(1); // u9 has no detection: no synthetic row
     expect(rows[0]).toMatchObject({ currentRiskLevel: "none", currentRiskState: "remediated" });
   });
 

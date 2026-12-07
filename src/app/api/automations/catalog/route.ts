@@ -49,6 +49,7 @@ export async function GET() {
       dataSource: a.dataSource,
       tags: a.tags,
       pairedReportId: a.pairedReportId ?? null,
+      prerequisites: a.prerequisites ?? [],
       paramSchema: a.paramSchema,
       defaultParams: defaultParamsForAutomation(a),
       policies: policiesByType[a.id] ?? [],

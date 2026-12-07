@@ -6,7 +6,7 @@ category: licensing
 riskLevel: medium
 service: Microsoft 365 Licensing
 icon: licenses
-permissions: [User.ReadWrite.All, GroupMember.ReadWrite.All, Directory.Read.All]
+permissions: [LicenseAssignment.ReadWrite.All, GroupMember.ReadWrite.All, Directory.Read.All]
 schedule: daily
 recommendedMode: audit
 tags: [licensing, offboarding, finops, cost-savings, groups]
@@ -20,8 +20,8 @@ params:
   - key: removeGroupMemberships
     label: Also Remove Cloud Group Memberships
     type: boolean
-    description: Remove disabled users from cloud-managed non-dynamic, non-role-assignable groups.
-    defaultValue: true
+    description: Also remove disabled users from cloud-managed non-dynamic, non-role-assignable groups. Off by default; a group can carry the licence behind a retention hold.
+    defaultValue: false
   - key: excludedUserUpns
     label: Excluded User UPNs
     type: string_list
@@ -29,7 +29,7 @@ params:
     defaultValue: []
 inputs:
   protected: { list: protectedSkuPartNumbers }
-  removeGroups: { boolean: removeGroupMemberships, default: true }
+  removeGroups: { boolean: removeGroupMemberships, default: false }
   excluded: { list: excludedUserUpns }
 plan:
   lookups:
@@ -57,6 +57,8 @@ plan:
               - { key: name, fields: [part, item.skuId] }
             where:
               - { field: item.skuId, notEmpty: true }
+              # A SKU the tenant can't name is never removed.
+              - { field: part, notEmpty: true }
               - { field: name, notInList: input.protected, ignoreCase: true }
               - { field: item.skuId, notInList: groupSkus, ignoreCase: true }
         - { key: skuCount, size: removable }

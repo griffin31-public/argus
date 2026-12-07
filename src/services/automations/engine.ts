@@ -32,12 +32,13 @@ import {
 import { resolveOrganizationName } from "@/lib/org-name";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getAutomation } from "./registry";
+import { lastAuditSinceChange } from "./safety";
 import { renderAutomationRunHtml } from "./helpers";
 import { templatesDao } from "@/db/dao/templates";
 import { AUTOMATION_TEMPLATE_TYPE } from "@/services/report-engine/automation-template";
 import { effectiveSender } from "@/services/graph/capabilities";
 import { deliveryPreflight } from "@/services/job-readiness";
-import { LEGACY_ENTRA_DEVICE_DELETE_ACTION, type AutomationGraphTransport, type PlannedAutomationAction } from "./types";
+import { LEGACY_ENTRA_DEVICE_DELETE_ACTION, PartialApplyError, isPartiallyApplied, type AutomationGraphTransport, type PlannedAutomationAction } from "./types";
 
 export interface EnforceLease {
   arm(runId: string): boolean;
@@ -73,6 +74,22 @@ export interface AutomationEngineDeps {
 function isIrreversible(planned: PlannedAutomationAction): boolean {
   return !planned.reportOnly && !planned.rollbackPayload;
 }
+
+const reviewKey = (a: { actionType: string; targetId: string }) => `${a.actionType}|${a.targetId}`;
+
+/**
+ * Irreversible changes the latest finished audit run of the current settings listed.
+ * Enforce applies an irreversible change only to these targets: nobody approves a
+ * deletion or a secret removal for an object they never saw in a preview.
+ */
+function reviewedIrreversibleChanges(policy: Pick<AutomationPolicy, "id" | "updatedAt">): Set<string> {
+  const audit = lastAuditSinceChange(policy);
+  if (!audit) return new Set();
+  return new Set(automationActionsDao.forRun(audit.id).filter((a) => a.status === "planned" && a.irreversible).map(reviewKey));
+}
+
+export const UNREVIEWED_IRREVERSIBLE_MESSAGE =
+  "Held: Argus cannot undo this change and the last audit run did not list it. Run audit, review the plan, then enforce.";
 
 function createReadOnlyPlanGuard(inner: AutomationGraphTransport): AutomationGraphTransport {
   const deny = (method: string) => () => {
@@ -220,6 +237,7 @@ export async function runAutomationPolicy(
     // 3. Mode Gate: Audit (Dry-Run) vs Enforce (Live Remediation).
     let appliedCount = 0;
     let failedCount = 0;
+    let heldCount = 0;
 
     if (effectiveMode === "audit") {
       for (const planned of planResult.actions) {
@@ -255,8 +273,10 @@ export async function runAutomationPolicy(
       }
     } else {
       // ENFORCE mode: apply each planned action sequentially, recording before/after + rollback payloads.
+      const reviewed = reviewedIrreversibleChanges(policy);
       for (const planned of planResult.actions) {
-        if (planned.reportOnly) {
+        const held = isIrreversible(planned) && !reviewed.has(reviewKey(planned));
+        if (planned.reportOnly || held) {
           actionBuffer.push({
             id: crypto.randomUUID(),
             runId: runRow.id,
@@ -270,8 +290,13 @@ export async function runAutomationPolicy(
             beforeState: planned.beforeState,
             afterState: null,
             rollbackPayload: null,
+            ...(held ? { irreversible: true, errorMessage: UNREVIEWED_IRREVERSIBLE_MESSAGE } : {}),
             createdAt: now().toISOString(),
           });
+          if (held) {
+            heldCount++;
+            log("warning", `Held ${planned.actionType} on "${planned.targetLabel}": not in the last reviewed audit run.`);
+          }
           continue;
         }
         // Disable replay before the first possible Graph mutation. Any crash
@@ -330,7 +355,11 @@ export async function runAutomationPolicy(
           // A stale worker cannot tell whether the request it lost was accepted.
           assertEnforceLease();
           const message = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
-          const saved = automationActionsDao.recordApplyOutcome(intent.id, "failed", { errorMessage: message });
+          // Some writes landed: keep the rollback so the half-done change can be undone.
+          const partial = outcome.error instanceof PartialApplyError
+            ? { afterState: { partial: true, completedWrites: outcome.error.completedWrites, failedWrite: outcome.error.failedWrite } }
+            : {};
+          const saved = automationActionsDao.recordApplyOutcome(intent.id, "failed", { errorMessage: message, ...partial });
           if (!saved) throw new Error("Could not save the failed automation action.");
           actionBuffer.push(saved);
           failedCount++;
@@ -359,7 +388,7 @@ export async function runAutomationPolicy(
     const terminalStatus: AutomationRun["status"] =
       failedCount > 0 && appliedCount === 0
         ? "failed"
-        : failedCount > 0
+        : failedCount > 0 || heldCount > 0
           ? "warning"
           : effectiveMode === "audit" && planResult.actions.length > 0
             ? "drift_detected"
@@ -490,7 +519,9 @@ export async function runAutomationPolicy(
       appliedCount,
       failedCount,
       graphApiLatencyMs: totalLatencyMs,
-      summaryText: planResult.summary,
+      summaryText: heldCount > 0
+        ? `${planResult.summary} ${heldCount} irreversible change(s) held: run audit and review them before enforcing.`
+        : planResult.summary,
       outputHtml: rendered.html,
       emailSent,
       emailRecipients,
@@ -528,8 +559,8 @@ export async function rollbackAutomationAction(
   if (!sourceRun?.endedAt) {
     throw new ConflictError("Wait for the automation run to finish before rolling back its actions.");
   }
-  if (action.status !== "applied") {
-    throw new ConflictError(`Only "applied" actions can be rolled back (current status: ${action.status})`);
+  if (action.status !== "applied" && !isPartiallyApplied(action)) {
+    throw new ConflictError(`Only "applied" or partially applied actions can be rolled back (current status: ${action.status})`);
   }
   // Old device deletes recorded a restore instruction without verifying a soft delete.
   if (action.actionType === LEGACY_ENTRA_DEVICE_DELETE_ACTION) {

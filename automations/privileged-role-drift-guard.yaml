@@ -1,7 +1,7 @@
 id: privileged-role-drift-guard
 version: 1.0.0
 title: Privileged Tier-0 Role Drift Guard
-summary: "Detects and removes unauthorized standing active assignments on Tier-0 Entra directory roles (Global Admin, Privileged Role Admin, Conditional Access Admin) outside your approved principal allowlist, with a strict last-Global-Admin lockout guard."
+summary: "Detects and removes standing direct assignments on Tier-0 Entra directory roles (Global Admin, Privileged Role Admin, Security Admin, Conditional Access Admin, Application Admin) held by principals outside your approved allowlist. Never removes a Global Admin unless at least two approved Global Admins remain, and leaves PIM activations alone."
 category: governance
 riskLevel: high
 service: Microsoft Entra ID
@@ -10,7 +10,6 @@ permissions: [RoleManagement.ReadWrite.Directory, Directory.Read.All]
 schedule: hourly
 recommendedMode: audit
 tags: [tier-0, global-admin, rbac, pim, privilege-escalation]
-pairedReport: audit-log-summary
 params:
   - key: approvedPrincipalIds
     label: Approved Tier-0 Principal Object IDs
@@ -31,6 +30,16 @@ inputs:
   approved: { list: approvedPrincipalIds }
   monitored: { list: monitoredRoleTemplateIds, default: [62e90394-69f5-4237-9190-012177145e10] }
 plan:
+  collect:
+    # PIM activations are time-bound: deleting one here and "restoring" it later would
+    # create a permanent assignment. Tenants without PIM (no P2) fail this read: no activations.
+    pimActive:
+      optional: true
+      read:
+        path: /roleManagement/directory/roleAssignmentScheduleInstances
+        filter: assignmentType eq 'Activated'
+        select: [principalId, roleDefinitionId, directoryScopeId]
+      value: { template: "{{principalId}}|{{roleDefinitionId}}|{{directoryScopeId}}" }
   # Safety guard: with no allowlist every admin would look unauthorized.
   stop:
     - when: [{ field: input.approved, isEmpty: true }]
@@ -44,7 +53,12 @@ plan:
     - { field: principalId, notEmpty: true }
     - { field: roleDefinitionId, inList: input.monitored, ignoreCase: true }
   steps:
-    # Lockout guard: never remove a Global Admin unless an approved one remains.
+    - derive:
+        - { key: assignmentKey, template: "{{principalId}}|{{roleDefinitionId}}|{{directoryScopeId}}" }
+    - where:
+        - { field: assignmentKey, notInList: lists.pimActive, ignoreCase: true }
+    # Lockout guard: never remove a Global Admin unless two approved ones remain
+    # (Microsoft's emergency-access guidance: at least two).
     - stats:
         approvedGlobalAdmins:
           count: all
@@ -55,7 +69,7 @@ plan:
         - { field: principalId, notInList: input.approved, ignoreCase: true }
         - any:
             - { field: roleDefinitionId, notEquals: 62e90394-69f5-4237-9190-012177145e10, ignoreCase: true }
-            - { field: stats.approvedGlobalAdmins, greaterThan: 0 }
+            - { field: stats.approvedGlobalAdmins, atLeast: 2 }
     - derive:
         - { key: principalName, fields: [principal.userPrincipalName, principal.displayName, principalId] }
         - { key: roleShort, regex: { field: roleDefinitionId, pattern: "^.{0,8}", group: 0 } }

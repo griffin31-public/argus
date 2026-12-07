@@ -122,6 +122,6 @@ describe("executor → webhook on suppression", () => {
     expect(exec.status).toBe("suppressed");
     expect(exec.webhookDelivered).toBe(true);
     expect(captured).not.toBeNull();
-    expect(captured!.fullHtml).toContain("Daily Sign-in Anomalies");
+    expect(captured!.fullHtml).toContain("Daily Interactive Sign-in Failures and Legacy Clients");
   });
 });

@@ -1,14 +1,14 @@
 id: secure-score
 version: 1.0.0
-title: Secure Score Trend
-summary: Tenant Secure Score with per-control breakdown and peer benchmarks.
+title: Secure Score Snapshot and Change
+summary: Secure Score and achieved control points from the first snapshot returned by Graph, with change direction when a dated prior snapshot is available. Points do not establish implementation status.
 category: security
 service: Microsoft Defender
 icon: defender
 dataSource: graph-v1
 metrics:
   - Current vs max score
-  - 7-day trend delta
+  - Change since prior snapshot
   - Control categories
 permissions:
   - SecurityEvents.Read.All
@@ -17,11 +17,13 @@ group: Argus - Security Alerts
 tags:
   - posture
   - secure-score
-  - benchmarks
+  - control-scores
 graph:
   path: /security/secureScores
   top: 7
-# The table lists the controls of the latest snapshot (the first row).
+# The DSL cannot sort raw snapshots before selecting one or computing summary stats.
+enrich:
+  - { key: snapshotAge, ageDays: createdDateTime }
 unnest:
   each: controlScores
   only: first
@@ -29,19 +31,30 @@ count: currentScore
 stats:
   _current: { pick: currentScore, from: input, default: 0 }
   _max: { pick: maxScore, from: input, default: 0 }
-  _previous: { pick: currentScore, from: input, index: 1, default: 0 }
+  _previous: { pick: currentScore, from: input, index: 1, default: unavailable }
+  _firstAge: { pick: snapshotAge, from: input, default: unavailable }
+  _secondAge: { pick: snapshotAge, from: input, index: 1, default: unavailable }
   _delta: { difference: [_current, _previous] }
+  _deltaRounded: { difference: [_current, _previous], round: true }
   currentScore: { pick: currentScore, from: input, default: 0, round: true }
   maxScore: { pick: maxScore, from: input, default: 0, round: true }
   pctOfMax: { percent: [_current, _max] }
-  previousScore: { pick: currentScore, from: input, index: 1, default: 0, round: true }
-  scoreDelta: { difference: [_current, _previous], round: true }
+  previousScore: { pick: currentScore, from: input, index: 1, default: unavailable, round: true }
+  # Kept for templates that show the change.
+  scoreDelta:
+    cases:
+      - { when: [{ field: _previous, equals: unavailable }], value: unavailable }
+      - { else: true, field: _deltaRounded }
   scoreTrend:
     cases:
+      - { when: [{ field: _previous, equals: unavailable }], value: unavailable }
+      - { when: [{ field: _firstAge, equals: unavailable }], value: unavailable }
+      - { when: [{ field: _secondAge, equals: unavailable }], value: unavailable }
+      - { when: [{ field: _firstAge, atLeast: _secondAge }], value: unavailable }
       - { when: [{ field: _delta, equals: 0 }], value: flat }
       - { when: [{ field: _delta, greaterThan: 0 }], value: up }
       - { else: true, value: down }
-  peerAvg: { pick: "averageComparativeScores[basis=AllTenants].averageScore", from: input, default: 0, round: true }
+  peerAvg: { pick: "averageComparativeScores[basis=AllTenants].averageScore", from: input, default: unavailable, round: true }
   identityControls: { sum: score, where: [{ field: controlCategory, equals: Identity }], round: true }
   dataControls: { sum: score, where: [{ field: controlCategory, equals: Data }], round: true }
   deviceControls: { sum: score, where: [{ field: controlCategory, equals: Device }], round: true }
@@ -51,6 +64,7 @@ stats:
   licensedUsers: { pick: licensedUserCount, from: input, default: 0 }
   enabledServices: { pick: enabledServices, from: input, default: "—" }
   snapshotDate: { pick: createdDateTime, from: input, format: date, default: "—" }
+  comparisonDate: { pick: createdDateTime, from: input, index: 1, format: date, default: unavailable }
 display:
   # Lowest-scoring controls first.
   sort: [{ field: score }, { field: controlName }]
@@ -58,15 +72,7 @@ columns:
   - { key: category, field: controlCategory }
   - { key: control, field: controlName }
   - { key: score, field: score }
-  - { key: pct, field: scoreInPercentage, default: 0 }
-  - { key: status, field: implementationStatus, format: text, default: "—", defaultOnEmpty: true }
-  - key: recommendation
-    cases:
-      - when: [{ field: score, equals: 0 }]
-        value: Not implemented — implement this control to raise Secure Score.
-      - when: [{ field: "@pct", lessThan: 50 }]
-        value: Partially implemented — finish remaining implementation steps.
-      - { else: true, value: Implemented — keep configuration in place. }
+  - { key: description, field: description, format: text, default: "—", defaultOnEmpty: true }
 rowKey: "{{control}}"
 
 fixture:
@@ -86,5 +92,4 @@ fixture:
         - controlCategory: Identity
           controlName: RequireMFAForAdmins
           score: 0
-          scoreInPercentage: 0
-          implementationStatus: Not implemented
+          description: Review multifactor authentication for privileged roles.

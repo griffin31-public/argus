@@ -1,47 +1,61 @@
 {
   "requests": [
-    "GET /beta/auditLogs/signIns?$top=500&$filter=signInEventTypes/any(t:t eq 'servicePrincipal')&$select=id,appDisplayName,servicePrincipalId,ipAddress,status,createdDateTime"
+    "GET /beta/auditLogs/signIns?$top=500&$filter=(createdDateTime ge 2026-06-14T12:00:00Z and createdDateTime le 2026-06-15T12:00:00Z) and signInEventTypes/any(t:t eq 'servicePrincipal')"
   ],
   "count": 4,
   "variables": {
     "totalSignIns": 4,
     "failed": 2,
+    "unknown": 1,
     "distinctApps": 2,
     "failedApps": 2
   },
   "rows": [
     {
+      "id": "sps-1",
       "app": "Payroll Connector",
       "servicePrincipalId": "sp-1",
       "ipAddress": "203.0.113.9",
-      "created": "2026-06-14",
+      "created": "2026-06-14 12:00:00Z",
       "result": "success",
-      "failureReason": ""
+      "errorCode": 0,
+      "failureReason": "—"
     },
     {
+      "id": "sps-2",
       "app": "Payroll Connector",
       "servicePrincipalId": "sp-1",
       "ipAddress": "203.0.113.9",
-      "created": "2026-06-13",
+      "created": "2026-06-13 12:00:00Z",
       "result": "failed",
+      "errorCode": 7000215,
       "failureReason": "Invalid client secret provided"
     },
     {
+      "id": "sps-3",
       "app": "Backup Bot",
       "servicePrincipalId": "sp-2",
       "ipAddress": "—",
-      "created": "2026-06-12",
+      "created": "2026-06-12 12:00:00Z",
       "result": "failed",
-      "failureReason": "failed"
+      "errorCode": 7000222,
+      "failureReason": "—"
     },
     {
+      "id": "sps-4",
       "app": "—",
       "servicePrincipalId": "—",
       "ipAddress": "—",
       "created": "—",
-      "result": "success",
-      "failureReason": ""
+      "result": "unknown",
+      "errorCode": "—",
+      "failureReason": "—"
     }
   ],
-  "rowKeys": null
+  "rowKeys": [
+    "sps-1",
+    "sps-2",
+    "sps-3",
+    "sps-4"
+  ]
 }

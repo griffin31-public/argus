@@ -51,6 +51,7 @@ export type CatalogReportInput = {
   recommendedSchedule?: "hourly" | "daily" | "weekly";
   recommendedGroup?: string;
   usageConcealmentNote?: boolean;
+  prerequisites?: string[];
   source?: "builtin" | "declarative" | "community";
   service?: string;
   icon?: PluginIconKey;
@@ -74,6 +75,7 @@ export type CatalogAutomationInput = {
   dataSource: "graph-v1" | "graph-beta";
   tags: string[];
   pairedReportId: string | null;
+  prerequisites?: string[];
 };
 
 /** One row of the unified catalog. `key` is unique across both types. */
@@ -96,6 +98,8 @@ export type CatalogItem = {
   requiredPermissions: string[];
   recommendedSchedule: "hourly" | "daily" | "weekly";
   maturity: "stable" | "preview";
+  /** Licences or services the tenant needs; empty when none are declared. */
+  prerequisites: string[];
   /** Automations only. */
   riskLevel?: AutomationRiskLevel;
   recommendedMode?: "audit" | "enforce";
@@ -142,6 +146,7 @@ export function reportToCatalogItem(r: CatalogReportInput): CatalogItem {
     requiredPermissions: r.requiredPermissions,
     recommendedSchedule: r.recommendedSchedule ?? "weekly",
     maturity: r.maturity ?? "stable",
+    prerequisites: r.prerequisites ?? [],
   };
 }
 
@@ -164,6 +169,7 @@ export function automationToCatalogItem(a: CatalogAutomationInput): CatalogItem 
     requiredPermissions: a.requiredPermissions,
     recommendedSchedule: a.recommendedSchedule,
     maturity: "stable",
+    prerequisites: a.prerequisites ?? [],
     riskLevel: a.riskLevel,
     recommendedMode: a.recommendedMode,
     pairedReportId: a.pairedReportId,

@@ -8,9 +8,9 @@
   },
   "reads": [
     "GET /identityProtection/riskyServicePrincipals?$filter=riskState eq 'atRisk'&$select=id,appId,displayName,riskLevel,riskState,riskDetail&$top=500",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000061?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000062?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000065?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId"
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000061?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000062?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000065?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType"
   ],
   "planError": null,
   "plan": {

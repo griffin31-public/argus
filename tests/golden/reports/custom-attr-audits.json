@@ -9,20 +9,33 @@
   },
   "rows": [
     {
+      "id": "csa-1",
+      "time": "2026-06-14 12:00:00Z",
       "activity": "Update attribute values assigned to a user",
       "by": "admin@contoso.example",
+      "targets": "unknown",
       "result": "success"
     },
     {
+      "id": "csa-2",
+      "time": "2026-06-13 12:00:00Z",
       "activity": "Add custom security attribute definition",
-      "by": "system",
+      "by": "Sync",
+      "targets": "unknown",
       "result": "failure"
     },
     {
+      "id": "csa-3",
+      "time": "unknown",
       "activity": "—",
-      "by": "system",
+      "by": "unknown",
+      "targets": "unknown",
       "result": "—"
     }
   ],
-  "rowKeys": null
+  "rowKeys": [
+    "csa-1",
+    "csa-2",
+    "csa-3"
+  ]
 }

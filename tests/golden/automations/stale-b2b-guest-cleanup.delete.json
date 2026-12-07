@@ -11,67 +11,14 @@
     ]
   },
   "reads": [
+    "GET /roleManagement/directory/roleAssignments?$select=principalId",
     "GET /users?$filter=userType eq 'Guest'&$select=id,userPrincipalName,mail,displayName,accountEnabled,externalUserState,externalUserStateChangeDateTime,createdDateTime,signInActivity&$top=999"
   ],
   "planError": null,
   "plan": {
-    "evaluatedCount": 6,
-    "summary": "Identified 4 stale/unredeemed B2B guest account(s) for delete.",
+    "evaluatedCount": 1,
+    "summary": "Identified 1 stale/unredeemed B2B guest account(s) for delete.",
     "actions": [
-      {
-        "targetType": "guestUser",
-        "targetId": "00000000-0000-4000-8000-000000000031",
-        "targetLabel": "old-invite@vendor.example",
-        "actionType": "delete_stale_guest",
-        "reason": "Unredeemed B2B invitation pending for 45 days (threshold: 30d)",
-        "beforeState": {
-          "id": "00000000-0000-4000-8000-000000000031",
-          "userPrincipalName": "old-invite#EXT#@contoso.example",
-          "mail": "old-invite@vendor.example",
-          "accountEnabled": true,
-          "externalUserState": "PendingAcceptance",
-          "lastActivityIso": "2026-05-01T12:00:00.000Z"
-        },
-        "plannedAfterState": {
-          "deletedToRecycleBin": true
-        },
-        "rollbackPayload": {
-          "method": "POST",
-          "path": "/directory/deletedItems/00000000-0000-4000-8000-000000000031/restore",
-          "body": {},
-          "description": "Restore soft-deleted guest \"old-invite@vendor.example\" from Entra recycle bin"
-        },
-        "meta": {
-          "actionMode": "delete"
-        }
-      },
-      {
-        "targetType": "guestUser",
-        "targetId": "00000000-0000-4000-8000-000000000033",
-        "targetLabel": "quiet@vendor.example",
-        "actionType": "delete_stale_guest",
-        "reason": "No B2B guest sign-in activity for 200 days (threshold: 90d)",
-        "beforeState": {
-          "id": "00000000-0000-4000-8000-000000000033",
-          "userPrincipalName": "quiet#EXT#@contoso.example",
-          "mail": "quiet@vendor.example",
-          "accountEnabled": true,
-          "externalUserState": "Accepted",
-          "lastActivityIso": "2025-11-27T12:00:00.000Z"
-        },
-        "plannedAfterState": {
-          "deletedToRecycleBin": true
-        },
-        "rollbackPayload": {
-          "method": "POST",
-          "path": "/directory/deletedItems/00000000-0000-4000-8000-000000000033/restore",
-          "body": {},
-          "description": "Restore soft-deleted guest \"quiet@vendor.example\" from Entra recycle bin"
-        },
-        "meta": {
-          "actionMode": "delete"
-        }
-      },
       {
         "targetType": "guestUser",
         "targetId": "00000000-0000-4000-8000-000000000035",
@@ -98,79 +45,10 @@
         "meta": {
           "actionMode": "delete"
         }
-      },
-      {
-        "targetType": "guestUser",
-        "targetId": "00000000-0000-4000-8000-000000000038",
-        "targetLabel": "No Mail Guest",
-        "actionType": "delete_stale_guest",
-        "reason": "No B2B guest sign-in activity for 400 days (threshold: 90d)",
-        "beforeState": {
-          "id": "00000000-0000-4000-8000-000000000038",
-          "userPrincipalName": null,
-          "mail": null,
-          "accountEnabled": true,
-          "externalUserState": null,
-          "lastActivityIso": "2025-05-11T12:00:00.000Z"
-        },
-        "plannedAfterState": {
-          "deletedToRecycleBin": true
-        },
-        "rollbackPayload": {
-          "method": "POST",
-          "path": "/directory/deletedItems/00000000-0000-4000-8000-000000000038/restore",
-          "body": {},
-          "description": "Restore soft-deleted guest \"No Mail Guest\" from Entra recycle bin"
-        },
-        "meta": {
-          "actionMode": "delete"
-        }
       }
     ]
   },
   "applies": [
-    {
-      "targetId": "00000000-0000-4000-8000-000000000031",
-      "actionType": "delete_stale_guest",
-      "writes": [
-        {
-          "method": "DELETE",
-          "path": "/users/00000000-0000-4000-8000-000000000031"
-        }
-      ],
-      "result": {
-        "afterState": {
-          "deletedToRecycleBin": true
-        },
-        "rollbackPayload": {
-          "method": "POST",
-          "path": "/directory/deletedItems/00000000-0000-4000-8000-000000000031/restore",
-          "body": {},
-          "description": "Restore soft-deleted guest \"old-invite@vendor.example\" from Entra recycle bin"
-        }
-      }
-    },
-    {
-      "targetId": "00000000-0000-4000-8000-000000000033",
-      "actionType": "delete_stale_guest",
-      "writes": [
-        {
-          "method": "DELETE",
-          "path": "/users/00000000-0000-4000-8000-000000000033"
-        }
-      ],
-      "result": {
-        "afterState": {
-          "deletedToRecycleBin": true
-        },
-        "rollbackPayload": {
-          "method": "POST",
-          "path": "/directory/deletedItems/00000000-0000-4000-8000-000000000033/restore",
-          "body": {},
-          "description": "Restore soft-deleted guest \"quiet@vendor.example\" from Entra recycle bin"
-        }
-      }
-    },
     {
       "targetId": "00000000-0000-4000-8000-000000000035",
       "actionType": "delete_stale_guest",
@@ -189,27 +67,6 @@
           "path": "/directory/deletedItems/00000000-0000-4000-8000-000000000035/restore",
           "body": {},
           "description": "Restore soft-deleted guest \"off@vendor.example\" from Entra recycle bin"
-        }
-      }
-    },
-    {
-      "targetId": "00000000-0000-4000-8000-000000000038",
-      "actionType": "delete_stale_guest",
-      "writes": [
-        {
-          "method": "DELETE",
-          "path": "/users/00000000-0000-4000-8000-000000000038"
-        }
-      ],
-      "result": {
-        "afterState": {
-          "deletedToRecycleBin": true
-        },
-        "rollbackPayload": {
-          "method": "POST",
-          "path": "/directory/deletedItems/00000000-0000-4000-8000-000000000038/restore",
-          "body": {},
-          "description": "Restore soft-deleted guest \"No Mail Guest\" from Entra recycle bin"
         }
       }
     }

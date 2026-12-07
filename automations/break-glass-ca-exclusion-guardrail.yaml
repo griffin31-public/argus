@@ -7,6 +7,8 @@ riskLevel: high
 service: Microsoft Entra ID
 icon: conditional-access
 permissions: [Policy.Read.All, Policy.ReadWrite.ConditionalAccess, User.Read.All, Group.Create, Group.Read.All]
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (Conditional Access)"
 schedule: hourly
 recommendedMode: audit
 tags: [break-glass, conditional-access, zero-trust, emergency-access, lockout-prevention]
@@ -15,13 +17,13 @@ params:
   - key: breakGlassUsers
     label: Break-Glass User IDs or UPNs
     type: string_list
-    description: Emergency-access user Object IDs (GUID) or UPNs (e.g. bg01@contoso.onmicrosoft.com).
+    description: Emergency-access user Object IDs (GUID) or UPNs (e.g. bg01@contoso.onmicrosoft.com). At least two are required.
     placeholder: bg01@contoso.onmicrosoft.com, bg02@contoso.onmicrosoft.com
     defaultValue: []
   - key: breakGlassGroups
     label: Break-Glass Security Group IDs
     type: string_list
-    description: Entra Security Group Object IDs (GUID) holding emergency-access accounts.
+    description: Entra Security Group Object IDs (GUID) that hold only the break-glass users above. A group with anyone else in it fails the plan.
     placeholder: 00000000-0000-0000-0000-000000000000
     defaultValue: []
     provision:
@@ -45,21 +47,36 @@ inputs:
   ignored: { list: ignoredPolicyIds }
 plan:
   collect:
-    # Break-glass users by immutable object id: UPNs are looked up, GUIDs kept as they are.
+    # Break-glass users by immutable object id. Every configured id or UPN is looked up:
+    # a user that does not exist fails the plan instead of being excluded blindly.
     breakGlass:
       rows: input.users
       steps:
         - derive:
-            - { key: isId, cases: [{ when: [{ field: value, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }], value: true }, { else: true, value: false }] }
             - { key: encoded, field: value, format: uri }
-        - read: { path: "/users/{{encoded}}?$select=id,userPrincipalName", as: user, when: [{ field: isId, falsy: true }] }
+        - read: { path: "/users/{{encoded}}?$select=id,userPrincipalName,accountEnabled", as: user }
         - derive:
-            - { key: id, cases: [{ when: [{ field: isId, truthy: true }], field: value }, { else: true, field: user.id }] }
-            - { key: label, cases: [{ when: [{ field: isId, truthy: true }], field: value }, { else: true, fields: [user.userPrincipalName, value] }] }
-        - where: [{ field: id, notEmpty: true }]
+            - { key: id, field: user.id }
+            - { key: label, fields: [user.userPrincipalName, value] }
+        - fail:
+            - when: [{ field: id, isEmpty: true }]
+              message: "Break-glass user {{value}} was not found in the tenant."
+    # A break-glass group is excluded from every policy, so it may hold only the
+    # break-glass users above. Anything else in it fails the plan.
+    groupMembers:
+      rows: input.groups
+      steps:
+        - read: { path: "/groups/{{value}}/members?$select=id", as: members, list: true }
+        - derive:
+            - { key: strangers, each: { items: members, where: [{ field: item.id, notInList: "lists.breakGlass[].id", ignoreCase: true }], value: { field: item.id }, join: ", " } }
+        - fail:
+            - when: [{ field: strangers, notEmpty: true }]
+              message: "Break-glass group {{value}} contains {{strangers}}, which is not a configured break-glass user. Use a dedicated group that holds only the break-glass users."
   stop:
     - when: [{ field: input.users, isEmpty: true }, { field: input.groups, isEmpty: true }]
       summary: Configure at least one Break-Glass User UPN/ID or Security Group ID in policy parameters to evaluate Conditional Access exclusions.
+    - when: [{ field: counts.breakGlass, lessThan: 2 }]
+      summary: Configure at least two break-glass users (Microsoft's emergency-access guidance) before Argus changes Conditional Access exclusions.
   read:
     path: /identity/conditionalAccess/policies
     select: [id, displayName, state, conditions]
@@ -80,9 +97,11 @@ plan:
         - { key: u, field: conditions.users }
         - { key: includesAll, each: { items: u.includeUsers, where: [{ field: item, equals: All }], first: true } }
         - { key: otherUsers, each: { items: u.includeUsers, where: [{ field: item, notInList: "lists.breakGlass[].id", ignoreCase: true }] } }
-    # Safety guard: never exclude break-glass accounts from a policy that targets only them.
+        - { key: otherGroups, each: { items: u.includeGroups, where: [{ field: item, notInList: input.groups, ignoreCase: true }] } }
+    # Safety guard: never exclude break-glass accounts from a policy that targets only
+    # them (by user or by the break-glass group), e.g. a sign-in alert policy.
     - where:
-        - any: [{ field: u.includeUsers, isEmpty: true }, { field: includesAll, notEmpty: true }, { field: otherUsers, notEmpty: true }]
+        - any: [{ field: includesAll, notEmpty: true }, { field: otherUsers, notEmpty: true }, { field: otherGroups, notEmpty: true }, { field: u.includeRoles, notEmpty: true }]
     - derive:
         - { key: missingUsers, each: { items: lists.breakGlass, where: [{ field: item.id, notInList: u.excludeUsers, ignoreCase: true }] } }
         - { key: missingGroups, each: { items: input.groups, where: [{ field: item, notInList: u.excludeGroups, ignoreCase: true }] } }

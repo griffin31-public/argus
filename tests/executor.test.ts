@@ -81,7 +81,7 @@ describe("runJob", () => {
     expect(exec.status).toBe("success");
     expect(exec.emailSent).toBe(true);
     expect(exec.recordsProcessed).toBe(7);
-    expect(exec.outputHtml).toContain("Daily Sign-in Anomalies");
+    expect(exec.outputHtml).toContain("Daily Interactive Sign-in Failures and Legacy Clients");
     expect(email.sent).toHaveLength(1);
     expect(email.sent[0].from).toBe("alerts@contoso.com");
     expect(logsDao.forExecution(exec.id).some((l) => l.message.includes("Email sent"))).toBe(true);

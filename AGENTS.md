@@ -41,8 +41,8 @@ drizzle/           # generated SQLite migrations (0000–0030)
 
 | Task | Location | Notes |
 |------|----------|-------|
-| Report implementations | `src/services/reports/` | 26 built-in reports (JSON + CSV) + custom query |
-| Automations | `src/services/automations/` | `registry.ts`, `engine.ts` (read-only `plan()` guard, enforce, rollback), `provision.ts`, `catalog/` (19 automations incl. `lifecycle.ts`); separate Entra app via `graph/automation-client.ts` |
+| Report implementations | `reports/*.yaml` | 26 built-in YAML reports on the shared tools in `src/plugins/tools/`; registry in `src/services/reports/` |
+| Automations | `src/services/automations/` | `registry.ts`, `engine.ts` (read-only `plan()` guard, enforce, rollback), `provision.ts`; the 19 built-in automations are `automations/*.yaml`, loaded by `src/plugins/yaml-automations.ts`; separate Entra app via `graph/automation-client.ts` |
 | Report engine | `src/services/report-engine/` | baseline, `metric_delta` conditions, maintenance mute, row diff, templates |
 | Graph API transport & setup | `src/services/graph/` | `cert.ts`, `provisioner.ts`, `auth.ts`, `client.ts`, `mailboxes.ts`, `groups.ts`, `connection-test.ts`, `permissions-grant.ts` |
 | Email/webhook dispatch | `src/services/dispatch/` | `email.ts` (`sendMail` retry), `alerts.ts`, `webhook.ts` |
@@ -58,7 +58,7 @@ drizzle/           # generated SQLite migrations (0000–0030)
 ## Contributor vs maintainer work
 
 - **Outside contributors** add only community reports: `community-reports/<id>.yaml` + `<id>.md`, read-only, built with `bun run report:new <id>` and checked with `bun run report:test <id>` and `bun run plugin:validate`. Agents follow `.claude/skills/argus-community-report/SKILL.md`.
-- **Maintainers only:** TypeScript plugins, automations, templates and anything that changes a tenant (`bun run plugin:new`). PRs from outside contributors that add automations or write actions aren't accepted.
+- **Maintainers only:** built-in YAML reports and automations (`reports/`, `automations/`), templates and anything that changes a tenant (`bun run plugin:new`). Changing a built-in needs a golden scenario in `tests/golden/` (`GOLDEN_UPDATE=1` only for intended changes). PRs from outside contributors that add automations or write actions aren't accepted.
 
 ## Conventions & Anti-Patterns
 

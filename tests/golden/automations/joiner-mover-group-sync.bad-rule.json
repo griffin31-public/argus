@@ -3,7 +3,7 @@
     "rules": [
       "manager=Bob => not-a-guid"
     ],
-    "removeNonMatching": true,
+    "removeNonMatching": false,
     "excludedUserUpns": []
   },
   "reads": [],

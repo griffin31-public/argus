@@ -65,7 +65,18 @@ export const statSchema = z.union([
   z
     .object({
       cases: z
-        .array(z.object({ when: z.array(conditionSchema).min(1).optional(), else: z.literal(true).optional(), value: z.union([z.string(), z.number()]) }).strict())
+        .array(
+          z
+            .object({
+              when: z.array(conditionSchema).min(1).optional(),
+              else: z.literal(true).optional(),
+              value: z.union([z.string(), z.number()]).optional(),
+              /** Copy an earlier variable (e.g. a `_hidden` difference) instead of a fixed value. */
+              field: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).optional(),
+            })
+            .strict()
+            .refine((c) => (c.value === undefined) !== (c.field === undefined), "give value or field"),
+        )
         .min(1)
         .max(10),
     })
@@ -156,7 +167,7 @@ export function computeStats(specs: Record<string, StatSpec>, all: Row[] | StatR
       out[key] = r(s.min !== undefined ? Math.max(s.min, a - b) : a - b, s.round);
     } else if ("cases" in s) {
       const hit = s.cases.find((c) => c.else || matchesAll(out, c.when, now));
-      out[key] = hit ? hit.value : "";
+      out[key] = !hit ? "" : hit.field !== undefined ? (out[hit.field] as string | number) : (hit.value as string | number);
     } else {
       out[key] = s.value;
     }

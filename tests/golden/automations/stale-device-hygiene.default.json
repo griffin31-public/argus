@@ -27,11 +27,11 @@
           "lastSyncDateTime": "2026-02-15T12:00:00.000Z",
           "userPrincipalName": "a@contoso.example"
         },
+        "irreversible": true,
         "plannedAfterState": {
-          "retired": true
+          "retireRequested": true
         },
         "rollbackPayload": null,
-        "irreversible": true,
         "meta": {
           "stage": "intune"
         }
@@ -41,7 +41,6 @@
         "targetId": "dev-stale",
         "targetLabel": "OLD-PC (Windows)",
         "actionType": "report_stale_entra_device",
-        "reportOnly": true,
         "reason": "Cloud Entra device inactive for 400 days (threshold: 180d). Report only: deletion is disabled because recovery is not guaranteed.",
         "beforeState": {
           "id": "dev-stale",
@@ -49,6 +48,7 @@
           "displayName": "OLD-PC",
           "approximateLastSignInDateTime": "2025-05-11T12:00:00.000Z"
         },
+        "reportOnly": true,
         "meta": {
           "stage": "entra"
         }
@@ -62,13 +62,12 @@
       "writes": [
         {
           "method": "POST",
-          "path": "/deviceManagement/managedDevices/md-stale/retire",
-          "body": {}
+          "path": "/deviceManagement/managedDevices/md-stale/retire"
         }
       ],
       "result": {
         "afterState": {
-          "retired": true
+          "retireRequested": true
         },
         "rollbackPayload": null
       }

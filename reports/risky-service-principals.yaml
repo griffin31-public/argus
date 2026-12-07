@@ -1,7 +1,7 @@
 id: risky-service-principals
 version: 1.0.0
 title: Risky Service Principals
-summary: "Non-human identities (apps, managed identities) flagged by Identity Protection."
+summary: Application service principals currently marked at risk or confirmed compromised in Microsoft Entra ID Protection. Managed identities are not covered.
 category: security
 service: Microsoft Entra ID
 icon: credentials
@@ -12,6 +12,8 @@ metrics:
   - Last updated
 permissions:
   - IdentityRiskyServicePrincipal.Read.All
+prerequisites:
+  - "Microsoft Entra Workload ID Premium"
 schedule: daily
 group: Argus - Security Alerts
 tags:
@@ -22,21 +24,24 @@ graph:
   path: /identityProtection/riskyServicePrincipals
   # Identity Protection caps $top at 500; the transport pages the rest.
   top: 500
-  select: [id, displayName, appId, isEnabled, riskLevel, riskState]
+  select: [id, displayName, appId, isEnabled, riskLevel, riskState, riskLastUpdatedDateTime]
 where:
   - { field: riskState, in: [atRisk, confirmedCompromised] }
 stats:
-  totalFlagged: { count: all }
-  highRisk: { count: all, where: [{ field: riskLevel, equals: high }] }
+  totalFlagged: { count: matched }
+  highRisk: { count: matched, where: [{ field: riskLevel, equals: high }] }
   atRisk: { count: matched }
-  compromised: { count: all, where: [{ field: riskState, equals: confirmedCompromised }] }
-  topRisky: { list: [displayName, appId], itemDefault: "—", where: [{ field: riskLevel, equals: high }] }
+  compromised: { count: matched, where: [{ field: riskState, equals: confirmedCompromised }] }
+  topRisky: { list: [displayName, appId], from: matched, itemDefault: "—", where: [{ field: riskLevel, equals: high }] }
 columns:
+  - { key: servicePrincipalId, field: id }
   - { key: servicePrincipal, field: displayName, default: "—" }
   - { key: appId, field: appId, default: "—" }
   - { key: level, field: riskLevel, default: none }
   - { key: state, field: riskState, default: "—" }
-rowKey: "{{appId}}"
+  - { key: isEnabled, field: isEnabled, default: unknown }
+  - { key: lastUpdated, field: riskLastUpdatedDateTime, format: datetime, default: "—" }
+rowKey: "{{servicePrincipalId}}"
 
 fixture:
   value:
@@ -46,3 +51,6 @@ fixture:
       isEnabled: true
       riskLevel: high
       riskState: atRisk
+      riskLastUpdatedDateTime: '2026-11-24T10:00:00Z'
+    - { id: sp-risk-2, displayName: Dismissed application, riskLevel: high, riskState: dismissed }
+    - { id: sp-risk-3, displayName: Confirmed application, riskLevel: medium, riskState: confirmedCompromised, isEnabled: false }

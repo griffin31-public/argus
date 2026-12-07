@@ -6,7 +6,9 @@ category: security
 riskLevel: high
 service: Entra ID Protection
 icon: defender
-permissions: [IdentityRiskyUser.ReadWrite.All, User.ReadWrite.All, User.RevokeSessions.All]
+permissions: [IdentityRiskyUser.ReadWrite.All, User.EnableDisableAccount.All, User.Read.All, User.RevokeSessions.All]
+prerequisites:
+  - "Microsoft Entra ID P2"
 schedule: hourly
 recommendedMode: audit
 tags: [identity-protection, risky-users, incident-response, containment, tokens]
@@ -24,7 +26,7 @@ params:
     label: Confirm User Compromised in ID Protection
     type: boolean
     description: Also call riskyUsers/confirmCompromised after blocking sign-in and revoking tokens.
-    defaultValue: true
+    defaultValue: false
   - key: protectedUsers
     label: Protected / Break-Glass User UPNs or IDs
     type: string_list
@@ -32,7 +34,7 @@ params:
     defaultValue: []
 inputs:
   minRisk: { choice: minRiskLevel, options: [high, medium], default: high }
-  confirm: { boolean: confirmCompromised, default: true }
+  confirm: { boolean: confirmCompromised, default: false }
   protected: { list: protectedUsers }
 plan:
   read:
@@ -50,32 +52,43 @@ plan:
         - all: [{ field: input.minRisk, equals: medium }, { field: riskLevel, equals: medium, ignoreCase: true }]
   # The user's current sign-in state, for the rollback.
   readEach:
-    path: "/users/{{id}}?$select=id,userPrincipalName,accountEnabled,signInSessionsValidFromDateTime"
+    path: "/users/{{id}}?$select=id,userPrincipalName,accountEnabled,onPremisesSyncEnabled,signInSessionsValidFromDateTime"
     as: user
-  action:
-    targetType: riskyUser
-    targetId: "{{id}}"
-    targetLabel: { $: { fields: [userPrincipalName, userDisplayName, id] } }
-    actionType: contain_risky_user
-    reason: "Entra ID Protection flagged user as {{riskLevel}} risk ({{riskDetail|atRisk}})"
-    beforeState:
-      id: "{{id}}"
-      userPrincipalName: { $: { field: userPrincipalName, default: null } }
-      accountEnabled: { $: { field: user.accountEnabled, default: true } }
-      signInSessionsValidFromDateTime: { $: { field: user.signInSessionsValidFromDateTime, default: null } }
-      riskLevel: "{{riskLevel}}"
-      riskState: "{{riskState|atRisk}}"
-    plannedAfterState:
-      id: "{{id}}"
-      accountEnabled: false
-      sessionsRevoked: true
-      riskState: { $if: [{ field: input.confirm, truthy: true }], then: confirmedCompromised, else: "{{riskState|atRisk}}" }
-    rollback:
-      method: PATCH
-      path: "/users/{{id}}"
-      body: { accountEnabled: { $: { field: user.accountEnabled, default: true } } }
-      description: 'Re-enable sign-in for "{{@targetLabel}}" (also review ID Protection state in Entra)'
-    meta: { confirmCompromised: { $: { field: input.confirm } } }
+  actions:
+    # A synced user re-enables at the next directory sync: contain it on-premises.
+    - when: [{ field: user.onPremisesSyncEnabled, truthy: true }]
+      reportOnly: true
+      targetType: riskyUser
+      targetId: "{{id}}"
+      targetLabel: { $: { fields: [userPrincipalName, userDisplayName, id] } }
+      actionType: contain_synced_risky_user
+      reason: "{{riskLevel}}-risk user is synced from on-premises AD: disable it there and revoke sessions in Entra."
+      beforeState: { id: "{{id}}", riskLevel: "{{riskLevel}}", onPremisesSyncEnabled: true }
+      rollback: null
+    - when: [{ field: user.onPremisesSyncEnabled, falsy: true }]
+      targetType: riskyUser
+      targetId: "{{id}}"
+      targetLabel: { $: { fields: [userPrincipalName, userDisplayName, id] } }
+      actionType: contain_risky_user
+      reason: "Entra ID Protection flagged user as {{riskLevel}} risk ({{riskDetail|atRisk}})"
+      beforeState:
+        id: "{{id}}"
+        userPrincipalName: { $: { field: userPrincipalName, default: null } }
+        accountEnabled: { $: { field: user.accountEnabled, default: true } }
+        signInSessionsValidFromDateTime: { $: { field: user.signInSessionsValidFromDateTime, default: null } }
+        riskLevel: "{{riskLevel}}"
+        riskState: "{{riskState|atRisk}}"
+      plannedAfterState:
+        id: "{{id}}"
+        accountEnabled: false
+        sessionsRevoked: true
+        riskState: { $if: [{ field: input.confirm, truthy: true }], then: confirmedCompromised, else: "{{riskState|atRisk}}" }
+      rollback:
+        method: PATCH
+        path: "/users/{{id}}"
+        body: { accountEnabled: { $: { field: user.accountEnabled, default: true } } }
+        description: 'Re-enable sign-in for "{{@targetLabel}}" (also review ID Protection state in Entra)'
+      meta: { confirmCompromised: { $: { field: input.confirm } } }
   summary:
     some: "Queued auto-containment (block sign-in + revoke sessions) for {{count}} {{input.minRisk}}-risk user(s)."
     none: "No uncontained {{input.minRisk}}-risk users detected across {{evaluated}} risky user record(s)."

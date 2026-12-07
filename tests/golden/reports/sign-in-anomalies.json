@@ -1,6 +1,6 @@
 {
   "requests": [
-    "GET /auditLogs/signIns?$top=1000&$orderby=createdDateTime desc&$select=id,userPrincipalName,appDisplayName,appId,ipAddress,status,location,clientAppUsed,createdDateTime"
+    "GET /auditLogs/signIns?$filter=createdDateTime ge 2026-06-14T12:00:00Z and createdDateTime le 2026-06-15T12:00:00Z&$top=1000"
   ],
   "count": 5,
   "variables": {
@@ -8,13 +8,15 @@
     "failedSignIns": 5,
     "legacyAuthSignIns": 2,
     "distinctCountries": 3,
-    "topRiskUsers": "alice@contoso.example, bob@contoso.example, carol@contoso.example, erin@contoso.example"
+    "usersWithFailures": "alice@contoso.example, bob@contoso.example, carol@contoso.example, erin@contoso.example"
   },
   "rows": [
     {
       "user": "alice@contoso.example",
       "app": "Office 365 Exchange Online (00000002)",
       "status": "Failed",
+      "errorCode": 50126,
+      "client": "browser",
       "attempts": 2,
       "date": "2026-06-15 10:48",
       "ip": "203.0.113.5",
@@ -26,6 +28,8 @@
       "user": "bob@contoso.example",
       "app": "Azure Portal",
       "status": "Failed",
+      "errorCode": 99999,
+      "client": "imap4",
       "attempts": 1,
       "date": "2026-06-15 07:12",
       "ip": "198.51.100.7",
@@ -37,6 +41,8 @@
       "user": "carol@contoso.example",
       "app": "app-only-id",
       "status": "Failed",
+      "errorCode": 12345,
+      "client": "exchange activesync",
       "attempts": 1,
       "date": "2026-06-15 04:48",
       "ip": "—",
@@ -48,6 +54,8 @@
       "user": "erin@contoso.example",
       "app": "Teams",
       "status": "Failed",
+      "errorCode": 53003,
+      "client": "unknown",
       "attempts": 1,
       "date": "2026-06-15 00:00",
       "ip": "—",
@@ -57,9 +65,9 @@
     }
   ],
   "rowKeys": [
-    "alice@contoso.example|Office 365 Exchange Online (00000002)|Wrong username or password",
-    "bob@contoso.example|Azure Portal|Something odd happened",
-    "carol@contoso.example|app-only-id|Sign-in failed (error 12345)",
-    "erin@contoso.example|Teams|Blocked by a Conditional Access policy"
+    "alice@contoso.example|Office 365 Exchange Online (00000002)|50126",
+    "bob@contoso.example|Azure Portal|99999",
+    "carol@contoso.example|app-only-id|12345",
+    "erin@contoso.example|Teams|53003"
   ]
 }

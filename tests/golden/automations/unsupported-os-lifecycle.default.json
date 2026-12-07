@@ -4,13 +4,14 @@
     "minIosVersion": "17.0",
     "minMacosVersion": "14.0",
     "minAndroidVersion": "",
+    "excludedDeviceNames": [],
     "targetGroupId": "00000000-0000-4000-8000-000000000131"
   },
   "reads": [
-    "GET1 /groups/00000000-0000-4000-8000-000000000131?$select=id,displayName,groupTypes,onPremisesSyncEnabled",
+    "GET1 /groups/00000000-0000-4000-8000-000000000131?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole,mailEnabled",
     "GET /deviceManagement/managedDevices?$select=id,deviceName,operatingSystem,osVersion,azureADDeviceId&$top=999",
     "GET /devices?$select=id,deviceId&$top=999",
-    "GET /groups/00000000-0000-4000-8000-000000000131/members/microsoft.graph.device?$select=id&$top=999"
+    "GET /groups/00000000-0000-4000-8000-000000000131/members?$select=id&$top=999"
   ],
   "planError": null,
   "plan": {

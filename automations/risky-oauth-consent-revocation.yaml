@@ -10,7 +10,6 @@ permissions: [DelegatedPermissionGrant.ReadWrite.All, Application.Read.All, Orga
 schedule: daily
 recommendedMode: audit
 tags: [oauth, consent-phishing, permissions, shadow-it, security]
-pairedReport: sp-sign-ins
 params:
   - key: highRiskScopes
     label: High-Risk Delegated Scopes
@@ -47,12 +46,19 @@ plan:
         - key: matchedScopes
           each: { items: scopes, where: [{ field: item, inList: input.riskyScopes, ignoreCase: true }] }
     - where: [{ field: matchedScopes, notEmpty: true }]
-    # The client app, read once per app; a deleted app counts as unverified.
+    # The API the scopes are for: only Microsoft Graph and Exchange Online scopes are judged.
+    - read:
+        path: "/servicePrincipals/{{resourceId}}?$select=id,appId,displayName"
+        as: resource
+        onError: skip
+        cache: true
+    - where:
+        - { field: resource.appId, in: ["00000003-0000-0000-c000-000000000000", "00000002-0000-0ff1-ce00-000000000000"] }
+    # The client app, read once per app. A failed read is reported, never revoked.
     - read:
         path: "/servicePrincipals/{{clientId}}?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher"
         as: sp
-        onError: empty
-        cache: true
+        onError: mark
     - where:
         - { field: sp.appOwnerOrganizationId, notEquals: f8cdef31-a31e-4b4a-93e4-5f571e91255a }
         - { field: sp.appOwnerOrganizationId, notInList: lists.tenant }
@@ -61,32 +67,42 @@ plan:
     - derive:
         - { key: appLabel, fields: [sp.displayName, sp.appId, clientId] }
         - { key: matchedText, each: { items: matchedScopes, join: ", " } }
-  action:
-    targetType: oauth2PermissionGrant
-    targetId: "{{id}}"
-    targetLabel: "{{appLabel}} ({{consentType|Principal}})"
-    actionType: revoke_oauth2_grant
-    reason: "Unverified external app holds high-risk delegated scope(s): [{{matchedText}}]"
-    beforeState:
-      id: "{{id}}"
-      clientId: "{{clientId}}"
-      clientAppId: { $: { field: sp.appId, default: null } }
-      clientDisplayName: "{{appLabel}}"
-      consentType: "{{consentType|Principal}}"
-      principalId: { $: { field: principalId, default: null } }
-      resourceId: "{{resourceId}}"
-      scope: { $: { field: scope, default: "" } }
-    plannedAfterState: { revoked: true }
-    rollback:
-      method: POST
-      path: /oauth2PermissionGrants
-      body:
+  actions:
+    - when: [{ field: spError, notEmpty: true }]
+      reportOnly: true
+      targetType: oauth2PermissionGrant
+      targetId: "{{id}}"
+      targetLabel: "{{clientId}} ({{consentType|Principal}})"
+      actionType: oauth2_grant_not_checked
+      reason: "Client app could not be read ({{spError}}); grant with [{{matchedText}}] not checked"
+      beforeState: { id: "{{id}}", clientId: "{{clientId}}", scope: { $: { field: scope, default: "" } } }
+      rollback: null
+    - when: [{ field: spError, isEmpty: true }]
+      targetType: oauth2PermissionGrant
+      targetId: "{{id}}"
+      targetLabel: "{{appLabel}} ({{consentType|Principal}})"
+      actionType: revoke_oauth2_grant
+      reason: "Unverified external app holds high-risk delegated scope(s): [{{matchedText}}]"
+      beforeState:
+        id: "{{id}}"
         clientId: "{{clientId}}"
+        clientAppId: { $: { field: sp.appId, default: null } }
+        clientDisplayName: "{{appLabel}}"
         consentType: "{{consentType|Principal}}"
-        principalId: { $: { cases: [{ when: [{ field: principalId, truthy: true }], field: principalId }] } }
+        principalId: { $: { field: principalId, default: null } }
         resourceId: "{{resourceId}}"
         scope: { $: { field: scope, default: "" } }
-      description: 'Recreate delegated OAuth2 grant for "{{appLabel}}"'
+      plannedAfterState: { revoked: true }
+      rollback:
+        method: POST
+        path: /oauth2PermissionGrants
+        body:
+          clientId: "{{clientId}}"
+          consentType: "{{consentType|Principal}}"
+          principalId: { $: { cases: [{ when: [{ field: principalId, truthy: true }], field: principalId }] } }
+          resourceId: "{{resourceId}}"
+          scope: { $: { field: scope, default: "" } }
+        description: 'Recreate delegated OAuth2 grant for "{{appLabel}}"'
   summary:
     some: "Detected {{count}} unverified high-risk OAuth2 consent grant(s) to revoke."
     none: "Evaluated {{evaluated}} OAuth2 permission grant(s); zero unverified high-risk grants detected."

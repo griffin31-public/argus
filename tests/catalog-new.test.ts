@@ -11,6 +11,7 @@ describe("catalog-new (Tier-1 JSON reports)", () => {
       {
         id: "1",
         createdDateTime: "2026-06-17T00:00:00Z",
+        snapshotAge: 1, // derived by fetch(); summarize() gets fetched rows
         currentScore: 60,
         maxScore: 100,
         activeUserCount: 12,
@@ -22,7 +23,7 @@ describe("catalog-new (Tier-1 JSON reports)", () => {
           { controlCategory: "Data", controlName: "DLP", score: 0, implementationStatus: "<p>DLP is not configured&nbsp;</p>", scoreInPercentage: 0 },
         ],
       },
-      { id: "2", currentScore: 55, maxScore: 100 },
+      { id: "2", createdDateTime: "2026-06-16T00:00:00Z", snapshotAge: 2, currentScore: 55, maxScore: 100 },
     ]);
     expect(s.count).toBe(60);
     expect(s.variables.pctOfMax).toBe(60);
@@ -34,7 +35,9 @@ describe("catalog-new (Tier-1 JSON reports)", () => {
     expect(s.variables.dataControls).toBe(0);
     expect(s.variables.activeUsers).toBe(12);
     expect(s.variables.enabledServices).toBe("HasExchange");
-    expect(s.rows?.[0]).toMatchObject({ category: "Data", control: "DLP", score: 0, status: "DLP is not configured", recommendation: "Not implemented — implement this control to raise Secure Score." });
+    // Only documented control fields: no implementation status or advice inferred from points.
+    expect(s.rows?.[0]).toMatchObject({ category: "Data", control: "DLP", score: 0 });
+    expect(s.rows?.[0]).not.toHaveProperty("recommendation");
   });
 
   test("secure-score tolerates empty result", () => {
@@ -55,7 +58,7 @@ describe("catalog-new (Tier-1 JSON reports)", () => {
       { id: "2", provisioningAction: "update", provisioningStatusInfo: { status: "success" } },
       { id: "3", provisioningAction: "create", provisioningStatusInfo: { status: "skipped" } },
     ]);
-    expect(s.count).toBe(1); // failures key the condition
+    expect(s.count).toBe(2); // failures and skips are both listed
     expect(s.variables.totalEvents).toBe(3);
     expect(s.variables.skipped).toBe(1);
     expect(s.rows?.[0]?.target).toBe("u1");

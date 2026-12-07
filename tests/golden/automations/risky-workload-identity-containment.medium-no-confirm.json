@@ -6,16 +6,16 @@
   },
   "reads": [
     "GET /identityProtection/riskyServicePrincipals?$filter=riskState eq 'atRisk'&$select=id,appId,displayName,riskLevel,riskState,riskDetail&$top=500",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000061?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000062?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000063?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000064?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000065?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId"
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000061?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000062?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000063?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000064?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000065?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType"
   ],
   "planError": null,
   "plan": {
     "evaluatedCount": 6,
-    "summary": "Flagged 3 medium-risk Enterprise Service Principal(s) for containment.",
+    "summary": "Flagged 2 medium-risk Enterprise Service Principal(s) for containment.",
     "actions": [
       {
         "targetType": "servicePrincipal",
@@ -43,37 +43,6 @@
             "accountEnabled": true
           },
           "description": "Re-enable Enterprise Service Principal \"Leaky SP\""
-        },
-        "meta": {
-          "confirmCompromised": false
-        }
-      },
-      {
-        "targetType": "servicePrincipal",
-        "targetId": "00000000-0000-4000-8000-000000000063",
-        "targetLabel": "app-protected",
-        "actionType": "contain_risky_service_principal",
-        "reason": "Workload identity flagged at high risk (atRisk)",
-        "beforeState": {
-          "id": "00000000-0000-4000-8000-000000000063",
-          "appId": "app-protected",
-          "displayName": "app-protected",
-          "accountEnabled": true,
-          "riskLevel": "high",
-          "riskState": "atRisk"
-        },
-        "plannedAfterState": {
-          "id": "00000000-0000-4000-8000-000000000063",
-          "accountEnabled": false,
-          "confirmedCompromised": false
-        },
-        "rollbackPayload": {
-          "method": "PATCH",
-          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000063",
-          "body": {
-            "accountEnabled": true
-          },
-          "description": "Re-enable Enterprise Service Principal \"app-protected\""
         },
         "meta": {
           "confirmCompromised": false
@@ -138,34 +107,6 @@
             "accountEnabled": true
           },
           "description": "Re-enable Enterprise Service Principal \"Leaky SP\""
-        }
-      }
-    },
-    {
-      "targetId": "00000000-0000-4000-8000-000000000063",
-      "actionType": "contain_risky_service_principal",
-      "writes": [
-        {
-          "method": "PATCH",
-          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000063",
-          "body": {
-            "accountEnabled": false
-          }
-        }
-      ],
-      "result": {
-        "afterState": {
-          "id": "00000000-0000-4000-8000-000000000063",
-          "accountEnabled": false,
-          "confirmedCompromised": false
-        },
-        "rollbackPayload": {
-          "method": "PATCH",
-          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000063",
-          "body": {
-            "accountEnabled": true
-          },
-          "description": "Re-enable Enterprise Service Principal \"app-protected\""
         }
       }
     },

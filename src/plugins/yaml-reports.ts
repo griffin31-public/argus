@@ -91,6 +91,8 @@ export const yamlReportSchema = z
     maturity: z.enum(["stable", "preview"]).optional(),
     baselineSupport: z.boolean().default(true),
     concealmentNote: z.boolean().optional(),
+    /** Licences or services the tenant needs for this to return data (e.g. "Microsoft Entra ID P1"). */
+    prerequisites: z.array(z.string().min(2).max(120)).max(6).optional(),
     author: z.string().default("Argus Official"),
 
     /** Job parameters the report reads (Advanced settings on the job). */
@@ -251,6 +253,7 @@ export function buildYamlReport(
     recommendedSchedule: spec.schedule,
     ...(spec.group ? { recommendedGroup: spec.group } : {}),
     ...(spec.concealmentNote ? { usageConcealmentNote: true } : {}),
+    ...(spec.prerequisites ? { prerequisites: Object.freeze([...spec.prerequisites]) as string[] } : {}),
     source: "builtin",
     service: spec.service,
     icon: spec.icon as PluginIconKey,
@@ -328,7 +331,12 @@ export function loadYamlReports(dirOverride?: string, opts: { now?: () => Date }
   quarantined: QuarantinedPlugin[];
 } {
   const dir = dirOverride ?? process.env.ARGUS_BUILTIN_REPORTS_DIR ?? BUILTIN_REPORTS_DIR;
-  if (!existsSync(dir)) return { entries: [], quarantined: [] };
+  if (!existsSync(dir)) {
+    // A test may point at a folder that isn't there; the built-in folder must exist.
+    if (dirOverride !== undefined) return { entries: [], quarantined: [] };
+    console.error(`[argus] built-in reports folder not found: ${dir} (set ARGUS_BUILTIN_REPORTS_DIR or start Argus from its install folder)`);
+    return { entries: [], quarantined: [{ id: "reports", file: dir, errors: [`built-in reports folder not found: ${dir}`] }] };
+  }
   const entries: YamlReportEntry[] = [];
   const quarantined: QuarantinedPlugin[] = [];
   for (const name of readdirSync(dir).sort()) {

@@ -1,7 +1,7 @@
 id: mailbox-quota
 version: 1.0.0
 title: Mailbox Quota Status
-summary: Mailboxes approaching their prohibit-send quota.
+summary: Non-deleted mailboxes using at least 90% of their prohibit-send quota. Missing or invalid storage and quota data are shown separately.
 category: infrastructure
 service: Exchange Online
 icon: exchange
@@ -12,6 +12,8 @@ metrics:
   - Prohibit-send risk
 permissions:
   - Reports.Read.All
+prerequisites:
+  - "Exchange Online"
 schedule: daily
 group: Argus - M365 Operations
 tags:
@@ -23,20 +25,45 @@ graph:
   format: csv
   path: /reports/getMailboxUsageDetail(period='D7')
 derive:
-  - { key: usedBytes, header: [Storage Used], format: number }
-  - { key: quotaBytes, header: [Prohibit Send Quota, Storage Allocated], format: number }
-  - { key: usedShare, ratio: [usedBytes, quotaBytes] }
+  - { key: deleted, header: [Is Deleted], format: [trim, lower] }
+  - { key: rawUsed, header: [Storage Used (Byte)], format: trim }
+  - { key: rawQuota, header: [Prohibit Send Quota (Byte)], format: trim }
+  - key: usedBytes
+    cases:
+      - { when: [{ field: rawUsed, matches: '^[0-9]+$' }], sum: [rawUsed] }
+  - key: quotaBytes
+    cases:
+      - { when: [{ field: rawQuota, matches: '^[0-9]+$' }, { field: rawQuota, greaterThan: 0 }], sum: [rawQuota] }
+  - key: usedShare
+    cases:
+      - { when: [{ field: usedBytes, exists: true }, { field: quotaBytes, exists: true }], ratio: [usedBytes, quotaBytes] }
 where:
-  - { field: usedShare, atLeast: 0.9 }
+  - { field: deleted, notEquals: 'true' }
+  - any:
+      - { field: usedShare, atLeast: 0.9 }
+      - { field: usedShare, isEmpty: true }
+count: nearQuota
 stats:
-  totalMailboxes: { count: all }
-  nearQuota: { count: matched }
+  totalMailboxes: { count: all, where: [{ field: deleted, notEquals: 'true' }] }
+  nearQuota: { count: matched, where: [{ field: usedShare, atLeast: 0.9 }] }
+  unknownQuota: { count: matched, where: [{ field: usedShare, isEmpty: true }] }
+display:
+  sort: [{ field: usedShare, desc: true }]
 columns:
   - { key: mailbox, header: [User Principal Name, Display Name] }
-  - { key: usedBytes, field: usedBytes }
+  - { key: usedBytes, field: usedBytes, default: unknown }
+  - { key: quotaBytes, field: quotaBytes, default: unknown }
+  - key: usedPercent
+    cases:
+      - { when: [{ field: usedShare, exists: true }], percent: [usedBytes, quotaBytes] }
+      - { else: true, value: unknown }
 
 fixture:
   csvRows:
     - User Principal Name: shared@contoso.com
       Storage Used (Byte): "95000000000"
       Prohibit Send Quota (Byte): "100000000000"
+      Is Deleted: 'False'
+    - { User Principal Name: deleted@example.test, Is Deleted: 'True', Storage Used (Byte): '98', Prohibit Send Quota (Byte): '100' }
+    - { User Principal Name: invalid@example.test, Is Deleted: 'False', Storage Used (Byte): '98', Prohibit Send Quota (Byte): 'invalid' }
+    - { User Principal Name: healthy@example.test, Is Deleted: 'False', Storage Used (Byte): '50', Prohibit Send Quota (Byte): '100' }
