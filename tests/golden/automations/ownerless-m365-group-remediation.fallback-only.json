@@ -1,0 +1,167 @@
+{
+  "params": {
+    "fallbackOwnerUserId": "00000000-0000-4000-8000-000000000110",
+    "promoteActiveMemberFirst": false,
+    "excludedGroupIds": [
+      "GRP-EXCLUDED"
+    ]
+  },
+  "reads": [
+    "GET /groups?$filter=groupTypes/any(c:c eq 'Unified')&$select=id,displayName,mail&$expand=owners($select=id,accountEnabled)&$top=500"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 5,
+    "summary": "Found 3 ownerless M365 Group(s) ready for owner assignment.",
+    "actions": [
+      {
+        "targetType": "unifiedGroup",
+        "targetId": "grp-orphan",
+        "targetLabel": "Orphan Team",
+        "actionType": "assign_group_owner",
+        "reason": "M365 Group has 0 enabled owners; assigning fallback custodian",
+        "beforeState": {
+          "groupId": "grp-orphan",
+          "displayName": "Orphan Team",
+          "previousOwnerIds": []
+        },
+        "plannedAfterState": {
+          "groupId": "grp-orphan",
+          "addedOwnerId": "00000000-0000-4000-8000-000000000110"
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/grp-orphan/owners/00000000-0000-4000-8000-000000000110/$ref",
+          "description": "Remove assigned owner 00000000-0000-4000-8000-000000000110 from M365 Group \"Orphan Team\""
+        },
+        "meta": {
+          "newOwnerId": "00000000-0000-4000-8000-000000000110"
+        }
+      },
+      {
+        "targetType": "unifiedGroup",
+        "targetId": "grp-disabled-owner",
+        "targetLabel": "dis@contoso.example",
+        "actionType": "assign_group_owner",
+        "reason": "M365 Group has 0 enabled owners; assigning fallback custodian",
+        "beforeState": {
+          "groupId": "grp-disabled-owner",
+          "displayName": "dis@contoso.example",
+          "previousOwnerIds": [
+            "00000000-0000-4000-8000-000000000111"
+          ]
+        },
+        "plannedAfterState": {
+          "groupId": "grp-disabled-owner",
+          "addedOwnerId": "00000000-0000-4000-8000-000000000110"
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/grp-disabled-owner/owners/00000000-0000-4000-8000-000000000110/$ref",
+          "description": "Remove assigned owner 00000000-0000-4000-8000-000000000110 from M365 Group \"dis@contoso.example\""
+        },
+        "meta": {
+          "newOwnerId": "00000000-0000-4000-8000-000000000110"
+        }
+      },
+      {
+        "targetType": "unifiedGroup",
+        "targetId": "grp-no-members",
+        "targetLabel": "Nobody",
+        "actionType": "assign_group_owner",
+        "reason": "M365 Group has 0 enabled owners; assigning fallback custodian",
+        "beforeState": {
+          "groupId": "grp-no-members",
+          "displayName": "Nobody",
+          "previousOwnerIds": []
+        },
+        "plannedAfterState": {
+          "groupId": "grp-no-members",
+          "addedOwnerId": "00000000-0000-4000-8000-000000000110"
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/grp-no-members/owners/00000000-0000-4000-8000-000000000110/$ref",
+          "description": "Remove assigned owner 00000000-0000-4000-8000-000000000110 from M365 Group \"Nobody\""
+        },
+        "meta": {
+          "newOwnerId": "00000000-0000-4000-8000-000000000110"
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "grp-orphan",
+      "actionType": "assign_group_owner",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/grp-orphan/owners/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/users/00000000-0000-4000-8000-000000000110"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "grp-orphan",
+          "addedOwnerId": "00000000-0000-4000-8000-000000000110"
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/grp-orphan/owners/00000000-0000-4000-8000-000000000110/$ref",
+          "description": "Remove assigned owner 00000000-0000-4000-8000-000000000110 from M365 Group \"Orphan Team\""
+        }
+      }
+    },
+    {
+      "targetId": "grp-disabled-owner",
+      "actionType": "assign_group_owner",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/grp-disabled-owner/owners/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/users/00000000-0000-4000-8000-000000000110"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "grp-disabled-owner",
+          "addedOwnerId": "00000000-0000-4000-8000-000000000110"
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/grp-disabled-owner/owners/00000000-0000-4000-8000-000000000110/$ref",
+          "description": "Remove assigned owner 00000000-0000-4000-8000-000000000110 from M365 Group \"dis@contoso.example\""
+        }
+      }
+    },
+    {
+      "targetId": "grp-no-members",
+      "actionType": "assign_group_owner",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/grp-no-members/owners/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/users/00000000-0000-4000-8000-000000000110"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "grp-no-members",
+          "addedOwnerId": "00000000-0000-4000-8000-000000000110"
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/grp-no-members/owners/00000000-0000-4000-8000-000000000110/$ref",
+          "description": "Remove assigned owner 00000000-0000-4000-8000-000000000110 from M365 Group \"Nobody\""
+        }
+      }
+    }
+  ]
+}

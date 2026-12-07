@@ -1,0 +1,61 @@
+id: disabled-user-cleanup
+version: 1.0.0
+title: Disabled Account Cleanup (Soft-Delete)
+summary: "Soft-deletes cloud member accounts that are disabled and have had no sign-in for N days. Objects stay restorable from the Entra recycle bin for 30 days (one-click rollback)."
+category: identity
+riskLevel: high
+service: Microsoft Entra ID
+icon: entra
+permissions: [User.ReadWrite.All, AuditLog.Read.All]
+schedule: weekly
+recommendedMode: audit
+tags: [lifecycle, leaver, cleanup, users]
+params:
+  - key: inactivityDays
+    label: Delete After N Days Without Sign-In
+    type: number
+    description: Disabled accounts idle at least this long are soft-deleted (minimum 30).
+    defaultValue: 180
+  - key: excludedUserUpns
+    label: Excluded User UPNs
+    type: string_list
+    description: Break-glass, service and shared accounts that must never be touched.
+    defaultValue: []
+inputs:
+  days: { number: inactivityDays, default: 180, min: 30 }
+  excluded: { list: excludedUserUpns }
+plan:
+  read:
+    path: /users
+    filter: accountEnabled eq false and userType eq 'Member'
+    select: [id, userPrincipalName, onPremisesSyncEnabled, createdDateTime, signInActivity]
+    top: 999
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
+    - { field: onPremisesSyncEnabled, falsy: true }
+  derive:
+    - { key: lastActivity, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime, createdDateTime] }
+    - { key: idleDays, ageDays: lastActivity }
+  where:
+    - { field: idleDays, atLeast: input.days }
+  action:
+    targetType: user
+    targetId: "{{id}}"
+    targetLabel: { $: { fields: [userPrincipalName, id] } }
+    actionType: soft_delete_user
+    reason: "Disabled and idle for {{idleDays}} days (threshold {{input.days}}d)"
+    beforeState: { accountEnabled: false, lastActivity: { $: { field: lastActivity } } }
+    plannedAfterState: { deletedToRecycleBin: true }
+    rollback:
+      method: POST
+      path: "/directory/deletedItems/{{id}}/restore"
+      body: {}
+      description: 'Restore "{{@targetLabel}}" from the 30-day recycle bin'
+  summary:
+    some: "{{count}} disabled account(s) idle ≥ {{input.days}} days are ready for soft-delete."
+    none: "Checked {{evaluated}} disabled account(s); none idle ≥ {{input.days}} days."
+apply:
+  writes:
+    - { method: DELETE, path: "/users/{{targetId}}" }
+  afterState: { deletedToRecycleBin: true }

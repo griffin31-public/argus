@@ -1,39 +1,11 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { BUILTIN_REPORT_ORDER as PREFERRED_ORDER } from "../src/services/reports/builtin-order";
 
 const ROOT = process.cwd();
 const PLUGINS_DIR = join(ROOT, "src", "plugins", "reports");
 const OUT_FILE = join(ROOT, "src", "services", "reports", "registry.generated.ts");
 
-// Keep canonical ordering of existing built-in reports, then sort new plugins alphabetically.
-const PREFERRED_ORDER = [
-  "sign-in-anomalies",
-  "risky-users",
-  "mfa-registration",
-  "inactive-guest-users",
-  "dormant-licensed-users",
-  "security-alerts-digest",
-  "dlp-alerts",
-  "conditional-access-failures",
-  "license-utilization",
-  "app-secrets-expiry",
-  "device-compliance",
-  "audit-log-summary",
-  "secure-score",
-  "provisioning-summary",
-  "risky-service-principals",
-  "teams-user-activity",
-  "mailbox-quota",
-  "m365-groups-activity",
-  "onedrive-usage",
-  "sharepoint-site-usage",
-  "active-users-counts",
-  "risk-detections",
-  "sp-risk-detections",
-  "custom-attr-audits",
-  "sp-sign-ins",
-  "manual-graph-query",
-];
 
 function discoverPluginFolders(): string[] {
   if (!existsSync(PLUGINS_DIR)) return [];

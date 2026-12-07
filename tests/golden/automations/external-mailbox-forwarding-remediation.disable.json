@@ -1,0 +1,182 @@
+{
+  "params": {
+    "allowedExternalDomains": [
+      "Partner.example"
+    ],
+    "remediationMode": "disable",
+    "excludedMailboxes": [
+      "ceo@contoso.example"
+    ]
+  },
+  "reads": [
+    "GET /organization?$select=verifiedDomains",
+    "GET /users?$filter=userType eq 'Member'&$select=id,userPrincipalName,mail,assignedLicenses&$top=200",
+    "GET /users/00000000-0000-4000-8000-000000000051/mailFolders/inbox/messageRules",
+    "GET /users/00000000-0000-4000-8000-000000000052/mailFolders/inbox/messageRules",
+    "GET /users/00000000-0000-4000-8000-000000000055/mailFolders/inbox/messageRules"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 3,
+    "summary": "Detected 2 unauthorized external Inbox forwarding rule(s) across 3 mailbox(es).",
+    "actions": [
+      {
+        "targetType": "inboxMessageRule",
+        "targetId": "00000000-0000-4000-8000-000000000051:r-ext",
+        "targetLabel": "alice@contoso.example → \"Fwd to gmail\"",
+        "actionType": "disable_forwarding_rule",
+        "reason": "Forwards/redirects mail externally to [thief@evil.example]",
+        "beforeState": {
+          "userId": "00000000-0000-4000-8000-000000000051",
+          "mailbox": "alice@contoso.example",
+          "rule": {
+            "id": "r-ext",
+            "displayName": "Fwd to gmail",
+            "isEnabled": true,
+            "sequence": 2,
+            "conditions": {
+              "subjectContains": [
+                "invoice"
+              ]
+            },
+            "exceptions": {
+              "fromAddresses": []
+            },
+            "actions": {
+              "forwardTo": [
+                {
+                  "emailAddress": {
+                    "address": "Thief@Evil.example"
+                  }
+                },
+                {
+                  "emailAddress": {
+                    "address": "ok@contoso.example"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "plannedAfterState": {
+          "userId": "00000000-0000-4000-8000-000000000051",
+          "ruleId": "r-ext",
+          "isEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000051/mailFolders/inbox/messageRules/r-ext",
+          "body": {
+            "isEnabled": true
+          },
+          "description": "Re-enable Inbox rule \"Fwd to gmail\" on alice@contoso.example"
+        },
+        "meta": {
+          "userId": "00000000-0000-4000-8000-000000000051",
+          "ruleId": "r-ext",
+          "remediationMode": "disable"
+        }
+      },
+      {
+        "targetType": "inboxMessageRule",
+        "targetId": "00000000-0000-4000-8000-000000000052:r-redirect",
+        "targetLabel": "bob@contoso.example → \"r-redirect\"",
+        "actionType": "disable_forwarding_rule",
+        "reason": "Forwards/redirects mail externally to [drop@box.example]",
+        "beforeState": {
+          "userId": "00000000-0000-4000-8000-000000000052",
+          "mailbox": "bob@contoso.example",
+          "rule": {
+            "id": "r-redirect",
+            "isEnabled": true,
+            "actions": {
+              "redirectTo": [
+                {
+                  "emailAddress": {
+                    "address": " drop@box.example "
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "plannedAfterState": {
+          "userId": "00000000-0000-4000-8000-000000000052",
+          "ruleId": "r-redirect",
+          "isEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000052/mailFolders/inbox/messageRules/r-redirect",
+          "body": {
+            "isEnabled": true
+          },
+          "description": "Re-enable Inbox rule \"r-redirect\" on bob@contoso.example"
+        },
+        "meta": {
+          "userId": "00000000-0000-4000-8000-000000000052",
+          "ruleId": "r-redirect",
+          "remediationMode": "disable"
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000051:r-ext",
+      "actionType": "disable_forwarding_rule",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000051/mailFolders/inbox/messageRules/r-ext",
+          "body": {
+            "isEnabled": false
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "userId": "00000000-0000-4000-8000-000000000051",
+          "ruleId": "r-ext",
+          "isEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000051/mailFolders/inbox/messageRules/r-ext",
+          "body": {
+            "isEnabled": true
+          },
+          "description": "Re-enable Inbox rule \"Fwd to gmail\" on alice@contoso.example"
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000052:r-redirect",
+      "actionType": "disable_forwarding_rule",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000052/mailFolders/inbox/messageRules/r-redirect",
+          "body": {
+            "isEnabled": false
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "userId": "00000000-0000-4000-8000-000000000052",
+          "ruleId": "r-redirect",
+          "isEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000052/mailFolders/inbox/messageRules/r-redirect",
+          "body": {
+            "isEnabled": true
+          },
+          "description": "Re-enable Inbox rule \"r-redirect\" on bob@contoso.example"
+        }
+      }
+    }
+  ]
+}

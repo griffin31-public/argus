@@ -1,0 +1,44 @@
+id: inactive-guest-users
+version: 1.0.0
+title: Inactive Guest Users
+summary: External users who have not signed in for 90+ days.
+category: identity
+service: Microsoft Entra ID
+icon: entra
+dataSource: graph-v1
+metrics:
+  - Stale B2B guests
+  - Days inactive
+  - Account state
+permissions:
+  - User.Read.All
+  - AuditLog.Read.All
+schedule: weekly
+group: Argus - Identity & Access
+tags:
+  - b2b
+  - guests
+  - hygiene
+graph:
+  path: /users
+  filter: userType eq 'Guest'
+  select: [id, userPrincipalName, userType, signInActivity, createdDateTime]
+  top: 999
+where:
+  # Last sign-in (or creation, for guests who never signed in) over 90 days ago.
+  - { fields: [signInActivity.lastSignInDateTime, createdDateTime], moreThanDays: 90, orMissing: true }
+stats:
+  totalGuests: { count: all }
+  inactiveGuests: { count: matched }
+  neverSignedIn: { count: all, where: [{ field: signInActivity.lastSignInDateTime, isEmpty: true }] }
+columns:
+  - { key: user, field: userPrincipalName }
+  - { key: lastSignIn, field: signInActivity.lastSignInDateTime, default: never }
+rowKey: "{{user}}"
+
+fixture:
+  value:
+    - id: guest-1
+      userPrincipalName: "partner_ext#EXT#@contoso.onmicrosoft.com"
+      userType: Guest
+      createdDateTime: 2025-01-01T00:00:00Z

@@ -1,0 +1,160 @@
+{
+  "params": {
+    "minRiskLevel": "high",
+    "confirmCompromised": true,
+    "protectedAppIds": [
+      "APP-PROTECTED"
+    ]
+  },
+  "reads": [
+    "GET /identityProtection/riskyServicePrincipals?$filter=riskState eq 'atRisk'&$select=id,appId,displayName,riskLevel,riskState,riskDetail&$top=500",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000061?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000062?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000065?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 6,
+    "summary": "Flagged 2 high-risk Enterprise Service Principal(s) for containment.",
+    "actions": [
+      {
+        "targetType": "servicePrincipal",
+        "targetId": "00000000-0000-4000-8000-000000000061",
+        "targetLabel": "Leaky SP",
+        "actionType": "contain_risky_service_principal",
+        "reason": "Workload identity flagged at high risk (adminConfirmedServicePrincipalCompromised)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000061",
+          "appId": "app-leaky",
+          "displayName": "Leaky SP",
+          "accountEnabled": true,
+          "riskLevel": "high",
+          "riskState": "atRisk"
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000061",
+          "accountEnabled": false,
+          "confirmedCompromised": true
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000061",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable Enterprise Service Principal \"Leaky SP\""
+        },
+        "meta": {
+          "confirmCompromised": true
+        }
+      },
+      {
+        "targetType": "servicePrincipal",
+        "targetId": "00000000-0000-4000-8000-000000000065",
+        "targetLabel": "Already off",
+        "actionType": "contain_risky_service_principal",
+        "reason": "Workload identity flagged at high risk (atRisk)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000065",
+          "appId": "app-off",
+          "displayName": "Already off",
+          "accountEnabled": false,
+          "riskLevel": "high",
+          "riskState": "atRisk"
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000065",
+          "accountEnabled": false,
+          "confirmedCompromised": true
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000065",
+          "body": {
+            "accountEnabled": false
+          },
+          "description": "Re-enable Enterprise Service Principal \"Already off\""
+        },
+        "meta": {
+          "confirmCompromised": true
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000061",
+      "actionType": "contain_risky_service_principal",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000061",
+          "body": {
+            "accountEnabled": false
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/identityProtection/riskyServicePrincipals/confirmCompromised",
+          "body": {
+            "servicePrincipalIds": [
+              "00000000-0000-4000-8000-000000000061"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000061",
+          "accountEnabled": false,
+          "confirmedCompromised": true
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000061",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable Enterprise Service Principal \"Leaky SP\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000065",
+      "actionType": "contain_risky_service_principal",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000065",
+          "body": {
+            "accountEnabled": false
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/identityProtection/riskyServicePrincipals/confirmCompromised",
+          "body": {
+            "servicePrincipalIds": [
+              "00000000-0000-4000-8000-000000000065"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000065",
+          "accountEnabled": false,
+          "confirmedCompromised": true
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000065",
+          "body": {
+            "accountEnabled": false
+          },
+          "description": "Re-enable Enterprise Service Principal \"Already off\""
+        }
+      }
+    }
+  ]
+}

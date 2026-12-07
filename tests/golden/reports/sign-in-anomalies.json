@@ -1,0 +1,65 @@
+{
+  "requests": [
+    "GET /auditLogs/signIns?$top=1000&$orderby=createdDateTime desc&$select=id,userPrincipalName,appDisplayName,appId,ipAddress,status,location,clientAppUsed,createdDateTime"
+  ],
+  "count": 5,
+  "variables": {
+    "totalSignIns": 7,
+    "failedSignIns": 5,
+    "legacyAuthSignIns": 2,
+    "distinctCountries": 3,
+    "topRiskUsers": "alice@contoso.example, bob@contoso.example, carol@contoso.example, erin@contoso.example"
+  },
+  "rows": [
+    {
+      "user": "alice@contoso.example",
+      "app": "Office 365 Exchange Online (00000002)",
+      "status": "Failed",
+      "attempts": 2,
+      "date": "2026-06-15 10:48",
+      "ip": "203.0.113.5",
+      "country": "IL",
+      "reason": "Wrong username or password",
+      "recommendation": "Usually a typo — but many attempts from one IP can mean password-spray. Watch the source."
+    },
+    {
+      "user": "bob@contoso.example",
+      "app": "Azure Portal",
+      "status": "Failed",
+      "attempts": 1,
+      "date": "2026-06-15 07:12",
+      "ip": "198.51.100.7",
+      "country": "US",
+      "reason": "Something odd happened",
+      "recommendation": "Review the sign-in details in Entra."
+    },
+    {
+      "user": "carol@contoso.example",
+      "app": "app-only-id",
+      "status": "Failed",
+      "attempts": 1,
+      "date": "2026-06-15 04:48",
+      "ip": "—",
+      "country": "—",
+      "reason": "Sign-in failed (error 12345)",
+      "recommendation": "Look up this error code in the Entra sign-in logs."
+    },
+    {
+      "user": "erin@contoso.example",
+      "app": "Teams",
+      "status": "Failed",
+      "attempts": 1,
+      "date": "2026-06-15 00:00",
+      "ip": "—",
+      "country": "—",
+      "reason": "Blocked by a Conditional Access policy",
+      "recommendation": "Usually expected policy enforcement — confirm it's intended."
+    }
+  ],
+  "rowKeys": [
+    "alice@contoso.example|Office 365 Exchange Online (00000002)|Wrong username or password",
+    "bob@contoso.example|Azure Portal|Something odd happened",
+    "carol@contoso.example|app-only-id|Sign-in failed (error 12345)",
+    "erin@contoso.example|Teams|Blocked by a Conditional Access policy"
+  ]
+}

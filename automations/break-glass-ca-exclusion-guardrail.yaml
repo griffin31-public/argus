@@ -1,0 +1,138 @@
+id: break-glass-ca-exclusion-guardrail
+version: 1.0.0
+title: Break-Glass Conditional Access Exclusion Guardrail
+summary: "Ensures designated emergency-access (break-glass) accounts and security groups stay excluded from every active or report-only Conditional Access policy to prevent tenant lockout."
+category: conditional-access
+riskLevel: high
+service: Microsoft Entra ID
+icon: conditional-access
+permissions: [Policy.Read.All, Policy.ReadWrite.ConditionalAccess, User.Read.All, Group.Create, Group.Read.All]
+schedule: hourly
+recommendedMode: audit
+tags: [break-glass, conditional-access, zero-trust, emergency-access, lockout-prevention]
+pairedReport: conditional-access-failures
+params:
+  - key: breakGlassUsers
+    label: Break-Glass User IDs or UPNs
+    type: string_list
+    description: Emergency-access user Object IDs (GUID) or UPNs (e.g. bg01@contoso.onmicrosoft.com).
+    placeholder: bg01@contoso.onmicrosoft.com, bg02@contoso.onmicrosoft.com
+    defaultValue: []
+  - key: breakGlassGroups
+    label: Break-Glass Security Group IDs
+    type: string_list
+    description: Entra Security Group Object IDs (GUID) holding emergency-access accounts.
+    placeholder: 00000000-0000-0000-0000-000000000000
+    defaultValue: []
+    provision:
+      kind: securityGroup
+      displayName: Argus - Break-Glass Accounts
+      description: Emergency-access accounts kept excluded from every Conditional Access policy by Argus.
+  - key: includeReportOnlyPolicies
+    label: Include Report-Only CA Policies
+    type: boolean
+    description: Also enforce exclusions on report-only policies before they get flipped to enabled.
+    defaultValue: true
+  - key: ignoredPolicyIds
+    label: Ignored Policy IDs
+    type: string_list
+    description: Conditional Access policy GUIDs intentionally targeting emergency accounts.
+    defaultValue: []
+inputs:
+  users: { list: breakGlassUsers }
+  groups: { list: breakGlassGroups, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+  includeReportOnly: { boolean: includeReportOnlyPolicies, default: true }
+  ignored: { list: ignoredPolicyIds }
+plan:
+  collect:
+    # Break-glass users by immutable object id: UPNs are looked up, GUIDs kept as they are.
+    breakGlass:
+      rows: input.users
+      steps:
+        - derive:
+            - { key: isId, cases: [{ when: [{ field: value, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }], value: true }, { else: true, value: false }] }
+            - { key: encoded, field: value, format: uri }
+        - read: { path: "/users/{{encoded}}?$select=id,userPrincipalName", as: user, when: [{ field: isId, falsy: true }] }
+        - derive:
+            - { key: id, cases: [{ when: [{ field: isId, truthy: true }], field: value }, { else: true, field: user.id }] }
+            - { key: label, cases: [{ when: [{ field: isId, truthy: true }], field: value }, { else: true, fields: [user.userPrincipalName, value] }] }
+        - where: [{ field: id, notEmpty: true }]
+  stop:
+    - when: [{ field: input.users, isEmpty: true }, { field: input.groups, isEmpty: true }]
+      summary: Configure at least one Break-Glass User UPN/ID or Security Group ID in policy parameters to evaluate Conditional Access exclusions.
+  read:
+    path: /identity/conditionalAccess/policies
+    select: [id, displayName, state, conditions]
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: id, notInList: input.ignored, ignoreCase: true }
+    - any:
+        - { field: state, equals: enabled }
+        - all: [{ field: input.includeReportOnly, truthy: true }, { field: state, equals: enabledForReportingButNotEnforced }]
+    - { field: conditions.users, exists: true }
+    # Workload-identity-only policies target no users, groups or roles.
+    - any:
+        - { field: conditions.users.includeUsers, notEmpty: true }
+        - { field: conditions.users.includeGroups, notEmpty: true }
+        - { field: conditions.users.includeRoles, notEmpty: true }
+  steps:
+    - derive:
+        - { key: u, field: conditions.users }
+        - { key: includesAll, each: { items: u.includeUsers, where: [{ field: item, equals: All }], first: true } }
+        - { key: otherUsers, each: { items: u.includeUsers, where: [{ field: item, notInList: "lists.breakGlass[].id", ignoreCase: true }] } }
+    # Safety guard: never exclude break-glass accounts from a policy that targets only them.
+    - where:
+        - any: [{ field: u.includeUsers, isEmpty: true }, { field: includesAll, notEmpty: true }, { field: otherUsers, notEmpty: true }]
+    - derive:
+        - { key: missingUsers, each: { items: lists.breakGlass, where: [{ field: item.id, notInList: u.excludeUsers, ignoreCase: true }] } }
+        - { key: missingGroups, each: { items: input.groups, where: [{ field: item, notInList: u.excludeGroups, ignoreCase: true }] } }
+    - where:
+        - any: [{ field: missingUsers, notEmpty: true }, { field: missingGroups, notEmpty: true }]
+    - derive:
+        - { key: label, fields: [displayName, id] }
+        - { key: usersText, each: { items: missingUsers, value: { template: "user {{item.label}}" }, join: ", " } }
+        - { key: groupsText, each: { items: missingGroups, value: { template: "group {{item}}" }, join: ", " } }
+        - { key: missingText, parts: { items: [{ field: usersText }, { field: groupsText }], separator: ", " } }
+  action:
+    targetType: conditionalAccessPolicy
+    targetId: "{{id}}"
+    targetLabel: "{{label}}"
+    actionType: exclude_breakglass_principals
+    reason: "Policy ({{state}}) is missing break-glass exclusion for: {{missingText}}"
+    beforeState:
+      policyId: "{{id}}"
+      displayName: "{{label}}"
+      state: "{{state}}"
+      conditionsUsers: { $: { field: u } }
+    plannedAfterState:
+      policyId: "{{id}}"
+      displayName: "{{label}}"
+      state: "{{state}}"
+      # Existing user, group and role conditions are kept; only the exclusions grow.
+      conditionsUsers: &updated
+        includeUsers: { $: { field: u.includeUsers, default: [] } }
+        excludeUsers: { $: { each: { items: [u.excludeUsers, "missingUsers[].id"] } } }
+        includeGroups: { $: { field: u.includeGroups, default: [] } }
+        excludeGroups: { $: { each: { items: [u.excludeGroups, missingGroups] } } }
+        includeRoles: { $: { field: u.includeRoles, default: [] } }
+        excludeRoles: { $: { cases: [{ when: [{ field: u.includeRoles, exists: true }], field: u.excludeRoles }], default: [] } }
+        includeGuestsOrExternalUsers: { $: { field: u.includeGuestsOrExternalUsers } }
+        excludeGuestsOrExternalUsers: { $: { field: u.excludeGuestsOrExternalUsers } }
+    rollback:
+      method: PATCH
+      path: "/identity/conditionalAccess/policies/{{id}}"
+      body: { conditions: { users: { $: { field: u } } } }
+      description: 'Restore previous conditions.users on CA policy "{{label}}"'
+    meta: { updatedUsersCondition: *updated }
+  summary:
+    some: "Detected {{count}} of {{evaluated}} Conditional Access policies missing break-glass exclusions."
+    none: "All {{evaluated}} in-scope Conditional Access policies properly exclude configured break-glass accounts/groups."
+apply:
+  require:
+    when: [{ field: meta.updatedUsersCondition, notEmpty: true }]
+    message: Missing updatedUsersCondition metadata for Conditional Access PATCH
+  writes:
+    - method: PATCH
+      path: "/identity/conditionalAccess/policies/{{targetId}}"
+      body: { conditions: { users: { $: { field: meta.updatedUsersCondition } } } }
+  afterState: { $: { field: plannedAfterState } }

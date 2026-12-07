@@ -1,0 +1,31 @@
+{
+  "requests": [
+    "GET /reports/authenticationMethods/userRegistrationDetails?$top=999&$select=userPrincipalName,isMfaRegistered,isMfaCapable"
+  ],
+  "count": 3,
+  "variables": {
+    "totalUsers": 5,
+    "registered": 2,
+    "notRegistered": 3,
+    "registeredPercent": 40
+  },
+  "rows": [
+    {
+      "user": "b@contoso.example",
+      "capable": "true"
+    },
+    {
+      "user": "c@contoso.example",
+      "capable": "false"
+    },
+    {
+      "user": "d@contoso.example",
+      "capable": "false"
+    }
+  ],
+  "rowKeys": [
+    "b@contoso.example",
+    "c@contoso.example",
+    "d@contoso.example"
+  ]
+}

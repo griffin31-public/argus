@@ -1,0 +1,95 @@
+id: tenant-authorization-policy-guardrail
+version: 1.0.0
+title: Entra Tenant Authorization & Consent Hardening
+summary: "Enforces CIS Microsoft 365 Benchmark defaults on the Entra singleton authorizationPolicy: restricts non-admin app registrations, shadow tenant creation, open guest invites, and legacy MSOnline PowerShell."
+category: identity
+riskLevel: high
+service: Microsoft Entra ID
+icon: entra
+permissions: [Policy.Read.All, Policy.ReadWrite.Authorization]
+schedule: daily
+recommendedMode: audit
+tags: [cis-benchmark, authorization-policy, hardening, user-consent, shadow-it]
+pairedReport: secure-score
+params:
+  - key: allowedToCreateApps
+    label: Allow Standard Users to Register Apps
+    type: boolean
+    description: CIS recommends false (restrict app creation to Application Developer / Admin roles).
+    defaultValue: false
+  - key: allowedToCreateTenants
+    label: Allow Standard Users to Create Tenants
+    type: boolean
+    description: CIS recommends false to prevent unmanaged shadow Entra/Azure AD tenants.
+    defaultValue: false
+  - key: allowInvitesFrom
+    label: External Guest Invitation Scope
+    type: select
+    description: Who can invite B2B guest users into the tenant.
+    defaultValue: adminsAndGuestInviters
+    options:
+      - { value: adminsAndGuestInviters, label: Admins & Guest Inviter Role Only (CIS) }
+      - { value: adminsOnly, label: Admins Only }
+      - { value: none, label: No One }
+  - key: blockMsolPowerShell
+    label: Block Legacy MSOnline PowerShell
+    type: boolean
+    description: Block deprecated MSOnline PowerShell module access.
+    defaultValue: true
+inputs:
+  createApps: { boolean: allowedToCreateApps, default: false }
+  createTenants: { boolean: allowedToCreateTenants, default: false }
+  invites: { string: allowInvitesFrom, default: adminsAndGuestInviters }
+  blockMsol: { boolean: blockMsolPowerShell, default: true }
+plan:
+  # The tenant's single authorizationPolicy, compared with the wanted settings.
+  readOne: /policies/authorizationPolicy
+  derive:
+    - { key: perms, field: defaultUserRolePermissions, default: {} }
+    - { key: curBlock, field: blockMsolPowerShell, format: truthy }
+    - { key: curApps, field: perms.allowedToCreateApps, format: truthy }
+    - { key: curTenants, field: perms.allowedToCreateTenants, format: truthy }
+    - key: diffs
+      parts:
+        separator: "; "
+        items:
+          - { when: [{ field: allowInvitesFrom, notSameAs: input.invites }], template: "allowInvitesFrom: {{allowInvitesFrom}} → {{input.invites}}" }
+          - { when: [{ field: curBlock, notSameAs: input.blockMsol }], template: "blockMsolPowerShell: {{curBlock}} → {{input.blockMsol}}" }
+          - { when: [{ field: curApps, notSameAs: input.createApps }], template: "allowedToCreateApps: {{curApps}} → {{input.createApps}}" }
+          - { when: [{ field: curTenants, notSameAs: input.createTenants }], template: "allowedToCreateTenants: {{curTenants}} → {{input.createTenants}}" }
+    - { key: diffList, split: { field: diffs, pattern: "; " } }
+    - { key: diffCount, size: diffList }
+  where:
+    - { field: diffCount, greaterThan: 0 }
+  action:
+    targetType: authorizationPolicy
+    targetId: "{{id|authorizationPolicy}}"
+    targetLabel: Tenant Authorization Policy
+    actionType: harden_authorization_policy
+    reason: "{{diffs}}"
+    beforeState: &current
+      allowInvitesFrom: { $: { cases: [{ when: [{ field: allowInvitesFrom, truthy: true }], field: allowInvitesFrom }] } }
+      blockMsolPowerShell: { $: { field: blockMsolPowerShell } }
+      defaultUserRolePermissions: { $: { field: perms } }
+    plannedAfterState: &wanted
+      allowInvitesFrom: "{{input.invites}}"
+      blockMsolPowerShell: { $: { field: input.blockMsol } }
+      defaultUserRolePermissions:
+        $merge:
+          - { $: { field: perms } }
+          - allowedToCreateApps: { $: { field: input.createApps } }
+            allowedToCreateTenants: { $: { field: input.createTenants } }
+    rollback:
+      method: PATCH
+      path: /policies/authorizationPolicy
+      body: *current
+      description: Restore previous Entra authorizationPolicy settings
+    meta: { patchBody: *wanted }
+  summary:
+    some: "Tenant authorizationPolicy drifted on {{row.diffCount}} setting(s): {{row.diffs}}"
+    none: Tenant authorizationPolicy matches CIS hardening baseline.
+apply:
+  require: { when: [{ field: meta.patchBody, notEmpty: true }], message: Missing patchBody for authorizationPolicy }
+  writes:
+    - { method: PATCH, path: /policies/authorizationPolicy, body: { $: { field: meta.patchBody } } }
+  afterState: { $: { field: plannedAfterState, default: {} } }

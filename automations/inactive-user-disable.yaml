@@ -1,0 +1,63 @@
+id: inactive-user-disable
+version: 1.0.0
+title: Inactive Member Account Disable
+summary: "Blocks sign-in for cloud member accounts with no interactive or non-interactive sign-in for N days. Skips AD-synced and excluded accounts. Rollback re-enables."
+category: identity
+riskLevel: high
+service: Microsoft Entra ID
+icon: entra
+permissions: [User.ReadWrite.All, AuditLog.Read.All]
+schedule: weekly
+recommendedMode: audit
+tags: [lifecycle, inactive-users, zero-trust, users]
+pairedReport: dormant-licensed-users
+params:
+  - key: inactivityDays
+    label: Inactivity Threshold (Days)
+    type: number
+    description: Days without any sign-in before the account is disabled (minimum 30).
+    defaultValue: 90
+  - key: excludedUserUpns
+    label: Excluded User UPNs
+    type: string_list
+    description: Break-glass, service and shared accounts that must never be touched.
+    defaultValue: []
+inputs:
+  days: { number: inactivityDays, default: 90, min: 30 }
+  excluded: { list: excludedUserUpns }
+plan:
+  read:
+    path: /users
+    filter: accountEnabled eq true and userType eq 'Member'
+    select: [id, userPrincipalName, onPremisesSyncEnabled, createdDateTime, signInActivity]
+    top: 999
+  # Cloud accounts only, never an excluded one.
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
+    - { field: onPremisesSyncEnabled, falsy: true }
+  derive:
+    - { key: lastActivity, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime, createdDateTime] }
+    - { key: idleDays, ageDays: lastActivity }
+  where:
+    - { field: idleDays, atLeast: input.days }
+  action:
+    targetType: user
+    targetId: "{{id}}"
+    targetLabel: { $: { fields: [userPrincipalName, id] } }
+    actionType: disable_inactive_user
+    reason: "No sign-in for {{idleDays}} days (threshold {{input.days}}d)"
+    beforeState: { accountEnabled: true, lastActivity: { $: { field: lastActivity } } }
+    plannedAfterState: { accountEnabled: false }
+    rollback:
+      method: PATCH
+      path: "/users/{{id}}"
+      body: { accountEnabled: true }
+      description: 'Re-enable sign-in for "{{@targetLabel}}"'
+  summary:
+    some: "{{count}} member account(s) inactive ≥ {{input.days}} days."
+    none: "All {{evaluated}} cloud member(s) signed in within {{input.days}} days."
+apply:
+  writes:
+    - { method: PATCH, path: "/users/{{targetId}}", body: { accountEnabled: false } }
+  afterState: { accountEnabled: false }

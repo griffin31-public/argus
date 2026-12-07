@@ -1,0 +1,66 @@
+{
+  "requests": [
+    "GET /identityProtection/riskDetections?$top=500&$filter=detectedDateTime ge 2026-06-08T12:00:00.000Z&$select=id,riskEventType,riskLevel,riskState,riskDetail,userPrincipalName,userDisplayName,detectedDateTime,lastUpdatedDateTime,ipAddress,activity,additionalInfo",
+    "GET /identityProtection/riskyUsers?$top=500&$select=id,userPrincipalName,riskLevel,riskState,riskLastUpdatedDateTime"
+  ],
+  "count": 4,
+  "variables": {
+    "totalDetections": 7,
+    "highRisk": 2,
+    "activeRisk": 3,
+    "remediatedThisWeek": 1,
+    "types": "unfamiliarFeatures: 1, leakedCredentials: 1, current-risky-user: 2"
+  },
+  "rows": [
+    {
+      "user": "Alice@contoso.example",
+      "type": "unfamiliarFeatures",
+      "level": "high",
+      "why": "unfamiliarFeatures",
+      "currentState": "atRisk",
+      "detected": "2026-06-14",
+      "remediatedAt": "2026-06-14 12:00:00Z",
+      "remediation": "Pending: verify credential reset, revoke sessions, then dismiss if false positive.",
+      "ipAddress": "203.0.113.5"
+    },
+    {
+      "user": "bob@contoso.example",
+      "type": "leakedCredentials",
+      "level": "medium",
+      "why": "leakedCredentials · userPerformedSecuredPasswordReset",
+      "currentState": "remediated",
+      "detected": "2026-06-12",
+      "remediatedAt": "2026-06-14 09:15:00Z",
+      "remediation": "Complete: userPerformedSecuredPasswordReset",
+      "ipAddress": "—"
+    },
+    {
+      "user": "erin@contoso.example",
+      "type": "current-risky-user",
+      "level": "high",
+      "why": "Current Identity Protection state: confirmedCompromised",
+      "currentState": "confirmedCompromised",
+      "detected": "2026-06-13",
+      "remediatedAt": "2026-06-13 12:00:00Z",
+      "remediation": "Pending: verify credential reset, revoke sessions, then dismiss if false positive.",
+      "ipAddress": "—"
+    },
+    {
+      "user": "gina@contoso.example",
+      "type": "current-risky-user",
+      "level": "medium",
+      "why": "Current Identity Protection state: atRisk",
+      "currentState": "atRisk",
+      "detected": "—",
+      "remediatedAt": "—",
+      "remediation": "Pending: verify credential reset, revoke sessions, then dismiss if false positive.",
+      "ipAddress": "—"
+    }
+  ],
+  "rowKeys": [
+    "Alice@contoso.example|unfamiliarFeatures|2026-06-14",
+    "bob@contoso.example|leakedCredentials|2026-06-12",
+    "erin@contoso.example|current-risky-user|2026-06-13",
+    "gina@contoso.example|current-risky-user|—"
+  ]
+}

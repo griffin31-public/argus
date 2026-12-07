@@ -1,0 +1,75 @@
+{
+  "params": {
+    "graceDays": 2,
+    "excludedUserUpns": [
+      "vip@contoso.example"
+    ]
+  },
+  "reads": [
+    "GET /users?$filter=accountEnabled eq true and userType eq 'Member'&$select=id,userPrincipalName,displayName,onPremisesSyncEnabled,employeeLeaveDateTime&$top=999"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 4,
+    "summary": "1 leaver(s) past their leave date still have active accounts.",
+    "actions": [
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000021",
+        "targetLabel": "left@contoso.example",
+        "actionType": "disable_and_revoke_sessions",
+        "reason": "Leave date 2026-06-10T12:00:00.000Z passed 5 day(s) ago",
+        "beforeState": {
+          "accountEnabled": true,
+          "employeeLeaveDateTime": "2026-06-10T12:00:00.000Z"
+        },
+        "plannedAfterState": {
+          "accountEnabled": false,
+          "sessionsRevoked": true
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000021",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"left@contoso.example\""
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000021",
+      "actionType": "disable_and_revoke_sessions",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000021",
+          "body": {
+            "accountEnabled": false
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000021/revokeSignInSessions",
+          "body": {}
+        }
+      ],
+      "result": {
+        "afterState": {
+          "accountEnabled": false,
+          "sessionsRevoked": true
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000021",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"left@contoso.example\""
+        }
+      }
+    }
+  ]
+}

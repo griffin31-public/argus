@@ -1,0 +1,164 @@
+{
+  "params": {
+    "inactivityDays": 90,
+    "excludedUserUpns": [
+      "vip@contoso.example"
+    ]
+  },
+  "reads": [
+    "GET /users?$filter=accountEnabled eq true and userType eq 'Member'&$select=id,userPrincipalName,onPremisesSyncEnabled,createdDateTime,signInActivity&$top=999"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 5,
+    "summary": "3 member account(s) inactive ≥ 90 days.",
+    "actions": [
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000002",
+        "targetLabel": "idle@contoso.example",
+        "actionType": "disable_inactive_user",
+        "reason": "No sign-in for 120 days (threshold 90d)",
+        "beforeState": {
+          "accountEnabled": true,
+          "lastActivity": "2026-02-15T12:00:00.000Z"
+        },
+        "plannedAfterState": {
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000002",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"idle@contoso.example\""
+        }
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000005",
+        "targetLabel": "never-old@contoso.example",
+        "actionType": "disable_inactive_user",
+        "reason": "No sign-in for 200 days (threshold 90d)",
+        "beforeState": {
+          "accountEnabled": true,
+          "lastActivity": "2025-11-27T12:00:00.000Z"
+        },
+        "plannedAfterState": {
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000005",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"never-old@contoso.example\""
+        }
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000007",
+        "targetLabel": "boundary@contoso.example",
+        "actionType": "disable_inactive_user",
+        "reason": "No sign-in for 90 days (threshold 90d)",
+        "beforeState": {
+          "accountEnabled": true,
+          "lastActivity": "2026-03-17T12:00:00.000Z"
+        },
+        "plannedAfterState": {
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000007",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"boundary@contoso.example\""
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000002",
+      "actionType": "disable_inactive_user",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000002",
+          "body": {
+            "accountEnabled": false
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000002",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"idle@contoso.example\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000005",
+      "actionType": "disable_inactive_user",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000005",
+          "body": {
+            "accountEnabled": false
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000005",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"never-old@contoso.example\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000007",
+      "actionType": "disable_inactive_user",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000007",
+          "body": {
+            "accountEnabled": false
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000007",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"boundary@contoso.example\""
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "requests": [
+    "GET /auditLogs/provisioning?$top=999"
+  ],
+  "count": 2,
+  "variables": {
+    "totalEvents": 5,
+    "failures": 2,
+    "skipped": 1,
+    "actions": "create: 1, update: 1, delete: 1, other: 2"
+  },
+  "rows": [
+    {
+      "target": "Bob",
+      "app": "Workday",
+      "action": "update",
+      "status": "failure"
+    },
+    {
+      "target": "—",
+      "app": "—",
+      "action": "—",
+      "status": "failure"
+    }
+  ],
+  "rowKeys": null
+}

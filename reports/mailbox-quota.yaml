@@ -1,0 +1,42 @@
+id: mailbox-quota
+version: 1.0.0
+title: Mailbox Quota Status
+summary: Mailboxes approaching their prohibit-send quota.
+category: infrastructure
+service: Exchange Online
+icon: exchange
+dataSource: usage-csv
+metrics:
+  - Near-quota mailboxes
+  - Storage used %
+  - Prohibit-send risk
+permissions:
+  - Reports.Read.All
+schedule: daily
+group: Argus - M365 Operations
+tags:
+  - exchange
+  - mailbox
+  - storage
+concealmentNote: true
+graph:
+  format: csv
+  path: /reports/getMailboxUsageDetail(period='D7')
+derive:
+  - { key: usedBytes, header: [Storage Used], format: number }
+  - { key: quotaBytes, header: [Prohibit Send Quota, Storage Allocated], format: number }
+  - { key: usedShare, ratio: [usedBytes, quotaBytes] }
+where:
+  - { field: usedShare, atLeast: 0.9 }
+stats:
+  totalMailboxes: { count: all }
+  nearQuota: { count: matched }
+columns:
+  - { key: mailbox, header: [User Principal Name, Display Name] }
+  - { key: usedBytes, field: usedBytes }
+
+fixture:
+  csvRows:
+    - User Principal Name: shared@contoso.com
+      Storage Used (Byte): "95000000000"
+      Prohibit Send Quota (Byte): "100000000000"

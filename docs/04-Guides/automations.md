@@ -90,7 +90,7 @@ Intune device retire and expired app secret removal have no rollback payload and
 | Joiner / Mover Group Sync | governance | medium | Adds or removes members per `attribute=value => groupId` rules | Inverse membership | No |
 | End-of-Support OS Device Lifecycle | devices | low | Keeps devices below the per-platform minimum OS in an "Argus - Unsupported OS Devices" group; removes upgraded ones | Inverse membership | No |
 
-19 built-in automations (`src/services/automations/registry.ts`, `BUILTIN_AUTOMATIONS`); custom automations added with `bun run plugin:new --kind=automation` land in `src/services/automations/catalog/custom/index.ts`.
+19 built-in automations, each a YAML file in `automations/` that wires the shared tools in `src/plugins/tools/` (loader: `src/plugins/yaml-automations.ts`; catalog order: `BUILTIN_AUTOMATION_ORDER` in `src/services/automations/registry.ts`). `bun run plugin:new <id> --kind=automation` scaffolds a new one.
 
 ## 7. Verification
 

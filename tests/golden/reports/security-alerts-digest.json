@@ -1,0 +1,29 @@
+{
+  "requests": [
+    "GET /security/alerts_v2?$top=999&$select=id,title,severity,status,category,createdDateTime"
+  ],
+  "count": 4,
+  "variables": {
+    "totalAlerts": 5,
+    "activeAlerts": 4,
+    "high": 1,
+    "medium": 1,
+    "low": 1
+  },
+  "rows": [
+    {
+      "title": "Suspicious inbox rule",
+      "severity": "high",
+      "status": "new"
+    },
+    {
+      "title": "Impossible travel",
+      "severity": "medium",
+      "status": "inProgress"
+    }
+  ],
+  "rowKeys": [
+    "Suspicious inbox rule",
+    "Impossible travel"
+  ]
+}

@@ -1,0 +1,80 @@
+id: dormant-licensed-users
+version: 1.0.0
+title: License Reclamation
+summary: "Reclaimable Microsoft 365 licenses: users dormant past a threshold, never signed in, or disabled but still licensed (zombie licenses). Each row carries a recommendation to unassign or keep. Threshold is configurable per job (Advanced → dormant days, default 30)."
+category: identity
+service: Microsoft 365
+icon: licenses
+dataSource: graph-v1
+metrics:
+  - Dormant licensed users
+  - Reclaimable seats
+  - Last sign-in age
+permissions:
+  - User.Read.All
+  - AuditLog.Read.All
+  - Organization.Read.All
+schedule: weekly
+group: Argus - M365 Operations
+tags:
+  - licenses
+  - cost
+  - dormant
+params:
+  dormantDays: { type: number, default: 30, positive: true }
+graph:
+  path: /users
+  select: [id, displayName, userPrincipalName, accountEnabled, signInActivity, assignedLicenses]
+  top: 999
+lookups:
+  skus: { graph: { path: /subscribedSkus }, key: skuId }
+enrich:
+  - { key: licenseNames, lookup: { table: skus, key: "assignedLicenses[].skuId", pick: skuPartNumber, keepKey: true } }
+  - { key: thresholdDays, param: dormantDays }
+keep:
+  - { field: assignedLicenses, notEmpty: true }
+derive:
+  - { key: thresholdDays, field: thresholdDays, default: 30 }
+  - { key: daysInactive, daysSince: signInActivity.lastSignInDateTime }
+  - key: recommendation
+    cases:
+      - when: [{ field: accountEnabled, equals: false }]
+        value: Account is disabled but still holds a license — remove it to stop paying for an unused seat.
+      - when: [{ field: daysInactive, isEmpty: true }]
+        value: Has never signed in — remove the license unless this account is still being set up.
+      - when: [{ field: daysInactive, greaterThan: thresholdDays }]
+        template: "No sign-in in {{daysInactive}} days — consider removing the license to free up the seat."
+      - { else: true, value: Active — keep the license. }
+where:
+  - { field: recommendation, notEquals: Active — keep the license. }
+stats:
+  licensedUsers: { count: all }
+  reclaimable: { count: matched }
+  disabledLicensed: { count: all, where: [{ field: accountEnabled, equals: false }] }
+  neverSignedIn: { count: all, where: [{ field: daysInactive, isEmpty: true }] }
+  thresholdDays: { pick: thresholdDays, default: 30 }
+columns:
+  - { key: user, fields: [displayName, userPrincipalName] }
+  - { key: account, field: userPrincipalName }
+  - { key: licenses, list: { each: [licenseNames, "assignedLicenses[].skuId"], template: "{{.}}" }, default: "—", defaultOnEmpty: true }
+  - key: status
+    cases:
+      - { when: [{ field: accountEnabled, equals: false }], value: disabled }
+      - { else: true, value: enabled }
+  - key: lastSignIn
+    cases:
+      - { when: [{ field: daysInactive, isEmpty: true }], value: never }
+      - { else: true, template: "{{daysInactive}}d ago" }
+  - { key: recommendation, field: recommendation, default: "" }
+rowKey: "{{account}}"
+
+fixture:
+  params:
+    dormantDays: 30
+  value:
+    - id: u-dormant-1
+      displayName: Dormant User
+      userPrincipalName: dave@contoso.com
+      accountEnabled: false
+      assignedLicenses:
+        - skuId: ENTERPRISEPACK

@@ -1,0 +1,109 @@
+id: dormant-user-license-reclaim
+version: 1.0.0
+title: Dormant Premium & Add-On License Reclaim
+summary: "Reclaims expensive direct add-on SKUs (Copilot, Project, Visio, Power BI Pro) from enabled users with zero sign-in activity past N days without disabling their base account."
+category: licensing
+riskLevel: medium
+service: Microsoft 365 Licensing
+icon: licenses
+permissions: [User.ReadWrite.All, AuditLog.Read.All, Organization.Read.All]
+schedule: weekly
+recommendedMode: audit
+tags: [copilot, licensing, finops, dormant-users, cost-optimization]
+pairedReport: dormant-licensed-users
+params:
+  - key: inactivityDays
+    label: Sign-In Inactivity Threshold (Days)
+    type: number
+    description: Minimum days without interactive or non-interactive sign-in before reclaiming target SKUs.
+    defaultValue: 60
+  - key: targetSkuPartNumbers
+    label: Target Reclaimable SKU Part Numbers
+    type: string_list
+    description: SKU part numbers eligible for dormant reclamation.
+    defaultValue: [Microsoft_365_Copilot, PROJECTPROFESSIONAL, VISIOCLIENT, POWER_BI_PRO]
+  - key: excludedUserUpns
+    label: Excluded User UPNs
+    type: string_list
+    description: Executive or seasonal accounts exempt from dormant license reclaim.
+    defaultValue: []
+inputs:
+  inactivityDays: { number: inactivityDays, default: 60, min: 14 }
+  targets: { list: targetSkuPartNumbers }
+  excluded: { list: excludedUserUpns }
+plan:
+  lookups:
+    # Only the target SKUs this tenant actually has.
+    skus:
+      read: { path: /subscribedSkus, select: [skuId, skuPartNumber] }
+      key: skuId
+      ignoreCase: true
+      where: [{ field: skuPartNumber, inList: input.targets, ignoreCase: true }]
+  stop:
+    - when: [{ field: lookups.skus, equals: 0 }]
+      summary: None of the configured target SKU part numbers are present in tenant subscribedSkus.
+  read:
+    path: /users
+    filter: accountEnabled eq true and userType eq 'Member'
+    select: [id, userPrincipalName, createdDateTime, assignedLicenses, licenseAssignmentStates, signInActivity]
+    top: 999
+  derive:
+    - key: groupSkus
+      each: { items: licenseAssignmentStates, where: [{ field: item.skuId, notEmpty: true }, { field: item.assignedByGroup, truthy: true }], value: { field: item.skuId } }
+    # Direct (not group-based) licenses for a target SKU.
+    - key: matching
+      each:
+        items: assignedLicenses
+        derive: [{ key: part, lookup: { table: skus, key: item.skuId, pick: skuPartNumber, ignoreCase: true } }]
+        where:
+          - { field: item.skuId, notEmpty: true }
+          - { field: part, notEmpty: true }
+          - { field: item.skuId, notInList: groupSkus, ignoreCase: true }
+    - key: skuNames
+      each:
+        items: matching
+        derive: [{ key: part, lookup: { table: skus, key: item.skuId, pick: skuPartNumber, ignoreCase: true } }]
+        value: { fields: [part, item.skuId] }
+        join: ", "
+    - { key: lastIso, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime, createdDateTime] }
+    - { key: idleDays, ageDays: lastIso }
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
+    - { field: matching, notEmpty: true }
+  where:
+    - { field: idleDays, atLeast: input.inactivityDays }
+  action:
+    targetType: licensedUser
+    targetId: "{{id}}"
+    targetLabel: { $: { fields: [userPrincipalName, id] } }
+    actionType: reclaim_dormant_skus
+    reason: "No sign-in activity for {{idleDays}} days while holding [{{skuNames}}]"
+    beforeState:
+      userId: "{{id}}"
+      userPrincipalName: "{{@targetLabel}}"
+      lastActivityIso: { $: { field: lastIso } }
+      removedLicenses: { $: { field: matching } }
+    plannedAfterState:
+      userId: "{{id}}"
+      reclaimedSkuIds: { $: { each: { items: matching, value: { field: item.skuId } } } }
+    rollback:
+      method: POST
+      path: "/users/{{id}}/assignLicense"
+      body:
+        addLicenses: { $: { each: { items: matching, shape: { skuId: { field: item.skuId }, disabledPlans: { field: item.disabledPlans, default: [] } } } } }
+        removeLicenses: []
+      description: 'Restore SKU(s) [{{skuNames}}] to "{{@targetLabel}}"'
+    meta:
+      removeSkuIds: { $: { each: { items: matching, value: { field: item.skuId } } } }
+  summary:
+    some: "Found {{count}} dormant user(s) inactive ≥ {{input.inactivityDays}}d with reclaimable premium SKUs."
+    none: "All {{evaluated}} holder(s) of target premium SKUs signed in within {{input.inactivityDays}} days."
+apply:
+  writes:
+    - method: POST
+      path: "/users/{{targetId}}/assignLicense"
+      body: { addLicenses: [], removeLicenses: { $: { field: meta.removeSkuIds } } }
+  afterState:
+    userId: "{{targetId}}"
+    reclaimedSkuIds: { $: { field: meta.removeSkuIds } }

@@ -1,0 +1,96 @@
+id: risky-workload-identity-containment
+version: 1.0.0
+title: Compromised Workload Identity Auto-Containment
+summary: "Disables Enterprise Service Principals flagged at high risk by Entra Workload ID Protection (leaked credentials, suspicious token replay) while protecting Microsoft first-party and allowlisted apps."
+category: security
+riskLevel: high
+service: Entra Workload ID
+icon: credentials
+permissions: [IdentityRiskyServicePrincipal.ReadWrite.All, Application.ReadWrite.All]
+schedule: hourly
+recommendedMode: audit
+tags: [service-principal, workload-id, containment, compromise]
+pairedReport: risky-service-principals
+params:
+  - key: minRiskLevel
+    label: Minimum Risk Level
+    type: select
+    description: Minimum workload identity risk level to disable.
+    defaultValue: high
+    options:
+      - { value: high, label: High Risk Only }
+      - { value: medium, label: Medium & High Risk }
+  - key: confirmCompromised
+    label: Confirm Compromised in Workload ID Protection
+    type: boolean
+    description: Mark service principal as confirmedCompromised after disabling sign-in.
+    defaultValue: true
+  - key: protectedAppIds
+    label: Protected Application (Client) IDs
+    type: string_list
+    description: Critical appIds exempt from automatic disablement.
+    defaultValue: []
+inputs:
+  minRisk: { choice: minRiskLevel, options: [high, medium], default: high }
+  confirm: { boolean: confirmCompromised, default: true }
+  protected: { list: protectedAppIds }
+plan:
+  read:
+    path: /identityProtection/riskyServicePrincipals
+    filter: riskState eq 'atRisk'
+    select: [id, appId, displayName, riskLevel, riskState, riskDetail]
+    top: 500
+  evaluate:
+    - { field: id, notEmpty: true }
+  where:
+    - any:
+        - { field: riskLevel, equals: high, ignoreCase: true }
+        - all: [{ field: input.minRisk, equals: medium }, { field: riskLevel, equals: medium, ignoreCase: true }]
+    - { field: appId, notInList: input.protected, ignoreCase: true }
+  readEach:
+    path: "/servicePrincipals/{{id}}?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId"
+    as: sp
+  steps:
+    # Never touch Microsoft first-party apps; an already disabled app only needs confirming.
+    - where:
+        - { field: sp.appOwnerOrganizationId, notEquals: f8cdef31-a31e-4b4a-93e4-5f571e91255a }
+        - any: [{ field: sp.accountEnabled, notEquals: false }, { field: input.confirm, truthy: true }]
+    - derive:
+        - { key: label, fields: [sp.displayName, displayName, appId, id] }
+  action:
+    targetType: servicePrincipal
+    targetId: "{{id}}"
+    targetLabel: "{{label}}"
+    actionType: contain_risky_service_principal
+    reason: "Workload identity flagged at {{riskLevel}} risk ({{riskDetail|atRisk}})"
+    beforeState:
+      id: "{{id}}"
+      appId: { $: { fields: [sp.appId, appId], default: null } }
+      displayName: "{{label}}"
+      accountEnabled: { $: { field: sp.accountEnabled, default: true } }
+      riskLevel: "{{riskLevel}}"
+      riskState: "{{riskState|atRisk}}"
+    plannedAfterState:
+      id: "{{id}}"
+      accountEnabled: false
+      confirmedCompromised: { $: { field: input.confirm } }
+    rollback:
+      method: PATCH
+      path: "/servicePrincipals/{{id}}"
+      body: { accountEnabled: { $: { field: sp.accountEnabled, default: true } } }
+      description: 'Re-enable Enterprise Service Principal "{{label}}"'
+    meta: { confirmCompromised: { $: { field: input.confirm } } }
+  summary:
+    some: "Flagged {{count}} {{input.minRisk}}-risk Enterprise Service Principal(s) for containment."
+    none: "Zero uncontained {{input.minRisk}}-risk workload identities across {{evaluated}} record(s)."
+apply:
+  writes:
+    - { method: PATCH, path: "/servicePrincipals/{{targetId}}", body: { accountEnabled: false } }
+    - method: POST
+      path: /identityProtection/riskyServicePrincipals/confirmCompromised
+      body: { servicePrincipalIds: ["{{targetId}}"] }
+      when: [{ field: meta.confirmCompromised, truthy: true }]
+  afterState:
+    id: "{{targetId}}"
+    accountEnabled: false
+    confirmedCompromised: { $: { field: meta.confirmCompromised, format: truthy } }

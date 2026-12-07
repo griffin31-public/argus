@@ -1,0 +1,102 @@
+id: ownerless-m365-group-remediation
+version: 1.0.0
+title: Ownerless M365 Group & Team Custodian Assignment
+summary: "Detects Microsoft 365 Unified Groups and Teams left with zero active owners after employee offboarding and assigns a governance custodian (or promotes an active member)."
+category: governance
+riskLevel: low
+service: Microsoft Teams & Groups
+icon: groups
+permissions: [Group.ReadWrite.All, User.Read.All]
+schedule: weekly
+recommendedMode: audit
+tags: [m365-groups, teams, ownerless, governance, sprawl]
+pairedReport: m365-groups-activity
+params:
+  - key: fallbackOwnerUserId
+    label: Fallback Custodian User Object ID
+    type: string
+    description: Entra User Object ID (GUID) assigned when a Unified Group has 0 active owners.
+    defaultValue: ""
+  - key: promoteActiveMemberFirst
+    label: Promote Active Group Member Before Fallback
+    type: boolean
+    description: Promote the first enabled internal Member of the group if available; otherwise assign fallback custodian.
+    defaultValue: false
+  - key: excludedGroupIds
+    label: Excluded Group IDs
+    type: string_list
+    description: Unified Group GUIDs exempt from owner assignment.
+    defaultValue: []
+inputs:
+  fallbackOwner: { string: fallbackOwnerUserId }
+  promote: { boolean: promoteActiveMemberFirst, default: false }
+  excluded: { list: excludedGroupIds }
+plan:
+  read:
+    path: /groups
+    filter: groupTypes/any(c:c eq 'Unified')
+    select: [id, displayName, mail]
+    expand: owners($select=id,accountEnabled)
+    top: 500
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: id, notInList: input.excluded, ignoreCase: true }
+  steps:
+    - derive:
+        - key: activeOwners
+          each: { items: owners, where: [{ field: item.id, notEmpty: true }, { field: item.accountEnabled, notEquals: false }] }
+    - where: [{ field: activeOwners, isEmpty: true }]
+    - read:
+        path: "/groups/{{id}}/members/microsoft.graph.user?$select=id,userPrincipalName,accountEnabled,userType&$top=25"
+        as: members
+        list: true
+        when: [{ field: input.promote, truthy: true }]
+    - derive:
+        - key: member
+          each:
+            items: members
+            where: [{ field: item.id, notEmpty: true }, { field: item.accountEnabled, equals: true }, { field: item.userType, equals: Member }]
+            first: true
+        - key: newOwner
+          cases:
+            - { when: [{ field: member.id, notEmpty: true }], field: member.id }
+            - { when: [{ field: input.fallbackOwner, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }], field: input.fallbackOwner }
+        - key: ownerSource
+          cases:
+            - when: [{ field: member.id, notEmpty: true }]
+              parts: { items: [{ value: "active member " }, { fields: [member.userPrincipalName, member.id] }], separator: "" }
+            - { else: true, value: fallback custodian }
+        - { key: label, fields: [displayName, mail, id] }
+        - key: previousOwnerIds
+          each: { items: owners, where: [{ field: item.id, notEmpty: true }], value: { field: item.id } }
+    - where: [{ field: newOwner, notEmpty: true }]
+  action:
+    targetType: unifiedGroup
+    targetId: "{{id}}"
+    targetLabel: "{{label}}"
+    actionType: assign_group_owner
+    reason: "M365 Group has 0 enabled owners; assigning {{ownerSource}}"
+    beforeState:
+      groupId: "{{id}}"
+      displayName: "{{label}}"
+      previousOwnerIds: { $: { field: previousOwnerIds } }
+    plannedAfterState: { groupId: "{{id}}", addedOwnerId: "{{newOwner}}" }
+    rollback:
+      method: DELETE
+      path: "/groups/{{id}}/owners/{{newOwner}}/$ref"
+      description: 'Remove assigned owner {{newOwner}} from M365 Group "{{label}}"'
+    meta: { newOwnerId: "{{newOwner}}" }
+  summary:
+    cases:
+      - when:
+          - { field: input.fallbackOwner, notMatches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+          - { field: input.promote, falsy: true }
+        text: "Evaluated {{evaluated}} M365 Group(s). Set Fallback Custodian User Object ID or enable member promotion to remediate ownerless groups."
+    some: "Found {{count}} ownerless M365 Group(s) ready for owner assignment."
+    none: "All {{evaluated}} M365 Unified Group(s) have at least one active owner."
+apply:
+  writes:
+    - method: POST
+      path: "/groups/{{targetId}}/owners/$ref"
+      body: { "@odata.id": "https://graph.microsoft.com/v1.0/users/{{meta.newOwnerId}}" }
+  afterState: { groupId: "{{targetId}}", addedOwnerId: "{{meta.newOwnerId}}" }

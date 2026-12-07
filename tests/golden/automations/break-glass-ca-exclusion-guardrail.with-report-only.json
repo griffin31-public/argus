@@ -1,0 +1,348 @@
+{
+  "params": {
+    "breakGlassUsers": [
+      "00000000-0000-4000-8000-000000000141",
+      "bg01@contoso.example",
+      "missing@contoso.example"
+    ],
+    "breakGlassGroups": [
+      "00000000-0000-4000-8000-000000000142",
+      "not-a-guid"
+    ],
+    "includeReportOnlyPolicies": true,
+    "ignoredPolicyIds": [
+      "pol-ignored"
+    ]
+  },
+  "reads": [
+    "GET1 /users/bg01%40contoso.example?$select=id,userPrincipalName",
+    "GET1 /users/missing%40contoso.example?$select=id,userPrincipalName",
+    "GET /identity/conditionalAccess/policies?$select=id,displayName,state,conditions"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 4,
+    "summary": "Detected 2 of 4 Conditional Access policies missing break-glass exclusions.",
+    "actions": [
+      {
+        "targetType": "conditionalAccessPolicy",
+        "targetId": "pol-all",
+        "targetLabel": "Require MFA for all",
+        "actionType": "exclude_breakglass_principals",
+        "reason": "Policy (enabled) is missing break-glass exclusion for: user 00000000-0000-4000-8000-000000000141, group 00000000-0000-4000-8000-000000000142",
+        "beforeState": {
+          "policyId": "pol-all",
+          "displayName": "Require MFA for all",
+          "state": "enabled",
+          "conditionsUsers": {
+            "includeUsers": [
+              "All"
+            ],
+            "excludeUsers": [
+              "00000000-0000-4000-8000-000000000143"
+            ],
+            "includeGroups": [],
+            "excludeGroups": [],
+            "includeRoles": [],
+            "excludeRoles": []
+          }
+        },
+        "plannedAfterState": {
+          "policyId": "pol-all",
+          "displayName": "Require MFA for all",
+          "state": "enabled",
+          "conditionsUsers": {
+            "includeUsers": [
+              "All"
+            ],
+            "excludeUsers": [
+              "00000000-0000-4000-8000-000000000143",
+              "00000000-0000-4000-8000-000000000141"
+            ],
+            "includeGroups": [],
+            "excludeGroups": [
+              "00000000-0000-4000-8000-000000000142"
+            ],
+            "includeRoles": [],
+            "excludeRoles": []
+          }
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/identity/conditionalAccess/policies/pol-all",
+          "body": {
+            "conditions": {
+              "users": {
+                "includeUsers": [
+                  "All"
+                ],
+                "excludeUsers": [
+                  "00000000-0000-4000-8000-000000000143"
+                ],
+                "includeGroups": [],
+                "excludeGroups": [],
+                "includeRoles": [],
+                "excludeRoles": []
+              }
+            }
+          },
+          "description": "Restore previous conditions.users on CA policy \"Require MFA for all\""
+        },
+        "meta": {
+          "updatedUsersCondition": {
+            "includeUsers": [
+              "All"
+            ],
+            "excludeUsers": [
+              "00000000-0000-4000-8000-000000000143",
+              "00000000-0000-4000-8000-000000000141"
+            ],
+            "includeGroups": [],
+            "excludeGroups": [
+              "00000000-0000-4000-8000-000000000142"
+            ],
+            "includeRoles": [],
+            "excludeRoles": []
+          }
+        }
+      },
+      {
+        "targetType": "conditionalAccessPolicy",
+        "targetId": "pol-report",
+        "targetLabel": "Report-only block legacy",
+        "actionType": "exclude_breakglass_principals",
+        "reason": "Policy (enabledForReportingButNotEnforced) is missing break-glass exclusion for: user 00000000-0000-4000-8000-000000000141, user bg01@contoso.example, group 00000000-0000-4000-8000-000000000142",
+        "beforeState": {
+          "policyId": "pol-report",
+          "displayName": "Report-only block legacy",
+          "state": "enabledForReportingButNotEnforced",
+          "conditionsUsers": {
+            "includeUsers": [
+              "All"
+            ],
+            "excludeRoles": [
+              "role-x"
+            ],
+            "includeGuestsOrExternalUsers": {
+              "guestOrExternalUserTypes": "b2bCollaborationGuest"
+            }
+          }
+        },
+        "plannedAfterState": {
+          "policyId": "pol-report",
+          "displayName": "Report-only block legacy",
+          "state": "enabledForReportingButNotEnforced",
+          "conditionsUsers": {
+            "includeUsers": [
+              "All"
+            ],
+            "excludeUsers": [
+              "00000000-0000-4000-8000-000000000141",
+              "00000000-0000-4000-8000-000000000143"
+            ],
+            "includeGroups": [],
+            "excludeGroups": [
+              "00000000-0000-4000-8000-000000000142"
+            ],
+            "includeRoles": [],
+            "excludeRoles": [],
+            "includeGuestsOrExternalUsers": {
+              "guestOrExternalUserTypes": "b2bCollaborationGuest"
+            }
+          }
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/identity/conditionalAccess/policies/pol-report",
+          "body": {
+            "conditions": {
+              "users": {
+                "includeUsers": [
+                  "All"
+                ],
+                "excludeRoles": [
+                  "role-x"
+                ],
+                "includeGuestsOrExternalUsers": {
+                  "guestOrExternalUserTypes": "b2bCollaborationGuest"
+                }
+              }
+            }
+          },
+          "description": "Restore previous conditions.users on CA policy \"Report-only block legacy\""
+        },
+        "meta": {
+          "updatedUsersCondition": {
+            "includeUsers": [
+              "All"
+            ],
+            "excludeUsers": [
+              "00000000-0000-4000-8000-000000000141",
+              "00000000-0000-4000-8000-000000000143"
+            ],
+            "includeGroups": [],
+            "excludeGroups": [
+              "00000000-0000-4000-8000-000000000142"
+            ],
+            "includeRoles": [],
+            "excludeRoles": [],
+            "includeGuestsOrExternalUsers": {
+              "guestOrExternalUserTypes": "b2bCollaborationGuest"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "pol-all",
+      "actionType": "exclude_breakglass_principals",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/identity/conditionalAccess/policies/pol-all",
+          "body": {
+            "conditions": {
+              "users": {
+                "includeUsers": [
+                  "All"
+                ],
+                "excludeUsers": [
+                  "00000000-0000-4000-8000-000000000143",
+                  "00000000-0000-4000-8000-000000000141"
+                ],
+                "includeGroups": [],
+                "excludeGroups": [
+                  "00000000-0000-4000-8000-000000000142"
+                ],
+                "includeRoles": [],
+                "excludeRoles": []
+              }
+            }
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "policyId": "pol-all",
+          "displayName": "Require MFA for all",
+          "state": "enabled",
+          "conditionsUsers": {
+            "includeUsers": [
+              "All"
+            ],
+            "excludeUsers": [
+              "00000000-0000-4000-8000-000000000143",
+              "00000000-0000-4000-8000-000000000141"
+            ],
+            "includeGroups": [],
+            "excludeGroups": [
+              "00000000-0000-4000-8000-000000000142"
+            ],
+            "includeRoles": [],
+            "excludeRoles": []
+          }
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/identity/conditionalAccess/policies/pol-all",
+          "body": {
+            "conditions": {
+              "users": {
+                "includeUsers": [
+                  "All"
+                ],
+                "excludeUsers": [
+                  "00000000-0000-4000-8000-000000000143"
+                ],
+                "includeGroups": [],
+                "excludeGroups": [],
+                "includeRoles": [],
+                "excludeRoles": []
+              }
+            }
+          },
+          "description": "Restore previous conditions.users on CA policy \"Require MFA for all\""
+        }
+      }
+    },
+    {
+      "targetId": "pol-report",
+      "actionType": "exclude_breakglass_principals",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/identity/conditionalAccess/policies/pol-report",
+          "body": {
+            "conditions": {
+              "users": {
+                "includeUsers": [
+                  "All"
+                ],
+                "excludeUsers": [
+                  "00000000-0000-4000-8000-000000000141",
+                  "00000000-0000-4000-8000-000000000143"
+                ],
+                "includeGroups": [],
+                "excludeGroups": [
+                  "00000000-0000-4000-8000-000000000142"
+                ],
+                "includeRoles": [],
+                "excludeRoles": [],
+                "includeGuestsOrExternalUsers": {
+                  "guestOrExternalUserTypes": "b2bCollaborationGuest"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "policyId": "pol-report",
+          "displayName": "Report-only block legacy",
+          "state": "enabledForReportingButNotEnforced",
+          "conditionsUsers": {
+            "includeUsers": [
+              "All"
+            ],
+            "excludeUsers": [
+              "00000000-0000-4000-8000-000000000141",
+              "00000000-0000-4000-8000-000000000143"
+            ],
+            "includeGroups": [],
+            "excludeGroups": [
+              "00000000-0000-4000-8000-000000000142"
+            ],
+            "includeRoles": [],
+            "excludeRoles": [],
+            "includeGuestsOrExternalUsers": {
+              "guestOrExternalUserTypes": "b2bCollaborationGuest"
+            }
+          }
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/identity/conditionalAccess/policies/pol-report",
+          "body": {
+            "conditions": {
+              "users": {
+                "includeUsers": [
+                  "All"
+                ],
+                "excludeRoles": [
+                  "role-x"
+                ],
+                "includeGuestsOrExternalUsers": {
+                  "guestOrExternalUserTypes": "b2bCollaborationGuest"
+                }
+              }
+            }
+          },
+          "description": "Restore previous conditions.users on CA policy \"Report-only block legacy\""
+        }
+      }
+    }
+  ]
+}

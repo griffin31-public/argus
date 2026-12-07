@@ -1,0 +1,108 @@
+id: stale-device-hygiene
+version: 1.1.0
+title: Stale Intune & Entra Device Lifecycle Hygiene
+summary: "Retires stale Intune managed devices and reports stale cloud Entra device records without deleting them. Autopilot and on-premises-synced Entra devices are excluded from the Entra findings."
+category: devices
+riskLevel: medium
+service: Microsoft Intune & Entra
+icon: intune
+permissions: [DeviceManagementManagedDevices.ReadWrite.All, DeviceManagementManagedDevices.PrivilegedOperations.All, Device.Read.All]
+schedule: weekly
+recommendedMode: audit
+tags: [intune, devices, endpoints, stale-devices, autopilot-safe]
+pairedReport: device-compliance
+params:
+  - key: retireIntuneAfterDays
+    label: Retire Intune Managed Devices Inactive > N Days
+    type: number
+    description: Send Intune retire action to MDM devices not synced for N days (0 to skip Intune stage).
+    defaultValue: 90
+  - key: deleteEntraAfterDays
+    label: Report Cloud Entra Devices Inactive > N Days
+    type: number
+    description: Report inactive Entra devices without deleting them in Audit or Enforce (0 to skip Entra findings).
+    defaultValue: 180
+  - key: excludedDeviceNames
+    label: Excluded Device Names
+    type: string_list
+    description: Kiosk or lab device display names exempt from cleanup.
+    defaultValue: []
+inputs:
+  retireDays: { number: retireIntuneAfterDays, default: 90, min: 0 }
+  reportDays: { number: deleteEntraAfterDays, default: 180, min: 0 }
+  excluded: { list: excludedDeviceNames }
+plan:
+  sources:
+    # Intune: retire devices that stopped syncing. A tenant without Intune may refuse the read.
+    - when: [{ field: input.retireDays, atLeast: 30 }]
+      optional: true
+      read:
+        path: /deviceManagement/managedDevices
+        select: [id, deviceName, operatingSystem, lastSyncDateTime, userPrincipalName]
+        top: 500
+      evaluate:
+        - { field: id, notEmpty: true }
+        - { field: deviceName, notInList: input.excluded, ignoreCase: true }
+      derive:
+        - { key: staleDays, ageDays: lastSyncDateTime }
+        - { key: label, fields: [deviceName, id] }
+      where:
+        - { field: staleDays, atLeast: input.retireDays }
+      action:
+        targetType: managedDevice
+        targetId: "{{id}}"
+        targetLabel: "{{label}} ({{operatingSystem|MDM}})"
+        actionType: retire_intune_device
+        reason: "Intune device has not synced for {{staleDays}} days (threshold: {{input.retireDays}}d)"
+        beforeState:
+          managedDeviceId: "{{id}}"
+          deviceName: { $: { field: deviceName, default: null } }
+          lastSyncDateTime: { $: { field: lastSyncDateTime, default: null } }
+          userPrincipalName: { $: { field: userPrincipalName, default: null } }
+        plannedAfterState: { retired: true }
+        rollback: null
+        irreversible: true
+        meta: { stage: intune }
+    # Entra: report only (deleting a device record can't be undone reliably).
+    - when: [{ field: input.reportDays, atLeast: 60 }]
+      read:
+        path: /devices
+        select: [id, deviceId, displayName, operatingSystem, approximateLastSignInDateTime, onPremisesSyncEnabled, physicalIds]
+        top: 500
+      evaluate:
+        - { field: id, notEmpty: true }
+        - { field: displayName, notInList: input.excluded, ignoreCase: true }
+        - { field: onPremisesSyncEnabled, falsy: true }
+        - { field: physicalIds, notContains: "[ZTDID]:" }
+      derive:
+        - { key: staleDays, ageDays: approximateLastSignInDateTime }
+        - { key: label, fields: [displayName, deviceId, id] }
+      where:
+        - { field: staleDays, atLeast: input.reportDays }
+      action:
+        targetType: entraDevice
+        targetId: "{{id}}"
+        targetLabel: "{{label}} ({{operatingSystem|Entra}})"
+        actionType: report_stale_entra_device
+        reportOnly: true
+        reason: "Cloud Entra device inactive for {{staleDays}} days (threshold: {{input.reportDays}}d). Report only: deletion is disabled because recovery is not guaranteed."
+        beforeState:
+          id: "{{id}}"
+          deviceId: { $: { field: deviceId, default: null } }
+          displayName: { $: { field: displayName, default: null } }
+          approximateLastSignInDateTime: { $: { field: approximateLastSignInDateTime, default: null } }
+        meta: { stage: entra }
+  summary:
+    some: "Evaluated {{evaluated}} endpoint(s): {{byType.retire_intune_device|0}} Intune retire candidate(s), {{byType.report_stale_entra_device|0}} Entra report-only finding(s). Entra devices are not deleted."
+    none: "Evaluated {{evaluated}} endpoint(s); zero stale devices exceeded cleanup thresholds."
+apply:
+  require:
+    when:
+      - { field: reportOnly, falsy: true }
+      - { field: meta.stage, equals: intune }
+      - { field: targetType, equals: managedDevice }
+      - { field: actionType, equals: retire_intune_device }
+    message: Only Intune retire actions can be enforced; stale Entra devices are report-only.
+  writes:
+    - { method: POST, path: "/deviceManagement/managedDevices/{{targetId}}/retire", body: {} }
+  afterState: { retired: true }

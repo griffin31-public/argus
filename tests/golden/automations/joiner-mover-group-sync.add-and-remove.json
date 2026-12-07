@@ -1,0 +1,236 @@
+{
+  "params": {
+    "rules": [
+      "department=Sales => 00000000-0000-4000-8000-000000000121",
+      "jobTitle = Lead => 00000000-0000-4000-8000-000000000121",
+      "Department=finance => 00000000-0000-4000-8000-000000000122"
+    ],
+    "removeNonMatching": true,
+    "excludedUserUpns": [
+      "vip@contoso.example"
+    ]
+  },
+  "reads": [
+    "GET /users?$filter=accountEnabled eq true and userType eq 'Member'&$select=id,userPrincipalName,department,jobTitle,companyName,officeLocation,country,employeeType&$top=999",
+    "GET1 /groups/00000000-0000-4000-8000-000000000121?$select=id,displayName,groupTypes,onPremisesSyncEnabled",
+    "GET /groups/00000000-0000-4000-8000-000000000121/members/microsoft.graph.user?$select=id&$top=999",
+    "GET1 /groups/00000000-0000-4000-8000-000000000122?$select=id,displayName,groupTypes,onPremisesSyncEnabled",
+    "GET /groups/00000000-0000-4000-8000-000000000122/members/microsoft.graph.user?$select=id&$top=999"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 6,
+    "summary": "4 membership change(s) across 2 group(s).",
+    "actions": [
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000002",
+        "targetLabel": "idle@contoso.example",
+        "actionType": "add_group_member",
+        "reason": "department is \"sales \" (joiner/mover)",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": false
+        },
+        "plannedAfterState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000121/members/00000000-0000-4000-8000-000000000002/$ref",
+          "description": "Remove \"idle@contoso.example\" from group \"Sales Team\""
+        },
+        "meta": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "op": "add"
+        }
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000005",
+        "targetLabel": "never-old@contoso.example",
+        "actionType": "remove_group_member",
+        "reason": "No longer matches department=Sales or jobTitle=Lead",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": true
+        },
+        "plannedAfterState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": false
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000121/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000005"
+          },
+          "description": "Re-add \"never-old@contoso.example\" to group \"Sales Team\""
+        },
+        "meta": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "op": "remove"
+        }
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000003",
+        "targetLabel": "synced@contoso.example",
+        "actionType": "add_group_member",
+        "reason": "department is \"Finance\" (joiner/mover)",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000122",
+          "groupName": "Finance",
+          "member": false
+        },
+        "plannedAfterState": {
+          "groupId": "00000000-0000-4000-8000-000000000122",
+          "groupName": "Finance",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000122/members/00000000-0000-4000-8000-000000000003/$ref",
+          "description": "Remove \"synced@contoso.example\" from group \"Finance\""
+        },
+        "meta": {
+          "groupId": "00000000-0000-4000-8000-000000000122",
+          "op": "add"
+        }
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000005",
+        "targetLabel": "never-old@contoso.example",
+        "actionType": "add_group_member",
+        "reason": "department is \"Finance\" (joiner/mover)",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000122",
+          "groupName": "Finance",
+          "member": false
+        },
+        "plannedAfterState": {
+          "groupId": "00000000-0000-4000-8000-000000000122",
+          "groupName": "Finance",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000122/members/00000000-0000-4000-8000-000000000005/$ref",
+          "description": "Remove \"never-old@contoso.example\" from group \"Finance\""
+        },
+        "meta": {
+          "groupId": "00000000-0000-4000-8000-000000000122",
+          "op": "add"
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000002",
+      "actionType": "add_group_member",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000121/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000002"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000121/members/00000000-0000-4000-8000-000000000002/$ref",
+          "description": "Remove \"idle@contoso.example\" from group \"Sales Team\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000005",
+      "actionType": "remove_group_member",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000121/members/00000000-0000-4000-8000-000000000005/$ref"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": false
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000121/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000005"
+          },
+          "description": "Re-add \"never-old@contoso.example\" to group \"Sales Team\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000003",
+      "actionType": "add_group_member",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000122/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000003"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "00000000-0000-4000-8000-000000000122",
+          "groupName": "Finance",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000122/members/00000000-0000-4000-8000-000000000003/$ref",
+          "description": "Remove \"synced@contoso.example\" from group \"Finance\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000005",
+      "actionType": "add_group_member",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000122/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000005"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "00000000-0000-4000-8000-000000000122",
+          "groupName": "Finance",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000122/members/00000000-0000-4000-8000-000000000005/$ref",
+          "description": "Remove \"never-old@contoso.example\" from group \"Finance\""
+        }
+      }
+    }
+  ]
+}

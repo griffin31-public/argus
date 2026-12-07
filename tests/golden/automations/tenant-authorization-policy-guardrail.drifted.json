@@ -1,0 +1,139 @@
+{
+  "params": {
+    "allowedToCreateApps": false,
+    "allowedToCreateTenants": false,
+    "allowInvitesFrom": "adminsAndGuestInviters",
+    "blockMsolPowerShell": true
+  },
+  "reads": [
+    "GET1 /policies/authorizationPolicy"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 1,
+    "summary": "Tenant authorizationPolicy drifted on 3 setting(s): allowInvitesFrom: everyone → adminsAndGuestInviters; blockMsolPowerShell: false → true; allowedToCreateApps: true → false",
+    "actions": [
+      {
+        "targetType": "authorizationPolicy",
+        "targetId": "authorizationPolicy",
+        "targetLabel": "Tenant Authorization Policy",
+        "actionType": "harden_authorization_policy",
+        "reason": "allowInvitesFrom: everyone → adminsAndGuestInviters; blockMsolPowerShell: false → true; allowedToCreateApps: true → false",
+        "beforeState": {
+          "allowInvitesFrom": "everyone",
+          "defaultUserRolePermissions": {
+            "allowedToCreateApps": true,
+            "allowedToCreateTenants": false,
+            "allowedToCreateSecurityGroups": true,
+            "allowedToReadOtherUsers": true,
+            "permissionGrantPoliciesAssigned": [
+              "ManagePermissionGrantsForSelf.microsoft-user-default-legacy"
+            ]
+          }
+        },
+        "plannedAfterState": {
+          "allowInvitesFrom": "adminsAndGuestInviters",
+          "blockMsolPowerShell": true,
+          "defaultUserRolePermissions": {
+            "allowedToCreateApps": false,
+            "allowedToCreateTenants": false,
+            "allowedToCreateSecurityGroups": true,
+            "allowedToReadOtherUsers": true,
+            "permissionGrantPoliciesAssigned": [
+              "ManagePermissionGrantsForSelf.microsoft-user-default-legacy"
+            ]
+          }
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/policies/authorizationPolicy",
+          "body": {
+            "allowInvitesFrom": "everyone",
+            "defaultUserRolePermissions": {
+              "allowedToCreateApps": true,
+              "allowedToCreateTenants": false,
+              "allowedToCreateSecurityGroups": true,
+              "allowedToReadOtherUsers": true,
+              "permissionGrantPoliciesAssigned": [
+                "ManagePermissionGrantsForSelf.microsoft-user-default-legacy"
+              ]
+            }
+          },
+          "description": "Restore previous Entra authorizationPolicy settings"
+        },
+        "meta": {
+          "patchBody": {
+            "allowInvitesFrom": "adminsAndGuestInviters",
+            "blockMsolPowerShell": true,
+            "defaultUserRolePermissions": {
+              "allowedToCreateApps": false,
+              "allowedToCreateTenants": false,
+              "allowedToCreateSecurityGroups": true,
+              "allowedToReadOtherUsers": true,
+              "permissionGrantPoliciesAssigned": [
+                "ManagePermissionGrantsForSelf.microsoft-user-default-legacy"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "authorizationPolicy",
+      "actionType": "harden_authorization_policy",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/policies/authorizationPolicy",
+          "body": {
+            "allowInvitesFrom": "adminsAndGuestInviters",
+            "blockMsolPowerShell": true,
+            "defaultUserRolePermissions": {
+              "allowedToCreateApps": false,
+              "allowedToCreateTenants": false,
+              "allowedToCreateSecurityGroups": true,
+              "allowedToReadOtherUsers": true,
+              "permissionGrantPoliciesAssigned": [
+                "ManagePermissionGrantsForSelf.microsoft-user-default-legacy"
+              ]
+            }
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "allowInvitesFrom": "adminsAndGuestInviters",
+          "blockMsolPowerShell": true,
+          "defaultUserRolePermissions": {
+            "allowedToCreateApps": false,
+            "allowedToCreateTenants": false,
+            "allowedToCreateSecurityGroups": true,
+            "allowedToReadOtherUsers": true,
+            "permissionGrantPoliciesAssigned": [
+              "ManagePermissionGrantsForSelf.microsoft-user-default-legacy"
+            ]
+          }
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/policies/authorizationPolicy",
+          "body": {
+            "allowInvitesFrom": "everyone",
+            "defaultUserRolePermissions": {
+              "allowedToCreateApps": true,
+              "allowedToCreateTenants": false,
+              "allowedToCreateSecurityGroups": true,
+              "allowedToReadOtherUsers": true,
+              "permissionGrantPoliciesAssigned": [
+                "ManagePermissionGrantsForSelf.microsoft-user-default-legacy"
+              ]
+            }
+          },
+          "description": "Restore previous Entra authorizationPolicy settings"
+        }
+      }
+    }
+  ]
+}

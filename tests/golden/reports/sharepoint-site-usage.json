@@ -1,0 +1,33 @@
+{
+  "requests": [
+    "CSV /reports/getSharePointSiteUsageDetail(period='D7')"
+  ],
+  "count": 4,
+  "variables": {
+    "totalSites": 5,
+    "inactiveSites": 4
+  },
+  "rows": [
+    {
+      "site": "https://contoso.sharepoint.com/sites/hr",
+      "template": "Team Site",
+      "lastActivity": "2026-04-16"
+    },
+    {
+      "site": "Concealed Owner",
+      "template": "—",
+      "lastActivity": "never"
+    },
+    {
+      "site": "site-guid-3",
+      "template": "—",
+      "lastActivity": "2026-06-06"
+    },
+    {
+      "site": "—",
+      "template": "—",
+      "lastActivity": "never"
+    }
+  ],
+  "rowKeys": null
+}

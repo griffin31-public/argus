@@ -1,0 +1,40 @@
+id: teams-user-activity
+version: 1.0.0
+title: Teams User Activity
+summary: "Per-user Teams messages, calls, meetings — spot inactive licensed users."
+category: infrastructure
+service: Microsoft Teams
+icon: teams
+dataSource: usage-csv
+metrics:
+  - Chats & channel msgs
+  - Meetings & calls
+  - Active Teams users
+permissions:
+  - Reports.Read.All
+schedule: weekly
+group: Argus - M365 Operations
+tags:
+  - teams
+  - usage
+  - adoption
+concealmentNote: true
+graph:
+  format: csv
+  path: /reports/getTeamsUserActivityUserDetail(period='D7')
+derive:
+  - { key: lastActivity, header: [Last Activity Date] }
+where:
+  # No activity in the last 7 days (or no date at all).
+  - { field: lastActivity, moreThanDays: 7, orMissing: true }
+stats:
+  totalUsers: { count: all }
+  inactiveUsers: { count: matched }
+columns:
+  - { key: user, header: [User Principal Name] }
+  - { key: lastActivity, field: lastActivity, default: never, defaultOnEmpty: true }
+
+fixture:
+  csvRows:
+    - User Principal Name: alice@contoso.com
+      Last Activity Date: 2025-01-01

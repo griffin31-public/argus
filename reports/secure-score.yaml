@@ -1,0 +1,90 @@
+id: secure-score
+version: 1.0.0
+title: Secure Score Trend
+summary: Tenant Secure Score with per-control breakdown and peer benchmarks.
+category: security
+service: Microsoft Defender
+icon: defender
+dataSource: graph-v1
+metrics:
+  - Current vs max score
+  - 7-day trend delta
+  - Control categories
+permissions:
+  - SecurityEvents.Read.All
+schedule: weekly
+group: Argus - Security Alerts
+tags:
+  - posture
+  - secure-score
+  - benchmarks
+graph:
+  path: /security/secureScores
+  top: 7
+# The table lists the controls of the latest snapshot (the first row).
+unnest:
+  each: controlScores
+  only: first
+count: currentScore
+stats:
+  _current: { pick: currentScore, from: input, default: 0 }
+  _max: { pick: maxScore, from: input, default: 0 }
+  _previous: { pick: currentScore, from: input, index: 1, default: 0 }
+  _delta: { difference: [_current, _previous] }
+  currentScore: { pick: currentScore, from: input, default: 0, round: true }
+  maxScore: { pick: maxScore, from: input, default: 0, round: true }
+  pctOfMax: { percent: [_current, _max] }
+  previousScore: { pick: currentScore, from: input, index: 1, default: 0, round: true }
+  scoreDelta: { difference: [_current, _previous], round: true }
+  scoreTrend:
+    cases:
+      - { when: [{ field: _delta, equals: 0 }], value: flat }
+      - { when: [{ field: _delta, greaterThan: 0 }], value: up }
+      - { else: true, value: down }
+  peerAvg: { pick: "averageComparativeScores[basis=AllTenants].averageScore", from: input, default: 0, round: true }
+  identityControls: { sum: score, where: [{ field: controlCategory, equals: Identity }], round: true }
+  dataControls: { sum: score, where: [{ field: controlCategory, equals: Data }], round: true }
+  deviceControls: { sum: score, where: [{ field: controlCategory, equals: Device }], round: true }
+  appsControls: { sum: score, where: [{ field: controlCategory, equals: Apps }], round: true }
+  infrastructureControls: { sum: score, where: [{ field: controlCategory, equals: Infrastructure }], round: true }
+  activeUsers: { pick: activeUserCount, from: input, default: 0 }
+  licensedUsers: { pick: licensedUserCount, from: input, default: 0 }
+  enabledServices: { pick: enabledServices, from: input, default: "—" }
+  snapshotDate: { pick: createdDateTime, from: input, format: date, default: "—" }
+display:
+  # Lowest-scoring controls first.
+  sort: [{ field: score }, { field: controlName }]
+columns:
+  - { key: category, field: controlCategory }
+  - { key: control, field: controlName }
+  - { key: score, field: score }
+  - { key: pct, field: scoreInPercentage, default: 0 }
+  - { key: status, field: implementationStatus, format: text, default: "—", defaultOnEmpty: true }
+  - key: recommendation
+    cases:
+      - when: [{ field: score, equals: 0 }]
+        value: Not implemented — implement this control to raise Secure Score.
+      - when: [{ field: "@pct", lessThan: 50 }]
+        value: Partially implemented — finish remaining implementation steps.
+      - { else: true, value: Implemented — keep configuration in place. }
+rowKey: "{{control}}"
+
+fixture:
+  value:
+    - id: ss-1
+      currentScore: 140
+      maxScore: 200
+      createdDateTime: 2026-11-24T00:00:00Z
+      activeUserCount: 120
+      licensedUserCount: 100
+      enabledServices:
+        - HasExchangeOnline
+      averageComparativeScores:
+        - basis: AllTenants
+          averageScore: 110
+      controlScores:
+        - controlCategory: Identity
+          controlName: RequireMFAForAdmins
+          score: 0
+          scoreInPercentage: 0
+          implementationStatus: Not implemented

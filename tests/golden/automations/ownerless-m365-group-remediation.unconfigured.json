@@ -1,0 +1,17 @@
+{
+  "params": {
+    "fallbackOwnerUserId": "",
+    "promoteActiveMemberFirst": false,
+    "excludedGroupIds": []
+  },
+  "reads": [
+    "GET /groups?$filter=groupTypes/any(c:c eq 'Unified')&$select=id,displayName,mail&$expand=owners($select=id,accountEnabled)&$top=500"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 6,
+    "summary": "Evaluated 6 M365 Group(s). Set Fallback Custodian User Object ID or enable member promotion to remediate ownerless groups.",
+    "actions": []
+  },
+  "applies": []
+}

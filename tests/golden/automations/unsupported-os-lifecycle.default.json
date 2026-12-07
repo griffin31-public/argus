@@ -1,0 +1,180 @@
+{
+  "params": {
+    "minWindowsVersion": "10.0.22000",
+    "minIosVersion": "17.0",
+    "minMacosVersion": "14.0",
+    "minAndroidVersion": "",
+    "targetGroupId": "00000000-0000-4000-8000-000000000131"
+  },
+  "reads": [
+    "GET1 /groups/00000000-0000-4000-8000-000000000131?$select=id,displayName,groupTypes,onPremisesSyncEnabled",
+    "GET /deviceManagement/managedDevices?$select=id,deviceName,operatingSystem,osVersion,azureADDeviceId&$top=999",
+    "GET /devices?$select=id,deviceId&$top=999",
+    "GET /groups/00000000-0000-4000-8000-000000000131/members/microsoft.graph.device?$select=id&$top=999"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 4,
+    "summary": "3 device membership change(s) for \"Unsupported OS\".",
+    "actions": [
+      {
+        "targetType": "device",
+        "targetId": "obj-1",
+        "targetLabel": "W10 (Windows 10.0.19045.4529)",
+        "actionType": "add_group_member",
+        "reason": "Windows 10.0.19045.4529 is below minimum 10.0.22000",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": false
+        },
+        "plannedAfterState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/obj-1/$ref",
+          "description": "Remove \"W10 (Windows 10.0.19045.4529)\" from group \"Unsupported OS\""
+        },
+        "meta": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "op": "add"
+        }
+      },
+      {
+        "targetType": "device",
+        "targetId": "obj-3",
+        "targetLabel": "IPAD (iPadOS 16.7)",
+        "actionType": "add_group_member",
+        "reason": "iPadOS 16.7 is below minimum 17.0",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": false
+        },
+        "plannedAfterState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/obj-3/$ref",
+          "description": "Remove \"IPAD (iPadOS 16.7)\" from group \"Unsupported OS\""
+        },
+        "meta": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "op": "add"
+        }
+      },
+      {
+        "targetType": "device",
+        "targetId": "obj-2",
+        "targetLabel": "obj-2",
+        "actionType": "remove_group_member",
+        "reason": "OS upgraded to a supported version",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": true
+        },
+        "plannedAfterState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": false
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/obj-2"
+          },
+          "description": "Re-add \"obj-2\" to group \"Unsupported OS\""
+        },
+        "meta": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "op": "remove"
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "obj-1",
+      "actionType": "add_group_member",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/obj-1"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/obj-1/$ref",
+          "description": "Remove \"W10 (Windows 10.0.19045.4529)\" from group \"Unsupported OS\""
+        }
+      }
+    },
+    {
+      "targetId": "obj-3",
+      "actionType": "add_group_member",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/obj-3"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/obj-3/$ref",
+          "description": "Remove \"IPAD (iPadOS 16.7)\" from group \"Unsupported OS\""
+        }
+      }
+    },
+    {
+      "targetId": "obj-2",
+      "actionType": "remove_group_member",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/obj-2/$ref"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": false
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/obj-2"
+          },
+          "description": "Re-add \"obj-2\" to group \"Unsupported OS\""
+        }
+      }
+    }
+  ]
+}

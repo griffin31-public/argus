@@ -1,18 +1,11 @@
-import { plugin as teamsUserActivityReport } from "@/plugins/reports/teams-user-activity/plugin";
-import { plugin as mailboxQuotaReport } from "@/plugins/reports/mailbox-quota/plugin";
-import { plugin as m365GroupsActivityReport } from "@/plugins/reports/m365-groups-activity/plugin";
-import { plugin as onedriveUsageReport } from "@/plugins/reports/onedrive-usage/plugin";
-import { plugin as sharepointSiteUsageReport } from "@/plugins/reports/sharepoint-site-usage/plugin";
-import { plugin as activeUsersCountsReport } from "@/plugins/reports/active-users-counts/plugin";
+import { requireReport } from "./registry";
 
-export {
-  teamsUserActivityReport,
-  mailboxQuotaReport,
-  m365GroupsActivityReport,
-  onedriveUsageReport,
-  sharepointSiteUsageReport,
-  activeUsersCountsReport,
-};
+export const teamsUserActivityReport = requireReport("teams-user-activity");
+export const mailboxQuotaReport = requireReport("mailbox-quota");
+export const m365GroupsActivityReport = requireReport("m365-groups-activity");
+export const onedriveUsageReport = requireReport("onedrive-usage");
+export const sharepointSiteUsageReport = requireReport("sharepoint-site-usage");
+export const activeUsersCountsReport = requireReport("active-users-counts");
 
 export const csvReports = [
   teamsUserActivityReport,

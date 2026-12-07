@@ -1,45 +1,52 @@
 import type { AutomationDefinition } from "./types";
-import {
-  breakGlassCaExclusionAutomation,
-  caBaselineAndNamedLocationAutomation,
-} from "./catalog/conditional-access";
-import {
-  staleB2bGuestCleanupAutomation,
-  highRiskUserContainmentAutomation,
-  externalMailboxForwardingAutomation,
-  riskyWorkloadIdentityContainmentAutomation,
-  riskyOauthConsentRevocationAutomation,
-  tenantAuthPolicyGuardrailAutomation,
-} from "./catalog/identity-security";
-import {
-  disabledUserLicenseGroupReclaimAutomation,
-  dormantUserLicenseReclaimAutomation,
-  privilegedRoleDriftGuardAutomation,
-  expiredAppSecretHygieneAutomation,
-  ownerlessM365GroupAutomation,
-  staleDeviceHygieneAutomation,
-} from "./catalog/licensing-governance-devices";
-import { LIFECYCLE_AUTOMATIONS } from "./catalog/lifecycle";
-import { CUSTOM_AUTOMATIONS } from "./catalog/custom";
+import type { QuarantinedPlugin } from "@/plugins/declarative";
+import { loadYamlAutomations, type YamlAutomationEntry } from "@/plugins/yaml-automations";
 
-export const BUILTIN_AUTOMATIONS: readonly AutomationDefinition[] = [
-  breakGlassCaExclusionAutomation,
-  caBaselineAndNamedLocationAutomation,
-  highRiskUserContainmentAutomation,
-  externalMailboxForwardingAutomation,
-  riskyWorkloadIdentityContainmentAutomation,
-  riskyOauthConsentRevocationAutomation,
-  privilegedRoleDriftGuardAutomation,
-  tenantAuthPolicyGuardrailAutomation,
-  disabledUserLicenseGroupReclaimAutomation,
-  dormantUserLicenseReclaimAutomation,
-  staleB2bGuestCleanupAutomation,
-  expiredAppSecretHygieneAutomation,
-  ownerlessM365GroupAutomation,
-  staleDeviceHygieneAutomation,
-  ...LIFECYCLE_AUTOMATIONS,
-  ...CUSTOM_AUTOMATIONS,
+/** Catalog order of the built-in automations (`automations/*.yaml`). */
+export const BUILTIN_AUTOMATION_ORDER: readonly string[] = [
+  "break-glass-ca-exclusion-guardrail",
+  "ca-baseline-and-named-location-guardrail",
+  "high-risk-user-containment",
+  "external-mailbox-forwarding-remediation",
+  "risky-workload-identity-containment",
+  "risky-oauth-consent-revocation",
+  "privileged-role-drift-guard",
+  "tenant-authorization-policy-guardrail",
+  "disabled-user-license-group-reclaim",
+  "dormant-user-license-reclaim",
+  "stale-b2b-guest-cleanup",
+  "expired-app-secret-hygiene",
+  "ownerless-m365-group-remediation",
+  "stale-device-hygiene",
+  "leaver-offboarding",
+  "inactive-user-disable",
+  "disabled-user-cleanup",
+  "joiner-mover-group-sync",
+  "unsupported-os-lifecycle",
 ];
+
+const yamlLoad = loadYamlAutomations();
+const YAML_ENTRIES = new Map<string, YamlAutomationEntry>(yamlLoad.entries.map((e) => [e.spec.id, e]));
+const QUARANTINED: QuarantinedPlugin[] = [...yamlLoad.quarantined];
+
+function rank(id: string): number {
+  const i = BUILTIN_AUTOMATION_ORDER.indexOf(id);
+  return i === -1 ? BUILTIN_AUTOMATION_ORDER.length : i;
+}
+
+export const BUILTIN_AUTOMATIONS: readonly AutomationDefinition[] = [...YAML_ENTRIES.values()]
+  .map((e) => e.definition)
+  .sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
+
+/** YAML automation files that failed to load (they fail `plugin:validate`). */
+export function getQuarantinedAutomations(): QuarantinedPlugin[] {
+  return [...QUARANTINED];
+}
+
+/** Spec + file of a YAML automation. */
+export function getYamlAutomationEntry(id: string): YamlAutomationEntry | undefined {
+  return YAML_ENTRIES.get(id);
+}
 
 export interface AutomationSolutionPack {
   id: string;

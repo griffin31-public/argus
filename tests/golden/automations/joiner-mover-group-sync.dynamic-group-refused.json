@@ -1,0 +1,16 @@
+{
+  "params": {
+    "rules": [
+      "department=Sales => 00000000-0000-4000-8000-000000000123"
+    ],
+    "removeNonMatching": true,
+    "excludedUserUpns": []
+  },
+  "reads": [
+    "GET /users?$filter=accountEnabled eq true and userType eq 'Member'&$select=id,userPrincipalName,department,jobTitle,companyName,officeLocation,country,employeeType&$top=999",
+    "GET1 /groups/00000000-0000-4000-8000-000000000123?$select=id,displayName,groupTypes,onPremisesSyncEnabled"
+  ],
+  "planError": "Group 00000000-0000-4000-8000-000000000123 is dynamic",
+  "plan": null,
+  "applies": []
+}

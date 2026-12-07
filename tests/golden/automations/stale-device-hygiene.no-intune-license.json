@@ -1,0 +1,53 @@
+{
+  "params": {
+    "retireIntuneAfterDays": 90,
+    "deleteEntraAfterDays": 180,
+    "excludedDeviceNames": []
+  },
+  "reads": [
+    "GET /deviceManagement/managedDevices?$select=id,deviceName,operatingSystem,lastSyncDateTime,userPrincipalName&$top=500",
+    "GET /devices?$select=id,deviceId,displayName,operatingSystem,approximateLastSignInDateTime,onPremisesSyncEnabled,physicalIds&$top=500"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 3,
+    "summary": "Evaluated 3 endpoint(s): 0 Intune retire candidate(s), 2 Entra report-only finding(s). Entra devices are not deleted.",
+    "actions": [
+      {
+        "targetType": "entraDevice",
+        "targetId": "dev-stale",
+        "targetLabel": "OLD-PC (Windows)",
+        "actionType": "report_stale_entra_device",
+        "reportOnly": true,
+        "reason": "Cloud Entra device inactive for 400 days (threshold: 180d). Report only: deletion is disabled because recovery is not guaranteed.",
+        "beforeState": {
+          "id": "dev-stale",
+          "deviceId": "d1",
+          "displayName": "OLD-PC",
+          "approximateLastSignInDateTime": "2025-05-11T12:00:00.000Z"
+        },
+        "meta": {
+          "stage": "entra"
+        }
+      },
+      {
+        "targetType": "entraDevice",
+        "targetId": "dev-excluded",
+        "targetLabel": "KIOSK-01 (Entra)",
+        "actionType": "report_stale_entra_device",
+        "reportOnly": true,
+        "reason": "Cloud Entra device inactive for 400 days (threshold: 180d). Report only: deletion is disabled because recovery is not guaranteed.",
+        "beforeState": {
+          "id": "dev-excluded",
+          "deviceId": null,
+          "displayName": "KIOSK-01",
+          "approximateLastSignInDateTime": "2025-05-11T12:00:00.000Z"
+        },
+        "meta": {
+          "stage": "entra"
+        }
+      }
+    ]
+  },
+  "applies": []
+}

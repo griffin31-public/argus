@@ -12,7 +12,8 @@ import {
 } from "@/services/reports/plugin-contract";
 import { listReports } from "@/services/reports/registry";
 import { COMMUNITY_REPORTS_DIR } from "@/plugins/community";
-import { listAutomations } from "@/services/automations/registry";
+import { loadYamlReports } from "@/plugins/yaml-reports";
+import { getQuarantinedAutomations, listAutomations } from "@/services/automations/registry";
 import { runAutomationContracts } from "@/services/automations/contract";
 import { generateRegistrySource } from "./generate-plugin-registry";
 
@@ -22,6 +23,7 @@ import { generateRegistrySource } from "./generate-plugin-registry";
  * `tests/plugin-contract.test.ts`). Covers:
  *  - registry.generated.ts drift + built-in folder ↔ registry parity,
  *  - source security scan for each built-in folder,
+ *  - built-in YAML reports in ./reports (schema; a bad file is quarantined and fails here),
  *  - the fixture contract for EVERY report the runtime registry exposes
  *    (built-ins + declarative plugins from ARGUS_PLUGINS_DIR / ./data/plugins),
  *  - community YAML reports in ./community-reports (schema, read list, .md doc, fixture),
@@ -38,11 +40,6 @@ async function main() {
   const currentRegistry = existsSync(GENERATED_REGISTRY) ? readFileSync(GENERATED_REGISTRY, "utf8") : "";
   if (currentRegistry !== source) {
     errors.push("registry.generated.ts is out of sync with src/plugins/reports/* (run `bun run plugin:sync`)");
-  }
-
-  if (!existsSync(BUILTIN_PLUGINS_DIR)) {
-    console.error("[plugins] Missing directory:", BUILTIN_PLUGINS_DIR);
-    process.exit(1);
   }
 
   // 2. Built-in folder files + security scan; every folder must be a registered built-in
@@ -89,7 +86,8 @@ async function main() {
 
   console.log(
     `[plugins] Validated ${results.length} report plugin(s) ` +
-      `(built-in registry entries: ${registryFolders.length}, declarative examples: ${exampleRun.results.length}).`,
+      `(built-in TypeScript: ${registryFolders.length}, built-in YAML: ${loadYamlReports().entries.length}, ` +
+      `declarative examples: ${exampleRun.results.length}).`,
   );
   for (const r of results) {
     const scopes = r.requiredPermissions.join(", ") || "none";
@@ -115,6 +113,7 @@ async function main() {
   }
 
   // Automation plugins: the same idea — one shared contract (src/services/automations/contract.ts).
+  for (const q of getQuarantinedAutomations()) errors.push(`${q.file ?? q.id}: quarantined (${q.errors.join("; ")})`);
   const automationResults = await runAutomationContracts(listAutomations());
   console.log(`\n[plugins] ${automationResults.length} automation plugin(s):`);
   for (const r of automationResults) {

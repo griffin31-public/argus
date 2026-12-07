@@ -1,0 +1,141 @@
+id: disabled-user-license-group-reclaim
+version: 1.1.0
+title: Disabled User License & Group Reclaim
+summary: "Reclaims direct M365 SKUs and removes mutable cloud group memberships from sign-in-blocked accounts while preserving legal-hold/archiving SKUs and skipping group-inherited licenses or Dynamic/AD-synced groups."
+category: licensing
+riskLevel: medium
+service: Microsoft 365 Licensing
+icon: licenses
+permissions: [User.ReadWrite.All, GroupMember.ReadWrite.All, Directory.Read.All]
+schedule: daily
+recommendedMode: audit
+tags: [licensing, offboarding, finops, cost-savings, groups]
+pairedReport: license-utilization
+params:
+  - key: protectedSkuPartNumbers
+    label: Protected Retention SKU Part Numbers
+    type: string_list
+    description: SKUs retained on disabled users for mailbox litigation hold/archiving.
+    defaultValue: [EXCHANGEENTERPRISE, EXCHANGEARCHIVE_ADDON]
+  - key: removeGroupMemberships
+    label: Also Remove Cloud Group Memberships
+    type: boolean
+    description: Remove disabled users from cloud-managed non-dynamic, non-role-assignable groups.
+    defaultValue: true
+  - key: excludedUserUpns
+    label: Excluded User UPNs
+    type: string_list
+    description: Shared/room/leave accounts exempt from license reclamation.
+    defaultValue: []
+inputs:
+  protected: { list: protectedSkuPartNumbers }
+  removeGroups: { boolean: removeGroupMemberships, default: true }
+  excluded: { list: excludedUserUpns }
+plan:
+  lookups:
+    skus: { read: { path: /subscribedSkus, select: [skuId, skuPartNumber] }, key: skuId, ignoreCase: true }
+  read:
+    path: /users
+    filter: accountEnabled eq false and userType eq 'Member'
+    select: [id, userPrincipalName, displayName, assignedLicenses, licenseAssignmentStates]
+    top: 500
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
+  steps:
+    - derive:
+        - key: label
+          fields: [userPrincipalName, displayName, id]
+        # Group-based licenses go with the group, not assignLicense.
+        - key: groupSkus
+          each: { items: licenseAssignmentStates, where: [{ field: item.skuId, notEmpty: true }, { field: item.assignedByGroup, truthy: true }], value: { field: item.skuId } }
+        - key: removable
+          each:
+            items: assignedLicenses
+            derive:
+              - { key: part, lookup: { table: skus, key: item.skuId, pick: skuPartNumber, ignoreCase: true } }
+              - { key: name, fields: [part, item.skuId] }
+            where:
+              - { field: item.skuId, notEmpty: true }
+              - { field: name, notInList: input.protected, ignoreCase: true }
+              - { field: item.skuId, notInList: groupSkus, ignoreCase: true }
+        - { key: skuCount, size: removable }
+        - key: skuLabels
+          each:
+            items: removable
+            derive: [{ key: part, lookup: { table: skus, key: item.skuId, pick: skuPartNumber, ignoreCase: true } }]
+            value: { fields: [part, item.skuId] }
+            join: ", "
+    - read:
+        path: "/users/{{id}}/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole"
+        as: memberOf
+        list: true
+        when: [{ field: input.removeGroups, truthy: true }]
+    - derive:
+        # Only cloud groups whose members we may change.
+        - key: groups
+          each:
+            items: memberOf
+            where:
+              - { field: item.id, notEmpty: true }
+              - { field: item.groupTypes, notContains: DynamicMembership }
+              - { field: item.onPremisesSyncEnabled, falsy: true }
+              - { field: item.isAssignableToRole, falsy: true }
+            shape: { id: { field: item.id }, displayName: { fields: [item.displayName, item.id] } }
+    - where:
+        - any: [{ field: removable, notEmpty: true }, { field: groups, notEmpty: true }]
+  # One action per change, each with its own rollback: a rollback replays one request,
+  # and a failed group removal must not hide the others.
+  actions:
+    - when: [{ field: removable, notEmpty: true }]
+      targetType: disabledUser
+      targetId: "{{id}}"
+      targetLabel: "{{label}}"
+      actionType: reclaim_direct_licenses
+      reason: "Disabled account still holds {{skuCount}} direct SKU(s) [{{skuLabels}}]"
+      beforeState:
+        userId: "{{id}}"
+        userPrincipalName: { $: { field: userPrincipalName, default: null } }
+        removedLicenses: { $: { field: removable } }
+      plannedAfterState:
+        userId: "{{id}}"
+        reclaimedSkuIds: { $: { each: { items: removable, value: { field: item.skuId } } } }
+      rollback:
+        method: POST
+        path: "/users/{{id}}/assignLicense"
+        body:
+          addLicenses: { $: { each: { items: removable, shape: { skuId: { field: item.skuId }, disabledPlans: { field: item.disabledPlans, default: [] } } } } }
+          removeLicenses: []
+        description: 'Re-assign reclaimed SKU(s) [{{skuLabels}}] to "{{label}}"'
+      meta:
+        removeSkuIds: { $: { each: { items: removable, value: { field: item.skuId } } } }
+    - forEach: groups
+      targetType: disabledUser
+      targetId: "{{id}}"
+      targetLabel: "{{label}} → {{item.displayName}}"
+      actionType: remove_group_member
+      reason: 'Disabled account is still a member of cloud group "{{item.displayName}}"'
+      beforeState:
+        userId: "{{id}}"
+        userPrincipalName: { $: { field: userPrincipalName, default: null } }
+        groupId: "{{item.id}}"
+        groupName: "{{item.displayName}}"
+        member: true
+      plannedAfterState: { userId: "{{id}}", groupId: "{{item.id}}", member: false }
+      rollback:
+        method: POST
+        path: "/groups/{{item.id}}/members/$ref"
+        body: { "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/{{id}}" }
+        description: 'Re-add "{{label}}" to group "{{item.displayName}}"'
+      meta: { removeGroupIds: ["{{item.id}}"] }
+  summary:
+    some: "Identified {{count}} license/group change(s) on {{targets}} disabled user account(s)."
+    none: "Evaluated {{evaluated}} disabled user account(s); zero reclaimable direct licenses or cloud groups found."
+apply:
+  writes:
+    - method: POST
+      path: "/users/{{targetId}}/assignLicense"
+      body: { addLicenses: [], removeLicenses: { $: { field: meta.removeSkuIds } } }
+      when: [{ field: meta.removeSkuIds, notEmpty: true }]
+    - { method: DELETE, path: "/groups/{{item}}/members/{{targetId}}/$ref", forEach: meta.removeGroupIds }
+  afterState: { $: { field: plannedAfterState } }

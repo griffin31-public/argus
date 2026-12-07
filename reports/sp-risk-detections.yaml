@@ -1,0 +1,121 @@
+id: sp-risk-detections
+version: 1.0.0
+title: Service Principal Risk Detections
+summary: "Current and last-week risk detections for workload identities (apps, managed identities)."
+category: security
+service: Microsoft Defender
+icon: credentials
+dataSource: graph-v1
+metrics:
+  - App risk events
+  - Detection timing
+  - Risk state
+permissions:
+  - IdentityRiskyServicePrincipal.Read.All
+schedule: daily
+group: Argus - Security Alerts
+tags:
+  - workload-identity
+  - risk-events
+  - apps
+graph:
+  path: /identityProtection/servicePrincipalRiskDetections
+  top: 500
+  filter: "detectedDateTime ge {{isoDaysAgo:7}}"
+  select: [id, riskEventType, riskLevel, riskState, riskDetail, servicePrincipalDisplayName, servicePrincipalId, appId, detectedDateTime, lastUpdatedDateTime, ipAddress, activity, additionalInfo, keyIds]
+# Each detection gets the service principal's current state (by object id, else app id).
+# Service principals at risk now (updated this week) with no detection are added as rows.
+join:
+  graph:
+    path: /identityProtection/riskyServicePrincipals
+    top: 500
+    select: [id, displayName, appId, servicePrincipalType, riskLevel, riskState, riskDetail, riskLastUpdatedDateTime, isEnabled, isProcessing]
+  on: [{ left: servicePrincipalId, right: id }, { left: appId, right: appId }]
+  ignoreCase: true
+  as: current
+  set:
+    - { key: currentRiskLevel, field: current.riskLevel, default: none }
+    - { key: currentRiskState, field: current.riskState, default: notInRiskyServicePrincipals }
+    - { key: currentRiskLastUpdatedDateTime, field: current.riskLastUpdatedDateTime }
+  appendUnmatched:
+    where:
+      - { field: riskState, in: [atRisk, confirmedCompromised] }
+      - { field: riskLastUpdatedDateTime, withinDays: 7, orMissing: true }
+    set:
+      - key: id
+        cases:
+          - { when: [{ field: id, notEmpty: true }], template: "current-{{id}}" }
+          - { else: true, template: "current-{{appId}}" }
+      - { key: riskEventType, value: current-risky-service-principal }
+      - { key: riskLevel, field: riskLevel, default: none }
+      - { key: riskState, field: riskState }
+      - { key: riskDetail, template: "Current Identity Protection state: {{riskState}}" }
+      - { key: servicePrincipalDisplayName, field: displayName }
+      - { key: servicePrincipalId, field: id }
+      - { key: appId, field: appId }
+      - { key: detectedDateTime, field: riskLastUpdatedDateTime }
+      - { key: lastUpdatedDateTime, field: riskLastUpdatedDateTime }
+      - { key: currentRiskLevel, field: riskLevel, default: none }
+      - { key: currentRiskState, field: riskState }
+      - { key: currentRiskLastUpdatedDateTime, field: riskLastUpdatedDateTime }
+derive:
+  - { key: _state, fields: [currentRiskState, riskState] }
+  - key: _active
+    cases:
+      - when: [{ any: [{ field: currentRiskState, in: [atRisk, confirmedCompromised] }, { field: riskState, in: [atRisk, confirmedCompromised] }] }]
+        value: true
+      - { else: true, value: false }
+  - key: _remediatedThisWeek
+    cases:
+      - when:
+          - { field: _state, in: [remediated, dismissed, confirmedSafe] }
+          - { fields: [lastUpdatedDateTime, currentRiskLastUpdatedDateTime, detectedDateTime], withinDays: 7, orMissing: true }
+        value: true
+      - { else: true, value: false }
+where:
+  # Risk that is still active, or was closed this week.
+  - { any: [{ field: _active, truthy: true }, { field: _remediatedThisWeek, truthy: true }] }
+stats:
+  totalDetections: { count: all }
+  highRisk: { count: all, where: [{ field: riskLevel, equals: high }] }
+  activeRisk: { count: all, where: [{ field: _active, truthy: true }] }
+  remediatedThisWeek: { count: all, where: [{ field: _remediatedThisWeek, truthy: true }] }
+  types: { breakdown: riskEventType, from: matched, default: unknown, empty: none }
+columns:
+  - { key: servicePrincipal, field: servicePrincipalDisplayName, default: "—" }
+  - { key: appId, field: appId, default: "—" }
+  - { key: level, field: riskLevel, default: none }
+  - { key: state, fields: [currentRiskState, riskState], default: "—" }
+  - key: why
+    cases:
+      - parts:
+          separator: " · "
+          items:
+            - { when: [{ field: riskEventType, notEquals: current-risky-service-principal }], field: riskEventType }
+            - { when: [{ field: riskDetail, notEquals: none }], field: riskDetail }
+      - { when: [{ field: currentRiskState, truthy: true }], field: currentRiskState }
+      - { else: true, value: unknown }
+  - { key: detected, field: detectedDateTime, format: date, default: "—", defaultOnEmpty: true }
+  - { key: remediatedAt, fields: [lastUpdatedDateTime, currentRiskLastUpdatedDateTime], format: datetime, default: "—", defaultOnEmpty: true }
+  - key: remediation
+    cases:
+      - { when: [{ field: _active, truthy: true }], value: "Pending: review credential/key exposure, rotate secrets if needed, then dismiss if false positive." }
+      - { when: [{ field: _state, equals: remediated }], template: "Complete: {{riskDetail||remediated}}" }
+      - { when: [{ field: _state, equals: dismissed }], template: "Dismissed: {{riskDetail||dismissed}}" }
+      - { when: [{ field: _state, equals: confirmedSafe }], template: "Confirmed safe: {{riskDetail||confirmed safe}}" }
+      - { else: true, value: No current remediation state. }
+  - { key: servicePrincipalId, field: servicePrincipalId, default: "—" }
+  - { key: ipAddress, field: ipAddress, default: "—" }
+rowKey: "{{servicePrincipalId}}|{{appId}}|{{detected}}"
+
+fixture:
+  value:
+    - id: spdet-1
+      riskEventType: suspiciousSignIn
+      riskLevel: high
+      riskState: atRisk
+      servicePrincipalDisplayName: Deploy Bot
+      servicePrincipalId: sp-111
+      appId: 44444444-4444-4444-4444-444444444444
+      detectedDateTime: 2026-11-24T10:00:00Z
+      ipAddress: 203.0.113.50

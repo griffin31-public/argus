@@ -1,0 +1,240 @@
+{
+  "params": {
+    "allowedExternalDomains": [
+      "Partner.example"
+    ],
+    "remediationMode": "delete",
+    "excludedMailboxes": [
+      "ceo@contoso.example"
+    ]
+  },
+  "reads": [
+    "GET /organization?$select=verifiedDomains",
+    "GET /users?$filter=userType eq 'Member'&$select=id,userPrincipalName,mail,assignedLicenses&$top=200",
+    "GET /users/00000000-0000-4000-8000-000000000051/mailFolders/inbox/messageRules",
+    "GET /users/00000000-0000-4000-8000-000000000052/mailFolders/inbox/messageRules",
+    "GET /users/00000000-0000-4000-8000-000000000055/mailFolders/inbox/messageRules"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 3,
+    "summary": "Detected 2 unauthorized external Inbox forwarding rule(s) across 3 mailbox(es).",
+    "actions": [
+      {
+        "targetType": "inboxMessageRule",
+        "targetId": "00000000-0000-4000-8000-000000000051:r-ext",
+        "targetLabel": "alice@contoso.example → \"Fwd to gmail\"",
+        "actionType": "delete_forwarding_rule",
+        "reason": "Forwards/redirects mail externally to [thief@evil.example]",
+        "beforeState": {
+          "userId": "00000000-0000-4000-8000-000000000051",
+          "mailbox": "alice@contoso.example",
+          "rule": {
+            "id": "r-ext",
+            "displayName": "Fwd to gmail",
+            "isEnabled": true,
+            "sequence": 2,
+            "conditions": {
+              "subjectContains": [
+                "invoice"
+              ]
+            },
+            "exceptions": {
+              "fromAddresses": []
+            },
+            "actions": {
+              "forwardTo": [
+                {
+                  "emailAddress": {
+                    "address": "Thief@Evil.example"
+                  }
+                },
+                {
+                  "emailAddress": {
+                    "address": "ok@contoso.example"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "plannedAfterState": {
+          "deleted": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000051/mailFolders/inbox/messageRules",
+          "body": {
+            "displayName": "Fwd to gmail",
+            "sequence": 2,
+            "isEnabled": true,
+            "conditions": {
+              "subjectContains": [
+                "invoice"
+              ]
+            },
+            "actions": {
+              "forwardTo": [
+                {
+                  "emailAddress": {
+                    "address": "Thief@Evil.example"
+                  }
+                },
+                {
+                  "emailAddress": {
+                    "address": "ok@contoso.example"
+                  }
+                }
+              ]
+            },
+            "exceptions": {
+              "fromAddresses": []
+            }
+          },
+          "description": "Recreate deleted Inbox rule \"Fwd to gmail\" on alice@contoso.example"
+        },
+        "meta": {
+          "userId": "00000000-0000-4000-8000-000000000051",
+          "ruleId": "r-ext",
+          "remediationMode": "delete"
+        }
+      },
+      {
+        "targetType": "inboxMessageRule",
+        "targetId": "00000000-0000-4000-8000-000000000052:r-redirect",
+        "targetLabel": "bob@contoso.example → \"r-redirect\"",
+        "actionType": "delete_forwarding_rule",
+        "reason": "Forwards/redirects mail externally to [drop@box.example]",
+        "beforeState": {
+          "userId": "00000000-0000-4000-8000-000000000052",
+          "mailbox": "bob@contoso.example",
+          "rule": {
+            "id": "r-redirect",
+            "isEnabled": true,
+            "actions": {
+              "redirectTo": [
+                {
+                  "emailAddress": {
+                    "address": " drop@box.example "
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "plannedAfterState": {
+          "deleted": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000052/mailFolders/inbox/messageRules",
+          "body": {
+            "displayName": "Restored Rule",
+            "sequence": 1,
+            "isEnabled": true,
+            "conditions": {},
+            "actions": {
+              "redirectTo": [
+                {
+                  "emailAddress": {
+                    "address": " drop@box.example "
+                  }
+                }
+              ]
+            }
+          },
+          "description": "Recreate deleted Inbox rule \"r-redirect\" on bob@contoso.example"
+        },
+        "meta": {
+          "userId": "00000000-0000-4000-8000-000000000052",
+          "ruleId": "r-redirect",
+          "remediationMode": "delete"
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000051:r-ext",
+      "actionType": "delete_forwarding_rule",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/users/00000000-0000-4000-8000-000000000051/mailFolders/inbox/messageRules/r-ext"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "deleted": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000051/mailFolders/inbox/messageRules",
+          "body": {
+            "displayName": "Fwd to gmail",
+            "sequence": 2,
+            "isEnabled": true,
+            "conditions": {
+              "subjectContains": [
+                "invoice"
+              ]
+            },
+            "actions": {
+              "forwardTo": [
+                {
+                  "emailAddress": {
+                    "address": "Thief@Evil.example"
+                  }
+                },
+                {
+                  "emailAddress": {
+                    "address": "ok@contoso.example"
+                  }
+                }
+              ]
+            },
+            "exceptions": {
+              "fromAddresses": []
+            }
+          },
+          "description": "Recreate deleted Inbox rule \"Fwd to gmail\" on alice@contoso.example"
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000052:r-redirect",
+      "actionType": "delete_forwarding_rule",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/users/00000000-0000-4000-8000-000000000052/mailFolders/inbox/messageRules/r-redirect"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "deleted": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000052/mailFolders/inbox/messageRules",
+          "body": {
+            "displayName": "Restored Rule",
+            "sequence": 1,
+            "isEnabled": true,
+            "conditions": {},
+            "actions": {
+              "redirectTo": [
+                {
+                  "emailAddress": {
+                    "address": " drop@box.example "
+                  }
+                }
+              ]
+            }
+          },
+          "description": "Recreate deleted Inbox rule \"r-redirect\" on bob@contoso.example"
+        }
+      }
+    }
+  ]
+}

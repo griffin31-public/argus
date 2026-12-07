@@ -1,0 +1,45 @@
+id: custom-attr-audits
+version: 1.0.0
+title: Custom Security Attribute Audit
+summary: Audit log of custom security attribute definition and assignment changes.
+category: infrastructure
+service: Microsoft Entra ID
+icon: entra
+dataSource: graph-beta
+metrics:
+  - Attribute mutations
+  - Actor & target
+  - Audit trail
+permissions:
+  - CustomSecAttributeAuditLogs.Read.All
+schedule: weekly
+group: Argus - M365 Operations
+tags:
+  - attributes
+  - audit
+  - beta
+graph:
+  # Beta only, and the endpoint rejects $select.
+  api: beta
+  path: /auditLogs/customSecurityAttributeAudits
+  top: 500
+count: all
+stats:
+  totalChanges: { count: all }
+  failures: { count: all, where: [{ field: result, equals: failure }] }
+display:
+  from: all
+columns:
+  - { key: activity, field: activityDisplayName, default: "—" }
+  - { key: by, field: initiatedBy.user.userPrincipalName, default: system }
+  - { key: result, field: result, default: "—" }
+
+fixture:
+  value:
+    - id: caud-1
+      activityDisplayName: Update custom security attribute definition
+      result: success
+      initiatedBy:
+        user:
+          userPrincipalName: admin@contoso.com
+      activityDateTime: 2026-11-24T09:00:00Z
