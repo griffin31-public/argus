@@ -244,7 +244,7 @@ export function SetupCard({ state }: { state: SetupState }) {
               <section className="space-y-4">
                 <h2 className="text-xl font-semibold text-fg">Connect Microsoft 365</h2>
                 <p className="text-sm leading-relaxed text-fg-muted">
-                  Sign in once as a Global Administrator. Argus creates its own app in your tenant.
+                  Sign in once as a Global Administrator. Argus creates its own app: it reads your tenant, sends mail and manages its own recipient group.
                 </p>
                 <ConnectStep
                   connected={done[0]}

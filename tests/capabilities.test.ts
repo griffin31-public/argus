@@ -49,6 +49,20 @@ describe("scopes per capability", () => {
     expect(deployScopes(true)).toContain("Group.ReadWrite.All");
     caps.setDirectoryWrites(false);
   });
+
+  test("an install connected before the setting existed keeps what it was granted", async () => {
+    const { integrationsDao } = await import("../src/db/dao/integrations");
+    const before = integrationsDao.findByProvider("microsoft365");
+    const cfg = { ...((before?.config ?? {}) as Record<string, unknown>) };
+    delete cfg.directoryWrites;
+    integrationsDao.upsert("microsoft365", { config: { ...cfg, grantedScopes: ["User.Read.All", "Mail.Send"] } });
+    expect(caps.directoryWritesEnabled()).toBe(false);
+    integrationsDao.upsert("microsoft365", { config: { ...cfg, grantedScopes: ["User.Read.All", "Group.ReadWrite.All"] } });
+    expect(caps.directoryWritesEnabled()).toBe(true);
+    integrationsDao.upsert("microsoft365", { config: { ...cfg, grantedScopes: [] } });
+    expect(caps.directoryWritesEnabled()).toBe(true);
+    caps.setDirectoryWrites(false);
+  });
 });
 
 describe("effectiveSender", () => {

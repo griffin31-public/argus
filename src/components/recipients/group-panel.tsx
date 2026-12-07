@@ -74,7 +74,8 @@ export function GroupPanel({
 
   const people = current
     ? [
-        ...current.cachedEntraMembers.map((m) => ({ key: `e:${m.email}`, name: m.displayName, email: m.email, change: m.id ? ({ removeEntraUserIds: [m.id] } as MemberChange) : null })),
+        // A linked Entra group is changed in Entra ID, not here: its synced people can't be removed.
+        ...current.cachedEntraMembers.map((m) => ({ key: `e:${m.email}`, name: m.displayName, email: m.email, change: m.id && current.managedByArgus ? ({ removeEntraUserIds: [m.id] } as MemberChange) : null })),
         ...current.staticMembers.map((e) => ({ key: `s:${e}`, name: e, email: "", change: { removeStaticEmails: [e] } as MemberChange })),
       ]
     : newPeople.map((p) => ({ key: p.email, name: p.name, email: p.name === p.email ? "" : p.email, change: null }));
@@ -98,7 +99,8 @@ export function GroupPanel({
     setQuery("");
     setMatches([]);
     if (!current) return setNewPeople((prev) => [...prev, u]);
-    void changeMembers(u.id && current.entraGroupId ? { addEntraUserIds: [u.id] } : { addStaticEmails: [u.email] });
+    // Only groups Argus created get people added in Entra ID; anyone else is added as an email in Argus.
+    void changeMembers(u.id && current.entraGroupId && current.managedByArgus ? { addEntraUserIds: [u.id] } : { addStaticEmails: [u.email] });
   }
 
   async function saveWhere(groupId: string) {
@@ -135,13 +137,13 @@ export function GroupPanel({
             mode: kind,
             name: name.trim() || entraGroups.find((g) => g.id === entraId)?.displayName || "",
             entraGroupId: kind === "link_entra" ? entraId : undefined,
-            // A list keeps everyone by email; an Entra group gets directory people as members below.
-            staticMembers: newPeople.filter((p) => kind === "local" || !p.id).map((p) => p.email),
+            // A list or a linked group keeps them by email; a group Argus creates gets directory people as members below.
+            staticMembers: newPeople.filter((p) => kind !== "create_entra" || !p.id).map((p) => p.email),
           }),
         });
         if (!r.ok) throw new Error(r.error);
         saved = r.data;
-        if (kind !== "local" && entraPeople.length) {
+        if (kind === "create_entra" && entraPeople.length) {
           const m = await api<RecipientGroupItem>(`/api/recipient-groups/${saved.id}/members`, {
             method: "PUT",
             body: JSON.stringify({ addEntraUserIds: entraPeople.map((p) => p.id) }),

@@ -236,6 +236,26 @@ describe("recipient groups DAO, Graph sync & executor integration", () => {
     expect(body.data.resolvedEmails).toEqual(["keep@contoso.com", "new1@contoso.com", "new2@contoso.com"]);
     expect(body.data.memberCount).toBe(3);
   });
+
+  test("PUT /api/recipient-groups/:id/members refuses Entra member changes on a linked tenant group", async () => {
+    const g = recipientGroupsDao.create({
+      name: "Linked Tenant Group",
+      description: "",
+      entraGroupId: "linked-entra-id",
+      managedByArgus: false,
+      staticMembers: [],
+      cachedEntraMembers: [],
+    });
+    const req = new Request(`http://localhost/api/recipient-groups/${g.id}/members`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ addEntraUserIds: ["user-1"] }),
+    });
+    const res = await putGroupMembers(req, { params: Promise.resolve({ id: g.id }) });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: { message: string } };
+    expect(body.error.message).toContain("managed in Entra ID");
+  });
 });
 
 describe("changing a group's kind keeps its people", () => {

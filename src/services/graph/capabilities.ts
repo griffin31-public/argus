@@ -47,10 +47,16 @@ export function scopesFor(opts: { directoryWrites: boolean }): string[] {
   return [...new Set([...g.read, ...g.deliver, ...g.directoryWrite])].sort();
 }
 
-/** May Argus manage its Entra recipient group? On unless an admin turned it off (stored on the M365 integration). */
+/**
+ * May Argus manage its Entra recipient group? Stored on the M365 integration once an admin chooses.
+ * Unset: on for a new install; an install connected before this existed keeps what it was granted,
+ * so an upgrade never reports Group.ReadWrite.All as missing.
+ */
 export function directoryWritesEnabled(): boolean {
   const cfg = (integrationsDao.findByProvider("microsoft365")?.config ?? {}) as Record<string, unknown>;
-  return cfg.directoryWrites !== false;
+  if (typeof cfg.directoryWrites === "boolean") return cfg.directoryWrites;
+  const granted = Array.isArray(cfg.grantedScopes) ? (cfg.grantedScopes as string[]) : [];
+  return granted.length === 0 || granted.includes("Group.ReadWrite.All");
 }
 
 export function setDirectoryWrites(enabled: boolean): void {

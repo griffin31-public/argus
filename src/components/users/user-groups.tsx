@@ -24,10 +24,10 @@ export function UserGroups({ user: u, setNotice }: { user: UserRow; setNotice: (
   async function toggle(g: RecipientGroupItem, on: boolean) {
     const entraMember = g.cachedEntraMembers.find((m) => m.email.toLowerCase() === email || (u.entraOid && m.id === u.entraOid));
     const change: MemberChange = on
-      ? g.entraGroupId && u.entraOid
+      ? g.entraGroupId && g.managedByArgus && u.entraOid
         ? { addEntraUserIds: [u.entraOid] }
         : { addStaticEmails: [u.email!] }
-      : entraMember?.id
+      : entraMember?.id && g.managedByArgus
         ? { removeEntraUserIds: [entraMember.id] }
         : { removeStaticEmails: g.staticMembers.filter((e) => e.toLowerCase() === email) };
     setBusy(g.id);
