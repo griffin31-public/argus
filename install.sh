@@ -76,10 +76,10 @@ if [ "$MODE" = "docker" ] || [ "$MODE" = "docker-dev" ]; then
   # The published image is ready to run; build from source only if it can't be pulled.
   say "Pulling the Argus image…"
   if "${COMPOSE[@]}" pull --quiet; then
-    "${COMPOSE[@]}" up -d --no-build
+    "${COMPOSE[@]}" up -d --no-build --remove-orphans
   else
     say "Could not pull the image — building it from source instead (takes a few minutes)…"
-    "${COMPOSE[@]}" up -d --build
+    "${COMPOSE[@]}" up -d --build --remove-orphans
   fi
   say "Waiting for Argus to start…"
   for _ in $(seq 1 90); do

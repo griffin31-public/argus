@@ -46,7 +46,7 @@ Re-run the installer from the Argus folder, or pull and restart manually:
 ```bash
 ./install.sh
 # or:
-docker compose pull && docker compose up -d
+docker compose pull && docker compose up -d --remove-orphans
 ```
 
 Before applying database changes on startup, Argus automatically takes a pre-migration snapshot.
