@@ -108,6 +108,34 @@ describe("mergeCatalogItems", () => {
   });
 });
 
+describe("catalog origin", () => {
+  const extra: CatalogReportInput[] = [
+    { id: "custom-groups", name: "Custom Groups", category: "custom", description: "From data/plugins", requiredPermissions: [], baselineSupport: true, source: "declarative" },
+    { id: "guests-new", name: "New Guests", category: "identity", description: "Community", requiredPermissions: [], baselineSupport: true, source: "community" },
+    ...reports,
+  ];
+  const all = mergeCatalogItems(extra, automations);
+
+  test("built-in reports and automations come first, then community, then custom", () => {
+    expect(all.map((i) => `${i.origin}:${i.id}`)).toEqual([
+      "builtin:risky-users",
+      "builtin:license-utilization",
+      "builtin:high-risk-user-containment",
+      "builtin:dormant-user-license-reclaim",
+      "community:guests-new",
+      "custom:custom-groups",
+    ]);
+  });
+
+  test("the Source filter and counts", () => {
+    const none = () => "available" as const;
+    expect(filterCatalogItems(all, { origin: "community" }, none).map((i) => i.id)).toEqual(["guests-new"]);
+    expect(filterCatalogItems(all, { origin: "custom" }, none).map((i) => i.id)).toEqual(["custom-groups"]);
+    expect(filterCatalogItems(all, { origin: "all" }, none)).toHaveLength(6);
+    expect(countCatalogItems(all, none).origins).toEqual({ builtin: 4, community: 1, custom: 1 });
+  });
+});
+
 describe("catalogState", () => {
   test("available / paused / automated", () => {
     expect(catalogState(undefined)).toBe("available");
@@ -190,6 +218,7 @@ describe("filterCatalogItems / sortCatalogItems / countCatalogItems", () => {
     expect(c.types).toEqual({ all: 4, report: 2, automation: 2 });
     expect(c.categories.infrastructure).toBe(2);
     expect(c.states).toEqual({ automated: 1, paused: 1, available: 2 });
+    expect(c.origins).toEqual({ builtin: 4, community: 0, custom: 0 });
   });
 });
 

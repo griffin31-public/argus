@@ -26,6 +26,18 @@ export const CATALOG_CATEGORIES: readonly CatalogCategory[] = ["identity", "secu
 export type CatalogState = "automated" | "paused" | "available";
 export type CatalogStateFilter = "all" | CatalogState;
 
+/**
+ * Where a catalog item comes from: shipped with Argus, a community report
+ * (`community-reports/`), or a custom file the operator added (`data/plugins`).
+ */
+export type CatalogOrigin = "builtin" | "community" | "custom";
+export const CATALOG_ORIGINS: readonly CatalogOrigin[] = ["builtin", "community", "custom"];
+export const CATALOG_ORIGIN_LABEL: Record<CatalogOrigin, string> = {
+  builtin: "Built-in",
+  community: "Community",
+  custom: "Custom",
+};
+
 /** A job (report) or policy (automation) that runs a catalog item. */
 export type CatalogRunnerRef = {
   id: string;
@@ -100,6 +112,7 @@ export type CatalogItem = {
   maturity: "stable" | "preview";
   /** Licences or services the tenant needs; empty when none are declared. */
   prerequisites: string[];
+  origin: CatalogOrigin;
   /** Automations only. */
   riskLevel?: AutomationRiskLevel;
   recommendedMode?: "audit" | "enforce";
@@ -147,6 +160,7 @@ export function reportToCatalogItem(r: CatalogReportInput): CatalogItem {
     recommendedSchedule: r.recommendedSchedule ?? "weekly",
     maturity: r.maturity ?? "stable",
     prerequisites: r.prerequisites ?? [],
+    origin: r.source === "community" ? "community" : r.source === "declarative" ? "custom" : "builtin",
   };
 }
 
@@ -170,18 +184,23 @@ export function automationToCatalogItem(a: CatalogAutomationInput): CatalogItem 
     recommendedSchedule: a.recommendedSchedule,
     maturity: "stable",
     prerequisites: a.prerequisites ?? [],
+    origin: "builtin",
     riskLevel: a.riskLevel,
     recommendedMode: a.recommendedMode,
     pairedReportId: a.pairedReportId,
   };
 }
 
-/** Reports first (registry order), then automations (registry order). */
+/**
+ * Built-in reports, then built-in automations (each in registry order), then
+ * community reports, then custom reports.
+ */
 export function mergeCatalogItems(
   reports: readonly CatalogReportInput[],
   automations: readonly CatalogAutomationInput[],
 ): CatalogItem[] {
-  return [...reports.map(reportToCatalogItem), ...automations.map(automationToCatalogItem)];
+  const all = [...reports.map(reportToCatalogItem), ...automations.map(automationToCatalogItem)];
+  return CATALOG_ORIGINS.flatMap((o) => all.filter((i) => i.origin === o));
 }
 
 export function catalogState(runners: readonly CatalogRunnerRef[] | undefined): CatalogState {
@@ -217,6 +236,7 @@ export type CatalogFilters = {
   type?: CatalogTypeFilter;
   category?: "all" | CatalogCategory;
   service?: string;
+  origin?: "all" | CatalogOrigin;
   state?: CatalogStateFilter;
   /** Restrict to these item keys (an active solution pack). */
   keys?: ReadonlySet<string> | null;
@@ -252,6 +272,7 @@ export function filterCatalogItems(
     if (filters.type && filters.type !== "all" && item.type !== filters.type) return false;
     if (filters.category && filters.category !== "all" && item.category !== filters.category) return false;
     if (filters.service && filters.service !== "all" && item.service !== filters.service) return false;
+    if (filters.origin && filters.origin !== "all" && item.origin !== filters.origin) return false;
     if (filters.previewOnly && item.maturity !== "preview") return false;
     if (filters.state && filters.state !== "all" && stateOf(item) !== filters.state) return false;
     if (q && !catalogSearchText(item).includes(q)) return false;
@@ -280,6 +301,7 @@ export type CatalogCounts = {
   types: Record<CatalogTypeFilter, number>;
   categories: Record<"all" | CatalogCategory, number>;
   states: Record<CatalogState, number>;
+  origins: Record<CatalogOrigin, number>;
 };
 
 export function countCatalogItems(
@@ -290,11 +312,13 @@ export function countCatalogItems(
     types: { all: items.length, report: 0, automation: 0 },
     categories: { all: items.length, identity: 0, security: 0, infrastructure: 0, custom: 0 },
     states: { automated: 0, paused: 0, available: 0 },
+    origins: { builtin: 0, community: 0, custom: 0 },
   };
   for (const item of items) {
     counts.types[item.type] += 1;
     counts.categories[item.category] += 1;
     counts.states[stateOf(item)] += 1;
+    counts.origins[item.origin] += 1;
   }
   return counts;
 }
