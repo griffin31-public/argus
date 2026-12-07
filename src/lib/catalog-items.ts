@@ -34,7 +34,7 @@ export type CatalogStateFilter = "all" | CatalogState;
 export type CatalogOrigin = "builtin" | "community" | "custom";
 export const CATALOG_ORIGINS: readonly CatalogOrigin[] = ["builtin", "community", "custom"];
 export const CATALOG_ORIGIN_LABEL: Record<CatalogOrigin, string> = {
-  builtin: "Built-in",
+  builtin: "Official",
   community: "Community",
   custom: "Custom",
 };

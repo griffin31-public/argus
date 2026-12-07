@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Badge,
-  BadgeCategory,
   Button,
   EmptyState,
   Input,
@@ -16,7 +15,6 @@ import { IconClose, IconUsers, WorkloadIcon } from "@/components/icons";
 import { useToast } from "@/components/ui/toast";
 import {
   CreatePolicyDialog,
-  RISK_CLS,
   automationApi,
   type AutomationIntegrationInfo,
   type CatalogAutomationItem,
@@ -230,31 +228,12 @@ function FacetRow({
   );
 }
 
-function TypeTag({ item }: { item: CatalogItem }) {
-  const meta = TYPE_META[item.type];
-  return (
-    <span
-      data-testid={`catalog-type-tag-${item.id}`}
-      data-type={item.type}
-      title={meta.title}
-      className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold", meta.cls)}
-    >
-      {meta.label}
-    </span>
-  );
-}
-
-/** Risk as coloured text in the card context line (no badge, so names keep their width). */
-const RISK_TEXT: Record<NonNullable<CatalogItem["riskLevel"]>, string> = {
-  high: "text-danger",
-  medium: "text-warning",
-  low: "text-fg-muted",
-};
-
+/** Risk as one neutral tag; only high risk gets a red dot. */
 function RiskBadge({ item }: { item: CatalogItem }) {
   if (!item.riskLevel) return null;
   return (
-    <Badge className={cn("capitalize", RISK_CLS[item.riskLevel])} data-testid={`catalog-risk-${item.id}`}>
+    <Badge className="text-[11px] capitalize" data-testid={`catalog-risk-${item.id}`}>
+      {item.riskLevel === "high" && <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-danger" aria-hidden />}
       {item.riskLevel} risk
     </Badge>
   );
@@ -286,15 +265,16 @@ function ItemLink({
   );
 }
 
-/** Marks a report the community contributed, at the top of its card and drawer. */
-function CommunityTag({ testId }: { testId?: string }) {
+/** Where an item comes from (Official, Community, Custom): one quiet tag at the top of its card and drawer. */
+function OriginTag({ origin, testId }: { origin: CatalogItem["origin"]; testId?: string }) {
   return (
     <span
       data-testid={testId}
-      className="inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[12px] font-semibold text-primary"
+      data-origin={origin}
+      className="inline-flex w-fit items-center gap-1.5 rounded-full border border-border/70 px-2 py-0.5 text-[11px] font-medium text-fg-muted"
     >
-      <IconUsers className="h-3.5 w-3.5" />
-      Community
+      {origin === "community" && <IconUsers className="h-3 w-3" />}
+      {CATALOG_ORIGIN_LABEL[origin]}
     </span>
   );
 }
@@ -1135,7 +1115,10 @@ export function CatalogClient({
                   item.origin === "community" ? "border-primary/40" : "border-border/60",
                 )}
               >
-                {item.origin === "community" && <CommunityTag testId={`catalog-community-tag-${item.id}`} />}
+                <OriginTag
+                  origin={item.origin}
+                  testId={item.origin === "community" ? `catalog-community-tag-${item.id}` : `catalog-origin-tag-${item.id}`}
+                />
                 {/* Title row: icon + name, with only the signals that matter at a glance on the right */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
@@ -1147,26 +1130,9 @@ export function CatalogClient({
                       <h3 className="truncate text-sm font-semibold leading-snug text-fg">{item.name}</h3>
                       <p className="truncate text-[12px] text-fg-muted">
                         {TYPE_META[item.type].label} · {CATEGORY_LABEL[item.category]} · {item.service.replace(/^Microsoft /, "")}
-                        {item.riskLevel && (
-                          <span data-testid={`catalog-risk-${item.id}`} className={cn("ml-1 font-medium", RISK_TEXT[item.riskLevel])}>
-                            · {item.riskLevel} risk
-                          </span>
-                        )}
-                        {(item.tier0Permissions?.length ?? 0) > 0 && (
-                          <span data-testid={`catalog-tier0-${item.id}`} className="ml-1.5 font-medium text-danger">
-                            Tier-0
-                          </span>
-                        )}
-                        {item.maturity === "preview" && (
-                          <span data-testid={`catalog-preview-${item.id}`} className="ml-1.5 font-medium text-warning">
-                            Preview
-                          </span>
-                        )}
-                        {item.origin === "custom" && (
-                          <span data-testid={`catalog-origin-tag-${item.id}`} className="ml-1.5 font-medium text-primary">
-                            {CATALOG_ORIGIN_LABEL[item.origin]}
-                          </span>
-                        )}
+                        {item.riskLevel === "high" && <span data-testid={`catalog-risk-${item.id}`}> · High risk</span>}
+                        {(item.tier0Permissions?.length ?? 0) > 0 && <span data-testid={`catalog-tier0-${item.id}`}> · Tier-0</span>}
+                        {item.maturity === "preview" && <span data-testid={`catalog-preview-${item.id}`}> · Preview</span>}
                       </p>
                     </div>
                   </div>
@@ -1235,9 +1201,7 @@ export function CatalogClient({
                           {CATEGORY_LABEL[item.category]} · {item.service}
                         </span>
                         <RiskBadge item={item} />
-                        {item.origin !== "builtin" && (
-                          <Badge className="text-[11px]">{CATALOG_ORIGIN_LABEL[item.origin]}</Badge>
-                        )}
+                        <OriginTag origin={item.origin} />
                         {catalogState(runnersOf(item)) !== "available" && renderStateTag(item, true)}
                       </div>
                       <p className="mt-0.5 truncate text-[12px] text-fg-muted">{item.description}</p>
@@ -1288,30 +1252,22 @@ export function CatalogClient({
                   <WorkloadIcon icon={selected.icon} className="h-6 w-6" />
                 </span>
                 <div className="min-w-0 space-y-1.5">
-                  {selected.origin === "community" && <CommunityTag testId="catalog-drawer-community-tag" />}
+                  <OriginTag
+                    origin={selected.origin}
+                    testId={selected.origin === "community" ? "catalog-drawer-community-tag" : "catalog-drawer-origin-tag"}
+                  />
                   <h2 className="text-base font-semibold text-fg" data-testid="catalog-drawer-name">
                     {selected.name}
                   </h2>
                   <p className="text-xs text-fg-muted">
-                    {selected.service} · {selected.author}
+                    {TYPE_META[selected.type].label} · {CATEGORY_LABEL[selected.category]} · {selected.service} ·{" "}
+                    {selected.type === "report" ? "Read-only" : "Makes changes"} · v{selected.version}
+                    {selected.origin === "community" && <> · {selected.author}</>}
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    <TypeTag item={selected} />
-                    <RiskBadge item={selected} />
-                    <BadgeCategory category={selected.category} />
                     {renderStateTag(selected)}
-                    <Badge className="font-mono text-[11px]">v{selected.version}</Badge>
-                    {selected.type === "report" ? (
-                      <>
-                        <Badge className="border-success/30 bg-success/10 text-[11px] text-success">✓ Verified Read-Only</Badge>
-                        {selected.origin !== "community" && (
-                          <Badge className="text-[11px]">{CATALOG_ORIGIN_LABEL[selected.origin]} report</Badge>
-                        )}
-                      </>
-                    ) : (
-                      <Badge className="border-warning/30 bg-warning/10 text-[11px] text-warning">Makes changes</Badge>
-                    )}
-                    {selected.maturity === "preview" && <Badge className="uppercase tracking-wider">Preview</Badge>}
+                    <RiskBadge item={selected} />
+                    {selected.maturity === "preview" && <Badge className="text-[11px]">Preview</Badge>}
                   </div>
                 </div>
               </div>
