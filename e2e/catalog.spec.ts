@@ -99,13 +99,12 @@ test.describe("Catalog — discovery tile grid", () => {
     await expect(cards).toHaveCount(all);
   });
 
-  test("automation card: type + risk, Set up opens the audit-mode policy dialog", async ({ page }) => {
+  test("automation card: Set up opens the audit-mode policy dialog", async ({ page }) => {
     await page.goto("/catalog?type=automation");
     const card = page.getByTestId("catalog-card-high-risk-user-containment");
     await expect(card).toBeVisible();
     await expect(card).toHaveAttribute("data-item-type", "automation");
-    await expect(page.getByTestId("catalog-risk-high-risk-user-containment")).toBeVisible();
-    await expect(card.getByText("Based on report:")).toBeVisible();
+    await expect(card.getByText("Automation", { exact: true })).toBeVisible();
 
     await page.getByTestId("catalog-setup-high-risk-user-containment").click();
     const dialog = page.getByTestId("new-policy-panel");
@@ -119,18 +118,13 @@ test.describe("Catalog — discovery tile grid", () => {
     await expect(page.getByTestId("catalog-drawer")).toHaveAttribute("data-item-type", "automation");
     await expect(page.getByTestId("catalog-drawer-perms")).toBeVisible();
     await expect(page.getByTestId("catalog-drawer-setup")).toHaveText("Set up automation");
+    await expect(page.getByTestId("catalog-risk-high-risk-user-containment")).toHaveText("Big changes");
 
     await page.getByTestId("catalog-drawer-report-link").click();
     await expect(page.getByTestId("catalog-drawer")).toHaveAttribute("data-item-type", "report");
     await expect(page.getByTestId("catalog-drawer-name")).toContainText(/Risky Users/i);
     await page.getByTestId("catalog-drawer-automation-link-high-risk-user-containment").click();
     await expect(page.getByTestId("catalog-drawer-name")).toContainText(/High-Risk User/i);
-  });
-
-  test("report card shows 'Can be automated' for a paired automation", async ({ page }) => {
-    await page.goto("/catalog?type=report");
-    await expect(page.getByTestId("catalog-pairing-risky-users")).toContainText("Can be automated:");
-    await expect(page.getByTestId("catalog-card-risky-users")).toHaveAttribute("data-item-type", "report");
   });
 
   test("/automations/catalog redirects to the unified catalog filtered to automations", async ({ page }) => {

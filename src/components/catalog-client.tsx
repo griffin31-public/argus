@@ -228,13 +228,15 @@ function FacetRow({
   );
 }
 
-/** Risk as one neutral tag; only high risk gets a red dot. */
+/** How big the automation's changes are (drawer only); only "Big changes" gets a red dot. */
+const RISK_LABEL = { high: "Big changes", medium: "Some changes", low: "Small changes" } as const;
+
 function RiskBadge({ item }: { item: CatalogItem }) {
   if (!item.riskLevel) return null;
   return (
-    <Badge className="text-[11px] capitalize" data-testid={`catalog-risk-${item.id}`}>
+    <Badge className="text-[11px]" data-testid={`catalog-risk-${item.id}`}>
       {item.riskLevel === "high" && <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-danger" aria-hidden />}
-      {item.riskLevel} risk
+      {RISK_LABEL[item.riskLevel]}
     </Badge>
   );
 }
@@ -258,7 +260,7 @@ function ItemLink({
         onOpen();
       }}
       onKeyDown={(e) => e.stopPropagation()}
-      className="font-medium text-primary hover:underline"
+      className="font-medium text-fg underline decoration-border underline-offset-2 hover:decoration-fg"
     >
       {label}
     </button>
@@ -694,35 +696,6 @@ export function CatalogClient({
     );
   }
 
-  function renderPairingLine(item: CatalogItem) {
-    if (item.type === "report") {
-      const autos = pairedAutomations.get(item.id) ?? [];
-      if (autos.length === 0) return null;
-      return (
-        <p className="truncate text-[12px] text-fg-muted" data-testid={`catalog-pairing-${item.id}`}>
-          Can be automated:{" "}
-          <ItemLink
-            label={autos[0].name}
-            onOpen={() => openDrawer(catalogItemKey("automation", autos[0].id))}
-            testId={`catalog-automate-link-${item.id}`}
-          />
-          {autos.length > 1 && <span> +{autos.length - 1} more</span>}
-        </p>
-      );
-    }
-    const report = item.pairedReportId ? reportById.get(item.pairedReportId) : undefined;
-    if (!report) return null;
-    return (
-      <p className="truncate text-[12px] text-fg-muted" data-testid={`catalog-pairing-${item.id}`}>
-        Based on report:{" "}
-        <ItemLink
-          label={report.name}
-          onOpen={() => openDrawer(catalogItemKey("report", report.id))}
-          testId={`catalog-report-link-${item.id}`}
-        />
-      </p>
-    );
-  }
 
   function renderPrimaryCta(item: CatalogItem, list = false) {
     if (item.type === "automation") {
@@ -821,7 +794,7 @@ export function CatalogClient({
                             title={item.service || item.name}
                             className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface-2 shadow-sm"
                           >
-                            <WorkloadIcon icon={item.icon} className="h-4 w-4" />
+                            <WorkloadIcon icon={item.icon} className="opacity-80 grayscale h-4 w-4" />
                           </span>
                         ))}
                       </div>
@@ -1058,22 +1031,8 @@ export function CatalogClient({
             {filtered.length === items.length
               ? `${items.length} items`
               : `${filtered.length} of ${items.length} items`}
-            {" · "}
-            {counts.types.report} reports · {counts.types.automation} automations · {counts.states.automated} automated
             {quarantinedCount > 0 && ` · ${quarantinedCount} quarantined`}
           </p>
-          {automationNotConnected && typeFilter !== "report" && (
-            <p
-              className="mb-3 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-fg-muted"
-              data-testid="catalog-automation-notice"
-            >
-              <span className="font-medium text-warning">Automations need the automation app.</span> Connect it once in{" "}
-              <Link href="/settings/integrations/reporting" className="font-medium text-primary hover:underline">
-                Settings → Integrations
-              </Link>{" "}
-              before setting any of them up.
-            </p>
-          )}
 
       {filtered.length === 0 ? (
         <EmptyState
@@ -1112,7 +1071,7 @@ export function CatalogClient({
                 }}
                 className={cn(
                   "group flex h-full cursor-pointer flex-col gap-2.5 rounded-xl border bg-surface p-4 transition-colors duration-150 hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  item.origin === "community" ? "border-primary/40" : "border-border/60",
+                  "border-border/60",
                 )}
               >
                 <OriginTag
@@ -1124,14 +1083,12 @@ export function CatalogClient({
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-surface-2/70 transition-colors group-hover:border-primary/35">
                       {/* Single SVG inside card tile (AC-UI9) */}
-                      <WorkloadIcon icon={item.icon} className="h-[18px] w-[18px]" />
+                      <WorkloadIcon icon={item.icon} className="opacity-80 grayscale h-[18px] w-[18px]" />
                     </span>
                     <div className="min-w-0">
                       <h3 className="truncate text-sm font-semibold leading-snug text-fg">{item.name}</h3>
                       <p className="truncate text-[12px] text-fg-muted">
-                        {TYPE_META[item.type].label} · {CATEGORY_LABEL[item.category]} · {item.service.replace(/^Microsoft /, "")}
-                        {item.riskLevel === "high" && <span data-testid={`catalog-risk-${item.id}`}> · High risk</span>}
-                        {(item.tier0Permissions?.length ?? 0) > 0 && <span data-testid={`catalog-tier0-${item.id}`}> · Tier-0</span>}
+                        {item.service === "Microsoft 365" ? item.service : item.service.replace(/^Microsoft /, "")}
                         {item.maturity === "preview" && <span data-testid={`catalog-preview-${item.id}`}> · Preview</span>}
                       </p>
                     </div>
@@ -1141,7 +1098,6 @@ export function CatalogClient({
 
                 <p className="line-clamp-1 flex-1 text-xs leading-relaxed text-fg-muted">{item.description}</p>
 
-                {renderPairingLine(item)}
 
                 {/* One quiet meta line + CTA (CTA must not open the drawer) */}
                 <div className="flex items-center justify-between gap-2 text-[12px] text-fg-muted">
@@ -1156,9 +1112,9 @@ export function CatalogClient({
                         {readiness.label}
                       </span>
                     ) : item.type === "automation" ? (
-                      "Starts in Audit"
+                      "Automation"
                     ) : (
-                      `${cadence} · read-only`
+                      cadence
                     )}
                   </span>
                   {renderPrimaryCta(item)}
@@ -1192,7 +1148,7 @@ export function CatalogClient({
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-surface-2/70">
-                      <WorkloadIcon icon={item.icon} className="h-4 w-4" />
+                      <WorkloadIcon icon={item.icon} className="opacity-80 grayscale h-4 w-4" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1200,7 +1156,6 @@ export function CatalogClient({
                         <span className="text-[12px] text-fg-muted">
                           {CATEGORY_LABEL[item.category]} · {item.service}
                         </span>
-                        <RiskBadge item={item} />
                         <OriginTag origin={item.origin} />
                         {catalogState(runnersOf(item)) !== "available" && renderStateTag(item, true)}
                       </div>
@@ -1249,7 +1204,7 @@ export function CatalogClient({
             <div className="flex items-start justify-between gap-3 border-b border-border/50 px-5 py-4">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-surface-2/80">
-                  <WorkloadIcon icon={selected.icon} className="h-6 w-6" />
+                  <WorkloadIcon icon={selected.icon} className="opacity-80 grayscale h-6 w-6" />
                 </span>
                 <div className="min-w-0 space-y-1.5">
                   <OriginTag
