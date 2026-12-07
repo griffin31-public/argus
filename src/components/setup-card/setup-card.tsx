@@ -18,7 +18,7 @@ export interface SetupState {
   hasMailSend: boolean;
   /** Sender mailbox stored in the vault. */
   senderMailbox?: string;
-  /** Addresses a report with no recipients of its own would go to (Settings → Recipients defaults). */
+  /** Addresses a report with no recipients of its own would go to (the default group). */
   defaultRecipients: string[];
   jobsCount: number;
 }
@@ -298,7 +298,7 @@ export function SetupCard({ state }: { state: SetupState }) {
                   ))}
                 </div>
                 <p className="text-xs text-fg-muted">
-                  Sent to <span className="text-fg">{sendTo || "your default recipients"}</span> · add people later in Settings → Recipients
+                  Sent to <span className="text-fg">{sendTo || "the Argus group"}</span> · add people later in Groups
                 </p>
                 {!done[0] && <p className="text-xs text-warning">Connect Microsoft 365 first: reports read your tenant.</p>}
               </section>

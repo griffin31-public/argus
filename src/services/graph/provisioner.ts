@@ -11,7 +11,7 @@ import { mapScopesToRoleIds, buildRequiredResourceAccess, GRAPH_APP_ID } from ".
 import { auditDao } from "@/db/dao/audit";
 import { recipientGroupsDao } from "@/db/dao/recipient-groups";
 import { settingsDao } from "@/db/dao/settings";
-import { DEFAULT_RECIPIENT_GROUP_NAME, STANDARD_RECIPIENT_GROUPS, setAsDefaultRecipients } from "./groups";
+import { DEFAULT_RECIPIENT_GROUP_NAME, STANDARD_RECIPIENT_GROUPS, ensureArgusGroup } from "./groups";
 import { directoryWritesEnabled } from "./capabilities";
 import { provisionSharedMailboxViaExo } from "./exchange-admin";
 import { AUTHORIZE_CALLBACK_PATH, isAlreadyAssignedError } from "@/lib/graph-consent";
@@ -562,7 +562,8 @@ async function runProvisioningPipeline(
       });
     }
     const argusGroup = provisionedGroups.find((g) => g.name === DEFAULT_RECIPIENT_GROUP_NAME);
-    if (argusGroup) setAsDefaultRecipients(argusGroup.id);
+    // A local Argus group gets the signed-in admin as its first member (an Entra group already has them).
+    if (argusGroup) ensureArgusGroup(!argusGroup.entraLinked && meAddress.includes("@") ? meAddress : undefined);
     const entraGroupCount = provisionedGroups.filter((g) => g.entraLinked).length;
     setStep(session, "groups", {
       status: "done",
@@ -659,10 +660,7 @@ async function runProvisioningPipeline(
     vaultService.set("certExpiresAt", cert.notAfterIso);
     if (resolvedMailbox) vaultService.set("mailbox", resolvedMailbox);
     const currentSettings = settingsDao.get();
-    const settingsPatch: { globalRecipients?: string[]; fromAddress?: string } = {};
-    if (meAddress.includes("@") && currentSettings.globalRecipients.length === 0) {
-      settingsPatch.globalRecipients = [meAddress];
-    }
+    const settingsPatch: { fromAddress?: string } = {};
     if (resolvedMailbox && (!currentSettings.fromAddress || mailboxCreated)) {
       settingsPatch.fromAddress = resolvedMailbox;
     }

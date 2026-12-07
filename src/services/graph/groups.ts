@@ -328,6 +328,22 @@ export function setAsDefaultRecipients(groupId: string): void {
 }
 
 /**
+ * The Argus group, created as a local group when missing. `email` joins it when nobody is in it yet,
+ * so the first reports reach someone without any hidden default recipients.
+ */
+export function ensureArgusGroup(email?: string): RecipientGroup {
+  const spec = STANDARD_RECIPIENT_GROUPS[0];
+  const existing = recipientGroupsDao.findByName(DEFAULT_RECIPIENT_GROUP_NAME);
+  const group = !existing
+    ? recipientGroupsDao.create({ name: spec.name, description: spec.description, staticMembers: email ? [email] : [], cachedEntraMembers: [] })
+    : email && groupEffectiveEmails(existing).length === 0
+      ? (recipientGroupsDao.update(existing.id, { staticMembers: [email] }) ?? existing)
+      : existing;
+  setAsDefaultRecipients(group.id);
+  return group;
+}
+
+/**
  * Idempotently create the standard Argus recipient group (and make it the default).
  * Creates Entra Security Groups only when the operator opted in to directory
  * writes ("Manage Entra groups"); otherwise they are local groups. A failed

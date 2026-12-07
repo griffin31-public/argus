@@ -19,7 +19,7 @@ export function UserGroups({ user: u, setNotice }: { user: UserRow; setNotice: (
 
   if (!email) return <p className="text-xs text-fg-muted">Add an email above first.</p>;
   if (!groups) return <p className="text-xs text-fg-muted">Loading groups…</p>;
-  if (groups.length === 0) return <p className="text-xs text-fg-muted">No recipient groups yet (Settings → Recipients).</p>;
+  if (groups.length === 0) return <p className="text-xs text-fg-muted">No groups yet.</p>;
 
   async function toggle(g: RecipientGroupItem, on: boolean) {
     const entraMember = g.cachedEntraMembers.find((m) => m.email.toLowerCase() === email || (u.entraOid && m.id === u.entraOid));

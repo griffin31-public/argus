@@ -46,7 +46,9 @@ describe("POST /api/onboarding/starter-pack", () => {
     expect(jobsDao.findAll().map((j) => j.reportType).sort()).toEqual(["license-utilization", "risky-users"]);
     // Reset for the next tests.
     for (const j of jobsDao.findAll()) jobsDao.delete(j.id);
-    settingsDao.update({ globalRecipients: [] });
+    settingsDao.update({ globalRecipients: [], globalRecipientGroupIds: [] });
+    const { recipientGroupsDao } = await import("../src/db/dao/recipient-groups");
+    for (const g of recipientGroupsDao.findAll()) recipientGroupsDao.delete(g.id);
   });
 
   test("sends to the signed-in admin when nobody else is set up, so no job lands paused", async () => {
@@ -55,8 +57,12 @@ describe("POST /api/onboarding/starter-pack", () => {
     expect(body.data.createdCount).toBe(4);
     expect(body.data.pausedCount).toBe(0);
     expect(body.data.defaultRecipient).toBe("admin@contoso.com");
-    expect(settingsDao.get().globalRecipients).toEqual(["admin@contoso.com"]);
-    expect(jobsDao.findAll().every((j) => j.status === "active")).toBe(true);
+    // Groups only: the admin joins the Argus group and every starter job names it; no hidden defaults.
+    expect(settingsDao.get().globalRecipients).toEqual([]);
+    const { recipientGroupsDao } = await import("../src/db/dao/recipient-groups");
+    const group = recipientGroupsDao.findByName("Argus - Report recipients");
+    expect(group?.staticMembers).toEqual(["admin@contoso.com"]);
+    expect(jobsDao.findAll().every((j) => j.status === "active" && j.recipientGroupIds.includes(group!.id))).toBe(true);
   });
 
   test("is idempotent and never overwrites default recipients already set", async () => {

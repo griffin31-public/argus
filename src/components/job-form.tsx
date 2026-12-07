@@ -128,6 +128,7 @@ export function JobForm({
   const [permsByReport, setPermsByReport] = useState<Record<string, string[]>>({});
   const [permStatus, setPermStatus] = useState<string>("unknown");
   const [globalRecipients, setGlobalRecipients] = useState<string[]>([]);
+  const [globalGroupIds, setGlobalGroupIds] = useState<string[]>([]);
   const [recipientGroups, setRecipientGroups] = useState<Array<{ id: string; name: string; memberCount: number; entraGroupId: string | null }>>([]);
   const [showPerms, setShowPerms] = useState(false);
   const [tz, setTz] = useState("UTC");
@@ -166,6 +167,12 @@ export function JobForm({
       });
   }, []);
 
+  // Where a report with no group of its own goes (the executor's fallback), by name.
+  const defaultTargets = [
+    ...globalGroupIds.map((id) => recipientGroups.find((g) => g.id === id)?.name).filter((n): n is string => Boolean(n)),
+    ...globalRecipients,
+  ];
+
   // Configured timezone, global recipients, and recipient groups.
   useEffect(() => {
     void fetch("/api/settings")
@@ -174,11 +181,17 @@ export function JobForm({
         if (!b.success) return;
         setTz(b.data.timezone ?? "UTC");
         setGlobalRecipients(Array.isArray(b.data.globalRecipients) ? b.data.globalRecipients : []);
+        const groupIds: string[] = Array.isArray(b.data.globalRecipientGroupIds) ? b.data.globalRecipientGroupIds : [];
+        setGlobalGroupIds(groupIds);
+        // A new report starts with the default group picked, so who gets it is visible here.
+        if (!sourceJobId && groupIds.length > 0) {
+          setV((prev) => (prev.recipientGroupIds.length > 0 ? prev : { ...prev, recipientGroupIds: groupIds }));
+        }
       });
     void fetch("/api/recipient-groups")
       .then((r) => r.json())
       .then((b) => b.success && setRecipientGroups(b.data));
-  }, []);
+  }, [sourceJobId]);
 
   // Prefill from a source job (edit or clone).
   useEffect(() => {
@@ -359,7 +372,7 @@ export function JobForm({
         <div>
           <div className="flex items-center justify-between gap-2">
             <Label className="mb-0">Send to</Label>
-            <Link href="/settings/recipients" className="text-[12px] font-medium text-primary hover:underline">Manage groups →</Link>
+            <Link href="/settings/recipients" className="text-[12px] font-medium text-primary hover:underline">Groups →</Link>
           </div>
           <div className="mt-1.5">
             <GroupLookup groups={recipientGroups} value={v.recipientGroupIds} onChange={(ids) => set("recipientGroupIds", ids)} />
@@ -377,9 +390,9 @@ export function JobForm({
           )}
           {v.recipientGroupIds.length === 0 && legacyEmails.length === 0 && (
             <p className="mt-1 text-[12px] text-fg-muted/70">
-              {globalRecipients.length > 0
-                ? `No group picked: goes to the default recipients (${globalRecipients.join(", ")}).`
-                : "Pick at least one group, or the report has no one to go to."}
+              {defaultTargets.length > 0
+                ? `No group picked: goes to ${defaultTargets.join(", ")}.`
+                : "Pick a group, or the report goes to no one."}
             </p>
           )}
         </div>

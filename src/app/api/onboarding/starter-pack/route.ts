@@ -1,7 +1,6 @@
 import { jobsDao } from "@/db/dao/jobs";
 import { recipientGroupsDao } from "@/db/dao/recipient-groups";
-import { DEFAULT_RECIPIENT_GROUP_NAME } from "@/services/graph/groups";
-import { settingsDao } from "@/db/dao/settings";
+import { DEFAULT_RECIPIENT_GROUP_NAME, ensureArgusGroup, groupEffectiveEmails } from "@/services/graph/groups";
 import { usersDao } from "@/db/dao/users";
 import { vaultService } from "@/services/vault/vault";
 import { USER_HEADER } from "@/lib/auth/access";
@@ -103,22 +102,23 @@ export async function POST(req: Request) {
     const wanted = body.reportTypes ? new Set(body.reportTypes) : null;
     const starters = STARTER_JOBS.filter((s) => !wanted || wanted.has(s.reportType));
     const existingTypes = new Set(jobsDao.findAll().map((j) => j.reportType));
-    const settings = settingsDao.get();
-    const hasDefaults = (settings.globalRecipients ?? []).length > 0 || (settings.globalRecipientGroupIds ?? []).length > 0;
-    const needsDefault = starters.some((s) => !existingTypes.has(s.reportType)) && !recipientGroupsDao.findByName(DEFAULT_RECIPIENT_GROUP_NAME);
-    let defaultRecipient: string | null = null;
-    if (needsDefault && !hasDefaults) {
-      const fallback = body.recipient || fallbackRecipient(req);
-      if (fallback) {
-        settingsDao.update({ globalRecipients: [fallback] });
-        defaultRecipient = fallback;
-      }
-    }
+    // Starter reports always go to the Argus group; whoever they are for joins it if it is empty.
+    const willCreate = starters.some((s) => !existingTypes.has(s.reportType));
+    const before = recipientGroupsDao.findByName(DEFAULT_RECIPIENT_GROUP_NAME);
+    const wasEmpty = !before || groupEffectiveEmails(before).length === 0;
+    const recipient = body.recipient || fallbackRecipient(req);
+    const ensured = willCreate ? ensureArgusGroup(recipient) : before;
+    // An address typed on the setup card joins the group even when it already has people.
+    const typed = body.recipient?.trim();
+    const group =
+      ensured && typed && !groupEffectiveEmails(ensured).some((e) => e.toLowerCase() === typed.toLowerCase())
+        ? (recipientGroupsDao.update(ensured.id, { staticMembers: [...ensured.staticMembers, typed] }) ?? ensured)
+        : ensured;
+    const defaultRecipient = willCreate && wasEmpty && recipient ? recipient : null;
     const created = [];
     for (const spec of starters) {
       if (existingTypes.has(spec.reportType)) continue;
       const jobSpec = spec;
-      const group = recipientGroupsDao.findByName(DEFAULT_RECIPIENT_GROUP_NAME);
       const recipientGroupIds = group ? [group.id] : [];
       const decision = activationDecision("active", { recipients: [], recipientGroupIds, deliveryMode: "email" });
       const job = jobsDao.create({
