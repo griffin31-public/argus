@@ -1,0 +1,22 @@
+{
+  "params": {
+    "enforcedEnabledPolicyIds": [
+      "00000000-0000-4000-8000-000000000151"
+    ],
+    "namedLocationId": "00000000-0000-4000-8000-000000000153",
+    "approvedCidrs": [
+      "198.51.100.0/24"
+    ]
+  },
+  "reads": [
+    "GET1 /identity/conditionalAccess/policies/00000000-0000-4000-8000-000000000151?$select=id,displayName,state",
+    "GET1 /identity/conditionalAccess/namedLocations/00000000-0000-4000-8000-000000000153"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 2,
+    "summary": "All 2 monitored Conditional Access baseline policies and Named Locations match desired state.",
+    "actions": []
+  },
+  "applies": []
+}

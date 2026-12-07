@@ -1,0 +1,13 @@
+{
+  "params": {
+    "rules": [
+      "manager=Bob => not-a-guid"
+    ],
+    "removeNonMatching": true,
+    "excludedUserUpns": []
+  },
+  "reads": [],
+  "planError": "Invalid rule \"manager=Bob => not-a-guid\". Expected: attribute=value => groupObjectId",
+  "plan": null,
+  "applies": []
+}

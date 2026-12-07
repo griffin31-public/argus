@@ -1,0 +1,95 @@
+id: high-risk-user-containment
+version: 1.0.0
+title: High-Risk User Auto-Containment
+summary: "Contains users flagged at risk by Entra ID Protection: blocks sign-in first, revokes all refresh/session tokens, and confirms compromise while never touching protected/break-glass accounts."
+category: security
+riskLevel: high
+service: Entra ID Protection
+icon: defender
+permissions: [IdentityRiskyUser.ReadWrite.All, User.ReadWrite.All, User.RevokeSessions.All]
+schedule: hourly
+recommendedMode: audit
+tags: [identity-protection, risky-users, incident-response, containment, tokens]
+pairedReport: risky-users
+params:
+  - key: minRiskLevel
+    label: Minimum Risk Level
+    type: select
+    description: Minimum Entra ID Protection risk level that triggers containment.
+    defaultValue: high
+    options:
+      - { value: high, label: High Risk Only }
+      - { value: medium, label: Medium & High Risk }
+  - key: confirmCompromised
+    label: Confirm User Compromised in ID Protection
+    type: boolean
+    description: Also call riskyUsers/confirmCompromised after blocking sign-in and revoking tokens.
+    defaultValue: true
+  - key: protectedUsers
+    label: Protected / Break-Glass User UPNs or IDs
+    type: string_list
+    description: VIP or Break-Glass user UPNs/GUIDs exempt from automated containment.
+    defaultValue: []
+inputs:
+  minRisk: { choice: minRiskLevel, options: [high, medium], default: high }
+  confirm: { boolean: confirmCompromised, default: true }
+  protected: { list: protectedUsers }
+plan:
+  read:
+    path: /identityProtection/riskyUsers
+    filter: riskState eq 'atRisk'
+    select: [id, userPrincipalName, userDisplayName, riskLevel, riskState, riskDetail, riskLastUpdatedDateTime]
+    top: 500
+  evaluate:
+    - { field: id, notEmpty: true }
+  where:
+    - { field: id, notInList: input.protected, ignoreCase: true }
+    - { field: userPrincipalName, notInList: input.protected, ignoreCase: true }
+    - any:
+        - { field: riskLevel, equals: high, ignoreCase: true }
+        - all: [{ field: input.minRisk, equals: medium }, { field: riskLevel, equals: medium, ignoreCase: true }]
+  # The user's current sign-in state, for the rollback.
+  readEach:
+    path: "/users/{{id}}?$select=id,userPrincipalName,accountEnabled,signInSessionsValidFromDateTime"
+    as: user
+  action:
+    targetType: riskyUser
+    targetId: "{{id}}"
+    targetLabel: { $: { fields: [userPrincipalName, userDisplayName, id] } }
+    actionType: contain_risky_user
+    reason: "Entra ID Protection flagged user as {{riskLevel}} risk ({{riskDetail|atRisk}})"
+    beforeState:
+      id: "{{id}}"
+      userPrincipalName: { $: { field: userPrincipalName, default: null } }
+      accountEnabled: { $: { field: user.accountEnabled, default: true } }
+      signInSessionsValidFromDateTime: { $: { field: user.signInSessionsValidFromDateTime, default: null } }
+      riskLevel: "{{riskLevel}}"
+      riskState: "{{riskState|atRisk}}"
+    plannedAfterState:
+      id: "{{id}}"
+      accountEnabled: false
+      sessionsRevoked: true
+      riskState: { $if: [{ field: input.confirm, truthy: true }], then: confirmedCompromised, else: "{{riskState|atRisk}}" }
+    rollback:
+      method: PATCH
+      path: "/users/{{id}}"
+      body: { accountEnabled: { $: { field: user.accountEnabled, default: true } } }
+      description: 'Re-enable sign-in for "{{@targetLabel}}" (also review ID Protection state in Entra)'
+    meta: { confirmCompromised: { $: { field: input.confirm } } }
+  summary:
+    some: "Queued auto-containment (block sign-in + revoke sessions) for {{count}} {{input.minRisk}}-risk user(s)."
+    none: "No uncontained {{input.minRisk}}-risk users detected across {{evaluated}} risky user record(s)."
+apply:
+  # Disable first so no new refresh token can be minted during revocation.
+  writes:
+    - { method: PATCH, path: "/users/{{targetId}}", body: { accountEnabled: false } }
+    - { method: POST, path: "/users/{{targetId}}/revokeSignInSessions", body: {} }
+    - method: POST
+      path: /identityProtection/riskyUsers/confirmCompromised
+      body: { userIds: ["{{targetId}}"] }
+      when: [{ field: meta.confirmCompromised, truthy: true }]
+  afterState:
+    id: "{{targetId}}"
+    accountEnabled: false
+    sessionsRevoked: true
+    confirmedCompromised: { $: { field: meta.confirmCompromised, format: truthy } }

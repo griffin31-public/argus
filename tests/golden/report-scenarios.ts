@@ -1,0 +1,299 @@
+import { dateAgo, daysAgo } from "./clock";
+
+/**
+ * Fake Graph data for the report golden tests. Each scenario maps a Graph path
+ * (without the query string) to the rows that call returns. The rows are chosen
+ * to hit every branch a report has: missing optional fields, every state value,
+ * date boundaries, empty collections and fallbacks.
+ */
+export interface ReportScenario {
+  params?: Record<string, unknown>;
+  json?: Record<string, unknown[]>;
+  csv?: Record<string, Record<string, string>[]>;
+}
+
+const riskyUserRows = [
+  { id: "ru-1", userPrincipalName: "high.atrisk@contoso.example", riskLevel: "high", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(1) },
+  { id: "ru-2", userPrincipalName: "med.compromised@contoso.example", riskLevel: "medium", riskState: "confirmedCompromised", riskLastUpdatedDateTime: daysAgo(2) },
+  { id: "ru-3", userPrincipalName: "low.remediated@contoso.example", riskLevel: "low", riskState: "remediated", riskLastUpdatedDateTime: daysAgo(3) },
+  { id: "ru-4", userPrincipalName: "high.dismissed@contoso.example", riskLevel: "high", riskState: "dismissed", riskLastUpdatedDateTime: daysAgo(4) },
+  { id: "ru-5", userPrincipalName: "nolevel@contoso.example" },
+  { id: "ru-6", userPrincipalName: "high.old@contoso.example", riskLevel: "high", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(30) },
+];
+
+const riskySpRows = [
+  { id: "sp-1", displayName: "Payroll Connector", appId: "app-1", isEnabled: true, riskLevel: "high", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(1) },
+  { id: "sp-2", appId: "app-2", riskLevel: "high", riskState: "confirmedCompromised", riskLastUpdatedDateTime: daysAgo(2) },
+  { id: "sp-3", displayName: "Old Bot", appId: "app-3", riskLevel: "medium", riskState: "remediated", riskLastUpdatedDateTime: daysAgo(3) },
+  { id: "sp-4", displayName: "Quiet App", appId: "app-4", riskLevel: "low", riskState: "dismissed" },
+  { id: "sp-5", riskLevel: "high", riskState: "atRisk" },
+];
+
+const alerts = [
+  { id: "al-1", title: "Suspicious inbox rule", severity: "high", status: "new", category: "InitialAccess", createdDateTime: daysAgo(1) },
+  { id: "al-2", title: "Impossible travel", severity: "medium", status: "inProgress", category: "InitialAccess", createdDateTime: daysAgo(2) },
+  { id: "al-3", title: "Mass download", severity: "low", status: "new", category: "Exfiltration", createdDateTime: daysAgo(3) },
+  { id: "al-4", title: "Old resolved alert", severity: "high", status: "resolved", category: "Execution", createdDateTime: daysAgo(10) },
+  { id: "al-5", severity: "informational", status: "new" },
+];
+
+const signIns = [
+  { id: "si-1", userPrincipalName: "alice@contoso.example", appDisplayName: "Office 365 Exchange Online", appId: "00000002", ipAddress: "203.0.113.5", status: { errorCode: 50126, failureReason: "Invalid username or password" }, location: { countryOrRegion: "IL" }, clientAppUsed: "Browser", createdDateTime: daysAgo(0.1) },
+  { id: "si-2", userPrincipalName: "alice@contoso.example", appDisplayName: "Office 365 Exchange Online", appId: "00000002", ipAddress: "203.0.113.5", status: { errorCode: 50126 }, location: { countryOrRegion: "IL" }, clientAppUsed: "Browser", createdDateTime: daysAgo(0.05) },
+  { id: "si-3", userPrincipalName: "bob@contoso.example", appDisplayName: "Azure Portal", ipAddress: "198.51.100.7", status: { errorCode: 99999, failureReason: "Something odd happened" }, location: { countryOrRegion: "US" }, clientAppUsed: "IMAP4", createdDateTime: daysAgo(0.2) },
+  { id: "si-4", userPrincipalName: "carol@contoso.example", appId: "app-only-id", status: { errorCode: 12345, failureReason: "Failed with {placeholder}" }, clientAppUsed: "Exchange ActiveSync", createdDateTime: daysAgo(0.3) },
+  { id: "si-5", userPrincipalName: "dave@contoso.example", appDisplayName: "Teams", status: { errorCode: 0 }, location: { countryOrRegion: "DE" }, clientAppUsed: "Mobile Apps and Desktop clients", createdDateTime: daysAgo(0.4) },
+  { id: "si-6", userPrincipalName: "erin@contoso.example", appDisplayName: "Teams", status: { errorCode: 53003 }, location: {}, createdDateTime: daysAgo(0.5) },
+  { id: "si-7", userPrincipalName: "frank@contoso.example" },
+];
+
+const caSignIns = [
+  { id: "ca-1", userPrincipalName: "alice@contoso.example", createdDateTime: "2026-06-14T08:30:00.123Z", conditionalAccessStatus: "failure", status: { errorCode: 53000, failureReason: "Device is not in required device state: compliant" }, appDisplayName: "SharePoint Online", ipAddress: "203.0.113.5", clientAppUsed: "Browser", appliedConditionalAccessPolicies: [{ displayName: "Require compliant device", result: "failure" }, { displayName: "Require MFA", result: "success" }] },
+  { id: "ca-2", userPrincipalName: "bob@contoso.example", createdDateTime: "2026-06-13T10:00:00Z", conditionalAccessStatus: "failure", status: { errorCode: 50076, failureReason: "Strong authentication (MFA) is required" }, appDisplayName: "Azure Portal", appliedConditionalAccessPolicies: [{ displayName: "Require MFA", result: "failure" }] },
+  { id: "ca-3", userPrincipalName: "carol@contoso.example", createdDateTime: "2026-06-12T09:00:00Z", conditionalAccessStatus: "failure", status: { errorCode: 53003 }, appliedConditionalAccessPolicies: [{ result: "failure" }] },
+  { id: "ca-4", userPrincipalName: "dave@contoso.example", createdDateTime: "2026-06-11T09:00:00Z", conditionalAccessStatus: "failure", status: { errorCode: 53003, failureReason: "Access blocked from this location" }, appDisplayName: "Teams", appliedConditionalAccessPolicies: [] },
+  { id: "ca-5", userPrincipalName: "erin@contoso.example", conditionalAccessStatus: "failure" },
+];
+
+export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
+  "risky-users": { json: { "/identityProtection/riskyUsers": riskyUserRows } },
+  "risky-service-principals": { json: { "/identityProtection/riskyServicePrincipals": riskySpRows } },
+  "mfa-registration": {
+    json: {
+      "/reports/authenticationMethods/userRegistrationDetails": [
+        { userPrincipalName: "a@contoso.example", isMfaRegistered: true, isMfaCapable: true },
+        { userPrincipalName: "b@contoso.example", isMfaRegistered: false, isMfaCapable: true },
+        { userPrincipalName: "c@contoso.example", isMfaRegistered: false, isMfaCapable: false },
+        { userPrincipalName: "d@contoso.example" },
+        { userPrincipalName: "e@contoso.example", isMfaRegistered: true },
+      ],
+    },
+  },
+  "security-alerts-digest": { json: { "/security/alerts_v2": alerts } },
+  "dlp-alerts": { json: { "/security/alerts_v2": alerts.map((a) => ({ ...a, category: "DataLossPrevention" })) } },
+  "custom-attr-audits": {
+    json: {
+      "/beta/auditLogs/customSecurityAttributeAudits": [
+        { id: "csa-1", activityDisplayName: "Update attribute values assigned to a user", result: "success", initiatedBy: { user: { userPrincipalName: "admin@contoso.example" } }, activityDateTime: daysAgo(1) },
+        { id: "csa-2", activityDisplayName: "Add custom security attribute definition", result: "failure", initiatedBy: { app: { displayName: "Sync" } }, activityDateTime: daysAgo(2) },
+        { id: "csa-3" },
+      ],
+    },
+  },
+  "sp-sign-ins": {
+    json: {
+      "/beta/auditLogs/signIns": [
+        { id: "sps-1", appDisplayName: "Payroll Connector", servicePrincipalId: "sp-1", ipAddress: "203.0.113.9", status: { errorCode: 0 }, createdDateTime: daysAgo(1) },
+        { id: "sps-2", appDisplayName: "Payroll Connector", servicePrincipalId: "sp-1", ipAddress: "203.0.113.9", status: { errorCode: 7000215, failureReason: "Invalid client secret provided" }, createdDateTime: daysAgo(2) },
+        { id: "sps-3", appDisplayName: "Backup Bot", servicePrincipalId: "sp-2", status: { errorCode: 7000222 }, createdDateTime: daysAgo(3) },
+        { id: "sps-4" },
+      ],
+    },
+  },
+  "audit-log-summary": {
+    json: {
+      "/auditLogs/directoryAudits": [
+        { id: "da-1", activityDisplayName: "Add user", category: "UserManagement", result: "success", initiatedBy: { user: { userPrincipalName: "admin@contoso.example" } } },
+        { id: "da-2", activityDisplayName: "Update user", category: "UserManagement", result: "failure", initiatedBy: { app: { displayName: "HR Sync" } } },
+        { id: "da-3", activityDisplayName: "Add member to group", category: "GroupManagement", result: "success" },
+        { id: "da-4" },
+      ],
+    },
+  },
+  "device-compliance": {
+    json: {
+      "/deviceManagement/managedDevices": [
+        { id: "md-1", deviceName: "LAPTOP-01", complianceState: "compliant", operatingSystem: "Windows", osVersion: "10.0.22631" },
+        { id: "md-2", deviceName: "LAPTOP-02", complianceState: "noncompliant", operatingSystem: "Windows", osVersion: "10.0.19045" },
+        { id: "md-3", deviceName: "IPHONE-01", complianceState: "noncompliant", operatingSystem: "iOS" },
+        { id: "md-4", complianceState: "noncompliant" },
+        { id: "md-5", deviceName: "MAC-01", complianceState: "unknown", operatingSystem: "macOS", osVersion: "14.5" },
+        { id: "md-6", deviceName: "PIXEL-01", complianceState: "error", operatingSystem: "Android", osVersion: "14" },
+      ],
+    },
+  },
+  "provisioning-summary": {
+    json: {
+      "/auditLogs/provisioning": [
+        { id: "pv-1", provisioningAction: "create", provisioningStatusInfo: { status: "success" }, targetIdentity: { displayName: "Alice" }, servicePrincipal: { displayName: "Workday" } },
+        { id: "pv-2", provisioningAction: "update", provisioningStatusInfo: { status: "failure" }, targetIdentity: { displayName: "Bob" }, servicePrincipal: { displayName: "Workday" } },
+        { id: "pv-3", provisioningAction: "delete", provisioningStatusInfo: { status: "skipped" }, targetIdentity: { displayName: "Carol" } },
+        { id: "pv-4", provisioningStatusInfo: { status: "failure" } },
+        { id: "pv-5" },
+      ],
+    },
+  },
+  "conditional-access-failures": { json: { "/auditLogs/signIns": caSignIns } },
+  "inactive-guest-users": {
+    json: {
+      "/users": [
+        { id: "g-1", userPrincipalName: "recent#EXT#@contoso.example", userType: "Guest", signInActivity: { lastSignInDateTime: daysAgo(10) }, createdDateTime: daysAgo(400) },
+        { id: "g-2", userPrincipalName: "stale#EXT#@contoso.example", userType: "Guest", signInActivity: { lastSignInDateTime: daysAgo(120) }, createdDateTime: daysAgo(400) },
+        { id: "g-3", userPrincipalName: "never-old#EXT#@contoso.example", userType: "Guest", createdDateTime: daysAgo(200) },
+        { id: "g-4", userPrincipalName: "never-new#EXT#@contoso.example", userType: "Guest", createdDateTime: daysAgo(20) },
+        { id: "g-5", userPrincipalName: "nodates#EXT#@contoso.example", userType: "Guest" },
+        { id: "g-6", userPrincipalName: "boundary#EXT#@contoso.example", userType: "Guest", signInActivity: { lastSignInDateTime: daysAgo(90) } },
+      ],
+    },
+  },
+  "manual-graph-query": {
+    params: { endpoint: "/users", filter: "accountEnabled eq true", select: "id,displayName,department" },
+    json: {
+      "/users": [
+        { id: "u-1", displayName: "Alice", department: "Finance", manager: { id: "m-1" } },
+        { id: "u-2", displayName: "Bob", department: null },
+      ],
+    },
+  },
+  "teams-user-activity": {
+    csv: {
+      "/reports/getTeamsUserActivityUserDetail(period='D7')": [
+        { "Report Refresh Date": dateAgo(1), "User Principal Name": "active@contoso.example", "Last Activity Date": dateAgo(2) },
+        { "Report Refresh Date": dateAgo(1), "User Principal Name": "stale@contoso.example", "Last Activity Date": dateAgo(30) },
+        { "Report Refresh Date": dateAgo(1), "User Principal Name": "never@contoso.example", "Last Activity Date": "" },
+        { "Report Refresh Date": dateAgo(1), "User Principal Name": "garbage@contoso.example", "Last Activity Date": "not-a-date" },
+      ],
+    },
+  },
+  "mailbox-quota": {
+    csv: {
+      "/reports/getMailboxUsageDetail(period='D7')": [
+        { "User Principal Name": "full@contoso.example", "Display Name": "Full", "Storage Used (Byte)": "95000", "Prohibit Send Quota (Byte)": "100000" },
+        { "User Principal Name": "edge@contoso.example", "Display Name": "Edge", "Storage Used (Byte)": "90000", "Prohibit Send Quota (Byte)": "100000" },
+        { "User Principal Name": "fine@contoso.example", "Display Name": "Fine", "Storage Used (Byte)": "10000", "Prohibit Send Quota (Byte)": "100000" },
+        { "User Principal Name": "", "Display Name": "Concealed", "Storage Used (Byte)": "99", "Prohibit Send Quota (Byte)": "", "Storage Allocated (Byte)": "100" },
+        { "User Principal Name": "noquota@contoso.example", "Display Name": "NoQuota", "Storage Used (Byte)": "5000", "Prohibit Send Quota (Byte)": "0" },
+      ],
+    },
+  },
+  "onedrive-usage": {
+    csv: {
+      "/reports/getOneDriveUsageAccountDetail(period='D7')": [
+        { "Owner Principal Name": "full@contoso.example", "Owner Display Name": "Full", "Storage Used (Byte)": "1,000", "Storage Allocated (Byte)": "1,000" },
+        { "Owner Principal Name": "", "Owner Display Name": "Concealed", "Storage Used (Byte)": "950", "Storage Allocated (Byte)": "1000" },
+        { "Owner Principal Name": "fine@contoso.example", "Owner Display Name": "Fine", "Storage Used (Byte)": "1", "Storage Allocated (Byte)": "1000" },
+        { "Owner Principal Name": "zero@contoso.example", "Storage Used (Byte)": "1", "Storage Allocated (Byte)": "" },
+      ],
+    },
+  },
+  "sharepoint-site-usage": {
+    csv: {
+      "/reports/getSharePointSiteUsageDetail(period='D7')": [
+        { "Site URL": "https://contoso.sharepoint.com/sites/hr", "Owner Display Name": "HR", "Root Web Template": "Team Site", "Last Activity Date": dateAgo(60) },
+        { "Site URL": "", "Owner Display Name": "Concealed Owner", "Root Web Template": "", "Last Activity Date": "" },
+        { "Site URL": "", "Owner Display Name": "", "Owner Principal Name": "", "Site Id": "site-guid-3", "Last Activity Date": dateAgo(9) },
+        { "Site URL": "https://contoso.sharepoint.com/sites/active", "Root Web Template": "Communication Site", "Last Activity Date": dateAgo(1) },
+        { "Site URL": "", "Owner Display Name": "", "Site Id": "" },
+      ],
+    },
+  },
+  "m365-groups-activity": {
+    csv: {
+      "/reports/getOffice365GroupsActivityDetail(period='D7')": [
+        { "Group Display Name": "Finance", "Last Activity Date": dateAgo(40), "Member Count": "12", "External Member Count": "2" },
+        { "Group Display Name": "", "Display Name": "Concealed", "Last Activity Date": "", "Member Count": "", "External Member Count": "0" },
+        { "Group Display Name": "Active", "Last Activity Date": dateAgo(1), "Member Count": "5", "External Member Count": "1" },
+      ],
+    },
+  },
+  "active-users-counts": {
+    csv: {
+      "/reports/getOffice365ServicesUserCounts(period='D7')": [
+        { "Report Refresh Date": dateAgo(1), "Office 365 Active": "100", "Office 365 Inactive": "20", "Exchange Active": "90", "Exchange Inactive": "30", "Teams Active": "80", "Teams Inactive": "0", "Report Period": "7" },
+      ],
+    },
+  },
+  "app-secrets-expiry": {
+    json: {
+      "/applications": [
+        { displayName: "Payroll", appId: "app-1", passwordCredentials: [{ displayName: "prod", endDateTime: daysAgo(-10) }, { displayName: "old", endDateTime: daysAgo(5) }], keyCredentials: [{ displayName: "cert", endDateTime: daysAgo(-45) }] },
+        { displayName: "Portal", appId: "app-2", passwordCredentials: [{ endDateTime: daysAgo(-75) }, { displayName: "far", endDateTime: daysAgo(-200) }] },
+        { displayName: "NoCreds", appId: "app-3" },
+        { displayName: "NoDates", appId: "app-4", passwordCredentials: [{ displayName: "x" }], keyCredentials: [] },
+        { displayName: "Boundary", appId: "app-5", keyCredentials: [{ displayName: "b90", endDateTime: daysAgo(-90) }, { displayName: "b30", endDateTime: daysAgo(-30) }] },
+      ],
+    },
+  },
+  "license-utilization": {
+    json: {
+      "/subscribedSkus": [
+        { skuPartNumber: "SPE_E5", prepaidUnits: { enabled: 100 }, consumedUnits: 60 },
+        { skuPartNumber: "SPE_E3", prepaidUnits: { enabled: 50 }, consumedUnits: 55 },
+        { skuPartNumber: "POWER_BI_STANDARD_FREE", prepaidUnits: { enabled: 1000000 }, consumedUnits: 4 },
+        { skuPartNumber: "VISIOCLIENT", prepaidUnits: { enabled: 10 }, consumedUnits: 9 },
+        { skuPartNumber: "PROJECTPROFESSIONAL", prepaidUnits: { enabled: 20 }, consumedUnits: 15 },
+        { skuPartNumber: "NO_UNITS" },
+      ],
+    },
+  },
+  "dormant-licensed-users": {
+    params: { dormantDays: 45 },
+    json: {
+      "/users": [
+        { id: "u-1", displayName: "Active Alice", userPrincipalName: "alice@contoso.example", accountEnabled: true, signInActivity: { lastSignInDateTime: daysAgo(3) }, assignedLicenses: [{ skuId: "sku-e5" }] },
+        { id: "u-2", displayName: "Dormant Dan", userPrincipalName: "dan@contoso.example", accountEnabled: true, signInActivity: { lastSignInDateTime: daysAgo(60) }, assignedLicenses: [{ skuId: "sku-e5" }, { skuId: "sku-unknown" }] },
+        { id: "u-3", userPrincipalName: "never@contoso.example", accountEnabled: true, assignedLicenses: [{ skuId: "sku-e3" }] },
+        { id: "u-4", displayName: "Disabled Dora", userPrincipalName: "dora@contoso.example", accountEnabled: false, signInActivity: { lastSignInDateTime: daysAgo(2) }, assignedLicenses: [{ skuId: "sku-e3" }] },
+        { id: "u-5", displayName: "Unlicensed Uma", userPrincipalName: "uma@contoso.example", accountEnabled: true, assignedLicenses: [] },
+        { id: "u-6", displayName: "Boundary Ben", userPrincipalName: "ben@contoso.example", signInActivity: { lastSignInDateTime: daysAgo(45) }, assignedLicenses: [{ skuId: "sku-e5" }] },
+      ],
+      "/subscribedSkus": [
+        { skuId: "sku-e5", skuPartNumber: "SPE_E5" },
+        { skuId: "sku-e3", skuPartNumber: "SPE_E3" },
+      ],
+    },
+  },
+  "secure-score": {
+    json: {
+      "/security/secureScores": [
+        {
+          id: "ss-1", currentScore: 61.6, maxScore: 120.4, createdDateTime: "2026-06-14T00:00:00Z", activeUserCount: 42, licensedUserCount: 50,
+          enabledServices: ["HasExchange", "HasSharePoint"],
+          averageComparativeScores: [{ basis: "AllTenants", averageScore: 48.7 }, { basis: "TotalSeats", averageScore: 52.1 }],
+          controlScores: [
+            { controlCategory: "Identity", controlName: "MFARegistrationV2", score: 9, scoreInPercentage: 100, implementationStatus: "You have <b>42</b> of 42 users registered&nbsp;for MFA" },
+            { controlCategory: "Identity", controlName: "BlockLegacyAuthentication", score: 0, scoreInPercentage: 0, implementationStatus: "Legacy auth &ldquo;allowed&rdquo;<br/>for all users" },
+            { controlCategory: "Data", controlName: "DLPEnabled", score: 2.5, scoreInPercentage: 30 },
+            { controlCategory: "Device", controlName: "IntuneCompliance", score: 4, scoreInPercentage: 80, implementationStatus: "" },
+            { controlCategory: "Apps", controlName: "AdminConsentWorkflow", score: 0, implementationStatus: "Tom&rsquo;s &amp; Jerry&#39;s &quot;apps&quot;" },
+          ],
+        },
+        { id: "ss-0", currentScore: 64.2, maxScore: 120.4, createdDateTime: "2026-06-13T00:00:00Z" },
+      ],
+    },
+  },
+  "risk-detections": {
+    json: {
+      "/identityProtection/riskDetections": [
+        { id: "rd-1", riskEventType: "unfamiliarFeatures", riskLevel: "high", riskState: "atRisk", riskDetail: "none", userPrincipalName: "Alice@contoso.example", detectedDateTime: daysAgo(1), lastUpdatedDateTime: daysAgo(1), ipAddress: "203.0.113.5" },
+        { id: "rd-2", riskEventType: "leakedCredentials", riskLevel: "medium", riskState: "remediated", riskDetail: "userPerformedSecuredPasswordReset", userPrincipalName: "bob@contoso.example", detectedDateTime: daysAgo(3), lastUpdatedDateTime: "2026-06-14T09:15:00.123Z" },
+        { id: "rd-3", riskEventType: "anonymizedIPAddress", riskLevel: "low", riskState: "dismissed", riskDetail: "adminDismissedAllRiskForUser", userPrincipalName: "carol@contoso.example", detectedDateTime: daysAgo(6), lastUpdatedDateTime: daysAgo(20) },
+        { id: "rd-4", riskEventType: "impossibleTravel", riskLevel: "medium", riskState: "confirmedSafe", userPrincipalName: "dave@contoso.example", detectedDateTime: daysAgo(2) },
+        { id: "rd-5", riskLevel: "low", riskState: "remediated", userPrincipalName: "nobody@contoso.example", detectedDateTime: daysAgo(2), lastUpdatedDateTime: daysAgo(1) },
+      ],
+      "/identityProtection/riskyUsers": [
+        { id: "ru-a", userPrincipalName: "alice@contoso.example", riskLevel: "high", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(1) },
+        { id: "ru-b", userPrincipalName: "bob@contoso.example", riskLevel: "none", riskState: "remediated", riskLastUpdatedDateTime: daysAgo(2) },
+        { id: "ru-e", userPrincipalName: "erin@contoso.example", riskLevel: "high", riskState: "confirmedCompromised", riskLastUpdatedDateTime: daysAgo(2) },
+        { id: "ru-f", userPrincipalName: "frank@contoso.example", riskLevel: "medium", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(30) },
+        { id: "ru-g", userPrincipalName: "gina@contoso.example", riskLevel: "medium", riskState: "atRisk" },
+      ],
+    },
+  },
+  "sp-risk-detections": {
+    json: {
+      "/identityProtection/servicePrincipalRiskDetections": [
+        { id: "spd-1", riskEventType: "leakedCredentials", riskLevel: "high", riskState: "atRisk", riskDetail: "none", servicePrincipalDisplayName: "Payroll Connector", servicePrincipalId: "SP-1", appId: "app-1", detectedDateTime: daysAgo(1), lastUpdatedDateTime: daysAgo(1), ipAddress: "203.0.113.9", keyIds: ["k1"] },
+        { id: "spd-2", riskEventType: "suspiciousAPITraffic", riskLevel: "medium", riskState: "remediated", riskDetail: "adminConfirmedServicePrincipalCompromised", servicePrincipalDisplayName: "Backup Bot", appId: "app-2", detectedDateTime: daysAgo(4), lastUpdatedDateTime: "2026-06-13T11:00:00.456Z" },
+        { id: "spd-3", riskEventType: "anomalousServicePrincipalActivity", riskLevel: "low", riskState: "dismissed", servicePrincipalDisplayName: "Old App", servicePrincipalId: "sp-3", detectedDateTime: daysAgo(6), lastUpdatedDateTime: daysAgo(30) },
+      ],
+      "/identityProtection/riskyServicePrincipals": [
+        { id: "sp-1", displayName: "Payroll Connector", appId: "app-1", riskLevel: "high", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(1) },
+        { id: "sp-2", displayName: "Backup Bot", appId: "APP-2", riskLevel: "none", riskState: "remediated", riskLastUpdatedDateTime: daysAgo(2) },
+        { id: "sp-4", displayName: "Silent Risk", appId: "app-4", riskLevel: "high", riskState: "confirmedCompromised", riskLastUpdatedDateTime: daysAgo(3) },
+        { id: "sp-5", displayName: "Old Risk", appId: "app-5", riskLevel: "medium", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(40) },
+      ],
+    },
+  },
+  "sign-in-anomalies": { json: { "/auditLogs/signIns": signIns } },
+};

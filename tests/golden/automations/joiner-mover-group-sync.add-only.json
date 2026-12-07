@@ -1,0 +1,125 @@
+{
+  "params": {
+    "rules": [
+      "department=Sales => 00000000-0000-4000-8000-000000000121"
+    ],
+    "removeNonMatching": false,
+    "excludedUserUpns": []
+  },
+  "reads": [
+    "GET /users?$filter=accountEnabled eq true and userType eq 'Member'&$select=id,userPrincipalName,department,jobTitle,companyName,officeLocation,country,employeeType&$top=999",
+    "GET1 /groups/00000000-0000-4000-8000-000000000121?$select=id,displayName,groupTypes,onPremisesSyncEnabled",
+    "GET /groups/00000000-0000-4000-8000-000000000121/members/microsoft.graph.user?$select=id&$top=999"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 7,
+    "summary": "2 membership change(s) across 1 group(s).",
+    "actions": [
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000002",
+        "targetLabel": "idle@contoso.example",
+        "actionType": "add_group_member",
+        "reason": "department is \"sales \" (joiner/mover)",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": false
+        },
+        "plannedAfterState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000121/members/00000000-0000-4000-8000-000000000002/$ref",
+          "description": "Remove \"idle@contoso.example\" from group \"Sales Team\""
+        },
+        "meta": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "op": "add"
+        }
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000004",
+        "targetLabel": "VIP@contoso.example",
+        "actionType": "add_group_member",
+        "reason": "department is \"Sales\" (joiner/mover)",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": false
+        },
+        "plannedAfterState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000121/members/00000000-0000-4000-8000-000000000004/$ref",
+          "description": "Remove \"VIP@contoso.example\" from group \"Sales Team\""
+        },
+        "meta": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "op": "add"
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000002",
+      "actionType": "add_group_member",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000121/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000002"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000121/members/00000000-0000-4000-8000-000000000002/$ref",
+          "description": "Remove \"idle@contoso.example\" from group \"Sales Team\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000004",
+      "actionType": "add_group_member",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000121/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/00000000-0000-4000-8000-000000000004"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000121/members/00000000-0000-4000-8000-000000000004/$ref",
+          "description": "Remove \"VIP@contoso.example\" from group \"Sales Team\""
+        }
+      }
+    }
+  ]
+}

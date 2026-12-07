@@ -1,0 +1,127 @@
+id: external-mailbox-forwarding-remediation
+version: 1.0.0
+title: External Mailbox Forwarding Rule Remediation
+summary: "Scans Exchange Online Inbox messageRules for Business Email Compromise (BEC) auto-forwarding or redirect rules pointing outside verified tenant domains, disabling or deleting offending rules."
+category: security
+riskLevel: medium
+service: Exchange Online
+icon: exchange
+permissions: [MailboxSettings.ReadWrite, User.Read.All, Organization.Read.All]
+schedule: hourly
+recommendedMode: audit
+tags: [exchange, bec, forwarding, exfiltration, inbox-rules]
+pairedReport: dlp-alerts
+params:
+  - key: allowedExternalDomains
+    label: Approved External Forwarding Domains
+    type: string_list
+    description: Approved external domains allowed in Inbox forwarding rules (verified tenant domains are always allowed).
+    defaultValue: []
+  - key: remediationMode
+    label: Rule Action
+    type: select
+    description: Disable rule in place (preserves forensic evidence) or permanently delete it.
+    defaultValue: disable
+    options:
+      - { value: disable, label: Disable Inbox Rule (Forensic Safe) }
+      - { value: delete, label: Delete Inbox Rule }
+  - key: excludedMailboxes
+    label: Excluded Mailbox UPNs
+    type: string_list
+    description: Shared or service mailboxes exempt from external forwarding checks.
+    defaultValue: []
+inputs:
+  allowedDomains: { list: allowedExternalDomains }
+  mode: { choice: remediationMode, options: [disable, delete], default: disable }
+  excluded: { list: excludedMailboxes }
+plan:
+  collect:
+    # Verified tenant domains are always allowed.
+    tenantDomains:
+      read: { path: /organization, select: [verifiedDomains] }
+      value: { each: { items: verifiedDomains, where: [{ field: item.name, notEmpty: true }], value: { field: item.name } } }
+  read:
+    path: /users
+    filter: userType eq 'Member'
+    select: [id, userPrincipalName, mail, assignedLicenses]
+    top: 200
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: assignedLicenses, notEmpty: true }
+    - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
+    - { field: mail, notInList: input.excluded, ignoreCase: true }
+  derive:
+    - { key: mailbox, fields: [mail, userPrincipalName, id] }
+  # A mailbox not yet in Exchange Online can't be read: skip it.
+  readEach: { path: "/users/{{id}}/mailFolders/inbox/messageRules", as: rules, list: true, onError: skip }
+  action:
+    forEach: rules
+    derive:
+      - key: recipients
+        each:
+          items: [item.actions.forwardTo, item.actions.forwardAsAttachmentTo, item.actions.redirectTo]
+          derive: [{ key: address, field: item.emailAddress.address, format: [trim, lower], default: "" }]
+          where: [{ field: address, contains: "@" }]
+          value: { field: address }
+      - key: external
+        each:
+          items: recipients
+          derive: [{ key: domain, regex: { field: item, pattern: "^[^@]*@([^@]*)" } }]
+          where:
+            - { field: domain, notEmpty: true }
+            - { field: domain, notInList: input.allowedDomains, ignoreCase: true }
+            - { field: domain, notInList: lists.tenantDomains, ignoreCase: true }
+      - { key: externalText, each: { items: external, join: ", " } }
+      - { key: ruleName, fields: [item.displayName, item.id] }
+    when:
+      - { field: item.id, notEmpty: true }
+      - { field: item.isEnabled, notEquals: false }
+      - { field: external, notEmpty: true }
+    targetType: inboxMessageRule
+    targetId: "{{id}}:{{item.id}}"
+    targetLabel: '{{mailbox}} → "{{ruleName}}"'
+    actionType: { $if: [{ field: input.mode, equals: delete }], then: delete_forwarding_rule, else: disable_forwarding_rule }
+    reason: "Forwards/redirects mail externally to [{{externalText}}]"
+    beforeState: { userId: "{{id}}", mailbox: "{{mailbox}}", rule: { $: { field: item } } }
+    plannedAfterState:
+      $if: [{ field: input.mode, equals: delete }]
+      then: { deleted: true }
+      else: { userId: "{{id}}", ruleId: "{{item.id}}", isEnabled: false }
+    rollback:
+      $if: [{ field: input.mode, equals: delete }]
+      then:
+        method: POST
+        path: "/users/{{id}}/mailFolders/inbox/messageRules"
+        body:
+          displayName: { $: { field: item.displayName, default: Restored Rule } }
+          sequence: { $: { field: item.sequence, default: 1 } }
+          isEnabled: true
+          conditions: { $: { field: item.conditions, default: {} } }
+          actions: { $: { field: item.actions, default: {} } }
+          exceptions: { $: { cases: [{ when: [{ field: item.exceptions, truthy: true }], field: item.exceptions }] } }
+        description: 'Recreate deleted Inbox rule "{{ruleName}}" on {{mailbox}}'
+      else:
+        method: PATCH
+        path: "/users/{{id}}/mailFolders/inbox/messageRules/{{item.id}}"
+        body: { isEnabled: true }
+        description: 'Re-enable Inbox rule "{{ruleName}}" on {{mailbox}}'
+    meta: { userId: "{{id}}", ruleId: "{{item.id}}", remediationMode: "{{input.mode}}" }
+  summary:
+    some: "Detected {{count}} unauthorized external Inbox forwarding rule(s) across {{evaluated}} mailbox(es)."
+    none: "Scanned {{evaluated}} licensed mailbox(es); zero unauthorized external Inbox forwarding rules found."
+apply:
+  require:
+    when: [{ field: meta.userId, notEmpty: true }, { field: meta.ruleId, notEmpty: true }]
+    message: Missing userId/ruleId metadata for messageRule remediation
+  writes:
+    - method: DELETE
+      path: "/users/{{meta.userId}}/mailFolders/inbox/messageRules/{{meta.ruleId}}"
+      when: [{ field: meta.remediationMode, equals: delete }]
+    - method: PATCH
+      path: "/users/{{meta.userId}}/mailFolders/inbox/messageRules/{{meta.ruleId}}"
+      body: { isEnabled: false }
+      when: [{ field: meta.remediationMode, notEquals: delete }]
+  afterState:
+    $if: [{ field: meta.remediationMode, equals: delete }]
+    then: { deleted: true }
+    else: { userId: "{{meta.userId}}", ruleId: "{{meta.ruleId}}", isEnabled: false }

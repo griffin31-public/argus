@@ -1,0 +1,44 @@
+id: m365-groups-activity
+version: 1.0.0
+title: M365 Groups Activity
+summary: Stale groups and groups with external members.
+category: infrastructure
+service: Microsoft 365
+icon: groups
+dataSource: usage-csv
+metrics:
+  - Active M365 groups
+  - Storage consumed
+  - Exchange & SP ops
+permissions:
+  - Reports.Read.All
+schedule: weekly
+group: Argus - M365 Operations
+tags:
+  - groups
+  - usage
+  - governance
+concealmentNote: true
+graph:
+  format: csv
+  path: /reports/getOffice365GroupsActivityDetail(period='D7')
+derive:
+  - { key: lastActivity, header: [Last Activity Date] }
+  - { key: externalMembers, header: [External Member Count], format: number }
+where:
+  - { field: lastActivity, moreThanDays: 7, orMissing: true }
+stats:
+  totalGroups: { count: all }
+  staleGroups: { count: matched }
+  withExternalMembers: { count: all, where: [{ field: externalMembers, greaterThan: 0 }] }
+columns:
+  - { key: group, header: [Group Display Name, Display Name] }
+  - { key: members, header: [Member Count], format: number }
+  - { key: external, field: externalMembers }
+
+fixture:
+  csvRows:
+    - Group Display Name: Project Archive
+      Last Activity Date: 2025-01-01
+      Member Count: "12"
+      External Member Count: "2"

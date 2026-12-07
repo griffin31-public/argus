@@ -121,8 +121,8 @@ app's cached token.
 
 - Throw typed `ArgusError`s (`src/lib/errors.ts`); routes turn them into HTTP statuses.
 - Inject dependencies for tests instead of mocking modules.
-- New report: add a plugin and run `bun run plugin:validate`. New automation: add a definition to
-  `automations/catalog/`, register it, and make the contract and smoke tests pass.
+- New report or automation: `bun run plugin:new <id> [--kind=automation]` scaffolds `reports/<id>.yaml` or
+  `automations/<id>.yaml`; add a golden scenario, then make `bun run plugin:validate` and the tests pass.
 
 ---
 

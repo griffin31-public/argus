@@ -1,0 +1,38 @@
+{
+  "requests": [
+    "GET /identityProtection/riskyServicePrincipals?$top=500&$select=id,displayName,appId,isEnabled,riskLevel,riskState"
+  ],
+  "count": 3,
+  "variables": {
+    "totalFlagged": 5,
+    "highRisk": 3,
+    "atRisk": 3,
+    "compromised": 1,
+    "topRisky": "Payroll Connector, app-2, —"
+  },
+  "rows": [
+    {
+      "servicePrincipal": "Payroll Connector",
+      "appId": "app-1",
+      "level": "high",
+      "state": "atRisk"
+    },
+    {
+      "servicePrincipal": "—",
+      "appId": "app-2",
+      "level": "high",
+      "state": "confirmedCompromised"
+    },
+    {
+      "servicePrincipal": "—",
+      "appId": "—",
+      "level": "high",
+      "state": "atRisk"
+    }
+  ],
+  "rowKeys": [
+    "app-1",
+    "app-2",
+    "—"
+  ]
+}

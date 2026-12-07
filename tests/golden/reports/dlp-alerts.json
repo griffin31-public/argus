@@ -1,0 +1,41 @@
+{
+  "requests": [
+    "GET /security/alerts_v2?$filter=category eq 'DataLossPrevention'&$top=999&$select=id,title,severity,status,category,createdDateTime"
+  ],
+  "count": 5,
+  "variables": {
+    "dlpIncidents": 5,
+    "high": 2,
+    "medium": 1,
+    "low": 1
+  },
+  "rows": [
+    {
+      "title": "Suspicious inbox rule",
+      "severity": "high"
+    },
+    {
+      "title": "Impossible travel",
+      "severity": "medium"
+    },
+    {
+      "title": "Mass download",
+      "severity": "low"
+    },
+    {
+      "title": "Old resolved alert",
+      "severity": "high"
+    },
+    {
+      "title": "—",
+      "severity": "informational"
+    }
+  ],
+  "rowKeys": [
+    "Suspicious inbox rule",
+    "Impossible travel",
+    "Mass download",
+    "Old resolved alert",
+    "—"
+  ]
+}

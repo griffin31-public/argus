@@ -1,0 +1,15 @@
+{
+  "params": {
+    "retireIntuneAfterDays": 10,
+    "deleteEntraAfterDays": 30,
+    "excludedDeviceNames": []
+  },
+  "reads": [],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 0,
+    "summary": "Evaluated 0 endpoint(s); zero stale devices exceeded cleanup thresholds.",
+    "actions": []
+  },
+  "applies": []
+}

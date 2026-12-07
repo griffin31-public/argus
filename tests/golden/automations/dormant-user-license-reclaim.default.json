@@ -1,0 +1,112 @@
+{
+  "params": {
+    "inactivityDays": 60,
+    "targetSkuPartNumbers": [
+      "microsoft_365_copilot",
+      "VISIOCLIENT"
+    ],
+    "excludedUserUpns": [
+      "vip@contoso.example"
+    ]
+  },
+  "reads": [
+    "GET /subscribedSkus?$select=skuId,skuPartNumber",
+    "GET /users?$filter=accountEnabled eq true and userType eq 'Member'&$select=id,userPrincipalName,createdDateTime,assignedLicenses,licenseAssignmentStates,signInActivity&$top=999"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 3,
+    "summary": "Found 1 dormant user(s) inactive ≥ 60d with reclaimable premium SKUs.",
+    "actions": [
+      {
+        "targetType": "licensedUser",
+        "targetId": "00000000-0000-4000-8000-000000000081",
+        "targetLabel": "dormant@contoso.example",
+        "actionType": "reclaim_dormant_skus",
+        "reason": "No sign-in activity for 100 days while holding [Microsoft_365_Copilot]",
+        "beforeState": {
+          "userId": "00000000-0000-4000-8000-000000000081",
+          "userPrincipalName": "dormant@contoso.example",
+          "lastActivityIso": "2026-03-07T12:00:00.000Z",
+          "removedLicenses": [
+            {
+              "skuId": "sku-cop",
+              "disabledPlans": [
+                "p1"
+              ]
+            }
+          ]
+        },
+        "plannedAfterState": {
+          "userId": "00000000-0000-4000-8000-000000000081",
+          "reclaimedSkuIds": [
+            "sku-cop"
+          ]
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000081/assignLicense",
+          "body": {
+            "addLicenses": [
+              {
+                "skuId": "sku-cop",
+                "disabledPlans": [
+                  "p1"
+                ]
+              }
+            ],
+            "removeLicenses": []
+          },
+          "description": "Restore SKU(s) [Microsoft_365_Copilot] to \"dormant@contoso.example\""
+        },
+        "meta": {
+          "removeSkuIds": [
+            "sku-cop"
+          ]
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000081",
+      "actionType": "reclaim_dormant_skus",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000081/assignLicense",
+          "body": {
+            "addLicenses": [],
+            "removeLicenses": [
+              "sku-cop"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "userId": "00000000-0000-4000-8000-000000000081",
+          "reclaimedSkuIds": [
+            "sku-cop"
+          ]
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000081/assignLicense",
+          "body": {
+            "addLicenses": [
+              {
+                "skuId": "sku-cop",
+                "disabledPlans": [
+                  "p1"
+                ]
+              }
+            ],
+            "removeLicenses": []
+          },
+          "description": "Restore SKU(s) [Microsoft_365_Copilot] to \"dormant@contoso.example\""
+        }
+      }
+    }
+  ]
+}

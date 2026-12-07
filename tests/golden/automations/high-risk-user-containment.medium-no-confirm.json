@@ -1,0 +1,287 @@
+{
+  "params": {
+    "minRiskLevel": "medium",
+    "confirmCompromised": false,
+    "protectedUsers": []
+  },
+  "reads": [
+    "GET /identityProtection/riskyUsers?$filter=riskState eq 'atRisk'&$select=id,userPrincipalName,userDisplayName,riskLevel,riskState,riskDetail,riskLastUpdatedDateTime&$top=500",
+    "GET1 /users/00000000-0000-4000-8000-000000000041?$select=id,userPrincipalName,accountEnabled,signInSessionsValidFromDateTime",
+    "GET1 /users/00000000-0000-4000-8000-000000000042?$select=id,userPrincipalName,accountEnabled,signInSessionsValidFromDateTime",
+    "GET1 /users/00000000-0000-4000-8000-000000000043?$select=id,userPrincipalName,accountEnabled,signInSessionsValidFromDateTime",
+    "GET1 /users/00000000-0000-4000-8000-000000000044?$select=id,userPrincipalName,accountEnabled,signInSessionsValidFromDateTime"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 6,
+    "summary": "Queued auto-containment (block sign-in + revoke sessions) for 4 medium-risk user(s).",
+    "actions": [
+      {
+        "targetType": "riskyUser",
+        "targetId": "00000000-0000-4000-8000-000000000041",
+        "targetLabel": "high@contoso.example",
+        "actionType": "contain_risky_user",
+        "reason": "Entra ID Protection flagged user as high risk (adminGeneratedTemporaryPassword)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000041",
+          "userPrincipalName": "high@contoso.example",
+          "accountEnabled": true,
+          "signInSessionsValidFromDateTime": "2026-05-16T12:00:00.000Z",
+          "riskLevel": "high",
+          "riskState": "atRisk"
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000041",
+          "accountEnabled": false,
+          "sessionsRevoked": true,
+          "riskState": "atRisk"
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000041",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"high@contoso.example\" (also review ID Protection state in Entra)"
+        },
+        "meta": {
+          "confirmCompromised": false
+        }
+      },
+      {
+        "targetType": "riskyUser",
+        "targetId": "00000000-0000-4000-8000-000000000042",
+        "targetLabel": "medium@contoso.example",
+        "actionType": "contain_risky_user",
+        "reason": "Entra ID Protection flagged user as Medium risk (atRisk)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000042",
+          "userPrincipalName": "medium@contoso.example",
+          "accountEnabled": false,
+          "signInSessionsValidFromDateTime": null,
+          "riskLevel": "Medium",
+          "riskState": "atRisk"
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000042",
+          "accountEnabled": false,
+          "sessionsRevoked": true,
+          "riskState": "atRisk"
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000042",
+          "body": {
+            "accountEnabled": false
+          },
+          "description": "Re-enable sign-in for \"medium@contoso.example\" (also review ID Protection state in Entra)"
+        },
+        "meta": {
+          "confirmCompromised": false
+        }
+      },
+      {
+        "targetType": "riskyUser",
+        "targetId": "00000000-0000-4000-8000-000000000043",
+        "targetLabel": "bg@contoso.example",
+        "actionType": "contain_risky_user",
+        "reason": "Entra ID Protection flagged user as high risk (atRisk)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000043",
+          "userPrincipalName": "bg@contoso.example",
+          "accountEnabled": true,
+          "signInSessionsValidFromDateTime": null,
+          "riskLevel": "high",
+          "riskState": "atRisk"
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000043",
+          "accountEnabled": false,
+          "sessionsRevoked": true,
+          "riskState": "atRisk"
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000043",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"bg@contoso.example\" (also review ID Protection state in Entra)"
+        },
+        "meta": {
+          "confirmCompromised": false
+        }
+      },
+      {
+        "targetType": "riskyUser",
+        "targetId": "00000000-0000-4000-8000-000000000044",
+        "targetLabel": "protected-by-id@contoso.example",
+        "actionType": "contain_risky_user",
+        "reason": "Entra ID Protection flagged user as high risk (atRisk)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000044",
+          "userPrincipalName": "protected-by-id@contoso.example",
+          "accountEnabled": true,
+          "signInSessionsValidFromDateTime": null,
+          "riskLevel": "high",
+          "riskState": "atRisk"
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000044",
+          "accountEnabled": false,
+          "sessionsRevoked": true,
+          "riskState": "atRisk"
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000044",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"protected-by-id@contoso.example\" (also review ID Protection state in Entra)"
+        },
+        "meta": {
+          "confirmCompromised": false
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000041",
+      "actionType": "contain_risky_user",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000041",
+          "body": {
+            "accountEnabled": false
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000041/revokeSignInSessions",
+          "body": {}
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000041",
+          "accountEnabled": false,
+          "sessionsRevoked": true,
+          "confirmedCompromised": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000041",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"high@contoso.example\" (also review ID Protection state in Entra)"
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000042",
+      "actionType": "contain_risky_user",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000042",
+          "body": {
+            "accountEnabled": false
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000042/revokeSignInSessions",
+          "body": {}
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000042",
+          "accountEnabled": false,
+          "sessionsRevoked": true,
+          "confirmedCompromised": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000042",
+          "body": {
+            "accountEnabled": false
+          },
+          "description": "Re-enable sign-in for \"medium@contoso.example\" (also review ID Protection state in Entra)"
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000043",
+      "actionType": "contain_risky_user",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000043",
+          "body": {
+            "accountEnabled": false
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000043/revokeSignInSessions",
+          "body": {}
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000043",
+          "accountEnabled": false,
+          "sessionsRevoked": true,
+          "confirmedCompromised": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000043",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"bg@contoso.example\" (also review ID Protection state in Entra)"
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000044",
+      "actionType": "contain_risky_user",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000044",
+          "body": {
+            "accountEnabled": false
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000044/revokeSignInSessions",
+          "body": {}
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000044",
+          "accountEnabled": false,
+          "sessionsRevoked": true,
+          "confirmedCompromised": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000044",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"protected-by-id@contoso.example\" (also review ID Protection state in Entra)"
+        }
+      }
+    }
+  ]
+}

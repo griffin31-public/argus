@@ -1,0 +1,61 @@
+{
+  "params": {
+    "inactivityDays": 180,
+    "excludedUserUpns": [
+      "VIP@contoso.example"
+    ]
+  },
+  "reads": [
+    "GET /users?$filter=accountEnabled eq false and userType eq 'Member'&$select=id,userPrincipalName,onPremisesSyncEnabled,createdDateTime,signInActivity&$top=999"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 2,
+    "summary": "1 disabled account(s) idle ≥ 180 days are ready for soft-delete.",
+    "actions": [
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000011",
+        "targetLabel": "gone-long@contoso.example",
+        "actionType": "soft_delete_user",
+        "reason": "Disabled and idle for 400 days (threshold 180d)",
+        "beforeState": {
+          "accountEnabled": false,
+          "lastActivity": "2025-05-11T12:00:00.000Z"
+        },
+        "plannedAfterState": {
+          "deletedToRecycleBin": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/directory/deletedItems/00000000-0000-4000-8000-000000000011/restore",
+          "body": {},
+          "description": "Restore \"gone-long@contoso.example\" from the 30-day recycle bin"
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000011",
+      "actionType": "soft_delete_user",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/users/00000000-0000-4000-8000-000000000011"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "deletedToRecycleBin": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/directory/deletedItems/00000000-0000-4000-8000-000000000011/restore",
+          "body": {},
+          "description": "Restore \"gone-long@contoso.example\" from the 30-day recycle bin"
+        }
+      }
+    }
+  ]
+}

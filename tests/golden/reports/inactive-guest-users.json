@@ -1,0 +1,30 @@
+{
+  "requests": [
+    "GET /users?$filter=userType eq 'Guest'&$select=id,userPrincipalName,userType,signInActivity,createdDateTime&$top=999"
+  ],
+  "count": 3,
+  "variables": {
+    "totalGuests": 6,
+    "inactiveGuests": 3,
+    "neverSignedIn": 3
+  },
+  "rows": [
+    {
+      "user": "stale#EXT#@contoso.example",
+      "lastSignIn": "2026-02-15T12:00:00.000Z"
+    },
+    {
+      "user": "never-old#EXT#@contoso.example",
+      "lastSignIn": "never"
+    },
+    {
+      "user": "nodates#EXT#@contoso.example",
+      "lastSignIn": "never"
+    }
+  ],
+  "rowKeys": [
+    "stale#EXT#@contoso.example",
+    "never-old#EXT#@contoso.example",
+    "nodates#EXT#@contoso.example"
+  ]
+}

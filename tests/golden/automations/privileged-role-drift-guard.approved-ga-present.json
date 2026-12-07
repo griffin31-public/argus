@@ -1,0 +1,134 @@
+{
+  "params": {
+    "approvedPrincipalIds": [
+      "00000000-0000-4000-8000-000000000091"
+    ],
+    "monitoredRoleTemplateIds": [
+      "62e90394-69f5-4237-9190-012177145e10",
+      "e8611ab8-c189-46e8-94e1-60213ab1f814",
+      "194ae4cb-b126-40b2-bd5b-6091b380977d",
+      "b1be1c3e-b65d-4f19-8427-f6fa0d97feb9",
+      "9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3"
+    ]
+  },
+  "reads": [
+    "GET /roleManagement/directory/roleAssignments?$select=id,principalId,roleDefinitionId,directoryScopeId&$expand=principal($select=id,displayName,userPrincipalName)"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 4,
+    "summary": "Detected 2 unauthorized standing Tier-0 role assignment(s).",
+    "actions": [
+      {
+        "targetType": "unifiedRoleAssignment",
+        "targetId": "ra-2",
+        "targetLabel": "Rogue GA (role 62e90394…)",
+        "actionType": "remove_unauthorized_role_assignment",
+        "reason": "Standing Tier-0 role assignment (62e90394-69f5-4237-9190-012177145e10) is not in approvedPrincipalIds",
+        "beforeState": {
+          "assignmentId": "ra-2",
+          "principalId": "00000000-0000-4000-8000-000000000092",
+          "principalName": "Rogue GA",
+          "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10",
+          "directoryScopeId": "/"
+        },
+        "plannedAfterState": {
+          "removed": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/roleManagement/directory/roleAssignments",
+          "body": {
+            "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+            "principalId": "00000000-0000-4000-8000-000000000092",
+            "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10",
+            "directoryScopeId": "/"
+          },
+          "description": "Restore role assignment (62e90394-69f5-4237-9190-012177145e10) for \"Rogue GA\""
+        }
+      },
+      {
+        "targetType": "unifiedRoleAssignment",
+        "targetId": "ra-3",
+        "targetLabel": "00000000-0000-4000-8000-000000000093 (role E8611AB8…)",
+        "actionType": "remove_unauthorized_role_assignment",
+        "reason": "Standing Tier-0 role assignment (E8611AB8-C189-46E8-94E1-60213AB1F814) is not in approvedPrincipalIds",
+        "beforeState": {
+          "assignmentId": "ra-3",
+          "principalId": "00000000-0000-4000-8000-000000000093",
+          "principalName": "00000000-0000-4000-8000-000000000093",
+          "roleDefinitionId": "E8611AB8-C189-46E8-94E1-60213AB1F814",
+          "directoryScopeId": "/administrativeUnits/au1"
+        },
+        "plannedAfterState": {
+          "removed": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/roleManagement/directory/roleAssignments",
+          "body": {
+            "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+            "principalId": "00000000-0000-4000-8000-000000000093",
+            "roleDefinitionId": "E8611AB8-C189-46E8-94E1-60213AB1F814",
+            "directoryScopeId": "/administrativeUnits/au1"
+          },
+          "description": "Restore role assignment (E8611AB8-C189-46E8-94E1-60213AB1F814) for \"00000000-0000-4000-8000-000000000093\""
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "ra-2",
+      "actionType": "remove_unauthorized_role_assignment",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/roleManagement/directory/roleAssignments/ra-2"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "removed": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/roleManagement/directory/roleAssignments",
+          "body": {
+            "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+            "principalId": "00000000-0000-4000-8000-000000000092",
+            "roleDefinitionId": "62e90394-69f5-4237-9190-012177145e10",
+            "directoryScopeId": "/"
+          },
+          "description": "Restore role assignment (62e90394-69f5-4237-9190-012177145e10) for \"Rogue GA\""
+        }
+      }
+    },
+    {
+      "targetId": "ra-3",
+      "actionType": "remove_unauthorized_role_assignment",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/roleManagement/directory/roleAssignments/ra-3"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "removed": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/roleManagement/directory/roleAssignments",
+          "body": {
+            "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+            "principalId": "00000000-0000-4000-8000-000000000093",
+            "roleDefinitionId": "E8611AB8-C189-46E8-94E1-60213AB1F814",
+            "directoryScopeId": "/administrativeUnits/au1"
+          },
+          "description": "Restore role assignment (E8611AB8-C189-46E8-94E1-60213AB1F814) for \"00000000-0000-4000-8000-000000000093\""
+        }
+      }
+    }
+  ]
+}

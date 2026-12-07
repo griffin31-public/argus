@@ -1,0 +1,76 @@
+id: conditional-access-failures
+version: 1.0.0
+title: Conditional Access Failures
+summary: "Blocked sign-ins, policy gaps, device non-compliance, and MFA failures."
+category: security
+service: Microsoft Entra ID
+icon: conditional-access
+dataSource: graph-v1
+metrics:
+  - Blocked sign-ins
+  - Failing CA policies
+  - Impacted users
+permissions:
+  - AuditLog.Read.All
+  - Policy.Read.ConditionalAccess
+schedule: daily
+group: Argus - Identity & Access
+tags:
+  - conditional-access
+  - mfa
+  - policies
+graph:
+  path: /auditLogs/signIns
+  filter: "createdDateTime ge {{isoDaysAgo:7}} and conditionalAccessStatus eq 'failure'"
+  top: 999
+  select: [id, userPrincipalName, createdDateTime, conditionalAccessStatus, status, appDisplayName, ipAddress, clientAppUsed, appliedConditionalAccessPolicies]
+count: all
+stats:
+  blockedSignIns: { count: all }
+  affectedUsers: { distinct: userPrincipalName, includeEmpty: true }
+  affectedApps: { distinct: appDisplayName }
+  policies: { breakdown: "appliedConditionalAccessPolicies[].displayName", default: unknown policy }
+display:
+  from: all
+columns:
+  - { key: user, field: userPrincipalName }
+  - { key: app, field: appDisplayName, default: "—" }
+  - key: policy
+    list:
+      each: appliedConditionalAccessPolicies
+      template: "{{displayName|unknown policy}}[[ ({{result}})]]"
+      separator: "; "
+    default: "—"
+  - key: reason
+    fields: [status.failureReason, "appliedConditionalAccessPolicies[].result"]
+    default: policy block
+  - key: recommendation
+    cases:
+      - when: [{ field: "@reason", contains: [mfa, multi-factor] }]
+        value: Complete MFA registration/enrollment or review the MFA Conditional Access policy.
+      - when: [{ field: "@reason", contains: [device, compliant] }]
+        value: Use a compliant managed device or review device compliance policy assignment.
+      - when: [{ field: "@reason", contains: [location, network] }]
+        value: Sign in from an allowed location/network or adjust named-location policy.
+      - else: true
+        value: Review the Conditional Access policy, user context, and app context before changing policy.
+  - { key: created, field: createdDateTime, format: datetime, default: "—" }
+  - { key: ipAddress, field: ipAddress, default: "—" }
+  - { key: clientApp, field: clientAppUsed, default: "—" }
+rowKey: "{{user}}|{{app}}|{{created}}"
+
+fixture:
+  value:
+    - id: ca-1
+      userPrincipalName: eve@contoso.com
+      createdDateTime: 2026-11-24T09:10:00Z
+      conditionalAccessStatus: failure
+      status:
+        errorCode: 53003
+        failureReason: Blocked by MFA policy
+      appDisplayName: Azure Portal
+      ipAddress: 198.51.100.22
+      clientAppUsed: Browser
+      appliedConditionalAccessPolicies:
+        - displayName: Require MFA for Admins
+          result: failure

@@ -1,0 +1,77 @@
+{
+  "params": {
+    "approvedPrincipalIds": [
+      "00000000-0000-4000-8000-000000000093"
+    ],
+    "monitoredRoleTemplateIds": [
+      "62e90394-69f5-4237-9190-012177145e10",
+      "e8611ab8-c189-46e8-94e1-60213ab1f814"
+    ]
+  },
+  "reads": [
+    "GET /roleManagement/directory/roleAssignments?$select=id,principalId,roleDefinitionId,directoryScopeId&$expand=principal($select=id,displayName,userPrincipalName)"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 4,
+    "summary": "Detected 1 unauthorized standing Tier-0 role assignment(s).",
+    "actions": [
+      {
+        "targetType": "unifiedRoleAssignment",
+        "targetId": "ra-5",
+        "targetLabel": "00000000-0000-4000-8000-000000000091 (role e8611ab8…)",
+        "actionType": "remove_unauthorized_role_assignment",
+        "reason": "Standing Tier-0 role assignment (e8611ab8-c189-46e8-94e1-60213ab1f814) is not in approvedPrincipalIds",
+        "beforeState": {
+          "assignmentId": "ra-5",
+          "principalId": "00000000-0000-4000-8000-000000000091",
+          "principalName": "00000000-0000-4000-8000-000000000091",
+          "roleDefinitionId": "e8611ab8-c189-46e8-94e1-60213ab1f814",
+          "directoryScopeId": "/"
+        },
+        "plannedAfterState": {
+          "removed": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/roleManagement/directory/roleAssignments",
+          "body": {
+            "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+            "principalId": "00000000-0000-4000-8000-000000000091",
+            "roleDefinitionId": "e8611ab8-c189-46e8-94e1-60213ab1f814",
+            "directoryScopeId": "/"
+          },
+          "description": "Restore role assignment (e8611ab8-c189-46e8-94e1-60213ab1f814) for \"00000000-0000-4000-8000-000000000091\""
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "ra-5",
+      "actionType": "remove_unauthorized_role_assignment",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/roleManagement/directory/roleAssignments/ra-5"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "removed": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/roleManagement/directory/roleAssignments",
+          "body": {
+            "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+            "principalId": "00000000-0000-4000-8000-000000000091",
+            "roleDefinitionId": "e8611ab8-c189-46e8-94e1-60213ab1f814",
+            "directoryScopeId": "/"
+          },
+          "description": "Restore role assignment (e8611ab8-c189-46e8-94e1-60213ab1f814) for \"00000000-0000-4000-8000-000000000091\""
+        }
+      }
+    }
+  ]
+}

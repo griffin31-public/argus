@@ -1,0 +1,211 @@
+{
+  "params": {
+    "enforcedEnabledPolicyIds": [
+      "00000000-0000-4000-8000-000000000151",
+      "00000000-0000-4000-8000-000000000152",
+      "not-a-guid"
+    ],
+    "namedLocationId": " 00000000-0000-4000-8000-000000000153 ",
+    "approvedCidrs": [
+      "203.0.113.0/24",
+      "2001:db8::/32",
+      "203.0.113.0/24"
+    ]
+  },
+  "reads": [
+    "GET1 /identity/conditionalAccess/policies/00000000-0000-4000-8000-000000000151?$select=id,displayName,state",
+    "GET1 /identity/conditionalAccess/policies/00000000-0000-4000-8000-000000000152?$select=id,displayName,state",
+    "GET1 /identity/conditionalAccess/namedLocations/00000000-0000-4000-8000-000000000153"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 3,
+    "summary": "Detected drift on 2 of 3 Conditional Access baseline resource(s).",
+    "actions": [
+      {
+        "targetType": "conditionalAccessPolicy",
+        "targetId": "00000000-0000-4000-8000-000000000152",
+        "targetLabel": "Require MFA admins",
+        "actionType": "enable_ca_policy",
+        "reason": "Mandatory baseline CA policy drifted to state \"enabledForReportingButNotEnforced\" (expected \"enabled\")",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000152",
+          "displayName": "Require MFA admins",
+          "state": "enabledForReportingButNotEnforced"
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000152",
+          "displayName": "Require MFA admins",
+          "state": "enabled"
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/identity/conditionalAccess/policies/00000000-0000-4000-8000-000000000152",
+          "body": {
+            "state": "enabledForReportingButNotEnforced"
+          },
+          "description": "Revert CA policy \"Require MFA admins\" state to \"enabledForReportingButNotEnforced\""
+        },
+        "meta": {
+          "kind": "policy"
+        }
+      },
+      {
+        "targetType": "ipNamedLocation",
+        "targetId": "00000000-0000-4000-8000-000000000153",
+        "targetLabel": "HQ",
+        "actionType": "sync_named_location_cidrs",
+        "reason": "Trusted IP Named Location drifted (current: [198.51.100.0/24], desired: [2001:db8::/32, 203.0.113.0/24])",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000153",
+          "displayName": "HQ",
+          "isTrusted": false,
+          "ipRanges": [
+            {
+              "@odata.type": "#microsoft.graph.iPv4CidrRange",
+              "cidrAddress": "198.51.100.0/24"
+            },
+            {
+              "cidrAddress": " "
+            }
+          ]
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000153",
+          "displayName": "HQ",
+          "isTrusted": true,
+          "ipRanges": [
+            {
+              "@odata.type": "#microsoft.graph.iPv6CidrRange",
+              "cidrAddress": "2001:db8::/32"
+            },
+            {
+              "@odata.type": "#microsoft.graph.iPv4CidrRange",
+              "cidrAddress": "203.0.113.0/24"
+            }
+          ]
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/identity/conditionalAccess/namedLocations/00000000-0000-4000-8000-000000000153",
+          "body": {
+            "@odata.type": "#microsoft.graph.ipNamedLocation",
+            "isTrusted": false,
+            "ipRanges": [
+              {
+                "@odata.type": "#microsoft.graph.iPv4CidrRange",
+                "cidrAddress": "198.51.100.0/24"
+              },
+              {
+                "cidrAddress": " "
+              }
+            ]
+          },
+          "description": "Restore previous CIDR list on Named Location \"HQ\""
+        },
+        "meta": {
+          "kind": "location",
+          "ipRanges": [
+            {
+              "@odata.type": "#microsoft.graph.iPv6CidrRange",
+              "cidrAddress": "2001:db8::/32"
+            },
+            {
+              "@odata.type": "#microsoft.graph.iPv4CidrRange",
+              "cidrAddress": "203.0.113.0/24"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000152",
+      "actionType": "enable_ca_policy",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/identity/conditionalAccess/policies/00000000-0000-4000-8000-000000000152",
+          "body": {
+            "state": "enabled"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000152",
+          "displayName": "Require MFA admins",
+          "state": "enabled"
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/identity/conditionalAccess/policies/00000000-0000-4000-8000-000000000152",
+          "body": {
+            "state": "enabledForReportingButNotEnforced"
+          },
+          "description": "Revert CA policy \"Require MFA admins\" state to \"enabledForReportingButNotEnforced\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000153",
+      "actionType": "sync_named_location_cidrs",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/identity/conditionalAccess/namedLocations/00000000-0000-4000-8000-000000000153",
+          "body": {
+            "@odata.type": "#microsoft.graph.ipNamedLocation",
+            "isTrusted": true,
+            "ipRanges": [
+              {
+                "@odata.type": "#microsoft.graph.iPv6CidrRange",
+                "cidrAddress": "2001:db8::/32"
+              },
+              {
+                "@odata.type": "#microsoft.graph.iPv4CidrRange",
+                "cidrAddress": "203.0.113.0/24"
+              }
+            ]
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000153",
+          "displayName": "HQ",
+          "isTrusted": true,
+          "ipRanges": [
+            {
+              "@odata.type": "#microsoft.graph.iPv6CidrRange",
+              "cidrAddress": "2001:db8::/32"
+            },
+            {
+              "@odata.type": "#microsoft.graph.iPv4CidrRange",
+              "cidrAddress": "203.0.113.0/24"
+            }
+          ]
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/identity/conditionalAccess/namedLocations/00000000-0000-4000-8000-000000000153",
+          "body": {
+            "@odata.type": "#microsoft.graph.ipNamedLocation",
+            "isTrusted": false,
+            "ipRanges": [
+              {
+                "@odata.type": "#microsoft.graph.iPv4CidrRange",
+                "cidrAddress": "198.51.100.0/24"
+              },
+              {
+                "cidrAddress": " "
+              }
+            ]
+          },
+          "description": "Restore previous CIDR list on Named Location \"HQ\""
+        }
+      }
+    }
+  ]
+}

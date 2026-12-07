@@ -1,0 +1,42 @@
+id: onedrive-usage
+version: 1.0.0
+title: OneDrive Storage & Quota
+summary: OneDrive accounts approaching their storage allocation.
+category: infrastructure
+service: OneDrive
+icon: onedrive
+dataSource: usage-csv
+metrics:
+  - Storage vs quota
+  - Active files
+  - Top consumers
+permissions:
+  - Reports.Read.All
+schedule: weekly
+group: Argus - M365 Operations
+tags:
+  - onedrive
+  - storage
+  - quota
+concealmentNote: true
+graph:
+  format: csv
+  path: /reports/getOneDriveUsageAccountDetail(period='D7')
+derive:
+  - { key: usedBytes, header: [Storage Used], format: number }
+  - { key: allocatedBytes, header: [Storage Allocated], format: number }
+  - { key: usedShare, ratio: [usedBytes, allocatedBytes] }
+where:
+  - { field: usedShare, atLeast: 0.9 }
+stats:
+  totalAccounts: { count: all }
+  nearQuota: { count: matched }
+columns:
+  - { key: owner, header: [Owner Principal Name, Owner Display Name] }
+  - { key: usedBytes, field: usedBytes }
+
+fixture:
+  csvRows:
+    - Owner Principal Name: bob@contoso.com
+      Storage Used (Byte): "950000000000"
+      Storage Allocated (Byte): "1000000000000"

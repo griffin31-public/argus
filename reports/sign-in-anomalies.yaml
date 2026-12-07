@@ -1,0 +1,100 @@
+id: sign-in-anomalies
+version: 1.0.0
+title: Daily Sign-in Anomalies
+summary: "Failed sign-ins, unfamiliar locations, anonymous IPs, legacy auth."
+category: identity
+service: Microsoft Entra ID
+icon: entra
+dataSource: graph-v1
+metrics:
+  - Failed sign-ins
+  - Error codes & apps
+  - Anomaly spikes
+permissions:
+  - AuditLog.Read.All
+schedule: daily
+group: Argus - Identity & Access
+tags:
+  - sign-in
+  - legacy-auth
+  - brute-force
+graph:
+  path: /auditLogs/signIns
+  top: 1000
+  orderby: createdDateTime desc
+  select: [id, userPrincipalName, appDisplayName, appId, ipAddress, status, location, clientAppUsed, createdDateTime]
+tables:
+  signInErrors:
+    "50126": { reason: Wrong username or password, recommendation: "Usually a typo — but many attempts from one IP can mean password-spray. Watch the source." }
+    "50053": { reason: Account locked after too many attempts, recommendation: "Investigate the source IP for brute force, then unlock the user if it's legitimate." }
+    "50055": { reason: Password expired, recommendation: Have the user reset their password. }
+    "50057": { reason: Account is disabled, recommendation: "Expected for offboarded users; otherwise investigate why it's being used." }
+    "50074": { reason: MFA required but not completed, recommendation: Confirm the user can complete MFA on their device. }
+    "50076": { reason: MFA required, recommendation: Make sure the user is registered for MFA. }
+    "50079": { reason: MFA registration required, recommendation: Ask the user to finish MFA registration. }
+    "53003": { reason: Blocked by a Conditional Access policy, recommendation: "Usually expected policy enforcement — confirm it's intended." }
+    "65001": { reason: App needs admin consent, recommendation: "Grant admin consent for the app, or block it if the request is unexpected." }
+    "50011": { reason: App redirect URL mismatch, recommendation: "The app's reply/redirect URI doesn't match its Entra registration — fix the app's redirect URI." }
+    "500113": { reason: No redirect address registered for the app, recommendation: Add a redirect URI to the app registration in Entra. }
+    "500121": { reason: Authentication not completed (MFA/strong auth), recommendation: "User didn't finish the required authentication — confirm their MFA method works." }
+    "50034": { reason: "User doesn't exist in the directory", recommendation: "Often recon or a typo — keep an eye on the source IP." }
+    "700016": { reason: App not found in the tenant, recommendation: "Stale or suspicious app reference — investigate the source." }
+where:
+  # Failed sign-ins (a non-zero error code).
+  - { field: status.errorCode, truthy: true }
+stats:
+  totalSignIns: { count: all }
+  failedSignIns: { count: matched }
+  legacyAuthSignIns: { count: all, where: [{ field: clientAppUsed, in: [Other clients, IMAP4, POP3, SMTP, Exchange ActiveSync] }] }
+  distinctCountries: { distinct: location.countryOrRegion }
+  topRiskUsers: { list: userPrincipalName, from: matched, unique: true }
+display:
+  # One row per user + error + app, with the number of attempts and the latest time.
+  groupBy: { key: "{{userPrincipalName}}|{{status.errorCode|0}}|{{appId|}}", count: attempts, latest: createdDateTime }
+  sort: [{ field: attempts, desc: true }]
+columns:
+  - { key: user, field: userPrincipalName }
+  - key: app
+    cases:
+      - { when: [{ field: appDisplayName, truthy: true }], template: "{{appDisplayName}}[[ ({{appId}})]]" }
+      - { else: true, field: appId }
+    default: "—"
+  - key: status
+    cases:
+      - { when: [{ field: status.errorCode, truthy: true }], value: Failed }
+      - { else: true, value: Success }
+  - { key: attempts, field: attempts }
+  - { key: date, field: createdDateTime, format: minute, default: "—" }
+  - { key: ip, field: ipAddress, default: "—" }
+  - { key: country, field: location.countryOrRegion, default: "—" }
+  - key: reason
+    cases:
+      - { lookup: { table: signInErrors, key: status.errorCode, pick: reason } }
+      # Graph's own text, unless it still holds an unfilled {placeholder}.
+      - when: [{ field: status.failureReason, truthy: true }, { field: status.failureReason, notMatches: "\\{[^}]*\\}" }]
+        field: status.failureReason
+      - { when: [{ field: status.errorCode, truthy: true }], template: "Sign-in failed (error {{status.errorCode}})" }
+      - { else: true, value: Sign-in failed }
+  - key: recommendation
+    cases:
+      - { lookup: { table: signInErrors, key: status.errorCode, pick: recommendation } }
+      - when: [{ field: status.failureReason, truthy: true }, { field: status.failureReason, notMatches: "\\{[^}]*\\}" }]
+        value: Review the sign-in details in Entra.
+      - { else: true, value: Look up this error code in the Entra sign-in logs. }
+rowKey: "{{user}}|{{app}}|{{reason}}"
+
+fixture:
+  value:
+    - id: si-1
+      userPrincipalName: alice@contoso.com
+      appDisplayName: Microsoft Office 365 Portal
+      appId: 00000002-0000-0ff1-ce00-000000000000
+      ipAddress: 203.0.113.10
+      status:
+        errorCode: 50126
+        failureReason: Invalid username or password
+      location:
+        city: Seattle
+        countryOrRegion: US
+      clientAppUsed: Browser
+      createdDateTime: 2026-11-24T08:15:00Z

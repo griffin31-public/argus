@@ -1,0 +1,125 @@
+{
+  "params": {
+    "protectedSkuPartNumbers": [
+      "exchangearchive_addon"
+    ],
+    "removeGroupMemberships": false,
+    "excludedUserUpns": [
+      "Keep@contoso.example"
+    ]
+  },
+  "reads": [
+    "GET /subscribedSkus?$select=skuId,skuPartNumber",
+    "GET /users?$filter=accountEnabled eq false and userType eq 'Member'&$select=id,userPrincipalName,displayName,assignedLicenses,licenseAssignmentStates&$top=500"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 3,
+    "summary": "Identified 1 license/group change(s) on 1 disabled user account(s).",
+    "actions": [
+      {
+        "targetType": "disabledUser",
+        "targetId": "00000000-0000-4000-8000-000000000071",
+        "targetLabel": "leaver@contoso.example",
+        "actionType": "reclaim_direct_licenses",
+        "reason": "Disabled account still holds 2 direct SKU(s) [SPE_E5, sku-nopart]",
+        "beforeState": {
+          "userId": "00000000-0000-4000-8000-000000000071",
+          "userPrincipalName": "leaver@contoso.example",
+          "removedLicenses": [
+            {
+              "skuId": "sku-e5",
+              "disabledPlans": [
+                "plan-x"
+              ]
+            },
+            {
+              "skuId": "sku-nopart"
+            }
+          ]
+        },
+        "plannedAfterState": {
+          "userId": "00000000-0000-4000-8000-000000000071",
+          "reclaimedSkuIds": [
+            "sku-e5",
+            "sku-nopart"
+          ]
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000071/assignLicense",
+          "body": {
+            "addLicenses": [
+              {
+                "skuId": "sku-e5",
+                "disabledPlans": [
+                  "plan-x"
+                ]
+              },
+              {
+                "skuId": "sku-nopart",
+                "disabledPlans": []
+              }
+            ],
+            "removeLicenses": []
+          },
+          "description": "Re-assign reclaimed SKU(s) [SPE_E5, sku-nopart] to \"leaver@contoso.example\""
+        },
+        "meta": {
+          "removeSkuIds": [
+            "sku-e5",
+            "sku-nopart"
+          ]
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000071",
+      "actionType": "reclaim_direct_licenses",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000071/assignLicense",
+          "body": {
+            "addLicenses": [],
+            "removeLicenses": [
+              "sku-e5",
+              "sku-nopart"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "userId": "00000000-0000-4000-8000-000000000071",
+          "reclaimedSkuIds": [
+            "sku-e5",
+            "sku-nopart"
+          ]
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/users/00000000-0000-4000-8000-000000000071/assignLicense",
+          "body": {
+            "addLicenses": [
+              {
+                "skuId": "sku-e5",
+                "disabledPlans": [
+                  "plan-x"
+                ]
+              },
+              {
+                "skuId": "sku-nopart",
+                "disabledPlans": []
+              }
+            ],
+            "removeLicenses": []
+          },
+          "description": "Re-assign reclaimed SKU(s) [SPE_E5, sku-nopart] to \"leaver@contoso.example\""
+        }
+      }
+    }
+  ]
+}

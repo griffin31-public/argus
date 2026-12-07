@@ -1,0 +1,91 @@
+id: privileged-role-drift-guard
+version: 1.0.0
+title: Privileged Tier-0 Role Drift Guard
+summary: "Detects and removes unauthorized standing active assignments on Tier-0 Entra directory roles (Global Admin, Privileged Role Admin, Conditional Access Admin) outside your approved principal allowlist, with a strict last-Global-Admin lockout guard."
+category: governance
+riskLevel: high
+service: Microsoft Entra ID
+icon: entra
+permissions: [RoleManagement.ReadWrite.Directory, Directory.Read.All]
+schedule: hourly
+recommendedMode: audit
+tags: [tier-0, global-admin, rbac, pim, privilege-escalation]
+pairedReport: audit-log-summary
+params:
+  - key: approvedPrincipalIds
+    label: Approved Tier-0 Principal Object IDs
+    type: string_list
+    description: User, Group, or Service Principal GUIDs authorized to hold standing Tier-0 roles.
+    defaultValue: []
+  - key: monitoredRoleTemplateIds
+    label: Monitored Role Template IDs
+    type: string_list
+    description: Defaults to Global Admin, Privileged Role Admin, Security Admin, CA Admin, App Admin.
+    defaultValue:
+      - 62e90394-69f5-4237-9190-012177145e10
+      - e8611ab8-c189-46e8-94e1-60213ab1f814
+      - 194ae4cb-b126-40b2-bd5b-6091b380977d
+      - b1be1c3e-b65d-4f19-8427-f6fa0d97feb9
+      - 9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3
+inputs:
+  approved: { list: approvedPrincipalIds }
+  monitored: { list: monitoredRoleTemplateIds, default: [62e90394-69f5-4237-9190-012177145e10] }
+plan:
+  # Safety guard: with no allowlist every admin would look unauthorized.
+  stop:
+    - when: [{ field: input.approved, isEmpty: true }]
+      summary: Configure Approved Tier-0 Principal Object IDs before evaluating standing role drift (safety guard prevents removing all admins).
+  read:
+    path: /roleManagement/directory/roleAssignments
+    select: [id, principalId, roleDefinitionId, directoryScopeId]
+    expand: principal($select=id,displayName,userPrincipalName)
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: principalId, notEmpty: true }
+    - { field: roleDefinitionId, inList: input.monitored, ignoreCase: true }
+  steps:
+    # Lockout guard: never remove a Global Admin unless an approved one remains.
+    - stats:
+        approvedGlobalAdmins:
+          count: all
+          where:
+            - { field: roleDefinitionId, equals: 62e90394-69f5-4237-9190-012177145e10, ignoreCase: true }
+            - { field: principalId, inList: input.approved, ignoreCase: true }
+    - where:
+        - { field: principalId, notInList: input.approved, ignoreCase: true }
+        - any:
+            - { field: roleDefinitionId, notEquals: 62e90394-69f5-4237-9190-012177145e10, ignoreCase: true }
+            - { field: stats.approvedGlobalAdmins, greaterThan: 0 }
+    - derive:
+        - { key: principalName, fields: [principal.userPrincipalName, principal.displayName, principalId] }
+        - { key: roleShort, regex: { field: roleDefinitionId, pattern: "^.{0,8}", group: 0 } }
+        - { key: scope, field: directoryScopeId, default: / }
+  action:
+    targetType: unifiedRoleAssignment
+    targetId: "{{id}}"
+    targetLabel: "{{principalName}} (role {{roleShort}}…)"
+    actionType: remove_unauthorized_role_assignment
+    reason: "Standing Tier-0 role assignment ({{roleDefinitionId}}) is not in approvedPrincipalIds"
+    beforeState:
+      assignmentId: "{{id}}"
+      principalId: "{{principalId}}"
+      principalName: "{{principalName}}"
+      roleDefinitionId: "{{roleDefinitionId}}"
+      directoryScopeId: "{{scope}}"
+    plannedAfterState: { removed: true }
+    rollback:
+      method: POST
+      path: /roleManagement/directory/roleAssignments
+      body:
+        "@odata.type": "#microsoft.graph.unifiedRoleAssignment"
+        principalId: "{{principalId}}"
+        roleDefinitionId: "{{roleDefinitionId}}"
+        directoryScopeId: "{{scope}}"
+      description: 'Restore role assignment ({{roleDefinitionId}}) for "{{principalName}}"'
+  summary:
+    some: "Detected {{count}} unauthorized standing Tier-0 role assignment(s)."
+    none: "All {{evaluated}} standing Tier-0 role assignment(s) match approved principals."
+apply:
+  writes:
+    - { method: DELETE, path: "/roleManagement/directory/roleAssignments/{{targetId}}" }
+  afterState: { removed: true }
