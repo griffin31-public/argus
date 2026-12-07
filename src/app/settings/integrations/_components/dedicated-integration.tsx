@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ConnectionPanel } from "./integration-layout";
-import { AiInvestigationSetup } from "./ai-investigation-setup";
 import { useToast } from "@/components/ui/toast";
 import { tier0Permissions } from "@/lib/tier0-permissions";
 import {
@@ -28,8 +27,8 @@ const VARIANTS = {
     tid: "automation",
     name: "Automation",
     appName: "Argus M365 Automation",
-    workspaceHref: "/automations",
-    workspaceLabel: "Open Automations Workspace →",
+    workspaceHref: "/dashboard",
+    workspaceLabel: "Open Dashboard →",
   },
   agents: {
     provider: "microsoft365-agents",
@@ -599,7 +598,12 @@ export function DedicatedIntegration({
             </div>
         </CardContent>
       </Card>
-      {variant === "agents" && <AiInvestigationSetup refreshKey={`${ready}:${configured}:${status}`} />}
+      {variant === "agents" && (
+        <p className="text-sm text-fg-muted" data-testid="ai-setup-moved">
+          The data notice and the switch to turn investigations on are in{" "}
+          <a href="/settings/ai" className="font-medium text-primary underline">Settings → AI</a>.
+        </p>
+      )}
       {configured && <Card><details>
         <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-fg">Permissions</summary>
         <div className="space-y-2 border-t border-border/50 px-5 py-4 text-xs text-fg-muted">

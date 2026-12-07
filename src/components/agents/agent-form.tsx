@@ -129,7 +129,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   const err = (k: string) => errors[k] && <p className="mt-1 text-[11px] text-danger">{errors[k]}</p>;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5" data-testid="agent-form">
+    <div className="space-y-5" data-testid="agent-form">
       <Card>
         <CardHeader>
           <CardTitle>What to investigate</CardTitle>

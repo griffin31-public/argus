@@ -19,9 +19,9 @@ test("integration cards separate configuration from health and open dedicated pa
   await page.goto("/settings/integrations");
   await expect(page.getByTestId("reporting-integration-overview")).toContainText("Needs attention");
   await expect(page.getByTestId("automation-integration-overview")).toContainText("Not set up");
-  await expect(page.getByTestId("ai-agents-integration-overview")).toContainText("Not verified");
+  await expect(page.getByTestId("ai-agents-integration-overview")).toContainText("Coming soon");
   await expect(page.getByText("Saved credentials have expired.")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Manage Microsoft 365 AI Agents" })).toHaveAttribute("href", "/settings/integrations/ai-agents");
+  await expect(page.getByRole("link", { name: /Microsoft 365 AI Agents/ })).toHaveCount(0);
   await expect(page.getByTestId("one-click-deploy")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 

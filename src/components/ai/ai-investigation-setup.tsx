@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from "@/components/ui/primitives";
 import { aiSettingsApi } from "@/lib/ai-settings-api";
 import { useCurrentUser } from "@/lib/use-current-user";
+import { AI_AGENTS_SETTINGS } from "@/lib/integration-settings";
+import { ConnectStep } from "@/components/setup-card/connect-step";
 
 const DISCLAIMER = "https://argus.griffin31.com/disclaimer#ai";
 
@@ -14,7 +16,8 @@ interface InvestigationView {
   readiness: { model: boolean; agentsApp: "connected" | "disconnected" | "untested" | "error"; firstRun: boolean };
 }
 
-export function AiInvestigationSetup({ refreshKey }: { refreshKey: string }) {
+/** Settings → AI, top: the data notice, the read-only Microsoft app, and the on/off switch. */
+export function AiInvestigationSetup({ refreshKey = "" }: { refreshKey?: string }) {
   const isAdmin = useCurrentUser()?.role === "admin";
   const [view, setView] = useState<InvestigationView | null>(null);
   const [error, setError] = useState("");
@@ -77,10 +80,24 @@ export function AiInvestigationSetup({ refreshKey }: { refreshKey: string }) {
             </div> : <p className="text-sm text-fg-muted">An admin must acknowledge this notice.</p>}
           </section>}
           {view.noticeCurrent && !view.readiness.model && (
-            <p className="text-sm text-fg-muted">Before you turn on investigations, <Link href="/settings/ai" className="font-medium text-primary underline">set up and verify a default model connection</Link>.</p>
+            <p className="text-sm text-fg-muted">Before you turn on investigations, set up and verify a default model connection below.</p>
           )}
           {view.noticeCurrent && view.readiness.agentsApp !== "connected" && (
-            <p className="text-sm text-fg-muted">Set up and test the Microsoft 365 AI Agents connection on this page.</p>
+            <div className="space-y-2" data-testid="ai-agents-app">
+              <p className="text-sm text-fg-muted">Investigations read Microsoft 365 through their own read-only Microsoft app.</p>
+              {isAdmin ? (
+                <ConnectStep
+                  provider="microsoft365-agents"
+                  label="Connect the read-only app"
+                  handByHandHref={AI_AGENTS_SETTINGS}
+                  connected={false}
+                  tenant=""
+                  onConnected={() => void refresh()}
+                />
+              ) : (
+                <p className="text-sm text-fg-muted">An admin must connect it.</p>
+              )}
+            </div>
           )}
           <div className="flex flex-wrap items-center gap-3">
             {isAdmin && (view.enabled || ready) && <Button size="sm" variant={view.enabled ? "secondary" : "primary"}

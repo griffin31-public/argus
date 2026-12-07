@@ -24,7 +24,8 @@ function dynamicMasks(page: Page) {
   return [
     page.locator('[data-testid="relative-time"]'),
     page.locator("time"),
-    page.locator('[data-testid="stat-strip"]'),
+    page.locator('[data-testid="trend-panel"]'),
+    page.locator('[data-testid="coming-up"]'),
     page.locator('[data-testid="data-table"]'),
     page.locator('[data-testid="result-count"]'),
     page.locator('[data-testid="log-console"]'),

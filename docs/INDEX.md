@@ -1,53 +1,41 @@
 # Argus Documentation
 
-> **Version:** 0.6.2
-> **Last updated:** 2026-12-01
-> **Status:** Living documentation (public set)
-
-Internal PRD / specs / plans / reference / archive live locally and are gitignored.
-This index lists only what ships on GitHub.
+> **Version:** 0.6.3
+> **Last updated:** 2026-12-06
 
 ---
 
-## Quick Start
+## Getting Started (Admins)
+
+Start here to install Argus, connect Microsoft 365, and run your first reports.
 
 | Document | Purpose |
 |----------|---------|
-| [Architecture](./01-Architecture/ARCHITECTURE.md) | System overview — how it all fits together |
-| [Setup Guide](./04-Guides/SETUP.md) | First-time setup — get Argus running |
-| [Report catalog](./04-Guides/report-catalog.md) | Built-in reports and live-review status |
-| [Write a report](./04-Guides/write-a-report.md) | Your first community report in 15 minutes (YAML + Markdown) |
-| [Automations](./04-Guides/automations.md) | Automation catalog and safe rollout |
-| [AI investigations](./04-Guides/ai-investigations.md) | Read-only AI agents that investigate the tenant |
+| [Install Guide](../INSTALL.md) | Requirements, `./install.sh`, first sign-in, updating, main settings |
+| [Setup Guide](./04-Guides/SETUP.md) | Connect Microsoft 365, sender mailbox, recipients, and starter reports |
+| [Backups & Retention](./04-Guides/BACKUPS.md) | Daily snapshots, S3/Azure off-server copy, restore, and history retention |
+| [Report Catalog](./04-Guides/report-catalog.md) | All built-in reports, what they answer, and required permissions |
+| [Automations](./04-Guides/automations.md) | Automation catalog, Audit vs Enforce, safety guards, and rollback |
+| [AI Investigations](./04-Guides/ai-investigations.md) | Optional read-only AI agents, model providers, and proposals |
+| [Advanced Operations](./04-Guides/ADVANCED.md) | Manual install, custom HTTPS certs, separate worker container, all settings, troubleshooting |
 
 ---
 
-## Architecture (`01-Architecture/`)
+## Architecture & Developer Docs
 
-Deep technical documentation of every system layer.
-
-| Document | Covers |
-|----------|--------|
-| [ARCHITECTURE.md](./01-Architecture/ARCHITECTURE.md) | High-level system design, tech stack, deployment |
-| [SERVICES.md](./01-Architecture/SERVICES.md) | Business logic — reports, executor, scheduler, vault, graph, dispatch, automations, AI agents |
-| [DATABASE.md](./01-Architecture/DATABASE.md) | Schema, client, DAOs, migrations |
-| [API.md](./01-Architecture/API.md) | REST endpoints — route groups, auth, the `/api/v1` proxy and OpenAPI spec |
-| [UI.md](./01-Architecture/UI.md) | Pages, components, navigation |
-| [SECURITY.md](./01-Architecture/SECURITY.md) | Vault, auth, permissions, RBAC, audit |
-| [TESTING.md](./01-Architecture/TESTING.md) | Test strategy, patterns, green gate |
-
----
-
-## Guides (`04-Guides/`)
-
-Step-by-step operational guides.
+Technical reference for contributors and operators extending Argus.
 
 | Document | Covers |
 |----------|--------|
-| [SETUP.md](./04-Guides/SETUP.md) | First-time setup — Entra ID, permissions, verification |
-| [report-catalog.md](./04-Guides/report-catalog.md) | Report catalog / live-review tracker (generated with `bun run docs:catalog`) |
-| [automations.md](./04-Guides/automations.md) | Automations — setup, catalog, Audit vs Enforce, rollback |
-| [ai-investigations.md](./04-Guides/ai-investigations.md) | AI investigations — notice, providers, read-only tools, proposals, scheduling |
+| [Architecture](./01-Architecture/ARCHITECTURE.md) | System overview, processes, pipelines, diagrams |
+| [UI rules](./DESIGN.md) | Sidebar, list and settings pages, side panel, controls, words |
+| [Security](./01-Architecture/SECURITY.md) | Master key, vault, sign-in, roles, API tokens, container hardening, audit log |
+| [API](./01-Architecture/API.md) | REST endpoints, `/api/v1`, OpenAPI spec, authentication |
+| [Services](./01-Architecture/SERVICES.md) | Reports, executor, scheduler, vault, Graph, dispatch, automations, AI agents |
+| [Database](./01-Architecture/DATABASE.md) | SQLite schema, client, DAOs, migrations |
+| [UI](./01-Architecture/UI.md) | Pages, components, navigation |
+| [Testing](./01-Architecture/TESTING.md) | Test strategy, patterns, green gate |
+| [Write a Report](./04-Guides/write-a-report.md) | Build a community report (YAML + Markdown) |
 
 ---
 
@@ -55,30 +43,29 @@ Step-by-step operational guides.
 
 | Document | Purpose |
 |----------|---------|
-| [AGENTS.md](../AGENTS.md) | Project knowledge base — stack, structure, conventions |
-| [DESIGN.md](../DESIGN.md) | Design system — tokens, typography, layout |
-| [INSTALL.md](../INSTALL.md) | Installation instructions |
+| [README.md](../README.md) | Project overview and quick start |
+| [INSTALL.md](../INSTALL.md) | Installation and updates |
 | [CHANGELOG.md](../CHANGELOG.md) | Release history |
-| [README.md](../README.md) | Project overview |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | Local development setup and pull request workflow |
+| [CLAUDE.md](../CLAUDE.md) | Maintainer and coding-agent reference |
+| [AGENTS.md](../AGENTS.md) | Pointer to `CLAUDE.md` |
 
 ---
 
 ## Reading Order
 
-### New to Argus?
+### New admin?
 
-1. [Architecture](./01-Architecture/ARCHITECTURE.md) — See how it fits together
-2. [Setup Guide](./04-Guides/SETUP.md) — Get it running
-3. [Report catalog](./04-Guides/report-catalog.md) — What reports ship today
+1. [Install Guide](../INSTALL.md) — Get Argus running and create the first admin account
+2. [Setup Guide](./04-Guides/SETUP.md) — Connect Microsoft 365 and turn on starter reports
+3. [Report Catalog](./04-Guides/report-catalog.md) — See all built-in reports
+4. [Backups & Retention](./04-Guides/BACKUPS.md) — Protect your database and master key
 
-### Debugging?
+### Contributing or debugging?
 
-1. [Services](./01-Architecture/SERVICES.md) — Business logic
-2. [Database](./01-Architecture/DATABASE.md) — Schema and DAOs
-3. [API](./01-Architecture/API.md) — Route handlers
-4. [Security](./01-Architecture/SECURITY.md) — Auth and permissions
-5. [Testing](./01-Architecture/TESTING.md) — Green gate
-
----
-
-**Last full public-index review:** 2026-11-29
+1. [Architecture](./01-Architecture/ARCHITECTURE.md) — How the pieces fit together
+2. [Services](./01-Architecture/SERVICES.md) — Business logic and pipelines
+3. [Database](./01-Architecture/DATABASE.md) — Schema and DAOs
+4. [API](./01-Architecture/API.md) — Route handlers and `/api/v1`
+5. [Security](./01-Architecture/SECURITY.md) — Auth, vault, and permissions
+6. [Testing](./01-Architecture/TESTING.md) — Unit, integration, and E2E checks

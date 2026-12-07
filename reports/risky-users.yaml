@@ -15,6 +15,7 @@ permissions:
 prerequisites:
   - "Microsoft Entra ID P2"
 schedule: daily
+kpi: { metric: atRisk, label: Risky users, good: down }
 group: Argus - Security Alerts
 tags:
   - identity-protection

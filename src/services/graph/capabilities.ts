@@ -10,8 +10,8 @@ import { ValidationError } from "@/lib/errors";
  *
  *  - read:            every report's `requiredPermissions` (always requested)
  *  - deliver:         `Mail.Send` from one effective sender (always requested)
- *  - directoryWrite:  `Group.ReadWrite.All` to create/manage Entra groups —
- *                     OPT-IN only; off by default for new and existing installs.
+ *  - directoryWrite:  `Group.ReadWrite.All` to create/manage the Argus recipient
+ *                     group in Entra ID — on by default; an admin can turn it off.
  *
  * Revoking a grant already given in Entra is the operator's call; turning the
  * option off only stops Argus from requesting and using it.
@@ -47,10 +47,10 @@ export function scopesFor(opts: { directoryWrites: boolean }): string[] {
   return [...new Set([...g.read, ...g.deliver, ...g.directoryWrite])].sort();
 }
 
-/** Has the operator opted in to Entra group writes? Stored on the M365 integration config. */
+/** May Argus manage its Entra recipient group? On unless an admin turned it off (stored on the M365 integration). */
 export function directoryWritesEnabled(): boolean {
   const cfg = (integrationsDao.findByProvider("microsoft365")?.config ?? {}) as Record<string, unknown>;
-  return cfg.directoryWrites === true;
+  return cfg.directoryWrites !== false;
 }
 
 export function setDirectoryWrites(enabled: boolean): void {

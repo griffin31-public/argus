@@ -7,6 +7,7 @@ import { queueStatus } from "@/services/run-queue";
 import { ok, fail } from "@/lib/api";
 import { isAuthenticatedRequest } from "@/services/auth/api-tokens";
 import { announceSetupCode } from "@/services/auth/accounts";
+import { aiConfigService } from "@/services/ai/config";
 import pkg from "../../../../package.json";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,7 @@ export async function GET(req: Request) {
       automationIntegrationStatus: m365Auto?.status ?? "disconnected",
       queue: queueStatus(),
       auth: { mode: env.ARGUS_AUTH_MODE },
+      ai: { enabled: aiConfigService.get().enabled },
       version: pkg.version,
       timestamp: new Date().toISOString(),
     });

@@ -1,9 +1,16 @@
 import { jobsDao } from "@/db/dao/jobs";
 import { recipientGroupsDao } from "@/db/dao/recipient-groups";
+import { settingsDao } from "@/db/dao/settings";
+import { usersDao } from "@/db/dao/users";
+import { vaultService } from "@/services/vault/vault";
+import { USER_HEADER } from "@/lib/auth/access";
 import { activationDecision } from "@/services/job-readiness";
 import { addOrReplaceJob } from "@/services/scheduler";
 import { ok, fail } from "@/lib/api";
 import type { ConditionalRules } from "@/db/schema";
+import { ValidationError } from "@/lib/errors";
+import { isEmailAddress } from "@/db/dao/users";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
@@ -59,12 +66,62 @@ const STARTER_JOBS: Array<{
   },
 ];
 
-/** POST /api/onboarding/starter-pack — idempotently create 4 recommended baseline jobs. */
-export async function POST() {
+/**
+ * Who gets reports when nobody is set up yet: the signed-in admin's email,
+ * else the sender mailbox. Without this the starter jobs would land paused.
+ */
+function fallbackRecipient(req: Request): string | undefined {
+  const username = req.headers.get(USER_HEADER);
+  const user = username ? usersDao.findByUsername(username) : undefined;
+  const candidates = [user?.email, user?.recoveryEmail, vaultService.isConfigured() ? vaultService.get("mailbox") : undefined];
+  return candidates.map((c) => c?.trim()).find((c): c is string => !!c && c.includes("@"));
+}
+
+/** Optional body from the setup card: which starter reports, and who gets them when nobody is set up yet. */
+const bodySchema = z.object({
+  reportTypes: z.array(z.string().max(64)).max(STARTER_JOBS.length).optional(),
+  recipient: z.string().trim().max(254).optional(),
+});
+
+async function readBody(req: Request): Promise<z.infer<typeof bodySchema>> {
+  const text = await req.text();
+  if (!text.trim()) return {};
+  let raw: unknown;
   try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new ValidationError("Request body must be valid JSON");
+  }
+  const parsed = bodySchema.safeParse(raw);
+  if (!parsed.success) throw new ValidationError("Validation failed");
+  if (parsed.data.recipient && !isEmailAddress(parsed.data.recipient)) {
+    throw new ValidationError("Invalid email", { recipient: "Enter a valid email address" });
+  }
+  return parsed.data;
+}
+
+/** POST /api/onboarding/starter-pack — idempotently create the recommended baseline jobs (all 4, or the chosen ones). */
+export async function POST(req: Request) {
+  try {
+    const body = await readBody(req);
+    const wanted = body.reportTypes ? new Set(body.reportTypes) : null;
+    const starters = STARTER_JOBS.filter((s) => !wanted || wanted.has(s.reportType));
     const existingTypes = new Set(jobsDao.findAll().map((j) => j.reportType));
+    const settings = settingsDao.get();
+    const hasDefaults = (settings.globalRecipients ?? []).length > 0 || (settings.globalRecipientGroupIds ?? []).length > 0;
+    const needsDefault = starters.some(
+      (s) => !existingTypes.has(s.reportType) && !recipientGroupsDao.findByName(s.defaultGroupName),
+    );
+    let defaultRecipient: string | null = null;
+    if (needsDefault && !hasDefaults) {
+      const fallback = body.recipient || fallbackRecipient(req);
+      if (fallback) {
+        settingsDao.update({ globalRecipients: [fallback] });
+        defaultRecipient = fallback;
+      }
+    }
     const created = [];
-    for (const spec of STARTER_JOBS) {
+    for (const spec of starters) {
       if (existingTypes.has(spec.reportType)) continue;
       const { defaultGroupName, ...jobSpec } = spec;
       const group = recipientGroupsDao.findByName(defaultGroupName);
@@ -83,7 +140,8 @@ export async function POST() {
     return ok({
       createdCount: created.length,
       pausedCount: created.filter((j) => j.status !== "active").length,
-      skippedCount: STARTER_JOBS.length - created.length,
+      skippedCount: starters.length - created.length,
+      defaultRecipient,
       jobs: created,
     });
   } catch (err) {

@@ -256,6 +256,9 @@ export const recipientGroupUpdateSchema = z.object({
   name: z.string().min(1).max(120).optional(),
   description: z.string().max(500).optional(),
   staticMembers: z.array(z.string().email()).optional(),
+  /** Change the kind of group after it was made; people are kept. */
+  mode: z.enum(["create_entra", "link_entra", "local"]).optional(),
+  entraGroupId: z.string().min(1).optional(),
 });
 
 export const recipientGroupMemberSchema = z.discriminatedUnion("kind", [

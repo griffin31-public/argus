@@ -30,6 +30,7 @@ test.describe("Operator sign-in", () => {
     await page.getByLabel("Username").fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill("e2e password 123");
     await page.getByLabel("Confirm password").fill("e2e password 123");
+    await page.getByLabel("Email").fill("e2e-admin@example.com");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.locator("[data-testid=account-button]:visible")).toContainText("e2e-admin");

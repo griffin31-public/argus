@@ -87,6 +87,16 @@ export const yamlReportSchema = z
     permissions: z.array(z.string().min(1)).min(1).max(6),
     schedule: z.enum(["hourly", "daily", "weekly"]),
     group: z.string().min(1).max(80).optional(),
+    /** Headline number for the dashboard trend: a stat name, or "count". */
+    kpi: z
+      .object({
+        metric: z.string().regex(NAME),
+        label: z.string().min(2).max(60),
+        unit: z.literal("%").optional(),
+        good: z.enum(["up", "down"]),
+      })
+      .strict()
+      .optional(),
     tags: z.array(z.string().min(1).max(32)).max(8).optional(),
     maturity: z.enum(["stable", "preview"]).optional(),
     baselineSupport: z.boolean().default(true),
@@ -332,6 +342,7 @@ export function buildYamlReport(
     ...(spec.tags ? { tags: Object.freeze([...spec.tags]) as string[] } : {}),
     recommendedSchedule: spec.schedule,
     ...(spec.group ? { recommendedGroup: spec.group } : {}),
+    ...(spec.kpi ? { kpi: { ...spec.kpi } } : {}),
     ...(spec.concealmentNote ? { usageConcealmentNote: true } : {}),
     ...(spec.prerequisites ? { prerequisites: Object.freeze([...spec.prerequisites]) as string[] } : {}),
     source: "builtin",

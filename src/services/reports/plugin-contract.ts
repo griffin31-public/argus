@@ -195,6 +195,10 @@ export async function checkPluginContract(target: PluginContractTarget): Promise
           result.errors.push(`summary.variables["${k}"] must be string or finite number`);
         }
       }
+      const kpi = plugin.kpi?.metric;
+      if (kpi && kpi !== "count" && typeof summary.variables[kpi] !== "number") {
+        result.errors.push(`kpi.metric "${kpi}" must be a numeric key of summary.variables (or "count")`);
+      }
     }
 
     const rows = summary.rows ?? [];

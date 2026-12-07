@@ -35,7 +35,8 @@ test.describe("Catalog — discovery tile grid", () => {
   test("Q1: Create job deep-link funnels to creation page with report preselected", async ({ page }) => {
     await page.goto("/catalog");
     await page.getByTestId("catalog-create-risky-users").click();
-    await expect(page).toHaveURL(/\/jobs\/new\?report=risky-users/);
+    await expect(page).toHaveURL(/\?new=report:risky-users/);
+    await expect(page.getByTestId("report-panel")).toBeVisible();
   });
 
   test("E1.3: card body opens detail drawer (does not navigate)", async ({ page }) => {
@@ -107,7 +108,7 @@ test.describe("Catalog — discovery tile grid", () => {
     await expect(card.getByText("Based on report:")).toBeVisible();
 
     await page.getByTestId("catalog-setup-high-risk-user-containment").click();
-    const dialog = page.getByRole("dialog", { name: "New automation policy" });
+    const dialog = page.getByTestId("new-policy-panel");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText(/Starts in Audit mode/)).toBeVisible();
   });
@@ -151,4 +152,12 @@ test.describe("Catalog — discovery tile grid", () => {
     await expect(cards.first()).toBeVisible();
     expect(await cards.count()).toBe(await page.locator('[data-testid^="catalog-card-"][data-category="security"]').count());
   });
+});
+
+test("an automation offers the one-time automation-app setup right in the catalog", async ({ page }) => {
+  await page.goto("/catalog?type=automation");
+  await page.getByTestId("catalog-card-inactive-user-disable").click();
+  const setup = page.getByTestId("catalog-drawer-automation-app");
+  await expect(setup).toContainText("One-time setup");
+  await expect(setup.getByTestId("setup-deploy")).toHaveText("Connect the automation app");
 });

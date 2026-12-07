@@ -13,6 +13,7 @@ metrics:
 permissions:
   - LicenseAssignment.Read.All
 schedule: weekly
+kpi: { metric: needsAttention, label: Licences to review, good: down }
 group: Argus - M365 Operations
 tags:
   - licenses

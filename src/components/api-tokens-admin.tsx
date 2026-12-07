@@ -272,7 +272,7 @@ function CreateToken({ onCreated }: { onCreated: (token: string, name: string) =
 
   return (
     <form onSubmit={submit} data-testid="api-token-form" className="space-y-3 rounded-lg border border-border/60 bg-surface-2/30 p-3">
-      <div className="grid gap-3 sm:grid-cols-[1fr_140px_140px_auto] sm:items-end">
+      <div className="space-y-3">
         <div>
           <Label htmlFor="token-name">Name</Label>
           <Input

@@ -103,9 +103,10 @@ export async function createFirstUser(
   }
   const u = validateUsername(username);
   validatePassword(password);
-  const email = opts.email?.trim().toLowerCase() || undefined;
-  if (email && !isEmailAddress(email)) {
-    throw new ValidationError("Invalid email", { email: "Enter a valid email address" });
+  // Required: the first reports and password reset codes go to this address.
+  const email = opts.email?.trim().toLowerCase() ?? "";
+  if (!isEmailAddress(email)) {
+    throw new ValidationError("Enter your email address", { email: "Enter a valid email address" });
   }
   clearKeys(keys);
   return usersDao.create(u, await hashPassword(password), { role: "admin", email });

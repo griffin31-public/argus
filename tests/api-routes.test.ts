@@ -116,11 +116,11 @@ test("DELETE /api/templates/:id deletes custom and blocks default", async () => 
 });
 
 test("POST /api/onboarding/starter-pack is idempotent", async () => {
-  const first = await (await starterPackRoute.POST()).json();
+  const first = await (await starterPackRoute.POST(new Request("http://t", { method: "POST" }))).json();
   expect(first.success).toBe(true);
   expect(first.data.createdCount).toBe(4);
 
-  const second = await (await starterPackRoute.POST()).json();
+  const second = await (await starterPackRoute.POST(new Request("http://t", { method: "POST" }))).json();
   expect(second.data.createdCount).toBe(0);
   expect(second.data.skippedCount).toBe(4);
 });

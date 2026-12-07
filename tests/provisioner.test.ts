@@ -13,6 +13,7 @@ const { vaultService } = await import("../src/services/vault/vault");
 const { integrationsDao } = await import("../src/db/dao/integrations");
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
+const { settingsDao } = await import("../src/db/dao/settings");
 
 beforeAll(() => runMigrations());
 afterAll(() => {
@@ -238,16 +239,17 @@ describe("One-click Azure provisioner", () => {
     expect(done.result?.primaryDomain).toBe("contoso.com");
     expect(done.result?.clientId).toBe(APP_ID);
     expect(done.result?.grantedCount).toBe(requiredScopes().length);
-    expect(done.result?.provisionedGroups).toHaveLength(3);
-    // H2: "Manage Entra groups" is off by default, so Quick Setup creates local groups only.
-    expect(done.result?.provisionedGroups.every((g) => !g.entraLinked)).toBe(true);
+    // One Argus group, created in Entra ID (directory writes are on by default) and made the default recipients.
+    expect(done.result?.provisionedGroups).toHaveLength(1);
+    expect(done.result?.provisionedGroups[0]).toMatchObject({ name: "Argus - Report recipients", entraLinked: true });
+    expect(settingsDao.get().globalRecipientGroupIds).toEqual([done.result!.provisionedGroups[0].id]);
     expect(done.result?.dedicatedMailboxAddress).toBe("argus@contoso.com");
     expect(done.result?.dedicatedMailboxExists).toBe(true);
     expect(done.result?.mailboxCreated).toBe(true);
     expect(done.result?.mailbox).toBe("argus@contoso.com");
     expect(mock.stats().createdApp).toBe(true);
-    expect(mock.stats().createdGroups).toBe(0);
-    expect(mock.stats().addedMembers).toBe(0);
+    expect(mock.stats().createdGroups).toBe(1);
+    expect(mock.stats().addedMembers).toBe(1);
     expect(mock.stats().exoCreatedMailbox).toBe(true);
     expect(mock.stats().assignedExoRole).toBe(true);
     expect(mock.stats().revokedExoRole).toBe(true);

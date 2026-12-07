@@ -12,7 +12,7 @@ import { AppShell } from "@/components/app-shell";
 import { CatalogPermissionsBanner } from "@/components/catalog-permissions-banner";
 import { CatalogClient, type CatalogJobRef, type CatalogReport } from "@/components/catalog-client";
 import type { CatalogAutomationItem } from "@/components/automations-client";
-import { automationIntegrationInfo } from "@/app/automations/view";
+import { automationIntegrationInfo } from "@/services/automations/integration-info";
 import { parseCatalogTypeParam, type CatalogRunnerRef } from "@/lib/catalog-items";
 import { aiConfigService } from "@/services/ai/config";
 import { AGENT_TEMPLATES } from "@/services/agents/templates";

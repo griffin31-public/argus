@@ -38,8 +38,10 @@ describe("scopes per capability", () => {
     expect(caps.readScopes().length).toBeGreaterThan(5);
   });
 
-  test("stored opt-in drives requiredScopes and the Quick Setup sign-in scopes", () => {
-    expect(caps.directoryWritesEnabled()).toBe(false);
+  test("directory writes are on by default; turning them off drops Group.ReadWrite.All", () => {
+    expect(caps.directoryWritesEnabled()).toBe(true);
+    expect(requiredScopes()).toContain("Group.ReadWrite.All");
+    caps.setDirectoryWrites(false);
     expect(requiredScopes()).not.toContain("Group.ReadWrite.All");
     expect(deployScopes(false)).not.toContain("Group.ReadWrite.All");
     caps.setDirectoryWrites(true);
@@ -99,7 +101,8 @@ describe("directory writes are opt-in", () => {
     }),
   } as never;
 
-  test("group create and membership changes refuse without opt-in", async () => {
+  test("group create and membership changes refuse once an admin turned writes off", async () => {
+    caps.setDirectoryWrites(false);
     expect(createEntraSecurityGroup({ displayName: "G" }, { client })).rejects.toThrow(/Directory writes are off/);
     expect(addEntraGroupMember("g1", "u1", { client })).rejects.toThrow(/Directory writes are off/);
     const ok = await createEntraSecurityGroup({ displayName: "G" }, { client, directoryWrites: true });

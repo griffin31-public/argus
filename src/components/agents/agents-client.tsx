@@ -105,7 +105,7 @@ export function AgentsClient() {
                 An admin turns this on in the AI Agents integration after verifying a model provider.
               </p>
             </div>
-            <LinkButton href="/settings/integrations/ai-agents#ai-investigations" size="sm" data-testid="agents-enable-link">
+            <LinkButton href="/settings/ai" size="sm" data-testid="agents-enable-link">
               Open AI settings
             </LinkButton>
           </CardContent>

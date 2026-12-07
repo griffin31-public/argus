@@ -237,3 +237,36 @@ describe("recipient groups DAO, Graph sync & executor integration", () => {
     expect(body.data.memberCount).toBe(3);
   });
 });
+
+describe("changing a group's kind keeps its people", () => {
+  const client: GroupGraphClientLike = {
+    api() {
+      return {
+        select() { return this; },
+        filter() { return this; },
+        top() { return this; },
+        async get() { return { value: [] }; },
+        async delete() { return {}; },
+        async post() { return { id: "entra-new-1", displayName: "Kind Test", securityEnabled: true }; },
+      };
+    },
+  };
+
+  test("list → new Entra group links it; Entra → list keeps synced people as addresses", async () => {
+    const { changeRecipientGroupKind } = await import("../src/services/graph/groups");
+    const g = recipientGroupsDao.create({
+      name: "Kind Test", description: "", entraGroupId: null, entraDisplayName: null, managedByArgus: false,
+      staticMembers: ["outside@example.com"], cachedEntraMembers: [], lastSyncedAt: null, lastSyncError: null,
+    });
+
+    const linked = await changeRecipientGroupKind(g.id, { mode: "create_entra" }, { client, directoryWrites: true });
+    expect(linked).toMatchObject({ entraGroupId: "entra-new-1", managedByArgus: true });
+    expect(linked.staticMembers).toEqual(["outside@example.com"]);
+
+    recipientGroupsDao.update(g.id, { cachedEntraMembers: [{ id: "u1", displayName: "Dana", email: "dana@contoso.com", source: "entra" }] });
+    const local = await changeRecipientGroupKind(g.id, { mode: "local" }, { client, directoryWrites: true });
+    expect(local.entraGroupId).toBeNull();
+    expect(local.cachedEntraMembers).toEqual([]);
+    expect(local.staticMembers.sort()).toEqual(["dana@contoso.com", "outside@example.com"]);
+  });
+});

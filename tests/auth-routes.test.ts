@@ -74,15 +74,25 @@ describe("first-run setup", () => {
     accounts.resetAuthState();
   });
 
+  test("requires an email address for the first admin", async () => {
+    for (const email of [undefined, "", "not-an-email"]) {
+      const res = await setupRoute.POST(post("/api/auth/setup", { username: "admin", password: "correct horse battery", setupCode: CODE, email }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.fields).toEqual({ email: "Enter a valid email address" });
+    }
+    expect(usersDao.count()).toBe(0);
+  });
+
   test("creates the admin (argon2id, lowercased) and signs it in", async () => {
     // Case, spaces and dashes in the typed code do not matter.
     const typed = ` ${CODE.replaceAll("-", "").toLowerCase()} `;
-    const res = await setupRoute.POST(post("/api/auth/setup", { username: "Admin", password: "correct horse battery", setupCode: typed }));
+    const res = await setupRoute.POST(post("/api/auth/setup", { username: "Admin", password: "correct horse battery", setupCode: typed, email: "Admin@Contoso.com" }));
     expect(res.status).toBe(200);
     expect(await cookieUser(res)).toBe("admin");
     const u = usersDao.findByUsername("admin")!;
     expect(u.passwordHash.startsWith("$argon2id$")).toBe(true);
     expect(u.passwordHash).not.toContain("correct horse");
+    expect(u.email).toBe("admin@contoso.com");
   });
 
   test("cannot run twice", async () => {

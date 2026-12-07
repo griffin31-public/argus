@@ -22,7 +22,8 @@ export function LoginForm() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [setupCode, setSetupCode] = useState("");
+  // install.sh prints /login?setup=<code> so first sign-in needs no typing.
+  const [setupCode, setSetupCode] = useState(params.get("setup") ?? "");
   // Errors from the Microsoft sign-in callback arrive as ?error=…
   const [error, setError] = useState<string | null>(params.get("error"));
   const [busy, setBusy] = useState(false);
@@ -33,6 +34,15 @@ export function LoginForm() {
   const [forgot, setForgot] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [email, setEmail] = useState("");
+
+  useEffect(() => {
+    // Keep the code out of the address bar once it is in the form.
+    if (params.has("setup")) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("setup");
+      window.history.replaceState(null, "", url);
+    }
+  }, [params]);
 
   useEffect(() => {
     void fetch("/api/auth/setup")
@@ -167,8 +177,8 @@ export function LoginForm() {
                   aria-describedby="setup-code-hint"
                 />
                 <p id="setup-code-hint" className="mt-1.5 text-xs text-fg-muted">
-                  Proves you run this server. It&apos;s in the Argus log, or run{" "}
-                  <code className="font-mono text-fg">docker exec argus bun run auth:setup-code</code>.
+                  Proves you run this server. <code className="font-mono text-fg">./install.sh</code> printed it when
+                  Argus started; it&apos;s also in the Argus log.
                 </p>
               </div>
             )}
@@ -221,18 +231,19 @@ export function LoginForm() {
             )}
             {isSetup && (
               <div>
-                <Label htmlFor="setup-email">Email (optional)</Label>
+                <Label htmlFor="setup-email">Email</Label>
                 <Input
                   id="setup-email"
                   name="email"
                   type="email"
                   autoComplete="email"
+                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   aria-describedby="setup-email-hint"
                 />
                 <p id="setup-email-hint" className="mt-1.5 text-xs text-fg-muted">
-                  Where password reset codes go.
+                  Your first reports are sent here, and so are password reset codes.
                 </p>
               </div>
             )}
@@ -241,7 +252,7 @@ export function LoginForm() {
                 {error}
               </p>
             )}
-            <Button type="submit" disabled={busy || mode === "loading" || !username || !password || (isSetup && !setupCode)}>
+            <Button type="submit" disabled={busy || mode === "loading" || !username || !password || (isSetup && (!setupCode || !email.trim()))}>
               {busy ? (isSetup ? "Creating…" : "Signing in…") : isSetup ? "Create account" : "Sign in"}
             </Button>
             {!isSetup && mode === "login" && canReset && (

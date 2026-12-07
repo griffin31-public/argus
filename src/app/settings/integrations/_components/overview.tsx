@@ -72,8 +72,16 @@ export function IntegrationOverview() {
           <Card key={integration.id} className="flex flex-wrap items-center justify-between gap-3 p-4" data-testid={`${integration.id}-integration-overview`}>
             <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-fg">
               <IconMicrosoft365 className="h-5 w-5 shrink-0" />{integration.title}
+              <span className="rounded border border-border/70 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-fg-muted"
+                data-testid={`${integration.id}-integration-need`}>
+                {integration.id === "reporting" ? "Required" : "Optional"}
+              </span>
             </h3>
-            {data && !error ? <div className="flex flex-wrap items-center gap-2">
+            {/* AI is not in the first release: no setup button, same note as Settings → AI. */}
+            {integration.id === "ai-agents" ? (
+              <span className="rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary"
+                data-testid="ai-agents-coming-soon">Coming soon</span>
+            ) : data && !error ? <div className="flex flex-wrap items-center gap-2">
               <IntegrationStatusBadge configured={configured} health={health} />
               <LinkButton href={integration.href} variant={configured ? "outline" : "primary"} size="sm"
                 aria-label={`${action} ${integration.title}`}>{action}</LinkButton>

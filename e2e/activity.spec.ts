@@ -1,11 +1,21 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Activity — unified runs, logs and events", () => {
-  test("sidebar is Dashboard, Activity, Investigations, Catalog, Templates + Users (admin), Settings", async ({ page }) => {
+  test("sidebar: Menu (Dashboard, Jobs, Catalog) then Tenant, Activity last (Investigations only once AI is on)", async ({ page }) => {
     await page.goto("/dashboard");
     const aside = page.locator("aside").first();
     const links = aside.locator("nav a");
-    await expect(links).toHaveText(["Dashboard", "Activity", "Investigations", "Catalog", "Templates", "Users", "Settings"]);
+    await expect(links).toHaveText([
+      "Dashboard",
+      "Jobs",
+      "Catalog",
+      "Integrations",
+      "Users & roles",
+      "Groups",
+      "Backups",
+      "Settings",
+      "Activity",
+    ]);
     await expect(aside.getByTestId("nav-automations")).toHaveCount(0);
     await expect(aside.getByTestId("nav-activity")).toBeVisible();
     await expect(aside.getByTestId("nav-logs")).toHaveCount(0);
@@ -51,10 +61,64 @@ test.describe("Activity — unified runs, logs and events", () => {
   });
 });
 
-test("automation policy pages highlight Dashboard; run pages highlight Activity", async ({ page }) => {
+test("automation policy pages highlight Jobs; run pages highlight Activity", async ({ page }) => {
   await page.goto("/automations");
+  await expect(page).toHaveURL(/\/jobs$/);
   const aside = page.locator("aside").first();
-  await expect(aside.getByTestId("nav-dashboard")).toHaveAttribute("aria-current", "page");
+  await expect(aside.getByTestId("nav-jobs")).toHaveAttribute("aria-current", "page");
   await page.goto("/automations/runs");
   await expect(page.locator("aside").first().getByTestId("nav-activity")).toHaveAttribute("aria-current", "page");
+});
+
+test("an automation opens its own edit page from the dashboard", async ({ page }) => {
+  const res = await page.request.post("/api/automations", {
+    data: {
+      name: "E2E Edit Automation",
+      automationType: "inactive-user-disable",
+      mode: "audit",
+      scheduleType: "manual",
+      params: {},
+    },
+  });
+  expect(res.ok()).toBeTruthy();
+  const id = (await res.json()).data.id as string;
+  await page.goto(`/automations/${id}/edit`);
+  await expect(page.getByRole("heading", { name: "E2E Edit Automation" })).toBeVisible();
+  await page.getByTestId("policy-name").fill("E2E Edited Automation");
+  await page.getByTestId("policy-save").click();
+  await expect(page.getByRole("heading", { name: "E2E Edited Automation" })).toBeVisible();
+  await expect(page.getByTestId("policy-mode-enforce")).toBeDisabled(); // no audit of these settings yet
+});
+
+test("Settings rows open side panels; AI says Coming soon; Backups lives in the sidebar", async ({ page }) => {
+  await page.goto("/settings/ai");
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByTestId("settings-tab-ai")).toHaveCount(0);
+  await expect(page.getByTestId("ai-coming-soon")).toBeDisabled();
+  await expect(page.getByTestId("ai-coming-soon")).toContainText("Coming soon");
+
+  await page.getByTestId("row-api").click();
+  await expect(page.getByTestId("api-panel")).toBeVisible();
+  await expect(page.getByTestId("api-tokens-admin")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("api-panel")).toHaveCount(0);
+
+  await page.goto("/settings/api");
+  await expect(page).toHaveURL(/\/settings$/);
+
+  await page.goto("/settings/backups");
+  await expect(page).toHaveURL(/\/backups$/);
+  await expect(page.getByTestId("backups-panel")).toBeVisible();
+  await page.getByTestId("row-snapshots").click();
+  await expect(page.getByTestId("snapshots-panel")).toBeVisible();
+  await expect(page.getByTestId("backup-now")).toBeVisible();
+});
+
+test("Groups is its own page in the sidebar: just the list of groups", async ({ page }) => {
+  await page.goto("/dashboard");
+  await page.getByTestId("nav-groups").click();
+  await expect(page).toHaveURL(/\/settings\/recipients$/);
+  await expect(page.getByTestId("toggle-create-group")).toBeVisible();
+  await expect(page.getByTestId("global-recipients")).toHaveCount(0);
+  await expect(page.getByTestId("settings-tab-recipients")).toHaveCount(0);
 });

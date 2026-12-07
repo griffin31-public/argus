@@ -160,6 +160,16 @@ export const executionsDao = {
     return row ? row.recordsProcessed : null;
   },
 
+  /** Metric snapshots for a job since `sinceIso`, oldest first (dashboard trend). */
+  metricHistory(jobId: string, sinceIso: string): Array<{ startedAt: string; metricsSnapshot: Record<string, number> | null }> {
+    return getDb()
+      .select({ startedAt: executions.startedAt, metricsSnapshot: executions.metricsSnapshot })
+      .from(executions)
+      .where(and(eq(executions.jobId, jobId), gte(executions.startedAt, sinceIso), isNotNull(executions.metricsSnapshot)))
+      .orderBy(executions.startedAt)
+      .all();
+  },
+
   /** Most recent prior value of `metric` from metricsSnapshot (skips runs without snapshots and omits outputHtml). */
   latestMetricsForJob(jobId: string, excludeExecutionId: string, metric: string): number | null {
     const rows = getDb()

@@ -11,7 +11,7 @@ import { mapScopesToRoleIds, buildRequiredResourceAccess, GRAPH_APP_ID } from ".
 import { auditDao } from "@/db/dao/audit";
 import { recipientGroupsDao } from "@/db/dao/recipient-groups";
 import { settingsDao } from "@/db/dao/settings";
-import { STANDARD_RECIPIENT_GROUPS } from "./groups";
+import { DEFAULT_RECIPIENT_GROUP_NAME, STANDARD_RECIPIENT_GROUPS, setAsDefaultRecipients } from "./groups";
 import { directoryWritesEnabled } from "./capabilities";
 import { provisionSharedMailboxViaExo } from "./exchange-admin";
 import { AUTHORIZE_CALLBACK_PATH, isAlreadyAssignedError } from "@/lib/graph-consent";
@@ -561,6 +561,8 @@ async function runProvisioningPipeline(
         entraLinked: Boolean(entraGroupId),
       });
     }
+    const argusGroup = provisionedGroups.find((g) => g.name === DEFAULT_RECIPIENT_GROUP_NAME);
+    if (argusGroup) setAsDefaultRecipients(argusGroup.id);
     const entraGroupCount = provisionedGroups.filter((g) => g.entraLinked).length;
     setStep(session, "groups", {
       status: "done",

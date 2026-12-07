@@ -1,7 +1,6 @@
-import { AutomationsView } from "../view";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
+/** Automation runs are listed in Activity. */
 export default function Page() {
-  return <AutomationsView tab="runs" title="Automation Runs" />;
+  redirect("/activity?source=automation");
 }

@@ -22,7 +22,7 @@ export default async function EditJobPage({
   const { paused } = await searchParams;
   return (
     <AppShell title="Edit job">
-      <div className="mx-auto max-w-2xl space-y-4">
+      <div className="space-y-4">
         <div className="flex justify-end">
           <LinkButton href={`/jobs/new?clone=${id}`} variant="outline" size="sm" data-testid="duplicate-job">
             Duplicate

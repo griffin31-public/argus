@@ -20,6 +20,14 @@ export type PluginIconKey =
 export type PluginDataSource = "graph-v1" | "graph-beta" | "usage-csv";
 
 /** A built-in or plugin-provided report type from the Catalog (PRD §10). */
+export interface ReportKpi {
+  metric: string;
+  label: string;
+  unit?: "%";
+  /** Which direction is an improvement (colours the change arrow). */
+  good: "up" | "down";
+}
+
 export interface ReportDefinition<Row = Record<string, unknown>> {
   /** Stable identifier stored on jobs.reportType. */
   id: string;
@@ -55,6 +63,8 @@ export interface ReportDefinition<Row = Record<string, unknown>> {
   docsPath?: string;
   /** Default send rule applied when the report is enabled from the catalog. */
   recommendedRule?: ConditionalRules;
+  /** Headline number for the dashboard trend chart: a key of `summary.variables`, or "count". */
+  kpi?: ReportKpi;
   /** Fetch the raw rows via the injected transport. */
   fetch(transport: GraphTransport, params: Record<string, unknown>): Promise<Row[]>;
   /** Derive template variables from the fetched rows. */

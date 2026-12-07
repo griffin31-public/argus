@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default function MyAccountPage() {
   return (
     <AppShell title="My account">
-      <div className="mx-auto max-w-3xl">
+      <div>
         <Suspense>
           <AccountCard />
         </Suspense>

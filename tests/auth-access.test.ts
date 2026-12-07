@@ -105,8 +105,9 @@ describe("isAuthenticated", () => {
 
   test("ARGUS_AUTH_MODE=off allows everything; anything else keeps the gate on", async () => {
     expect(authMode({ ARGUS_AUTH_MODE: "off" })).toBe("off");
-    expect(authMode({})).toBe("access-key");
-    expect(authMode({ ARGUS_AUTH_MODE: "OFF" })).toBe("access-key");
+    expect(authMode({})).toBe("password");
+    expect(authMode({ ARGUS_AUTH_MODE: "access-key" })).toBe("password");
+    expect(authMode({ ARGUS_AUTH_MODE: "OFF" })).toBe("password");
     expect(await isAuthenticated(new Request("http://x/"), { ARGUS_AUTH_MODE: "off" })).toBe(true);
   });
 });

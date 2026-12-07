@@ -86,7 +86,7 @@ export function ProposalsClient() {
                     {p.policyId && (
                       <>
                         {" · "}
-                        <Link href="/automations" className="text-primary hover:underline">Open automation</Link>
+                        <Link href={`?edit=automation:${encodeURIComponent(p.policyId)}`} className="text-primary hover:underline">Open automation</Link>
                       </>
                     )}
                   </p>

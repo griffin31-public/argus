@@ -57,7 +57,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   return (
     <AppShell
       title="Compare executions"
-      actions={<LinkButton href={`/executions/${a}`} variant="outline" size="sm">← Back</LinkButton>}
+      actions={<LinkButton href={`/runs/${a}`} variant="outline" size="sm">← Back</LinkButton>}
     >
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2">

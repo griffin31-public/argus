@@ -53,7 +53,7 @@ export function CreateJobClient({
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="space-y-5">
       {!cloneId && (
         <div>
           <p className="mb-2 text-[10px] uppercase tracking-wider text-fg-muted/60">Quick setup</p>

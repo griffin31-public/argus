@@ -23,6 +23,7 @@ import {
 } from "@/components/automations-client";
 import { cn } from "@/lib/utils";
 import { CatalogAgents, agentTemplateMatches, type CatalogAgentTemplate } from "@/components/agents/catalog-agents";
+import { ConnectStep } from "@/components/setup-card/connect-step";
 import {
   CATALOG_CATEGORIES,
   automatedStateLabel,
@@ -85,10 +86,10 @@ const CATEGORY_LABEL: Record<CategoryFilter, string> = {
   custom: "Custom",
 };
 
-const DATA_SOURCE_BADGE: Record<PluginDataSource, { short: string; long: string; tone: string }> = {
-  "graph-v1": { short: "Graph v1.0", long: "Microsoft Graph v1.0", tone: "text-fg-muted" },
-  "graph-beta": { short: "Graph Beta", long: "Microsoft Graph Beta", tone: "text-warning" },
-  "usage-csv": { short: "Usage CSV", long: "M365 Usage Reports CSV", tone: "text-info" },
+const DATA_SOURCE_BADGE: Record<PluginDataSource, { long: string }> = {
+  "graph-v1": { long: "Microsoft Graph v1.0" },
+  "graph-beta": { long: "Microsoft Graph Beta" },
+  "usage-csv": { long: "M365 Usage Reports CSV" },
 };
 
 const CADENCE_LABEL: Record<"hourly" | "daily" | "weekly", string> = {
@@ -640,37 +641,22 @@ export function CatalogClient({
     if (def) setCreating(def);
   }
 
+  /** Plain status for the card; scope names and counts live in the drawer. */
   function readinessFor(item: CatalogItem): { label: string; hasGap: boolean; ready: boolean } {
+    const gap = { label: "Needs permission", hasGap: true, ready: false };
     if (item.type === "automation") {
-      const n = item.requiredPermissions.length;
-      const scopes = `${n} write scope${n === 1 ? "" : "s"}`;
-      if (automationIntegration && !automationIntegration.configured) {
-        return { label: "Automation app not connected", hasGap: true, ready: false };
-      }
-      const missingCount = item.requiredPermissions.filter((p) => automationMissingSet.has(p)).length;
-      if (missingCount > 0) {
-        return { label: `${missingCount} missing scope${missingCount === 1 ? "" : "s"}`, hasGap: true, ready: false };
-      }
+      if (automationIntegration && !automationIntegration.configured) return gap;
+      if (item.requiredPermissions.some((p) => automationMissingSet.has(p))) return gap;
       const ready = automationIntegration?.status === "connected";
-      return { label: ready ? `Ready · ${scopes}` : scopes, hasGap: false, ready };
+      return { label: ready ? "Ready" : "Not connected", hasGap: false, ready };
     }
     const concrete = item.requiredPermissions.filter((p) => !p.startsWith("("));
-    if (concrete.length === 0) return { label: "Custom scope", hasGap: false, ready: true };
-    const missingCount = concrete.filter((p) => reportMissingSet.has(p)).length;
-    if (missingCount > 0) {
-      return {
-        label: `${missingCount} missing scope${missingCount === 1 ? "" : "s"}`,
-        hasGap: true,
-        ready: false,
-      };
-    }
-    const prefix = permStatus === "ok" ? "Ready" : `${concrete.length} scope${concrete.length === 1 ? "" : "s"}`;
-    return {
-      label: permStatus === "ok" ? `${prefix} · ${concrete.length} scope${concrete.length === 1 ? "" : "s"}` : prefix,
-      hasGap: false,
-      ready: permStatus === "ok",
-    };
+    if (concrete.length === 0) return { label: "Ready", hasGap: false, ready: true };
+    if (concrete.some((p) => reportMissingSet.has(p))) return gap;
+    const ready = permStatus === "ok";
+    return { label: ready ? "Ready" : "Not connected", hasGap: false, ready };
   }
+
 
   // Esc + body scroll lock while drawer open (Esc is left to the setup dialog while it is open).
   useEffect(() => {
@@ -769,7 +755,7 @@ export function CatalogClient({
     }
     return (
       <Link
-        href={`/jobs/new?report=${item.id}`}
+        href={`?new=report:${encodeURIComponent(item.id)}`}
         data-testid={`catalog-create-${item.id}`}
         onClick={(e) => e.stopPropagation()}
         className={
@@ -942,7 +928,7 @@ export function CatalogClient({
                 testId={`catalog-type-${t}`}
               />
             ))}
-            {agents && (
+            {agents && (agents.aiEnabled || agentView) && (
               <FacetRow
                 active={agentView}
                 onClick={() => setTypeFilter("agent")}
@@ -1199,7 +1185,6 @@ export function CatalogClient({
           <div className="divide-y divide-border/50">
             {filtered.map((item) => {
               const readiness = readinessFor(item);
-              const dataSource = DATA_SOURCE_BADGE[item.dataSource];
               const cadence = CADENCE_LABEL[item.recommendedSchedule];
               return (
                 <div
@@ -1238,7 +1223,6 @@ export function CatalogClient({
                   </div>
                   <div className="flex shrink-0 items-center gap-4 font-mono text-[11px]">
                     <span className="hidden text-fg-muted md:inline">{cadence}</span>
-                    <span className={cn("hidden sm:inline", dataSource.tone)}>{dataSource.short}</span>
                     <span className={readiness.hasGap ? "text-warning" : "text-fg-muted"}>{readiness.label}</span>
                     {renderPrimaryCta(item, true)}
                   </div>
@@ -1365,17 +1349,22 @@ export function CatalogClient({
 
               {selected.type === "automation" && automationIntegration && !automationIntegration.configured && (
                 <div
-                  className="rounded-lg border border-warning/30 bg-warning/5 px-3.5 py-2.5 text-xs"
+                  className="rounded-lg border border-info/30 bg-info/5 px-3.5 py-3 text-xs"
                   data-testid="catalog-drawer-automation-app"
                 >
-                  <p className="font-semibold text-fg">Automation app not connected</p>
-                  <p className="mt-0.5 text-fg-muted">
-                    Automations run through a separate write-capable Entra app, so your reporting app stays read-only.
-                    You can set the policy up now; audit runs need the app.
+                  <p className="font-semibold text-fg">One-time setup: let Argus make changes</p>
+                  <p className="mb-2.5 mt-0.5 text-fg-muted">
+                    Reports only read your tenant. Automations change it, so Argus uses a separate Microsoft app that can write;
+                    your reporting app stays read-only. Nothing changes until you switch an automation to Enforce.
                   </p>
-                  <Link href="/settings/integrations/reporting" className="mt-1 inline-block font-medium text-primary hover:underline">
-                    Connect in Integrations →
-                  </Link>
+                  <ConnectStep
+                    provider="microsoft365-automation"
+                    label="Connect the automation app"
+                    handByHandHref="/settings/integrations/automation"
+                    connected={false}
+                    tenant=""
+                    onConnected={() => router.refresh()}
+                  />
                 </div>
               )}
 
@@ -1587,7 +1576,7 @@ export function CatalogClient({
                           </span>
                         </span>
                         <Link
-                          href={selected.type === "automation" ? "/automations" : `/jobs/${r.id}/edit`}
+                          href={selected.type === "automation" ? `?edit=automation:${encodeURIComponent(r.id)}` : `?edit=job:${encodeURIComponent(r.id)}`}
                           className="shrink-0 text-[11px] font-medium text-primary hover:underline"
                         >
                           {selected.type === "automation" ? "Manage →" : "Edit →"}
@@ -1629,8 +1618,8 @@ export function CatalogClient({
               {selected.type === "automation" ? (
                 <>
                   {selectedRunners.length > 0 && (
-                    <LinkButton href="/automations" variant="secondary" size="md" className="flex-1 whitespace-nowrap">
-                      View policies
+                    <LinkButton href="/jobs" variant="secondary" size="md" className="flex-1 whitespace-nowrap">
+                      View in Jobs
                     </LinkButton>
                   )}
                   <Button
@@ -1660,7 +1649,7 @@ export function CatalogClient({
                     </Button>
                   )}
                   <LinkButton
-                    href={`/jobs/new?report=${selected.id}`}
+                    href={`?new=report:${encodeURIComponent(selected.id)}`}
                     variant="primary"
                     size="md"
                     className="flex-1 whitespace-nowrap"

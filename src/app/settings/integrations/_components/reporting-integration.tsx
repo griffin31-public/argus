@@ -640,7 +640,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
             <span className={testSteps.auth?.ok ? "text-success" : "text-danger"}>
               {testSteps.auth?.ok ? `✓ 1. Entra Auth (${testSteps.auth.latencyMs} ms)` : `✕ 1. Entra Auth: ${testSteps.auth?.error}`}
             </span>
-            {testSteps.auth?.requestId && <span className="font-mono text-[10px] text-fg-muted">req: {testSteps.auth.requestId}</span>}
+            {testSteps.auth?.requestId && !testSteps.auth.ok && <span className="font-mono text-[10px] text-fg-muted">req: {testSteps.auth.requestId}</span>}
           </div>
           <div className="flex items-center justify-between">
             <span className={testSteps.permissions?.ok ? "text-success" : "text-warning"}>
@@ -648,7 +648,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                 ? `✓ 2. Permissions (${testSteps.permissions.granted.length} verified)`
                 : `! 2. Permissions: ${testSteps.permissions?.error ?? `${testSteps.permissions?.missing.length ?? 0} missing`}`}
             </span>
-            {testSteps.permissions?.requestId && <span className="font-mono text-[10px] text-fg-muted">req: {testSteps.permissions.requestId}</span>}
+            {testSteps.permissions?.requestId && !testSteps.permissions.ok && <span className="font-mono text-[10px] text-fg-muted">req: {testSteps.permissions.requestId}</span>}
           </div>
           <div className={testSteps.mailbox?.ok ? "text-success" : "text-warning"}>
             {testSteps.mailbox?.ok ? `✓ 3. Mailbox (${testSteps.mailbox.note})` : `! 3. Mailbox: ${testSteps.mailbox?.note}`}
@@ -1344,6 +1344,8 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
         </details>
       </Card>
       <Card>
+        <details data-testid="webhooks-advanced">
+          <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-fg">Webhooks (optional)</summary>
         <CardContent className="p-0">
             {/* Webhooks */}
             <div className="space-y-4 p-5">
@@ -1402,6 +1404,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
               </div>
             </div>
         </CardContent>
+        </details>
       </Card>
     </>
   );

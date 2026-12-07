@@ -1,6 +1,8 @@
-import { redirect } from "next/navigation";
+import { UsersAdmin } from "@/components/users-admin";
 
-/** Users moved out of Settings to its own page. */
-export default function OldUsersPage() {
-  redirect("/users");
+export const dynamic = "force-dynamic";
+
+/** Settings → Users: who can sign in and what they can do (admins only). */
+export default function UsersSettingsPage() {
+  return <UsersAdmin />;
 }
