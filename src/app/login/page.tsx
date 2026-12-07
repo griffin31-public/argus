@@ -16,13 +16,12 @@ function CoffeeIcon() {
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-screen flex-col bg-bg px-4">
-      <div className="flex flex-1 items-center justify-center py-12">
-        <Suspense>
-          <LoginForm />
-        </Suspense>
-      </div>
-      <footer className="pb-7 text-center text-sm text-fg-muted" data-testid="login-footer">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-bg px-4 py-12">
+      <Suspense>
+        <LoginForm />
+      </Suspense>
+      {/* Sits right under the form, so the page reads as one block on tall screens. */}
+      <footer className="mt-12 w-full max-w-[440px] border-t border-border pt-6 text-center text-sm text-fg-muted" data-testid="login-footer">
         <a
           href="https://www.griffin31.com/"
           target="_blank"
