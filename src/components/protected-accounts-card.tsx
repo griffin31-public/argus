@@ -120,9 +120,7 @@ export function ProtectedAccountsCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-xs text-fg-muted/80 leading-relaxed">
-          Users, groups and apps that no automation changes, such as break-glass and service accounts. A group protects all
-          its members. Every run checks this list first; an entry Argus can&apos;t find in the tenant stops the run. Break-glass
-          entries are also the default for the Conditional Access guardrails when their own break-glass setting is empty.
+          No automation changes these users, groups or apps. A group covers its members.
         </p>
 
         {entries.length > 0 && (
@@ -181,8 +179,8 @@ export function ProtectedAccountsCard() {
           />
           <p className="text-xs text-fg-muted/80">
             {mode === "report"
-              ? "The run lists a report-only \"skipped: protected\" line for it, so you can see the protection worked."
-              : "The run leaves it out; only the run summary says how many were skipped."}
+              ? "Listed in the run as skipped."
+              : "Only counted in the run summary."}
           </p>
         </div>
 

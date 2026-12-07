@@ -141,11 +141,11 @@ export function PolicyEditor({ policy, initial, paramSchema, recipientGroups, au
           </div>
           <p className="text-xs text-fg-muted">{MODE_HINT[policy.mode]}</p>
           {policy.mode === "audit" && !auditedSinceChange && (
-            <p className="text-xs text-fg-muted">Run an audit of the current settings first, then review it. Enforce is available after that.</p>
+            <p className="text-xs text-fg-muted">Run an audit first. Then you can enforce.</p>
           )}
           {confirming && (
             <div className="space-y-3 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm">
-              <p>Enforce makes real changes in your tenant on every scheduled run, up to the max changes per run.</p>
+              <p>Enforce changes your tenant on every run.</p>
               <div className="flex gap-2">
                 <Button
                   variant="danger"

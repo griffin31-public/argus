@@ -271,7 +271,7 @@ export function GroupPanel({
       </PanelSection>
 
       <PanelSection title={`Where to · ${whereItems.length}`}>
-        <p className="text-xs text-fg-muted">The reports and automations that email this group. Same as picking it under &ldquo;Send to&rdquo; on a report.</p>
+        <p className="text-xs text-fg-muted">Reports and automations that email this group.</p>
         {whereItems.length > 0 && (
           <div className="flex flex-wrap gap-1.5" data-testid="group-where">
             {whereItems.map((s) => (

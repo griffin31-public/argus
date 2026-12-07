@@ -106,7 +106,7 @@ export function AddUser({ onDone }: { onDone: (n: Notice) => Promise<void> }) {
         </label>
       ) : (
         <p className="text-[12px] text-fg-muted">
-          Argus emails them a one-time password. It works for one sign-in, then they must choose their own.
+          Argus emails a one-time password.
         </p>
       )}
       <p className="text-[12px] text-fg-muted" data-testid="user-add-role-hint">

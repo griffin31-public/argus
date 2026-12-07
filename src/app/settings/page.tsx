@@ -388,7 +388,7 @@ export default function GeneralSettingsPage() {
       {panel === "quiet" && (
         <SidePanel testId="quiet-panel" title="Quiet times" subtitle="Maintenance windows" onClose={close}>
           <p className="text-xs text-fg-muted">
-            No report emails go out during these times. Reports still run and keep their history. Weekly times use {state.timezone.replace(/_/g, " ")}.
+            No report emails during these times. Times are in {state.timezone.replace(/_/g, " ")}.
           </p>
           {windows.length > 0 && (
             <ul className="divide-y divide-border/40 rounded-lg border border-border/50">

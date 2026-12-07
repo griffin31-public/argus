@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
 import { hasMasterKey } from "@/config/env";
@@ -66,13 +65,6 @@ export default function DashboardPage() {
         />
       ) : (
         <div className="space-y-6" data-testid="dashboard-pulse">
-          <p className="text-sm text-fg-muted">
-            Today&apos;s tenant pulse. Exceptions surface here first; manage every report and automation in{" "}
-            <Link href="/jobs" className="font-medium text-primary hover:underline">
-              Jobs
-            </Link>
-            .
-          </p>
           <NeedsALook items={attention} totalJobs={cards.length} activeJobs={activeJobs} />
           <TrendPanel trends={isBuild ? [] : kpiTrends(cards)} now={new Date().toISOString()} />
           <ComingUp items={comingUp(cards, 5)} totalJobs={cards.length} />

@@ -186,13 +186,12 @@ export function SetupCard({ state }: { state: SetupState }) {
             <div className="space-y-2">
               <h2 className="text-2xl font-semibold text-fg">Welcome to Argus</h2>
               <p className="text-sm leading-relaxed text-fg-muted">
-                Argus watches your Microsoft 365 tenant and emails you only when something matters: risky users, missing MFA,
-                app secrets about to expire, licenses nobody uses.
+                Argus emails you when something in Microsoft 365 needs a look.
               </p>
             </div>
             <ol className="space-y-3">
               {[
-                ["Connect Microsoft 365", "Sign in once as a Global Administrator. Argus creates its own read-only app."],
+                ["Connect Microsoft 365", "Sign in once as a Global Administrator."],
                 ["Send a test email", "Pick the mailbox reports come from and check one arrives."],
                 ["Turn on reports", "Start with four reports most admins want. The first one runs right away."],
               ].map(([title, text], i) => (
@@ -245,7 +244,7 @@ export function SetupCard({ state }: { state: SetupState }) {
               <section className="space-y-4">
                 <h2 className="text-xl font-semibold text-fg">Connect Microsoft 365</h2>
                 <p className="text-sm leading-relaxed text-fg-muted">
-                  Argus creates its own read-only app in your tenant. You sign in once as a Global Administrator; the app&apos;s key never leaves this server.
+                  Sign in once as a Global Administrator. Argus creates its own app in your tenant.
                 </p>
                 <ConnectStep
                   connected={done[0]}

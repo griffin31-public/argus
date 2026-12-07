@@ -790,7 +790,7 @@ export function CatalogClient({
                 <span aria-hidden className="ml-2 inline-block text-xs text-fg-muted transition-transform group-open/packs:rotate-90">›</span>
               </h2>
               <p className="text-[12px] text-fg-muted/80">
-                Set up several reports at once, or add automation policies in Audit mode (no changes until you enforce).
+                Add several at once. Automations start in Audit.
               </p>
             </div>
             {packMsg && (
@@ -1354,8 +1354,7 @@ export function CatalogClient({
                 >
                   <p className="font-semibold text-fg">One-time setup: let Argus make changes</p>
                   <p className="mb-2.5 mt-0.5 text-fg-muted">
-                    Reports only read your tenant. Automations change it, so Argus uses a separate Microsoft app that can write;
-                    your reporting app stays read-only. Nothing changes until you switch an automation to Enforce.
+                    Automations use a separate app that can write. Nothing changes until Enforce.
                   </p>
                   <ConnectStep
                     provider="microsoft365-automation"
@@ -1556,7 +1555,7 @@ export function CatalogClient({
                 {selectedRunners.length === 0 ? (
                   <p className="text-xs text-fg-muted">
                     {selected.type === "automation"
-                      ? "Not set up yet — new policies start in Audit mode and change nothing."
+                      ? "Not set up yet. Starts in Audit."
                       : "Not scheduled yet — enable in 1 click below or customize cadence."}
                   </p>
                 ) : (

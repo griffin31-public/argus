@@ -262,9 +262,8 @@ export function BackupsClient() {
             {busy === "now" ? "Backing up…" : "Back up now"}
           </Button>
           <p className="text-xs leading-relaxed text-fg-muted">
-            Argus copies its whole database every day at 03:17 and before each upgrade, keeping the newest {view.keepDaily}{" "}
-            daily copies in <code className="text-[12px]">{view.dir}</code>. A copy restores only with the same{" "}
-            <code className="text-[12px]">ARGUS_MASTER_KEY</code>, so keep that key somewhere other than this server.
+            Daily at 03:17, newest {view.keepDaily} kept. Restoring needs the same{" "}
+            <code className="text-[12px]">ARGUS_MASTER_KEY</code>: keep a copy off this server.
           </p>
           {nowMsg && <p className={cn("text-xs", nowMsg.ok ? "text-success" : "text-danger")} data-testid="backup-now-result">{nowMsg.text}</p>}
           {view.snapshots.length === 0 ? (
@@ -295,8 +294,7 @@ export function BackupsClient() {
       {panel === "offsite" && (
         <SidePanel testId="offsite-panel" title="Off-server copy" subtitle={remoteStatus} onClose={() => setPanel(null)}>
           <p className="text-xs leading-relaxed text-fg-muted">
-            Optional. After each snapshot, Argus also uploads it to storage you own, so a lost disk or volume doesn&apos;t
-            take the backups with it. Argus holds a key that can only write there.
+            Optional. Uploads each backup to your own storage, with a write-only key.
           </p>
           {last && (
             <p className={cn("text-[12px]", last.ok ? "text-fg-muted" : "text-danger")} data-testid="remote-last">

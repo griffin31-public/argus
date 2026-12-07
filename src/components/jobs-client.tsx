@@ -86,9 +86,6 @@ export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
 
   return (
     <div className="space-y-5" data-testid="jobs-page">
-      <p className="text-sm text-fg-muted">
-        Every report and automation set up for this tenant. Click a row to change it, or click its last run to read the output.
-      </p>
 
       {/* List tabs + search (DESIGN.md: tabs allowed only for switching what a list shows) */}
       <div className="space-y-3">
