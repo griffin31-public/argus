@@ -11,7 +11,7 @@ so tests inject fakes and production uses the live implementations (`live…`).
 
 | Area | Files | What it does |
 |---|---|---|
-| Reports | `reports/` | Registry for the 26 built-in YAML reports (root `reports/*.yaml`, loaded by `src/plugins/yaml-reports.ts`), community and declarative reports; `registry.generated.ts` stays empty unless a TypeScript plugin is added under `src/plugins/reports/`; `plugin-contract.ts` is the CI contract |
+| Reports | `reports/` | Registry for the 26 built-in YAML reports (root `reports/*.yaml`, loaded by `src/plugins/yaml-reports.ts`), community reports (`community-reports/`) and runtime `data/plugins` files; all three compile into the same shared-tools pipeline (`buildReportRuntime`); `plugin-contract.ts` is the CI contract |
 | Report engine | `report-engine/` | conditions (`conditions.ts`), baselines, row diff, template rendering and the managed default templates |
 | Executor | `executor.ts` | one report run: fetch → baseline → condition → render → deliver → store |
 | Automations | `automations/` | 19 automations in `catalog/`, `engine.ts` (plan, circuit breaker, enforce, rollback), `contract.ts`, `provision.ts`, `safety.ts` |

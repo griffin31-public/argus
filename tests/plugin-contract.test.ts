@@ -3,18 +3,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { listReports, getQuarantinedPlugins, getReport, reloadReports } from "../src/services/reports/registry";
-import { BUILTIN_REPORT_PLUGINS } from "../src/services/reports/registry.generated";
-import { isAllowedReadOnlyPermission, scanPluginSource } from "../src/plugins/security";
+import { isAllowedReadOnlyPermission } from "../src/plugins/security";
 import { loadDeclarativePlugins } from "../src/plugins/declarative";
 import { loadYamlReports } from "../src/plugins/yaml-reports";
 import {
   DECLARATIVE_EXAMPLES_DIR,
-  checkBuiltinFolder,
   checkPluginContract,
   collectRegistryTargets,
   declarativeTarget,
   findDuplicateIds,
-  listBuiltinPluginFolders,
   parsePluginFixture,
 } from "../src/services/reports/plugin-contract";
 
@@ -45,18 +42,15 @@ describe("Plugin SDK, Security Sandbox & Fixture Contracts", () => {
     for (const d of tempDirs.splice(0)) rmSync(d, { recursive: true, force: true });
   });
 
-  test("every built-in folder and YAML report is registered, has its files, and passes the source security scan", () => {
-    const folders = listBuiltinPluginFolders();
+  test("every built-in YAML report is registered", () => {
     const yamlIds = loadYamlReports().entries.map((e) => e.spec.id);
-    expect(folders.length + yamlIds.length).toBeGreaterThanOrEqual(26);
-    expect(BUILTIN_REPORT_PLUGINS.length).toBe(folders.length);
+    expect(yamlIds.length).toBeGreaterThanOrEqual(26);
     expect(getQuarantinedPlugins()).toEqual([]);
     const builtinIds = listReports()
       .filter((r) => r.source === "builtin")
       .map((r) => r.id)
       .sort();
-    expect(builtinIds).toEqual([...folders, ...yamlIds].sort());
-    for (const folder of folders) expect(checkBuiltinFolder(folder)).toEqual([]);
+    expect(builtinIds).toEqual([...yamlIds].sort());
   });
 
   test("registry exposes built-in AND declarative plugins for the contract run", () => {
@@ -114,14 +108,6 @@ describe("Plugin SDK, Security Sandbox & Fixture Contracts", () => {
       fixture: { rows: [] },
     });
     expect(overCap.errors.some((e) => e.includes("row cap"))).toBe(true);
-  });
-
-  test("security scanner blocks dangerous imports, vault/db access, env, and raw fetch", () => {
-    expect(scanPluginSource('import { readFileSync } from "node:fs";', "bad.ts").length).toBe(1);
-    expect(scanPluginSource('import { vaultService } from "@/services/vault/vault";', "bad.ts").length).toBe(1);
-    expect(scanPluginSource("const k = process.env.ARGUS_MASTER_KEY;", "bad.ts").length).toBe(1);
-    expect(scanPluginSource('const r = await fetch("https://evil.test");', "bad.ts").length).toBe(1);
-    expect(scanPluginSource("export const ok = 1;", "good.ts")).toEqual([]);
   });
 
   test("read-only permission boundary rejects write and mail scopes", () => {

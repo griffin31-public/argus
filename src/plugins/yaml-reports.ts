@@ -164,9 +164,9 @@ export interface YamlReportEntry {
   file: string;
 }
 
-function resolveParams(spec: YamlReportSpec, raw: Record<string, unknown> | undefined): Record<string, unknown> {
+function resolveParams(defs: YamlReportSpec["params"], raw: Record<string, unknown> | undefined): Record<string, unknown> {
   const out: Record<string, unknown> = { ...(raw ?? {}) };
-  for (const [name, p] of Object.entries(spec.params ?? {})) {
+  for (const [name, p] of Object.entries(defs ?? {})) {
     const v = raw?.[name];
     if (p.type === "number") {
       const n = Number(v);
@@ -231,38 +231,32 @@ function autoRow(row: Row, keys: string[]): Record<string, string | number> {
   return out;
 }
 
-/** Compile a validated spec into a normal catalog report. `now` is injectable for tests. */
-export function buildYamlReport(
-  spec: YamlReportSpec,
+/**
+ * The steps every report runs, whatever format it was written in: built-in
+ * `reports/`, community reports and `data/plugins` files all compile into this.
+ */
+export type ReportPipeline = Pick<YamlReportSpec, "count" | "stats" | "display" | "columns"> &
+  Partial<
+    Pick<
+      YamlReportSpec,
+      "params" | "graph" | "graphFromParams" | "join" | "lookups" | "enrich" | "tables" | "unpivot" | "keep" | "unnest" | "derive" | "where" | "rowKey"
+    >
+  >;
+
+type ReportRuntime = Pick<ReportPlugin<Row>, "fetch" | "summarize" | "rowKey">;
+
+/** fetch / summarize / rowKey for a pipeline, built only from the shared tools. `now` is injectable for tests. */
+export function buildReportRuntime(
+  spec: ReportPipeline,
   opts: { graphKeyOrder?: string[]; keyOrders?: Record<string, string[]>; now?: () => Date } = {},
-): ReportPlugin<Row> {
+): ReportRuntime {
   const now = opts.now ?? (() => new Date());
   const tables = spec.tables ?? {};
   const csv = spec.graph?.format === "csv";
   return {
-    apiVersion: PLUGIN_API_VERSION,
-    id: spec.id,
-    version: spec.version,
-    name: spec.title,
-    category: spec.category,
-    description: spec.summary,
-    requiredPermissions: Object.freeze([...spec.permissions]) as string[],
-    baselineSupport: spec.baselineSupport,
-    ...(spec.maturity ? { maturity: spec.maturity } : {}),
-    ...(spec.tags ? { tags: Object.freeze([...spec.tags]) as string[] } : {}),
-    recommendedSchedule: spec.schedule,
-    ...(spec.group ? { recommendedGroup: spec.group } : {}),
-    ...(spec.concealmentNote ? { usageConcealmentNote: true } : {}),
-    ...(spec.prerequisites ? { prerequisites: Object.freeze([...spec.prerequisites]) as string[] } : {}),
-    source: "builtin",
-    service: spec.service,
-    icon: spec.icon as PluginIconKey,
-    dataSource: spec.dataSource ?? (csv ? "usage-csv" : spec.graph?.api === "beta" ? "graph-beta" : "graph-v1"),
-    metrics: Object.freeze([...spec.metrics]) as string[],
-    author: spec.author,
     async fetch(transport, rawParams) {
       const at = now();
-      const params = resolveParams(spec, rawParams);
+      const params = resolveParams(spec.params, rawParams);
       const env: ValueEnv = { now: at, params, tables: { ...tables } };
       const get = async (q: z.infer<typeof graphQuerySchema>, order?: string[]) => (await transport.get<Row>(buildGraphPath(q, at, order))).value;
       let main: Promise<Row[]>;
@@ -316,6 +310,37 @@ export function buildYamlReport(
       return { count, variables, rows: table };
     },
     ...(spec.rowKey ? { rowKey: (row: Record<string, string | number>) => renderTemplate(spec.rowKey!, row) } : {}),
+  };
+}
+
+/** Compile a validated spec into a normal catalog report. `now` is injectable for tests. */
+export function buildYamlReport(
+  spec: YamlReportSpec,
+  opts: { graphKeyOrder?: string[]; keyOrders?: Record<string, string[]>; now?: () => Date } = {},
+): ReportPlugin<Row> {
+  const csv = spec.graph?.format === "csv";
+  return {
+    apiVersion: PLUGIN_API_VERSION,
+    id: spec.id,
+    version: spec.version,
+    name: spec.title,
+    category: spec.category,
+    description: spec.summary,
+    requiredPermissions: Object.freeze([...spec.permissions]) as string[],
+    baselineSupport: spec.baselineSupport,
+    ...(spec.maturity ? { maturity: spec.maturity } : {}),
+    ...(spec.tags ? { tags: Object.freeze([...spec.tags]) as string[] } : {}),
+    recommendedSchedule: spec.schedule,
+    ...(spec.group ? { recommendedGroup: spec.group } : {}),
+    ...(spec.concealmentNote ? { usageConcealmentNote: true } : {}),
+    ...(spec.prerequisites ? { prerequisites: Object.freeze([...spec.prerequisites]) as string[] } : {}),
+    source: "builtin",
+    service: spec.service,
+    icon: spec.icon as PluginIconKey,
+    dataSource: spec.dataSource ?? (csv ? "usage-csv" : spec.graph?.api === "beta" ? "graph-beta" : "graph-v1"),
+    metrics: Object.freeze([...spec.metrics]) as string[],
+    author: spec.author,
+    ...buildReportRuntime(spec, opts),
   };
 }
 

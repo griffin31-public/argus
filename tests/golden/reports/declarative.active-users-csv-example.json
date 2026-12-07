@@ -1,0 +1,53 @@
+{
+  "requests": [
+    "CSV /reports/getOffice365ActiveUserDetail(period='D7')"
+  ],
+  "metadata": {
+    "apiVersion": "argus.report/v1",
+    "id": "active-users-csv-example",
+    "version": "1.0.0",
+    "name": "Office 365 Active Users (CSV example)",
+    "category": "infrastructure",
+    "description": "Example CSV usage-report plugin showing per-user product activity from the Microsoft 365 usage reports.",
+    "requiredPermissions": [
+      "Reports.Read.All"
+    ],
+    "baselineSupport": false,
+    "maturity": "preview",
+    "recommendedSchedule": "weekly",
+    "usageConcealmentNote": true,
+    "source": "declarative",
+    "service": "Microsoft 365",
+    "icon": "licenses",
+    "dataSource": "usage-csv",
+    "author": "Custom Plugin"
+  },
+  "count": 3,
+  "variables": {
+    "totalRecords": 3,
+    "matchedRecords": 3,
+    "columns": "User Principal Name, Has Exchange License, Last Activity Date"
+  },
+  "rows": [
+    {
+      "User Principal Name": "alice@contoso.com",
+      "Has Exchange License": "True",
+      "Last Activity Date": "2026-11-20"
+    },
+    {
+      "User Principal Name": "bob@contoso.com",
+      "Has Exchange License": "False",
+      "Last Activity Date": ""
+    },
+    {
+      "User Principal Name": "carol@contoso.com",
+      "Has Exchange License": "",
+      "Last Activity Date": "2026-06-01"
+    }
+  ],
+  "rowKeys": [
+    "alice@contoso.com",
+    "bob@contoso.com",
+    "carol@contoso.com"
+  ]
+}

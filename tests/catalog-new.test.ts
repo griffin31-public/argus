@@ -1,9 +1,9 @@
 import { expect, test, describe } from "bun:test";
-import {
-  secureScoreReport,
-  provisioningSummaryReport,
-  riskyServicePrincipalsReport,
-} from "../src/services/reports/catalog-new";
+import { requireReport } from "../src/services/reports/registry";
+
+const provisioningSummaryReport = requireReport("provisioning-summary");
+const riskyServicePrincipalsReport = requireReport("risky-service-principals");
+const secureScoreReport = requireReport("secure-score");
 
 describe("catalog-new (Tier-1 JSON reports)", () => {
   test("secure-score summarizes current/max, trend, categories, and control recommendations", () => {

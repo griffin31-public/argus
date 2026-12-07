@@ -1,5 +1,4 @@
 import type { ReportDefinition } from "./types";
-import { BUILTIN_REPORT_PLUGINS } from "./registry.generated";
 import { validatePlugin } from "@/plugins/security";
 import { loadDeclarativePlugins, type DeclarativePluginEntry, type QuarantinedPlugin } from "@/plugins/declarative";
 import { loadCommunityReports, type CommunityReportEntry } from "@/plugins/community";
@@ -24,21 +23,7 @@ function buildCatalog(): LoadedCatalog {
   const community = new Map<string, CommunityReportEntry>();
   const yaml = new Map<string, YamlReportEntry>();
 
-  for (const candidate of BUILTIN_REPORT_PLUGINS) {
-    const check = validatePlugin(candidate);
-    if (!check.ok) {
-      quarantined.push({
-        id: (candidate as { id?: string })?.id ?? "unknown-builtin",
-        errors: check.errors,
-      });
-      continue;
-    }
-    if (!reports.has(check.plugin.id)) {
-      reports.set(check.plugin.id, check.plugin as ReportDefinition<object>);
-    }
-  }
-
-  // Built-in YAML reports (`reports/`): same trust as the TypeScript built-ins.
+  // Built-in reports, all YAML (`reports/`).
   const builtinYaml = loadYamlReports();
   quarantined.push(...builtinYaml.quarantined);
   for (const entry of builtinYaml.entries) {
@@ -131,7 +116,7 @@ export function getYamlReportEntry(id: string): YamlReportEntry | undefined {
   return ensureLoaded().yaml.get(id);
 }
 
-/** A built-in report that must exist (YAML or TypeScript); throws when it is missing. */
+/** A built-in report that must exist; throws when it is missing. */
 export function requireReport(id: string): ReportDefinition<object> {
   const report = getReport(id);
   if (!report) throw new Error(`built-in report ${id} is not registered`);

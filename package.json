@@ -20,8 +20,6 @@
     "db:migrate": "bun run src/db/migrate.ts",
     "db:seed": "bun run src/db/seed.ts",
     "db:backup": "bun run scripts/db-backup.ts",
-    "plugin:sync": "bun run scripts/generate-plugin-registry.ts",
-    "plugin:check": "bun run scripts/generate-plugin-registry.ts --check",
     "plugin:validate": "bun run scripts/validate-plugins.ts",
     "plugin:new": "bun run scripts/new-plugin.ts",
     "report:new": "bun run scripts/report-new.ts",

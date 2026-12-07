@@ -1,13 +1,13 @@
 import { expect, test, describe } from "bun:test";
-import {
-  teamsUserActivityReport,
-  mailboxQuotaReport,
-  m365GroupsActivityReport,
-  onedriveUsageReport,
-  sharepointSiteUsageReport,
-  activeUsersCountsReport,
-  csvReports,
-} from "../src/services/reports/catalog-csv";
+import { requireReport } from "../src/services/reports/registry";
+
+const activeUsersCountsReport = requireReport("active-users-counts");
+const m365GroupsActivityReport = requireReport("m365-groups-activity");
+const mailboxQuotaReport = requireReport("mailbox-quota");
+const onedriveUsageReport = requireReport("onedrive-usage");
+const sharepointSiteUsageReport = requireReport("sharepoint-site-usage");
+const teamsUserActivityReport = requireReport("teams-user-activity");
+const csvReports = [teamsUserActivityReport, mailboxQuotaReport, m365GroupsActivityReport, onedriveUsageReport, sharepointSiteUsageReport, activeUsersCountsReport];
 
 const OLD = "2000-01-01"; // definitely stale
 const FRESH = new Date().toISOString(); // definitely active
