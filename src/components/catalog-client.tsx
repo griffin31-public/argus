@@ -1180,6 +1180,11 @@ export function CatalogClient({
                 {/* One quiet meta line + CTA (CTA must not open the drawer) */}
                 <div className="flex items-center justify-between gap-2 text-[12px] text-fg-muted">
                   <span className="min-w-0 truncate">
+                    {item.origin === "community" && (
+                      <span className="font-medium text-fg" data-testid={`catalog-author-${item.id}`}>
+                        {item.author} ·{" "}
+                      </span>
+                    )}
                     {readiness.hasGap && !(item.type === "automation" && automationNotConnected) ? (
                       <span className="font-medium text-warning" title="Grant the missing permissions in Settings → Integrations">
                         {readiness.label}
@@ -1187,14 +1192,7 @@ export function CatalogClient({
                     ) : item.type === "automation" ? (
                       "Starts in Audit"
                     ) : (
-                      <>
-                        {item.origin === "community" && (
-                          <span className="font-medium text-fg" data-testid={`catalog-author-${item.id}`}>
-                            {item.author} ·{" "}
-                          </span>
-                        )}
-                        {`${cadence} · read-only`}
-                      </>
+                      `${cadence} · read-only`
                     )}
                   </span>
                   {renderPrimaryCta(item)}
@@ -1588,8 +1586,8 @@ export function CatalogClient({
                 {selectedRunners.length === 0 ? (
                   <p className="text-xs text-fg-muted">
                     {selected.type === "automation"
-                      ? "Not set up yet. Starts in Audit."
-                      : "Not scheduled yet — enable in 1 click below or customize cadence."}
+                      ? "None yet. Starts in Audit."
+                      : "None yet."}
                   </p>
                 ) : (
                   <div className="divide-y divide-border/40 rounded-lg border border-border/50 bg-surface">
@@ -1619,18 +1617,7 @@ export function CatalogClient({
                 )}
               </div>
 
-              {selected.tags.length > 0 && (
-                <div>
-                  <SectionLabel>Tags</SectionLabel>
-                  <div className="flex flex-wrap gap-1.5" data-testid="catalog-drawer-tags">
-                    {selected.tags.map((t) => (
-                      <Badge key={t}>{t}</Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {enableMsg && selected.type === "report" && (
+{enableMsg && selected.type === "report" && (
                 <p className={`text-xs ${enableMsg.ok ? "text-success" : "text-danger"}`}>
                   {enableMsg.ok ? "✓ " : "! "}
                   {enableMsg.text}
