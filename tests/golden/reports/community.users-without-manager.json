@@ -1,0 +1,94 @@
+{
+  "requests": [
+    "GET /users?$filter=accountEnabled eq true and userType eq 'Member'&$select=id,displayName,userPrincipalName,department,jobTitle&$expand=manager($select=id,displayName)"
+  ],
+  "metadata": {
+    "apiVersion": "argus.report/v1",
+    "id": "users-without-manager",
+    "version": "1.0.0",
+    "name": "Users without a manager",
+    "category": "identity",
+    "description": "Lists enabled member accounts that have no manager set, which breaks approvals, access reviews and offboarding flows.",
+    "requiredPermissions": [
+      "User.Read.All"
+    ],
+    "baselineSupport": true,
+    "maturity": "preview",
+    "tags": [
+      "community",
+      "hygiene",
+      "lifecycle"
+    ],
+    "recommendedSchedule": "weekly",
+    "source": "community",
+    "service": "Entra ID",
+    "icon": "entra",
+    "dataSource": "graph-v1",
+    "author": "@argus-maintainers",
+    "severity": "low",
+    "license": "Microsoft Entra ID Free",
+    "recommendedRule": {
+      "mode": "count_changed"
+    },
+    "docsPath": "community-reports/users-without-manager.md"
+  },
+  "count": 6,
+  "variables": {
+    "totalRecords": 7,
+    "matchedRecords": 6,
+    "severity": "low",
+    "author": "@argus-maintainers"
+  },
+  "rows": [
+    {
+      "User": "Avery Analyst",
+      "userPrincipalName": "avery@contoso.example",
+      "department": "Finance",
+      "jobTitle": "Analyst",
+      "id": "5a1c2e3f-0000-4000-8000-000000000001"
+    },
+    {
+      "User": "Riley Sales",
+      "userPrincipalName": "riley@contoso.example",
+      "department": "Sales",
+      "jobTitle": "—",
+      "id": "5a1c2e3f-0000-4000-8000-000000000003"
+    },
+    {
+      "User": "Object cell",
+      "userPrincipalName": "—",
+      "department": 42,
+      "jobTitle": "—",
+      "id": "odd-1"
+    },
+    {
+      "User": "Array cell",
+      "userPrincipalName": "—",
+      "department": "—",
+      "jobTitle": "—",
+      "id": "odd-2"
+    },
+    {
+      "User": "—",
+      "userPrincipalName": "—",
+      "department": "—",
+      "jobTitle": "—",
+      "id": "odd-3"
+    },
+    {
+      "User": "Bad date",
+      "userPrincipalName": "—",
+      "department": "—",
+      "jobTitle": "—",
+      "id": "odd-4"
+    }
+  ],
+  "rowKeys": [
+    "5a1c2e3f-0000-4000-8000-000000000001",
+    "5a1c2e3f-0000-4000-8000-000000000003",
+    "odd-1",
+    "odd-2",
+    "odd-3",
+    "odd-4"
+  ]
+}
