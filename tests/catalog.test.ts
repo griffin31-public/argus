@@ -1,12 +1,12 @@
 import { describe, test, expect } from "bun:test";
-import {
-  riskyUsersReport,
-  mfaRegistrationReport,
-  licenseUtilizationReport,
-  appSecretsExpiryReport,
-} from "../src/services/reports/catalog";
 import { listReports, getReport } from "../src/services/reports/registry";
 import type { GraphTransport } from "../src/services/graph/client";
+import { requireReport } from "../src/services/reports/registry";
+
+const appSecretsExpiryReport = requireReport("app-secrets-expiry");
+const licenseUtilizationReport = requireReport("license-utilization");
+const mfaRegistrationReport = requireReport("mfa-registration");
+const riskyUsersReport = requireReport("risky-users");
 
 const tx = (rows: unknown[]): GraphTransport => ({ get: async () => ({ value: rows as never[], latencyMs: 1 }) });
 

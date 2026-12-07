@@ -1,12 +1,12 @@
 import { expect, test, describe } from "bun:test";
 import type { GraphTransport } from "../src/services/graph/client";
-import {
-  riskDetectionsReport,
-  spRiskDetectionsReport,
-  customAttrAuditsReport,
-  spSignInsReport,
-  tier3Reports,
-} from "../src/services/reports/catalog-tier3";
+import { requireReport } from "../src/services/reports/registry";
+
+const customAttrAuditsReport = requireReport("custom-attr-audits");
+const riskDetectionsReport = requireReport("risk-detections");
+const spRiskDetectionsReport = requireReport("sp-risk-detections");
+const spSignInsReport = requireReport("sp-sign-ins");
+const tier3Reports = [riskDetectionsReport, spRiskDetectionsReport, customAttrAuditsReport, spSignInsReport];
 
 describe("catalog-tier3 summaries", () => {
   const now = new Date().toISOString();

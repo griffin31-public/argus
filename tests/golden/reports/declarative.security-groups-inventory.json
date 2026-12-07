@@ -1,0 +1,91 @@
+{
+  "requests": [
+    "GET /groups?$filter=securityEnabled eq true&$select=id,displayName,mailEnabled,createdDateTime"
+  ],
+  "metadata": {
+    "apiVersion": "argus.report/v1",
+    "id": "security-groups-inventory",
+    "version": "1.0.0",
+    "name": "Security Groups Inventory",
+    "category": "identity",
+    "description": "Lists security-enabled groups across Microsoft Entra ID for periodic access review.",
+    "requiredPermissions": [
+      "Group.Read.All"
+    ],
+    "baselineSupport": true,
+    "maturity": "preview",
+    "tags": [
+      "groups",
+      "access-review"
+    ],
+    "recommendedSchedule": "weekly",
+    "source": "declarative",
+    "service": "Entra ID",
+    "icon": "groups",
+    "dataSource": "graph-v1",
+    "metrics": [
+      "Security groups",
+      "Mail-enabled"
+    ],
+    "author": "Custom Plugin"
+  },
+  "count": 7,
+  "variables": {
+    "totalRecords": 7,
+    "matchedRecords": 7,
+    "columns": "displayName, mailEnabled, createdDateTime, id"
+  },
+  "rows": [
+    {
+      "displayName": "SOC Analysts",
+      "mailEnabled": "false",
+      "createdDateTime": "2025-03-14T09:12:00Z",
+      "id": "7c1f0a8e-0001-4c5d-9e2f-000000000001"
+    },
+    {
+      "displayName": "Finance Approvers",
+      "mailEnabled": "true",
+      "createdDateTime": "2024-11-02T16:40:00Z",
+      "id": "7c1f0a8e-0002-4c5d-9e2f-000000000002"
+    },
+    {
+      "displayName": "Object cell",
+      "mailEnabled": "—",
+      "createdDateTime": "2026-06-13T12:00:00.000Z",
+      "id": "odd-1"
+    },
+    {
+      "displayName": "Array cell",
+      "mailEnabled": "—",
+      "createdDateTime": "2026-06-12T12:00:00.000Z",
+      "id": "odd-2"
+    },
+    {
+      "displayName": "—",
+      "mailEnabled": "—",
+      "createdDateTime": "2026-06-08T14:24:00.000Z",
+      "id": "odd-3"
+    },
+    {
+      "displayName": "Bad date",
+      "mailEnabled": "—",
+      "createdDateTime": "not a date",
+      "id": "odd-4"
+    },
+    {
+      "displayName": "{\"nested\":[1,2]}",
+      "mailEnabled": "—",
+      "createdDateTime": 7,
+      "id": "big"
+    }
+  ],
+  "rowKeys": [
+    "7c1f0a8e-0001-4c5d-9e2f-000000000001",
+    "7c1f0a8e-0002-4c5d-9e2f-000000000002",
+    "odd-1",
+    "odd-2",
+    "odd-3",
+    "odd-4",
+    "big"
+  ]
+}

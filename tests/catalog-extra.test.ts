@@ -1,16 +1,16 @@
 import { describe, test, expect } from "bun:test";
-import {
-  inactiveGuestUsersReport,
-  dormantLicensedUsersReport,
-  securityAlertsDigestReport,
-  dlpAlertsReport,
-  conditionalAccessFailuresReport,
-  deviceComplianceReport,
-  auditLogSummaryReport,
-  manualGraphQueryReport,
-} from "../src/services/reports/catalog-extra";
 import { listReports } from "../src/services/reports/registry";
 import type { GraphTransport } from "../src/services/graph/client";
+import { requireReport } from "../src/services/reports/registry";
+
+const auditLogSummaryReport = requireReport("audit-log-summary");
+const conditionalAccessFailuresReport = requireReport("conditional-access-failures");
+const deviceComplianceReport = requireReport("device-compliance");
+const dlpAlertsReport = requireReport("dlp-alerts");
+const dormantLicensedUsersReport = requireReport("dormant-licensed-users");
+const inactiveGuestUsersReport = requireReport("inactive-guest-users");
+const manualGraphQueryReport = requireReport("manual-graph-query");
+const securityAlertsDigestReport = requireReport("security-alerts-digest");
 
 const tx = (rows: unknown[]): GraphTransport => ({ get: async () => ({ value: rows as never[], latencyMs: 1 }) });
 const old = new Date(Date.now() - 200 * 86_400_000).toISOString();

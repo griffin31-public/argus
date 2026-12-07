@@ -2,10 +2,12 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import type { ConditionalRules } from "@/db/schema";
-import type { PluginIconKey, ReportPlugin, ReportSummary } from "@/services/reports/types";
+import type { PluginIconKey, ReportPlugin } from "@/services/reports/types";
 import { PLUGIN_API_VERSION } from "./sdk";
 import { isAllowedReadOnlyPermission } from "./security";
 import type { QuarantinedPlugin } from "./declarative";
+import { buildGraphPath, resolveDateTokens, type Condition } from "./tools";
+import { buildReportRuntime, type ReportPipeline } from "./yaml-reports";
 
 /**
  * Community reports (`community-reports/<id>.yaml` + `<id>.md`).
@@ -210,66 +212,14 @@ export interface CommunityReportEntry {
   columns: string[];
 }
 
-const DAY_MS = 86_400_000;
-
 /** Resolve `{{daysAgo:N}}` / `{{now}}` tokens in a Graph filter to ISO timestamps. */
 export function resolveTokens(text: string, now: Date = new Date()): string {
-  return text
-    .replace(/\{\{\s*daysAgo:(\d{1,4})\s*\}\}/g, (_m, n: string) =>
-      new Date(now.getTime() - Number(n) * DAY_MS).toISOString().replace(/\.\d{3}Z$/, "Z"),
-    )
-    .replace(/\{\{\s*now\s*\}\}/g, now.toISOString().replace(/\.\d{3}Z$/, "Z"));
+  return resolveDateTokens(text, now);
 }
 
 /** The Graph request a community report makes (relative path, `/beta/` prefix for beta). */
 export function buildGraphRequest(spec: CommunityReportSpec, now: Date = new Date()): string {
-  const g = spec.graph;
-  const qs: string[] = [];
-  if (g.filter) qs.push(`$filter=${resolveTokens(g.filter, now)}`);
-  if (g.select) qs.push(`$select=${g.select.join(",")}`);
-  if (g.expand) qs.push(`$expand=${g.expand}`);
-  if (g.top) qs.push(`$top=${g.top}`);
-  const base = g.api === "beta" ? `/beta${g.path}` : g.path;
-  return qs.length ? `${base}?${qs.join("&")}` : base;
-}
-
-function getField(row: Record<string, unknown>, path: string): unknown {
-  let cur: unknown = row;
-  for (const part of path.split(".")) {
-    if (cur === null || typeof cur !== "object") return undefined;
-    cur = (cur as Record<string, unknown>)[part];
-  }
-  return cur;
-}
-
-function isEmptyValue(v: unknown): boolean {
-  return v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
-}
-
-function toFlatCell(value: unknown): string | number {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string") return value;
-  if (typeof value === "boolean") return String(value);
-  if (value === null || value === undefined) return "—";
-  return JSON.stringify(value);
-}
-
-function matchesWhere(row: Record<string, unknown>, where: CommunityReportSpec["where"], now: Date): boolean {
-  for (const w of where ?? []) {
-    const v = getField(row, w.field);
-    if (w.equals !== undefined && v !== w.equals) return false;
-    if (w.notEquals !== undefined && v === w.notEquals) return false;
-    if (w.isEmpty && !isEmptyValue(v)) return false;
-    if (w.notEmpty && isEmptyValue(v)) return false;
-    if (w.withinDays !== undefined || w.olderThanDays !== undefined) {
-      const t = typeof v === "string" ? Date.parse(v) : NaN;
-      if (Number.isNaN(t)) return false;
-      const ageDays = (now.getTime() - t) / DAY_MS;
-      if (w.withinDays !== undefined && ageDays > w.withinDays) return false;
-      if (w.olderThanDays !== undefined && ageDays < w.olderThanDays) return false;
-    }
-  }
-  return true;
+  return buildGraphPath({ ...spec.graph, format: "json" }, now);
 }
 
 export function columnKeys(spec: CommunityReportSpec): string[] {
@@ -282,6 +232,31 @@ function ruleFor(spec: CommunityReportSpec): ConditionalRules {
 }
 
 /**
+ * The same steps a built-in YAML report runs, from the shared tools: the Graph
+ * request, the `where` tests, up to 50 rows with "—" for empty cells, and the
+ * variables every community template can use.
+ */
+export function communityPipeline(spec: CommunityReportSpec): ReportPipeline {
+  const keys = columnKeys(spec);
+  const fields = spec.columns.map((c) => (typeof c === "string" ? c : c.field));
+  const rowKeyColumn = spec.rowKey ? keys[fields.indexOf(spec.rowKey)] : undefined;
+  return {
+    graph: { ...spec.graph, format: "json" },
+    where: spec.where as Condition[] | undefined,
+    count: "matched",
+    stats: {
+      totalRecords: { count: "input" },
+      matchedRecords: { count: "matched" },
+      severity: { value: spec.severity },
+      author: { value: spec.author },
+    } as ReportPipeline["stats"],
+    display: { from: "matched", limit: 50 },
+    columns: fields.map((field, i) => ({ key: keys[i], field, default: "—" })) as ReportPipeline["columns"],
+    ...(rowKeyColumn ? { rowKey: `{{${rowKeyColumn}}}` } : {}),
+  };
+}
+
+/**
  * Compile a validated community YAML spec into a sandboxed report plugin.
  * `now` is injectable so fixture runs are deterministic.
  */
@@ -289,9 +264,6 @@ export function buildCommunityPlugin(
   spec: CommunityReportSpec,
   opts: { now?: () => Date; docsPath?: string } = {},
 ): ReportPlugin<Record<string, unknown>> {
-  const now = opts.now ?? (() => new Date());
-  const keys = columnKeys(spec);
-  const fields = spec.columns.map((c) => (typeof c === "string" ? c : c.field));
   return {
     apiVersion: PLUGIN_API_VERSION,
     id: spec.id,
@@ -313,38 +285,7 @@ export function buildCommunityPlugin(
     license: spec.license,
     recommendedRule: ruleFor(spec),
     ...(opts.docsPath ? { docsPath: opts.docsPath } : {}),
-    async fetch(transport) {
-      return (await transport.get<Record<string, unknown>>(buildGraphRequest(spec, now()))).value;
-    },
-    summarize(rows): ReportSummary {
-      const at = now();
-      const matched = rows.filter((r) => matchesWhere(r, spec.where, at));
-      const mapped = matched.slice(0, 50).map((r) => {
-        const out: Record<string, string | number> = {};
-        fields.forEach((f, i) => {
-          out[keys[i]] = toFlatCell(getField(r, f));
-        });
-        return out;
-      });
-      return {
-        count: matched.length,
-        variables: {
-          totalRecords: rows.length,
-          matchedRecords: matched.length,
-          severity: spec.severity,
-          author: spec.author,
-        },
-        rows: mapped,
-      };
-    },
-    ...(spec.rowKey
-      ? {
-          rowKey: (row: Record<string, string | number>) => {
-            const idx = fields.indexOf(spec.rowKey!);
-            return String(idx >= 0 ? row[keys[idx]] : (row[spec.rowKey!] ?? ""));
-          },
-        }
-      : {}),
+    ...buildReportRuntime(communityPipeline(spec), { now: opts.now }),
   };
 }
 
