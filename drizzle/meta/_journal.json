@@ -225,6 +225,13 @@
       "when": 1796029744685,
       "tag": "0031_known_corsair",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1796637554093,
+      "tag": "0032_cool_wind_dancer",
+      "breakpoints": true
     }
   ]
 }

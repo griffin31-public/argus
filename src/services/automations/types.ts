@@ -83,6 +83,29 @@ export interface PlannedAutomationAction {
   meta?: Record<string, unknown>;
 }
 
+/** What an automation keeps off the tenant-wide protected accounts list (Settings → Automations). */
+export type ProtectsKind = "users" | "apps" | "breakGlass";
+
+/** The protected accounts list, resolved against the tenant before a plan. */
+export interface ProtectedAccounts {
+  /** "report": a protected target shows as a skipped, report-only line. "skip": it only counts in the summary. */
+  mode: "report" | "skip";
+  /** Lower-cased object IDs and UPNs of protected users, their groups' members and the groups themselves. */
+  users: string[];
+  /** Lower-cased appIds and the service principal / app registration object IDs of protected apps. */
+  apps: string[];
+  /** Break-glass user entries as typed (UPN or object ID). */
+  breakGlassUsers: string[];
+  /** Object IDs of break-glass users. */
+  breakGlassUserIds: string[];
+  /** Object IDs of break-glass groups. */
+  breakGlassGroupIds: string[];
+}
+
+export interface AutomationPlanContext {
+  protected?: ProtectedAccounts;
+}
+
 export interface AutomationPlanResult {
   evaluatedCount: number;
   summary: string;
@@ -116,6 +139,8 @@ export interface AutomationDefinition {
   /** Paired read-only report id in `/catalog`, if applicable. */
   pairedReportId?: string;
   paramSchema: AutomationParamField[];
+  /** What it keeps off the protected accounts list in Settings (resolved before each plan). */
+  protects?: ProtectsKind[];
   /**
    * Read-only discovery phase (`Audit / What-If` AND pre-flight for `Enforce`).
    * MUST NOT mutate tenant state — only calls `transport.get` / `transport.getOne`.
@@ -123,6 +148,7 @@ export interface AutomationDefinition {
   plan(
     transport: AutomationGraphTransport,
     params: Record<string, unknown>,
+    context?: AutomationPlanContext,
   ): Promise<AutomationPlanResult>;
   /**
    * Live remediation phase for a single planned action (only invoked in `enforce` mode

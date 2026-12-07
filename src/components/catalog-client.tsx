@@ -1149,6 +1149,11 @@ export function CatalogClient({
                             · {item.riskLevel} risk
                           </span>
                         )}
+                        {(item.tier0Permissions?.length ?? 0) > 0 && (
+                          <span data-testid={`catalog-tier0-${item.id}`} className="ml-1.5 font-medium text-danger">
+                            Tier-0
+                          </span>
+                        )}
                         {item.maturity === "preview" && (
                           <span data-testid={`catalog-preview-${item.id}`} className="ml-1.5 font-medium text-warning">
                             Preview
@@ -1415,6 +1420,30 @@ export function CatalogClient({
                 </div>
               )}
 
+              {(selected.tier0Permissions?.length ?? 0) > 0 && (
+                <div
+                  data-testid="catalog-tier0-warning"
+                  className="rounded-lg border border-danger/40 bg-danger/5 p-3 text-[12px] leading-relaxed text-fg"
+                >
+                  <p className="font-semibold text-danger">Tier-0 permission</p>
+                  <p className="mt-1">
+                    This automation needs <code className="font-mono text-[11px]">{selected.tier0Permissions!.join(", ")}</code>.
+                    With it, the automation app can give itself or anyone more access, so protect it like a Global Admin:
+                    certificate credentials only, a Conditional Access policy for the app, and alerts on its sign-ins.
+                  </p>
+                </div>
+              )}
+
+              {(selected.protects?.length ?? 0) > 0 && (
+                <p data-testid="catalog-protects" className="text-[12px] leading-relaxed text-fg-muted">
+                  {selected.protects!.includes("breakGlass")
+                    ? "Uses the break-glass entries of "
+                    : `Never changes the ${selected.protects!.includes("users") ? "users and groups" : "apps"} on `}
+                  <a href="/settings" className="underline">Settings → Protected accounts</a>
+                  {selected.protects!.includes("breakGlass") ? " when its own break-glass setting is empty." : "."}
+                </p>
+              )}
+
               {/* Graph permissions (read-only for reports; write for automations, on the automation app) */}
               <div>
                 <div className="mb-2 flex items-center justify-between">
@@ -1442,7 +1471,10 @@ export function CatalogClient({
                           key={p}
                           className="flex items-center justify-between gap-2 rounded-md border border-border/50 bg-surface px-2.5 py-1.5 text-xs"
                         >
-                          <code className="truncate font-mono text-[11px] text-fg">{p}</code>
+                          <code className="truncate font-mono text-[11px] text-fg">
+                            {p}
+                            {selected.tier0Permissions?.includes(p) && <span className="ml-1.5 font-sans font-semibold text-danger">Tier-0</span>}
+                          </code>
                           {isMissing ? (
                             <span className="shrink-0 text-[10px] font-semibold text-warning">Missing</span>
                           ) : isGranted ? (

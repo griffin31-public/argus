@@ -7,6 +7,7 @@ riskLevel: medium
 service: Microsoft Entra ID
 icon: groups
 permissions: [User.Read.All, GroupMember.ReadWrite.All]
+protects: [users]
 schedule: daily
 recommendedMode: audit
 tags: [lifecycle, joiner, mover, groups, rbac]

@@ -7,6 +7,7 @@ riskLevel: high
 service: Microsoft Entra ID
 icon: entra
 permissions: [Policy.ReadWrite.Authorization]
+protects: []
 schedule: daily
 recommendedMode: audit
 tags: [cis-benchmark, authorization-policy, hardening, shadow-it]

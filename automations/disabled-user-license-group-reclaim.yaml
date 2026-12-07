@@ -7,6 +7,7 @@ riskLevel: medium
 service: Microsoft 365 Licensing
 icon: licenses
 permissions: [LicenseAssignment.ReadWrite.All, GroupMember.ReadWrite.All, User.Read.All]
+protects: [users]
 schedule: daily
 recommendedMode: audit
 tags: [licensing, offboarding, finops, cost-savings, groups]

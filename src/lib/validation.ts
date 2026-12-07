@@ -96,6 +96,31 @@ export const automationPolicyUpdateSchema = partialPatch(automationPolicyBaseSch
 
 export type AutomationPolicyInput = z.infer<typeof automationPolicyInputSchema>;
 
+const PROTECTED_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** One protected account: a user (UPN or object ID), a group (object ID) or an app (appId). */
+export const protectedPrincipalSchema = z
+  .object({
+    kind: z.enum(["user", "group", "app"]),
+    value: z.string().trim().min(1).max(256),
+    note: z.string().trim().max(120).optional(),
+    breakGlass: z.boolean().optional(),
+  })
+  .strict()
+  .superRefine((p, ctx) => {
+    const ok = p.kind === "user" ? PROTECTED_GUID.test(p.value) || /^[^@\s]+@[^@\s]+$/.test(p.value) : PROTECTED_GUID.test(p.value);
+    if (!ok) {
+      const want = p.kind === "user" ? "a UPN or an object ID" : p.kind === "group" ? "a group object ID" : "an application (client) ID";
+      ctx.addIssue({ code: "custom", path: ["value"], message: `"${p.value}" is not ${want}` });
+    }
+    if (p.breakGlass && p.kind === "app") ctx.addIssue({ code: "custom", path: ["breakGlass"], message: "only users and groups can be break-glass" });
+  });
+
+export const protectedPrincipalsSchema = z
+  .array(protectedPrincipalSchema)
+  .max(200)
+  .refine((list) => new Set(list.map((p) => `${p.kind}:${p.value.toLowerCase()}`)).size === list.length, "each entry may appear only once");
+
 export const settingsInputSchema = z.object({
   globalRecipients: z.array(z.string().email()).optional(),
   globalRecipientGroupIds: z.array(z.string().min(1)).optional(),
@@ -110,6 +135,8 @@ export const settingsInputSchema = z.object({
   // Failure alerts: notify admins after N consecutive failures (0 = disabled).
   alertThreshold: z.number().int().min(0).max(50).optional(),
   suppressEmptyReports: z.boolean().optional(),
+  protectedPrincipals: protectedPrincipalsSchema.optional(),
+  protectedMode: z.enum(["report", "skip"]).optional(),
 });
 
 export const maintenanceWindowInputSchema = z

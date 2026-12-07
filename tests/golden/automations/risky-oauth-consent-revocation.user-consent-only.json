@@ -1,10 +1,15 @@
 {
   "params": {
     "highRiskScopes": [
+      "Mail.Read",
       "Mail.ReadWrite",
       "Mail.Send",
       "MailboxSettings.ReadWrite",
+      "Contacts.Read",
+      "Notes.Read.All",
+      "Files.Read.All",
       "Files.ReadWrite.All",
+      "Sites.Read.All",
       "Sites.ReadWrite.All",
       "Directory.AccessAsUser.All",
       "RoleManagement.ReadWrite.Directory"

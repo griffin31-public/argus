@@ -29,6 +29,7 @@ riskLevel: low
 service: Microsoft Entra ID
 icon: entra
 permissions: [User.ReadWrite.All]
+protects: []
 schedule: daily
 recommendedMode: audit
 tags: [sample]
@@ -146,6 +147,7 @@ riskLevel: low
 service: Microsoft Entra ID
 icon: entra
 permissions: [Group.ReadWrite.All]
+protects: []
 schedule: daily
 recommendedMode: audit
 tags: [sample]
@@ -249,6 +251,7 @@ riskLevel: low
 service: Microsoft Entra ID
 icon: entra
 permissions: [Policy.Read.All]
+protects: []
 schedule: daily
 recommendedMode: audit
 tags: [sample]
@@ -317,6 +320,7 @@ riskLevel: low
 service: Microsoft Entra ID
 icon: entra
 permissions: [Group.Read.All]
+protects: []
 schedule: daily
 recommendedMode: audit
 tags: [sample]
