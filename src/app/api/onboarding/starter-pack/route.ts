@@ -1,5 +1,6 @@
 import { jobsDao } from "@/db/dao/jobs";
 import { recipientGroupsDao } from "@/db/dao/recipient-groups";
+import { DEFAULT_RECIPIENT_GROUP_NAME } from "@/services/graph/groups";
 import { settingsDao } from "@/db/dao/settings";
 import { usersDao } from "@/db/dao/users";
 import { vaultService } from "@/services/vault/vault";
@@ -22,7 +23,6 @@ const STARTER_JOBS: Array<{
   schedulePreset: string;
   conditionalRules: ConditionalRules;
   tags: string[];
-  defaultGroupName: string;
 }> = [
   {
     name: "Risky Users (Daily)",
@@ -32,7 +32,6 @@ const STARTER_JOBS: Array<{
     schedulePreset: "daily",
     conditionalRules: { mode: "new_items" },
     tags: ["identity", "security", "starter"],
-    defaultGroupName: "Argus - Security Alerts",
   },
   {
     name: "MFA Registration Coverage (Weekly)",
@@ -42,7 +41,6 @@ const STARTER_JOBS: Array<{
     schedulePreset: "weekly",
     conditionalRules: { mode: "always" },
     tags: ["identity", "starter"],
-    defaultGroupName: "Argus - Identity & Access",
   },
   {
     name: "App Secrets & Certs Expiring (Weekly)",
@@ -52,7 +50,6 @@ const STARTER_JOBS: Array<{
     schedulePreset: "weekly",
     conditionalRules: { mode: "count_gt", threshold: 0 },
     tags: ["security", "starter"],
-    defaultGroupName: "Argus - Security Alerts",
   },
   {
     name: "License Utilization (Weekly)",
@@ -62,7 +59,6 @@ const STARTER_JOBS: Array<{
     schedulePreset: "weekly",
     conditionalRules: { mode: "always" },
     tags: ["infrastructure", "starter"],
-    defaultGroupName: "Argus - M365 Operations",
   },
 ];
 
@@ -109,9 +105,7 @@ export async function POST(req: Request) {
     const existingTypes = new Set(jobsDao.findAll().map((j) => j.reportType));
     const settings = settingsDao.get();
     const hasDefaults = (settings.globalRecipients ?? []).length > 0 || (settings.globalRecipientGroupIds ?? []).length > 0;
-    const needsDefault = starters.some(
-      (s) => !existingTypes.has(s.reportType) && !recipientGroupsDao.findByName(s.defaultGroupName),
-    );
+    const needsDefault = starters.some((s) => !existingTypes.has(s.reportType)) && !recipientGroupsDao.findByName(DEFAULT_RECIPIENT_GROUP_NAME);
     let defaultRecipient: string | null = null;
     if (needsDefault && !hasDefaults) {
       const fallback = body.recipient || fallbackRecipient(req);
@@ -123,8 +117,8 @@ export async function POST(req: Request) {
     const created = [];
     for (const spec of starters) {
       if (existingTypes.has(spec.reportType)) continue;
-      const { defaultGroupName, ...jobSpec } = spec;
-      const group = recipientGroupsDao.findByName(defaultGroupName);
+      const jobSpec = spec;
+      const group = recipientGroupsDao.findByName(DEFAULT_RECIPIENT_GROUP_NAME);
       const recipientGroupIds = group ? [group.id] : [];
       const decision = activationDecision("active", { recipients: [], recipientGroupIds, deliveryMode: "email" });
       const job = jobsDao.create({
