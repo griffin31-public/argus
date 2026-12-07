@@ -37,6 +37,7 @@ export function PolicyEditor({ policy, initial, paramSchema, recipientGroups, au
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [confirmRun, setConfirmRun] = useState(false);
   const base = `/api/automations/${encodeURIComponent(policy.id)}`;
 
   async function act(key: string, fn: () => Promise<unknown>, done: string, after?: () => void) {
@@ -147,6 +148,30 @@ export function PolicyEditor({ policy, initial, paramSchema, recipientGroups, au
           <p className="text-xs text-fg-muted">{MODE_HINT[policy.mode]}</p>
           {policy.mode === "audit" && !auditedSinceChange && (
             <p className="text-xs text-fg-muted">Run an audit first. Then you can enforce.</p>
+          )}
+          {policy.mode === "enforce" && !confirmRun && (
+            <Button variant="outline" disabled={busy !== null} onClick={() => setConfirmRun(true)} data-testid="policy-run-enforce">
+              {busy === "enforce" ? "Running…" : "Run enforce now"}
+            </Button>
+          )}
+          {confirmRun && (
+            <div className="space-y-3 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm">
+              <p>This run changes your tenant now.</p>
+              <div className="flex gap-2">
+                <Button
+                  variant="danger"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    setConfirmRun(false);
+                    void act("enforce", () => automationApi(`${base}/run`, { method: "POST", body: JSON.stringify({ mode: "enforce" }) }), "Enforce run finished");
+                  }}
+                  data-testid="policy-run-enforce-confirm"
+                >
+                  Run enforce
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirmRun(false)}>Cancel</Button>
+              </div>
+            </div>
           )}
           {confirming && (
             <div className="space-y-3 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm">

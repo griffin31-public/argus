@@ -15,6 +15,8 @@ import type { JobStatus } from "@/components/ui/status-pill";
 import { TrendChart } from "@/components/ui/trend-chart";
 import { Notice, RowsTable, RunConsole, RunHeader, RunSection, durationLabel } from "@/components/runs/run-parts";
 import { automationRunOutcome } from "@/lib/work-items";
+import { RollbackButton } from "@/components/automations/rollback-button";
+import { LEGACY_ENTRA_DEVICE_DELETE_ACTION, isPartiallyApplied } from "@/services/automations/types";
 
 export const dynamic = "force-dynamic";
 
@@ -173,7 +175,21 @@ function AutomationRun({ run }: { run: AutomationRunRow }) {
                     </summary>
                     <p className="mt-2 text-xs text-fg-muted">{a.reason}</p>
                     {a.errorMessage && <p className="mt-1 text-xs text-danger">{a.errorMessage}</p>}
-                    <div className="mt-2 grid gap-2 md:grid-cols-2">
+                    {run.endedAt && (a.status === "applied" || isPartiallyApplied(a)) && a.rollbackPayload && a.actionType !== LEGACY_ENTRA_DEVICE_DELETE_ACTION && (
+                      <div className="mt-2">
+                        <RollbackButton actionId={a.id} />
+                      </div>
+                    )}
+                    {a.actionType === LEGACY_ENTRA_DEVICE_DELETE_ACTION && a.status === "applied" && (
+                      <p className="mt-2 text-xs text-fg-muted">
+                        Recovery was not checked for this old device deletion. See{" "}
+                        <a className="underline" href="https://learn.microsoft.com/en-us/entra/identity/devices/concept-soft-delete-devices#restore-a-soft-deleted-device">
+                          Microsoft&apos;s recovery steps
+                        </a>{" "}
+                        before restoring it by hand.
+                      </p>
+                    )}
+                    <div className="mt-2 grid gap-2">
                       <pre className="max-h-64 overflow-auto rounded-md bg-surface-2/60 p-2.5 font-mono text-[12px] text-fg-muted" data-testid="action-before">
                         Before: {JSON.stringify(a.beforeState, null, 2)}
                       </pre>
