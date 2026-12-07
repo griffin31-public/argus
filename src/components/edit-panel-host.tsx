@@ -210,11 +210,16 @@ type EditorData = PolicyEditorProps & { title: string; typeName: string };
 function AutomationPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const [data, setData] = useState<EditorData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const load = useCallback(
+    () =>
+      fetch(`/api/automations/${encodeURIComponent(id)}/editor`)
+        .then((r) => r.json())
+        .then((b) => (b.success ? setData(b.data) : setError(b.error?.message ?? "Could not load the automation."))),
+    [id],
+  );
   useEffect(() => {
-    void fetch(`/api/automations/${encodeURIComponent(id)}/editor`)
-      .then((r) => r.json())
-      .then((b) => (b.success ? setData(b.data) : setError(b.error?.message ?? "Could not load the automation.")));
-  }, [id]);
+    void load();
+  }, [load]);
   return (
     <SidePanel
       testId="automation-panel"
@@ -223,7 +228,7 @@ function AutomationPanel({ id, onClose }: { id: string; onClose: () => void }) {
       onClose={onClose}
       wide
     >
-      {error ? <p className="text-sm text-danger">{error}</p> : data ? <PolicyEditor {...data} onDeleted={onClose} /> : <Skeleton className="h-96" />}
+      {error ? <p className="text-sm text-danger">{error}</p> : data ? <PolicyEditor {...data} onDeleted={onClose} onChanged={() => void load()} /> : <Skeleton className="h-96" />}
     </SidePanel>
   );
 }

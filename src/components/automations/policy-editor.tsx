@@ -26,10 +26,12 @@ export interface PolicyEditorProps {
   lastRun: { href: string; label: string } | null;
   /** Inside the side panel: close it instead of going to the dashboard after Delete. */
   onDeleted?: () => void;
+  /** Inside the side panel: reload the panel's data after a change (router.refresh() doesn't reach it). */
+  onChanged?: () => void;
 }
 
 /** Edit one automation: settings, mode, run, pause, delete. */
-export function PolicyEditor({ policy, initial, paramSchema, recipientGroups, auditedSinceChange, lastRun, onDeleted }: PolicyEditorProps) {
+export function PolicyEditor({ policy, initial, paramSchema, recipientGroups, auditedSinceChange, lastRun, onDeleted, onChanged }: PolicyEditorProps) {
   const router = useRouter();
   const toast = useToast();
   const [draft, setDraft] = useState(initial);
@@ -43,7 +45,10 @@ export function PolicyEditor({ policy, initial, paramSchema, recipientGroups, au
       const res = (await fn()) as { notice?: string } | undefined;
       toast.push(res?.notice ?? done, "success");
       if (after) after();
-      else router.refresh();
+      else {
+        router.refresh();
+        onChanged?.();
+      }
     } catch (err) {
       toast.push(err instanceof Error ? err.message : String(err), "danger");
     } finally {
