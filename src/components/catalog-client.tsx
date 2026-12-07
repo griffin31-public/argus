@@ -794,7 +794,7 @@ export function CatalogClient({
                             title={item.service || item.name}
                             className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface-2 shadow-sm"
                           >
-                            <WorkloadIcon icon={item.icon} className="opacity-80 grayscale h-4 w-4" />
+                            <WorkloadIcon icon={item.icon} className="h-4 w-4" />
                           </span>
                         ))}
                       </div>
@@ -1083,7 +1083,7 @@ export function CatalogClient({
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-surface-2/70 transition-colors group-hover:border-primary/35">
                       {/* Single SVG inside card tile (AC-UI9) */}
-                      <WorkloadIcon icon={item.icon} className="opacity-80 grayscale h-[18px] w-[18px]" />
+                      <WorkloadIcon icon={item.icon} className="h-[18px] w-[18px]" />
                     </span>
                     <div className="min-w-0">
                       <h3 className="truncate text-sm font-semibold leading-snug text-fg">{item.name}</h3>
@@ -1148,7 +1148,7 @@ export function CatalogClient({
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-surface-2/70">
-                      <WorkloadIcon icon={item.icon} className="opacity-80 grayscale h-4 w-4" />
+                      <WorkloadIcon icon={item.icon} className="h-4 w-4" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1204,7 +1204,7 @@ export function CatalogClient({
             <div className="flex items-start justify-between gap-3 border-b border-border/50 px-5 py-4">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-surface-2/80">
-                  <WorkloadIcon icon={selected.icon} className="opacity-80 grayscale h-6 w-6" />
+                  <WorkloadIcon icon={selected.icon} className="h-6 w-6" />
                 </span>
                 <div className="min-w-0 space-y-1.5">
                   <OriginTag
