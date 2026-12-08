@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { SidePanel } from "@/components/ui/side-panel";
 import { useToast } from "@/components/ui/toast";
@@ -169,13 +169,31 @@ export function PolicyFields({
 }) {
   const set = (patch: Partial<PolicyDraft>) => onChange({ ...draft, ...patch });
   const setParam = (key: string, v: unknown) => onChange({ ...draft, params: { ...draft.params, [key]: v } });
+  // Where a notification goes with no group picked: the default groups from Settings, same as reports.
+  const [defaults, setDefaults] = useState<{ groupIds: string[]; emails: string[] }>({ groupIds: [], emails: [] });
+  useEffect(() => {
+    void fetch("/api/settings")
+      .then((r) => r.json())
+      .then((b) => {
+        if (!b.success) return;
+        setDefaults({
+          groupIds: Array.isArray(b.data.globalRecipientGroupIds) ? b.data.globalRecipientGroupIds : [],
+          emails: Array.isArray(b.data.globalRecipients) ? b.data.globalRecipients : [],
+        });
+      })
+      .catch(() => {});
+  }, []);
+  const defaultTargets = [
+    ...defaults.groupIds.map((id) => recipientGroups.find((g) => g.id === id)?.name).filter((n): n is string => Boolean(n)),
+    ...defaults.emails,
+  ];
   return (
     <>
       <div>
-        <Label>Name</Label>
-        <Input value={draft.name} onChange={(e) => set({ name: e.target.value })} data-testid="policy-name" />
+        <Label htmlFor="policy-name">Name</Label>
+        <Input id="policy-name" value={draft.name} onChange={(e) => set({ name: e.target.value })} data-testid="policy-name" />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-col gap-3">
         <div>
           <Label>Schedule</Label>
           <Select value={draft.schedule} onChange={(e) => set({ schedule: e.target.value })}>
@@ -202,7 +220,7 @@ export function PolicyFields({
         <div>
           <Label>Recipient group</Label>
           <Select value={draft.groupId} onChange={(e) => set({ groupId: e.target.value })}>
-            <option value="">Global recipients</option>
+            <option value="">{defaultTargets.length > 0 ? `No group picked: goes to ${defaultTargets.join(", ")}` : "No group picked: goes to no one"}</option>
             {recipientGroups.map((g) => (
               <option key={g.id} value={g.id}>{g.name}</option>
             ))}
