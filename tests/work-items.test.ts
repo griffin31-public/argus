@@ -1,10 +1,9 @@
 import { describe, test, expect } from "bun:test";
 import {
   automationRunOutcome,
-  automationRunHref,
   automationWorkItem,
+  runHref,
   countByKind,
-  executionHref,
   filterWorkItems,
   kindSplitLabel,
   logEntryHref,
@@ -152,7 +151,7 @@ describe("links", () => {
   });
 
   test("ids are URL-encoded", () => {
-    expect(executionHref("a/b")).toBe("/runs/a%2Fb");
-    expect(automationRunHref("a b")).toBe("/runs/a%20b");
+    expect(runHref("a/b")).toBe("/runs/a%2Fb");
+    expect(runHref("a b")).toBe("/runs/a%20b");
   });
 });

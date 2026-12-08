@@ -4,8 +4,7 @@ import {
   listAutomations,
 } from "@/services/automations/registry";
 import { automationPoliciesDao } from "@/db/dao/automations";
-import { integrationsDao } from "@/db/dao/integrations";
-import { vaultService } from "@/services/vault/vault";
+import { automationIntegrationInfo } from "@/services/automations/integration-info";
 import { AUTOMATION_PROVIDER } from "@/services/graph/automation-client";
 import { ok, fail } from "@/lib/api";
 
@@ -25,14 +24,6 @@ export async function GET() {
         status: p.status,
       });
     }
-
-    const autoInt = integrationsDao.findByProvider(AUTOMATION_PROVIDER);
-    const config = (autoInt?.config ?? {}) as {
-      grantedScopes?: string[];
-      missingScopes?: string[];
-      tenantDisplayName?: string;
-      appDisplayName?: string;
-    };
 
     const items = listAutomations().map((a) => ({
       id: a.id,
@@ -59,16 +50,7 @@ export async function GET() {
     return ok({
       items,
       packs: AUTOMATION_SOLUTION_PACKS,
-      integration: {
-        provider: AUTOMATION_PROVIDER,
-        configured: vaultService.isAutomationConfigured(),
-        authMode: vaultService.automationAuthMode(),
-        status: autoInt?.status ?? "disconnected",
-        grantedScopes: config.grantedScopes ?? [],
-        missingScopes: config.missingScopes ?? [],
-        tenantDisplayName: config.tenantDisplayName ?? null,
-        appDisplayName: config.appDisplayName ?? null,
-      },
+      integration: { provider: AUTOMATION_PROVIDER, ...automationIntegrationInfo() },
     });
   } catch (err) {
     return fail(err);

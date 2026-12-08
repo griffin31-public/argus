@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/primitives";
 import { useCurrentUser } from "@/lib/use-current-user";
 import { cn } from "@/lib/utils";
+import { STARTER_REPORTS } from "@/lib/starter-pack";
+import { CADENCE_LABEL } from "@/lib/schedule";
 import { ConnectStep } from "./connect-step";
-import { MailboxStep } from "./mailbox-step";
+import { MailboxStep, postJson } from "./mailbox-step";
 
 /** What the server knows about first-run setup (computed in the dashboard page). */
 export interface SetupState {
@@ -27,25 +29,8 @@ const MINIMIZED_KEY = "argus.setup-card.minimized";
 /** Set once the welcome screen's "Get started" is pressed in this browser. */
 const WELCOMED_KEY = "argus.setup-card.welcomed";
 const STEP_LABELS = ["Connect Microsoft 365", "Send a test email", "Turn on reports"] as const;
-/** Must match STARTER_JOBS in /api/onboarding/starter-pack. */
-const STARTERS = [
-  { type: "risky-users", name: "Risky Users", what: "Users Microsoft flags as at risk or compromised", when: "Daily" },
-  { type: "mfa-registration", name: "MFA Registration Coverage", what: "Users with no strong sign-in method", when: "Weekly" },
-  { type: "app-secrets-expiry", name: "App Secrets & Certificates Expiring", what: "App credentials that expire within 30 days", when: "Weekly" },
-  { type: "license-utilization", name: "License Utilization", what: "Paid licenses nobody uses", when: "Weekly" },
-] as const;
 
 type Mode = "hidden" | "open" | "min";
-type Msg = { ok: boolean; text: string } | null;
-
-async function postJson(url: string, body?: unknown) {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: body ? { "content-type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  return res.json();
-}
 
 /**
  * First-run setup as a card floating over the dashboard. "Later" (✕, Esc) shrinks it to a
@@ -65,9 +50,9 @@ export function SetupCard({ state }: { state: SetupState }) {
   const [mode, setMode] = useState<Mode>("hidden");
   const [step, setStep] = useState(firstOpen);
   const [sendTo, setSendTo] = useState(state.defaultRecipients[0] ?? "");
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(STARTERS.map((s) => s.type)));
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(STARTER_REPORTS.map((s) => s.reportType)));
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<Msg>(null);
+  const [error, setError] = useState<string | null>(null);
   const [finished, setFinished] = useState<string | null>(null);
   const [welcome, setWelcome] = useState(false);
   const [testSent, setTestSent] = useState(false);
@@ -100,17 +85,17 @@ export function SetupCard({ state }: { state: SetupState }) {
   function reopen() {
     window.localStorage.removeItem(MINIMIZED_KEY);
     setStep(firstOpen);
-    setMsg(null);
+    setError(null);
     setMode("open");
   }
 
   async function turnOn() {
     setBusy(true);
-    setMsg(null);
+    setError(null);
     try {
       const b = await postJson("/api/onboarding/starter-pack", { reportTypes: [...picked], recipient: sendTo.trim() || undefined });
       if (!b.success) {
-        setMsg({ ok: false, text: b.error?.fields?.recipient ?? b.error?.message ?? "Could not turn on the reports." });
+        setError(b.error?.fields?.recipient ?? b.error?.message ?? "Could not turn on the reports.");
         return;
       }
       const jobs = b.data.jobs as Array<{ id: string; name: string; reportType: string; status: string }>;
@@ -120,7 +105,7 @@ export function SetupCard({ state }: { state: SetupState }) {
       setFinished(first ? first.name : "");
       router.refresh();
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -274,26 +259,26 @@ export function SetupCard({ state }: { state: SetupState }) {
                 <h2 className="text-xl font-semibold text-fg">Turn on your first reports</h2>
                 <p className="text-sm leading-relaxed text-fg-muted">They email you only when something matters. Add more from the Catalog any time.</p>
                 <div className="divide-y divide-border/60 rounded-lg border border-border/60">
-                  {STARTERS.map((s) => (
-                    <label key={s.type} className="flex cursor-pointer items-center gap-3 px-4 py-3">
+                  {STARTER_REPORTS.map((s) => (
+                    <label key={s.reportType} className="flex cursor-pointer items-center gap-3 px-4 py-3">
                       <input
                         type="checkbox"
                         className="h-4 w-4 accent-primary"
-                        checked={picked.has(s.type)}
+                        checked={picked.has(s.reportType)}
                         onChange={() =>
                           setPicked((prev) => {
                             const next = new Set(prev);
-                            if (next.has(s.type)) next.delete(s.type);
-                            else next.add(s.type);
+                            if (next.has(s.reportType)) next.delete(s.reportType);
+                            else next.add(s.reportType);
                             return next;
                           })
                         }
                       />
                       <span className="flex-1">
-                        <span className="block text-sm font-medium text-fg">{s.name}</span>
+                        <span className="block text-sm font-medium text-fg">{s.label}</span>
                         <span className="block text-xs text-fg-muted">{s.what}</span>
                       </span>
-                      <span className="text-xs text-fg-muted">{s.when}</span>
+                      <span className="text-xs text-fg-muted">{CADENCE_LABEL[s.schedulePreset]}</span>
                     </label>
                   ))}
                 </div>
@@ -304,16 +289,16 @@ export function SetupCard({ state }: { state: SetupState }) {
               </section>
             )}
 
-            {msg && <p className={cn("mt-4 text-sm", msg.ok ? "text-success" : "text-danger")} role="status">{msg.text}</p>}
+            {error && <p className="mt-4 text-sm text-danger" role="status">{error}</p>}
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-5">
-              <Button variant="ghost" disabled={step === 0} onClick={() => { setMsg(null); setStep(step - 1); }}>Back</Button>
+              <Button variant="ghost" disabled={step === 0} onClick={() => { setError(null); setStep(step - 1); }}>Back</Button>
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="ghost" onClick={minimize} data-testid="setup-later">Later</Button>
                 <Button
                   disabled={nextDisabled}
                   data-testid="setup-next"
-                  onClick={() => (step === 2 ? void turnOn() : (setMsg(null), setStep(step + 1)))}
+                  onClick={() => (step === 2 ? void turnOn() : (setError(null), setStep(step + 1)))}
                 >
                   {busy && step === 2 ? "Turning on…" : nextLabel}
                 </Button>

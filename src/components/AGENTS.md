@@ -20,7 +20,6 @@ Client components + in-house SVG icon system. No third-party component or icon l
 
 | File | Purpose |
 |------|---------|
-| `metric.tsx` | Metric card (label + value + optional delta) |
 | `status-pill.tsx` | Status indicator pill (color-coded) |
 | `primitives.tsx` | Button, input, select, textarea, label, badge |
 

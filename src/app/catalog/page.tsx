@@ -96,7 +96,7 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     });
   }
 
-  const recipientGroups = recipientGroupsDao.findAll().map((g) => ({ id: g.id, name: g.name }));
+  const recipientGroups = recipientGroupsDao.names();
   const quarantinedCount = getQuarantinedPlugins().length;
 
   // Built-in AI investigations: mixed into "Everything" once AI is on; the Investigations type explains how to turn it on.

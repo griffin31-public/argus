@@ -53,10 +53,27 @@ export function scopesFor(opts: { directoryWrites: boolean }): string[] {
  * so an upgrade never reports Group.ReadWrite.All as missing.
  */
 export function directoryWritesEnabled(): boolean {
-  const cfg = (integrationsDao.findByProvider("microsoft365")?.config ?? {}) as Record<string, unknown>;
+  const cfg = m365Config();
   if (typeof cfg.directoryWrites === "boolean") return cfg.directoryWrites;
-  const granted = Array.isArray(cfg.grantedScopes) ? (cfg.grantedScopes as string[]) : [];
+  const granted = grantedScopes(cfg);
   return granted.length === 0 || granted.includes("Group.ReadWrite.All");
+}
+
+/**
+ * Application permissions the reporting app was granted, as stored by the last connection test.
+ * Pass the M365 integration config when the caller already has it, to skip a second read.
+ */
+export function grantedScopes(cfg: Record<string, unknown> = m365Config()): string[] {
+  return Array.isArray(cfg.grantedScopes) ? (cfg.grantedScopes as string[]) : [];
+}
+
+/** Can Argus send mail? The last Test Connection passed, or Mail.Send is among the granted scopes. */
+export function mailSendGranted(settings = settingsDao.get(), cfg: Record<string, unknown> = m365Config()): boolean {
+  return settings.permissionStatus === "ok" || grantedScopes(cfg).includes("Mail.Send");
+}
+
+function m365Config(): Record<string, unknown> {
+  return (integrationsDao.findByProvider("microsoft365")?.config ?? {}) as Record<string, unknown>;
 }
 
 export function setDirectoryWrites(enabled: boolean): void {

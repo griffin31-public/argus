@@ -40,7 +40,7 @@ export function loadWorkItems(): { items: WorkItem[]; tz: string; jobsCount: num
   const jobs = jobsDao.findAll();
   const policies = automationPoliciesDao.findAll();
   const tz = settingsDao.get().timezone;
-  const groupNames = new Map(recipientGroupsDao.findAll().map((g) => [g.id, g.name]));
+  const groupNames = new Map(recipientGroupsDao.names().map((g) => [g.id, g.name]));
   const histories = executionsDao.recentStatusesByJobIds(jobs.map((j) => j.id), 20);
   const runHistories = automationRunsDao.recentStatusesByPolicyIds(policies.map((p) => p.id), 20);
 

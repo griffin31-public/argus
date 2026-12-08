@@ -5,6 +5,7 @@ import { AppShell } from "@/components/app-shell";
 import { LinkButton } from "@/components/ui/primitives";
 import { StatusPill, type JobStatus } from "@/components/ui/status-pill";
 import { diffExecutions } from "@/lib/compare";
+import { runHref } from "@/lib/work-items";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   return (
     <AppShell
       title="Compare executions"
-      actions={<LinkButton href={`/runs/${a}`} variant="outline" size="sm">← Back</LinkButton>}
+      actions={<LinkButton href={runHref(a)} variant="outline" size="sm">← Back</LinkButton>}
     >
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2">

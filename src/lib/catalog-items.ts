@@ -18,6 +18,11 @@ export type CatalogTypeView = CatalogTypeFilter | "agent";
 export type CatalogCategory = "identity" | "security" | "infrastructure" | "custom";
 export const CATALOG_CATEGORIES: readonly CatalogCategory[] = ["identity", "security", "infrastructure", "custom"];
 
+/** Drop the "Microsoft " prefix for compact labels ("Entra ID"), but keep "Microsoft 365 …" whole. */
+export function shortServiceLabel(service: string): string {
+  return service.replace(/^Microsoft (?!365\b)/, "");
+}
+
 /**
  * What a catalog item currently is for this install (same rule for both types):
  * - "automated": at least one active job (report) / active policy (automation)

@@ -3,6 +3,7 @@ import { integrationsDao } from "@/db/dao/integrations";
 import { hasMasterKey } from "@/config/env";
 import { vaultService } from "@/services/vault/vault";
 import { plannedRecipients } from "@/services/job-readiness";
+import { mailSendGranted } from "@/services/graph/capabilities";
 import { AppShell } from "@/components/app-shell";
 import { LinkButton, EmptyState } from "@/components/ui/primitives";
 import { SetupCard } from "@/components/setup-card/setup-card";
@@ -20,7 +21,6 @@ export default function DashboardPage() {
   const settings = isBuild ? null : settingsDao.get();
   const m365 = isBuild ? undefined : integrationsDao.findByProvider("microsoft365");
   const cfg = (m365?.config ?? {}) as Record<string, unknown>;
-  const grantedScopes = Array.isArray(cfg.grantedScopes) ? (cfg.grantedScopes as string[]) : [];
   const onboarding = isBuild
     ? null
     : {
@@ -28,7 +28,7 @@ export default function DashboardPage() {
         deployed: hasMasterKey() && vaultService.isConfigured(),
         tenantDisplayName: typeof cfg.tenantDisplayName === "string" ? cfg.tenantDisplayName : undefined,
         primaryDomain: typeof cfg.primaryDomain === "string" ? cfg.primaryDomain : undefined,
-        hasMailSend: settings?.permissionStatus === "ok" || grantedScopes.includes("Mail.Send"),
+        hasMailSend: mailSendGranted(settings ?? undefined, cfg),
         senderMailbox: hasMasterKey() && vaultService.has("mailbox") ? vaultService.get("mailbox") : undefined,
         defaultRecipients: plannedRecipients({ recipients: [], recipientGroupIds: [] }, settings ?? undefined),
         jobsCount,

@@ -1,18 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { LoginForm } from "./login-form";
+import { IconCoffee } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Sign in — Argus" };
-
-function CoffeeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z" />
-      <path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17" />
-      <path d="M8 3.5c-.6.8-.6 1.7 0 2.5M11.5 3.5c-.6.8-.6 1.7 0 2.5" />
-    </svg>
-  );
-}
 
 export default function LoginPage() {
   return (
@@ -37,7 +28,7 @@ export default function LoginPage() {
             <img src="/brand/griffin31-wordmark-light.png" alt="Griffin31" width={95} height={26} className="hidden h-[26px] w-auto dark:block" />
           </a>
           <span className="-ml-1">,</span>
-          <CoffeeIcon />
+          <IconCoffee className="h-5 w-5" />
           caffeine and questionable life choices.
         </p>
       </footer>

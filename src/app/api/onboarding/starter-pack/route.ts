@@ -7,59 +7,12 @@ import { USER_HEADER } from "@/lib/auth/access";
 import { activationDecision } from "@/services/job-readiness";
 import { addOrReplaceJob } from "@/services/scheduler";
 import { ok, fail } from "@/lib/api";
-import type { ConditionalRules } from "@/db/schema";
+import { STARTER_REPORTS } from "@/lib/starter-pack";
 import { ValidationError } from "@/lib/errors";
 import { isEmailAddress } from "@/db/dao/users";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
-
-const STARTER_JOBS: Array<{
-  name: string;
-  description: string;
-  reportType: string;
-  scheduleType: "preset";
-  schedulePreset: string;
-  conditionalRules: ConditionalRules;
-  tags: string[];
-}> = [
-  {
-    name: "Risky Users (Daily)",
-    description: "Alert when any Entra ID user enters atRisk or confirmedCompromised state.",
-    reportType: "risky-users",
-    scheduleType: "preset",
-    schedulePreset: "daily",
-    conditionalRules: { mode: "new_items" },
-    tags: ["identity", "security", "starter"],
-  },
-  {
-    name: "MFA Registration Coverage (Weekly)",
-    description: "Weekly audit of users without strong MFA authentication methods registered.",
-    reportType: "mfa-registration",
-    scheduleType: "preset",
-    schedulePreset: "weekly",
-    conditionalRules: { mode: "always" },
-    tags: ["identity", "starter"],
-  },
-  {
-    name: "App Secrets & Certs Expiring (Weekly)",
-    description: "Detect Entra ID application credentials expiring within 30 days.",
-    reportType: "app-secrets-expiry",
-    scheduleType: "preset",
-    schedulePreset: "weekly",
-    conditionalRules: { mode: "count_gt", threshold: 0 },
-    tags: ["security", "starter"],
-  },
-  {
-    name: "License Utilization (Weekly)",
-    description: "Track Microsoft 365 seat utilization and unused paid licenses.",
-    reportType: "license-utilization",
-    scheduleType: "preset",
-    schedulePreset: "weekly",
-    conditionalRules: { mode: "always" },
-    tags: ["infrastructure", "starter"],
-  },
-];
 
 /**
  * Who gets reports when nobody is set up yet: the signed-in admin's email,
@@ -74,7 +27,7 @@ function fallbackRecipient(req: Request): string | undefined {
 
 /** Optional body from the setup card: which starter reports, and who gets them when nobody is set up yet. */
 const bodySchema = z.object({
-  reportTypes: z.array(z.string().max(64)).max(STARTER_JOBS.length).optional(),
+  reportTypes: z.array(z.string().max(64)).max(STARTER_REPORTS.length).optional(),
   recipient: z.string().trim().max(254).optional(),
 });
 
@@ -100,7 +53,7 @@ export async function POST(req: Request) {
   try {
     const body = await readBody(req);
     const wanted = body.reportTypes ? new Set(body.reportTypes) : null;
-    const starters = STARTER_JOBS.filter((s) => !wanted || wanted.has(s.reportType));
+    const starters = STARTER_REPORTS.filter((s) => !wanted || wanted.has(s.reportType));
     const existingTypes = new Set(jobsDao.findAll().map((j) => j.reportType));
     // Starter reports always go to the Argus group; whoever they are for joins it if it is empty.
     const willCreate = starters.some((s) => !existingTypes.has(s.reportType));
@@ -118,11 +71,16 @@ export async function POST(req: Request) {
     const created = [];
     for (const spec of starters) {
       if (existingTypes.has(spec.reportType)) continue;
-      const jobSpec = spec;
       const recipientGroupIds = group ? [group.id] : [];
       const decision = activationDecision("active", { recipients: [], recipientGroupIds, deliveryMode: "email" });
       const job = jobsDao.create({
-        ...jobSpec,
+        name: spec.name,
+        description: spec.description,
+        reportType: spec.reportType,
+        scheduleType: "preset",
+        schedulePreset: spec.schedulePreset,
+        conditionalRules: spec.conditionalRules,
+        tags: spec.tags,
         params: {},
         recipients: [],
         recipientGroupIds,

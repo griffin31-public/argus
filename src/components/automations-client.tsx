@@ -38,12 +38,6 @@ export type AutomationIntegrationInfo = {
 
 /** The automation catalog now lives in the unified /catalog, filtered to automations. */
 export const AUTOMATION_CATALOG_HREF = "/catalog?type=automation";
-export const RISK_CLS: Record<AutomationRiskLevel, string> = {
-  low: "text-success border-success/20",
-  medium: "text-warning border-warning/20",
-  high: "text-danger border-danger/20",
-};
-
 export async function automationApi<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,

@@ -3,7 +3,7 @@ import { recipientGroupsDao } from "@/db/dao/recipient-groups";
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
 import { groupEffectiveEmails } from "@/services/graph/groups";
-import { effectiveSender, type CapabilityReport } from "@/services/graph/capabilities";
+import { effectiveSender, mailSendGranted, type CapabilityReport } from "@/services/graph/capabilities";
 
 /**
  * Shared readiness contract (plan H3 + H4). Every path that creates, activates
@@ -90,10 +90,9 @@ export interface DeliveryPreflight {
 export function deliveryPreflight(settings = settingsDao.get()): DeliveryPreflight {
   const cfg = (integrationsDao.findByProvider("microsoft365")?.config ?? {}) as Record<string, unknown>;
   const capabilities = cfg.capabilities as CapabilityReport | undefined;
-  const granted = Array.isArray(cfg.grantedScopes) ? (cfg.grantedScopes as string[]) : [];
   const hasMailSend = capabilities
     ? capabilities.deliver.missing.length === 0 && capabilities.readable
-    : settings.permissionStatus === "ok" || granted.includes("Mail.Send");
+    : mailSendGranted(settings, cfg);
   const sender = effectiveSender(settings);
 
   const blockers: JobBlocker[] = [];

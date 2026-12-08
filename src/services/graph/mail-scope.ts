@@ -1,5 +1,5 @@
 import { getSharedGraphClient } from "@/services/graph/client";
-import { integrationsDao } from "@/db/dao/integrations";
+import { grantedScopes } from "@/services/graph/capabilities";
 import { configuredSenders } from "@/services/bounce/watcher";
 
 /**
@@ -50,20 +50,19 @@ async function otherMailbox(graph: MailScopeGraph, senders: string[]): Promise<s
   return hit?.mail ?? null;
 }
 
-export function sendIsTenantWide(): boolean {
-  const cfg = (integrationsDao.findByProvider("microsoft365")?.config ?? {}) as { grantedScopes?: string[] };
-  return (cfg.grantedScopes ?? []).includes("Mail.Send");
-}
-
 export async function checkMailScope(
   deps: { graph?: MailScopeGraph; senders?: string[]; sendTenantWide?: boolean } = {},
 ): Promise<MailScopeReport> {
   const graph = deps.graph ?? (getSharedGraphClient() as unknown as MailScopeGraph);
   const senderList = deps.senders ?? configuredSenders();
-  const sendTenantWide = deps.sendTenantWide ?? sendIsTenantWide();
-  const senders = await Promise.all(senderList.map(async (address) => ({ address, readable: await canRead(graph, address) })));
-  const other = senderList.length ? await otherMailbox(graph, senderList) : null;
-  const probe = other ? { address: other, readable: await canRead(graph, other) } : null;
+  const sendTenantWide = deps.sendTenantWide ?? grantedScopes().includes("Mail.Send");
+  const [senders, probe] = await Promise.all([
+    Promise.all(senderList.map(async (address) => ({ address, readable: await canRead(graph, address) }))),
+    (async () => {
+      const other = senderList.length ? await otherMailbox(graph, senderList) : null;
+      return other ? { address: other, readable: await canRead(graph, other) } : null;
+    })(),
+  ]);
 
   let state: ScopeState = "unknown";
   if (probe?.readable) state = "too-broad";

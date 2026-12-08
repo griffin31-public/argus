@@ -3,6 +3,7 @@ import { StatusPill, type JobStatus } from "@/components/ui/status-pill";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { sparkColor } from "@/lib/job-health";
 import { cn } from "@/lib/utils";
+import { runHref } from "@/lib/work-items";
 
 /** Shared building blocks of /runs/:id — the same page for report and automation runs. */
 
@@ -49,7 +50,7 @@ export function RunHeader({
           {[...history].reverse().map((r) => (
             <Link
               key={r.id}
-              href={`/runs/${encodeURIComponent(r.id)}`}
+              href={runHref(r.id)}
               title={`${r.outcome} · ${new Date(r.startedAt).toLocaleString()}`}
               aria-label={`Run of ${new Date(r.startedAt).toLocaleString()}: ${r.outcome}`}
               className={cn("h-4 w-2 rounded-sm", sparkColor(r.outcome), r.id === currentId && "ring-2 ring-accent ring-offset-1 ring-offset-bg")}

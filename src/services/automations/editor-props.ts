@@ -2,7 +2,7 @@ import { automationPoliciesDao, automationRunsDao } from "@/db/dao/automations";
 import { recipientGroupsDao } from "@/db/dao/recipient-groups";
 import { getAutomation } from "@/services/automations/registry";
 import { lastAuditSinceChange } from "@/services/automations/safety";
-import { automationRunHref } from "@/lib/work-items";
+import { runHref } from "@/lib/work-items";
 import type { PolicyEditorProps } from "@/components/automations/policy-editor";
 
 const PRESETS = new Set(["hourly", "daily", "weekly", "business_days"]);
@@ -40,8 +40,8 @@ export function policyEditorProps(id: string): (PolicyEditorProps & { title: str
       params: policy.params,
     },
     paramSchema: def?.paramSchema ?? [],
-    recipientGroups: recipientGroupsDao.findAll().map((g) => ({ id: g.id, name: g.name })),
+    recipientGroups: recipientGroupsDao.names(),
     auditedSinceChange: Boolean(lastAuditSinceChange(policy)),
-    lastRun: latest ? { href: automationRunHref(latest.id), label: latest.status.replace("_", " ") } : null,
+    lastRun: latest ? { href: runHref(latest.id), label: latest.status.replace("_", " ") } : null,
   };
 }

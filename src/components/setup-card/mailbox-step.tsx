@@ -9,8 +9,13 @@ const MAILBOXES = "/api/integrations/microsoft365/mailboxes";
 
 type Msg = { ok: boolean; text: string } | null;
 
-async function postJson(body: unknown) {
-  const res = await fetch(MAILBOXES, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+/** POST JSON to an Argus API route and return the parsed `{ success, data, error }` body. */
+export async function postJson(url: string, body?: unknown) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: body ? { "content-type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
   return res.json();
 }
 
@@ -67,7 +72,7 @@ export function MailboxStep({
   async function choose(address: string) {
     setFrom(address);
     setMsg(null);
-    const b = await postJson({ action: "select", address });
+    const b = await postJson(MAILBOXES, { action: "select", address });
     if (!b.success) setMsg({ ok: false, text: b.error?.message ?? "Could not save the mailbox." });
     else router.refresh();
   }
@@ -76,7 +81,7 @@ export function MailboxStep({
     setBusy(true);
     setMsg(null);
     try {
-      const b = await postJson({ action: "test-send", from: from || undefined, to: sendTo.trim() });
+      const b = await postJson(MAILBOXES, { action: "test-send", from: from || undefined, to: sendTo.trim() });
       if (b.success) {
         const req = b.data.accepted?.graphRequestId as string | undefined;
         setMsg({

@@ -23,20 +23,17 @@ die() { printf '\033[1;31m[argus] %s\033[0m\n' "$1" >&2; exit 1; }
 # 0. An existing Argus container already has a key: reuse it, or its stored
 #    credentials could never be decrypted again.
 if { [ ! -f .env ] || ! grep -q '^ARGUS_MASTER_KEY=..*' .env; } && command -v docker >/dev/null 2>&1; then
-  case "$MODE" in docker-dev|dev) KEY_FROM=argus-dev ;; *) KEY_FROM=argus ;; esac
-  for name in $KEY_FROM; do
-    EXISTING="$(docker inspect "$name" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^ARGUS_MASTER_KEY=//p' | head -1 || true)"
-    if [ "${#EXISTING}" -eq 64 ]; then
-      if [ -f .env ] && grep -q '^ARGUS_MASTER_KEY=' .env; then
-        sed -i.bak "s|^ARGUS_MASTER_KEY=.*|ARGUS_MASTER_KEY=$EXISTING|" .env && rm -f .env.bak
-      else
-        printf 'ARGUS_MASTER_KEY=%s\n' "$EXISTING" >> .env
-      fi
-      chmod 600 .env
-      say "Found an existing '$name' container: reusing its ARGUS_MASTER_KEY in .env."
-      break
+  case "$MODE" in docker-dev|dev) name=argus-dev ;; *) name=argus ;; esac
+  EXISTING="$(docker inspect "$name" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^ARGUS_MASTER_KEY=//p' | head -1 || true)"
+  if [ "${#EXISTING}" -eq 64 ]; then
+    if [ -f .env ] && grep -q '^ARGUS_MASTER_KEY=' .env; then
+      sed -i.bak "s|^ARGUS_MASTER_KEY=.*|ARGUS_MASTER_KEY=$EXISTING|" .env && rm -f .env.bak
+    else
+      printf 'ARGUS_MASTER_KEY=%s\n' "$EXISTING" >> .env
     fi
-  done
+    chmod 600 .env
+    say "Found an existing '$name' container: reusing its ARGUS_MASTER_KEY in .env."
+  fi
 fi
 
 # 1. Master key — the ONE required secret. 32 bytes as 64 hex chars.

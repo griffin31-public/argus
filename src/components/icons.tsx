@@ -61,15 +61,6 @@ export const IconLogs = (p: IconProps) => (
   </Svg>
 );
 
-export const IconTemplate = (p: IconProps) => (
-  <Svg {...p}>
-    <rect x="4" y="3.5" width="16" height="17" rx="2" />
-    <path d="M8 8h8" />
-    <path d="M8 12h8" />
-    <path d="M8 16h5" />
-  </Svg>
-);
-
 export const IconSettings = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="3" />
@@ -78,14 +69,6 @@ export const IconSettings = (p: IconProps) => (
 );
 
 /* ── Settings tabs ──────────────────────────────────────────────────────── */
-export const IconKey = (p: IconProps) => (
-  <Svg {...p}>
-    <circle cx="8" cy="8" r="3.5" />
-    <path d="M10.5 10.5 20 20" />
-    <path d="M16.5 16.5 18.5 14.5M14.5 14.5 16.5 12.5" />
-  </Svg>
-);
-
 export const IconPlug = (p: IconProps) => (
   <Svg {...p}>
     <path d="M9 3v5M15 3v5" />
@@ -102,9 +85,11 @@ export const IconShield = (p: IconProps) => (
 );
 
 /* ── Actions ────────────────────────────────────────────────────────────── */
-export const IconPlay = (p: IconProps) => (
+export const IconCoffee = (p: IconProps) => (
   <Svg {...p}>
-    <path d="M7 4.5 18 12 7 19.5Z" />
+    <path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z" />
+    <path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17" />
+    <path d="M8 3.5c-.6.8-.6 1.7 0 2.5M11.5 3.5c-.6.8-.6 1.7 0 2.5" />
   </Svg>
 );
 

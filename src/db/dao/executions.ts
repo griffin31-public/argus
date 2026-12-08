@@ -82,6 +82,17 @@ export const executionsDao = {
       .all();
   },
 
+  /** Like forJob, without the stored report HTML (for run history lists). */
+  summariesForJob(jobId: string, limit = 50): ExecutionSummary[] {
+    return getDb()
+      .select(SUMMARY_COLUMNS)
+      .from(executions)
+      .where(eq(executions.jobId, jobId))
+      .orderBy(desc(executions.startedAt))
+      .limit(limit)
+      .all();
+  },
+
   /** Latest execution summary (without outputHtml) per job id in 2 fast indexed queries. */
   latestByJobIds(jobIds: string[]): Map<string, ExecutionSummary> {
     const out = new Map<string, ExecutionSummary>();

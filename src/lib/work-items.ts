@@ -60,16 +60,16 @@ export function automationRunOutcome(status: string): LastOutcome {
   }
 }
 
-export function executionHref(executionId: string): string {
-  return `/runs/${encodeURIComponent(executionId)}`;
-}
-
-export function automationRunHref(runId: string): string {
+/** Report executions and automation runs share one run page. */
+export function runHref(runId: string): string {
   return `/runs/${encodeURIComponent(runId)}`;
 }
 
-export const KIND_LABEL: Record<WorkItemKind, string> = { report: "Report", automation: "Automation" };
-export const MODE_LABEL: Record<AutomationMode, string> = { audit: "Audit", enforce: "Enforce" };
+export const MODE_LABEL: Record<AutomationMode | "rollback", string> = {
+  audit: "Audit",
+  enforce: "Enforce",
+  rollback: "Rollback",
+};
 /** One-line explanation of each automation mode, shown as a tooltip wherever a mode badge appears. */
 export const MODE_HINT: Record<AutomationMode | "rollback", string> = {
   audit: "Audit: reports what it would change and changes nothing. New policies start here.",
@@ -116,7 +116,7 @@ export function reportWorkItem(
     lastRun: last ? { id: last.id, status: last.status, startedAt: last.startedAt } : null,
     recent: history.map((e) => e.status),
     snoozedUntil: job.snoozedUntil ?? null,
-    lastRunHref: last ? executionHref(last.id) : null,
+    lastRunHref: last ? runHref(last.id) : null,
     manageHref: `?edit=job:${encodeURIComponent(job.id)}`,
   };
 }
@@ -159,7 +159,7 @@ export function automationWorkItem(
     lastRun: last ? { id: last.id, status: automationRunOutcome(last.status), startedAt: last.startedAt } : null,
     recent: runs.map((r) => automationRunOutcome(r.status)),
     snoozedUntil: policy.snoozedUntil ?? null,
-    lastRunHref: last ? automationRunHref(last.id) : null,
+    lastRunHref: last ? runHref(last.id) : null,
     manageHref: `?edit=automation:${encodeURIComponent(policy.id)}`,
   };
 }
@@ -194,6 +194,6 @@ export type LogSource = "report" | "automation" | "event";
 /** Link target for a log line: the execution for report logs, the run for automation logs, none for events. */
 export function logEntryHref(entry: { source: LogSource; executionId: string | null; runId: string | null }): string | null {
   if (entry.source === "event") return null;
-  if (entry.source === "report") return entry.executionId ? executionHref(entry.executionId) : null;
-  return entry.runId ? automationRunHref(entry.runId) : null;
+  const id = entry.source === "report" ? entry.executionId : entry.runId;
+  return id ? runHref(id) : null;
 }

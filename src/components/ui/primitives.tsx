@@ -104,26 +104,6 @@ export function Badge({ className, ...props }: React.HTMLAttributes<HTMLSpanElem
   );
 }
 
-export function BadgeCategory({ category, className }: { category: string; className?: string }) {
-  const tones: Record<string, string> = {
-    identity: "bg-info/10 text-info border-info/20",
-    security: "bg-danger/10 text-danger border-danger/20",
-    infrastructure: "bg-success/10 text-success border-success/20",
-    custom: "bg-accent/10 text-accent border-accent/20",
-  };
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider border",
-        tones[category] ?? "bg-surface-2 text-fg-muted border-border/40",
-        className,
-      )}
-    >
-      {category}
-    </span>
-  );
-}
-
 /* ── Inputs ───────────────────────────────────────────────────────────────── */
 const FIELD =
   "w-full rounded-lg border border-border/70 bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-muted/50 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-primary/50";

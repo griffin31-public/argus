@@ -15,7 +15,7 @@ import { Badge, LinkButton } from "@/components/ui/primitives";
 import type { JobStatus } from "@/components/ui/status-pill";
 import { TrendChart } from "@/components/ui/trend-chart";
 import { Notice, RowsTable, RunConsole, RunHeader, RunSection, durationLabel } from "@/components/runs/run-parts";
-import { automationRunOutcome } from "@/lib/work-items";
+import { MODE_LABEL, automationRunOutcome } from "@/lib/work-items";
 import { RollbackButton } from "@/components/automations/rollback-button";
 import { LEGACY_ENTRA_DEVICE_DELETE_ACTION, isPartiallyApplied } from "@/services/automations/types";
 
@@ -47,11 +47,10 @@ const DELIVERY: Record<string, string> = {
 };
 const REPORT_TRIGGER: Record<string, string> = { manual: "run manually", scheduled: "scheduled" };
 const AUTO_TRIGGER: Record<string, string> = { manual: "run manually", schedule: "scheduled", rollback: "rollback" };
-const MODE_LABEL: Record<string, string> = { audit: "Audit", enforce: "Enforce", rollback: "Rollback" };
 
 function ReportRun({ execution: e }: { execution: Execution }) {
   const job = jobsDao.findById(e.jobId);
-  const history = executionsDao.forJob(e.jobId, 20); // newest first
+  const history = executionsDao.summariesForJob(e.jobId, 20); // newest first
   const idx = history.findIndex((h) => h.id === e.id);
   const previous = idx >= 0 ? history[idx + 1] : undefined;
   const rows = executionRowsDao.forExecution(e.id);
@@ -142,7 +141,7 @@ function AutomationRun({ run }: { run: AutomationRunRow }) {
     <AppShell title={policy?.name ?? "Deleted automation"}>
       <div className="space-y-5">
         <RunHeader
-          kind={`Automation${def ? ` · ${def.name}` : ""} · ${MODE_LABEL[run.mode] ?? run.mode}`}
+          kind={`Automation${def ? ` · ${def.name}` : ""} · ${MODE_LABEL[run.mode as keyof typeof MODE_LABEL] ?? run.mode}`}
           status={outcome === "never" ? null : (outcome as JobStatus)}
           startedAt={run.startedAt}
           trigger={AUTO_TRIGGER[run.trigger] ?? run.trigger}

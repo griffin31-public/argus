@@ -403,10 +403,19 @@ export interface CommunityGuide {
 
 const plain = (s: string) => s.replace(/\*\*?([^*]+)\*\*?/g, "$1").replace(/`([^`]+)`/g, "$1").trim();
 
+/** Guides ship with the image and never change while Argus runs: parse each once. */
+const guideCache = new Map<string, CommunityGuide | null>();
+
 /** Read `<id>.md`: the "What it finds" text and the numbered "How to fix" steps. Null when the file is missing. */
 export function readCommunityGuide(id: string, dir = COMMUNITY_REPORTS_DIR): CommunityGuide | null {
+  if (!/^[a-z0-9-]+$/.test(id)) return null;
   const file = join(dir, `${id}.md`);
-  if (!/^[a-z0-9-]+$/.test(id) || !existsSync(file)) return null;
+  if (!guideCache.has(file)) guideCache.set(file, parseGuide(file));
+  return guideCache.get(file) ?? null;
+}
+
+function parseGuide(file: string): CommunityGuide | null {
+  if (!existsSync(file)) return null;
   const sections = new Map(
     readFileSync(file, "utf8")
       .split(/^## /m)

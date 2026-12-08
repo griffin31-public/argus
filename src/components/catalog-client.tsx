@@ -45,8 +45,10 @@ import {
   type CatalogStateFilter,
   type CatalogTypeFilter,
   type CatalogTypeView,
+  shortServiceLabel,
 } from "@/lib/catalog-items";
 import type { PluginDataSource } from "@/services/reports/types";
+import { CADENCE_LABEL } from "@/lib/schedule";
 
 export type CatalogReport = CatalogReportInput;
 /** A job that runs a report (or a policy that runs an automation). */
@@ -61,18 +63,16 @@ const STATE_META: Record<CatalogState, { label: string; cls: string; dot: string
   available: { label: "Not set up", cls: "border-border/70 bg-surface-2/60 text-fg-muted", dot: "bg-fg-muted/60" },
 };
 
-const TYPE_META: Record<CatalogItemType, { label: string; plural: string; cls: string; title: string }> = {
+const TYPE_META: Record<CatalogItemType, { label: string; plural: string; cls: string }> = {
   report: {
     label: "Report",
     plural: "Reports",
     cls: "border-info/30 bg-info/10 text-info",
-    title: "Read-only report — never changes your tenant",
   },
   automation: {
     label: "Automation",
     plural: "Automations",
     cls: "border-primary/35 bg-primary/10 text-primary",
-    title: "Automation — can change your tenant (starts in Audit mode)",
   },
 };
 
@@ -88,12 +88,6 @@ const DATA_SOURCE_BADGE: Record<PluginDataSource, { long: string }> = {
   "graph-v1": { long: "Microsoft Graph v1.0" },
   "graph-beta": { long: "Microsoft Graph Beta" },
   "usage-csv": { long: "M365 Usage Reports CSV" },
-};
-
-const CADENCE_LABEL: Record<"hourly" | "daily" | "weekly", string> = {
-  hourly: "Hourly",
-  daily: "Daily",
-  weekly: "Weekly",
 };
 
 /** Report solution packs (quick-enable each report as a scheduled job). */
@@ -926,7 +920,7 @@ export function CatalogClient({
                 key={svc}
                 active={serviceFilter === svc}
                 onClick={() => setServiceFilter((cur) => (cur === svc ? "all" : svc))}
-                label={svc.replace(/^Microsoft /, "")}
+                label={shortServiceLabel(svc)}
                 count={count}
               />
             ))}
@@ -1069,14 +1063,11 @@ export function CatalogClient({
                     openDrawer(item.key);
                   }
                 }}
-                className={cn(
-                  "group flex h-full cursor-pointer flex-col gap-2.5 rounded-xl border bg-surface p-4 transition-colors duration-150 hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  "border-border/60",
-                )}
+                className="group flex h-full cursor-pointer flex-col gap-2.5 rounded-xl border bg-surface p-4 transition-colors duration-150 hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring border-border/60"
               >
                 <OriginTag
                   origin={item.origin}
-                  testId={item.origin === "community" ? `catalog-community-tag-${item.id}` : `catalog-origin-tag-${item.id}`}
+                  testId={`catalog-origin-tag-${item.id}`}
                 />
                 {/* Title row: icon + name, with only the signals that matter at a glance on the right */}
                 <div className="flex items-start justify-between gap-3">
@@ -1088,7 +1079,7 @@ export function CatalogClient({
                     <div className="min-w-0">
                       <h3 className="truncate text-sm font-semibold leading-snug text-fg">{item.name}</h3>
                       <p className="truncate text-[12px] text-fg-muted">
-                        {item.service === "Microsoft 365" ? item.service : item.service.replace(/^Microsoft /, "")}
+                        {shortServiceLabel(item.service)}
                         {item.maturity === "preview" && <span data-testid={`catalog-preview-${item.id}`}> · Preview</span>}
                       </p>
                     </div>
@@ -1209,7 +1200,7 @@ export function CatalogClient({
                 <div className="min-w-0 space-y-1.5">
                   <OriginTag
                     origin={selected.origin}
-                    testId={selected.origin === "community" ? "catalog-drawer-community-tag" : "catalog-drawer-origin-tag"}
+                    testId="catalog-drawer-origin-tag"
                   />
                   <h2 className="text-base font-semibold text-fg" data-testid="catalog-drawer-name">
                     {selected.name}

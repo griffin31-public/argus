@@ -1,4 +1,4 @@
-import { effectiveSender } from "@/services/graph/capabilities";
+import { effectiveSender, mailSendGranted } from "@/services/graph/capabilities";
 import { z } from "zod";
 import { jobsDao } from "@/db/dao/jobs";
 import { templatesDao } from "@/db/dao/templates";
@@ -45,9 +45,7 @@ export async function POST(req: Request, { params }: Ctx) {
     }
     if (recipients.length === 0) throw new ValidationError("No recipients — set admin contacts, job/group recipients, or pass `to`.");
     const m365 = integrationsDao.findByProvider("microsoft365");
-    const grantedScopes = Array.isArray(m365?.config?.grantedScopes) ? (m365.config.grantedScopes as string[]) : [];
-    const hasMailSend = settings.permissionStatus === "ok" || grantedScopes.includes("Mail.Send");
-    if (!hasMailSend) {
+    if (!mailSendGranted(settings, m365?.config ?? {})) {
       throw new ValidationError("Mailbox not validated — run Test Connection in Settings first.");
     }
 
