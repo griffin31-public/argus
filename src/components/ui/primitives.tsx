@@ -122,7 +122,8 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
 
 export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
   function Select({ className, ...props }, ref) {
-    return <select ref={ref} className={cn(FIELD, "argus-select cursor-pointer", className)} {...props} />;
+    // pr-8 keeps text clear of the chevron: FIELD's px-3 utility beats .argus-select's padding-right.
+    return <select ref={ref} className={cn(FIELD, "argus-select cursor-pointer pr-8", className)} {...props} />;
   },
 );
 

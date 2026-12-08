@@ -34,7 +34,7 @@ export function TrendPanel({ trends, now }: { trends: KpiTrend[]; now: string })
         <h2 className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">Tenant trend</h2>
         <Card className="p-4">
           <p className="text-sm text-fg-muted">
-            Shows after a report such as MFA Registration Status runs.{" "}
+            Shows after a report such as MFA Registration Coverage runs.{" "}
             <Link href="/catalog" className="text-primary hover:underline">
               Open the catalog
             </Link>

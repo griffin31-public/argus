@@ -261,7 +261,8 @@ export function GroupPanel({
                 <button
                   type="button"
                   disabled={busy || (Boolean(current) && !p.change)}
-                  className="text-xs text-fg-muted hover:text-danger"
+                  title={current && !p.change ? "Change members in Entra ID" : undefined}
+                  className="text-xs text-fg-muted hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
                   onClick={() => (current ? p.change && void changeMembers(p.change) : setNewPeople((prev) => prev.filter((x) => x.email !== p.key)))}
                 >
                   Remove

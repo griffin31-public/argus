@@ -140,7 +140,7 @@ export function SetupCard({ state }: { state: SetupState }) {
 
   const nextDisabled = busy || (step === 0 && !done[0]) || (step === 2 && (picked.size === 0 || !done[0]));
   const nextLabel =
-    step === 2 ? `Turn on ${picked.size} report${picked.size === 1 ? "" : "s"} and send one now` : step === 1 && !testSent ? "Continue without a test" : "Continue";
+    step === 2 ? (picked.size === 0 ? "Pick a report to turn on" : `Turn on ${picked.size} report${picked.size === 1 ? "" : "s"} and send one now`) : step === 1 && !testSent ? "Continue without a test" : "Continue";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4" data-testid="setup-card-backdrop">
