@@ -27,6 +27,7 @@ export function LoginForm() {
   // Errors from the Microsoft sign-in callback arrive as ?error=…
   const [error, setError] = useState<string | null>(params.get("error"));
   const [busy, setBusy] = useState(false);
+  const [microsoft, setMicrosoft] = useState(false);
   const [canReset, setCanReset] = useState(false);
   const [resetChannel, setResetChannel] = useState<"email" | "log">("email");
   const [containerName, setContainerName] = useState("argus");
@@ -57,6 +58,7 @@ export function LoginForm() {
     void fetch("/api/auth/providers")
       .then((r) => r.json())
       .then((b) => {
+        setMicrosoft(Boolean(b.data?.microsoft));
         setCanReset(Boolean(b.data?.passwordReset));
         if (b.data?.resetChannel === "log") setResetChannel("log");
         if (typeof b.data?.containerName === "string") setContainerName(b.data.containerName);
@@ -126,6 +128,28 @@ export function LoginForm() {
           />
         ) : (
         <>
+          {microsoft && !isSetup && (
+            <div className="mb-5 space-y-4">
+              <a
+                href={`/api/auth/microsoft/start?next=${encodeURIComponent(safeNextPath(params.get("next")))}`}
+                data-testid="sign-in-microsoft"
+                className="flex h-12 w-full items-center justify-center gap-2.5 rounded-md border border-border bg-surface text-base font-medium text-fg transition-colors hover:bg-surface-2"
+              >
+                <svg aria-hidden viewBox="0 0 21 21" className="h-4 w-4">
+                  <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+                  <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+                  <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+                  <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+                </svg>
+                Sign in with Microsoft
+              </a>
+              <div className="flex items-center gap-3 text-[12px] uppercase tracking-wider text-fg-muted">
+                <span className="h-px flex-1 bg-border" />
+                or with an Argus account
+                <span className="h-px flex-1 bg-border" />
+              </div>
+            </div>
+          )}
           {notice && (
             <p role="status" className="mb-4 rounded-lg border border-success/30 bg-success/5 px-3 py-2 text-xs text-success">
               {notice}
