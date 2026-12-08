@@ -9,44 +9,53 @@ import { STARTER_REPORTS } from "@/lib/starter-pack";
 import { CADENCE_LABEL } from "@/lib/schedule";
 import { ConnectStep } from "./connect-step";
 import { MailboxStep, postJson } from "./mailbox-step";
+import { SetupPillButton } from "./setup-pill";
+import { SETUP_STEP_LABELS as STEP_LABELS, setupProgress, type SetupState } from "@/lib/setup-progress";
 
-/** What the server knows about first-run setup (computed in the dashboard page). */
-export interface SetupState {
-  integrationStatus: "connected" | "disconnected" | "error";
-  /** The Entra app exists and its credentials are in the vault (permissions may still be propagating). */
-  deployed: boolean;
-  tenantDisplayName?: string;
-  primaryDomain?: string;
-  hasMailSend: boolean;
-  /** Sender mailbox stored in the vault. */
-  senderMailbox?: string;
-  /** Addresses a report with no recipients of its own would go to (the default group). */
-  defaultRecipients: string[];
-  jobsCount: number;
-}
-
-const MINIMIZED_KEY = "argus.setup-card.minimized";
 /** Set once the welcome screen's "Get started" is pressed in this browser. */
 const WELCOMED_KEY = "argus.setup-card.welcomed";
-const STEP_LABELS = ["Connect Microsoft 365", "Send a test email", "Turn on reports"] as const;
+
+const MINIMIZED_KEY = "argus.setup-card.minimized";
 
 type Mode = "hidden" | "open" | "min";
 
 /**
- * First-run setup as a card floating over the dashboard. "Later" (✕, Esc) shrinks it to a
- * corner button that reopens it on the first unfinished step. Progress comes from the
- * server, so it resumes correctly in any browser. Admins only; gone once setup is done.
+ * First-run setup as a card floating over the page, mounted on every page by the app shell.
+ * It opens by itself only where `autoOpen` is set (the dashboard); elsewhere it starts as the
+ * corner button, which opens the card in place. "Later" (✕, Esc) shrinks it back on every page.
+ * Progress comes from the server, so it resumes correctly in any browser. Admins only; gone
+ * once setup is done.
  */
-export function SetupCard({ state }: { state: SetupState }) {
+export function SetupCard({ autoOpen }: { autoOpen: boolean }) {
   const router = useRouter();
   const me = useCurrentUser();
-  const done = [
-    state.deployed || state.integrationStatus === "connected",
-    Boolean(state.senderMailbox) && state.hasMailSend,
-    state.jobsCount > 0,
-  ];
-  // Never skip the test email: once connected, open on it even when a mailbox is already set.
-  const firstOpen = done[0] ? 1 : 0;
+  const isAdmin = me?.role === "admin";
+  const [state, setState] = useState<SetupState | null>(null);
+
+  // After a step changes something, re-read progress and the page underneath.
+  const reload = useCallback(() => {
+    void fetch("/api/onboarding/state")
+      .then((r) => r.json())
+      .then((b) => {
+        if (b.success) setState(b.data as SetupState);
+      })
+      .catch(() => undefined);
+  }, []);
+  const changed = useCallback(() => {
+    reload();
+    router.refresh();
+  }, [reload, router]);
+  useEffect(() => {
+    if (isAdmin) reload();
+  }, [isAdmin, reload]);
+
+  if (!isAdmin || !state) return null;
+  return <SetupCardView state={state} autoOpen={autoOpen} onChanged={changed} />;
+}
+
+function SetupCardView({ state, autoOpen, onChanged }: { state: SetupState; autoOpen: boolean; onChanged: () => void }) {
+  const me = useCurrentUser();
+  const { done, doneCount, firstOpen, complete } = setupProgress(state);
   const [mode, setMode] = useState<Mode>("hidden");
   const [step, setStep] = useState(firstOpen);
   const [sendTo, setSendTo] = useState(state.defaultRecipients[0] ?? "");
@@ -60,8 +69,9 @@ export function SetupCard({ state }: { state: SetupState }) {
 
   // Read "Later" after mount (localStorage is browser-only), so the server render shows nothing.
   useEffect(() => {
-    setMode(window.localStorage.getItem(MINIMIZED_KEY) === "1" ? "min" : "open");
+    setMode(autoOpen && window.localStorage.getItem(MINIMIZED_KEY) !== "1" ? "open" : "min");
     setWelcome(window.localStorage.getItem(WELCOMED_KEY) !== "1");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- first mount only: navigating remounts the shell
   }, []);
   useEffect(() => {
     if (!sendTo && me?.email) setSendTo(me.email);
@@ -70,13 +80,12 @@ export function SetupCard({ state }: { state: SetupState }) {
     if (mode === "open") dialog.current?.focus();
   }, [mode]);
 
-  const complete = done.every(Boolean);
   // Right after a deploy, move on to the mailbox step without a Continue click.
   const onDeployed = useCallback(() => {
-    router.refresh();
+    onChanged();
     setStep(1);
-  }, [router]);
-  if (mode === "hidden" || me?.role !== "admin" || (complete && !finished)) return null;
+  }, [onChanged]);
+  if (mode === "hidden" || (complete && !finished)) return null;
 
   function minimize() {
     window.localStorage.setItem(MINIMIZED_KEY, "1");
@@ -103,7 +112,7 @@ export function SetupCard({ state }: { state: SetupState }) {
       // Fire and forget: the run is queued for the worker; the dashboard shows it running.
       if (first) void fetch(`/api/jobs/${first.id}/run`, { method: "POST" }).catch(() => undefined);
       setFinished(first ? first.name : "");
-      router.refresh();
+      onChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -111,31 +120,9 @@ export function SetupCard({ state }: { state: SetupState }) {
     }
   }
 
-  const doneCount = done.filter(Boolean).length;
-
   if (mode === "min") {
     if (finished !== null) return null;
-    const pct = Math.round((doneCount / 3) * 100);
-    return (
-      <button
-        type="button"
-        onClick={reopen}
-        data-testid="setup-pill"
-        className="fixed bottom-6 right-6 z-40 flex min-h-12 items-center gap-3 rounded-full border border-border bg-surface py-2 pl-2.5 pr-4 text-left text-xs shadow-xl transition-colors hover:bg-surface-2"
-      >
-        <span
-          aria-hidden
-          className="flex h-9 w-9 items-center justify-center rounded-full text-[12px] font-bold text-fg"
-          style={{ background: `conic-gradient(hsl(var(--primary)) ${pct}%, hsl(var(--border)) 0)`, boxShadow: "inset 0 0 0 4px hsl(var(--surface))" }}
-        >
-          {doneCount}/3
-        </span>
-        <span className="flex flex-col">
-          <span className="text-[13px] font-semibold text-fg">Finish setting up Argus</span>
-          <span className="text-fg-muted">Next: {STEP_LABELS[firstOpen]}</span>
-        </span>
-      </button>
-    );
+    return <SetupPillButton doneCount={doneCount} next={firstOpen} onClick={reopen} />;
   }
 
   const nextDisabled = busy || (step === 0 && !done[0]) || (step === 2 && (picked.size === 0 || !done[0]));
@@ -250,6 +237,7 @@ export function SetupCard({ state }: { state: SetupState }) {
                   sendTo={sendTo}
                   setSendTo={setSendTo}
                   onTestSent={() => setTestSent(true)}
+                  onChanged={onChanged}
                 />
               </section>
             )}

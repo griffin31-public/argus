@@ -1,12 +1,5 @@
-import { settingsDao } from "@/db/dao/settings";
-import { integrationsDao } from "@/db/dao/integrations";
-import { hasMasterKey } from "@/config/env";
-import { vaultService } from "@/services/vault/vault";
-import { plannedRecipients } from "@/services/job-readiness";
-import { mailSendGranted } from "@/services/graph/capabilities";
 import { AppShell } from "@/components/app-shell";
 import { LinkButton, EmptyState } from "@/components/ui/primitives";
-import { SetupCard } from "@/components/setup-card/setup-card";
 import { TrendPanel } from "@/components/dashboard/trend-panel";
 import { ComingUp, NeedsALook } from "@/components/dashboard/panels";
 import { kpiTrends, comingUp, needsAttention } from "@/services/dashboard";
@@ -16,23 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default function DashboardPage() {
   const isBuild = process.env.NEXT_PHASE === "phase-production-build";
-  const { items: cards, jobsCount } = loadWorkItems();
-
-  const settings = isBuild ? null : settingsDao.get();
-  const m365 = isBuild ? undefined : integrationsDao.findByProvider("microsoft365");
-  const cfg = (m365?.config ?? {}) as Record<string, unknown>;
-  const onboarding = isBuild
-    ? null
-    : {
-        integrationStatus: (m365?.status ?? "disconnected") as "connected" | "disconnected" | "error",
-        deployed: hasMasterKey() && vaultService.isConfigured(),
-        tenantDisplayName: typeof cfg.tenantDisplayName === "string" ? cfg.tenantDisplayName : undefined,
-        primaryDomain: typeof cfg.primaryDomain === "string" ? cfg.primaryDomain : undefined,
-        hasMailSend: mailSendGranted(settings ?? undefined, cfg),
-        senderMailbox: hasMasterKey() && vaultService.has("mailbox") ? vaultService.get("mailbox") : undefined,
-        defaultRecipients: plannedRecipients({ recipients: [], recipientGroupIds: [] }, settings ?? undefined),
-        jobsCount,
-      };
+  const { items: cards } = loadWorkItems();
 
   const activeJobs = cards.filter((c) => c.status === "active").length;
   const attention = isBuild ? [] : needsAttention(cards);
@@ -52,7 +29,6 @@ export default function DashboardPage() {
         )
       }
     >
-      {onboarding && <SetupCard state={onboarding} />}
       {cards.length === 0 ? (
         <EmptyState
           title="No jobs yet"

@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "@/components/command-palette";
 import { EditPanelHost } from "@/components/edit-panel-host";
+import { SetupCard } from "@/components/setup-card/setup-card";
 import { useCurrentUser, type CurrentUser } from "@/lib/use-current-user";
 import { ROLE_LABEL } from "@/lib/auth/roles";
 
@@ -414,6 +415,7 @@ export function AppShell({ title, actions, children }: { title: string; actions?
       </div>
 
       <CommandPalette />
+      <SetupCard autoOpen={pathname === "/dashboard"} />
       <Suspense fallback={null}>
         <EditPanelHost />
       </Suspense>

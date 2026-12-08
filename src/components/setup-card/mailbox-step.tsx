@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { REPORTING } from "./connect-step";
 
@@ -27,6 +26,7 @@ export function MailboxStep({
   sendTo,
   setSendTo,
   onTestSent,
+  onChanged,
 }: {
   senderMailbox?: string;
   hasMailSend: boolean;
@@ -35,8 +35,9 @@ export function MailboxStep({
   sendTo: string;
   setSendTo: (v: string) => void;
   onTestSent: () => void;
+  /** Something setup depends on changed: re-read progress. */
+  onChanged: () => void;
 }) {
-  const router = useRouter();
   const [options, setOptions] = useState<string[]>(senderMailbox ? [senderMailbox] : []);
   const [from, setFrom] = useState(senderMailbox ?? "");
   const [busy, setBusy] = useState(false);
@@ -63,18 +64,18 @@ export function MailboxStep({
       const b = await fetch("/api/integrations/microsoft365/test", { method: "POST" })
         .then((r) => r.json())
         .catch(() => null);
-      if (b?.data?.ok || (b?.data?.steps?.permissions?.readable && b?.data?.steps?.mailbox?.ok)) router.refresh();
+      if (b?.data?.ok || (b?.data?.steps?.permissions?.readable && b?.data?.steps?.mailbox?.ok)) onChanged();
       setWaitedS((s) => s + 15);
     }, waitedS === 0 ? 1000 : 15_000);
     return () => window.clearTimeout(t);
-  }, [ready, waitedS, router]);
+  }, [ready, waitedS, onChanged]);
 
   async function choose(address: string) {
     setFrom(address);
     setMsg(null);
     const b = await postJson(MAILBOXES, { action: "select", address });
     if (!b.success) setMsg({ ok: false, text: b.error?.message ?? "Could not save the mailbox." });
-    else router.refresh();
+    else onChanged();
   }
 
   async function sendTest() {
