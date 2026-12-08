@@ -291,7 +291,8 @@ export function filterCatalogItems(
     if (filters.keys && !filters.keys.has(item.key)) return false;
     if (filters.type && filters.type !== "all" && item.type !== filters.type) return false;
     if (filters.category && filters.category !== "all" && item.category !== filters.category) return false;
-    if (filters.service && filters.service !== "all" && item.service !== filters.service) return false;
+    // Compare short labels: built-ins say "Microsoft Entra ID", community reports say "Entra ID".
+    if (filters.service && filters.service !== "all" && shortServiceLabel(item.service) !== shortServiceLabel(filters.service)) return false;
     if (filters.origin && filters.origin !== "all" && item.origin !== filters.origin) return false;
     if (filters.previewOnly && item.maturity !== "preview") return false;
     if (filters.state && filters.state !== "all" && stateOf(item) !== filters.state) return false;

@@ -414,7 +414,10 @@ export function CatalogClient({
 
   const serviceCounts = useMemo(() => {
     const c = new Map<string, number>();
-    for (const i of typedItems) c.set(i.service, (c.get(i.service) ?? 0) + 1);
+    for (const i of typedItems) {
+      const svc = shortServiceLabel(i.service);
+      c.set(svc, (c.get(svc) ?? 0) + 1);
+    }
     return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, [typedItems]);
 
