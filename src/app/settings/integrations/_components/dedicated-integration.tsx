@@ -16,8 +16,12 @@ import {
   Input,
   Label,
   LinkButton,
-  Segmented,
+  Select,
 } from "@/components/ui/primitives";
+import { SetupScriptButton } from "./setup-script-panel";
+import { PanelButton } from "@/components/ui/panel-button";
+import { GraphPermissionsTable } from "@/components/graph-permissions-table";
+import { HighRiskNote } from "@/components/high-risk";
 
 /** Automation and AI Agents share the controls for their dedicated Entra apps. */
 const VARIANTS = {
@@ -163,8 +167,6 @@ export function DedicatedIntegration({
 
   const [certInfo, setCertInfo] = useState<CertInfo | null>(null);
   const [certBusy, setCertBusy] = useState(false);
-  const [scriptTab, setScriptTab] = useState<"az" | "ps">("ps");
-  const [showScript, setShowScript] = useState(false);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
 
   const refreshState = useCallback(async () => {
@@ -309,7 +311,6 @@ export function DedicatedIntegration({
       const body = await res.json();
       if (body.success) {
         setCertInfo(body.data);
-        setShowScript(true);
         await refreshState();
       }
     } finally {
@@ -446,16 +447,11 @@ export function DedicatedIntegration({
                   </div>
 
                   {variant === "automation" && tier0Permissions(configInfo.grantedScopes ?? []).length > 0 && (
-                    <p
-                      role="note"
-                      data-testid="automation-tier0-note"
-                      className="rounded-lg border border-danger/40 bg-danger/5 p-3 text-xs leading-relaxed text-fg"
-                    >
-                      <span className="font-semibold text-danger">Tier-0 app.</span> It holds{" "}
-                      {tier0Permissions(configInfo.grantedScopes ?? []).join(", ")}, so it can give itself or anyone more
-                      access. Protect it like a Global Admin: certificate credentials only, a Conditional Access policy for
-                      the app, and alerts on its sign-ins.
-                    </p>
+                    <HighRiskNote testId="automation-tier0-note">
+                      This app holds {tier0Permissions(configInfo.grantedScopes ?? []).join(", ")}, so it can give itself or
+                      anyone more access. Protect it like a Global Admin: certificate credentials only, a Conditional Access
+                      policy for the app, and alerts on its sign-ins.
+                    </HighRiskNote>
                   )}
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -604,20 +600,27 @@ export function DedicatedIntegration({
           <a href="/settings/ai" className="font-medium text-primary underline">Settings → AI</a>.
         </p>
       )}
-      {configured && <Card><details>
-        <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-fg">Permissions</summary>
-        <div className="space-y-2 border-t border-border/50 px-5 py-4 text-xs text-fg-muted">
-          <p>{variant === "agents"
+      <div className="flex flex-wrap gap-2">
+        {configured && <PanelButton label="Permissions" testId={`${variant}-permissions`}>
+        <p className="text-xs text-fg-muted">
+          {variant === "agents"
             ? "The AI Agents app only requests Microsoft Graph read permissions."
-            : "This app uses separate Microsoft Graph permissions for your configured automations."}</p>
-          <p>{grantedCount ? `${grantedCount} Graph scopes last verified.` : "Run a connection test to verify the granted scopes."}</p>
-          {!!configInfo.missingScopes?.length && <p className="break-words text-warning">Missing: {configInfo.missingScopes.join(", ")}</p>}
-        </div>
-      </details></Card>}
-      <Card>
-        <details>
-          <summary data-testid={`${variant === "automation" ? "auto" : "agents"}-seg-advanced`} className="cursor-pointer px-5 py-4 text-sm font-semibold text-fg">Advanced settings</summary>
-          {configured && <div className="space-y-2 border-t border-border/50 px-5 py-3">
+            : "This app uses separate Microsoft Graph permissions for your configured automations."}{" "}
+          {grantedCount ? "From the last connection test." : "Run a connection test to verify the granted scopes."}
+        </p>
+        {(grantedCount > 0 || !!configInfo.missingScopes?.length) && (
+          <GraphPermissionsTable
+            permissions={[
+              ...(configInfo.missingScopes ?? []).map((name) => ({ name, status: "missing" as const })),
+              ...(configInfo.grantedScopes ?? []).map((name) => ({ name, status: "granted" as const })),
+            ]}
+            tenantName={configInfo.tenantDisplayName}
+            testId={`${variant}-permissions-table`}
+          />
+        )}
+        </PanelButton>}
+        <PanelButton label="Advanced settings" subtitle="App credentials and certificate" testId={`${variant === "automation" ? "auto" : "agents"}-seg-advanced`}>
+          {configured && <div className="space-y-2">
             {!replaceApp ? <Button variant="outline" size="sm" onClick={() => setReplaceApp(true)}>Replace app…</Button> : <>
               <p className="text-xs text-warning">This creates a new Entra app and replaces the connection when setup finishes.</p>
               <div className="flex flex-wrap gap-2">
@@ -627,24 +630,25 @@ export function DedicatedIntegration({
               </div>
             </>}
           </div>}
-          <CardContent className="border-t border-border/50 p-0">
-            <div className="space-y-5 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-fg">1. Isolated App Credentials</p>
-                  <p className="text-xs text-fg-muted">
-                    Stored under encrypted `{v.prefix}*` vault keys. Tenant ID defaults to your primary M365 Tenant ID if left blank.
-                  </p>
-                </div>
-                <Segmented<"certificate" | "secret">
-                  testIdPrefix="auto-"
+          <CardContent className="p-0">
+            <div className="space-y-5">
+              <div>
+                <p className="text-sm font-semibold text-fg">1. Isolated App Credentials</p>
+                <p className="text-xs text-fg-muted">
+                  Stored under encrypted `{v.prefix}*` vault keys. Tenant ID defaults to your primary M365 Tenant ID if left blank.
+                </p>
+              </div>
+              <div className="max-w-xs">
+                <Label htmlFor={`${variant}-auth-mode`}>Sign-in method</Label>
+                <Select
+                  id={`${variant}-auth-mode`}
                   value={advAuthMode}
-                  onChange={setAdvAuthMode}
-                  options={[
-                    { value: "certificate", label: "X.509 Certificate" },
-                    { value: "secret", label: "Client Secret" },
-                  ]}
-                />
+                  onChange={(e) => setAdvAuthMode(e.target.value as "certificate" | "secret")}
+                  data-testid={`${variant}-auth-mode`}
+                >
+                  <option value="certificate">Certificate (recommended)</option>
+                  <option value="secret">Client secret</option>
+                </Select>
               </div>
 
               {advAuthMode === "certificate" && (
@@ -676,39 +680,16 @@ export function DedicatedIntegration({
                           >
                             Download .cer
                           </a>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setShowScript((v) => !v)}
-                          >
-                            {showScript ? "Hide Provisioning Script" : "Show Provisioning Script"}
-                          </Button>
+                          {certInfo.scripts && <SetupScriptButton scripts={certInfo.scripts} appName={`${v.name} app`} testId={`${variant}-script`} />}
                         </>
                       )}
                     </div>
                   </div>
 
-                  {showScript && certInfo?.scripts && (
-                    <div className="space-y-2 pt-2">
-                      <Segmented<"ps" | "az">
-                        testIdPrefix="auto-"
-                        value={scriptTab}
-                        onChange={setScriptTab}
-                        options={[
-                          { value: "ps", label: "PowerShell (MgGraph)" },
-                          { value: "az", label: "Azure CLI" },
-                        ]}
-                      />
-                      <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-bg p-3 font-mono text-[12px] text-fg">
-                        {scriptTab === "ps" ? certInfo.scripts.powerShell : certInfo.scripts.azCli}
-                      </pre>
-                    </div>
-                  )}
                 </div>
               )}
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-3">
                 <div>
                   <Label>Entra Tenant ID (Optional if shared with Reporting)</Label>
                   <Input
@@ -789,8 +770,9 @@ export function DedicatedIntegration({
               )}
             </div>
           </CardContent>
-        </details>
-      </Card>
+        </PanelButton>
+      </div>
     </>
   );
 }
+

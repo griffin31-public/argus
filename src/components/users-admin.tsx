@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { AddUser } from "./users/add-user";
 import { NoticeBanner } from "./users/notice-banner";
 import { UserPanel } from "./users/user-panel";
+import { SidePanel } from "@/components/ui/side-panel";
 import { STATUS_META, call, mailNotice, statusOf, type CallResult, type MailResult, type Notice, type UserRow } from "./users/types";
 
 type SortKey = "email" | "role" | "joined" | "login" | "status";
@@ -122,20 +123,22 @@ export function UsersAdmin() {
             size="sm"
             variant="outline"
             className="ml-auto shrink-0 whitespace-nowrap"
-            onClick={() => setAdding((v) => !v)}
+            onClick={() => setAdding(true)}
             data-testid="user-add-toggle"
           >
-            {adding ? "Cancel" : "Invite user"}
+            Invite user
           </Button>
         </div>
         {adding && (
-          <AddUser
-            onDone={async (n) => {
-              setAdding(false);
-              setNotice(n);
-              await load();
-            }}
-          />
+          <SidePanel title="Invite user" subtitle="Who can sign in to Argus" onClose={() => setAdding(false)} testId="user-add-panel">
+            <AddUser
+              onDone={async (n) => {
+                setAdding(false);
+                setNotice(n);
+                await load();
+              }}
+            />
+          </SidePanel>
         )}
 
         <div className="overflow-x-auto rounded-md border border-border/60">

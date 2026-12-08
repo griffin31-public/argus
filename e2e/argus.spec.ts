@@ -77,17 +77,17 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(frame.locator("body")).toContainText("Risky Users Report", { timeout: 10_000 });
   });
 
-  test("template editor: HTML ↔ Text toggle switches editor + preview (AC-T1)", async ({ page }) => {
+  test("template editor: HTML ↔ Text choice switches editor + preview (AC-T1)", async ({ page }) => {
     await page.goto("/templates");
     await expect(page.getByTestId("editor-html")).toBeVisible();
     await expect(page.getByTestId("preview-html")).toBeVisible();
 
-    await page.getByTestId("seg-text").click();
+    await page.getByTestId("template-mode").selectOption("text");
     await expect(page.getByTestId("editor-text")).toBeVisible();
     await expect(page.getByTestId("preview-text")).toBeVisible();
     await expect(page.getByTestId("editor-html")).toHaveCount(0);
 
-    await page.getByTestId("seg-html").click();
+    await page.getByTestId("template-mode").selectOption("html");
     await expect(page.getByTestId("editor-html")).toBeVisible();
     await expect(page.getByTestId("preview-text")).toHaveCount(0);
   });
@@ -374,10 +374,31 @@ test.describe("Argus — navigation & workflows", () => {
     await page.goto("/settings/integrations/reporting");
     await page.getByTestId("seg-advanced").click();
     const panel = page.getByTestId("sender-mailbox-panel");
-    await panel.getByText("Create dedicated mailbox").click();
+    await panel.getByTestId("m365-mailbox-mode").selectOption("create");
     await expect(page.getByTestId("dedicated-mailbox-address")).toBeVisible();
-    await panel.getByText("Use existing mailbox").click();
+    await panel.getByTestId("m365-mailbox-mode").selectOption("existing");
     await expect(page.getByTestId("existing-mailbox-input")).toBeVisible();
+  });
+
+  test("integrations: the setup script opens in a side panel with a PowerShell / Azure CLI dropdown", async ({ page }) => {
+    await page.route("**/api/integrations/microsoft365/cert", (r) =>
+      r.fulfill({
+        json: {
+          success: true,
+          data: { present: true, thumbprint: "AB12", expiresAt: "2027-12-08T00:00:00Z", certPem: null, scripts: { powerShell: "Connect-MgGraph # ps", azCli: "az login # cli" } },
+        },
+      }),
+    );
+    await page.goto("/settings/integrations/reporting");
+    await page.getByTestId("seg-advanced").click();
+    await expect(page.getByTestId("m365-auth-mode")).toHaveValue("certificate");
+    await page.getByTestId("m365-script").click();
+    const panel = page.getByTestId("m365-script-panel");
+    await expect(panel.getByTestId("m365-script-code")).toContainText("Connect-MgGraph");
+    await panel.getByTestId("m365-script-shell").selectOption("az");
+    await expect(panel.getByTestId("m365-script-code")).toContainText("az login");
+    await panel.getByTestId("m365-script-panel-close").click();
+    await expect(panel).toHaveCount(0);
   });
 
   test("recipients: Entra groups are read when the panel opens, not only when the page loads", async ({ page }) => {

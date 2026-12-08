@@ -131,44 +131,6 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
   return <label className={cn("mb-1.5 block text-xs font-medium text-fg", className)} {...props} />;
 }
 
-/* ── Segmented control ──────────────────────────────────────────────────── */
-export function Segmented<T extends string>({
-  options,
-  value,
-  onChange,
-  className,
-  testIdPrefix = "",
-}: {
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (v: T) => void;
-  className?: string;
-  /** Prefix for each option's test id (`${prefix}seg-${value}`) when a page has two similar controls. */
-  testIdPrefix?: string;
-}) {
-  return (
-    <div className={cn("inline-flex rounded-lg border border-border/60 bg-surface-2 p-0.5", className)} role="tablist">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="tab"
-          aria-selected={value === o.value}
-          data-testid={`${testIdPrefix}seg-${o.value}`}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            "rounded-md px-3 py-1 text-xs font-medium transition-colors duration-150",
-            value === o.value
-              ? "border border-border/60 bg-surface text-fg shadow-sm"
-              : "border border-transparent text-fg-muted hover:text-fg",
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /* ── Skeleton / Empty ───────────────────────────────────────────────────── */
 export function Skeleton({ className }: { className?: string }) {

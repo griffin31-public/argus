@@ -9,7 +9,7 @@ import {
   type VisualSectionKey,
   type VisualTemplateConfig,
 } from "@/services/report-engine/template-builder";
-import { Button, Input, Label, Segmented } from "@/components/ui/primitives";
+import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
 const ACCENT_SWATCHES = ["#2563eb", "#0f172a", "#dc2626", "#059669", "#7c3aed", "#d97706"] as const;
@@ -121,28 +121,28 @@ export function TemplateVisualComposer({
         </div>
 
         <div>
-          <Label>Header style</Label>
-          <Segmented<VisualTemplateConfig["headerStyle"]>
+          <Label htmlFor="tpl-header-style">Header style</Label>
+          <Select
+            id="tpl-header-style"
             value={config.headerStyle}
-            onChange={(headerStyle) => update({ headerStyle })}
-            options={[
-              { value: "clean", label: "Clean" },
-              { value: "banner", label: "Banner" },
-              { value: "left-accent", label: "Accent" },
-            ]}
-          />
+            onChange={(e) => update({ headerStyle: e.target.value as VisualTemplateConfig["headerStyle"] })}
+          >
+            <option value="clean">Clean</option>
+            <option value="banner">Banner</option>
+            <option value="left-accent">Accent</option>
+          </Select>
         </div>
 
         <div>
-          <Label>Spacing density</Label>
-          <Segmented<VisualTemplateConfig["density"]>
+          <Label htmlFor="tpl-density">Spacing density</Label>
+          <Select
+            id="tpl-density"
             value={config.density}
-            onChange={(density) => update({ density })}
-            options={[
-              { value: "comfortable", label: "Comfy" },
-              { value: "compact", label: "Compact" },
-            ]}
-          />
+            onChange={(e) => update({ density: e.target.value as VisualTemplateConfig["density"] })}
+          >
+            <option value="comfortable">Comfy</option>
+            <option value="compact">Compact</option>
+          </Select>
         </div>
       </div>
 

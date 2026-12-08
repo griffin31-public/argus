@@ -9,7 +9,6 @@ import {
   EmptyState,
   Input,
   LinkButton,
-  Segmented,
 } from "@/components/ui/primitives";
 import { IconClose, IconUsers, WorkloadIcon } from "@/components/icons";
 import { useToast } from "@/components/ui/toast";
@@ -20,6 +19,7 @@ import {
   type CatalogAutomationItem,
 } from "@/components/automations-client";
 import { cn } from "@/lib/utils";
+import { HighRiskBadge, HighRiskNote } from "@/components/high-risk";
 import { CatalogAgents, agentTemplateMatches, type CatalogAgentTemplate } from "@/components/agents/catalog-agents";
 import { ConnectStep } from "@/components/setup-card/connect-step";
 import {
@@ -1011,14 +1011,16 @@ export function CatalogClient({
               <option value="active-first">Active first</option>
               <option value="name">Name A–Z</option>
             </select>
-            <Segmented<ViewMode>
+            <select
+              aria-label="View"
               value={viewMode}
-              onChange={setViewMode}
-              options={[
-                { value: "cards", label: "Cards" },
-                { value: "list", label: "List" },
-              ]}
-            />
+              onChange={(e) => setViewMode(e.target.value as ViewMode)}
+              data-testid="catalog-view"
+              className="argus-select h-9 rounded-md border border-border/70 bg-surface px-2.5 pr-7 text-xs font-medium text-fg focus:border-primary focus:outline-none"
+            >
+              <option value="cards">Cards</option>
+              <option value="list">List</option>
+            </select>
           </div>
           {agentView && agents ? (
             <CatalogAgents firstRun={firstInvestigation} aiEnabled={agents.aiEnabled} templates={agentMatches} addedByTemplate={agents.addedByTemplate} />
@@ -1345,17 +1347,11 @@ export function CatalogClient({
               )}
 
               {(selected.tier0Permissions?.length ?? 0) > 0 && (
-                <div
-                  data-testid="catalog-tier0-warning"
-                  className="rounded-lg border border-danger/40 bg-danger/5 p-3 text-[12px] leading-relaxed text-fg"
-                >
-                  <p className="font-semibold text-danger">Tier-0 permission</p>
-                  <p className="mt-1">
-                    This automation needs <code className="font-mono text-[12px]">{selected.tier0Permissions!.join(", ")}</code>.
-                    With it, the automation app can give itself or anyone more access, so protect it like a Global Admin:
-                    certificate credentials only, a Conditional Access policy for the app, and alerts on its sign-ins.
-                  </p>
-                </div>
+                <HighRiskNote testId="catalog-tier0-warning">
+                  This automation needs {selected.tier0Permissions!.join(", ")}. With it, the automation app can give itself
+                  or anyone more access, so protect it like a Global Admin: certificate credentials only, a Conditional Access
+                  policy for the app, and alerts on its sign-ins.
+                </HighRiskNote>
               )}
 
               {(selected.protects?.length ?? 0) > 0 && (
@@ -1395,10 +1391,10 @@ export function CatalogClient({
                           key={p}
                           className="flex items-center justify-between gap-2 rounded-md border border-border/50 bg-surface px-2.5 py-1.5 text-xs"
                         >
-                          <code className="truncate font-mono text-[12px] text-fg">
+                          <span className="truncate text-[13px] text-fg">
                             {p}
-                            {selected.tier0Permissions?.includes(p) && <span className="ml-1.5 font-sans font-semibold text-danger">Tier-0</span>}
-                          </code>
+                            {selected.tier0Permissions?.includes(p) && <HighRiskBadge className="ml-1.5" />}
+                          </span>
                           {isMissing ? (
                             <span className="shrink-0 text-[11px] font-semibold text-warning">Missing</span>
                           ) : isGranted ? (

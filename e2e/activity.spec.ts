@@ -25,7 +25,7 @@ test.describe("Activity — unified runs, logs and events", () => {
   test("Runs tab is the default and filters by source and outcome", async ({ page }) => {
     await page.goto("/activity");
     await expect(page.getByTestId("activity-page")).toBeVisible();
-    await expect(page.getByTestId("activity-seg-runs")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("activity-show")).toHaveValue("runs");
 
     const filtered = page.waitForResponse((r) => r.url().includes("/api/runs") && r.url().includes("source=automation"));
     await page.getByTestId("run-source-filter").selectOption("automation");
@@ -45,7 +45,7 @@ test.describe("Activity — unified runs, logs and events", () => {
     expect(login.ok()).toBe(false);
 
     await page.goto("/activity");
-    await page.getByTestId("activity-seg-logs").click();
+    await page.getByTestId("activity-show").selectOption("logs");
     await expect(page).toHaveURL(/\/activity\?tab=logs$/);
     await page.getByTestId("log-source-filter").selectOption("event");
     await expect(
@@ -57,7 +57,7 @@ test.describe("Activity — unified runs, logs and events", () => {
   test("/logs redirects to the Activity logs tab", async ({ page }) => {
     await page.goto("/logs");
     await expect(page).toHaveURL(/\/activity\?tab=logs$/);
-    await expect(page.getByTestId("activity-seg-logs")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("activity-show")).toHaveValue("logs");
   });
 });
 

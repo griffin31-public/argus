@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Segmented, Select, Skeleton, Textarea } from "@/components/ui/primitives";
+import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Select, Skeleton, Textarea } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { PRESET_KEYS, describeSchedule } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
@@ -232,18 +232,18 @@ export function AgentForm({ agentId }: { agentId?: string }) {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2.5 rounded-lg border border-border/50 bg-surface-2/30 p-3.5">
-            <div className="flex items-center justify-between">
-              <Label className="mb-0">Schedule</Label>
-              <Segmented<ScheduleType>
+            <div>
+              <Label htmlFor="agent-schedule-type">Schedule</Label>
+              <Select
+                id="agent-schedule-type"
                 value={v.scheduleType}
-                onChange={(t) => set("scheduleType", t)}
-                testIdPrefix="agent-"
-                options={[
-                  { value: "manual", label: "On demand" },
-                  { value: "preset", label: "Preset" },
-                  { value: "cron", label: "Custom cron" },
-                ]}
-              />
+                onChange={(e) => set("scheduleType", e.target.value as ScheduleType)}
+                data-testid="agent-schedule-type"
+              >
+                <option value="manual">On demand</option>
+                <option value="preset">Preset</option>
+                <option value="cron">Custom cron</option>
+              </Select>
             </div>
             {v.scheduleType === "preset" && (
               <Select value={v.schedulePreset} onChange={(e) => set("schedulePreset", e.target.value)} data-testid="agent-preset">

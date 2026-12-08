@@ -22,7 +22,7 @@ test.describe("Users & roles", () => {
     await expect(page.getByTestId("users-admin")).toBeVisible();
 
     await page.getByTestId("user-add-toggle").click();
-    await page.getByTestId("user-add-seg-local").click();
+    await page.getByTestId("user-add-mode").selectOption("local");
     await page.getByLabel("Email").fill("e2e-viewer@example.com");
     await page.locator("#new-role").selectOption("viewer");
     await page.getByTestId("user-add-submit").click();
@@ -128,7 +128,7 @@ test.describe("Users & roles", () => {
   test("Add user offers Entra ID (invite) first, with password as the fallback", async ({ page }) => {
     await page.goto("/users");
     await page.getByTestId("user-add-toggle").click();
-    await expect(page.getByTestId("user-add-seg-entra")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("user-add-mode")).toHaveValue("entra");
     await expect(page.getByTestId("entra-person-search")).toBeVisible();
     await expect(page.getByTestId("user-add-send-email")).toBeChecked();
     // Nobody picked yet → the Invite button stays disabled.

@@ -22,7 +22,6 @@ import {
   Textarea,
   Label,
   Badge,
-  Segmented,
   EmptyState,
   Skeleton,
   Select,
@@ -734,15 +733,17 @@ function TemplatesEditor() {
                     : "Plain-text preview & export body"}
               </p>
             </div>
-            <Segmented<Mode>
+            <Select
+              aria-label="Edit as"
               value={mode}
-              onChange={setMode}
-              options={[
-                { value: "visual", label: "Visual" },
-                { value: "html", label: "HTML" },
-                { value: "text", label: "Text" },
-              ]}
-            />
+              onChange={(e) => setMode(e.target.value as Mode)}
+              className="w-auto"
+              data-testid="template-mode"
+            >
+              <option value="visual">Visual</option>
+              <option value="html">HTML</option>
+              <option value="text">Text</option>
+            </Select>
           </CardHeader>
 
           <CardContent className="space-y-4">
