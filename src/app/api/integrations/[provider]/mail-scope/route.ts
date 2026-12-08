@@ -1,6 +1,6 @@
 import { ok, fail } from "@/lib/api";
 import { ValidationError } from "@/lib/errors";
-import { checkMailScope } from "@/services/graph/mail-scope";
+import { probeMailScope } from "@/services/graph/mail-scope";
 import { mailSendsDao } from "@/db/dao/mail-sends";
 import { vaultService } from "@/services/vault/vault";
 
@@ -25,8 +25,9 @@ export async function GET(_req: Request, { params }: Ctx) {
       bounceDiagnostic: s.bounceDiagnostic,
       createdAt: s.createdAt,
     }));
-    const scope = vaultService.isConfigured() ? await checkMailScope() : null;
-    return ok({ scope, recent });
+    // When the probe fails, still show the local sends (and their bounces).
+    const { scope, scopeError } = vaultService.isConfigured() ? await probeMailScope() : { scope: null, scopeError: null };
+    return ok({ scope, scopeError, recent });
   } catch (err) {
     return fail(err);
   }

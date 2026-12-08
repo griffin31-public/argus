@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { checkMailScope, type MailScopeGraph } from "../src/services/graph/mail-scope";
+import { checkMailScope, probeMailScope, type MailScopeGraph } from "../src/services/graph/mail-scope";
 
 /** Fake Graph: `readable` lists the mailboxes the app may read; everything else is 403. */
 function graph(readable: string[], users: Array<{ mail: string; licensed?: boolean }>): MailScopeGraph {
@@ -47,5 +47,19 @@ describe("checkMailScope", () => {
     const r = await checkMailScope({ graph: graph(["argus@contoso.com"], [...users, { mail: "reports@contoso.com" }]), senders: ["argus@contoso.com", "reports@contoso.com"], sendTenantWide: false });
     expect(r.state).toBe("pending");
     expect(r.senders).toEqual([{ address: "argus@contoso.com", readable: true }, { address: "reports@contoso.com", readable: false }]);
+  });
+});
+
+describe("probeMailScope", () => {
+  test("a network failure becomes a readable error instead of a thrown 500", async () => {
+    const down: MailScopeGraph = {
+      api() {
+        const req = { top: () => req, select: () => req, filter: () => req, get: async () => { throw new Error("connect ECONNREFUSED 127.0.0.1:9"); } };
+        return req;
+      },
+    };
+    const r = await probeMailScope({ graph: down, senders: ["argus@contoso.com"], sendTenantWide: false });
+    expect(r.scope).toBeNull();
+    expect(r.scopeError).toMatch(/Couldn't check the mail scope.*ECONNREFUSED/);
   });
 });

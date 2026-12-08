@@ -70,3 +70,15 @@ export async function checkMailScope(
   else if (senders.length) state = "pending";
   return { state, senders, probe, sendTenantWide };
 }
+
+/** Run the probe without letting a Graph or network failure hide the rest of the panel. */
+export async function probeMailScope(
+  deps: Parameters<typeof checkMailScope>[0] = {},
+): Promise<{ scope: MailScopeReport | null; scopeError: string | null }> {
+  try {
+    return { scope: await checkMailScope(deps), scopeError: null };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { scope: null, scopeError: `Couldn't check the mail scope with Microsoft 365: ${msg}` };
+  }
+}

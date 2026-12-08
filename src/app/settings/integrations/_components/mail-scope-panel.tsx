@@ -52,6 +52,7 @@ export function MailScopePanel() {
       if (b.success) {
         setScope(b.data.scope);
         setRecent(b.data.recent);
+        if (b.data.scopeError) setError(b.data.scopeError);
       } else setError(b.error?.message ?? "Could not check mail access.");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
