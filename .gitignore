@@ -36,7 +36,7 @@ secrets/
 npm-debug.log*
 
 # E2E (Playwright)
-test-results/
+test-results*/
 playwright-report/
 playwright/.cache/
 # Local VR baselines are machine-specific (Darwin); CI generates/owns the Linux set.
