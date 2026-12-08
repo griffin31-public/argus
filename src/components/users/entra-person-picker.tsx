@@ -24,9 +24,13 @@ export function EntraPersonPicker({ value, onChange }: { value: EntraPerson | nu
       void fetch(`/api/directory?kind=users&q=${encodeURIComponent(q.trim())}`)
         .then((r) => r.json())
         .then((b) => {
-          if (b.success) {
+          // The API answers { connected, items }, not a bare list.
+          if (b.success && b.data?.connected === false) {
+            setResults([]);
+            setError("Connect Microsoft 365 first to search Entra ID.");
+          } else if (b.success) {
             setError(null);
-            setResults(b.data as EntraPerson[]);
+            setResults(Array.isArray(b.data?.items) ? (b.data.items as EntraPerson[]) : []);
           } else {
             setError(b.error?.message ?? "Search failed");
           }
