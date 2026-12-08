@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { JobForm } from "@/components/job-form";
+import { pausedNotice } from "@/lib/paused-notice";
 import { PolicyEditor, type PolicyEditorProps } from "@/components/automations/policy-editor";
 import { Button, LinkButton, Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
@@ -27,13 +28,14 @@ export function EditPanelHost() {
     const next = new URLSearchParams(params.toString());
     next.delete("edit");
     next.delete("new");
+    next.delete("paused");
     const q = next.toString();
     router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
     router.refresh();
   }
 
   if (!id) return null;
-  if (kind === "job") return <ReportPanel key={id} jobId={id} onClose={close} />;
+  if (kind === "job") return <ReportPanel key={id} jobId={id} notice={pausedNotice(params.get("paused"))} onClose={close} />;
   if (kind === "report" && isNew) return <NewReportPanel key={id} reportType={id} onClose={close} />;
   if (kind === "automation") return <AutomationPanel key={id} id={id} onClose={close} />;
   return null;
@@ -46,7 +48,7 @@ interface JobMeta {
   snoozedUntil: string | null;
 }
 
-function ReportPanel({ jobId, onClose }: { jobId: string; onClose: () => void }) {
+function ReportPanel({ jobId, notice, onClose }: { jobId: string; notice?: string; onClose: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const [meta, setMeta] = useState<JobMeta | null>(null);
@@ -103,7 +105,7 @@ function ReportPanel({ jobId, onClose }: { jobId: string; onClose: () => void })
       onClose={onClose}
       wide
     >
-      <JobForm mode="edit" sourceJobId={jobId} jobId={jobId} onDone={onClose} bare />
+      <JobForm mode="edit" sourceJobId={jobId} jobId={jobId} notice={notice} onDone={onClose} bare />
 
       <PanelSection title="Actions" className="border-t border-border/50 pt-4">
         <div className="flex flex-wrap items-center gap-2">

@@ -292,6 +292,8 @@ export function JobForm({
           const url = new URL(window.location.href);
           url.searchParams.delete("new");
           url.searchParams.set("edit", `job:${json.data.id}`);
+          // The panel remounts on the new id, so carry the reason by code like the full-page path.
+          url.searchParams.set("paused", blockers[0].code);
           router.replace(`${url.pathname}?${url.searchParams.toString()}`, { scroll: false });
         }
         if (onDone) router.refresh();
