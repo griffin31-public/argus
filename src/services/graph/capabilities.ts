@@ -10,8 +10,8 @@ import { ValidationError } from "@/lib/errors";
  *
  *  - read:            every report's `requiredPermissions` (always requested)
  *  - deliver:         `Mail.Send` from one effective sender (always requested)
- *  - directoryWrite:  `Group.ReadWrite.All` to create/manage Entra groups —
- *                     OPT-IN only; off by default for new and existing installs.
+ *  - directoryWrite:  `Group.ReadWrite.All` to create/manage the Argus recipient
+ *                     group in Entra ID — on by default; an admin can turn it off.
  *
  * Revoking a grant already given in Entra is the operator's call; turning the
  * option off only stops Argus from requesting and using it.
@@ -47,10 +47,42 @@ export function scopesFor(opts: { directoryWrites: boolean }): string[] {
   return [...new Set([...g.read, ...g.deliver, ...g.directoryWrite])].sort();
 }
 
-/** Has the operator opted in to Entra group writes? Stored on the M365 integration config. */
+/**
+ * May Argus manage its Entra recipient group? Stored on the M365 integration once an admin chooses.
+ * Unset: on for a new install; an install connected before this existed keeps what it was granted,
+ * so an upgrade never reports Group.ReadWrite.All as missing.
+ */
 export function directoryWritesEnabled(): boolean {
-  const cfg = (integrationsDao.findByProvider("microsoft365")?.config ?? {}) as Record<string, unknown>;
-  return cfg.directoryWrites === true;
+  const cfg = m365Config();
+  if (typeof cfg.directoryWrites === "boolean") return cfg.directoryWrites;
+  const granted = grantedScopes(cfg);
+  return granted.length === 0 || granted.includes("Group.ReadWrite.All");
+}
+
+/**
+ * Application permissions the reporting app was granted, as stored by the last connection test.
+ * Pass the M365 integration config when the caller already has it, to skip a second read.
+ */
+export function grantedScopes(cfg: Record<string, unknown> = m365Config()): string[] {
+  return Array.isArray(cfg.grantedScopes) ? (cfg.grantedScopes as string[]) : [];
+}
+
+/** Can Argus send mail? The last Test Connection passed, or Mail.Send is among the granted scopes. */
+export function mailSendGranted(settings = settingsDao.get(), cfg: Record<string, unknown> = m365Config()): boolean {
+  return settings.permissionStatus === "ok" || grantedScopes(cfg).includes("Mail.Send");
+}
+
+/** Server-side gate for every send path: no Mail.Send, no email. */
+export function assertMailSendGranted(settings = settingsDao.get(), cfg: Record<string, unknown> = m365Config()): void {
+  if (!mailSendGranted(settings, cfg)) {
+    throw new ValidationError(
+      "Mail.Send isn't granted to Argus's app, so it can't send email. Grant it in Settings → Integrations → Microsoft 365 (/settings/integrations/reporting).",
+    );
+  }
+}
+
+function m365Config(): Record<string, unknown> {
+  return (integrationsDao.findByProvider("microsoft365")?.config ?? {}) as Record<string, unknown>;
 }
 
 export function setDirectoryWrites(enabled: boolean): void {

@@ -40,6 +40,7 @@ const RUN_SUMMARY_COLUMNS = {
 };
 
 const nowIso = () => new Date().toISOString();
+const STATE_ONLY_FIELDS = new Set(["status", "mode", "snoozedUntil"]);
 const noActiveQueueOwner = sql`NOT EXISTS (
   SELECT 1 FROM run_queue q WHERE q.result_id = ${automationRuns.id} AND q.kind = 'automation' AND q.status = 'running'
 )`;
@@ -78,9 +79,13 @@ export const automationPoliciesDao = {
     id: string,
     patch: Partial<Omit<NewAutomationPolicy, "id" | "createdAt">>,
   ): AutomationPolicy | undefined {
+    // updatedAt means "settings changed": the Enforce gate needs an audit after it. Pause/Resume,
+    // the mode itself and snoozing change no settings, so they must not void that audit.
+    const keys = Object.keys(patch);
+    const stateOnly = keys.length > 0 && keys.every((k) => STATE_ONLY_FIELDS.has(k));
     return getDb()
       .update(automationPolicies)
-      .set({ ...patch, updatedAt: nowIso() })
+      .set(stateOnly ? patch : { ...patch, updatedAt: nowIso() })
       .where(eq(automationPolicies.id, id))
       .returning()
       .get();

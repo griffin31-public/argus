@@ -1,0 +1,169 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Button, Card, CardContent } from "@/components/ui/primitives";
+import { cn } from "@/lib/utils";
+import type { MailScopeReport, ScopeState } from "@/services/graph/mail-scope";
+import type { DeploySessionSnapshot } from "@/services/graph/provisioner";
+
+const DEPLOY = "/api/integrations/microsoft365/deploy";
+
+interface RecentSend {
+  id: string;
+  kind: string;
+  sender: string;
+  recipients: string[];
+  subject: string;
+  graphRequestId: string | null;
+  status: "accepted" | "bounced";
+  bounceCode: string | null;
+  bounceDiagnostic: string | null;
+  createdAt: string;
+}
+
+const STATE: Record<ScopeState, { label: string; tone: string; text: string }> = {
+  scoped: { label: "Limited to the sender mailbox", tone: "text-success", text: "Argus can read only its sender mailbox(es) and nothing else." },
+  pending: {
+    label: "Not active yet",
+    tone: "text-warning",
+    text: "Argus can't read its sender mailbox yet, so it can't see bounces. A new limit takes 30 minutes to 2 hours to apply.",
+  },
+  "too-broad": {
+    label: "Too broad",
+    tone: "text-danger",
+    text: "Argus can read other people's mailboxes. Remove tenant-wide Mail.Read from its app in Entra ID.",
+  },
+  unknown: { label: "Unknown", tone: "text-fg-muted", text: "No sender mailbox, or no other mailbox to compare with." },
+};
+
+/** Microsoft 365 page: is Argus limited to its sender mailbox(es), and did recent emails bounce? */
+export function MailScopePanel() {
+  const [scope, setScope] = useState<MailScopeReport | null>(null);
+  const [recent, setRecent] = useState<RecentSend[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [session, setSession] = useState<DeploySessionSnapshot | null>(null);
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const b = await fetch("/api/integrations/microsoft365/mail-scope").then((r) => r.json());
+      if (b.success) {
+        setScope(b.data.scope);
+        setRecent(b.data.recent);
+        if (b.data.scopeError) setError(b.data.scopeError);
+      } else setError(b.error?.message ?? "Could not check mail access.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Apply or update the limit: an admin signs in once (device code); Argus's app never holds this right.
+  async function applyLimit() {
+    setError(null);
+    const b = await fetch(`${DEPLOY}/start`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ mode: "scope" }),
+    }).then((r) => r.json());
+    if (b.success) setSession(b.data);
+    else setError(b.error?.message ?? "Could not start the sign-in.");
+  }
+
+  useEffect(() => {
+    if (!session) return;
+    if (session.phase === "succeeded") {
+      void load();
+      return;
+    }
+    if (session.phase === "failed") return;
+    const t = window.setTimeout(async () => {
+      const b = await fetch(`${DEPLOY}/${session.id}`).then((r) => r.json()).catch(() => null);
+      if (b?.success) setSession(b.data);
+    }, Math.max(3, session.deviceCode?.intervalSec ?? 3) * 1000);
+    return () => window.clearTimeout(t);
+  }, [session, load]);
+
+  const scopeStep = session?.steps.find((st) => st.id === "mailscope");
+
+  const s = scope ? STATE[scope.state] : null;
+  return (
+    <Card data-testid="mail-scope-panel">
+      <CardContent className="space-y-4 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-fg">Mail access and bounces</p>
+            <p className="mt-0.5 text-xs text-fg-muted">Argus sends from, and reads bounces in, only the sender mailbox(es) you configure.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => void load()} disabled={busy}>{busy ? "Checking…" : "Check again"}</Button>
+            <Button size="sm" onClick={() => void applyLimit()} disabled={Boolean(session && session.phase !== "failed" && session.phase !== "succeeded")} data-testid="mail-scope-apply">
+              {scope?.state === "scoped" ? "Update the limit" : "Limit to sender mailbox"}
+            </Button>
+          </div>
+        </div>
+
+        {session?.phase === "awaiting_login" && session.deviceCode && (
+          <div className="space-y-2 rounded-lg border border-border p-4 text-sm" data-testid="mail-scope-device-code">
+            <p className="text-fg">Sign in as a Global Administrator: open the page and enter this code.</p>
+            <p className="font-mono text-xl font-semibold tracking-[0.12em] text-fg">{session.deviceCode.userCode}</p>
+            <a href={session.deviceCode.verificationUri} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary hover:underline">
+              Open Microsoft sign-in ↗
+            </a>
+          </div>
+        )}
+        {session && session.phase !== "awaiting_login" && scopeStep?.detail && (
+          <p className={cn("text-xs", session.phase === "failed" ? "text-danger" : "text-fg-muted")} role="status">
+            {session.phase === "failed" ? session.error ?? scopeStep.detail : scopeStep.detail}
+          </p>
+        )}
+
+        {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+        {s && scope && (
+          <div className="space-y-1.5 text-sm" data-testid="mail-scope-state" data-state={scope.state}>
+            <p className={cn("font-medium", s.tone)}>{s.label}</p>
+            <p className="text-xs text-fg-muted">{s.text}</p>
+            <ul className="text-xs text-fg-muted">
+              {scope.senders.map((x) => (
+                <li key={x.address}>{x.readable ? "✓" : "○"} {x.address}</li>
+              ))}
+              {scope.probe && <li>{scope.probe.readable ? "✗ can read" : "✓ refused"} {scope.probe.address} (another mailbox, as proof)</li>}
+            </ul>
+            {scope.sendTenantWide && (
+              <p className="text-xs text-warning" data-testid="mail-send-tenant-wide">
+                Mail.Send is granted for the whole tenant in Entra ID, so Argus could send as any mailbox. Limit it to the sender mailbox.
+              </p>
+            )}
+          </div>
+        )}
+
+        <div>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-fg-muted">Recent emails</p>
+          {recent.length === 0 ? (
+            <p className="text-xs text-fg-muted">No emails sent yet.</p>
+          ) : (
+            <ul className="divide-y divide-border/50 rounded-lg border border-border/60 text-xs" data-testid="mail-recent">
+              {recent.map((m) => (
+                <li key={m.id} className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
+                  <span className="min-w-0 truncate text-fg">{m.subject} → {m.recipients.join(", ")}</span>
+                  {m.status === "bounced" ? (
+                    <span className="text-danger" title={m.bounceDiagnostic ?? undefined}>Bounced: {m.bounceCode}</span>
+                  ) : (
+                    <span className="text-fg-muted">Accepted{m.graphRequestId ? ` · request ${m.graphRequestId.slice(0, 8)}` : ""}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

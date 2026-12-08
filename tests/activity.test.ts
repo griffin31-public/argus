@@ -158,7 +158,7 @@ describe("GET /api/runs", () => {
     expect(body.meta.total).toBe(6);
     expect(body.meta.hasMore).toBe(true);
     for (const r of body.data) {
-      expect(r.href).toBe(r.source === "report" ? `/executions/${r.id}` : `/automations/runs/${r.id}`);
+      expect(r.href).toBe(r.source === "report" ? `/runs/${r.id}` : `/runs/${r.id}`);
     }
     const next = await call(`?limit=4&cursor=${body.meta.nextCursor}`);
     expect(next.body.data.length).toBe(2);

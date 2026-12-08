@@ -22,7 +22,7 @@ test.describe("Users & roles", () => {
     await expect(page.getByTestId("users-admin")).toBeVisible();
 
     await page.getByTestId("user-add-toggle").click();
-    await page.getByTestId("user-add-seg-local").click();
+    await page.getByTestId("user-add-mode").selectOption("local");
     await page.getByLabel("Email").fill("e2e-viewer@example.com");
     await page.locator("#new-role").selectOption("viewer");
     await page.getByTestId("user-add-submit").click();
@@ -128,7 +128,7 @@ test.describe("Users & roles", () => {
   test("Add user offers Entra ID (invite) first, with password as the fallback", async ({ page }) => {
     await page.goto("/users");
     await page.getByTestId("user-add-toggle").click();
-    await expect(page.getByTestId("user-add-seg-entra")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("user-add-mode")).toHaveValue("entra");
     await expect(page.getByTestId("entra-person-search")).toBeVisible();
     await expect(page.getByTestId("user-add-send-email")).toBeChecked();
     // Nobody picked yet → the Invite button stays disabled.
@@ -139,6 +139,27 @@ test.describe("Users & roles", () => {
     await expect(page.getByTestId("users-table")).toHaveCount(1);
     // The sign-in page offers Microsoft only once someone is invited from Entra ID.
     expect((await (await page.request.get("/api/auth/providers")).json()).data.microsoft).toBe(false);
+  });
+
+  test("searching Entra ID for a person lists the match instead of crashing the page", async ({ page }) => {
+    // The API answers { connected, items }; the picker once treated it as a bare list and crashed.
+    await page.route("**/api/directory?kind=users*", (r) =>
+      r.fulfill({ json: { success: true, data: { connected: true, items: [{ id: "u1", displayName: "Dana Lee", email: "dana@contoso.com" }] } } }),
+    );
+    await page.goto("/users");
+    await page.getByTestId("user-add-toggle").click();
+    await page.getByTestId("entra-person-search").fill("da");
+    await page.getByTestId("entra-person-results").getByText("Dana Lee").click();
+    await expect(page.getByTestId("entra-person-picked")).toContainText("dana@contoso.com");
+    await expect(page.getByTestId("user-add-submit")).toBeEnabled();
+  });
+
+  test("searching Entra ID before Microsoft 365 is connected says so", async ({ page }) => {
+    await page.route("**/api/directory?kind=users*", (r) => r.fulfill({ json: { success: true, data: { connected: false, items: [] } } }));
+    await page.goto("/users");
+    await page.getByTestId("user-add-toggle").click();
+    await page.getByTestId("entra-person-search").fill("da");
+    await expect(page.getByTestId("entra-person-results")).toContainText("Connect Microsoft 365 first");
   });
 });
 

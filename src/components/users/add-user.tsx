@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Input, Label, Segmented, Select } from "@/components/ui/primitives";
+import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type Role } from "@/lib/auth/roles";
 import { EntraPersonPicker, type EntraPerson } from "./entra-person-picker";
 import { call, mailNotice, type MailResult, type Notice } from "./types";
@@ -45,52 +45,54 @@ export function AddUser({ onDone }: { onDone: (n: Notice) => Promise<void> }) {
   const canSubmit = mode === "entra" ? Boolean(picked) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email.trim());
 
   return (
-    <form onSubmit={submit} data-testid="user-add-form" className="space-y-3 rounded-lg border border-border/60 bg-surface-2/30 p-3">
-      <Segmented<AddMode>
-        options={[
-          { value: "entra", label: "From Entra ID" },
-          { value: "local", label: "With password" },
-        ]}
-        value={mode}
-        onChange={(m) => {
-          setMode(m);
-          setError(null);
-        }}
-        testIdPrefix="user-add-"
-      />
+    <form onSubmit={submit} data-testid="user-add-form" className="space-y-4">
+      <div>
+        <Label htmlFor="user-add-mode">Add someone</Label>
+        <Select
+          id="user-add-mode"
+          value={mode}
+          onChange={(e) => {
+            setMode(e.target.value as AddMode);
+            setError(null);
+          }}
+          data-testid="user-add-mode"
+        >
+          <option value="entra">From Entra ID</option>
+          <option value="local">With password</option>
+        </Select>
+      </div>
 
-      <div className="grid gap-3 sm:grid-cols-[1fr_160px_auto] sm:items-end">
-        {mode === "entra" ? (
-          <div>
-            <Label>Person</Label>
-            <EntraPersonPicker value={picked} onChange={setPicked} />
-          </div>
-        ) : (
-          <div>
-            <Label htmlFor="new-email">Email</Label>
-            <Input
-              id="new-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="dana@contoso.com"
-            />
-          </div>
-        )}
+      {mode === "entra" ? (
         <div>
-          <Label htmlFor="new-role">Role</Label>
-          <Select id="new-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {ROLES.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABEL[r]}
-              </option>
-            ))}
-          </Select>
+          <Label>Person</Label>
+          <EntraPersonPicker value={picked} onChange={setPicked} />
         </div>
-        <Button type="submit" variant="primary" disabled={busy || !canSubmit} data-testid="user-add-submit">
-          {busy ? "Adding…" : mode === "entra" ? (sendEmail ? "Invite" : "Add") : "Add & email password"}
-        </Button>
+      ) : (
+        <div>
+          <Label htmlFor="new-email">Email</Label>
+          <Input
+            id="new-email"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="dana@contoso.com"
+          />
+        </div>
+      )}
+
+      <div>
+        <Label htmlFor="new-role">Role</Label>
+        <Select id="new-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+          {ROLES.map((r) => (
+            <option key={r} value={r}>
+              {ROLE_LABEL[r]}
+            </option>
+          ))}
+        </Select>
+        <p className="mt-1.5 text-[12px] text-fg-muted" data-testid="user-add-role-hint">
+          {ROLE_LABEL[role]}: {ROLE_DESCRIPTION[role]}
+        </p>
       </div>
 
       {mode === "entra" ? (
@@ -105,18 +107,16 @@ export function AddUser({ onDone }: { onDone: (n: Notice) => Promise<void> }) {
           Email them an invitation to sign in with Microsoft
         </label>
       ) : (
-        <p className="text-[11px] text-fg-muted">
-          Argus emails them a one-time password. It works for one sign-in, then they must choose their own.
-        </p>
+        <p className="text-[12px] text-fg-muted">Argus emails a one-time password.</p>
       )}
-      <p className="text-[11px] text-fg-muted" data-testid="user-add-role-hint">
-        {ROLE_LABEL[role]}: {ROLE_DESCRIPTION[role]}
-      </p>
       {error && (
         <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       )}
+      <Button type="submit" variant="primary" disabled={busy || !canSubmit} data-testid="user-add-submit">
+        {busy ? "Adding…" : mode === "entra" ? (sendEmail ? "Invite" : "Add") : "Add & email password"}
+      </Button>
     </form>
   );
 }

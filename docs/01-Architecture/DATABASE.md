@@ -166,7 +166,7 @@ Recent migrations: `0025` AI investigations tables · `0026` AI model connection
 
 - A daily snapshot (`VACUUM INTO`) goes to `backups/` next to the database; the newest 7 are kept
   (`ARGUS_BACKUP_KEEP`). Off-server copies to S3-compatible storage or Azure Blob are optional and
-  encrypted by default. Restore steps are in [INSTALL.md](../../INSTALL.md).
+  encrypted by default. Restore steps are in [BACKUPS.md](../04-Guides/BACKUPS.md).
 - After the snapshot, history older than Settings → Data retention is deleted (report runs, closed
   incidents, automation runs, investigation runs). The audit log keeps at least 365 days. Unfinished
   runs, the newest run of each job, rollback-able automation runs and investigations with a pending

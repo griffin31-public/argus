@@ -103,7 +103,7 @@ describe("H4 activation contract", () => {
     expect(qe.data.status).toBe("disabled");
     expect(qe.data.blockers[0].repairHref).toBe(`/jobs/${qe.data.id}/edit`);
 
-    const sp = await (await starterPack.POST()).json();
+    const sp = await (await starterPack.POST(new Request("http://x", { method: "POST" }))).json();
     expect(sp.data.pausedCount).toBe(sp.data.createdCount);
     expect(sp.data.jobs.every((j: { status: string }) => j.status === "disabled")).toBe(true);
 

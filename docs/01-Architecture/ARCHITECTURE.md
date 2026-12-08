@@ -148,7 +148,8 @@ Linux capabilities. Details in [SECURITY.md](./SECURITY.md).
 
 - Images: `ghcr.io/griffin31-public/argus:<version>` and `:latest` from `main`, `:dev` from `dev`, for
   `linux/amd64` and `linux/arm64`.
-- Install, upgrade, backup and restore: [INSTALL.md](../../INSTALL.md).
+- Install and upgrade: [INSTALL.md](../../INSTALL.md). Backup and restore: [BACKUPS.md](../04-Guides/BACKUPS.md).
+- Scaling with a separate worker container: [ADVANCED.md](../04-Guides/ADVANCED.md#scaling-with-a-separate-worker-container).
 - First run: open `https://<host>:8100`, create the first admin with the setup code printed in the
   container log, then connect Microsoft 365 on Settings → Integrations. See
   [SETUP.md](../04-Guides/SETUP.md).

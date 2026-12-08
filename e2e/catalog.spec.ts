@@ -35,7 +35,8 @@ test.describe("Catalog — discovery tile grid", () => {
   test("Q1: Create job deep-link funnels to creation page with report preselected", async ({ page }) => {
     await page.goto("/catalog");
     await page.getByTestId("catalog-create-risky-users").click();
-    await expect(page).toHaveURL(/\/jobs\/new\?report=risky-users/);
+    await expect(page).toHaveURL(/\?new=report:risky-users/);
+    await expect(page.getByTestId("report-panel")).toBeVisible();
   });
 
   test("E1.3: card body opens detail drawer (does not navigate)", async ({ page }) => {
@@ -98,16 +99,15 @@ test.describe("Catalog — discovery tile grid", () => {
     await expect(cards).toHaveCount(all);
   });
 
-  test("automation card: type + risk, Set up opens the audit-mode policy dialog", async ({ page }) => {
+  test("automation card: Set up opens the audit-mode policy dialog", async ({ page }) => {
     await page.goto("/catalog?type=automation");
     const card = page.getByTestId("catalog-card-high-risk-user-containment");
     await expect(card).toBeVisible();
     await expect(card).toHaveAttribute("data-item-type", "automation");
-    await expect(page.getByTestId("catalog-risk-high-risk-user-containment")).toBeVisible();
-    await expect(card.getByText("Based on report:")).toBeVisible();
+    await expect(card.getByText("Automation", { exact: true })).toBeVisible();
 
     await page.getByTestId("catalog-setup-high-risk-user-containment").click();
-    const dialog = page.getByRole("dialog", { name: "New automation policy" });
+    const dialog = page.getByTestId("new-policy-panel");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText(/Starts in Audit mode/)).toBeVisible();
   });
@@ -118,18 +118,13 @@ test.describe("Catalog — discovery tile grid", () => {
     await expect(page.getByTestId("catalog-drawer")).toHaveAttribute("data-item-type", "automation");
     await expect(page.getByTestId("catalog-drawer-perms")).toBeVisible();
     await expect(page.getByTestId("catalog-drawer-setup")).toHaveText("Set up automation");
+    await expect(page.getByTestId("catalog-risk-high-risk-user-containment")).toHaveText("Big changes");
 
     await page.getByTestId("catalog-drawer-report-link").click();
     await expect(page.getByTestId("catalog-drawer")).toHaveAttribute("data-item-type", "report");
     await expect(page.getByTestId("catalog-drawer-name")).toContainText(/Risky Users/i);
     await page.getByTestId("catalog-drawer-automation-link-high-risk-user-containment").click();
     await expect(page.getByTestId("catalog-drawer-name")).toContainText(/High-Risk User/i);
-  });
-
-  test("report card shows 'Can be automated' for a paired automation", async ({ page }) => {
-    await page.goto("/catalog?type=report");
-    await expect(page.getByTestId("catalog-pairing-risky-users")).toContainText("Can be automated:");
-    await expect(page.getByTestId("catalog-card-risky-users")).toHaveAttribute("data-item-type", "report");
   });
 
   test("/automations/catalog redirects to the unified catalog filtered to automations", async ({ page }) => {
@@ -151,4 +146,12 @@ test.describe("Catalog — discovery tile grid", () => {
     await expect(cards.first()).toBeVisible();
     expect(await cards.count()).toBe(await page.locator('[data-testid^="catalog-card-"][data-category="security"]').count());
   });
+});
+
+test("an automation offers the one-time automation-app setup right in the catalog", async ({ page }) => {
+  await page.goto("/catalog?type=automation");
+  await page.getByTestId("catalog-card-inactive-user-disable").click();
+  const setup = page.getByTestId("catalog-drawer-automation-app");
+  await expect(setup).toContainText("One-time setup");
+  await expect(setup.getByTestId("setup-deploy")).toHaveText("Connect the automation app");
 });

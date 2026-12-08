@@ -45,6 +45,9 @@ export default defineConfig({
     baseURL,
     // Signed in as the operator for every spec; e2e/auth.spec.ts opts out.
     extraHTTPHeaders: { Authorization: `Bearer ${accessKey}` },
+    // Microsoft 365 is never connected in e2e, so the first-run setup card would cover
+    // every dashboard: start it minimized ("Later"). e2e/argus.spec.ts opens it on purpose.
+    storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: "argus.setup-card.minimized", value: "1" }] }] },
     // The container serves HTTPS with a self-signed certificate.
     ignoreHTTPSErrors: baseURL.startsWith("https://"),
     headless: true,

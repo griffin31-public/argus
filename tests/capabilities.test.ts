@@ -11,6 +11,7 @@ const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
 const { settingsDao } = await import("../src/db/dao/settings");
 const { auditDao } = await import("../src/db/dao/audit");
+const { integrationsDao } = await import("../src/db/dao/integrations");
 const caps = await import("../src/services/graph/capabilities");
 const { requiredScopes, testConnection } = await import("../src/services/graph/connection-test");
 const { createEntraSecurityGroup, addEntraGroupMember, bootstrapDefaultRecipientGroups } = await import(
@@ -19,6 +20,7 @@ const { createEntraSecurityGroup, addEntraGroupMember, bootstrapDefaultRecipient
 const { deployScopes } = await import("../src/services/graph/provisioner");
 const capsRoute = await import("../src/app/api/integrations/[provider]/capabilities/route");
 const permsRoute = await import("../src/app/api/integrations/[provider]/required-permissions/route");
+const mailboxesRoute = await import("../src/app/api/integrations/[provider]/mailboxes/route");
 
 beforeAll(() => runMigrations());
 afterAll(() => {
@@ -38,13 +40,29 @@ describe("scopes per capability", () => {
     expect(caps.readScopes().length).toBeGreaterThan(5);
   });
 
-  test("stored opt-in drives requiredScopes and the Quick Setup sign-in scopes", () => {
-    expect(caps.directoryWritesEnabled()).toBe(false);
+  test("directory writes are on by default; turning them off drops Group.ReadWrite.All", () => {
+    expect(caps.directoryWritesEnabled()).toBe(true);
+    expect(requiredScopes()).toContain("Group.ReadWrite.All");
+    caps.setDirectoryWrites(false);
     expect(requiredScopes()).not.toContain("Group.ReadWrite.All");
     expect(deployScopes(false)).not.toContain("Group.ReadWrite.All");
     caps.setDirectoryWrites(true);
     expect(requiredScopes()).toContain("Group.ReadWrite.All");
     expect(deployScopes(true)).toContain("Group.ReadWrite.All");
+    caps.setDirectoryWrites(false);
+  });
+
+  test("an install connected before the setting existed keeps what it was granted", async () => {
+    const { integrationsDao } = await import("../src/db/dao/integrations");
+    const before = integrationsDao.findByProvider("microsoft365");
+    const cfg = { ...((before?.config ?? {}) as Record<string, unknown>) };
+    delete cfg.directoryWrites;
+    integrationsDao.upsert("microsoft365", { config: { ...cfg, grantedScopes: ["User.Read.All", "Mail.Send"] } });
+    expect(caps.directoryWritesEnabled()).toBe(false);
+    integrationsDao.upsert("microsoft365", { config: { ...cfg, grantedScopes: ["User.Read.All", "Group.ReadWrite.All"] } });
+    expect(caps.directoryWritesEnabled()).toBe(true);
+    integrationsDao.upsert("microsoft365", { config: { ...cfg, grantedScopes: [] } });
+    expect(caps.directoryWritesEnabled()).toBe(true);
     caps.setDirectoryWrites(false);
   });
 });
@@ -99,7 +117,8 @@ describe("directory writes are opt-in", () => {
     }),
   } as never;
 
-  test("group create and membership changes refuse without opt-in", async () => {
+  test("group create and membership changes refuse once an admin turned writes off", async () => {
+    caps.setDirectoryWrites(false);
     expect(createEntraSecurityGroup({ displayName: "G" }, { client })).rejects.toThrow(/Directory writes are off/);
     expect(addEntraGroupMember("g1", "u1", { client })).rejects.toThrow(/Directory writes are off/);
     const ok = await createEntraSecurityGroup({ displayName: "G" }, { client, directoryWrites: true });
@@ -171,5 +190,33 @@ describe("connection test verifies the delivery sender", () => {
     expect(r.capabilities?.directoryWrite.enabled).toBe(false);
     expect(r.ok).toBe(true);
     settingsDao.update({ fromAddress: null });
+  });
+});
+
+describe("Mail.Send gate", () => {
+  test("assertMailSendGranted passes only with Mail.Send granted or permissions ok", () => {
+    const missing = { ...settingsDao.get(), permissionStatus: "missing" as const };
+    expect(() => caps.assertMailSendGranted(missing, { grantedScopes: ["User.Read.All"] })).toThrow(/Mail\.Send isn't granted/);
+    expect(() => caps.assertMailSendGranted(missing, { grantedScopes: ["Mail.Send"] })).not.toThrow();
+    expect(() => caps.assertMailSendGranted({ ...missing, permissionStatus: "ok" }, {})).not.toThrow();
+  });
+
+  test("the setup card's test-send refuses without Mail.Send, before any Graph call", async () => {
+    settingsDao.update({ permissionStatus: "missing" });
+    const m365 = integrationsDao.findByProvider("microsoft365");
+    integrationsDao.upsert("microsoft365", {
+      name: "Microsoft 365",
+      status: "connected",
+      config: { ...(m365?.config ?? {}), grantedScopes: ["User.Read.All"] },
+    });
+    const res = await mailboxesRoute.POST(
+      new Request("http://x", {
+        method: "POST",
+        body: JSON.stringify({ action: "test-send", from: "argus@contoso.com", to: "admin@contoso.com" }),
+      }),
+      ctx,
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toMatch(/Mail\.Send isn't granted/);
   });
 });

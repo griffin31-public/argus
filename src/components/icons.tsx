@@ -37,6 +37,13 @@ export const IconDashboard = (p: IconProps) => (
   </Svg>
 );
 
+export const IconJobs = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </Svg>
+);
+
 export const IconCatalog = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10v16H5.5A1.5 1.5 0 0 1 4 18.5Z" />
@@ -54,15 +61,6 @@ export const IconLogs = (p: IconProps) => (
   </Svg>
 );
 
-export const IconTemplate = (p: IconProps) => (
-  <Svg {...p}>
-    <rect x="4" y="3.5" width="16" height="17" rx="2" />
-    <path d="M8 8h8" />
-    <path d="M8 12h8" />
-    <path d="M8 16h5" />
-  </Svg>
-);
-
 export const IconSettings = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="3" />
@@ -71,14 +69,6 @@ export const IconSettings = (p: IconProps) => (
 );
 
 /* ── Settings tabs ──────────────────────────────────────────────────────── */
-export const IconKey = (p: IconProps) => (
-  <Svg {...p}>
-    <circle cx="8" cy="8" r="3.5" />
-    <path d="M10.5 10.5 20 20" />
-    <path d="M16.5 16.5 18.5 14.5M14.5 14.5 16.5 12.5" />
-  </Svg>
-);
-
 export const IconPlug = (p: IconProps) => (
   <Svg {...p}>
     <path d="M9 3v5M15 3v5" />
@@ -95,9 +85,11 @@ export const IconShield = (p: IconProps) => (
 );
 
 /* ── Actions ────────────────────────────────────────────────────────────── */
-export const IconPlay = (p: IconProps) => (
+export const IconCoffee = (p: IconProps) => (
   <Svg {...p}>
-    <path d="M7 4.5 18 12 7 19.5Z" />
+    <path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z" />
+    <path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17" />
+    <path d="M8 3.5c-.6.8-.6 1.7 0 2.5M11.5 3.5c-.6.8-.6 1.7 0 2.5" />
   </Svg>
 );
 
@@ -247,37 +239,18 @@ export function ArgusEmptyArt({ className }: { className?: string }) {
 }
 
 /**
- * Argus logo — an eye set within a shield, flat theme-aware vector mark.
+ * Argus logo: three bars and an offset accent bar. The bars follow the text color,
+ * so the mark reads on light and dark backgrounds; the accent uses the theme's primary.
  */
 export function ArgusMark({ className, mono = false }: { className?: string; mono?: boolean }) {
   return (
-    <svg className={className} width={28} height={28} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      {/* Shield */}
-      <path
-        d="M16 2.5 5 6.2v8.3c0 6.3 4.4 11.4 11 13 6.6-1.6 11-6.7 11-13V6.2Z"
-        fill={mono ? "none" : "hsl(var(--primary))"}
-        stroke={mono ? "currentColor" : "none"}
-        strokeWidth={mono ? 1.6 : 0}
-      />
-      {/* Eye */}
-      <path
-        d="M9 13.5S11.6 9.5 16 9.5 23 13.5 23 13.5 20.4 17.5 16 17.5 9 13.5 9 13.5Z"
-        fill="none"
-        stroke={mono ? "currentColor" : "hsl(var(--primary-fg))"}
-        strokeWidth={1.7}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Pupil */}
-      <circle cx="16" cy="13.5" r="2.1" fill={mono ? "currentColor" : "hsl(var(--primary-fg))"} />
-      {/* Vigilance rays below the eye */}
-      <path
-        d="M12.5 21h7M14 23.5h4"
-        stroke={mono ? "currentColor" : "hsl(var(--primary-fg))"}
-        strokeOpacity={mono ? 0.6 : 0.85}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-      />
+    <svg className={className} width={28} height={28} viewBox="0 0 96 96" aria-hidden="true">
+      <g transform="translate(5.5 18.5)" fill="currentColor">
+        <rect x="0" y="0" width="62" height="11" rx="0.7" />
+        <rect x="0" y="16" width="62" height="11" rx="0.7" />
+        <rect x="0" y="32" width="62" height="11" rx="0.7" />
+        <rect x="23" y="48" width="62" height="11" rx="0.7" fill={mono ? "currentColor" : "hsl(var(--primary))"} />
+      </g>
     </svg>
   );
 }

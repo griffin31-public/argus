@@ -50,8 +50,8 @@ Old URLs redirect: `/settings/users` → `/users`, `/settings/account` → `/acc
 
 ## Components
 
-- `src/components/ui/`: primitives (`primitives.tsx`: Button, Card, Badge, Input, …), `data-table`,
-  `metric`, `stat-strip`, `status-pill`, `trend-chart`, `relative-time`, `toast`.
+- `src/components/ui/`: primitives (`primitives.tsx`: Button, Card, Badge, Input, …),
+  `status-pill`, `trend-chart`, `relative-time`, `toast`.
 - Feature clients next to them: `dashboard-client`, `activity-*`, `automations-client`,
   `catalog-client`, `job-form`, `template-*`, `users-admin`, `api-tokens-admin`, `agents/`.
 - Pages are server components that load data and render one client component; client

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, Button, Input, Label, Segmented, Select } from "@/components/ui/primitives";
+import { Card, CardContent, CardHeader, CardTitle, Button, Input, Label, Select } from "@/components/ui/primitives";
 
 type Kind = "user" | "group" | "app";
 type Mode = "report" | "skip";
@@ -116,13 +116,11 @@ export function ProtectedAccountsCard() {
     <Card data-testid="protected-accounts-card">
       <CardHeader>
         <CardTitle>Protected accounts</CardTitle>
-        <span className="font-mono text-[10px] uppercase tracking-wider text-fg-muted/60">{entries.length} protected</span>
+        <span className="font-mono text-[11px] uppercase tracking-wider text-fg-muted/60">{entries.length} protected</span>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-xs text-fg-muted/80 leading-relaxed">
-          Users, groups and apps that no automation changes, such as break-glass and service accounts. A group protects all
-          its members. Every run checks this list first; an entry Argus can&apos;t find in the tenant stops the run. Break-glass
-          entries are also the default for the Conditional Access guardrails when their own break-glass setting is empty.
+          No automation changes these users, groups or apps. A group covers its members.
         </p>
 
         {entries.length > 0 && (
@@ -168,21 +166,22 @@ export function ProtectedAccountsCard() {
 
         <div className="space-y-2 border-t border-border/50 pt-4">
           <Label className="mb-0">When an automation would change a protected account</Label>
-          <Segmented<Mode>
+          <Select
             value={mode}
-            onChange={(v) => {
-              setMode(v);
+            aria-label="When an automation would change a protected account"
+            onChange={(e) => {
+              setMode(e.target.value as Mode);
               setMsg(null);
             }}
-            options={[
-              { value: "report", label: "Show it as skipped" },
-              { value: "skip", label: "Skip quietly" },
-            ]}
-          />
+            data-testid="protected-mode"
+          >
+            <option value="report">Show it as skipped</option>
+            <option value="skip">Skip quietly</option>
+          </Select>
           <p className="text-xs text-fg-muted/80">
             {mode === "report"
-              ? "The run lists a report-only \"skipped: protected\" line for it, so you can see the protection worked."
-              : "The run leaves it out; only the run summary says how many were skipped."}
+              ? "Listed in the run as skipped."
+              : "Only counted in the run summary."}
           </p>
         </div>
 

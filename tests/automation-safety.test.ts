@@ -106,6 +106,21 @@ describe("switching to enforce", () => {
     expect(body.data.notice).toMatch(/back in audit mode/);
   });
 
+  test("Pause and Resume keep the audit; a settings change voids it", async () => {
+    const p = makePolicy();
+    addRun(p.id, "audit", "success", p.updatedAt);
+    await Bun.sleep(5);
+    await policyRoute.PUT(req("PUT", { status: "disabled" }), ctx(p.id));
+    await policyRoute.PUT(req("PUT", { status: "active" }), ctx(p.id));
+    expect(automationPoliciesDao.findById(p.id)!.updatedAt).toBe(p.updatedAt);
+    const ok = await policyRoute.PUT(req("PUT", { mode: "enforce", confirmEnforce: true }), ctx(p.id));
+    expect(ok.status).toBe(200);
+
+    await Bun.sleep(5);
+    await policyRoute.PUT(req("PUT", { maxActionsPerRun: 7 }), ctx(p.id));
+    expect(automationPoliciesDao.findById(p.id)!.updatedAt > p.updatedAt).toBe(true);
+  });
+
   test("a one-off enforce run of an audit policy needs the same review", async () => {
     const p = makePolicy();
     const res = await runRoute.POST(req("POST", { mode: "enforce" }), ctx(p.id));

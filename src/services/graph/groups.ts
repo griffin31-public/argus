@@ -1,3 +1,4 @@
+import { settingsDao } from "@/db/dao/settings";
 import { getSharedGraphClient, requestIdFromError } from "./client";
 import { recipientGroupsDao } from "@/db/dao/recipient-groups";
 import type { CachedGroupMember, RecipientGroup } from "@/db/schema";
@@ -308,23 +309,42 @@ export async function syncRecipientGroup(
   }
 }
 
+/** The one group Argus creates in Entra ID: the default recipients of every report. */
+export const DEFAULT_RECIPIENT_GROUP_NAME = "Argus - Report recipients";
+
 export const STANDARD_RECIPIENT_GROUPS: Array<{ name: string; description: string }> = [
   {
-    name: "Argus - Security Alerts",
-    description: "SOC & security responders receiving high-severity identity and threat alerts.",
-  },
-  {
-    name: "Argus - Identity & Access",
-    description: "IAM admins receiving MFA coverage, conditional access, and guest hygiene reports.",
-  },
-  {
-    name: "Argus - M365 Operations",
-    description: "M365 platform owners receiving license utilization, storage, and app-expiry digests.",
+    name: DEFAULT_RECIPIENT_GROUP_NAME,
+    description: "Gets Argus reports. Add or remove people in Argus or in Entra ID.",
   },
 ];
 
+/** Make the Argus group the default recipients, unless defaults were already chosen. */
+export function setAsDefaultRecipients(groupId: string): void {
+  const s = settingsDao.get();
+  if (s.globalRecipientGroupIds.length === 0 && s.globalRecipients.length === 0) {
+    settingsDao.update({ globalRecipientGroupIds: [groupId] });
+  }
+}
+
 /**
- * Idempotently create the 3 standard Argus recipient groups.
+ * The Argus group, created as a local group when missing. `email` joins it when nobody is in it yet,
+ * so the first reports reach someone without any hidden default recipients.
+ */
+export function ensureArgusGroup(email?: string): RecipientGroup {
+  const spec = STANDARD_RECIPIENT_GROUPS[0];
+  const existing = recipientGroupsDao.findByName(DEFAULT_RECIPIENT_GROUP_NAME);
+  const group = !existing
+    ? recipientGroupsDao.create({ name: spec.name, description: spec.description, staticMembers: email ? [email] : [], cachedEntraMembers: [] })
+    : email && groupEffectiveEmails(existing).length === 0
+      ? (recipientGroupsDao.update(existing.id, { staticMembers: [email] }) ?? existing)
+      : existing;
+  setAsDefaultRecipients(group.id);
+  return group;
+}
+
+/**
+ * Idempotently create the standard Argus recipient group (and make it the default).
  * Creates Entra Security Groups only when the operator opted in to directory
  * writes ("Manage Entra groups"); otherwise they are local groups. A failed
  * Entra create also falls back to a local group with a warning — it never
@@ -384,7 +404,53 @@ export async function bootstrapDefaultRecipientGroups(
     created.push(row);
   }
 
+  const group = recipientGroupsDao.findByName(DEFAULT_RECIPIENT_GROUP_NAME);
+  if (group) setAsDefaultRecipients(group.id);
   return { created, skipped, warnings };
+}
+
+/**
+ * Change a group's kind, keeping its people:
+ *  - local:        unlink from Entra; synced people stay as email addresses.
+ *  - create_entra: Argus creates an Entra security group and links it.
+ *  - link_entra:   link an existing Entra group and pull its people.
+ */
+export async function changeRecipientGroupKind(
+  groupId: string,
+  input: { mode: "local" | "create_entra" | "link_entra"; entraGroupId?: string },
+  deps: GroupGraphDeps = {},
+): Promise<RecipientGroup> {
+  const group = recipientGroupsDao.findById(groupId);
+  if (!group) throw new NotFoundError(`Recipient group ${groupId} not found`);
+
+  if (input.mode === "local") {
+    if (!group.entraGroupId) return group;
+    const emails = [...new Set([...group.staticMembers, ...group.cachedEntraMembers.map((m) => m.email).filter((e) => e.includes("@"))])];
+    return (
+      recipientGroupsDao.update(groupId, {
+        entraGroupId: null,
+        entraDisplayName: null,
+        managedByArgus: false,
+        staticMembers: emails,
+        cachedEntraMembers: [],
+        lastSyncedAt: null,
+        lastSyncError: null,
+      }) ?? group
+    );
+  }
+
+  if (input.mode === "create_entra") {
+    const entra = await createEntraSecurityGroup({ displayName: group.name, description: group.description }, deps);
+    recipientGroupsDao.update(groupId, { entraGroupId: entra.id, entraDisplayName: entra.displayName, managedByArgus: true, lastSyncError: null });
+    return recipientGroupsDao.findById(groupId) ?? group;
+  }
+
+  const entraId = input.entraGroupId?.trim();
+  if (!entraId) throw new ValidationError("Pick the Entra group to link");
+  const other = recipientGroupsDao.findByEntraId(entraId);
+  if (other && other.id !== groupId) throw new ValidationError(`That Entra group is already linked as "${other.name}"`);
+  recipientGroupsDao.update(groupId, { entraGroupId: entraId, entraDisplayName: null, managedByArgus: false, lastSyncError: null });
+  return syncRecipientGroup(groupId, deps);
 }
 
 /** Combine a group's static + cached Entra members into deduplicated emails. */

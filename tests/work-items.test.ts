@@ -1,10 +1,9 @@
 import { describe, test, expect } from "bun:test";
 import {
   automationRunOutcome,
-  automationRunHref,
   automationWorkItem,
+  runHref,
   countByKind,
-  executionHref,
   filterWorkItems,
   kindSplitLabel,
   logEntryHref,
@@ -64,8 +63,8 @@ describe("reportWorkItem", () => {
     expect(item.tags).toEqual([]);
     expect(item.lastRun).toEqual({ id: "e2", status: "failed", startedAt: "2026-05-31T00:00:00Z" });
     expect(item.recent).toEqual(["failed", "success"]);
-    expect(item.lastRunHref).toBe("/executions/e2");
-    expect(item.manageHref).toBe("/jobs/j1/edit");
+    expect(item.lastRunHref).toBe("/runs/e2");
+    expect(item.manageHref).toBe("?edit=job:j1");
   });
 
   test("never-run job has no last run link", () => {
@@ -93,8 +92,8 @@ describe("automationWorkItem", () => {
     expect(item.lastRun?.status).toBe("drift");
     expect(lastOutcome(item)).toBe("drift");
     expect(item.recent).toEqual(["drift", "halted"]);
-    expect(item.lastRunHref).toBe("/automations/runs/r2");
-    expect(item.manageHref).toBe("/automations");
+    expect(item.lastRunHref).toBe("/runs/r2");
+    expect(item.manageHref).toBe(`?edit=automation:${item.id}`);
   });
 
   test("falls back to the automation id when the catalog entry is unknown", () => {
@@ -146,13 +145,13 @@ describe("filterWorkItems", () => {
 
 describe("links", () => {
   test("log lines link to their execution or automation run", () => {
-    expect(logEntryHref({ source: "report", executionId: "e1", runId: null })).toBe("/executions/e1");
-    expect(logEntryHref({ source: "automation", executionId: null, runId: "r1" })).toBe("/automations/runs/r1");
+    expect(logEntryHref({ source: "report", executionId: "e1", runId: null })).toBe("/runs/e1");
+    expect(logEntryHref({ source: "automation", executionId: null, runId: "r1" })).toBe("/runs/r1");
     expect(logEntryHref({ source: "automation", executionId: null, runId: null })).toBeNull();
   });
 
   test("ids are URL-encoded", () => {
-    expect(executionHref("a/b")).toBe("/executions/a%2Fb");
-    expect(automationRunHref("a b")).toBe("/automations/runs/a%20b");
+    expect(runHref("a/b")).toBe("/runs/a%2Fb");
+    expect(runHref("a b")).toBe("/runs/a%20b");
   });
 });

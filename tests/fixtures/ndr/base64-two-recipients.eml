@@ -1,0 +1,22 @@
+From: postmaster@contoso.com
+Subject: Undeliverable: Weekly report
+Content-Type: multipart/report; report-type="delivery-status"; boundary=b1
+
+--b1
+Content-Type: text/plain
+
+Two recipients failed.
+--b1
+Content-Type: message/delivery-status
+Content-Transfer-Encoding: base64
+
+UmVwb3J0aW5nLU1UQTogZG5zO214LmNvbnRvc28uY29tCgpGaW5hbC1SZWNpcGllbnQ6IHJmYzgyMjthQGZhYnJpa2FtLmV4YW1wbGUKQWN0aW9uOiBmYWlsZWQKU3RhdHVzOiA1LjEuMQpEaWFnbm9zdGljLUNvZGU6IHNtdHA7NTUwIDUuMS4xIFJFU09MVkVSLkFEUi5SZWNpcE5vdEZvdW5kOyBub3QgZm91bmQKCkZpbmFsLVJlY2lwaWVudDogcmZjODIyO2JAZmFicmlrYW0uZXhhbXBsZQpBY3Rpb246IGRlbGl2ZXJlZApTdGF0dXM6IDIuMC4wCg==
+--b1
+Content-Type: message/rfc822
+
+From: argus@contoso.com
+X-Argus-Id: 11111111-2222-4333-8444-555555555555
+Subject: Weekly report
+
+body
+--b1--

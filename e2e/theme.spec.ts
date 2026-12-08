@@ -21,13 +21,13 @@ async function geometry(page: import("@playwright/test").Page) {
 
 test("theme switch re-tints, is layout-invariant, and persists (AC-TH1/2/4/6)", async ({ page }) => {
   await page.goto("/settings");
+  const baseline = await geometry(page);
+  await page.getByTestId("row-org").click();
   const picker = page.getByTestId("theme-picker");
   await expect(picker).toBeVisible();
 
   // Default palette = no data-theme attribute.
   expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme"))).toBeNull();
-
-  const baseline = await geometry(page);
 
   // Each theme sets data-theme (default clears it) and never moves the layout.
   for (const t of [...ALT_THEMES, "graphite-amber"]) {
@@ -45,5 +45,6 @@ test("theme switch re-tints, is layout-invariant, and persists (AC-TH1/2/4/6)", 
   await picker.selectOption("slate-bone");
   await page.reload();
   expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme"))).toBe("slate-bone");
+  await page.getByTestId("row-org").click();
   await expect(page.getByTestId("theme-picker")).toHaveValue("slate-bone");
 });

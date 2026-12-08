@@ -49,7 +49,7 @@ export function SeverityBadge({ severity, count }: { severity: AgentFinding["sev
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+        "inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider",
         SEVERITY_CLS[severity],
       )}
       data-testid={`severity-${severity}`}
@@ -63,7 +63,7 @@ export function SeverityBadge({ severity, count }: { severity: AgentFinding["sev
 export function SeverityCounts({ findings }: { findings: AgentFinding[] }) {
   if (findings.length === 0) {
     return (
-      <span className="inline-flex items-center rounded-md border border-success/20 bg-success/8 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-success">
+      <span className="inline-flex items-center rounded-md border border-success/20 bg-success/8 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-success">
         Clear
       </span>
     );
@@ -87,7 +87,7 @@ const RUN_STATUS_CLS: Record<AgentRun["status"], string> = {
 
 export function RunStatus({ status }: { status: AgentRun["status"] }) {
   return (
-    <span className={cn("inline-flex rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase", RUN_STATUS_CLS[status])}>
+    <span className={cn("inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold uppercase", RUN_STATUS_CLS[status])}>
       {status === "running" ? "Running…" : status}
     </span>
   );

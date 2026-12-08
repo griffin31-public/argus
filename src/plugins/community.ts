@@ -394,3 +394,39 @@ function resolveDeep(value: unknown, now: Date): unknown {
 export function materializeFixture(spec: CommunityReportSpec, now: Date = new Date()): Record<string, unknown>[] {
   return resolveDeep(spec.fixture.value, now) as Record<string, unknown>[];
 }
+
+/** What a community report's `.md` tells an admin, as plain text for the catalog drawer. */
+export interface CommunityGuide {
+  finds: string;
+  fix: string[];
+}
+
+const plain = (s: string) => s.replace(/\*\*?([^*]+)\*\*?/g, "$1").replace(/`([^`]+)`/g, "$1").trim();
+
+/** Guides ship with the image and never change while Argus runs: parse each once. */
+const guideCache = new Map<string, CommunityGuide | null>();
+
+/** Read `<id>.md`: the "What it finds" text and the numbered "How to fix" steps. Null when the file is missing. */
+export function readCommunityGuide(id: string, dir = COMMUNITY_REPORTS_DIR): CommunityGuide | null {
+  if (!/^[a-z0-9-]+$/.test(id)) return null;
+  const file = join(dir, `${id}.md`);
+  if (!guideCache.has(file)) guideCache.set(file, parseGuide(file));
+  return guideCache.get(file) ?? null;
+}
+
+function parseGuide(file: string): CommunityGuide | null {
+  if (!existsSync(file)) return null;
+  const sections = new Map(
+    readFileSync(file, "utf8")
+      .split(/^## /m)
+      .slice(1)
+      .map((chunk) => [chunk.slice(0, chunk.indexOf("\n")).trim().toLowerCase(), chunk.slice(chunk.indexOf("\n") + 1)] as const),
+  );
+  const finds = plain((sections.get("what it finds") ?? "").trim().split(/\n\s*\n/)[0] ?? "");
+  const fix = (sections.get("how to fix") ?? "")
+    .split("\n")
+    .map((l) => /^\d+\.\s+(.*)$/.exec(l.trim())?.[1])
+    .filter((l): l is string => !!l)
+    .map(plain);
+  return { finds, fix };
+}

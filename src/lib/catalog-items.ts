@@ -18,6 +18,11 @@ export type CatalogTypeView = CatalogTypeFilter | "agent";
 export type CatalogCategory = "identity" | "security" | "infrastructure" | "custom";
 export const CATALOG_CATEGORIES: readonly CatalogCategory[] = ["identity", "security", "infrastructure", "custom"];
 
+/** Drop the "Microsoft " prefix for compact labels ("Entra ID"), but keep "Microsoft 365 …" whole. */
+export function shortServiceLabel(service: string): string {
+  return service.replace(/^Microsoft (?!365\b)/, "");
+}
+
 /**
  * What a catalog item currently is for this install (same rule for both types):
  * - "automated": at least one active job (report) / active policy (automation)
@@ -34,7 +39,7 @@ export type CatalogStateFilter = "all" | CatalogState;
 export type CatalogOrigin = "builtin" | "community" | "custom";
 export const CATALOG_ORIGINS: readonly CatalogOrigin[] = ["builtin", "community", "custom"];
 export const CATALOG_ORIGIN_LABEL: Record<CatalogOrigin, string> = {
-  builtin: "Built-in",
+  builtin: "Official",
   community: "Community",
   custom: "Custom",
 };
@@ -71,7 +76,11 @@ export type CatalogReportInput = {
   dataSource?: PluginDataSource;
   metrics?: string[];
   author?: string;
+  /** Community reports: "What it finds" and "How to fix" from the report's `.md`. */
+  guide?: CatalogGuide;
 };
+
+export type CatalogGuide = { finds: string; fix: string[] };
 
 export type CatalogAutomationInput = {
   id: string;
@@ -123,6 +132,8 @@ export type CatalogItem = {
   protects?: ("users" | "apps" | "breakGlass")[];
   recommendedMode?: "audit" | "enforce";
   pairedReportId?: string | null;
+  /** Community reports only. */
+  guide?: CatalogGuide;
 };
 
 export function catalogItemKey(type: CatalogItemType, id: string): string {
@@ -167,6 +178,7 @@ export function reportToCatalogItem(r: CatalogReportInput): CatalogItem {
     maturity: r.maturity ?? "stable",
     prerequisites: r.prerequisites ?? [],
     origin: r.source === "community" ? "community" : r.source === "declarative" ? "custom" : "builtin",
+    ...(r.guide ? { guide: r.guide } : {}),
   };
 }
 
@@ -279,7 +291,8 @@ export function filterCatalogItems(
     if (filters.keys && !filters.keys.has(item.key)) return false;
     if (filters.type && filters.type !== "all" && item.type !== filters.type) return false;
     if (filters.category && filters.category !== "all" && item.category !== filters.category) return false;
-    if (filters.service && filters.service !== "all" && item.service !== filters.service) return false;
+    // Compare short labels: built-ins say "Microsoft Entra ID", community reports say "Entra ID".
+    if (filters.service && filters.service !== "all" && shortServiceLabel(item.service) !== shortServiceLabel(filters.service)) return false;
     if (filters.origin && filters.origin !== "all" && item.origin !== filters.origin) return false;
     if (filters.previewOnly && item.maturity !== "preview") return false;
     if (filters.state && filters.state !== "all" && stateOf(item) !== filters.state) return false;

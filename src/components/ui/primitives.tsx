@@ -96,31 +96,11 @@ export function Badge({ className, ...props }: React.HTMLAttributes<HTMLSpanElem
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border border-border/40 bg-surface-2/80 px-2 py-0.5 text-[10px] font-medium text-fg-muted",
+        "inline-flex items-center rounded-md border border-border/40 bg-surface-2/80 px-2 py-0.5 text-[11px] font-medium text-fg-muted",
         className,
       )}
       {...props}
     />
-  );
-}
-
-export function BadgeCategory({ category, className }: { category: string; className?: string }) {
-  const tones: Record<string, string> = {
-    identity: "bg-info/10 text-info border-info/20",
-    security: "bg-danger/10 text-danger border-danger/20",
-    infrastructure: "bg-success/10 text-success border-success/20",
-    custom: "bg-accent/10 text-accent border-accent/20",
-  };
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider border",
-        tones[category] ?? "bg-surface-2 text-fg-muted border-border/40",
-        className,
-      )}
-    >
-      {category}
-    </span>
   );
 }
 
@@ -142,7 +122,8 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
 
 export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
   function Select({ className, ...props }, ref) {
-    return <select ref={ref} className={cn(FIELD, "argus-select cursor-pointer", className)} {...props} />;
+    // pr-8 keeps text clear of the chevron: FIELD's px-3 utility beats .argus-select's padding-right.
+    return <select ref={ref} className={cn(FIELD, "argus-select cursor-pointer pr-8", className)} {...props} />;
   },
 );
 
@@ -150,44 +131,6 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
   return <label className={cn("mb-1.5 block text-xs font-medium text-fg", className)} {...props} />;
 }
 
-/* ── Segmented control ──────────────────────────────────────────────────── */
-export function Segmented<T extends string>({
-  options,
-  value,
-  onChange,
-  className,
-  testIdPrefix = "",
-}: {
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (v: T) => void;
-  className?: string;
-  /** Prefix for each option's test id (`${prefix}seg-${value}`) when a page has two similar controls. */
-  testIdPrefix?: string;
-}) {
-  return (
-    <div className={cn("inline-flex rounded-lg border border-border/60 bg-surface-2 p-0.5", className)} role="tablist">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="tab"
-          aria-selected={value === o.value}
-          data-testid={`${testIdPrefix}seg-${o.value}`}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            "rounded-md px-3 py-1 text-xs font-medium transition-colors duration-150",
-            value === o.value
-              ? "border border-border/60 bg-surface text-fg shadow-sm"
-              : "border border-transparent text-fg-muted hover:text-fg",
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /* ── Skeleton / Empty ───────────────────────────────────────────────────── */
 export function Skeleton({ className }: { className?: string }) {

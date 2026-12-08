@@ -13,6 +13,7 @@ const { vaultService } = await import("../src/services/vault/vault");
 const { integrationsDao } = await import("../src/db/dao/integrations");
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
+const { settingsDao } = await import("../src/db/dao/settings");
 
 beforeAll(() => runMigrations());
 afterAll(() => {
@@ -196,7 +197,7 @@ function makeMockFetch(
 }
 
 describe("One-click Azure provisioner", () => {
-  test("create mode: polls pending, runs 9 steps, auto-creates Exchange Shared Mailbox, and cleans up temp roles", async () => {
+  test("create mode: polls pending, runs 10 steps (incl. the sender-mailbox limit), auto-creates Exchange Shared Mailbox, and cleans up temp roles", async () => {
     const mock = makeMockFetch({ mode: "create" });
     const session = await startDeploySession(
       { mode: "create", origin: "https://argus.contoso.com" },
@@ -204,7 +205,7 @@ describe("One-click Azure provisioner", () => {
     );
     expect(session.phase).toBe("awaiting_login");
     expect(session.deviceCode?.userCode).toBe("ABCD-1234");
-    expect(session.steps).toHaveLength(9);
+    expect(session.steps).toHaveLength(10);
 
     // Poll 1: authorization_pending
     const pending = await pollDeploySession(session.id, { fetch: mock.fetchImpl });
@@ -238,16 +239,17 @@ describe("One-click Azure provisioner", () => {
     expect(done.result?.primaryDomain).toBe("contoso.com");
     expect(done.result?.clientId).toBe(APP_ID);
     expect(done.result?.grantedCount).toBe(requiredScopes().length);
-    expect(done.result?.provisionedGroups).toHaveLength(3);
-    // H2: "Manage Entra groups" is off by default, so Quick Setup creates local groups only.
-    expect(done.result?.provisionedGroups.every((g) => !g.entraLinked)).toBe(true);
+    // One Argus group, created in Entra ID (directory writes are on by default) and made the default recipients.
+    expect(done.result?.provisionedGroups).toHaveLength(1);
+    expect(done.result?.provisionedGroups[0]).toMatchObject({ name: "Argus - Report recipients", entraLinked: true });
+    expect(settingsDao.get().globalRecipientGroupIds).toEqual([done.result!.provisionedGroups[0].id]);
     expect(done.result?.dedicatedMailboxAddress).toBe("argus@contoso.com");
     expect(done.result?.dedicatedMailboxExists).toBe(true);
     expect(done.result?.mailboxCreated).toBe(true);
     expect(done.result?.mailbox).toBe("argus@contoso.com");
     expect(mock.stats().createdApp).toBe(true);
-    expect(mock.stats().createdGroups).toBe(0);
-    expect(mock.stats().addedMembers).toBe(0);
+    expect(mock.stats().createdGroups).toBe(1);
+    expect(mock.stats().addedMembers).toBe(1);
     expect(mock.stats().exoCreatedMailbox).toBe(true);
     expect(mock.stats().assignedExoRole).toBe(true);
     expect(mock.stats().revokedExoRole).toBe(true);

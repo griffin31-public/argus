@@ -1,5 +1,5 @@
 import { recipientGroupsDao } from "@/db/dao/recipient-groups";
-import { groupEffectiveEmails } from "@/services/graph/groups";
+import { changeRecipientGroupKind, groupEffectiveEmails } from "@/services/graph/groups";
 import { ok, fail } from "@/lib/api";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { parseBody, recipientGroupUpdateSchema } from "@/lib/validation";
@@ -33,12 +33,19 @@ export async function PUT(req: Request, { params }: Ctx) {
     if (patch.name && patch.name.trim() !== existing.name && recipientGroupsDao.findByName(patch.name.trim())) {
       throw new ConflictError(`Recipient group "${patch.name.trim()}" already exists`);
     }
-    const updated = recipientGroupsDao.update(id, {
+    recipientGroupsDao.update(id, {
       ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
       ...(patch.description !== undefined ? { description: patch.description.trim() } : {}),
       ...(patch.staticMembers !== undefined ? { staticMembers: patch.staticMembers } : {}),
     });
-    return ok(serialize(updated ?? existing));
+    const current = recipientGroupsDao.findById(id) ?? existing;
+    const wantsChange =
+      patch.mode !== undefined &&
+      !(patch.mode === "local" && !current.entraGroupId) &&
+      !(patch.mode === "create_entra" && current.entraGroupId && current.managedByArgus) &&
+      !(patch.mode === "link_entra" && current.entraGroupId === patch.entraGroupId);
+    const final = wantsChange ? await changeRecipientGroupKind(id, { mode: patch.mode!, entraGroupId: patch.entraGroupId }) : current;
+    return ok(serialize(final));
   } catch (err) {
     return fail(err);
   }

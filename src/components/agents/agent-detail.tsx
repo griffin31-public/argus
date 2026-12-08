@@ -111,7 +111,7 @@ export function AgentDetail({ id }: { id: string }) {
               {agent.status === "disabled" && <Badge>Disabled</Badge>}
             </div>
             {agent.description && <p className="text-xs text-fg-muted">{agent.description}</p>}
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-fg-muted">
+            <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-fg-muted">
               <Badge>{scheduleLabel(agent)}</Badge>
               {agent.tools.map((t) => (
                 <Badge key={t}>{TOOL_LABEL[t] ?? t}</Badge>
@@ -194,7 +194,7 @@ export function AgentDetail({ id }: { id: string }) {
                   >
                     <span className="flex items-center justify-between gap-2 text-xs">
                       <RelativeTime iso={r.startedAt} className="text-fg" />
-                      <span className="text-[10px] text-fg-muted">{r.trigger === "schedule" ? "scheduled" : r.triggeredBy ?? "manual"}</span>
+                      <span className="text-[11px] text-fg-muted">{r.trigger === "schedule" ? "scheduled" : r.triggeredBy ?? "manual"}</span>
                     </span>
                     {r.status === "success" ? <SeverityCounts findings={r.findings} /> : <RunStatus status={r.status} />}
                   </button>

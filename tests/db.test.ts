@@ -52,6 +52,7 @@ describe("database", () => {
         "integrations",
         "jobs",
         "logs",
+        "mail_sends",
         "maintenance_windows",
         "recipient_groups",
         "run_queue",

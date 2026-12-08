@@ -125,7 +125,7 @@ Both keys are derived from `ARGUS_MASTER_KEY` with HMAC-SHA256 under separate la
 | Session key | `argus:session:v1` | Signs session cookies |
 
 Rotating the master key rotates the machine key and ends every session.
-`ARGUS_AUTH_MODE=off` disables the gate for a host nobody else can reach.
+`ARGUS_AUTH_MODE=password` is the default (`access-key` is still accepted as an old alias); `ARGUS_AUTH_MODE=off` disables the gate for a host nobody else can reach.
 The HTTPS front overwrites client-sent `X-Forwarded-*` headers, so session cookies are
 always `Secure` in the container. HSTS is sent only with a provided (CA-signed) certificate.
 
@@ -172,8 +172,10 @@ The last active admin can never be removed, disabled or demoted.
   app. Only people an admin invited from Entra ID on the Users page can sign in; their role is set in
   Argus.
 - **Forgot password** works only for password accounts an admin opted in. It emails an 8-digit code
-  (valid 10 minutes, 5 tries, one use), then the new password ends every session and a
-  "password changed" email follows. The reply is the same whether or not the account exists.
+  (to the recovery email if one is set; valid 10 minutes, 5 tries, one use; max 5 requests per hour
+  per username and 20 per address; a restart cancels pending resets), then the new password ends
+  every session and a "password changed" email follows. The reply is the same whether or not the
+  account exists.
   With no sender mailbox, the code goes to the Argus log (stdout) for any active password
   account instead: reading it needs host access, the same bar as `auth:reset-password`.
   Ship logs elsewhere? A code is single-use and dies after 10 minutes or any account change,

@@ -11,11 +11,14 @@ import { mapScopesToRoleIds, buildRequiredResourceAccess, GRAPH_APP_ID } from ".
 import { auditDao } from "@/db/dao/audit";
 import { recipientGroupsDao } from "@/db/dao/recipient-groups";
 import { settingsDao } from "@/db/dao/settings";
-import { STANDARD_RECIPIENT_GROUPS } from "./groups";
+import { DEFAULT_RECIPIENT_GROUP_NAME, STANDARD_RECIPIENT_GROUPS, ensureArgusGroup } from "./groups";
 import { directoryWritesEnabled } from "./capabilities";
 import { provisionSharedMailboxViaExo } from "./exchange-admin";
 import { AUTHORIZE_CALLBACK_PATH, isAlreadyAssignedError } from "@/lib/graph-consent";
 import { GraphApiError, NotFoundError, VaultError, ValidationError } from "@/lib/errors";
+import { applySenderScope, graphBetaCall, type SenderScopeResult } from "./sender-scope";
+import { configuredSenders } from "@/services/bounce/watcher";
+import { integrationsDao } from "@/db/dao/integrations";
 
 // Microsoft's well-known first-party public client ID (Microsoft Graph Command Line Tools)
 // used for one-time delegated Device Code sign-in to provision Argus's own app registration.
@@ -26,6 +29,8 @@ export function deployScopes(directoryWrites: boolean): string {
     "Application.ReadWrite.All",
     "AppRoleAssignment.ReadWrite.All",
     "RoleManagement.ReadWrite.Directory",
+    // Exchange RBAC for Applications: limits Argus to its sender mailbox(es). Delegated, deploy only.
+    "RoleManagement.ReadWrite.Exchange",
     ...(directoryWrites ? ["Group.ReadWrite.All"] : []),
     "Organization.Read.All",
     "User.Read.All",
@@ -45,7 +50,8 @@ export type DeployStepId =
   | "grants"
   | "groups"
   | "mailbox"
-  | "vault";
+  | "vault"
+  | "mailscope";
 export type DeployStepStatus = "pending" | "running" | "done" | "error";
 
 export interface DeployStep {
@@ -80,7 +86,7 @@ export interface DeployResult {
 
 export interface DeploySessionSnapshot {
   id: string;
-  mode: "create" | "upgrade";
+  mode: "create" | "upgrade" | "scope";
   phase: "awaiting_login" | "running" | "succeeded" | "failed";
   steps: DeployStep[];
   deviceCode?: {
@@ -132,7 +138,13 @@ function toMailNickname(name: string): string {
   return `${base || "argus-group"}-${crypto.randomUUID().slice(0, 6)}`;
 }
 
-function initialSteps(mode: "create" | "upgrade"): DeployStep[] {
+function initialSteps(mode: "create" | "upgrade" | "scope"): DeployStep[] {
+  if (mode === "scope") {
+    return [
+      { id: "login", label: "Sign in to Microsoft 365", status: "running", detail: "Waiting for device code authentication" },
+      { id: "mailscope", label: "Limit Argus to its sender mailbox", status: "pending" },
+    ];
+  }
   return [
     { id: "login", label: "Sign in to Microsoft 365", status: "running", detail: "Waiting for device code authentication" },
     { id: "tenant", label: "Discover tenant & mailboxes", status: "pending" },
@@ -143,6 +155,7 @@ function initialSteps(mode: "create" | "upgrade"): DeployStep[] {
     { id: "groups", label: "Provision Entra ID recipient groups", status: "pending" },
     { id: "mailbox", label: "Create & configure sender mailbox", status: "pending" },
     { id: "vault", label: "Store encrypted keys & verify connection", status: "pending" },
+    { id: "mailscope", label: "Limit Argus to its sender mailbox", status: "pending" },
   ];
 }
 
@@ -166,7 +179,7 @@ function toSnapshot(s: InternalDeploySession): DeploySessionSnapshot {
 
 export async function startDeploySession(
   opts: {
-    mode?: "create" | "upgrade";
+    mode?: "create" | "upgrade" | "scope";
     appName?: string;
     mailbox?: string;
     mailboxMode?: "existing" | "create";
@@ -179,6 +192,9 @@ export async function startDeploySession(
     throw new VaultError("ARGUS_MASTER_KEY must be set before deploying to Microsoft 365");
   }
   const mode = opts.mode ?? "create";
+  if (mode === "scope" && !vaultService.get("clientId")) {
+    throw new ValidationError("Connect Microsoft 365 first: Argus has no app to limit yet");
+  }
   if (mode === "upgrade" && !vaultService.get("clientId")) {
     throw new ValidationError("No existing Client ID in vault to upgrade");
   }
@@ -254,6 +270,13 @@ class GraphStepError extends Error {
   }
 }
 
+/** Remember what was applied (shown on the Microsoft 365 page) and audit it. */
+function saveMailScope(scope: SenderScopeResult): void {
+  const cfg = (integrationsDao.findByProvider("microsoft365")?.config ?? {}) as Record<string, unknown>;
+  integrationsDao.upsert("microsoft365", { config: { ...cfg, mailScope: { ...scope, appliedAt: new Date().toISOString() } } });
+  auditDao.record({ action: "mail_scope_applied", provider: "microsoft365", outcome: "success", detail: { ...scope } });
+}
+
 async function graphReq(
   f: typeof fetch,
   token: string,
@@ -294,6 +317,20 @@ async function runProvisioningPipeline(
 
   let activeStep: DeployStepId = "tenant";
   try {
+    if (session.mode === "scope") {
+      // Existing install or a changed sender: only (re)apply the sender-mailbox limit.
+      activeStep = "mailscope";
+      setStep(session, "mailscope", { status: "running" });
+      const appId = vaultService.get("clientId") ?? "";
+      const sp = await must(`/servicePrincipals?$filter=appId eq '${appId}'&$select=id`);
+      const spId = (sp.json.value as Array<{ id: string }> | undefined)?.[0]?.id;
+      if (!spId) throw new GraphStepError("Argus's app has no service principal in this tenant");
+      const scope = await applySenderScope(graphBetaCall(accessToken, f), { spId, senders: configuredSenders() });
+      saveMailScope(scope);
+      setStep(session, "mailscope", { status: "done", detail: `Limited to ${scope.senders.join(", ")} (active within 2 hours)` });
+      session.phase = "succeeded";
+      return;
+    }
     // 1. Discover tenant + signed-in admin + candidate mailboxes
     setStep(session, "tenant", { status: "running" });
     const orgRes = await must("/organization?$select=id,displayName,verifiedDomains");
@@ -561,6 +598,9 @@ async function runProvisioningPipeline(
         entraLinked: Boolean(entraGroupId),
       });
     }
+    const argusGroup = provisionedGroups.find((g) => g.name === DEFAULT_RECIPIENT_GROUP_NAME);
+    // A local Argus group gets the signed-in admin as its first member (an Entra group already has them).
+    if (argusGroup) ensureArgusGroup(!argusGroup.entraLinked && meAddress.includes("@") ? meAddress : undefined);
     const entraGroupCount = provisionedGroups.filter((g) => g.entraLinked).length;
     setStep(session, "groups", {
       status: "done",
@@ -657,10 +697,7 @@ async function runProvisioningPipeline(
     vaultService.set("certExpiresAt", cert.notAfterIso);
     if (resolvedMailbox) vaultService.set("mailbox", resolvedMailbox);
     const currentSettings = settingsDao.get();
-    const settingsPatch: { globalRecipients?: string[]; fromAddress?: string } = {};
-    if (meAddress.includes("@") && currentSettings.globalRecipients.length === 0) {
-      settingsPatch.globalRecipients = [meAddress];
-    }
+    const settingsPatch: { fromAddress?: string } = {};
     if (resolvedMailbox && (!currentSettings.fromAddress || mailboxCreated)) {
       settingsPatch.fromAddress = resolvedMailbox;
     }
@@ -706,6 +743,20 @@ async function runProvisioningPipeline(
         ? "Encrypted keys saved & certificate auth verified live"
         : "Saved encrypted keys (Entra key propagation may take a few seconds)",
     });
+
+    // 9. Limit the app to its sender mailbox(es): read bounces there, nowhere else.
+    // Not fatal: the deploy works without it, and the Microsoft 365 page offers it again.
+    activeStep = "mailscope";
+    setStep(session, "mailscope", { status: "running" });
+    try {
+      const scope = await applySenderScope(graphBetaCall(accessToken, f), { spId, senders: configuredSenders() });
+      saveMailScope(scope);
+      setStep(session, "mailscope", { status: "done", detail: `Limited to ${scope.senders.join(", ")} (active within 2 hours)` });
+    } catch (scopeErr) {
+      const msg = scopeErr instanceof Error ? scopeErr.message : String(scopeErr);
+      auditDao.record({ action: "mail_scope_applied", provider: "microsoft365", outcome: "error", detail: { error: msg } });
+      setStep(session, "mailscope", { status: "done", detail: `Skipped: ${msg}. You can apply it later on the Microsoft 365 page.` });
+    }
 
     const mailboxExists = Boolean(
       resolvedMailbox &&

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { jobsDao } from "@/db/dao/jobs";
 import { recipientGroupsDao } from "@/db/dao/recipient-groups";
+import { DEFAULT_RECIPIENT_GROUP_NAME } from "@/services/graph/groups";
 import { getReport } from "@/services/reports/registry";
 import { addOrReplaceJob } from "@/services/scheduler";
 import { activationDecision } from "@/services/job-readiness";
@@ -27,9 +28,8 @@ export async function POST(req: Request) {
       throw new ValidationError("Manual Graph Query requires a custom Graph endpoint — use Customize job.");
     }
 
-    const group = report.recommendedGroup
-      ? recipientGroupsDao.findByName(report.recommendedGroup)
-      : undefined;
+    // Every report goes to the one Argus group (the old per-report group names are no longer created).
+    const group = recipientGroupsDao.findByName(DEFAULT_RECIPIENT_GROUP_NAME);
 
     const recipientGroupIds = group ? [group.id] : [];
     // H4: only start active when someone would actually receive it; otherwise paused + repair link.

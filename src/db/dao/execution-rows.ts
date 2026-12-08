@@ -8,6 +8,17 @@ export const executionRowsDao = {
     if (rows.length) getDb().insert(executionRows).values(rows).run();
   },
 
+  /** The rows one run found (run page "Result"), capped at `limit`. */
+  forExecution(executionId: string, limit = 50): Array<Record<string, string | number>> {
+    return getDb()
+      .select({ rowData: executionRows.rowData })
+      .from(executionRows)
+      .where(eq(executionRows.executionId, executionId))
+      .limit(limit)
+      .all()
+      .map((r) => r.rowData);
+  },
+
   /**
    * Row keys from the most recent PRIOR execution that produced a snapshot for
    * this job, excluding the current run. Empty set on first run. Used by the

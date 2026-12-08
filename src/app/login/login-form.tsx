@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { safeNextPath } from "@/lib/auth/access";
 import { ArgusMark } from "@/components/icons";
-import { Button, Card, CardContent, Input, Label } from "@/components/ui/primitives";
+import { Button, Input, Label } from "@/components/ui/primitives";
 import { ForgotPassword } from "./forgot-password";
 
 type Mode = "loading" | "login" | "setup";
@@ -22,7 +22,8 @@ export function LoginForm() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [setupCode, setSetupCode] = useState("");
+  // install.sh prints /login#setup=<code> (a fragment never reaches server logs); ?setup= still works.
+  const [setupCode, setSetupCode] = useState(params.get("setup") ?? "");
   // Errors from the Microsoft sign-in callback arrive as ?error=…
   const [error, setError] = useState<string | null>(params.get("error"));
   const [busy, setBusy] = useState(false);
@@ -33,6 +34,18 @@ export function LoginForm() {
   const [forgot, setForgot] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [email, setEmail] = useState("");
+
+  useEffect(() => {
+    // Keep the code out of the address bar once it is in the form.
+    const fromHash = new URLSearchParams(window.location.hash.slice(1)).get("setup");
+    if (fromHash) setSetupCode(fromHash);
+    if (fromHash || params.has("setup")) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("setup");
+      url.hash = "";
+      window.history.replaceState(null, "", url);
+    }
+  }, [params]);
 
   useEffect(() => {
     void fetch("/api/auth/setup")
@@ -82,27 +95,20 @@ export function LoginForm() {
   }
 
   const isSetup = mode === "setup";
-  const title = forgot ? "Reset your password" : isSetup ? "Create the admin account" : "Sign in to Argus";
+  const title = forgot ? "Reset your password" : isSetup ? "Set up Argus" : "Argus";
   const subtitle = forgot
     ? resetChannel === "log"
       ? "Argus writes a code to its log, then you choose a new password."
       : "We email you a code, then you choose a new password."
-    : isSetup
-    ? "First run: choose the username and password you will sign in with."
-    : microsoft
-      ? "Use your Microsoft 365 account, or an Argus account."
-      : "Enter your username and password.";
+    : null;
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardContent className="p-6">
-        <div className="mb-6 flex items-center gap-3">
-          <ArgusMark className="h-8 w-8 shrink-0" />
-          <div>
-            <h1 className="text-base font-semibold leading-none text-fg">{title}</h1>
-            <p className="mt-1.5 text-xs text-fg-muted">{subtitle}</p>
-          </div>
-        </div>
+    <div className="w-full max-w-[440px] [&_input]:h-12 [&_input]:text-base [&_label]:text-sm">
+      <div className="mb-9 flex flex-col items-center text-center">
+        <ArgusMark className="h-[88px] w-[88px] text-fg" />
+        <h1 className="mt-3 text-[34px] font-semibold leading-tight tracking-tight text-fg">{title}</h1>
+        {subtitle && <p className="mt-2 text-xs text-fg-muted">{subtitle}</p>}
+      </div>
 
         {forgot ? (
           <ForgotPassword
@@ -122,17 +128,12 @@ export function LoginForm() {
           />
         ) : (
         <>
-          {notice && (
-            <p role="status" className="mb-4 rounded-lg border border-success/30 bg-success/5 px-3 py-2 text-xs text-success">
-              {notice}
-            </p>
-          )}
           {microsoft && !isSetup && (
             <div className="mb-5 space-y-4">
               <a
                 href={`/api/auth/microsoft/start?next=${encodeURIComponent(safeNextPath(params.get("next")))}`}
                 data-testid="sign-in-microsoft"
-                className="flex h-10 w-full items-center justify-center gap-2.5 rounded-md border border-border bg-surface text-sm font-medium text-fg transition-colors hover:bg-surface-2"
+                className="flex h-12 w-full items-center justify-center gap-2.5 rounded-md border border-border bg-surface text-base font-medium text-fg transition-colors hover:bg-surface-2"
               >
                 <svg aria-hidden viewBox="0 0 21 21" className="h-4 w-4">
                   <rect x="1" y="1" width="9" height="9" fill="#f25022" />
@@ -142,12 +143,17 @@ export function LoginForm() {
                 </svg>
                 Sign in with Microsoft
               </a>
-              <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-fg-muted">
+              <div className="flex items-center gap-3 text-[12px] uppercase tracking-wider text-fg-muted">
                 <span className="h-px flex-1 bg-border" />
                 or with an Argus account
                 <span className="h-px flex-1 bg-border" />
               </div>
             </div>
+          )}
+          {notice && (
+            <p role="status" className="mb-4 rounded-lg border border-success/30 bg-success/5 px-3 py-2 text-xs text-success">
+              {notice}
+            </p>
           )}
           <form onSubmit={submit} className="flex flex-col gap-4" data-testid="login-form">
             {isSetup && (
@@ -167,8 +173,7 @@ export function LoginForm() {
                   aria-describedby="setup-code-hint"
                 />
                 <p id="setup-code-hint" className="mt-1.5 text-xs text-fg-muted">
-                  Proves you run this server. It&apos;s in the Argus log, or run{" "}
-                  <code className="font-mono text-fg">docker exec argus bun run auth:setup-code</code>.
+                  Printed by <code className="font-mono text-fg">./install.sh</code> and in the Argus log.
                 </p>
               </div>
             )}
@@ -221,18 +226,19 @@ export function LoginForm() {
             )}
             {isSetup && (
               <div>
-                <Label htmlFor="setup-email">Email (optional)</Label>
+                <Label htmlFor="setup-email">Email</Label>
                 <Input
                   id="setup-email"
                   name="email"
                   type="email"
                   autoComplete="email"
+                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   aria-describedby="setup-email-hint"
                 />
                 <p id="setup-email-hint" className="mt-1.5 text-xs text-fg-muted">
-                  Where password reset codes go.
+                  Your first reports are sent here, and so are password reset codes.
                 </p>
               </div>
             )}
@@ -241,13 +247,13 @@ export function LoginForm() {
                 {error}
               </p>
             )}
-            <Button type="submit" disabled={busy || mode === "loading" || !username || !password || (isSetup && !setupCode)}>
+            <Button type="submit" className="h-12 text-base" disabled={busy || mode === "loading" || !username || !password || (isSetup && (!setupCode || !email.trim()))}>
               {busy ? (isSetup ? "Creating…" : "Signing in…") : isSetup ? "Create account" : "Sign in"}
             </Button>
             {!isSetup && mode === "login" && canReset && (
               <button
                 type="button"
-                className="self-center text-xs font-medium text-primary hover:underline"
+                className="self-center text-sm text-fg-muted hover:text-fg"
                 data-testid="forgot-password-link"
                 onClick={() => {
                   setForgot(true);
@@ -258,7 +264,7 @@ export function LoginForm() {
               </button>
             )}
             {!isSetup && mode === "login" && !canReset && (
-              <p className="text-[11px] text-fg-muted">
+              <p className="text-[12px] text-fg-muted">
                 Forgot your password? On the host run{" "}
                 <code className="font-mono" data-testid="reset-cli-hint">
                   docker exec {containerName} bun run auth:reset-password &lt;username&gt;
@@ -269,7 +275,6 @@ export function LoginForm() {
           </form>
         </>
         )}
-      </CardContent>
-    </Card>
+    </div>
   );
 }

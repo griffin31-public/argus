@@ -53,9 +53,12 @@ The proxy also answers `403 PasswordChangeRequired` while a user still has a one
 
 `src/proxy.ts` checks every request before it reaches a handler.
 
-- **Who can call:** a signed-in user (password or Microsoft session cookie), or a script with
-  `Authorization: Bearer <access key>`. Public paths are the sign-in, first-run setup and
-  forgot-password flows, `GET /api/auth/providers` and the minimal `GET /api/health`.
+- **Who can call:** a signed-in user (password or Microsoft session cookie), an API token on
+  `/api/v1`, or a script with `Authorization: Bearer <access key>` (print the derived machine key
+  with `bun run --silent auth:access-key`, or `docker exec argus bun run --silent auth:access-key`;
+  set `ARGUS_ACCESS_KEY_MODE=off` once scripts use API tokens). Public paths are the sign-in,
+  first-run setup and forgot-password flows, `GET /api/auth/providers` and the minimal
+  `GET /api/health`.
 - **Roles:** `viewer` < `operator` < `admin` (`src/lib/auth/roles.ts`). Reads need viewer and writes
   need operator, unless a rule says otherwise. Admin only: users, API tokens, vault, backups,
   integration setup and every integration write, settings writes, AI settings writes, approving AI

@@ -1,7 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-test("AI setup dismisses the accepted notice and shows separate model and Entra steps", async ({ page }) => {
-  await page.goto("/settings/integrations/ai-agents");
+// AI is "Coming soon" in the first release: Settings → AI shows a placeholder.
+// These cover the setup panel (AiSettingsPanel) and come back when AI ships.
+test.skip(true, "AI investigations are coming soon");
+
+test("AI setup lives on one page: notice, read-only app, models, on/off", async ({ page }) => {
+  await page.goto("/settings/ai");
   await expect(page.getByTestId("ai-enabled-badge")).toHaveText("Off");
   const notice = page.getByTestId("ai-notice");
   if (await notice.isVisible()) {
@@ -13,10 +17,8 @@ test("AI setup dismisses the accepted notice and shows separate model and Entra 
   await expect(page.getByTestId("ai-disclaimer-link")).toHaveText("Data handling");
   await expect(notice).toHaveCount(0);
   await expect(page.getByTestId("ai-enable")).toHaveCount(0);
-  await expect(page.getByTestId("agents-scope-note")).toBeVisible();
-  await page.getByRole("link", { name: "set up and verify a default model connection" }).click();
-  await expect(page.getByRole("link", { name: "Manage AI Agents" })).toHaveAttribute("href", "/settings/integrations/ai-agents");
-  await expect(page.getByTestId("ai-notice")).toHaveCount(0);
+  await expect(page.getByTestId("ai-agents-app").getByTestId("setup-deploy")).toHaveText("Connect the read-only app");
+  await expect(page.getByRole("link", { name: "Read-only app settings" })).toHaveAttribute("href", "/settings/integrations/ai-agents");
   await expect(page.getByTestId("ai-add-connection")).toBeVisible();
   await expect(page.getByLabel("Provider", { exact: true })).toHaveCount(0);
 

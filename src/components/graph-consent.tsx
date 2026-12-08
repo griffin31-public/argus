@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/primitives";
+import { GraphPermissionsTable, type PermissionStatus } from "@/components/graph-permissions-table";
 import { parseAdminConsentReturn, hasBootstrapScopes, AUTHORIZE_CALLBACK_PATH } from "@/lib/graph-consent";
 
 type Status = "unknown" | "ok" | "missing" | "pending" | "error";
@@ -37,8 +38,6 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
   const [testing, setTesting] = useState(false);
   const [grantBusy, setGrantBusy] = useState(false);
   const [bootstrapReady, setBootstrapReady] = useState<boolean | null>(null);
-  const [showSetup, setShowSetup] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [copiedUri, setCopiedUri] = useState(false);
   const [copied, setCopied] = useState(false);
   const [redirectUri, setRedirectUri] = useState("");
@@ -281,18 +280,11 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
   const grantedSet = new Set(granted);
   const missingSet = new Set(missing);
 
-  const scopeTone = (s: string) => {
-    if (status === "ok" || (readable && grantedSet.has(s))) {
-      return { cls: "border-success/30 bg-success/10 text-success", mark: "✓ " };
-    }
-    if (readable && missingSet.has(s)) {
-      return { cls: "border-warning/40 bg-warning/10 text-warning", mark: "! " };
-    }
-    return { cls: "border-border/60 bg-surface text-fg-muted", mark: "" };
-  };
+  const scopeStatus = (s: string): PermissionStatus =>
+    status === "ok" || (readable && grantedSet.has(s)) ? "granted" : readable && missingSet.has(s) ? "missing" : "unknown";
 
   const Result = msg && (
-    <p className={`mt-2 text-[11px] leading-relaxed ${msg.ok ? "text-success" : status === "pending" ? "text-info" : "text-warning"}`} data-testid="consent-result">
+    <p className={`mt-2 text-[12px] leading-relaxed ${msg.ok ? "text-success" : status === "pending" ? "text-info" : "text-warning"}`} data-testid="consent-result">
       {msg.ok ? "✓ " : status === "pending" ? "… " : "⚠ "}{msg.text}
     </p>
   );
@@ -302,8 +294,8 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
     if (status === "ok") {
       return (
         <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="graph-consent-compact">
-          <span className="text-[11px] font-medium text-success" data-testid="consent-result">✓ All required permissions granted.</span>
-          <button type="button" disabled={testing} onClick={() => void revalidate()} className="text-[11px] text-fg-muted underline-offset-2 hover:text-fg hover:underline" data-testid="recheck-permissions">
+          <span className="text-[12px] font-medium text-success" data-testid="consent-result">✓ All required permissions granted.</span>
+          <button type="button" disabled={testing} onClick={() => void revalidate()} className="text-[12px] text-fg-muted underline-offset-2 hover:text-fg hover:underline" data-testid="recheck-permissions">
             {testing ? "Checking…" : "Re-check"}
           </button>
         </div>
@@ -318,7 +310,7 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
           <Button type="button" variant="outline" size="sm" disabled={testing} onClick={() => void revalidate()} data-testid="recheck-permissions">
             {testing ? "Checking…" : "Re-check"}
           </Button>
-          <a href="/settings/integrations/reporting" className="text-[11px] text-fg-muted underline-offset-2 hover:text-fg hover:underline">
+          <a href="/settings/integrations/reporting" className="text-[12px] text-fg-muted underline-offset-2 hover:text-fg hover:underline">
             Full setup in Settings →
           </a>
         </div>
@@ -343,16 +335,7 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
       </p>
 
       {chips.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" data-testid="required-scopes">
-          {chips.map((s) => {
-            const t = scopeTone(s);
-            return (
-              <span key={s} className={`rounded-md border px-2 py-0.5 font-mono text-[10px] ${t.cls}`}>
-                {t.mark}{s}
-              </span>
-            );
-          })}
-        </div>
+        <GraphPermissionsTable permissions={chips.map((name) => ({ name, status: scopeStatus(name) }))} testId="required-scopes" />
       )}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -367,20 +350,16 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
 
       {/* One-time setup: declare the permissions on the app */}
       <div className="border-t border-border/50 pt-3">
-        <button type="button" onClick={() => setShowSetup((s) => !s)} className="flex w-full items-center justify-between text-left text-xs font-semibold text-fg" data-testid="toggle-setup">
-          <span>One-time setup — redirect URI &amp; PowerShell alternative</span>
-          <span className="text-fg-muted">{showSetup ? "−" : "+"}</span>
-        </button>
-        {showSetup && (
-          <div className="mt-3 space-y-3">
+        <p className="text-xs font-semibold text-fg">One-time setup — redirect URI &amp; PowerShell alternative</p>
+        <div className="mt-3 space-y-3">
             <div>
-              <p className="text-[11px] font-semibold text-fg">1 · Register this redirect URI on the app (Authentication → Web)</p>
-              <p className="mt-1 text-[11px] text-fg-muted">
+              <p className="text-[12px] font-semibold text-fg">1 · Register this redirect URI on the app (Authentication → Web)</p>
+              <p className="mt-1 text-[12px] text-fg-muted">
                 Required once for delegated <span className="font-medium text-fg">Authorize</span> sign-in. Open{" "}
                 <a href={portalAuthUrl} target="_blank" rel="noopener" className="underline hover:text-fg">Entra Authentication blade</a>.
               </p>
               <div className="mt-1.5 flex items-center gap-2">
-                <code className="flex-1 break-all rounded-md bg-sidebar-bg px-2.5 py-1.5 font-mono text-[10px] text-sidebar-fg" data-testid="redirect-uri">
+                <code className="flex-1 break-all rounded-md bg-sidebar-bg px-2.5 py-1.5 font-mono text-[11px] text-sidebar-fg" data-testid="redirect-uri">
                   {redirectUri || AUTHORIZE_CALLBACK_PATH}
                 </code>
                 <Button
@@ -394,36 +373,31 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
               </div>
             </div>
             <div>
-              <p className="text-[11px] font-semibold text-fg">Alternative · run this PowerShell snippet once</p>
-              <p className="mt-1 text-[11px] text-fg-muted leading-relaxed">
+              <p className="text-[12px] font-semibold text-fg">Alternative · run this PowerShell snippet once</p>
+              <p className="mt-1 text-[12px] text-fg-muted leading-relaxed">
                 As Global Admin, this declares and grants every scope directly in your own session.
               </p>
               <div className="relative mt-1.5">
-                <pre className="max-h-56 overflow-auto rounded-md bg-sidebar-bg p-3 font-mono text-[10px] leading-relaxed text-sidebar-fg" data-testid="consent-snippet">{snippet}</pre>
+                <pre className="max-h-56 overflow-auto rounded-md bg-sidebar-bg p-3 font-mono text-[11px] leading-relaxed text-sidebar-fg" data-testid="consent-snippet">{snippet}</pre>
                 <Button type="button" variant="secondary" size="sm" className="absolute right-2 top-2" onClick={() => copyText(snippet, "snippet")} data-testid="copy-snippet">
                   {copied ? "Copied" : "Copy"}
                 </Button>
               </div>
             </div>
-            <p className="text-[11px] text-fg-muted">
+            <p className="text-[12px] text-fg-muted">
               Already declared permissions on the app?{" "}
               <button type="button" onClick={() => void openConsent()} className="underline hover:text-fg" data-testid="grant-admin-consent">
                 Grant admin consent
               </button>.
             </p>
           </div>
-        )}
       </div>
 
       {/* Advanced: let Argus grant programmatically */}
       <div className="border-t border-border/50 pt-3">
-        <button type="button" onClick={() => setShowAdvanced((s) => !s)} className="flex w-full items-center justify-between text-left text-xs font-semibold text-fg" data-testid="toggle-advanced">
-          <span>Advanced — self-service permission grant</span>
-          <span className="text-fg-muted">{showAdvanced ? "−" : "+"}</span>
-        </button>
-        {showAdvanced && (
-          <div className="mt-3 space-y-2">
-            <p className="text-[11px] text-fg-muted leading-relaxed">
+        <p className="text-xs font-semibold text-fg">Advanced — self-service permission grant</p>
+        <div className="mt-3 space-y-2">
+            <p className="text-[12px] text-fg-muted leading-relaxed">
               Argus can grant missing scopes itself once bootstrap scopes (<code className="font-mono">Application.ReadWrite.All</code> + <code className="font-mono">AppRoleAssignment.ReadWrite.All</code>) are consented.
             </p>
             <Button
@@ -437,14 +411,13 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
               {grantBusy ? "Granting…" : "Grant missing permissions"}
             </Button>
             {bootstrapReady !== true && (
-              <p className="text-[11px] text-fg-muted/70">
+              <p className="text-[12px] text-fg-muted/70">
                 {bootstrapReady === false
                   ? "Locked — bootstrap scopes not detected. Consent them, then Re-validate."
                   : "Run Re-validate to check bootstrap scopes."}
               </p>
             )}
           </div>
-        )}
       </div>
     </div>
   );

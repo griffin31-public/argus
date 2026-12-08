@@ -39,10 +39,10 @@ const envSchema = z.object({
   //   worker — scheduler + queue worker only (`bun run worker`, the argus-worker service)
   ARGUS_PROCESS_ROLE: z.enum(["all", "web", "worker"]).default("all"),
   ARGUS_ENV: z.enum(["production", "staging", "dev"]).default("production"),
-  // Operator access gate (src/proxy.ts). "access-key" (default) requires the
-  // access key derived from ARGUS_MASTER_KEY; "off" is only for a host nobody
-  // else can reach (local dev, isolated CI).
-  ARGUS_AUTH_MODE: z.enum(["access-key", "off"]).default("access-key"),
+  // Sign-in gate (src/proxy.ts). "password" (default) requires a signed-in user
+  // (username + password or Microsoft); "access-key" is the old name for the same
+  // thing. "off" is only for a host nobody else can reach (local dev, isolated CI).
+  ARGUS_AUTH_MODE: z.enum(["password", "access-key", "off"]).default("password"),
   // The machine access key derived from ARGUS_MASTER_KEY (`bun run auth:access-key`).
   // "off" disables it once scripts use revocable API tokens (Settings → API).
   ARGUS_ACCESS_KEY_MODE: z.enum(["on", "off"]).default("on"),

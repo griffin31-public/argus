@@ -78,7 +78,7 @@ export function ProposalsClient() {
                     {p.status !== "pending" && <Badge>{p.status}</Badge>}
                   </div>
                   <p className="text-xs text-fg">{p.reason}</p>
-                  <p className="text-[11px] text-fg-muted">
+                  <p className="text-[12px] text-fg-muted">
                     From <Link href={`/agents/${p.agentId}`} className="text-primary hover:underline">{p.agentName ?? "an investigation"}</Link>{" "}
                     · <RelativeTime iso={p.createdAt} />
                     {Object.keys(p.params).length > 0 && <> · <code className="font-mono">{JSON.stringify(p.params)}</code></>}
@@ -86,7 +86,7 @@ export function ProposalsClient() {
                     {p.policyId && (
                       <>
                         {" · "}
-                        <Link href="/automations" className="text-primary hover:underline">Open automation</Link>
+                        <Link href={`?edit=automation:${encodeURIComponent(p.policyId)}`} className="text-primary hover:underline">Open automation</Link>
                       </>
                     )}
                   </p>
@@ -101,7 +101,7 @@ export function ProposalsClient() {
                     </Button>
                   </div>
                 )}
-                {p.status === "pending" && !isAdmin && <span className="text-[11px] text-fg-muted">Waiting for an admin</span>}
+                {p.status === "pending" && !isAdmin && <span className="text-[12px] text-fg-muted">Waiting for an admin</span>}
               </CardContent>
             </Card>
           ))}

@@ -18,6 +18,13 @@ const PRESET_LABELS: Record<string, string> = {
   weekends: "Every weekend at 8:00 AM",
 };
 
+/** One-word cadence ("Daily") for a recommended or starter schedule. */
+export const CADENCE_LABEL: Record<"hourly" | "daily" | "weekly", string> = {
+  hourly: "Hourly",
+  daily: "Daily",
+  weekly: "Weekly",
+};
+
 /** Ordered preset keys for select/segmented controls. */
 export const PRESET_KEYS = Object.keys(SCHEDULE_PRESETS);
 

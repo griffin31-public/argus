@@ -57,7 +57,7 @@ export function ChangePasswordForm() {
     <Card className="w-full max-w-sm">
       <CardContent className="p-6">
         <div className="mb-6 flex items-center gap-3">
-          <ArgusMark className="h-8 w-8 shrink-0" />
+          <ArgusMark className="h-8 w-8 shrink-0 text-fg" />
           <div>
             <h1 className="text-base font-semibold leading-none text-fg">{forced ? "Set your password" : "Change password"}</h1>
             <p className="mt-1.5 text-xs text-fg-muted">
@@ -115,7 +115,7 @@ export function ChangePasswordForm() {
           <Button type="submit" variant="primary" disabled={busy || !current || next.length < MIN || !confirm}>
             {busy ? "Saving…" : forced ? "Set password and continue" : "Change password"}
           </Button>
-          <div className="flex justify-between text-[11px] text-fg-muted">
+          <div className="flex justify-between text-[12px] text-fg-muted">
             {forced ? (
               <button
                 type="button"

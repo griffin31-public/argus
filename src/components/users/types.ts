@@ -6,11 +6,13 @@ export interface UserRow {
   role: Role;
   disabledAt: string | null;
   authSource: "local" | "entra";
+  entraOid?: string | null;
   displayName: string | null;
   email: string | null;
   recoveryEmail: string | null;
   selfResetEnabled: boolean;
   lastLoginAt: string | null;
+  createdAt: string;
   invitedAt: string | null;
 }
 

@@ -55,9 +55,9 @@ export function CommandPalette() {
       localStorage.setItem("argus-theme", next ? "dark" : "light");
     };
     return [
-      { id: "nav-dashboard", label: "Dashboard", group: "Navigate", run: go("/dashboard") },
+      { id: "nav-dashboard", label: "Dashboard", hint: "Tenant pulse & exceptions", group: "Navigate", run: go("/dashboard") },
+      { id: "nav-jobs", label: "Jobs", hint: "Configured reports & automations", group: "Navigate", run: go("/jobs") },
       { id: "nav-catalog", label: "Catalog", hint: "Reports & automations", group: "Navigate", run: go("/catalog") },
-      { id: "nav-automations", label: "Automation policies", hint: "Guardrails & Remediation", group: "Navigate", run: go("/automations") },
       { id: "nav-automations-settings", label: "Automation integration", hint: "Settings → Integrations", group: "Navigate", run: go("/settings/integrations/automation") },
       { id: "nav-activity", label: "Activity", hint: "Runs, logs & events", group: "Navigate", run: go("/activity") },
       { id: "nav-logs", label: "Logs & events", group: "Navigate", run: go("/activity?tab=logs") },
@@ -145,7 +145,7 @@ export function CommandPalette() {
                   )}
                 >
                   <span className="text-fg">{c.label}</span>
-                  <span className="text-[10px] uppercase tracking-wider text-fg-muted/60">{c.hint ?? c.group}</span>
+                  <span className="text-[11px] uppercase tracking-wider text-fg-muted/60">{c.hint ?? c.group}</span>
                 </button>
               </li>
             ))

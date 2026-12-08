@@ -11,6 +11,15 @@ export const recipientGroupsDao = {
     return getDb().select().from(recipientGroups).orderBy(asc(recipientGroups.name)).all();
   },
 
+  /** Just id + name, sorted: skips the cached Entra member lists that findAll parses. */
+  names(): Array<{ id: string; name: string }> {
+    return getDb()
+      .select({ id: recipientGroups.id, name: recipientGroups.name })
+      .from(recipientGroups)
+      .orderBy(asc(recipientGroups.name))
+      .all();
+  },
+
   findById(id: string): RecipientGroup | undefined {
     return getDb().select().from(recipientGroups).where(eq(recipientGroups.id, id)).get();
   },

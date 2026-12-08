@@ -134,6 +134,13 @@ describe("catalog origin", () => {
     expect(filterCatalogItems(all, { origin: "all" }, none)).toHaveLength(6);
     expect(countCatalogItems(all, none).origins).toEqual({ builtin: 4, community: 1, custom: 1 });
   });
+
+  test("the Workload filter treats \"Microsoft Entra ID\" and \"Entra ID\" as one", () => {
+    const none = () => "available" as const;
+    const items = all.map((i, n) => ({ ...i, service: n % 2 ? "Entra ID" : "Microsoft Entra ID" }));
+    expect(filterCatalogItems(items, { service: "Entra ID" }, none)).toHaveLength(items.length);
+    expect(filterCatalogItems(items, { service: "Microsoft Entra ID" }, none)).toHaveLength(items.length);
+  });
 });
 
 describe("catalogState", () => {

@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   IconDashboard,
+  IconJobs,
   IconCatalog,
   IconSpark,
   IconLogs,
-  IconTemplate,
   IconSettings,
+  IconPlug,
   IconShield,
+  IconUsers,
+  IconCloud,
   IconMoon,
   IconSun,
   IconMenu,
@@ -19,6 +22,8 @@ import {
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "@/components/command-palette";
+import { EditPanelHost } from "@/components/edit-panel-host";
+import { SetupCard } from "@/components/setup-card/setup-card";
 import { useCurrentUser, type CurrentUser } from "@/lib/use-current-user";
 import { ROLE_LABEL } from "@/lib/auth/roles";
 
@@ -32,31 +37,48 @@ type NavItem = {
   also?: string[];
   /** Only shown to admins. */
   adminOnly?: boolean;
+  /** Only shown once AI is turned on in Settings → AI. */
+  needsAi?: boolean;
+  /** Test id suffix when the href would make a long one (`nav-<testId>`). */
+  testId?: string;
 };
 
+type NavGroup = { label?: string; items: NavItem[] };
+
 /**
- * Organised by what the operator is doing, not by report vs automation:
- * what is set up, what happened, what can be added, how emails look.
- * Settings is pinned to the bottom.
+ * MENU: the work itself. TENANT: what it is connected to and who uses it,
+ * then settings, then what happened (Activity last).
  */
-const NAV_MAIN: NavItem[] = [
-  // Report jobs + automation policies; their edit pages hang off it.
-  { href: "/dashboard", label: "Dashboard", icon: IconDashboard, also: ["/jobs", "/automations"] },
-  // Every report run, automation run, log line and platform event.
-  { href: "/activity", label: "Activity", icon: IconLogs, also: ["/executions", "/automations/runs"] },
-  // One catalog for read-only reports and tenant-changing automations.
-  // AI investigations: agents that read the tenant and report findings.
-  { href: "/agents", label: "Investigations", icon: IconSpark },
-  { href: "/catalog", label: "Catalog", icon: IconCatalog },
-  { href: "/templates", label: "Templates", icon: IconTemplate },
-];
-const NAV_BOTTOM: NavItem[] = [
-  // Who can sign in and what they can do (admins only).
-  { href: "/users", label: "Users", icon: IconShield, adminOnly: true },
-  { href: "/settings", label: "Settings", icon: IconSettings },
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: "Menu",
+    items: [
+      // Morning tenant pulse: exceptions, KPI trends and upcoming runs.
+      { href: "/dashboard", label: "Dashboard", icon: IconDashboard },
+      // Every configured report, automation and future scheduled check.
+      { href: "/jobs", label: "Jobs", icon: IconJobs, also: ["/automations"] },
+      // One catalog for read-only reports and tenant-changing automations.
+      { href: "/catalog", label: "Catalog", icon: IconCatalog },
+      // AI investigations: agents that read the tenant and report findings.
+      { href: "/agents", label: "Investigations", icon: IconSpark, needsAi: true },
+    ],
+  },
+  {
+    label: "Tenant",
+    items: [
+      { href: "/settings/integrations", label: "Integrations", icon: IconPlug, testId: "integrations" },
+      { href: "/settings/users", label: "Users & roles", icon: IconShield, testId: "users", also: ["/users"], adminOnly: true },
+      { href: "/settings/recipients", label: "Groups", icon: IconUsers, testId: "groups" },
+      { href: "/backups", label: "Backups", icon: IconCloud, testId: "backups", adminOnly: true },
+      // Email templates hang off Settings.
+      { href: "/settings", label: "Settings", icon: IconSettings, also: ["/templates"] },
+      // Every report run, automation run, log line and platform event.
+      { href: "/activity", label: "Activity", icon: IconLogs, also: ["/runs", "/executions", "/automations/runs"] },
+    ],
+  },
 ];
 
-const NAV_ITEMS = [...NAV_MAIN, ...NAV_BOTTOM];
+const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 /** Most specific nav entry for a path (longest matching prefix across hrefs and aliases). */
 function activeNavHref(pathname: string): string | undefined {
@@ -103,6 +125,7 @@ interface ShellHealth {
   version: string;
   env?: string;
   authEnabled?: boolean;
+  aiEnabled?: boolean;
 }
 
 async function signOut() {
@@ -155,11 +178,11 @@ function AccountMenu({ me, onNavigate }: { me: CurrentUser | null; onNavigate?: 
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium text-sidebar-fg">{name}</span>
-          <span className="block text-[11px] text-sidebar-fg-muted" data-testid="account-role-label">
+          <span className="block text-[12px] text-sidebar-fg-muted" data-testid="account-role-label">
             {me ? ROLE_LABEL[me.role] : ""}
           </span>
         </span>
-        <span aria-hidden className="text-[10px] text-sidebar-fg-muted">
+        <span aria-hidden className="text-[11px] text-sidebar-fg-muted">
           {open ? "▾" : "▴"}
         </span>
       </button>
@@ -183,7 +206,7 @@ function SidebarBody({
     <>
       {/* Logo area */}
       <div className="relative z-10 mx-4 mt-5 mb-6 flex items-center gap-3">
-        <ArgusMark className="h-7 w-7 shrink-0" />
+        <ArgusMark className="h-7 w-7 shrink-0 text-sidebar-fg" />
         <div>
           <p className="text-base font-semibold leading-none tracking-[-0.01em] text-sidebar-fg">Argus</p>
           <p className="mt-1 text-[9px] uppercase tracking-[0.22em] text-sidebar-fg-muted/70">M365 Notifications</p>
@@ -192,16 +215,19 @@ function SidebarBody({
 
       {/* Navigation */}
       <nav className="relative z-10 flex flex-1 flex-col px-3">
-        {[NAV_MAIN, NAV_BOTTOM].map((items, i) => (
-          <div key={i} className={cn("flex flex-col gap-0.5", i === 1 && "mt-auto pb-3")}>
-            {items.filter((n) => !n.adminOnly || me?.role === "admin").map(({ href, label, icon: Icon }) => {
+        {NAV_GROUPS.map((group, i) => (
+          <div key={group.label} className={cn("flex flex-col gap-0.5", i > 0 && "mt-3 border-t border-sidebar-border/60 pt-3")}>
+            {group.label && (
+              <p className="px-3 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-sidebar-fg-muted/70">{group.label}</p>
+            )}
+            {group.items.filter((n) => (!n.adminOnly || me?.role === "admin") && (!n.needsAi || health.aiEnabled || pathname.startsWith(n.href))).map(({ href, label, icon: Icon, testId }) => {
               const active = activeNavHref(pathname) === href;
               return (
                 <Link
                   key={href}
                   href={href}
                   onClick={onNavigate}
-                  data-testid={`nav-${href.slice(1).replace(/\//g, "-")}`}
+                  data-testid={`nav-${testId ?? href.slice(1).replace(/\//g, "-")}`}
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150",
@@ -235,14 +261,14 @@ function SidebarBody({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className={cn("status-dot", health.dotClass)} />
-            <span className="text-[11px] font-medium text-sidebar-fg-muted">{health.label}</span>
+            <span className="text-[12px] font-medium text-sidebar-fg-muted">{health.label}</span>
           </div>
           <div className="flex items-center gap-1">
             <ThemeToggle />
           </div>
         </div>
         <div className="mt-1 flex items-center gap-2">
-          {health.version && <p className="font-mono text-[10px] text-sidebar-fg-muted/50">v{health.version}</p>}
+          {health.version && <p className="font-mono text-[11px] text-sidebar-fg-muted/50">v{health.version}</p>}
           {health.env && health.env !== "production" && (
             <span
               data-testid="env-badge"
@@ -281,13 +307,14 @@ export function AppShell({ title, actions, children }: { title: string; actions?
         }
         const ver = typeof d.version === "string" ? d.version : "";
         const env = typeof d.env === "string" ? d.env : "production";
-        const authEnabled = d.auth?.mode === "access-key";
+        const authEnabled = d.auth?.mode !== undefined && d.auth.mode !== "off";
+        const aiEnabled = d.ai?.enabled === true;
         if (d.status !== "healthy") {
-          setHealth({ label: "Degraded", dotClass: "bg-danger", version: ver, env, authEnabled });
+          setHealth({ label: "Degraded", dotClass: "bg-danger", version: ver, env, authEnabled, aiEnabled });
         } else if (!d.vault?.masterKeyPresent || !d.vault?.configured || d.integrationStatus !== "connected") {
-          setHealth({ label: "Setup required", dotClass: "bg-warning", version: ver, env, authEnabled });
+          setHealth({ label: "Setup required", dotClass: "bg-warning", version: ver, env, authEnabled, aiEnabled });
         } else {
-          setHealth({ label: "M365 connected", dotClass: "bg-success", version: ver, env, authEnabled });
+          setHealth({ label: "M365 connected", dotClass: "bg-success", version: ver, env, authEnabled, aiEnabled });
         }
       })
       .catch(() => {
@@ -358,7 +385,7 @@ export function AppShell({ title, actions, children }: { title: string; actions?
               <span
                 data-testid="view-only-badge"
                 title="Your role can look but not change anything. Ask an admin for Operator access."
-                className="shrink-0 rounded-full border border-border/70 px-2 py-0.5 text-[11px] font-medium text-fg-muted"
+                className="shrink-0 rounded-full border border-border/70 px-2 py-0.5 text-[12px] font-medium text-fg-muted"
               >
                 View only
               </span>
@@ -375,7 +402,7 @@ export function AppShell({ title, actions, children }: { title: string; actions?
               className="hidden h-8 items-center gap-1.5 rounded-lg border border-border/70 px-2.5 text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg sm:inline-flex"
             >
               <span>Search</span>
-              <kbd className="rounded border border-border/70 bg-surface-2 px-1 font-mono text-[10px]">⌘K</kbd>
+              <kbd className="rounded border border-border/70 bg-surface-2 px-1 font-mono text-[11px]">⌘K</kbd>
             </button>
             {actions}
           </div>
@@ -388,6 +415,10 @@ export function AppShell({ title, actions, children }: { title: string; actions?
       </div>
 
       <CommandPalette />
+      <SetupCard autoOpen={pathname === "/dashboard"} />
+      <Suspense fallback={null}>
+        <EditPanelHost />
+      </Suspense>
     </div>
   );
 }

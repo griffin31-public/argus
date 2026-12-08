@@ -123,24 +123,24 @@ export function TemplateVariableInspector({
                 }}
                 data-testid={`var-tab-${g.id}`}
                 className={cn(
-                  "rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                  "rounded-md border px-2.5 py-1 text-[12px] font-medium transition-colors",
                   active
                     ? "border-primary/45 bg-primary/12 text-fg"
                     : "border-transparent bg-surface text-fg-muted hover:text-fg",
                 )}
               >
                 {g.label}{" "}
-                <span className="font-mono text-[10px] opacity-70">
+                <span className="font-mono text-[11px] opacity-70">
                   {counts[g.id].used > 0 ? `${counts[g.id].used}/${counts[g.id].total}` : counts[g.id].total}
                 </span>
               </button>
             );
           })}
-          {q && <span className="ml-1 text-[11px] text-fg-muted">All matches ({filtered.length})</span>}
+          {q && <span className="ml-1 text-[12px] text-fg-muted">All matches ({filtered.length})</span>}
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="hidden rounded border border-border/50 bg-surface px-1.5 py-0.5 font-mono text-[10px] text-fg-muted xl:inline">
+          <span className="hidden rounded border border-border/50 bg-surface px-1.5 py-0.5 font-mono text-[11px] text-fg-muted xl:inline">
             → {insertTargetLabel}
           </span>
           <Input
@@ -149,13 +149,13 @@ export function TemplateVariableInspector({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search vars…"
             aria-label="Search variables"
-            className="h-7 w-36 text-[11px]"
+            className="h-7 w-36 text-[12px]"
             data-testid="var-search"
           />
         </div>
       </div>
 
-      {!q && hint && <p className="text-[11px] text-fg-muted/80">{hint}</p>}
+      {!q && hint && <p className="text-[12px] text-fg-muted/80">{hint}</p>}
 
       <div
         className="max-h-[240px] divide-y divide-border/45 overflow-y-auto rounded-lg border border-border/60 bg-surface"
@@ -172,24 +172,24 @@ export function TemplateVariableInspector({
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <code
-                    className={cn("rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium", tokenClass(item.group))}
+                    className={cn("rounded border px-1.5 py-0.5 font-mono text-[12px] font-medium", tokenClass(item.group))}
                   >
                     {`{{${item.name}}}`}
                   </code>
                   {item.used && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-success">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success">
                       <span className="h-1.5 w-1.5 rounded-full bg-success" />
                       in use
                     </span>
                   )}
                 </div>
-                <p className="truncate text-[11px] text-fg-muted" title={item.description}>
+                <p className="truncate text-[12px] text-fg-muted" title={item.description}>
                   {item.description}
                 </p>
               </div>
 
               <span
-                className="hidden max-w-[155px] shrink-0 truncate text-right font-mono text-[11px] text-fg/85 sm:block"
+                className="hidden max-w-[155px] shrink-0 truncate text-right font-mono text-[12px] text-fg/85 sm:block"
                 title={item.sample}
               >
                 {item.sample ? item.sample : "—"}
@@ -201,7 +201,7 @@ export function TemplateVariableInspector({
                   onClick={() => copyToken(item.name)}
                   title={`Copy {{${item.name}}}`}
                   aria-label={`Copy {{${item.name}}}`}
-                  className="rounded border border-border/60 bg-surface-2/60 px-2 py-1 text-[10px] font-medium text-fg-muted transition-colors hover:border-border hover:text-fg"
+                  className="rounded border border-border/60 bg-surface-2/60 px-2 py-1 text-[11px] font-medium text-fg-muted transition-colors hover:border-border hover:text-fg"
                 >
                   {copiedName === item.name ? "Copied" : "Copy"}
                 </button>
@@ -210,7 +210,7 @@ export function TemplateVariableInspector({
                   onClick={() => onInsert(item.name)}
                   data-testid={`var-chip-${item.name}`}
                   aria-label={`Insert {{${item.name}}}`}
-                  className="rounded border border-primary/35 bg-primary/10 px-2 py-1 text-[10px] font-medium text-primary transition-colors hover:bg-primary/20"
+                  className="rounded border border-primary/35 bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/20"
                 >
                   Insert
                 </button>

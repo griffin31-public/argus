@@ -67,6 +67,7 @@ export async function deliverAgentRun(agent: Agent, run: AgentRun, deps: Deliver
   });
   try {
     await (deps.email ?? liveEmailTransport).send({
+      context: { kind: "report" },
       from: sender,
       replyTo: s.replyTo ?? undefined,
       to: resolved.emails,

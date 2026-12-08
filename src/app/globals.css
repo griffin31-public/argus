@@ -38,6 +38,14 @@
 }
 
 @theme {
+  /* Text scale one step larger than Tailwind's default, for easier reading. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.625rem;
+
   --radius-xl: 12px;
   --radius-lg: 8px;
   --radius-md: 6px;

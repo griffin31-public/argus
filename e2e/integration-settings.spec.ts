@@ -19,9 +19,9 @@ test("integration cards separate configuration from health and open dedicated pa
   await page.goto("/settings/integrations");
   await expect(page.getByTestId("reporting-integration-overview")).toContainText("Needs attention");
   await expect(page.getByTestId("automation-integration-overview")).toContainText("Not set up");
-  await expect(page.getByTestId("ai-agents-integration-overview")).toContainText("Not verified");
+  await expect(page.getByTestId("ai-agents-integration-overview")).toContainText("Coming soon");
   await expect(page.getByText("Saved credentials have expired.")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Manage Microsoft 365 AI Agents" })).toHaveAttribute("href", "/settings/integrations/ai-agents");
+  await expect(page.getByRole("link", { name: /Microsoft 365 AI Agents/ })).toHaveCount(0);
   await expect(page.getByTestId("one-click-deploy")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
@@ -31,8 +31,11 @@ test("integration cards separate configuration from health and open dedicated pa
   await expect(page.getByRole("button", { name: "Test Connection" })).toBeVisible();
   await expect(page.getByTestId("deploy-azure-btn")).toHaveCount(0);
   await expect(page.getByTestId("sender-mailbox-panel")).toBeHidden();
-  await page.getByText("Advanced settings", { exact: true }).click();
+  await page.getByTestId("seg-advanced").click();
   await expect(page.getByTestId("sender-mailbox-panel")).toBeVisible();
+  // Advanced settings opens in the side panel; close it to use the page again.
+  await page.getByTestId("seg-advanced-panel-close").click();
+  await expect(page.getByTestId("sender-mailbox-panel")).toHaveCount(0);
   await page.getByRole("link", { name: "All integrations" }).click();
   await page.getByRole("link", { name: "Set up Microsoft 365 Automation" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations\/automation$/);
@@ -52,4 +55,33 @@ test("old settings links still route to the right integration", async ({ page })
   await page.goto("/settings/integrations?admin_consent=True&state=microsoft365-automation");
   await expect(page).toHaveURL(/\/settings\/integrations\/automation/);
   await expect(page.getByTestId("dedicated-consent-result")).toContainText("Test the connection");
+});
+
+test("the Permissions panel lists each granted and missing Graph permission", async ({ page }) => {
+  const response = (data: unknown) => ({ json: { success: true, data } });
+  await page.route("**/api/vault", (route) => route.fulfill(response({
+    masterKeyPresent: true, configured: true, authMode: "certificate", entries: [],
+    apps: { "microsoft365-automation": { configured: true, authMode: "certificate" } },
+  })));
+  await page.route("**/api/integrations", (route) => route.fulfill(response([
+    { provider: "microsoft365", status: "connected" },
+    {
+      provider: "microsoft365-automation",
+      status: "connected",
+      config: { grantedScopes: ["User.ReadWrite.All", "RoleManagement.ReadWrite.Directory"], missingScopes: ["Policy.ReadWrite.ConditionalAccess"] },
+    },
+  ])));
+  await page.goto("/settings/integrations/automation");
+  await page.getByTestId("automation-permissions").click();
+  const panel = page.getByTestId("automation-permissions-panel");
+  const table = panel.getByTestId("automation-permissions-table");
+  await expect(table).toContainText("2 of 3 granted");
+  const row = (name: string) => table.locator(`li[data-permission="${name}"]`);
+  // Like the Entra portal: name, its description, status.
+  await expect(row("User.ReadWrite.All")).toContainText("Read and write all users' full profiles");
+  await expect(row("User.ReadWrite.All")).toContainText("Granted");
+  await expect(row("RoleManagement.ReadWrite.Directory")).toContainText("High risk");
+  await expect(row("Policy.ReadWrite.ConditionalAccess")).toContainText("Not granted");
+  // Missing permissions come first.
+  await expect(table.locator("li[data-permission]").first()).toHaveAttribute("data-permission", "Policy.ReadWrite.ConditionalAccess");
 });

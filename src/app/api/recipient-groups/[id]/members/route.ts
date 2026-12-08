@@ -7,6 +7,7 @@ import {
 } from "@/services/graph/groups";
 import { ok, fail } from "@/lib/api";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import type { RecipientGroup } from "@/db/schema";
 import { parseBody, recipientGroupMemberSchema, recipientGroupMembersBatchSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,13 @@ async function runInChunks<T>(items: T[], size: number, fn: (item: T) => Promise
 }
 
 /** PUT /api/recipient-groups/:id/members — apply batched Entra user + static email additions/removals in one save. */
+/** Argus only changes members of Entra groups it created; a linked tenant group is changed in Entra ID. */
+function entraGroupArgusManages(g: RecipientGroup): string {
+  if (!g.entraGroupId) throw new ValidationError("This is a local group — add email addresses directly.");
+  if (!g.managedByArgus) throw new ValidationError("This group is managed in Entra ID. Change its members there.");
+  return g.entraGroupId;
+}
+
 export async function PUT(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
@@ -42,10 +50,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     const removeIds = [...removeSet];
 
     if (addIds.length > 0 || removeIds.length > 0) {
-      if (!g.entraGroupId) {
-        throw new ValidationError("This is a local group — add email addresses directly.");
-      }
-      const entraId = g.entraGroupId;
+      const entraId = entraGroupArgusManages(g);
       await runInChunks(addIds, 5, (uid) => addEntraGroupMember(entraId, uid));
       await runInChunks(removeIds, 5, (uid) => removeEntraGroupMember(entraId, uid));
     }
@@ -83,10 +88,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
     const input = await parseBody(req, recipientGroupMemberSchema);
     if (input.kind === "entra") {
-      if (!g.entraGroupId) {
-        throw new ValidationError("This is a local group — add email addresses directly.");
-      }
-      await addEntraGroupMember(g.entraGroupId, input.userId);
+      await addEntraGroupMember(entraGroupArgusManages(g), input.userId);
       const updated = await syncRecipientGroup(id).catch(() => recipientGroupsDao.findById(id) ?? g);
       return ok(serialize(updated));
     }
@@ -110,10 +112,7 @@ export async function DELETE(req: Request, { params }: Ctx) {
 
     const input = await parseBody(req, recipientGroupMemberSchema);
     if (input.kind === "entra") {
-      if (!g.entraGroupId) {
-        throw new ValidationError("This is a local group.");
-      }
-      await removeEntraGroupMember(g.entraGroupId, input.userId);
+      await removeEntraGroupMember(entraGroupArgusManages(g), input.userId);
       const updated = await syncRecipientGroup(id).catch(() => recipientGroupsDao.findById(id) ?? g);
       return ok(serialize(updated));
     }

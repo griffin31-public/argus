@@ -28,6 +28,8 @@ export interface RetentionResult {
   /** Rows deleted per table (parents only; cascaded children are not counted). */
   deleted: {
     executions: number;
+    /** Delivery proofs not tied to a run (test emails, alerts); run-linked ones go with their execution. */
+    mailSends: number;
     alertIncidents: number;
     automationRuns: number;
     agentRuns: number;
@@ -91,6 +93,7 @@ export function pruneHistory(retentionDays: number, now: Date = new Date()): Ret
       cutoff,
     ),
     audit: run(`DELETE FROM audit WHERE created_at < ?1`, auditCutoff),
+    mailSends: run(`DELETE FROM mail_sends WHERE created_at < ?1 AND execution_id IS NULL`, cutoff),
     // Queue rows are only bookkeeping; a week is plenty to debug a retry.
     runQueue: run(
       `DELETE FROM run_queue WHERE status IN ('done', 'failed') AND finished_at < ?1`,

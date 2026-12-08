@@ -472,6 +472,7 @@ export async function runAutomationPolicy(
       if (canSend && resolved.emails.length > 0 && senderMailbox) {
         try {
           await email.send({
+            context: { kind: "alert" },
             from: senderMailbox,
             replyTo: s.replyTo ?? undefined,
             to: resolved.emails,

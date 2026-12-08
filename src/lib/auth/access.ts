@@ -38,7 +38,7 @@ export function isMachineIdentity(name: string | null | undefined): boolean {
   return !name || name === API_KEY_USER || name === "anonymous" || name.startsWith(API_TOKEN_IDENTITY_PREFIX);
 }
 
-export type AuthMode = "access-key" | "off";
+export type AuthMode = "password" | "off";
 
 const enc = new TextEncoder();
 
@@ -196,9 +196,9 @@ export async function hashApiToken(token: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Read the gate mode from the environment. Anything but an explicit "off" means on. */
+/** Read the gate mode from the environment. Anything but an explicit "off" means on ("access-key" is an old alias). */
 export function authMode(env: Record<string, string | undefined> = process.env): AuthMode {
-  return env.ARGUS_AUTH_MODE === "off" ? "off" : "access-key";
+  return env.ARGUS_AUTH_MODE === "off" ? "off" : "password";
 }
 
 function readCookie(header: string | null, name: string): string | undefined {
@@ -286,6 +286,8 @@ export function isPublicPath(pathname: string): boolean {
     pathname === "/api/auth/microsoft/callback" ||
     pathname === "/icon.svg" ||
     pathname === "/favicon.ico" ||
+    // Static brand images shown on the login page.
+    pathname.startsWith("/brand/") ||
     pathname.startsWith("/_next/")
   );
 }

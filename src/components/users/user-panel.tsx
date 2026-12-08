@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type Role } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 import { EntraPersonPicker, type EntraPerson } from "./entra-person-picker";
 import { NoticeBanner } from "./notice-banner";
 import { UserAvatar } from "./user-avatar";
+import { UserGroups } from "./user-groups";
 import { STATUS_META, call, mailNotice, statusOf, type CallResult, type MailResult, type Notice, type UserRow } from "./types";
 
 interface PanelProps {
@@ -22,7 +24,6 @@ interface PanelProps {
 
 /** Everything about one user, in a side panel. A native modal dialog: Esc and focus come free. */
 export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onClose }: PanelProps) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const name = u.displayName ?? u.username;
   const status = statusOf(u);
@@ -31,52 +32,32 @@ export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onCl
   const patch = (body: object, success: string) =>
     act(() => call(`/api/users/${u.id}`, { method: "PATCH", body: JSON.stringify(body) }), success);
 
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
-
   async function send(path: "password" | "invite", sent: string, what: string) {
     const r = await call(`/api/users/${u.id}/${path}`, { method: "POST" });
     setNotice(r.ok ? mailNotice(r.data as MailResult, sent, what) : { tone: "error", text: r.message ?? "Failed" });
   }
 
   return (
-    <dialog
-      ref={ref}
+    <SidePanel
+      testId="user-panel"
       onClose={onClose}
-      // A click on the dialog element itself is a click on the backdrop.
-      onClick={(e) => e.target === ref.current && ref.current?.close()}
-      aria-labelledby="user-panel-title"
-      data-testid="user-panel"
-      className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-md border-l border-border/70 bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/50"
+      icon={<UserAvatar user={u} />}
+      title={
+        <>
+          {name}
+          {self && <span className="ml-2 text-[12px] font-normal text-fg-muted">(you)</span>}
+        </>
+      }
+      subtitle={`${ROLE_LABEL[u.role]} · ${STATUS_META[status].label} · ${local ? "Password" : "Microsoft"}`}
     >
-      <div className="flex h-full flex-col">
-        <header className="flex items-center gap-3 border-b border-border/50 px-5 py-4">
-          <UserAvatar user={u} />
-          <div className="min-w-0 flex-1">
-            <h2 id="user-panel-title" className="truncate text-sm font-semibold">
-              {name}
-              {self && <span className="ml-2 text-[11px] font-normal text-fg-muted">(you)</span>}
-            </h2>
-            <p className="text-[11px] text-fg-muted">
-              {ROLE_LABEL[u.role]} · {STATUS_META[status].label} · {local ? "Password" : "Microsoft"}
-            </p>
-          </div>
-          <Button size="sm" variant="ghost" onClick={() => ref.current?.close()} aria-label="Close" data-testid="user-panel-close">
-            ✕
-          </Button>
-        </header>
-
-        <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
           <NoticeBanner notice={notice} />
 
-          <Section title="Sign-in & recovery">
+          <PanelSection title="Sign-in & recovery">
             {local ? (
               <>
                 <EmailsForm key={`${u.email}|${u.recoveryEmail}`} user={u} onSave={(body) => patch(body, `Emails of ${name} saved.`)} />
-                <label className="flex items-start justify-between gap-4 rounded-lg border border-border/60 bg-surface-2/30 p-3">
-                  <span>
+                <label className="flex items-start gap-3 rounded-lg border border-border/60 bg-surface-2/30 p-3">
+                  <span className="order-2">
                     <span className="block text-sm font-medium">Allow self-service password reset</span>
                     <span className="mt-0.5 block text-xs text-fg-muted">
                       {u.selfResetEnabled && !u.email && !u.recoveryEmail
@@ -86,8 +67,7 @@ export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onCl
                   </span>
                   <input
                     type="checkbox"
-                    role="switch"
-                    className="relative mt-0.5 h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full border border-border bg-surface-2 transition-colors before:absolute before:left-0.5 before:top-0.5 before:h-3.5 before:w-3.5 before:rounded-full before:bg-fg-muted before:transition-transform checked:border-primary checked:bg-primary checked:before:translate-x-4 checked:before:bg-primary-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="order-1 mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-primary"
                     data-testid={`user-self-reset-${u.username}`}
                     checked={u.selfResetEnabled}
                     onChange={(e) => {
@@ -103,9 +83,9 @@ export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onCl
                 managed in Entra ID.
               </p>
             )}
-          </Section>
+          </PanelSection>
 
-          <Section title="Role">
+          <PanelSection title="Role">
             <Select
               aria-label={`Role for ${u.username}`}
               data-testid={`user-role-${u.username}`}
@@ -119,9 +99,13 @@ export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onCl
               ))}
             </Select>
             <p className="text-xs text-fg-muted">{ROLE_DESCRIPTION[u.role]}</p>
-          </Section>
+          </PanelSection>
 
-          <Section title="Access">
+          <PanelSection title="Gets reports">
+            <UserGroups user={u} setNotice={setNotice} />
+          </PanelSection>
+
+          <PanelSection title="Access">
             {local && (
               <>
                 <Button
@@ -164,10 +148,10 @@ export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onCl
                 Sign out everywhere
               </Button>
             )}
-          </Section>
+          </PanelSection>
 
           {!self && (
-            <Section title="Danger zone" className="border-t border-danger/20 pt-5">
+            <PanelSection title="Danger zone" className="border-t border-danger/20 pt-5">
               <div className="flex gap-2">
                 <Button
                   size="sm"
@@ -205,22 +189,12 @@ export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onCl
                   </Button>
                 )}
               </div>
-            </Section>
+            </PanelSection>
           )}
-        </div>
-      </div>
-    </dialog>
+    </SidePanel>
   );
 }
 
-function Section({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
-  return (
-    <section className={cn("space-y-2.5", className)}>
-      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">{title}</h3>
-      {children}
-    </section>
-  );
-}
 
 /** Email and recovery email, saved together. Only changed fields are sent. */
 function EmailsForm({ user: u, onSave }: { user: UserRow; onSave: (body: object) => Promise<CallResult> }) {
@@ -255,7 +229,7 @@ function EmailsForm({ user: u, onSave }: { user: UserRow; onSave: (body: object)
             />
           </div>
         ) : (
-          <button type="button" className="mt-1.5 text-[11px] font-medium text-primary hover:underline" onClick={() => setPicking(true)}>
+          <button type="button" className="mt-1.5 text-[12px] font-medium text-primary hover:underline" onClick={() => setPicking(true)}>
             Pick from Entra ID
           </button>
         )}
@@ -269,7 +243,7 @@ function EmailsForm({ user: u, onSave }: { user: UserRow; onSave: (body: object)
           value={recovery}
           onChange={(e) => setRecovery(e.target.value)}
         />
-        <p className="mt-1.5 text-[11px] text-fg-muted">If set, password reset codes go here instead.</p>
+        <p className="mt-1.5 text-[12px] text-fg-muted">If set, password reset codes go here instead.</p>
       </div>
       {Object.keys(changes).length > 0 && (
         <Button size="sm" type="submit" variant="primary" data-testid="user-email-save">

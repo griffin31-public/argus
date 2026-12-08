@@ -82,6 +82,17 @@ export const executionsDao = {
       .all();
   },
 
+  /** Like forJob, without the stored report HTML (for run history lists). */
+  summariesForJob(jobId: string, limit = 50): ExecutionSummary[] {
+    return getDb()
+      .select(SUMMARY_COLUMNS)
+      .from(executions)
+      .where(eq(executions.jobId, jobId))
+      .orderBy(desc(executions.startedAt))
+      .limit(limit)
+      .all();
+  },
+
   /** Latest execution summary (without outputHtml) per job id in 2 fast indexed queries. */
   latestByJobIds(jobIds: string[]): Map<string, ExecutionSummary> {
     const out = new Map<string, ExecutionSummary>();
@@ -158,6 +169,16 @@ export const executionsDao = {
       .limit(1)
       .get();
     return row ? row.recordsProcessed : null;
+  },
+
+  /** Metric snapshots for a job since `sinceIso`, oldest first (dashboard trend). */
+  metricHistory(jobId: string, sinceIso: string): Array<{ startedAt: string; metricsSnapshot: Record<string, number> | null }> {
+    return getDb()
+      .select({ startedAt: executions.startedAt, metricsSnapshot: executions.metricsSnapshot })
+      .from(executions)
+      .where(and(eq(executions.jobId, jobId), gte(executions.startedAt, sinceIso), isNotNull(executions.metricsSnapshot)))
+      .orderBy(executions.startedAt)
+      .all();
   },
 
   /** Most recent prior value of `metric` from metricsSnapshot (skips runs without snapshots and omits outputHtml). */

@@ -15,6 +15,7 @@ permissions:
 prerequisites:
   - "Microsoft Entra ID P1 or P2 (authentication methods registration report)"
 schedule: weekly
+kpi: { metric: registeredPercent, label: MFA coverage, unit: "%", good: up }
 group: Argus - Identity & Access
 tags:
   - mfa

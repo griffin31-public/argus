@@ -1,4 +1,4 @@
-import { effectiveSender } from "@/services/graph/capabilities";
+import { assertMailSendGranted, effectiveSender } from "@/services/graph/capabilities";
 import { z } from "zod";
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
@@ -32,11 +32,7 @@ export async function POST(req: Request) {
     }
 
     const m365 = integrationsDao.findByProvider("microsoft365");
-    const grantedScopes = Array.isArray(m365?.config?.grantedScopes) ? (m365.config.grantedScopes as string[]) : [];
-    const hasMailSend = settings.permissionStatus === "ok" || grantedScopes.includes("Mail.Send");
-    if (!hasMailSend) {
-      throw new ValidationError("Mailbox not validated — run Test Connection in Settings → Integrations first.");
-    }
+    assertMailSendGranted(settings, m365?.config ?? {});
 
     const from = effectiveSender(settings).address ?? "";
     if (!from) {

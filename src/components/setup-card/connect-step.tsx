@@ -1,0 +1,164 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/primitives";
+import type { DeploySessionSnapshot } from "@/services/graph/provisioner";
+
+export const REPORTING = "/settings/integrations/reporting";
+const deployPath = (provider: string) => `/api/integrations/${provider}/deploy`;
+/** The running deploy, so closing the card or reloading picks it up again. */
+const sessionKey = (provider: string) =>
+  provider === "microsoft365" ? "argus.setup-card.deploy" : `argus.deploy.${provider}`;
+
+/**
+ * The same one-click deploy as Settings → Integrations (device-code sign-in as a
+ * Global Administrator), on the page where it is needed: setup card step 1 for the
+ * reporting app, the catalog for the automation app.
+ */
+export function ConnectStep({
+  connected,
+  tenant,
+  onConnected,
+  provider = "microsoft365",
+  label = "Deploy to Microsoft 365",
+  handByHandHref = REPORTING,
+}: {
+  connected: boolean;
+  tenant: string;
+  onConnected: () => void;
+  provider?: string;
+  label?: string;
+  handByHandHref?: string;
+}) {
+  const DEPLOY = deployPath(provider);
+  const SESSION_KEY = sessionKey(provider);
+  const [session, setSession] = useState<DeploySessionSnapshot | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const poll = useCallback(async (id: string) => {
+    const b = await fetch(`${DEPLOY}/${id}`).then((r) => r.json());
+    if (!b.success) {
+      // Sessions live in memory: a restart forgets them. Start over.
+      window.localStorage.removeItem(SESSION_KEY);
+      setSession(null);
+      return;
+    }
+    setSession(b.data as DeploySessionSnapshot);
+  }, [DEPLOY, SESSION_KEY]);
+
+  // Resume a deploy started before the card was closed or the page reloaded.
+  useEffect(() => {
+    const id = window.localStorage.getItem(SESSION_KEY);
+    if (id && !connected) void poll(id);
+  }, [connected, poll, SESSION_KEY]);
+
+  // Keep polling while Microsoft sign-in or the deploy itself is in progress.
+  useEffect(() => {
+    if (!session || (session.phase !== "awaiting_login" && session.phase !== "running")) return;
+    const ms = Math.max(3, session.deviceCode?.intervalSec ?? 3) * 1000;
+    const t = window.setTimeout(() => void poll(session.id), ms);
+    return () => window.clearTimeout(t);
+  }, [session, poll]);
+
+  useEffect(() => {
+    if (session?.phase !== "succeeded") return;
+    window.localStorage.removeItem(SESSION_KEY);
+    onConnected();
+  }, [session?.phase, onConnected, SESSION_KEY]);
+
+  async function start() {
+    setBusy(true);
+    setError(null);
+    try {
+      const b = await fetch(`${DEPLOY}/start`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mode: "create" }),
+      }).then((r) => r.json());
+      if (!b.success) {
+        setError(b.error?.message ?? "Could not start the deployment.");
+        return;
+      }
+      const snap = b.data as DeploySessionSnapshot;
+      window.localStorage.setItem(SESSION_KEY, snap.id);
+      setSession(snap);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyCode(code: string) {
+    await navigator.clipboard?.writeText(code).catch(() => undefined);
+    setCopied(true);
+  }
+
+  if (connected) {
+    return (
+      <p className="rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-fg" data-testid="setup-connected">
+        ✓ Connected to {tenant}
+      </p>
+    );
+  }
+
+  const handByHand = (
+    <p className="text-xs text-fg-muted">
+      Can&apos;t sign in as a Global Administrator right now?{" "}
+      <a href={handByHandHref} className="font-medium text-primary hover:underline">Set it up by hand</a> or choose Later.
+    </p>
+  );
+
+  if (session?.phase === "awaiting_login" && session.deviceCode) {
+    const { userCode, verificationUri } = session.deviceCode;
+    return (
+      <div className="space-y-3 rounded-lg border border-border p-4" data-testid="setup-device-code">
+        <p className="text-sm text-fg">Open Microsoft sign-in and enter this code:</p>
+        <p className="font-mono text-2xl font-semibold tracking-[0.12em] text-fg">{userCode}</p>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href={verificationUri}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-fg hover:bg-primary/90"
+          >
+            Open Microsoft sign-in ↗
+          </a>
+          <Button variant="outline" onClick={() => void copyCode(userCode)}>{copied ? "Copied" : "Copy code"}</Button>
+        </div>
+        <p className="text-xs text-fg-muted">Sign in as a Global Administrator. This continues on its own.</p>
+      </div>
+    );
+  }
+
+  if (session?.phase === "running") {
+    const doneCount = session.steps.filter((s) => s.status === "done").length;
+    const current = session.steps.find((s) => s.status === "running");
+    return (
+      <div className="space-y-2 rounded-lg border border-border p-4" role="status" data-testid="setup-deploying">
+        <p className="text-sm font-medium text-fg">Setting up Argus in your tenant…</p>
+        <div className="h-1.5 overflow-hidden rounded-full bg-border/60">
+          <div className="h-full bg-primary transition-all" style={{ width: `${Math.round((doneCount / session.steps.length) * 100)}%` }} />
+        </div>
+        <p className="text-xs text-fg-muted">
+          Step {Math.min(doneCount + 1, session.steps.length)} of {session.steps.length}: {current?.label ?? "Finishing"}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {session?.phase === "failed" && (
+        <p className="text-sm text-danger" role="alert">{session.error ?? "The deployment failed."}</p>
+      )}
+      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+      <Button onClick={() => void start()} disabled={busy} data-testid="setup-deploy">
+        {busy ? "Starting…" : session?.phase === "failed" ? "Try again" : label}
+      </Button>
+      {handByHand}
+    </div>
+  );
+}

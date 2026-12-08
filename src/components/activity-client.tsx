@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Segmented } from "@/components/ui/primitives";
+import { Label, Select } from "@/components/ui/primitives";
 import { ActivityRuns } from "@/components/activity-runs";
 import { ActivityLogs } from "@/components/activity-logs";
 
@@ -25,15 +25,13 @@ export function ActivityClient({
 
   return (
     <div className="space-y-4" data-testid="activity-page">
-      <Segmented<ActivityTab>
-        options={[
-          { value: "runs", label: "Runs" },
-          { value: "logs", label: "Logs & events" },
-        ]}
-        value={tab}
-        onChange={switchTab}
-        testIdPrefix="activity-"
-      />
+      <div className="max-w-xs">
+        <Label htmlFor="activity-show">Show</Label>
+        <Select id="activity-show" value={tab} onChange={(e) => switchTab(e.target.value as ActivityTab)} data-testid="activity-show">
+          <option value="runs">Runs</option>
+          <option value="logs">Logs &amp; events</option>
+        </Select>
+      </div>
       {tab === "runs" ? <ActivityRuns initialSource={initialSource} /> : <ActivityLogs />}
     </div>
   );
