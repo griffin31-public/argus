@@ -108,7 +108,7 @@ export function MailboxStep({
             : "Microsoft is applying the new app's permissions. This usually takes 1–5 minutes; the test email unlocks on its own."}
         </p>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="flex flex-col gap-4">
         <div>
           <Label htmlFor="setup-send-from">Send from</Label>
           {options.length > 0 ? (
@@ -133,7 +133,7 @@ export function MailboxStep({
       {ready && from && !hasMailSend && (
         <p className="text-xs text-warning">Argus can&apos;t send mail yet: grant Mail.Send on the <a href={REPORTING} className="underline">Microsoft 365 page</a>.</p>
       )}
-      <Button variant="outline" disabled={busy || !ready || !from || !sendTo.includes("@")} onClick={() => void sendTest()} data-testid="setup-test-email">
+      <Button variant="outline" disabled={busy || !ready || !from || !hasMailSend || !sendTo.includes("@")} onClick={() => void sendTest()} data-testid="setup-test-email">
         {busy ? "Sending…" : "Send test email"}
       </Button>
       {msg && <p className={msg.ok ? "text-sm text-success" : "text-sm text-danger"} role="status">{msg.text}</p>}
