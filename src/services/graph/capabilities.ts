@@ -72,6 +72,15 @@ export function mailSendGranted(settings = settingsDao.get(), cfg: Record<string
   return settings.permissionStatus === "ok" || grantedScopes(cfg).includes("Mail.Send");
 }
 
+/** Server-side gate for every send path: no Mail.Send, no email. */
+export function assertMailSendGranted(settings = settingsDao.get(), cfg: Record<string, unknown> = m365Config()): void {
+  if (!mailSendGranted(settings, cfg)) {
+    throw new ValidationError(
+      "Mail.Send isn't granted to Argus's app, so it can't send email. Grant it in Settings → Integrations → Microsoft 365 (/settings/integrations/reporting).",
+    );
+  }
+}
+
 function m365Config(): Record<string, unknown> {
   return (integrationsDao.findByProvider("microsoft365")?.config ?? {}) as Record<string, unknown>;
 }

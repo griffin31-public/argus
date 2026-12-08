@@ -10,6 +10,7 @@ import {
   verifyMailbox,
   type TenantMailbox,
 } from "@/services/graph/mailboxes";
+import { assertMailSendGranted } from "@/services/graph/capabilities";
 import { ok, fail } from "@/lib/api";
 import { ValidationError } from "@/lib/errors";
 import { mailboxActionSchema, parseBody } from "@/lib/validation";
@@ -141,6 +142,7 @@ export async function POST(req: Request, { params }: Ctx) {
     }
 
     // action === "test-send"
+    assertMailSendGranted(settings, m365?.config ?? {});
     const from = (input.from || settings.fromAddress || vaultService.get("mailbox") || "").trim();
     if (!from) {
       throw new ValidationError("Select or verify a sender mailbox before sending a test email.");
