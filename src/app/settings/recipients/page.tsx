@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { IconPlus } from "@/components/icons";
-import { GroupPanel, type SenderItem } from "@/components/recipients/group-panel";
+import { GroupPanel, type DirectoryStatus, type SenderItem } from "@/components/recipients/group-panel";
 import { api, type Msg, type RecipientGroupItem } from "@/components/recipients/types";
 import { Button, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,7 @@ export default function GroupsPage() {
   const [groups, setGroups] = useState<RecipientGroupItem[]>([]);
   const [senders, setSenders] = useState<SenderItem[]>([]);
   const [entraGroups, setEntraGroups] = useState<Array<{ id: string; displayName: string }>>([]);
-  const [directoryConnected, setDirectoryConnected] = useState(false);
+  const [directoryStatus, setDirectoryStatus] = useState<DirectoryStatus>("loading");
   const [panel, setPanel] = useState<"new" | string | null>(null);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<Msg>(null);
@@ -33,13 +33,24 @@ export default function GroupsPage() {
       if (r.ok) setGroups(r.data);
       setLoading(false);
     });
-    void api<{ connected: boolean; items: Array<{ id: string; displayName: string }> }>("/api/directory?kind=groups").then((r) => {
-      if (!r.ok) return;
-      setDirectoryConnected(Boolean(r.data.connected));
-      setEntraGroups(r.data.items ?? []);
-    });
     void loadSenders();
   }, [loadSenders]);
+
+  function openPanel(id: string) {
+    setDirectoryStatus("loading");
+    setPanel(id);
+  }
+
+  // Entra groups are read again each time the panel opens: Microsoft 365 may have been
+  // connected since this page loaded (the setup card works on every page).
+  useEffect(() => {
+    if (!panel) return;
+    void api<{ connected: boolean; items: Array<{ id: string; displayName: string }> }>("/api/directory?kind=groups").then((r) => {
+      if (!r.ok) return setDirectoryStatus("error");
+      setDirectoryStatus(r.data.connected ? "connected" : "disconnected");
+      setEntraGroups(r.data.items ?? []);
+    });
+  }, [panel]);
 
   const usedBy = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -60,7 +71,7 @@ export default function GroupsPage() {
     <div className="space-y-5" data-testid="recipients-panel">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-fg-muted">Groups of people who get reports, in Entra ID or kept in Argus. Click a group to change it.</p>
-        <Button size="sm" onClick={() => setPanel("new")} data-testid="toggle-create-group">
+        <Button size="sm" onClick={() => openPanel("new")} data-testid="toggle-create-group">
           <IconPlus className="h-3.5 w-3.5" /> New group
         </Button>
       </div>
@@ -94,7 +105,7 @@ export default function GroupsPage() {
               {groups.map((g) => {
                 const uses = usedBy.get(g.id) ?? [];
                 return (
-                  <tr key={g.id} onClick={() => setPanel(g.id)} className="cursor-pointer transition-colors hover:bg-surface-2/40" data-testid={`group-row-${g.id}`}>
+                  <tr key={g.id} onClick={() => openPanel(g.id)} className="cursor-pointer transition-colors hover:bg-surface-2/40" data-testid={`group-row-${g.id}`}>
                     <td className="px-4 py-3">
                       <button type="button" className="text-left font-medium text-fg hover:underline">{g.name}</button>
                       {g.lastSyncError && <span className="ml-2 text-[12px] text-warning">sync problem</span>}
@@ -115,7 +126,7 @@ export default function GroupsPage() {
           key={panel}
           group={open}
           entraGroups={entraGroups}
-          directoryConnected={directoryConnected}
+          directoryStatus={directoryStatus}
           senders={senders}
           onSaved={(g) => {
             upsert(g);

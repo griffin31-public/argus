@@ -379,4 +379,22 @@ test.describe("Argus — navigation & workflows", () => {
     await panel.getByText("Use existing mailbox").click();
     await expect(page.getByTestId("existing-mailbox-input")).toBeVisible();
   });
+
+  test("recipients: Entra groups are read when the panel opens, not only when the page loads", async ({ page }) => {
+    // Microsoft 365 gets connected after Groups is opened (the setup card works on every page).
+    let connected = false;
+    await page.route("**/api/directory?kind=groups*", (r) =>
+      r.fulfill({
+        json: { success: true, data: connected ? { connected: true, items: [{ id: "g1", displayName: "Helpdesk" }] } : { connected: false, items: [] } },
+      }),
+    );
+    await page.goto("/settings/recipients");
+    await expect(page.getByTestId("recipients-panel")).toBeVisible();
+    connected = true;
+    await page.getByTestId("toggle-create-group").click();
+    await page.getByTestId("group-panel").getByTestId("new-group-kind").selectOption("link_entra");
+    const select = page.getByTestId("link-entra-select");
+    await expect(select).toContainText("Helpdesk");
+    await expect(select).not.toContainText("Connect Microsoft 365 first");
+  });
 });

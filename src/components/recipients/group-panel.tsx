@@ -30,10 +30,19 @@ const kindOf = (g: RecipientGroupItem | null): GroupKind =>
  * with an Entra lookup, and "Where to" (the reports and automations that email it).
  * On an existing group people save at once; name, type and Where to save with Save.
  */
+/** Where the Entra group list stands, for the dropdown's empty label. */
+export type DirectoryStatus = "loading" | "connected" | "disconnected" | "error";
+const DIRECTORY_EMPTY_LABEL: Record<DirectoryStatus, string> = {
+  loading: "Loading Entra groups…",
+  connected: "No Entra groups found",
+  disconnected: "Connect Microsoft 365 first",
+  error: "Couldn't load Entra groups",
+};
+
 export function GroupPanel({
   group,
   entraGroups,
-  directoryConnected,
+  directoryStatus,
   senders,
   onSaved,
   onDeleted,
@@ -42,7 +51,7 @@ export function GroupPanel({
 }: {
   group: RecipientGroupItem | null;
   entraGroups: Array<{ id: string; displayName: string }>;
-  directoryConnected: boolean;
+  directoryStatus: DirectoryStatus;
   senders: SenderItem[];
   onSaved: (g: RecipientGroupItem) => void;
   onDeleted: () => void;
@@ -204,7 +213,7 @@ export function GroupPanel({
         <div>
           <Label htmlFor="group-entra">Entra group</Label>
           <Select id="group-entra" value={entraId} onChange={(e) => setEntraId(e.target.value)} disabled={!entraGroups.length} data-testid="link-entra-select">
-            <option value="">{entraGroups.length ? "Pick a group…" : directoryConnected ? "No Entra groups found" : "Connect Microsoft 365 first"}</option>
+            <option value="">{entraGroups.length ? "Pick a group…" : DIRECTORY_EMPTY_LABEL[directoryStatus]}</option>
             {entraGroups.map((g) => (
               <option key={g.id} value={g.id}>{g.displayName}</option>
             ))}
