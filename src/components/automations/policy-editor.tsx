@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, CardContent } from "@/components/ui/primitives";
+import { Button, Card, CardContent, Select } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { automationApi, draftToBody, PolicyFields, type PolicyDraft } from "@/components/automations-client";
 import type { AutomationParamField } from "@/services/automations/types";
@@ -125,26 +125,31 @@ export function PolicyEditor({ policy, initial, paramSchema, recipientGroups, au
 
       <Card>
         <CardContent className="space-y-3">
-          <h2 className="text-sm font-semibold text-fg">Mode</h2>
-          <div role="radiogroup" aria-label="Mode" className="flex flex-wrap gap-2">
-            {(["audit", "enforce"] as const).map((m) => (
-              <Button
-                key={m}
-                role="radio"
-                aria-checked={policy.mode === m}
-                variant={policy.mode === m ? "primary" : "outline"}
-                disabled={busy !== null || (m === "enforce" && policy.mode !== "enforce" && !auditedSinceChange)}
-                onClick={() => {
-                  if (m === policy.mode) return;
-                  if (m === "enforce") return setConfirming(true);
-                  void act("mode", () => put({ mode: "audit" }), "Back in Audit mode");
-                }}
-                data-testid={`policy-mode-${m}`}
-              >
-                {m === "audit" ? "Audit: only report" : "Enforce: make changes"}
-              </Button>
-            ))}
-          </div>
+          <h2 className="text-sm font-semibold text-fg">
+            <label htmlFor="policy-mode">Mode</label>
+          </h2>
+          {/* While the Enforce confirm is open the select shows "enforce"; Cancel puts it back. */}
+          <Select
+            id="policy-mode"
+            value={confirming ? "enforce" : policy.mode}
+            disabled={busy !== null}
+            onChange={(e) => {
+              const m = e.target.value as "audit" | "enforce";
+              if (m === policy.mode) return setConfirming(false);
+              if (m === "enforce") return setConfirming(true);
+              void act("mode", () => put({ mode: "audit" }), "Back in Audit mode");
+            }}
+            data-testid="policy-mode"
+          >
+            <option value="audit" data-testid="policy-mode-audit">Audit: only report</option>
+            <option
+              value="enforce"
+              disabled={policy.mode !== "enforce" && !auditedSinceChange}
+              data-testid="policy-mode-enforce"
+            >
+              Enforce: make changes
+            </option>
+          </Select>
           <p className="text-xs text-fg-muted">{MODE_HINT[policy.mode]}</p>
           {policy.mode === "audit" && !auditedSinceChange && (
             <p className="text-xs text-fg-muted">Run an audit first. Then you can enforce.</p>
