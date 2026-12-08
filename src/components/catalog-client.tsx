@@ -60,7 +60,7 @@ type CategoryFilter = "all" | CatalogCategory;
 const STATE_META: Record<CatalogState, { label: string; cls: string; dot: string }> = {
   automated: { label: "Automated", cls: "border-success/35 bg-success/10 text-success", dot: "bg-success" },
   paused: { label: "Paused", cls: "border-warning/35 bg-warning/10 text-warning", dot: "bg-warning" },
-  available: { label: "Not set up", cls: "border-border/70 bg-surface-2/60 text-fg-muted", dot: "bg-fg-muted/60" },
+  available: { label: "Not set up", cls: "border-border-subtle bg-surface-2/60 text-fg-muted", dot: "bg-fg-muted/60" },
 };
 
 const TYPE_META: Record<CatalogItemType, { label: string; plural: string; cls: string }> = {
@@ -146,7 +146,7 @@ function Chip({
         "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors duration-150",
         active
           ? "border-primary/45 bg-primary/12 text-fg"
-          : "border-border/60 bg-surface text-fg-muted hover:border-border hover:text-fg",
+          : "border-border-subtle bg-surface text-fg-muted hover:border-border hover:text-fg",
       )}
     >
       {children}
@@ -168,7 +168,7 @@ function FacetSection({
   children: React.ReactNode;
 }) {
   return (
-    <details open={open} className="group/facet border-b border-border/40 py-1" data-testid={testId}>
+    <details open={open} className="group/facet border-b border-border-subtle py-1" data-testid={testId}>
       <summary className="flex cursor-pointer list-none items-center justify-between rounded-md px-1 py-1.5 text-xs font-semibold text-fg hover:text-fg [&::-webkit-details-marker]:hidden">
         {title}
         <span aria-hidden className="text-[11px] text-fg-muted transition-transform group-open/facet:rotate-90">
@@ -267,7 +267,7 @@ function OriginTag({ origin, testId }: { origin: CatalogItem["origin"]; testId?:
     <span
       data-testid={testId}
       data-origin={origin}
-      className="inline-flex w-fit items-center gap-1.5 rounded-full border border-border/70 px-2 py-0.5 text-[11px] font-medium text-fg-muted"
+      className="inline-flex w-fit items-center gap-1.5 rounded-full border border-border-subtle px-2 py-0.5 text-[11px] font-medium text-fg-muted"
     >
       {origin === "community" && <IconUsers className="h-3 w-3" />}
       {CATALOG_ORIGIN_LABEL[origin]}
@@ -742,7 +742,7 @@ export function CatalogClient({
       {/* Curated Solution Packs shelf (report packs + automation packs) */}
       {!anyFilter && visiblePacks.length > 0 && (
         <details
-          className="group/packs mb-5 rounded-xl border border-border/60 bg-surface px-4 py-3"
+          className="group/packs mb-5 rounded-xl border border-border-subtle bg-surface px-4 py-3"
           data-testid="catalog-packs"
           aria-label="Curated solution packs"
         >
@@ -780,7 +780,7 @@ export function CatalogClient({
                   key={pack.key}
                   data-testid={`catalog-pack-${pack.id}`}
                   data-pack-type={pack.type}
-                  className="flex flex-col justify-between gap-3 rounded-xl border border-border/70 bg-surface p-3.5 transition-colors hover:border-border"
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-border-subtle bg-surface p-3.5 transition-colors hover:border-border"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
@@ -800,7 +800,7 @@ export function CatalogClient({
                           "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium",
                           remainingCount === 0
                             ? "border-success/35 bg-success/10 text-success"
-                            : "border-border/60 bg-surface-2/60 text-fg-muted",
+                            : "border-border-subtle bg-surface-2/60 text-fg-muted",
                         )}
                       >
                         {remainingCount === 0 ? "✓ All set up" : `${activeInPack}/${packItems.length} set up`}
@@ -1005,7 +1005,7 @@ export function CatalogClient({
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as CatalogSortMode)}
               data-testid="catalog-sort"
-              className="argus-select h-9 rounded-md border border-border/70 bg-surface px-2.5 pr-7 text-xs font-medium text-fg focus:border-primary focus:outline-none"
+              className="argus-select h-9 rounded-md border border-border-subtle bg-surface px-2.5 pr-7 text-xs font-medium text-fg focus:border-primary focus:outline-none"
             >
               <option value="recommended">Recommended</option>
               <option value="active-first">Active first</option>
@@ -1016,7 +1016,7 @@ export function CatalogClient({
               value={viewMode}
               onChange={(e) => setViewMode(e.target.value as ViewMode)}
               data-testid="catalog-view"
-              className="argus-select h-9 rounded-md border border-border/70 bg-surface px-2.5 pr-7 text-xs font-medium text-fg focus:border-primary focus:outline-none"
+              className="argus-select h-9 rounded-md border border-border-subtle bg-surface px-2.5 pr-7 text-xs font-medium text-fg focus:border-primary focus:outline-none"
             >
               <option value="cards">Cards</option>
               <option value="list">List</option>
@@ -1068,7 +1068,7 @@ export function CatalogClient({
                     openDrawer(item.key);
                   }
                 }}
-                className="group flex h-full cursor-pointer flex-col gap-2.5 rounded-xl border bg-surface p-4 transition-colors duration-150 hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring border-border/60"
+                className="group flex h-full cursor-pointer flex-col gap-2.5 rounded-xl border bg-surface p-4 transition-colors duration-150 hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring border-border-subtle"
               >
                 <OriginTag
                   origin={item.origin}
@@ -1077,7 +1077,7 @@ export function CatalogClient({
                 {/* Title row: icon + name, with only the signals that matter at a glance on the right */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-surface-2/70 transition-colors group-hover:border-primary/35">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface-2/70 transition-colors group-hover:border-primary/35">
                       {/* Single SVG inside card tile (AC-UI9) */}
                       <WorkloadIcon icon={item.icon} className="h-[18px] w-[18px]" />
                     </span>
@@ -1122,7 +1122,7 @@ export function CatalogClient({
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-border/75 bg-surface" data-testid="catalog-list">
-          <div className="divide-y divide-border/50">
+          <div className="divide-y divide-border-subtle">
             {filtered.map((item) => {
               const readiness = readinessFor(item);
               const cadence = CADENCE_LABEL[item.recommendedSchedule];
@@ -1143,7 +1143,7 @@ export function CatalogClient({
                   className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs transition-colors hover:bg-surface-2/30"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-surface-2/70">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface-2/70">
                       <WorkloadIcon icon={item.icon} className="h-4 w-4" />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -1196,10 +1196,10 @@ export function CatalogClient({
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             data-testid="catalog-drawer-backdrop"
           />
-          <div className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col border-l border-border/70 bg-bg shadow-elevated animate-fade-in">
-            <div className="flex items-start justify-between gap-3 border-b border-border/50 px-5 py-4">
+          <div className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col border-l border-border-subtle bg-bg shadow-elevated animate-fade-in">
+            <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-5 py-4">
               <div className="flex min-w-0 items-start gap-3">
-                <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-surface-2/80">
+                <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface-2/80">
                   <WorkloadIcon icon={selected.icon} className="h-6 w-6" />
                 </span>
                 <div className="min-w-0 space-y-1.5">
@@ -1252,7 +1252,7 @@ export function CatalogClient({
               {/* Report ↔ automation link */}
               {selected.type === "report" && (pairedAutomations.get(selected.id)?.length ?? 0) > 0 && (
                 <div
-                  className="rounded-lg border border-border/60 border-l-2 border-l-primary/70 bg-surface px-3.5 py-2.5 text-xs"
+                  className="rounded-lg border border-border-subtle border-l-2 border-l-primary/70 bg-surface px-3.5 py-2.5 text-xs"
                   data-testid="catalog-drawer-automations"
                 >
                   <p className="font-semibold text-fg">Can be automated</p>
@@ -1271,7 +1271,7 @@ export function CatalogClient({
               )}
               {selected.type === "automation" && selected.pairedReportId && reportById.has(selected.pairedReportId) && (
                 <div
-                  className="rounded-lg border border-border/60 border-l-2 border-l-info/70 bg-surface px-3.5 py-2.5 text-xs"
+                  className="rounded-lg border border-border-subtle border-l-2 border-l-info/70 bg-surface px-3.5 py-2.5 text-xs"
                   data-testid="catalog-drawer-paired-report"
                 >
                   <p className="text-fg-muted">
@@ -1312,7 +1312,7 @@ export function CatalogClient({
                     {selected.metrics.map((metric) => (
                       <span
                         key={metric}
-                        className="rounded-md border border-border/60 bg-surface px-2.5 py-1 text-xs font-medium text-fg"
+                        className="rounded-md border border-border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-fg"
                       >
                         {metric}
                       </span>
@@ -1323,7 +1323,7 @@ export function CatalogClient({
 
               {selectedReport?.usageConcealmentNote && (
                 <div
-                  className="rounded-lg border border-border/60 border-l-2 border-l-accent/70 bg-surface px-3.5 py-2.5 text-xs text-fg-muted"
+                  className="rounded-lg border border-border-subtle border-l-2 border-l-accent/70 bg-surface px-3.5 py-2.5 text-xs text-fg-muted"
                   data-testid="usage-reports-notice"
                 >
                   <p className="font-semibold text-fg">Name concealment note</p>
@@ -1389,7 +1389,7 @@ export function CatalogClient({
                       return (
                         <div
                           key={p}
-                          className="flex items-center justify-between gap-2 rounded-md border border-border/50 bg-surface px-2.5 py-1.5 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-surface px-2.5 py-1.5 text-xs"
                         >
                           <span className="truncate text-[13px] text-fg">
                             {p}
@@ -1413,7 +1413,7 @@ export function CatalogClient({
               {selectedAutomation && selectedAutomation.paramSchema.length > 0 && (
                 <div data-testid="catalog-drawer-params">
                   <SectionLabel>Parameters ({selectedAutomation.paramSchema.length})</SectionLabel>
-                  <div className="divide-y divide-border/40 rounded-lg border border-border/50 bg-surface">
+                  <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
                     {selectedAutomation.paramSchema.map((f) => (
                       <div key={f.key} className="px-3 py-2 text-xs">
                         <div className="flex items-center justify-between gap-2">
@@ -1433,7 +1433,7 @@ export function CatalogClient({
               )}
 
               {/* Specification grid */}
-              <div className="grid grid-cols-2 gap-3 rounded-lg border border-border/50 bg-surface p-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-3 rounded-lg border border-border-subtle bg-surface p-3.5 text-xs">
                 <div>
                   <span className="block text-[11px] uppercase tracking-wider text-fg-muted/70">Recommended cadence</span>
                   <span className="mt-0.5 block font-medium capitalize text-fg">{selected.recommendedSchedule}</span>
@@ -1472,7 +1472,7 @@ export function CatalogClient({
                   <code className="mt-0.5 block truncate font-mono text-[12px] text-fg">{selected.id}</code>
                 </div>
                 {selectedReport?.recommendedGroup && (
-                  <div className="col-span-2 border-t border-border/40 pt-2">
+                  <div className="col-span-2 border-t border-border-subtle pt-2">
                     <span className="block text-[11px] uppercase tracking-wider text-fg-muted/70">Default recipient group</span>
                     <span className="mt-0.5 block font-medium text-fg">{selectedReport.recommendedGroup}</span>
                   </div>
@@ -1491,7 +1491,7 @@ export function CatalogClient({
                       : "None yet."}
                   </p>
                 ) : (
-                  <div className="divide-y divide-border/40 rounded-lg border border-border/50 bg-surface">
+                  <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
                     {selectedRunners.map((r) => (
                       <div key={r.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
                         <span className="min-w-0 truncate font-medium text-fg">
@@ -1534,7 +1534,7 @@ export function CatalogClient({
               )}
             </div>
 
-            <div className="flex items-center gap-2 border-t border-border/50 px-5 py-4">
+            <div className="flex items-center gap-2 border-t border-border-subtle px-5 py-4">
               {selected.type === "automation" ? (
                 <>
                   {selectedRunners.length > 0 && (
@@ -1544,7 +1544,7 @@ export function CatalogClient({
                   )}
                   <Button
                     type="button"
-                    variant="primary"
+                    variant="solid"
                     size="md"
                     className="flex-1 whitespace-nowrap"
                     data-testid="catalog-drawer-setup"
@@ -1570,7 +1570,7 @@ export function CatalogClient({
                   )}
                   <LinkButton
                     href={`?new=report:${encodeURIComponent(selected.id)}`}
-                    variant="primary"
+                    variant="solid"
                     size="md"
                     className="flex-1 whitespace-nowrap"
                     data-testid="catalog-drawer-create"

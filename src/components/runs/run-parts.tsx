@@ -69,7 +69,7 @@ export function RunHeader({
 
 export function RunSection({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
   return (
-    <section className="space-y-3 border-t border-border/50 pt-5" data-testid={testId}>
+    <section className="space-y-3 border-t border-border-subtle pt-5" data-testid={testId}>
       <h2 className="text-xs font-semibold uppercase tracking-wider text-fg-muted">{title}</h2>
       {children}
     </section>
@@ -93,7 +93,7 @@ export function Notice({ tone, title, children, testId }: { tone: "info" | "dang
 
 export function RunConsole({ logs }: { logs: Array<{ id: string; timestamp: string; level: string; message: string }> }) {
   return (
-    <details className="border-t border-border/50 pt-5" data-testid="run-console">
+    <details className="border-t border-border-subtle pt-5" data-testid="run-console">
       <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-fg-muted">
         Console · {logs.length} {logs.length === 1 ? "line" : "lines"}
       </summary>
@@ -128,7 +128,7 @@ export function RowsTable({ rows, total }: { rows: Array<Record<string, string |
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border/40">
+        <tbody className="divide-y divide-border-subtle">
           {rows.map((r, i) => (
             <tr key={i}>
               {cols.map((c) => (

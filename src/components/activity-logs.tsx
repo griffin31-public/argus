@@ -118,7 +118,7 @@ export function ActivityLogs() {
           hint="Logs appear here when reports and automations run, and when sign-ins, alerts or permission changes happen."
         />
       ) : (
-        <Card className="overflow-hidden border-border/40">
+        <Card className="overflow-hidden border-border-subtle">
           <div className="max-h-[72vh] overflow-auto">
             <div className="sticky top-0 z-10 border-b border-sidebar-border/40 bg-sidebar-bg px-4 py-2.5">
               <span className="text-[11px] font-medium uppercase tracking-widest text-sidebar-fg-muted/70" data-testid="log-count">

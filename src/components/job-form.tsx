@@ -361,7 +361,7 @@ export function JobForm({
               <p className="text-xs font-semibold text-fg">Microsoft Graph permissions for this report</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {requiredPermissions.map((perm) => (
-                  <span key={perm} className="rounded-md border border-border/60 bg-surface px-2 py-0.5 font-mono text-[11px] text-fg">{perm}</span>
+                  <span key={perm} className="rounded-md border border-border-subtle bg-surface px-2 py-0.5 font-mono text-[11px] text-fg">{perm}</span>
                 ))}
                 <span className="rounded-md border border-warning/40 bg-warning/10 px-2 py-0.5 font-mono text-[11px] text-warning">Mail.Send</span>
               </div>
@@ -383,7 +383,7 @@ export function JobForm({
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-fg-muted" data-testid="job-legacy-emails">
               Also sends to:
               {legacyEmails.map((e) => (
-                <span key={e} className="inline-flex items-center gap-1 rounded-md border border-border/60 px-2 py-0.5 text-fg">
+                <span key={e} className="inline-flex items-center gap-1 rounded-md border border-border-subtle px-2 py-0.5 text-fg">
                   {e}
                   <button type="button" aria-label={`Remove ${e}`} className="hover:text-danger" onClick={() => set("recipients", legacyEmails.filter((x) => x !== e).join(", "))}>×</button>
                 </span>
@@ -479,12 +479,13 @@ export function JobForm({
 
 
         {/* Actions */}
-        <div className="flex items-center gap-2 pt-1">
-          <Button variant="primary" onClick={submit} disabled={busy} data-testid="submit-job">
+        {/* DESIGN.md: Cancel first, the main action last on the right. */}
+        <div className="flex items-center justify-end gap-2 pt-1">
+          {err && <span className="mr-auto text-xs text-danger" data-testid="job-error">{err}</span>}
+          <Button variant="outline" onClick={() => (onDone ? onDone() : router.push("/jobs"))} disabled={busy}>Cancel</Button>
+          <Button variant="solid" onClick={submit} disabled={busy} data-testid="submit-job">
             {busy ? "Saving…" : mode === "edit" ? "Save changes" : "Add report"}
           </Button>
-          <Button variant="ghost" onClick={() => (onDone ? onDone() : router.push("/jobs"))} disabled={busy}>Cancel</Button>
-          {err && <span className="text-xs text-danger" data-testid="job-error">{err}</span>}
         </div>
     </>
   );

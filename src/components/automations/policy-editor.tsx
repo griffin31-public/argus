@@ -85,7 +85,7 @@ export function PolicyEditor({ policy, initial, paramSchema, recipientGroups, au
             onChange={setDraft}
             hasCron={policy.cronExpression !== null}
           />
-          <div className="flex flex-wrap gap-2 border-t border-border/50 pt-4">
+          <div className="flex flex-wrap gap-2 border-t border-border-subtle pt-4">
             <Button
               disabled={busy !== null || !draft.name.trim()}
               onClick={() => act("save", () => put(draftToBody(draft, policy.cronExpression)), "Saved")}

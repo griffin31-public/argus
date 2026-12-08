@@ -42,7 +42,7 @@ export const SEVERITY_CLS: Record<AgentFinding["severity"], string> = {
   high: "bg-danger/8 text-danger border-danger/20",
   medium: "bg-warning/8 text-warning border-warning/20",
   low: "bg-info/8 text-info border-info/20",
-  info: "bg-surface-2 text-fg-muted border-border/50",
+  info: "bg-surface-2 text-fg-muted border-border-subtle",
 };
 
 export function SeverityBadge({ severity, count }: { severity: AgentFinding["severity"]; count?: number }) {

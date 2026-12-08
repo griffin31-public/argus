@@ -79,7 +79,7 @@ function Help({ target }: { target: Target }) {
       </>
     ),
   };
-  return <p className="rounded-lg border border-border/60 bg-surface-2/60 px-3 py-2 text-[12px] leading-relaxed text-fg-muted">{steps[target]}</p>;
+  return <p className="rounded-lg border border-border-subtle bg-surface-2/60 px-3 py-2 text-[12px] leading-relaxed text-fg-muted">{steps[target]}</p>;
 }
 
 /** Backups (sidebar): settings rows, each opening its side panel (docs/DESIGN.md). */
@@ -277,7 +277,7 @@ export function BackupsClient() {
                   <th className="py-1.5 text-right font-medium">Size</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/40">
+              <tbody className="divide-y divide-border-subtle">
                 {view.snapshots.slice(0, 12).map((s) => (
                   <tr key={s.name} title={s.name}>
                     <td className="py-1.5 text-fg">{fmtDate(s.takenAt)}</td>
@@ -379,7 +379,7 @@ export function BackupsClient() {
             only with this server&apos;s master key: <code>bun run db:backup --decrypt in.db.enc out.db</code>.
           </p>
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-4">
+          <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-4">
             <Button onClick={() => void save()} disabled={!canSave} data-testid="bk-save">
               {busy === "save" ? "Saving…" : busy === "test" ? "Testing…" : "Save and test"}
             </Button>

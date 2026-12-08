@@ -45,7 +45,7 @@ const EMPTY: FormState = {
 function chip(selected: boolean) {
   return cn(
     "rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
-    selected ? "border-primary bg-primary/15 text-fg" : "border-border/60 bg-surface text-fg-muted hover:border-border hover:text-fg",
+    selected ? "border-primary bg-primary/15 text-fg" : "border-border-subtle bg-surface text-fg-muted hover:border-border hover:text-fg",
   );
 }
 
@@ -231,7 +231,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
           <CardTitle>Schedule and email</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-2.5 rounded-lg border border-border/50 bg-surface-2/30 p-3.5">
+          <div className="space-y-2.5 rounded-lg border border-border-subtle bg-surface-2/30 p-3.5">
             <div>
               <Label htmlFor="agent-schedule-type">Schedule</Label>
               <Select

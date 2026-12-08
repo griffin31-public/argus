@@ -80,7 +80,7 @@ export function CapabilityPanel() {
           Three separate capabilities. Run Test Connection to verify each one.
         </p>
       </CardHeader>
-      <CardContent className="divide-y divide-border/50 p-0">
+      <CardContent className="divide-y divide-border-subtle p-0">
         <div className="flex items-start justify-between gap-4 px-5 py-3">
           <div>
             <p className="text-sm text-fg">Read reports</p>

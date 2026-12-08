@@ -167,7 +167,7 @@ function AutomationRun({ run }: { run: AutomationRunRow }) {
           {actions.length === 0 ? (
             <p className="text-sm text-fg-muted">Nothing needed a change.</p>
           ) : (
-            <ul className="divide-y divide-border/40">
+            <ul className="divide-y divide-border-subtle">
               {actions.map((a) => (
                 <li key={a.id} className="py-2" data-testid="run-action">
                   <details>

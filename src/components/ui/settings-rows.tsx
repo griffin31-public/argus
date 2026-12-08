@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 export function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <h2 className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">{title}</h2>
-      <div className="divide-y divide-border/40 overflow-hidden rounded-lg border border-border/60 bg-surface">{children}</div>
+      <h2 className="text-lg font-semibold tracking-tight text-fg">{title}</h2>
+      <div className="divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface">{children}</div>
     </section>
   );
 }
@@ -32,7 +32,7 @@ export function SettingsRow({
       data-testid={testId}
       className={cn(
         "flex w-full items-center gap-4 px-4 py-3.5 text-left text-sm transition-colors",
-        onOpen ? "hover:bg-surface-2/40" : "cursor-default opacity-70",
+        onOpen ? "hover:bg-bg-subtle/70" : "cursor-default opacity-70",
       )}
     >
       <span className="w-56 shrink-0 font-medium text-fg">{title}</span>
