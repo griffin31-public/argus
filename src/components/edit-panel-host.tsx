@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { PanelSection, SidePanel } from "@/components/ui/side-panel";
+import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { JobForm } from "@/components/job-form";
 import { pausedNotice } from "@/lib/paused-notice";
 import { PolicyEditor, type PolicyEditorProps } from "@/components/automations/policy-editor";
@@ -15,6 +15,7 @@ import { isSnoozed } from "@/lib/snooze";
  *   ?edit=job:<id>          edit a report
  *   ?edit=automation:<id>   edit an automation
  *   ?new=report:<type>      add a report from the catalog
+ *   ?new=clone:<id>         add a copy of a report
  * Closing removes the parameter. Links just point at `?edit=…` (WorkItem.manageHref).
  */
 export function EditPanelHost() {
@@ -37,6 +38,7 @@ export function EditPanelHost() {
   if (!id) return null;
   if (kind === "job") return <ReportPanel key={id} jobId={id} notice={pausedNotice(params.get("paused"))} onClose={close} />;
   if (kind === "report" && isNew) return <NewReportPanel key={id} reportType={id} onClose={close} />;
+  if (kind === "clone" && isNew) return <CloneReportPanel key={id} sourceId={id} onClose={close} />;
   if (kind === "automation") return <AutomationPanel key={id} id={id} onClose={close} />;
   return null;
 }
@@ -48,8 +50,23 @@ interface JobMeta {
   snoozedUntil: string | null;
 }
 
+const REPORT_FORM_ID = "report-form";
+
+/** The panel footer for a report form: Cancel, then the solid main action. */
+function ReportFormActions({ busy, label, onCancel }: { busy: boolean; label: string; onCancel: () => void }) {
+  return (
+    <PanelActions onCancel={onCancel}>
+      <Button type="submit" form={REPORT_FORM_ID} variant="solid" disabled={busy} data-testid="submit-job">
+        {busy ? "Saving…" : label}
+      </Button>
+    </PanelActions>
+  );
+}
+
 function ReportPanel({ jobId, notice, onClose }: { jobId: string; notice?: string; onClose: () => void }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const [saving, setSaving] = useState(false);
   const toast = useToast();
   const [meta, setMeta] = useState<JobMeta | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -104,8 +121,9 @@ function ReportPanel({ jobId, notice, onClose }: { jobId: string; notice?: strin
       subtitle={meta ? `Report · ${meta.reportType}` : "Report"}
       onClose={onClose}
       wide
+      footer={<ReportFormActions busy={saving} label="Save changes" onCancel={onClose} />}
     >
-      <JobForm mode="edit" sourceJobId={jobId} jobId={jobId} notice={notice} onDone={onClose} bare />
+      <JobForm sourceJobId={jobId} jobId={jobId} notice={notice} formId={REPORT_FORM_ID} onBusyChange={setSaving} onDone={onClose} />
 
       <PanelSection title="Actions" className="border-t border-border-subtle pt-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -160,7 +178,7 @@ function ReportPanel({ jobId, notice, onClose }: { jobId: string; notice?: strin
               Un-snooze
             </Button>
           )}
-          <LinkButton href={`/jobs/new?clone=${encodeURIComponent(jobId)}`} variant="outline" size="sm" data-testid="duplicate-job">
+          <LinkButton href={`${pathname}?new=clone:${encodeURIComponent(jobId)}`} scroll={false} variant="outline" size="sm" data-testid="duplicate-job">
             Duplicate
           </LinkButton>
         </div>
@@ -184,7 +202,7 @@ function ReportPanel({ jobId, notice, onClose }: { jobId: string; notice?: strin
             </Button>
           </div>
         ) : (
-          <Button variant="outline" size="sm" className="border-danger/40 text-danger hover:bg-danger/10" onClick={() => setConfirmDelete(true)} data-testid="delete-job">
+          <Button variant="danger" size="sm" onClick={() => setConfirmDelete(true)} data-testid="delete-job">
             Delete report
           </Button>
         )}
@@ -195,14 +213,43 @@ function ReportPanel({ jobId, notice, onClose }: { jobId: string; notice?: strin
 
 function NewReportPanel({ reportType, onClose }: { reportType: string; onClose: () => void }) {
   const [name, setName] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     void fetch("/api/catalog")
       .then((r) => r.json())
       .then((b) => setName(b.success ? (b.data as Array<{ id: string; name: string }>).find((r) => r.id === reportType)?.name ?? reportType : reportType));
   }, [reportType]);
   return (
-    <SidePanel testId="report-panel" title={name ?? "Add report"} subtitle="New report" onClose={onClose} wide>
-      {name ? <JobForm mode="create" reportType={reportType} reportName={name} onDone={onClose} bare /> : <Skeleton className="h-96" />}
+    <SidePanel
+      testId="report-panel"
+      title={name ?? "Add report"}
+      subtitle="New report"
+      onClose={onClose}
+      wide
+      footer={<ReportFormActions busy={saving || !name} label="Add report" onCancel={onClose} />}
+    >
+      {name ? (
+        <JobForm reportType={reportType} reportName={name} formId={REPORT_FORM_ID} onBusyChange={setSaving} onDone={onClose} />
+      ) : (
+        <Skeleton className="h-96" />
+      )}
+    </SidePanel>
+  );
+}
+
+/** Duplicate: the report's settings with " (copy)" on the name, saved as a new report. */
+function CloneReportPanel({ sourceId, onClose }: { sourceId: string; onClose: () => void }) {
+  const [saving, setSaving] = useState(false);
+  return (
+    <SidePanel
+      testId="report-panel"
+      title="Duplicate report"
+      subtitle="New report"
+      onClose={onClose}
+      wide
+      footer={<ReportFormActions busy={saving} label="Add report" onCancel={onClose} />}
+    >
+      <JobForm sourceJobId={sourceId} cloneName formId={REPORT_FORM_ID} onBusyChange={setSaving} onDone={onClose} />
     </SidePanel>
   );
 }

@@ -30,8 +30,8 @@ Sign out) and the light/dark toggle in the sidebar footer.
 | Path | What it is |
 |---|---|
 | `/login`, `/change-password` | sign-in (password, Microsoft, forgot password, first-run setup) and the forced change of a one-time password |
-| `/dashboard` | jobs and automation policies with status, last run and quick actions; the onboarding checklist on a new install |
-| `/jobs/new`, `/jobs/[id]/edit` | create or edit a report job: report, schedule, condition, recipients, template, delivery preflight |
+| `/dashboard` | the morning check: Needs a look (or All clear), Tenant trend, Coming up next; the setup card on a new install |
+| `/jobs` | every report and automation: tabs, search, Status / Last run filters, tags; a row opens the edit side panel |
 | `/executions/[id]`, `/executions/compare` | one report run (report preview, rows, logs, downloads) and a row-level diff of two runs |
 | `/activity` | Runs and Logs & events tabs, filterable; `/logs` redirects here |
 | `/automations` | automation policies: settings, Audit/Enforce, schedule, runs with per-action before/after, **Roll back** and the **Irreversible** badge |
@@ -46,7 +46,9 @@ Sign out) and the light/dark toggle in the sidebar footer.
 | `/settings/integrations/reporting`, `/automation`, `/ai-agents` | setup and health of each Microsoft 365 app |
 
 Old URLs redirect: `/settings/users` → `/users`, `/settings/account` → `/account`,
-`/automations/catalog` → `/catalog?type=automation`, `/logs` → `/activity?tab=logs`.
+`/automations/catalog` → `/catalog?type=automation`, `/logs` → `/activity?tab=logs`,
+`/jobs/new?report=<id>` → `/jobs?new=report:<id>`, `/jobs/new?clone=<id>` → `/jobs?new=clone:<id>`,
+`/jobs/new` → `/catalog`, `/jobs/<id>/edit` → `/jobs?edit=job:<id>`.
 
 ## Components
 

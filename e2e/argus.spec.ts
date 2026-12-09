@@ -128,9 +128,10 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page.getByTestId("data-table").getByText("Risky Users Report")).toBeVisible();
   });
 
-  test("quick preset pre-fills the creation form, then job lands on Jobs and shows on Dashboard pulse (UX-P2)", async ({ page }) => {
-    await page.goto("/jobs/new");
-    await page.getByTestId("preset-daily-email").click();
+  test("the old new-job address opens the side panel, then the job lands on Jobs and shows on Dashboard pulse (UX-P2)", async ({ page }) => {
+    await page.goto("/jobs/new?report=sign-in-anomalies");
+    await expect(page).toHaveURL(/\/jobs\?new=report(:|%3A)sign-in-anomalies$/);
+    await expect(page.getByTestId("report-panel")).toBeVisible();
     await page.getByTestId("job-name").fill("E2E Sign-in Job");
     await pickGroup(page, E2E_GROUP);
     await page.getByTestId("submit-job").click();
@@ -194,7 +195,8 @@ test.describe("Argus — navigation & workflows", () => {
     const card = page.getByTestId("data-row").filter({ hasText: "E2E Clone Src" });
     await card.click();
     await page.getByTestId("duplicate-job").click();
-    await expect(page).toHaveURL(/\/jobs\/new\?clone=/);
+    await expect(page).toHaveURL(/\?new=clone(:|%3A)/);
+    await expect(page.getByTestId("report-panel")).toBeVisible();
     await expect(page.getByTestId("job-name")).toHaveValue("E2E Clone Src (copy)");
     await page.getByTestId("submit-job").click();
     await expect(page).toHaveURL(/\/jobs$/);
@@ -209,6 +211,21 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page.getByTestId("data-row").filter({ hasText: "E2E Tagged Job" })).toBeVisible();
     await page.getByTestId("tag-e2etag").click();
     await expect(page.getByTestId("data-row").filter({ hasText: "E2E Tagged Job" })).toBeVisible();
+  });
+
+  test("Jobs filters: status and last run narrow the list, Clear filters brings it back", async ({ page }) => {
+    await page.request.post("/api/jobs", {
+      data: { name: "E2E Filter Job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", recipients: ["e2e@contoso.com"] },
+    });
+    await page.goto("/jobs");
+    const row = page.getByTestId("data-row").filter({ hasText: "E2E Filter Job" });
+    await expect(row.getByTestId("job-lifecycle")).toHaveText("Active");
+    await page.getByTestId("job-last-run-filter").selectOption("never");
+    await expect(row).toBeVisible();
+    await page.getByTestId("job-status-filter").selectOption("paused");
+    await expect(row).toHaveCount(0);
+    await page.getByTestId("clear-filters").click();
+    await expect(row).toBeVisible();
   });
 
   test("settings Test Connection reports a result", async ({ page }) => {
@@ -275,7 +292,8 @@ test.describe("Argus — navigation & workflows", () => {
     await page.goto("/jobs/new?report=secure-score");
     await page.getByTestId("job-name").fill("E2E No Recipients");
     await page.getByTestId("submit-job").click();
-    await expect(page).toHaveURL(/\/jobs\/.+\/edit\?paused=no_recipients$/);
+    await expect(page).toHaveURL(/\/jobs\?edit=job(:|%3A).+&paused=no_recipients$/);
+    await expect(page.getByTestId("report-panel")).toBeVisible();
     await expect(page.getByTestId("job-error")).toContainText("Saved as paused");
   });
 
