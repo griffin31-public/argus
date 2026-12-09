@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Select } from "@/components/ui/primitives";
+import { BarStatus, type BarTone } from "@/components/ui/bar-status";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type Role } from "@/lib/auth/roles";
 import { useCurrentUser } from "@/lib/use-current-user";
@@ -22,10 +23,10 @@ interface TokenRow {
 
 type Notice = { tone: "ok" | "error"; text: string } | null;
 
-const STATUS_META: Record<TokenRow["status"], { label: string; cls: string }> = {
-  active: { label: "Active", cls: "border-success/30 text-success" },
-  expired: { label: "Expired", cls: "border-warning/30 text-warning" },
-  revoked: { label: "Revoked", cls: "border-border text-fg-muted" },
+const STATUS_META: Record<TokenRow["status"], { label: string; tone: BarTone }> = {
+  active: { label: "Active", tone: "ok" },
+  expired: { label: "Expired", tone: "warn" },
+  revoked: { label: "Revoked", tone: "muted" },
 };
 
 const EXPIRY_OPTIONS: { value: string; label: string }[] = [
@@ -139,9 +140,9 @@ export function ApiTokensAdmin() {
               No API tokens yet.
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border-subtle">
+            <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface">
               <table className="w-full text-sm" data-testid="api-tokens-table">
-                <thead className="whitespace-nowrap bg-surface-2/50 text-left text-[12px] uppercase tracking-wider text-fg-muted">
+                <thead className="whitespace-nowrap border-b border-border-subtle text-left text-xs text-fg-muted">
                   <tr>
                     <th className="px-3 py-2 font-medium">Token</th>
                     <th className="px-3 py-2 font-medium">Role</th>
@@ -153,7 +154,7 @@ export function ApiTokensAdmin() {
                 </thead>
                 <tbody className="divide-y divide-border-subtle">
                   {[...active, ...inactive].map((t) => (
-                    <tr key={t.id} data-testid={`api-token-row-${t.id}`} className={cn(t.status !== "active" && "opacity-70")}>
+                    <tr key={t.id} data-testid={`api-token-row-${t.id}`} className={cn("group transition-colors hover:bg-bg-subtle/70", t.status !== "active" && "opacity-70")}>
                       <td className="px-3 py-2.5">
                         <div className="font-medium text-fg">{t.name}</div>
                         <div className="text-[12px] text-fg-muted">
@@ -165,12 +166,9 @@ export function ApiTokensAdmin() {
                         {ROLE_LABEL[t.role]}
                       </td>
                       <td className="px-3 py-2.5">
-                        <span
-                          data-testid={`api-token-status-${t.id}`}
-                          className={cn("rounded-full border px-2 py-0.5 text-[12px] font-medium", STATUS_META[t.status].cls)}
-                        >
+                        <BarStatus tone={STATUS_META[t.status].tone} testId={`api-token-status-${t.id}`}>
                           {STATUS_META[t.status].label}
-                        </span>
+                        </BarStatus>
                       </td>
                       <td className="px-3 py-2.5 text-xs text-fg-muted">
                         {t.revokedAt ? "—" : t.expiresAt ? fmtDate(t.expiresAt) : "Never"}
@@ -202,7 +200,7 @@ export function ApiTokensAdmin() {
                             ) : (
                               <button
                                 type="button"
-                                className="text-fg-muted hover:text-danger"
+                                className="text-fg-muted opacity-60 transition-opacity hover:text-danger group-hover:opacity-100 focus-visible:opacity-100"
                                 data-testid={`api-token-revoke-${t.id}`}
                                 onClick={() => setConfirmRevoke(t.id)}
                               >

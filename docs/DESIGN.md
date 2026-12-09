@@ -19,7 +19,8 @@ on Settings.
 |---|---|---|
 | **Pulse page** | Dashboard | Morning check: what needs a look (or the `AllClear` card), tenant trend, and what runs next. Links into Jobs and Activity; clicking an item opens the side panel. |
 | **List page** | Many things of one kind: Jobs, Users & roles, Groups | One line saying what the page is for, `New …` / `+ Add …` button top right, one full-width table. Clicking a row opens the side panel. |
-| **Settings page** | One-off settings: Settings, Backups | Titled groups of **rows**. Each row: name on the left, its current value in grey, `›` on the right. Clicking a row opens the side panel. |
+| **Settings page** | One-off settings: Settings, Backups, Integrations | Titled groups of **rows**. Each row: name on the left, its current value in grey (a status is a `BarStatus`), `›` on the right. Clicking a row opens the side panel (Integrations rows open the integration's own page). |
+| **Catalog** | Everything Argus can run | `TabBar` for the kind (Everything / Reports / Automations), the search field on its own full-width line, one line of filter dropdowns, then the count, `Solution packs`, sort and view. Cards two to a row (the one exception to one column). A card opens its details in the side panel; Solution packs open in the side panel too, stacked. No filter sidebar. |
 
 Pages are full width. No tabs inside a page; split into rows or sidebar entries instead.
 
@@ -33,7 +34,13 @@ never in a form on the page and never on a separate edit page.
 - Title = the thing's name ("New group" when creating); subtitle = its kind and one fact.
 - Fields stacked top to bottom (`PanelSection` for titled blocks). One column only.
 - Buttons in the bottom bar (`footer={<PanelActions …>}`): `Cancel` first, then the main
-  action (`Save`, `Create …`) last, on the right, as the `solid` button.
+  action (`Save`, `Create …`) last, on the right, as the `solid` button. A second action
+  (`Test connection`, `Quick enable`) sits between them as `outline`.
+- A panel that saves nothing (details, a script, a list you add to) says `Close` instead of
+  `Cancel`; its main action (`Back up now`, `Add quiet time`, `Copy script`) is still last.
+- A short result ("Saved.") sits on the left of the bottom bar; errors from the fields stay
+  next to the fields.
+- A panel that changes things the moment you pick them (a user's role) needs no bottom bar.
 - Deleting lives last, in a **Danger zone** section, and asks before it deletes.
 - Reports and automations open it from the address (`?edit=job:<id>`, `?edit=automation:<id>`,
   `?new=report:<type>`) through `EditPanelHost`, so any page can link to it.
@@ -48,14 +55,18 @@ never in a form on the page and never on a separate edit page.
     (`GroupLookup`, the people lookup in `GroupPanel`).
   - An on/off state → an action button (`Pause` / `Resume`, `Disable` / `Activate`).
 - **One column, never two.** No side-by-side fields or list/detail split panes (see `CLAUDE.md`). One exception: the Catalog shows its cards in a grid of two.
-- Tabs are allowed only for switching what a list shows (Jobs: All / Reports / Automations).
+- Tabs are allowed only for switching what a list shows (Jobs and Catalog: All / Reports / Automations).
   Use `TabBar` (`src/components/ui/tabs.tsx`): one full-width bar, equal tabs, a 2px accent line
   under the active one.
 - Row actions in tables are text buttons at the end of the row, quiet until hover.
+- Filters are a line of dropdowns above the list, each starting at "All …"; a `Reset filters`
+  link shows once one is set. No filter sidebars and no collapsible filter groups.
+- A list page's `New …` / `Invite …` button is the page's main action: `solid`, top right.
 
 ## Words
 
-- Report, automation, run, group. Not job, policy, execution, recipient group.
+- Report, automation, run, group. Not job, policy, execution, recipient group. In the
+  Catalog the button that sets a report up is `Add report`, not "Create job".
 - Say what happens in plain words: "Send the email: Only when something is found",
   not "Send condition: count_gt 0".
 - Things not in this release say **Coming soon** and are not clickable (AI).

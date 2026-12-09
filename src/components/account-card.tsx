@@ -46,7 +46,7 @@ export function AccountCard() {
             Your password was changed. Any other browsers and devices signed in as you were signed out.
           </p>
         )}
-        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[140px_1fr]">
+        <dl className="text-sm [&>dd]:mb-3 [&>dt]:mb-0.5 [&>dt]:text-xs">
           <dt className="text-fg-muted">Signed in as</dt>
           <dd className="text-fg">
             {me?.displayName && <span className="mr-2 font-medium">{me.displayName}</span>}
