@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
-import { cn } from "@/lib/utils";
+import { BarStatus, type BarTone } from "@/components/ui/bar-status";
 import { RunStatus, SeverityBadge, SeverityCounts, sortFindings, type AgentFinding, type AgentProposal, type AgentRun } from "./shared";
 
 function FindingCard({ f, i }: { f: AgentFinding; i: number }) {
@@ -16,7 +16,7 @@ function FindingCard({ f, i }: { f: AgentFinding; i: number }) {
       {f.detail && <p className="text-xs leading-relaxed text-fg-muted">{f.detail}</p>}
       {f.evidence.length > 0 && (
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted/70">Evidence</p>
+          <p className="text-xs font-medium text-fg-2">Evidence</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-fg">
             {f.evidence.map((e, k) => (
               <li key={k}>{e}</li>
@@ -44,11 +44,8 @@ function FindingCard({ f, i }: { f: AgentFinding; i: number }) {
   );
 }
 
-const PROPOSAL_CLS: Record<AgentProposal["status"], string> = {
-  pending: "text-warning",
-  approved: "text-success",
-  rejected: "text-fg-muted",
-};
+const PROPOSAL_TONE: Record<AgentProposal["status"], BarTone> = { pending: "warn", approved: "ok", rejected: "muted" };
+const PROPOSAL_LABEL: Record<AgentProposal["status"], string> = { pending: "Waiting for review", approved: "Approved", rejected: "Rejected" };
 
 /** One investigation run: summary, findings by severity, suggested changes and every tool call. */
 export function RunView({ run, proposals }: { run: AgentRun; proposals: AgentProposal[] }) {
@@ -97,18 +94,20 @@ export function RunView({ run, proposals }: { run: AgentRun; proposals: AgentPro
       )}
 
       {proposals.length > 0 && (
-        <Card className="border-warning/30">
+        <Card>
           <CardHeader>
             <CardTitle>Suggested changes</CardTitle>
-            <Link href="/agents/proposals" className="text-[12px] font-medium text-primary hover:underline">
+            <Link href="/agents/proposals" className="text-[12px] font-medium text-primary-press hover:underline">
               Review suggestions →
             </Link>
           </CardHeader>
           <CardContent className="space-y-2">
             {proposals.map((p) => (
               <div key={p.id} className="text-xs">
-                <span className="font-mono text-fg">{p.automationType}</span>
-                <span className={cn("ml-2 font-semibold uppercase", PROPOSAL_CLS[p.status])}>{p.status}</span>
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-fg">{p.automationType}</span>
+                  <BarStatus tone={PROPOSAL_TONE[p.status]} className="text-xs">{PROPOSAL_LABEL[p.status]}</BarStatus>
+                </span>
                 <p className="mt-0.5 text-fg-muted">{p.reason}</p>
               </div>
             ))}

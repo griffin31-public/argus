@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Badge, Button, Card, CardContent, EmptyState, LinkButton, Skeleton } from "@/components/ui/primitives";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Button, Card, CardContent, EmptyState, LinkButton, Skeleton } from "@/components/ui/primitives";
+import { BarStatus } from "@/components/ui/bar-status";
 import { RelativeTime } from "@/components/ui/relative-time";
+import { SidePanel } from "@/components/ui/side-panel";
 import { useToast } from "@/components/ui/toast";
 import { useCurrentUser } from "@/lib/use-current-user";
-import { cn } from "@/lib/utils";
+import { AgentPanel } from "./agent-panel";
 import { RunView } from "./run-view";
 import {
   agentApi,
@@ -25,29 +27,54 @@ const TOOL_LABEL: Record<string, string> = {
   propose_automation: "Suggest automations",
 };
 
+const EMAIL_LABEL: Record<Agent["notifyOn"], string> = {
+  findings_only: "when something is found",
+  always: "after every run",
+  never: "never",
+};
+
 interface DetailData {
   agent: Agent;
   running: boolean;
   runs: AgentRunSummary[];
 }
 
-/** /agents/:id — runs on the left, the selected run's findings on the right. */
+type LoadedRun = { run: AgentRun; proposals: AgentProposal[] };
+
+function useRun(id: string | null, reloadKey: unknown): LoadedRun | null {
+  const [run, setRun] = useState<LoadedRun | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    void agentApi<LoadedRun>(`/api/agents/runs/${id}`)
+      .then((r) => active && setRun(r))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [id, reloadKey]);
+  return run && run.run.id === id ? run : null;
+}
+
+/**
+ * /agents/:id, one column: what it is and its actions, the latest result, then every run.
+ * A run opens in the side panel; Edit opens the investigation's side panel (`?edit=investigation`).
+ */
 export function AgentDetail({ id }: { id: string }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const editing = params.get("edit") === "investigation";
   const toast = useToast();
   const me = useCurrentUser();
   const [data, setData] = useState<DetailData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [run, setRun] = useState<{ run: AgentRun; proposals: AgentProposal[] } | null>(null);
+  const [openRun, setOpenRun] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [armedDelete, setArmedDelete] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const d = await agentApi<DetailData>(`/api/agents/${id}`);
-      setData(d);
-      setSelected((s) => s ?? d.runs[0]?.id ?? null);
+      setData(await agentApi<DetailData>(`/api/agents/${id}`));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load");
     }
@@ -57,16 +84,9 @@ export function AgentDetail({ id }: { id: string }) {
     void load();
   }, [load]);
 
-  useEffect(() => {
-    if (!selected) return;
-    let active = true;
-    void agentApi<{ run: AgentRun; proposals: AgentProposal[] }>(`/api/agents/runs/${selected}`)
-      .then((r) => active && setRun(r))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [selected, data]);
+  const latestId = data?.runs[0]?.id ?? null;
+  const latest = useRun(latestId, data);
+  const opened = useRun(openRun, data);
 
   const running = Boolean(data?.running || data?.runs.some((r) => r.status === "running"));
   useEffect(() => {
@@ -88,6 +108,8 @@ export function AgentDetail({ id }: { id: string }) {
     }
   }
 
+  const closeEdit = () => router.replace(pathname, { scroll: false });
+
   if (error) return <p className="text-sm text-danger">{error}</p>;
   if (!data) {
     return (
@@ -102,44 +124,26 @@ export function AgentDetail({ id }: { id: string }) {
   const canEdit = me?.role === "admin" || me?.role === "operator";
 
   return (
-    <div className="space-y-5" data-testid="agent-detail">
+    <div className="space-y-6" data-testid="agent-detail">
       <Card>
         <CardContent className="flex flex-wrap items-start justify-between gap-4 py-4">
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-fg">{agent.name}</h2>
-              {agent.status === "disabled" && <Badge>Disabled</Badge>}
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-lg font-semibold text-fg">{agent.name}</h2>
+              {agent.status === "disabled" && <BarStatus tone="muted">Paused</BarStatus>}
             </div>
-            {agent.description && <p className="text-xs text-fg-muted">{agent.description}</p>}
-            <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-fg-muted">
-              <Badge>{scheduleLabel(agent)}</Badge>
-              {agent.tools.map((t) => (
-                <Badge key={t}>{TOOL_LABEL[t] ?? t}</Badge>
-              ))}
-              <Badge>
-                Email: {agent.notifyOn === "findings_only" ? "when something is found" : agent.notifyOn}
-              </Badge>
-            </div>
+            {agent.description && <p className="text-sm text-fg-2">{agent.description}</p>}
+            <p className="text-xs text-fg-muted">
+              {scheduleLabel(agent)} · Tools: {agent.tools.map((t) => TOOL_LABEL[t] ?? t).join(", ")} · Email: {EMAIL_LABEL[agent.notifyOn] ?? agent.notifyOn}
+            </p>
           </div>
           {canEdit && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
-                disabled={running || busy !== null}
-                onClick={() =>
-                  void act("run", () => agentApi(`/api/agents/${agent.id}/run`, { method: "POST" }).then((r) => setSelected((r as AgentRun).id)), "Investigation started")
-                }
-                data-testid="agent-run-now"
-              >
-                {running ? "Running…" : "Run now"}
-              </Button>
-              <LinkButton href={`/agents/${agent.id}/edit`} size="sm" variant="secondary">
-                Edit
-              </LinkButton>
-              <Button
-                size="sm"
-                variant="ghost"
+                variant="outline"
                 disabled={busy !== null}
+                data-testid="agent-toggle"
                 onClick={() =>
                   void act(
                     "toggle",
@@ -152,24 +156,21 @@ export function AgentDetail({ id }: { id: string }) {
                   )
                 }
               >
-                {agent.status === "active" ? "Disable" : "Enable"}
+                {agent.status === "active" ? "Pause" : "Resume"}
               </Button>
+              <LinkButton href={`/agents/${agent.id}?edit=investigation`} size="sm" variant="outline" scroll={false} data-testid="agent-edit">
+                Edit
+              </LinkButton>
               <Button
                 size="sm"
-                variant={armedDelete ? "danger" : "ghost"}
-                className={armedDelete ? "" : "text-danger"}
-                disabled={busy !== null || running}
-                onBlur={() => setArmedDelete(false)}
-                onClick={() => {
-                  if (!armedDelete) return setArmedDelete(true);
-                  void act("delete", async () => {
-                    await agentApi(`/api/agents/${agent.id}`, { method: "DELETE" });
-                    router.push("/agents");
-                  });
-                }}
-                data-testid="agent-delete"
+                variant="solid"
+                disabled={running || busy !== null}
+                onClick={() =>
+                  void act("run", () => agentApi(`/api/agents/${agent.id}/run`, { method: "POST" }), "Investigation started")
+                }
+                data-testid="agent-run-now"
               >
-                {armedDelete ? "Confirm delete" : "Delete"}
+                {running ? "Running…" : "Run now"}
               </Button>
             </div>
           )}
@@ -179,31 +180,85 @@ export function AgentDetail({ id }: { id: string }) {
       {data.runs.length === 0 ? (
         <EmptyState title="No runs yet" hint="Run it now, or wait for its schedule. Results show up here and by email." />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-          <Card className="h-fit">
-            <ul className="divide-y divide-border-subtle" data-testid="agent-runs">
-              {data.runs.map((r) => (
-                <li key={r.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelected(r.id)}
-                    className={cn(
-                      "flex w-full flex-col gap-1.5 px-4 py-3 text-left transition-colors hover:bg-bg-subtle/70",
-                      selected === r.id && "bg-primary/5",
-                    )}
-                  >
-                    <span className="flex items-center justify-between gap-2 text-xs">
-                      <RelativeTime iso={r.startedAt} className="text-fg" />
-                      <span className="text-[11px] text-fg-muted">{r.trigger === "schedule" ? "scheduled" : r.triggeredBy ?? "manual"}</span>
-                    </span>
-                    {r.status === "success" ? <SeverityCounts findings={r.findings} /> : <RunStatus status={r.status} />}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Card>
-          <div>{run && run.run.id === selected ? <RunView run={run.run} proposals={run.proposals} /> : <Skeleton className="h-64" />}</div>
-        </div>
+        <>
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold text-fg">Latest result</h2>
+            {latest ? <RunView run={latest.run} proposals={latest.proposals} /> : <Skeleton className="h-48" />}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold text-fg">All runs</h2>
+            <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface shadow-sm">
+              <table className="w-full text-sm" data-testid="agent-runs">
+                <thead className="border-b border-border-subtle text-left text-xs text-fg-muted">
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">Started</th>
+                    <th className="px-4 py-2.5 font-medium">Started by</th>
+                    <th className="px-4 py-2.5 font-medium">Result</th>
+                    <th className="px-4 py-2.5" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {data.runs.map((r) => (
+                    <tr
+                      key={r.id}
+                      onClick={() => setOpenRun(r.id)}
+                      className="group cursor-pointer transition-colors hover:bg-bg-subtle/70"
+                      data-testid={`agent-run-row-${r.id}`}
+                    >
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-fg">
+                        <RelativeTime iso={r.startedAt} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-fg-2">{r.trigger === "schedule" ? "Schedule" : r.triggeredBy ?? "Manual"}</td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {r.status === "success" ? <SeverityCounts findings={r.findings} /> : <RunStatus status={r.status} />}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <span className="text-sm text-primary-press opacity-0 transition-opacity group-hover:opacity-100">Open</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+
+      {openRun && (
+        <SidePanel
+          testId="agent-run-panel"
+          title={agent.name}
+          subtitle={
+            opened ? `Investigation run · ${new Date(opened.run.startedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}` : "Investigation run"
+          }
+          onClose={() => setOpenRun(null)}
+          wide
+        >
+          {opened ? <RunView run={opened.run} proposals={opened.proposals} /> : <Skeleton className="h-64" />}
+        </SidePanel>
+      )}
+
+      {editing && canEdit && (
+        <AgentPanel
+          agentId={agent.id}
+          name={agent.name}
+          onClose={closeEdit}
+          onSaved={() => {
+            closeEdit();
+            void load();
+          }}
+          deleteBlocked={running ? "Wait for the current run to finish before deleting." : undefined}
+          onDelete={async () => {
+            try {
+              await agentApi(`/api/agents/${agent.id}`, { method: "DELETE" });
+              toast.push("Investigation deleted", "danger");
+              router.push("/agents");
+            } catch (e) {
+              toast.push(e instanceof Error ? e.message : "Failed", "danger");
+            }
+          }}
+        />
       )}
     </div>
   );
