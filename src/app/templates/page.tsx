@@ -6,6 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle, Button, Input, Label, Select, Skeleton } from "@/components/ui/primitives";
 import { Notice } from "@/components/ui/notice";
 import { SHARED_TEMPLATE_TYPE } from "@/services/report-engine/default-template";
+import { ARGUS_EMAIL_LOGO } from "@/lib/argus-email-logo";
 
 /** Same limit the settings API checks: 200 KB of image. */
 const MAX_LOGO_BYTES = 200 * 1024;
@@ -96,20 +97,16 @@ function Branding({ onSaved }: { onSaved: () => void }) {
               className="flex h-20 w-56 items-center justify-center rounded-lg border border-dashed border-border bg-white p-3"
               data-testid="branding-logo-preview"
             >
-              {logo ? (
-                // eslint-disable-next-line @next/next/no-img-element -- a data URL the admin uploaded
-                <img src={logo} alt="Organization logo" className="max-h-full max-w-full object-contain" />
-              ) : (
-                <span className="text-sm text-slate-500">No logo yet</span>
-              )}
+              {/* eslint-disable-next-line @next/next/no-img-element -- a data URL, not a page asset */}
+              <img src={logo ?? ARGUS_EMAIL_LOGO} alt={logo ? "Organization logo" : "Argus logo"} className="max-h-12 max-w-full object-contain" />
             </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => fileRef.current?.click()} data-testid="branding-logo-upload">
-                {logo ? "Replace logo" : "Upload logo"}
+                {logo ? "Replace logo" : "Upload your logo"}
               </Button>
               {logo && (
                 <Button variant="ghost" onClick={() => setLogo(null)} data-testid="branding-logo-remove">
-                  Remove
+                  Use the Argus logo
                 </Button>
               )}
             </div>
@@ -125,7 +122,7 @@ function Branding({ onSaved }: { onSaved: () => void }) {
               }}
             />
           </div>
-          <p className="text-sm text-fg-muted">PNG, JPEG or GIF, up to 200 KB. It sits at the top of every report email.</p>
+          <p className="text-sm text-fg-muted">{logo ? "Shown at the top of every report email." : "Until you upload your own, report emails show the Argus logo."} PNG, JPEG or GIF, up to 200 KB.</p>
         </div>
 
         <div className="space-y-2">

@@ -68,7 +68,7 @@ test.describe("Argus — navigation & workflows", () => {
     // 1x1 PNG
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
     await page.getByTestId("branding-logo-file").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
-    await expect(page.getByTestId("branding-logo-preview").locator("img")).toBeVisible();
+    await expect(page.getByTestId("branding-logo-preview").locator('img[alt="Organization logo"]')).toBeVisible();
     await page.getByTestId("branding-contact-email").fill("it-support@example.com");
     await page.getByTestId("branding-save").click();
     await expect(page.getByTestId("branding-msg")).toContainText("Saved");
@@ -83,6 +83,7 @@ test.describe("Argus — navigation & workflows", () => {
     await page.getByTestId("branding-save").click();
     await expect(page.getByTestId("branding-msg")).toContainText("Saved");
     await expect(frame.locator('img[alt="Logo"]')).toHaveCount(0);
+    await expect(frame.locator('img[alt="Argus"]')).toHaveCount(1);
   });
 
   test("settings: General default, Integrations in the sidebar, permissions folded into M365 (UX-S)", async ({ page }) => {

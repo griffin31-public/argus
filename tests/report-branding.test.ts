@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderReport, renderText, type RenderInput } from "@/services/report-engine/default-template";
 import { inlineDataImages } from "@/services/dispatch/email";
 import { settingsInputSchema } from "@/lib/validation";
+import { ARGUS_EMAIL_LOGO } from "@/lib/argus-email-logo";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -19,8 +20,9 @@ const base: RenderInput = {
 };
 
 describe("report branding", () => {
-  test("no branding leaves the email unchanged", () => {
+  test("no logo uploaded: the Argus logo is used", () => {
     expect(renderReport({ ...base, branding: {} })).toBe(renderReport(base));
+    expect(renderReport(base)).toContain(`<img src="${ARGUS_EMAIL_LOGO}" alt="Argus"`);
     expect(renderText({ ...base, branding: { contactEmail: " " } })).toBe(renderText(base));
   });
 
@@ -28,13 +30,15 @@ describe("report branding", () => {
     const html = renderReport({ ...base, branding: { logo: PNG, contactEmail: "it@contoso.com" } });
     expect(html.indexOf(`<img src="${PNG}"`)).toBeGreaterThan(-1);
     expect(html.indexOf(`<img src="${PNG}"`)).toBeLessThan(html.indexOf("Risky users"));
+    expect(html).not.toContain('alt="Argus"');
     expect(html).toContain('href="mailto:it@contoso.com"');
     expect(renderText({ ...base, branding: { contactEmail: "it@contoso.com" } })).toContain("Contact it@contoso.com");
   });
 
-  test("anything but a PNG/JPEG/GIF data URL is not rendered", () => {
+  test("anything but a PNG/JPEG/GIF data URL falls back to the Argus logo", () => {
     const html = renderReport({ ...base, branding: { logo: 'data:image/svg+xml;base64,PHN2Zz4=" onerror="x' } });
-    expect(html).not.toContain("<img");
+    expect(html).not.toContain("svg+xml");
+    expect(html).toContain('alt="Argus"');
   });
 
   test("the contact address is escaped", () => {

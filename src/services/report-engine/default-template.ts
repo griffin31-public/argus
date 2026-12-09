@@ -1,4 +1,5 @@
 import { render, renderPlain, escapeHtml, type TemplateVars } from "./template";
+import { ARGUS_EMAIL_LOGO } from "@/lib/argus-email-logo";
 
 /** Pre-0.5.0 HTML body preserved so idempotent seeding upgrades untouched defaults in place. */
 export const LEGACY_TEMPLATE_HTML = `
@@ -126,9 +127,13 @@ export function brandingFromSettings(s: { reportLogo?: string | null; reportCont
   return { logo: s.reportLogo, contactEmail: s.reportContactEmail };
 }
 
+/** The organization's logo, or the Argus logo until one is uploaded. */
 function logoHtml(b?: ReportBranding): string {
-  if (!b?.logo || !LOGO_DATA_URL.test(b.logo)) return "";
-  return `<div style="max-width:680px;margin:0 auto 12px;text-align:left"><img src="${b.logo}" alt="Logo" style="display:block;max-height:48px;max-width:220px;height:auto;border:0"></div>`;
+  const custom = b?.logo && LOGO_DATA_URL.test(b.logo) ? b.logo : null;
+  const img = custom
+    ? `<img src="${custom}" alt="Logo" style="display:block;max-height:48px;max-width:220px;height:auto;border:0">`
+    : `<img src="${ARGUS_EMAIL_LOGO}" alt="Argus" width="132" height="39" style="display:block;width:132px;height:39px;border:0">`;
+  return `<div style="max-width:680px;margin:0 auto 12px;text-align:left">${img}</div>`;
 }
 
 function contactHtml(b?: ReportBranding): string {
