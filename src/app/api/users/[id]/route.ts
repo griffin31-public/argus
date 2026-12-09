@@ -12,14 +12,13 @@ const patchSchema = z
   .object({
     role: z.enum(["admin", "operator", "viewer"]).optional(),
     disabled: z.boolean().optional(),
-    selfResetEnabled: z.boolean().optional(),
     // Empty string clears the address.
     email: z.string().max(254).optional(),
     recoveryEmail: z.string().max(254).optional(),
   })
   .refine((p) => Object.values(p).some((v) => v !== undefined), { message: "Nothing to change" });
 
-/** PATCH /api/users/:id — role, disable/enable, self-service reset, emails. Admin only. */
+/** PATCH /api/users/:id — role, disable/enable, emails. Admin only. */
 export async function PATCH(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
