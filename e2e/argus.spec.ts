@@ -56,17 +56,6 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(drawer).toBeHidden();
   });
 
-  test("AC-UX6: command palette opens (⌘K), filters, and navigates", async ({ page }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("networkidle");
-    await page.keyboard.press("ControlOrMeta+k");
-    const input = page.getByTestId("command-input");
-    await expect(input).toBeVisible();
-    await input.fill("catalog");
-    await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/catalog$/);
-  });
-
   test("templates: deep-link previews the shared template as that report (UX-T)", async ({ page }) => {
     await page.goto("/templates?report=risky-users");
     // The one shared template is selected and previewed with the deep-linked report's data.

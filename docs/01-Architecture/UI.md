@@ -22,7 +22,7 @@ The sidebar (`src/components/app-shell.tsx`) is organised by what the operator i
 The highlighted item is the most specific match across each item's path and aliases. Automation
 policies live under Dashboard on purpose; their runs live under Activity.
 
-Also: a command palette (⌘K / Ctrl+K), a mobile drawer, the account menu (My account, Users,
+Also: a mobile drawer, the account menu (My account, Users,
 Sign out) and the light/dark toggle in the sidebar footer.
 
 ## Pages

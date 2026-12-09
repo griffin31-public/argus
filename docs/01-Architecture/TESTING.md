@@ -58,7 +58,7 @@ New reports and automations must pass these before they ship.
 
 | Spec | Covers |
 |---|---|
-| `argus.spec.ts` | navigation, mobile drawer, command palette, templates and job workflows |
+| `argus.spec.ts` | navigation, mobile drawer, templates and job workflows |
 | `catalog.spec.ts` | catalog tiles, detail drawer, create-job deep links |
 | `activity.spec.ts` | sidebar, Activity runs/logs tabs, which nav item each page highlights |
 | `users.spec.ts` | roles (a Viewer gets 403 on writes), self-service password reset, Add user, old URL redirects |
