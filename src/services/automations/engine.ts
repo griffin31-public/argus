@@ -155,6 +155,27 @@ export async function runAutomationPolicy(
     });
   };
 
+  /** The journal row for one planned change; `fields` sets its status and what differs. */
+  const actionRow = (
+    planned: PlannedAutomationAction,
+    fields: Pick<NewAutomationAction, "status"> & Partial<NewAutomationAction>,
+  ): NewAutomationAction => ({
+    id: crypto.randomUUID(),
+    runId: runRow.id,
+    policyId: policy.id,
+    targetType: planned.targetType,
+    targetId: planned.targetId,
+    targetLabel: planned.targetLabel,
+    actionType: planned.actionType,
+    reason: planned.reason,
+    beforeState: planned.beforeState,
+    afterState: planned.plannedAfterState ?? null,
+    rollbackPayload: planned.rollbackPayload ?? null,
+    irreversible: isIrreversible(planned),
+    createdAt: now().toISOString(),
+    ...fields,
+  });
+
   const finalize = (
     status: AutomationRun["status"],
     patch: Partial<NewAutomationRun>,
@@ -214,23 +235,10 @@ export async function runAutomationPolicy(
       const msg = `Circuit breaker halted ENFORCE run: ${enforceableCount} planned actions exceed policy maxActionsPerRun (${maxActions}). Review the planned snapshot or raise maxActionsPerRun.`;
       log("error", msg);
       for (const planned of planResult.actions) {
-        actionBuffer.push({
-          id: crypto.randomUUID(),
-          runId: runRow.id,
-          policyId: policy.id,
-          targetType: planned.targetType,
-          targetId: planned.targetId,
-          targetLabel: planned.targetLabel,
-          actionType: planned.actionType,
+        actionBuffer.push(actionRow(planned, {
           status: "skipped",
-          reason: planned.reason,
-          beforeState: planned.beforeState,
-          afterState: planned.plannedAfterState ?? null,
-          rollbackPayload: planned.rollbackPayload ?? null,
-          irreversible: isIrreversible(planned),
           errorMessage: planned.reportOnly ? null : "Halted by maxActionsPerRun circuit breaker",
-          createdAt: now().toISOString(),
-        });
+        }));
       }
       return finalize("halted", {
         evaluatedCount: planResult.evaluatedCount,
@@ -250,22 +258,7 @@ export async function runAutomationPolicy(
 
     if (effectiveMode === "audit") {
       for (const planned of planResult.actions) {
-        actionBuffer.push({
-          id: crypto.randomUUID(),
-          runId: runRow.id,
-          policyId: policy.id,
-          targetType: planned.targetType,
-          targetId: planned.targetId,
-          targetLabel: planned.targetLabel,
-          actionType: planned.actionType,
-          status: "planned",
-          reason: planned.reason,
-          beforeState: planned.beforeState,
-          afterState: planned.plannedAfterState ?? null,
-          rollbackPayload: planned.rollbackPayload ?? null,
-          irreversible: isIrreversible(planned),
-          createdAt: now().toISOString(),
-        });
+        actionBuffer.push(actionRow(planned, { status: "planned" }));
       }
       if (planResult.actions.length > 0) {
         log(
@@ -286,22 +279,12 @@ export async function runAutomationPolicy(
       for (const planned of planResult.actions) {
         const held = isIrreversible(planned) && !reviewed.has(reviewKey(planned));
         if (planned.reportOnly || held) {
-          actionBuffer.push({
-            id: crypto.randomUUID(),
-            runId: runRow.id,
-            policyId: policy.id,
-            targetType: planned.targetType,
-            targetId: planned.targetId,
-            targetLabel: planned.targetLabel,
-            actionType: planned.actionType,
+          actionBuffer.push(actionRow(planned, {
             status: "skipped",
-            reason: planned.reason,
-            beforeState: planned.beforeState,
             afterState: null,
             rollbackPayload: null,
-            ...(held ? { irreversible: true, errorMessage: UNREVIEWED_IRREVERSIBLE_MESSAGE } : {}),
-            createdAt: now().toISOString(),
-          });
+            ...(held ? { errorMessage: UNREVIEWED_IRREVERSIBLE_MESSAGE } : {}),
+          }));
           if (held) {
             heldCount++;
             log("warning", `Held ${planned.actionType} on "${planned.targetLabel}": not in the last reviewed audit run.`);
@@ -322,23 +305,11 @@ export async function runAutomationPolicy(
           });
         }
         assertEnforceLease();
-        const intent = automationActionsDao.create({
-          id: crypto.randomUUID(),
-          runId: runRow.id,
-          policyId: policy.id,
-          targetType: planned.targetType,
-          targetId: planned.targetId,
-          targetLabel: planned.targetLabel,
-          actionType: planned.actionType,
+        const intent = automationActionsDao.create(actionRow(planned, {
           status: "unconfirmed",
-          reason: planned.reason,
-          beforeState: planned.beforeState,
           afterState: null,
-          rollbackPayload: planned.rollbackPayload ?? null,
-          irreversible: isIrreversible(planned),
           errorMessage: "Graph outcome not recorded. Verify the target in Microsoft 365 before retrying or restoring it.",
-          createdAt: now().toISOString(),
-        });
+        }));
 
         const applyStart = performance.now();
         // Do not catch journal persistence errors as if they were Graph errors.
