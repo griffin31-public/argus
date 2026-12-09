@@ -12,7 +12,7 @@ export default async function ActivityPage({ searchParams }: PageProps) {
   const tab: ActivityTab = p.tab === "logs" ? "logs" : "runs";
   const source = SOURCES.find((s) => s === p.source) ?? "all";
   return (
-    <AppShell title="Activity">
+    <AppShell title="Activity" description="Every run, change and sign-in event in Argus, newest first.">
       <ActivityClient initialTab={tab} initialSource={source} />
     </AppShell>
   );

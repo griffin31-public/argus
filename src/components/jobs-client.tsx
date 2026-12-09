@@ -12,6 +12,7 @@ import { ALL, jobLifecycle, lastOutcome, type JobLifecycle, type LastOutcome } f
 import { countByKind, filterWorkItems, type WorkItem } from "@/lib/work-items";
 import { cn } from "@/lib/utils";
 import { TabBar } from "@/components/ui/tabs";
+import { TD, TH } from "@/components/ui/table";
 
 type KindTab = "all" | "report" | "automation";
 
@@ -30,8 +31,6 @@ const LIFECYCLE: Record<JobLifecycle, { tone: BarTone; label: string }> = {
   snoozed: { tone: "warn", label: "Snoozed" },
 };
 
-const TH = "h-10 px-3 text-left text-xs font-medium text-fg-muted first:pl-4 last:pr-4";
-const TD = "px-3 py-2.5 first:pl-4 last:pr-4";
 
 export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
   const router = useRouter();
