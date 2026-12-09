@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { BarStatus, type BarTone } from "@/components/ui/bar-status";
 import type { Agent, AgentFinding, AgentProposal, AgentRun, AgentStep } from "@/db/schema";
 import type { AgentRunSummary } from "@/db/dao/agents";
 import type { AgentTemplate } from "@/services/agents/templates";
@@ -37,39 +38,42 @@ export async function agentApi<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const SEVERITIES: AgentFinding["severity"][] = ["critical", "high", "medium", "low", "info"];
 
-export const SEVERITY_CLS: Record<AgentFinding["severity"], string> = {
-  critical: "bg-danger/15 text-danger border-danger/30",
-  high: "bg-danger/8 text-danger border-danger/20",
-  medium: "bg-warning/8 text-warning border-warning/20",
-  low: "bg-info/8 text-info border-info/20",
-  info: "bg-surface-2 text-fg-muted border-border-subtle",
+/** DESIGN.md: a status is a 2px coloured bar plus a word, not a filled pill. */
+export const SEVERITY_TONE: Record<AgentFinding["severity"], BarTone> = {
+  critical: "danger",
+  high: "danger",
+  medium: "warn",
+  low: "info",
+  info: "muted",
+};
+
+const SEVERITY_LABEL: Record<AgentFinding["severity"], string> = {
+  critical: "Critical",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+  info: "Info",
 };
 
 export function SeverityBadge({ severity, count }: { severity: AgentFinding["severity"]; count?: number }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider",
-        SEVERITY_CLS[severity],
+    <BarStatus tone={SEVERITY_TONE[severity]} testId={`severity-${severity}`} className={cn(severity === "critical" && "font-semibold")}>
+      {count !== undefined ? (
+        <>
+          <span className="font-mono">{count}</span> {SEVERITY_LABEL[severity].toLowerCase()}
+        </>
+      ) : (
+        SEVERITY_LABEL[severity]
       )}
-      data-testid={`severity-${severity}`}
-    >
-      {count !== undefined ? `${count} ${severity}` : severity}
-    </span>
+    </BarStatus>
   );
 }
 
-/** One chip per severity that has findings, highest first; "Clear" when there are none. */
+/** One status per severity that has findings, highest first; "Clear" when there are none. */
 export function SeverityCounts({ findings }: { findings: AgentFinding[] }) {
-  if (findings.length === 0) {
-    return (
-      <span className="inline-flex items-center rounded-md border border-success/20 bg-success/8 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-success">
-        Clear
-      </span>
-    );
-  }
+  if (findings.length === 0) return <BarStatus tone="ok">Clear</BarStatus>;
   return (
-    <span className="inline-flex flex-wrap gap-1">
+    <span className="inline-flex flex-wrap gap-x-3 gap-y-1">
       {SEVERITIES.map((s) => {
         const n = findings.filter((f) => f.severity === s).length;
         return n > 0 ? <SeverityBadge key={s} severity={s} count={n} /> : null;
@@ -78,19 +82,15 @@ export function SeverityCounts({ findings }: { findings: AgentFinding[] }) {
   );
 }
 
-const RUN_STATUS_CLS: Record<AgentRun["status"], string> = {
-  running: "bg-info/8 text-info border-info/15",
-  success: "bg-success/8 text-success border-success/15",
-  failed: "bg-danger/8 text-danger border-danger/15",
-  interrupted: "bg-warning/8 text-warning border-warning/15",
+const RUN_STATUS: Record<AgentRun["status"], { tone: BarTone; label: string }> = {
+  running: { tone: "info", label: "Running…" },
+  success: { tone: "ok", label: "Done" },
+  failed: { tone: "danger", label: "Failed" },
+  interrupted: { tone: "warn", label: "Interrupted" },
 };
 
 export function RunStatus({ status }: { status: AgentRun["status"] }) {
-  return (
-    <span className={cn("inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold uppercase", RUN_STATUS_CLS[status])}>
-      {status === "running" ? "Running…" : status}
-    </span>
-  );
+  return <BarStatus tone={RUN_STATUS[status].tone}>{RUN_STATUS[status].label}</BarStatus>;
 }
 
 export function scheduleLabel(a: Pick<Agent, "scheduleType" | "schedulePreset" | "cronExpression">): string {

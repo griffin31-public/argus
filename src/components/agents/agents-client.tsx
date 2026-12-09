@@ -2,17 +2,43 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Badge, Button, Card, CardContent, EmptyState, LinkButton, Skeleton } from "@/components/ui/primitives";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Button, Card, CardContent, EmptyState, LinkButton, Skeleton } from "@/components/ui/primitives";
+import { BarStatus } from "@/components/ui/bar-status";
 import { RelativeTime } from "@/components/ui/relative-time";
+import { TabBar } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
-import { IconSpark, WorkloadIcon } from "@/components/icons";
 import { useCurrentUser } from "@/lib/use-current-user";
+import { AgentPanel } from "./agent-panel";
 import { agentApi, RunStatus, scheduleLabel, SeverityCounts, type AgentListItem, type AgentsIndex } from "./shared";
 
-/** /agents: every AI investigation with its last result. */
+export type InvestigationsTab = "investigations" | "proposals";
+
+/** Investigations / Suggested changes: switches what the list shows (DESIGN.md: tabs only for that). */
+export function InvestigationsTabs({ value, investigations, pending }: { value: InvestigationsTab; investigations?: number; pending?: number }) {
+  const router = useRouter();
+  return (
+    <TabBar<InvestigationsTab>
+      label="Investigations sections"
+      value={value}
+      testIdPrefix="agents-tab"
+      onChange={(id) => router.push(id === "proposals" ? "/agents/proposals" : "/agents")}
+      tabs={[
+        { id: "investigations", label: "Investigations", count: investigations },
+        { id: "proposals", label: "Suggested changes", count: pending },
+      ]}
+    />
+  );
+}
+
+/** /agents: every AI investigation with its last result. New ones open in the side panel. */
 export function AgentsClient() {
   const toast = useToast();
   const me = useCurrentUser();
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const creating = params.get("new") === "investigation";
   const [data, setData] = useState<AgentsIndex | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -50,6 +76,11 @@ export function AgentsClient() {
     }
   }
 
+  const closePanel = () => router.replace(pathname, { scroll: false });
+  const panel = creating ? (
+    <AgentPanel onClose={closePanel} onSaved={(id) => router.push(`/agents/${id}`)} />
+  ) : null;
+
   if (error) return <p className="text-sm text-danger">{error}</p>;
   if (!data) {
     return (
@@ -57,6 +88,7 @@ export function AgentsClient() {
         <Skeleton className="h-10" />
         <Skeleton className="h-20" />
         <Skeleton className="h-20" />
+        {panel}
       </div>
     );
   }
@@ -65,55 +97,43 @@ export function AgentsClient() {
 
   return (
     <div className="space-y-5" data-testid="agents-page">
-      <nav className="flex flex-wrap items-center justify-between gap-3" aria-label="Investigations sections">
-        <div className="flex items-center gap-1.5">
-          <Link
-            href="/agents"
-            aria-current="page"
-            className="rounded-md border border-primary/45 bg-primary/12 px-2.5 py-1 text-xs font-medium text-fg"
-          >
-            Investigations ({data.agents.length})
-          </Link>
-          <Link
-            href="/agents/proposals"
-            data-testid="agents-tab-proposals"
-            className="rounded-md border border-border-subtle px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:text-fg"
-          >
-            Suggested changes{data.pendingProposals > 0 ? ` (${data.pendingProposals})` : ""}
-          </Link>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-fg-muted">
+          AI agents that run reports and read-only Graph queries, then report what they found.
+          {data.ai.enabled && data.ai.model && (
+            <>
+              {" "}Using <span className="font-mono text-xs text-fg">{data.ai.model}</span> ({data.ai.provider}).
+            </>
+          )}
+        </p>
         {data.ai.enabled && (
           <div className="flex items-center gap-2">
-            <LinkButton href="/catalog?type=agent" size="sm" variant="secondary" data-testid="agents-catalog-link">
-              Browse built-in investigations →
+            <LinkButton href="/catalog?type=agent" size="sm" variant="outline" data-testid="agents-catalog-link">
+              Browse built-in investigations
             </LinkButton>
             {canEdit && (
-              <LinkButton href="/agents/new" size="sm" variant="solid" data-testid="agents-new">
+              <LinkButton href="/agents?new=investigation" size="sm" variant="solid" data-testid="agents-new" scroll={false}>
                 New investigation
               </LinkButton>
             )}
           </div>
         )}
-      </nav>
+      </div>
 
-      {!data.ai.enabled ? (
-        <Card className="border-warning/30">
+      <InvestigationsTabs value="investigations" investigations={data.agents.length} pending={data.pendingProposals} />
+
+      {!data.ai.enabled && (
+        <Card>
           <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
-            <div className="text-sm">
-              <p className="font-semibold text-fg">AI investigations are turned off</p>
-              <p className="mt-0.5 text-xs text-fg-muted">
-                An admin turns this on in the AI Agents integration after verifying a model provider.
-              </p>
-            </div>
-            <LinkButton href="/settings/ai" size="sm" data-testid="agents-enable-link">
+            <BarStatus tone="warn">
+              <span className="font-medium">AI investigations are turned off.</span>{" "}
+              <span className="text-fg-muted">An admin turns them on in the AI Agents integration after verifying a model provider.</span>
+            </BarStatus>
+            <LinkButton href="/settings/ai" size="sm" variant="outline" data-testid="agents-enable-link">
               Open AI settings
             </LinkButton>
           </CardContent>
         </Card>
-      ) : (
-        <p className="text-xs text-fg-muted">
-          Using <span className="text-fg">{data.ai.model}</span> ({data.ai.provider}) · read-only through the AI agents app
-        </p>
       )}
 
       {data.agents.length === 0 ? (
@@ -129,67 +149,70 @@ export function AgentsClient() {
           }
         />
       ) : (
-        <div className="grid gap-3">
-          {data.agents.map((a) => {
-            const template = data.templates.find((t) => t.id === a.templateId);
-            const running = a.running || a.latestRun?.status === "running";
-            return (
-              <Card key={a.id} data-testid={`agent-${a.id}`}>
-                <CardContent className="flex flex-wrap items-center gap-4 py-4">
-                  {template ? (
-                    <WorkloadIcon icon={template.icon} className="h-8 w-8 shrink-0" />
-                  ) : (
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface-2 text-accent">
-                      <IconSpark className="h-4 w-4" />
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Link href={`/agents/${a.id}`} className="truncate text-sm font-semibold text-fg hover:underline">
+        <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface shadow-sm">
+          <table className="w-full text-sm" data-testid="agents-table">
+            <thead className="border-b border-border-subtle text-left text-xs text-fg-muted">
+              <tr>
+                <th className="px-4 py-2.5 font-medium">Name</th>
+                <th className="px-4 py-2.5 font-medium">Schedule</th>
+                <th className="px-4 py-2.5 font-medium">Last result</th>
+                <th className="px-4 py-2.5 font-medium">Last run</th>
+                <th className="px-4 py-2.5" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-subtle">
+              {data.agents.map((a) => {
+                const running = a.running || a.latestRun?.status === "running";
+                return (
+                  <tr
+                    key={a.id}
+                    data-testid={`agent-${a.id}`}
+                    onClick={() => router.push(`/agents/${a.id}`)}
+                    className="group cursor-pointer transition-colors hover:bg-bg-subtle/70"
+                  >
+                    <td className="px-4 py-3">
+                      <Link href={`/agents/${a.id}`} className="font-medium text-fg hover:underline" onClick={(e) => e.stopPropagation()}>
                         {a.name}
                       </Link>
-                      {a.status === "disabled" && <Badge>Disabled</Badge>}
-                    </div>
-                    <p className="mt-1 truncate text-xs text-fg-muted">
-                      {scheduleLabel(a)} · {a.description || a.instructions.split("\n")[0]}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-fg-muted">
-                    {a.latestRun ? (
-                      <>
-                        {a.latestRun.status === "success" ? (
-                          <SeverityCounts findings={a.latestRun.findings} />
-                        ) : (
-                          <RunStatus status={a.latestRun.status} />
-                        )}
-                        <RelativeTime iso={a.latestRun.startedAt} />
-                      </>
-                    ) : (
-                      "never run"
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <LinkButton href={`/agents/${a.id}`} size="sm" variant="ghost">
-                      Results
-                    </LinkButton>
-                    {canEdit && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={!data.ai.enabled || running || busy !== null}
-                        onClick={() => void run(a)}
-                        data-testid={`agent-run-${a.id}`}
-                      >
-                        {running || busy === a.id ? "Running…" : "Run now"}
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+                      <div className="mt-0.5 max-w-xl truncate text-xs text-fg-muted">{a.description || a.instructions.split("\n")[0]}</div>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {a.status === "disabled" ? <BarStatus tone="muted">Paused</BarStatus> : <span className="text-fg">{scheduleLabel(a)}</span>}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {!a.latestRun ? (
+                        <span className="text-fg-muted/70">Never</span>
+                      ) : a.latestRun.status === "success" ? (
+                        <SeverityCounts findings={a.latestRun.findings} />
+                      ) : (
+                        <RunStatus status={a.latestRun.status} />
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-fg-muted">
+                      {a.latestRun ? <RelativeTime iso={a.latestRun.startedAt} /> : "–"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                      {canEdit && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="opacity-70 group-hover:opacity-100"
+                          disabled={!data.ai.enabled || running || busy !== null}
+                          onClick={() => void run(a)}
+                          data-testid={`agent-run-${a.id}`}
+                        >
+                          {running || busy === a.id ? "Running…" : "Run now"}
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
+      {panel}
     </div>
   );
 }

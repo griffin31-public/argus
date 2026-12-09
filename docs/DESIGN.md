@@ -19,6 +19,7 @@ on Settings.
 |---|---|---|
 | **Pulse page** | Dashboard | Morning check: what needs a look (or the `AllClear` card), tenant trend, and what runs next. Links into Jobs and Activity; clicking an item opens the side panel. |
 | **List page** | Many things of one kind: Jobs, Users & roles, Groups | One line saying what the page is for, `New …` / `+ Add …` button top right, one full-width table. Clicking a row opens the side panel. |
+| **Detail page** | One investigation | A card with what it is and its actions (main action `solid`, last on the right), then the latest result, then a full-width table of runs. A run opens in the side panel. |
 | **Settings page** | One-off settings: Settings, Backups | Titled groups of **rows**. Each row: name on the left, its current value in grey, `›` on the right. Clicking a row opens the side panel. |
 
 Pages are full width. No tabs inside a page; split into rows or sidebar entries instead.
@@ -36,7 +37,16 @@ never in a form on the page and never on a separate edit page.
   action (`Save`, `Create …`) last, on the right, as the `solid` button.
 - Deleting lives last, in a **Danger zone** section, and asks before it deletes.
 - Reports and automations open it from the address (`?edit=job:<id>`, `?edit=automation:<id>`,
-  `?new=report:<type>`) through `EditPanelHost`, so any page can link to it.
+  `?new=report:<type>`) through `EditPanelHost`, so any page can link to it. Investigations do the
+  same on their own pages (`/agents?new=investigation`, `/agents/<id>?edit=investigation`).
+  Old edit pages (`/automations/<id>/edit`, `/agents/new`, `/agents/<id>/edit`) only redirect there.
+- The footer's main button submits the form inside the panel: the form gets an `id`
+  (`formId`), the button `type="submit" form={formId}`, and the form reports `onBusyChange` so
+  the footer can show "Saving…". Actions that happen at once (Run, Pause, mode) stay in the body
+  as `outline` buttons.
+- An automation's panel shows its `ModeTag` at the top and keeps the Enforce safety steps:
+  Enforce can only be picked after an audit of the current settings, and turning it on or
+  running it asks first, in a warning box with `Cancel` then the red outline action.
 - Normal text size, same as pages.
 
 ## Controls

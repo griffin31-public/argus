@@ -70,7 +70,7 @@ test("automation policy pages highlight Jobs; run pages highlight Activity", asy
   await expect(page.locator("aside").first().getByTestId("nav-activity")).toHaveAttribute("aria-current", "page");
 });
 
-test("an automation opens its own edit page from the dashboard", async ({ page }) => {
+test("an automation edits in the side panel; the old edit page opens it there", async ({ page }) => {
   const res = await page.request.post("/api/automations", {
     data: {
       name: "E2E Edit Automation",
@@ -83,11 +83,41 @@ test("an automation opens its own edit page from the dashboard", async ({ page }
   expect(res.ok()).toBeTruthy();
   const id = (await res.json()).data.id as string;
   await page.goto(`/automations/${id}/edit`);
-  await expect(page.getByRole("heading", { name: "E2E Edit Automation" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/jobs\\?edit=automation(:|%3A)${id}$`));
+  const panel = page.getByTestId("automation-panel");
+  await expect(panel.getByRole("heading", { name: "E2E Edit Automation" })).toBeVisible();
+  await expect(panel.getByTestId("policy-mode-tag")).toHaveAttribute("data-mode", "audit");
+  // Audit first: Enforce can't be picked until an audit of these settings ran.
+  await expect(page.getByTestId("policy-mode-enforce")).toBeDisabled();
+  await expect(panel.getByTestId("policy-enforce-locked")).toBeVisible();
+  // Footer: Cancel first, then Save as the one solid button.
+  const footer = panel.locator("footer").getByRole("button");
+  await expect(footer).toHaveText(["Cancel", "Save"]);
   await page.getByTestId("policy-name").fill("E2E Edited Automation");
   await page.getByTestId("policy-save").click();
-  await expect(page.getByRole("heading", { name: "E2E Edited Automation" })).toBeVisible();
-  await expect(page.getByTestId("policy-mode-enforce")).toBeDisabled(); // no audit of these settings yet
+  await expect(panel.getByRole("heading", { name: "E2E Edited Automation" })).toBeVisible();
+  // Delete asks first.
+  await panel.getByTestId("policy-delete").click();
+  await expect(panel.getByTestId("policy-delete-confirm")).toBeVisible();
+  await panel.getByRole("button", { name: "Cancel" }).first().click();
+  await panel.locator("footer").getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByTestId("automation-panel")).toHaveCount(0);
+});
+
+test("investigations: new and edit open side panels, the old pages redirect", async ({ page }) => {
+  await page.goto("/agents/new");
+  await expect(page).toHaveURL(/\/agents\?new=investigation$/);
+  const panel = page.getByTestId("agent-panel");
+  await expect(panel.getByRole("heading", { name: "New investigation" })).toBeVisible();
+  await expect(panel.locator("footer").getByRole("button")).toHaveText(["Cancel", "Create investigation"]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("agent-panel")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/agents$/);
+
+  await page.goto("/agents/proposals");
+  await expect(page.getByTestId("agents-tab-proposals")).toHaveAttribute("aria-selected", "true");
+  await page.getByTestId("agents-tab-investigations").click();
+  await expect(page).toHaveURL(/\/agents$/);
 });
 
 test("Settings rows open side panels; AI says Coming soon; Backups lives in the sidebar", async ({ page }) => {
