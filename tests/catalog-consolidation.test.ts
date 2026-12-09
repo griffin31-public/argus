@@ -58,3 +58,71 @@ describe("dlp-alerts consolidation parity", () => {
     expect(getReport("security-alerts-digest")?.hidden).toBeUndefined();
   });
 });
+
+/**
+ * Phase 2b parity: groups-and-sites-activity (groups CSV + appended sites
+ * CSV) vs the legacy m365-groups-activity / sharepoint-site-usage.
+ * Site leg must match exactly. Group leg matches exactly except unknown-
+ * activity groups, which the legacy report only counted (combined lists
+ * them as typed rows — the documented, intended divergence).
+ */
+describe("groups/sites consolidation parity", () => {
+  const REF = "2025-01-12";
+  const groupRows = [
+    { "Group Display Name": "Finance", "Report Refresh Date": REF, "Last Activity Date": "2025-01-01", "Is Deleted": "False", "Member Count": "12", "Guest Count": "0" },
+    { "Group Display Name": "ActiveGuests", "Report Refresh Date": REF, "Last Activity Date": "2025-01-11", "Is Deleted": "False", "Member Count": "4", "Guest Count": "2" },
+    { "Group Display Name": "UnknownGroup", "Report Refresh Date": REF, "Last Activity Date": "", "Is Deleted": "False", "Member Count": "3", "Guest Count": "0" },
+    { "Group Display Name": "DeletedGuests", "Report Refresh Date": REF, "Last Activity Date": "2025-01-01", "Is Deleted": "True", "Member Count": "1", "Guest Count": "5" },
+    { "Group Display Name": "ActivePlain", "Report Refresh Date": REF, "Last Activity Date": "2025-01-11", "Is Deleted": "False", "Member Count": "9", "Guest Count": "0" },
+  ];
+  const siteRows = [
+    { "Site URL": "https://contoso.example/sites/old", "Root Web Template": "STS#3", "Report Refresh Date": REF, "Last Activity Date": "2025-01-01", "Is Deleted": "False", "Storage Used (Byte)": "100", "Active File Count": "1", "Page View Count": "0" },
+    { "Site URL": "https://contoso.example/sites/unknown", "Root Web Template": "STS#3", "Report Refresh Date": REF, "Last Activity Date": "", "Is Deleted": "False" },
+    { "Site URL": "https://contoso.example/sites/active", "Root Web Template": "Team Site", "Report Refresh Date": REF, "Last Activity Date": "2025-01-11", "Is Deleted": "False" },
+    { "Site URL": "https://contoso.example/sites/deleted", "Root Web Template": "STS#3", "Report Refresh Date": REF, "Last Activity Date": "2025-01-01", "Is Deleted": "True" },
+  ];
+  const csvTx = (groups: unknown[], sites: unknown[]): GraphTransport => ({
+    get: async () => ({ value: [], latencyMs: 1 }),
+    getCsv: async (path: string) => {
+      const rows = path.includes("getSharePointSiteUsageDetail") ? sites : groups;
+      return { headers: Object.keys((rows[0] ?? {}) as object), rows: structuredClone(rows) as never[], latencyMs: 1 };
+    },
+  });
+
+  test("combined sites leg matches legacy sharepoint-site-usage exactly", async () => {
+    const combined = requireReport("groups-and-sites-activity");
+    const legacy = requireReport("sharepoint-site-usage");
+    const legacyNames = (legacy.summarize(siteRows).rows ?? []).map((r) => String(r.site)).sort();
+    const fetched = await combined.fetch(csvTx(groupRows, siteRows), {});
+    const combinedNames = (combined.summarize(fetched).rows ?? [])
+      .filter((r) => r.kind === "Site")
+      .map((r) => String(r.name))
+      .sort();
+    expect(legacyNames).toEqual(["https://contoso.example/sites/old", "https://contoso.example/sites/unknown"]);
+    expect(combinedNames).toEqual(legacyNames);
+  });
+
+  test("combined groups leg = legacy rows + unknown-activity groups (typed)", async () => {
+    const combined = requireReport("groups-and-sites-activity");
+    const legacy = requireReport("m365-groups-activity");
+    const legacyNames = (legacy.summarize(groupRows).rows ?? []).map((r) => String(r.group)).sort();
+    const fetched = await combined.fetch(csvTx(groupRows, siteRows), {});
+    const s = combined.summarize(fetched);
+    const combinedNames = (s.rows ?? []).filter((r) => r.kind === "Group").map((r) => String(r.name)).sort();
+    expect(legacyNames).toEqual(["ActiveGuests", "Finance"]);
+    expect(combinedNames).toEqual(["ActiveGuests", "Finance", "UnknownGroup"]);
+    // Stats reconcile: checked = legacy totals; unknown = groups-unknown + sites-unknown.
+    expect(s.variables.groups).toBe(4);
+    expect(s.variables.sites).toBe(3);
+    expect(s.variables.unknownActivity).toBe(2);
+    expect(s.variables.inactive).toBe(2);
+  });
+
+  test("legacy IDs stay resolvable but hidden; combined is offered", () => {
+    for (const id of ["m365-groups-activity", "sharepoint-site-usage"]) {
+      expect(getReport(id)).toBeDefined();
+      expect(getReport(id)?.hidden).toBe(true);
+    }
+    expect(getReport("groups-and-sites-activity")?.hidden).toBeUndefined();
+  });
+});

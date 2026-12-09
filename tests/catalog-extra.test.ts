@@ -16,8 +16,8 @@ const tx = (rows: unknown[]): GraphTransport => ({ get: async () => ({ value: ro
 const old = new Date(Date.now() - 200 * 86_400_000).toISOString();
 
 describe("full catalog", () => {
-  test("registers all 27 reports", () => {
-    expect(listReports().filter((r) => r.source === "builtin").length).toBe(27);
+  test("registers all 28 reports", () => {
+    expect(listReports().filter((r) => r.source === "builtin").length).toBe(28);
   });
 });
 

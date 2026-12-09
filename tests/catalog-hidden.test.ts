@@ -23,13 +23,13 @@ describe("hidden retirees (phase 1)", () => {
 
   test("hidden set is exactly the recorded retirees (no accidental hides)", () => {
     const hidden = listReports().filter((r) => r.hidden).map((r) => r.id).sort();
-    expect(hidden).toEqual(["active-users-counts", "dlp-alerts"]);
+    expect(hidden).toEqual(["active-users-counts", "dlp-alerts", "m365-groups-activity", "sharepoint-site-usage"]);
   });
 
   test("no other report is hidden by accident", () => {
     const catalogIds = new Set(listCatalogReports().map((r) => r.id));
     const allIds = listReports().map((r) => r.id);
     const missing = allIds.filter((id) => !catalogIds.has(id)).sort();
-    expect(missing).toEqual(["active-users-counts", "dlp-alerts"]);
+    expect(missing).toEqual(["active-users-counts", "dlp-alerts", "m365-groups-activity", "sharepoint-site-usage"]);
   });
 });

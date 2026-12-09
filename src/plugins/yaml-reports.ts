@@ -92,6 +92,22 @@ const readEachSchema = z
   })
   .strict();
 
+/**
+ * A second list appended to the main rows before join/enrich (e.g. the
+ * SharePoint sites CSV behind the M365 groups CSV). Each appended row is
+ * mapped through `set` (so it can carry a discriminator like kind=Site)
+ * and kept when it passes `where`. A failed read fails the run — appended
+ * rows are never silently dropped. Consolidated reports use this so one
+ * job covers both variants while legacy report IDs stay resolvable.
+ */
+const appendSchema = z
+  .object({
+    graph: graphQuerySchema,
+    set: columns,
+    where: z.array(conditionSchema).max(6).optional(),
+  })
+  .strict();
+
 /** Per-row reads run a few at a time: enough to finish, few enough to stay under Graph's throttling. */
 const READ_EACH_CONCURRENCY = 4;
 
@@ -149,6 +165,7 @@ export const yamlReportSchema = z
     params: z.record(z.string().regex(NAME), paramSchema).optional(),
     graph: graphQuerySchema.optional(),
     graphFromParams: graphFromParamsSchema.optional(),
+    append: appendSchema.optional(),
     join: joinSchema.optional(),
     /** Extra requests turned into tables keyed by a field, for `lookup` values in `enrich`. */
     lookups: z.record(z.string().regex(NAME), z.object({ graph: graphQuerySchema, key: z.string().regex(FIELD_PATH_RE) }).strict()).optional(),
@@ -290,7 +307,7 @@ export type ReportPipeline = Pick<YamlReportSpec, "count" | "stats" | "display" 
   Partial<
     Pick<
       YamlReportSpec,
-      "params" | "graph" | "graphFromParams" | "join" | "lookups" | "enrich" | "readEach" | "tables" | "unpivot" | "keep" | "unnest" | "derive" | "where" | "rowKey"
+      "params" | "graph" | "graphFromParams" | "append" | "join" | "lookups" | "enrich" | "readEach" | "tables" | "unpivot" | "keep" | "unnest" | "derive" | "where" | "rowKey"
     >
   >;
 
@@ -342,6 +359,17 @@ export function buildReportRuntime(
         env.tables![n] = table;
       });
       let out = spec.join ? joinRows(rows, other, spec.join, env) : rows;
+      if (spec.append) {
+        const aq = spec.append.graph;
+        const aRows =
+          aq.format === "csv"
+            ? ((await transport.getCsv!(buildGraphPath(aq, at, order.append))).rows as Row[])
+            : await get(aq, order.append);
+        const appended = aRows
+          .map((r) => deriveFields(spec.append!.set, r, env))
+          .filter((r) => matchesAll(r, spec.append!.where, at));
+        out = [...out, ...appended];
+      }
       if (spec.enrich) out = out.map((r) => deriveFields(spec.enrich, r, env));
       if (spec.readEach) {
         const rd = spec.readEach;
@@ -484,9 +512,9 @@ export function loadYamlReports(dirOverride?: string, opts: { now?: () => Date }
         continue;
       }
       // Query options are emitted in the order written, so requests stay byte-identical.
-      const r = raw as { graph?: object; join?: { graph?: object }; lookups?: Record<string, { graph?: object }> };
+      const r = raw as { graph?: object; append?: { graph?: object }; join?: { graph?: object }; lookups?: Record<string, { graph?: object }> };
       const graphKeyOrder = Object.keys(r.graph ?? {});
-      const keyOrders: Record<string, string[]> = { join: Object.keys(r.join?.graph ?? {}) };
+      const keyOrders: Record<string, string[]> = { join: Object.keys(r.join?.graph ?? {}), append: Object.keys(r.append?.graph ?? {}) };
       for (const [n, l] of Object.entries(r.lookups ?? {})) keyOrders[`lookups.${n}`] = Object.keys(l?.graph ?? {});
       entries.push({ plugin: buildYamlReport(parsed.data, { graphKeyOrder, keyOrders, now: opts.now }), spec: parsed.data, file });
     } catch (err) {
