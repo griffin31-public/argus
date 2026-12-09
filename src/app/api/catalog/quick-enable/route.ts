@@ -27,6 +27,9 @@ export async function POST(req: Request) {
     if (report.id === "manual-graph-query") {
       throw new ValidationError("Manual Graph Query requires a custom Graph endpoint — use Customize job.");
     }
+    if (report.hidden) {
+      throw new ValidationError(`"${report.name}" was retired from the catalog — existing jobs still run, but no new job can be created from it.`);
+    }
 
     // Every report goes to the one Argus group (the old per-report group names are no longer created).
     const group = recipientGroupsDao.findByName(DEFAULT_RECIPIENT_GROUP_NAME);

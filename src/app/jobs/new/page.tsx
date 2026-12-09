@@ -1,4 +1,4 @@
-import { listReports } from "@/services/reports/registry";
+import { listCatalogReports } from "@/services/reports/registry";
 import { AppShell } from "@/components/app-shell";
 import { CreateJobClient } from "@/components/create-job-client";
 
@@ -11,7 +11,7 @@ export default async function NewJobPage({
   searchParams: Promise<{ report?: string; clone?: string }>;
 }) {
   const { report, clone } = await searchParams;
-  const reports = listReports().map((r) => ({ id: r.id, name: r.name }));
+  const reports = listCatalogReports().map((r) => ({ id: r.id, name: r.name }));
   const reportName = reports.find((r) => r.id === report)?.name;
 
   return (

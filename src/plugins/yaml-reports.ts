@@ -137,6 +137,8 @@ export const yamlReportSchema = z
       .optional(),
     tags: z.array(z.string().min(1).max(32)).max(8).optional(),
     maturity: z.enum(["stable", "preview"]).optional(),
+    /** Retired from the new-job catalog; still resolves for saved jobs (see ReportDefinition.hidden). */
+    hidden: z.boolean().optional(),
     baselineSupport: z.boolean().default(true),
     concealmentNote: z.boolean().optional(),
     /** Licences or services the tenant needs for this to return data (e.g. "Microsoft Entra ID P1"). */
@@ -429,6 +431,7 @@ export function buildYamlReport(
     requiredPermissions: Object.freeze([...spec.permissions]) as string[],
     baselineSupport: spec.baselineSupport,
     ...(spec.maturity ? { maturity: spec.maturity } : {}),
+    ...(spec.hidden ? { hidden: true } : {}),
     ...(spec.tags ? { tags: Object.freeze([...spec.tags]) as string[] } : {}),
     recommendedSchedule: spec.schedule,
     ...(spec.group ? { recommendedGroup: spec.group } : {}),

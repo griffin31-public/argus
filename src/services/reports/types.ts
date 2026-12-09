@@ -41,6 +41,12 @@ export interface ReportDefinition<Row = Record<string, unknown>> {
   tags?: string[];
   /** Optional maturity; unset/missing is treated as stable in the catalog UI. */
   maturity?: "stable" | "preview";
+  /**
+   * Retired from the new-job catalog: still registered and resolvable so saved
+   * jobs keep working, but never offered for new jobs (catalog page, jobs/new,
+   * quick-enable). Set only with a recorded retirement decision + hard-delete gate.
+   */
+  hidden?: boolean;
   /** Licences or services the tenant needs (e.g. "Microsoft Entra ID P1"). */
   prerequisites?: string[];
   /** Plugin contract metadata (populated by `defineReportPlugin` & declarative loader). */

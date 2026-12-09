@@ -14,6 +14,10 @@ permissions:
   - Reports.Read.All
 schedule: weekly
 group: Argus - M365 Operations
+# Retired from the new-job catalog (catalog audit, REMOVE): still resolves so
+# saved jobs keep working. Hard delete waits on a live inventory of saved
+# jobs/schedules/backups (see catalog-implementation ledger gate).
+hidden: true
 tags:
   - adoption
   - services
