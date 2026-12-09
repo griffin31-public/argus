@@ -56,7 +56,7 @@ export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onCl
             {local ? (
               <>
                 <EmailsForm key={`${u.email}|${u.recoveryEmail}`} user={u} onSave={(body) => patch(body, `Emails of ${name} saved.`)} />
-                <label className="flex items-start gap-3 rounded-lg border border-border/60 bg-surface-2/30 p-3">
+                <label className="flex items-start gap-3 rounded-lg border border-border-subtle bg-surface-2/30 p-3">
                   <span className="order-2">
                     <span className="block text-sm font-medium">Allow self-service password reset</span>
                     <span className="mt-0.5 block text-xs text-fg-muted">
@@ -246,7 +246,7 @@ function EmailsForm({ user: u, onSave }: { user: UserRow; onSave: (body: object)
         <p className="mt-1.5 text-[12px] text-fg-muted">If set, password reset codes go here instead.</p>
       </div>
       {Object.keys(changes).length > 0 && (
-        <Button size="sm" type="submit" variant="primary" data-testid="user-email-save">
+        <Button size="sm" type="submit" variant="solid" data-testid="user-email-save">
           Save emails
         </Button>
       )}

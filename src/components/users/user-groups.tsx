@@ -45,7 +45,7 @@ export function UserGroups({ user: u, setNotice }: { user: UserRow; setNotice: (
         const member = g.resolvedEmails.some((e) => e.toLowerCase() === email);
         return (
           <li key={g.id}>
-            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border/60 bg-surface-2/30 px-3 py-2 text-sm">
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border-subtle bg-surface-2/30 px-3 py-2 text-sm">
               <input
                 type="checkbox"
                 checked={member}

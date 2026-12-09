@@ -97,11 +97,11 @@ export function CatalogAgents({
             <div
               key={t.id}
               data-testid={`catalog-agent-${t.id}`}
-              className="group flex h-full flex-col gap-2.5 rounded-xl border border-border/60 bg-surface p-4 transition-colors duration-150 hover:border-primary/45"
+              className="group flex h-full flex-col gap-2.5 rounded-xl border border-border-subtle bg-surface p-4 transition-colors duration-150 hover:border-primary/45"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-surface-2/70 transition-colors group-hover:border-primary/35">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface-2/70 transition-colors group-hover:border-primary/35">
                     <WorkloadIcon icon={t.icon} className="h-[18px] w-[18px]" />
                   </span>
                   <div className="min-w-0">

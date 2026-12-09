@@ -65,7 +65,7 @@ export function CreateJobClient({
                 onClick={() => apply(p)}
                 data-testid={`preset-${p.id}`}
                 className={`rounded-lg border p-3 text-left transition-colors ${
-                  active === p.id ? "border-accent bg-accent/5" : "border-border/60 hover:border-fg/40"
+                  active === p.id ? "border-accent bg-accent/5" : "border-border-subtle hover:border-fg/40"
                 }`}
               >
                 <p className="text-xs font-semibold text-fg">{p.label}</p>

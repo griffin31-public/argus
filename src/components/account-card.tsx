@@ -183,7 +183,7 @@ function OwnEmail({ field, current }: { field: "email" | "recoveryEmail"; curren
         </span>
       )}
       <div className="flex gap-2">
-        <Button size="sm" type="submit" variant="primary" disabled={busy}>
+        <Button size="sm" type="submit" variant="solid" disabled={busy}>
           Save {label}
         </Button>
         <Button size="sm" type="button" variant="secondary" onClick={() => setEditing(false)}>

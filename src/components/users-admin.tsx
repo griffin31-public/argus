@@ -109,7 +109,7 @@ export function UsersAdmin() {
       {/* While the panel is open it shows the notice itself (the dialog covers the page). */}
       {!open && <NoticeBanner notice={notice} />}
 
-      <div className="space-y-3 rounded-lg border border-border/60 bg-surface p-3">
+      <div className="space-y-3 rounded-lg border border-border-subtle bg-surface p-3">
         <div className="flex flex-wrap items-center gap-3">
           <Input
             type="search"
@@ -141,12 +141,12 @@ export function UsersAdmin() {
           </SidePanel>
         )}
 
-        <div className="overflow-x-auto rounded-md border border-border/60">
-          <p className="border-b border-border/60 px-3 py-2.5 text-xs text-fg-muted">
+        <div className="overflow-x-auto rounded-md border border-border-subtle">
+          <p className="border-b border-border-subtle px-3 py-2.5 text-xs text-fg-muted">
             {rows.length} {rows.length === 1 ? "user" : "users"}
           </p>
           <table className="w-full text-sm" data-testid="users-table">
-            <thead className="whitespace-nowrap border-b border-border/60 text-left text-xs text-fg-muted">
+            <thead className="whitespace-nowrap border-b border-border-subtle text-left text-xs text-fg-muted">
               <tr>
                 {header("email", "Email")}
                 {header("role", "Role")}
@@ -156,7 +156,7 @@ export function UsersAdmin() {
                 <th className="px-3 py-2.5"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/40">
+            <tbody className="divide-y divide-border-subtle">
               {rows.map((u) => (
                 <UserTableRow
                   key={u.id}
@@ -243,7 +243,7 @@ function UserTableRow({
 }) {
   const status = statusOf(u);
   return (
-    <tr className="group cursor-pointer transition-colors hover:bg-surface-2/40" onClick={onOpen} data-testid={`user-row-${u.username}`}>
+    <tr className="group cursor-pointer transition-colors hover:bg-bg-subtle/70" onClick={onOpen} data-testid={`user-row-${u.username}`}>
       <td className="px-3 py-3">
         {/* The keyboard way in: the whole row is also clickable. */}
         <button type="button" className="break-all text-left text-fg hover:underline" data-testid={`user-open-${u.username}`}>

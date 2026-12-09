@@ -304,7 +304,7 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
     return (
       <div className="mt-3 space-y-2" data-testid="graph-consent-compact">
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="primary" size="sm" onClick={() => void openAuthorize()} data-testid="authorize">
+          <Button type="button" variant="solid" size="sm" onClick={() => void openAuthorize()} data-testid="authorize">
             Authorize
           </Button>
           <Button type="button" variant="outline" size="sm" disabled={testing} onClick={() => void revalidate()} data-testid="recheck-permissions">
@@ -339,7 +339,7 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="primary" size="sm" onClick={() => void openAuthorize()} data-testid="authorize">
+        <Button type="button" variant="solid" size="sm" onClick={() => void openAuthorize()} data-testid="authorize">
           Authorize
         </Button>
         <Button type="button" variant="outline" size="sm" disabled={testing} onClick={() => void revalidate()} data-testid="revalidate-permissions">
@@ -349,7 +349,7 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
       {Result}
 
       {/* One-time setup: declare the permissions on the app */}
-      <div className="border-t border-border/50 pt-3">
+      <div className="border-t border-border-subtle pt-3">
         <p className="text-xs font-semibold text-fg">One-time setup — redirect URI &amp; PowerShell alternative</p>
         <div className="mt-3 space-y-3">
             <div>
@@ -394,7 +394,7 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
       </div>
 
       {/* Advanced: let Argus grant programmatically */}
-      <div className="border-t border-border/50 pt-3">
+      <div className="border-t border-border-subtle pt-3">
         <p className="text-xs font-semibold text-fg">Advanced — self-service permission grant</p>
         <div className="mt-3 space-y-2">
             <p className="text-[12px] text-fg-muted leading-relaxed">

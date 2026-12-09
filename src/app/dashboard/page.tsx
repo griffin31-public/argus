@@ -23,7 +23,7 @@ export default function DashboardPage() {
             Manage jobs ({cards.length}) →
           </LinkButton>
         ) : (
-          <LinkButton href="/catalog" variant="primary" size="sm">
+          <LinkButton href="/catalog" variant="solid" size="sm">
             + Add from catalog
           </LinkButton>
         )
@@ -34,7 +34,7 @@ export default function DashboardPage() {
           title="No jobs yet"
           hint="Add a report or an automation from the Catalog."
           action={
-            <LinkButton href="/catalog" variant="primary" size="sm">
+            <LinkButton href="/catalog" variant="solid" size="sm">
               Browse catalog
             </LinkButton>
           }

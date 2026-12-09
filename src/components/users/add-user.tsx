@@ -114,7 +114,7 @@ export function AddUser({ onDone }: { onDone: (n: Notice) => Promise<void> }) {
           {error}
         </p>
       )}
-      <Button type="submit" variant="primary" disabled={busy || !canSubmit} data-testid="user-add-submit">
+      <Button type="submit" variant="solid" disabled={busy || !canSubmit} data-testid="user-add-submit">
         {busy ? "Adding…" : mode === "entra" ? (sendEmail ? "Invite" : "Add") : "Add & email password"}
       </Button>
     </form>

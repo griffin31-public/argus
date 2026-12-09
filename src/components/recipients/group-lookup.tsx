@@ -67,7 +67,7 @@ export function GroupLookup({
           data-testid="job-group-lookup"
         />
         {open && matches.length > 0 && (
-          <ul role="listbox" className="absolute z-10 mt-1 w-full divide-y divide-border/40 overflow-hidden rounded-md border border-border/70 bg-surface shadow-lg">
+          <ul role="listbox" className="absolute z-10 mt-1 w-full divide-y divide-border-subtle overflow-hidden rounded-md border border-border-subtle bg-surface shadow-lg">
             {matches.map((g) => (
               <li key={g.id}>
                 <button

@@ -27,7 +27,7 @@ function FindingCard({ f, i }: { f: AgentFinding; i: number }) {
       {f.affected.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {f.affected.slice(0, 20).map((a, k) => (
-            <span key={k} className="rounded-md border border-border/50 bg-surface-2/60 px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
+            <span key={k} className="rounded-md border border-border-subtle bg-surface-2/60 px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
               {a}
             </span>
           ))}
@@ -88,7 +88,7 @@ export function RunView({ run, proposals }: { run: AgentRun; proposals: AgentPro
           <CardHeader>
             <CardTitle>Findings ({findings.length})</CardTitle>
           </CardHeader>
-          <div className="divide-y divide-border/50">
+          <div className="divide-y divide-border-subtle">
             {findings.map((f, i) => (
               <FindingCard key={i} f={f} i={i} />
             ))}
@@ -131,7 +131,7 @@ export function RunView({ run, proposals }: { run: AgentRun; proposals: AgentPro
             <span className="text-[12px] text-fg-muted">{run.steps.length} steps</span>
           </button>
           {showSteps && (
-            <ol className="divide-y divide-border/50 border-t border-border/50">
+            <ol className="divide-y divide-border-subtle border-t border-border-subtle">
               {run.steps.map((s, i) => (
                 <li key={i} className="space-y-1 px-5 py-3">
                   <div className="flex flex-wrap items-center gap-2 text-xs">

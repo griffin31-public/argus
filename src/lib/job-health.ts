@@ -20,7 +20,7 @@ export const HEALTH_META: Record<Health, { label: string; tone: string }> = {
   healthy: { label: "Healthy", tone: "bg-success/10 text-success border-success/20" },
   warning: { label: "Warning", tone: "bg-warning/10 text-warning border-warning/20" },
   critical: { label: "Critical", tone: "bg-danger/10 text-danger border-danger/20" },
-  unknown: { label: "No data", tone: "bg-surface-2 text-fg-muted border-border/40" },
+  unknown: { label: "No data", tone: "bg-surface-2 text-fg-muted border-border-subtle" },
 };
 
 /** Tailwind background class for a single execution outcome dot in the sparkline. */

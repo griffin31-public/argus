@@ -398,7 +398,7 @@ export function DedicatedIntegration({
         </p>}
       </ConnectionPanel>
       <Card data-testid={`${v.tid}-integration-card`}>
-        <CardContent className="divide-y divide-border/50 p-0">
+        <CardContent className="divide-y divide-border-subtle p-0">
           {/* Delivery is shared with reports: no separate sender / recipients for automations. */}
           {variant === "automation" && (
           <p className="px-5 py-3 text-xs text-fg-muted" data-testid="automation-shared-delivery">
@@ -463,13 +463,13 @@ export function DedicatedIntegration({
               ) : ready && !deploySession ? (
                 <div className="space-y-4">
                   {variant === "agents" ? (
-                    <p className="rounded-lg border border-border/60 bg-surface-2/30 p-3.5 text-xs text-fg-muted" data-testid="agents-scope-note">
+                    <p className="rounded-lg border border-border-subtle bg-surface-2/30 p-3.5 text-xs text-fg-muted" data-testid="agents-scope-note">
                       The app gets the read-only Graph scopes the report catalog uses (for example User.Read.All,
                       AuditLog.Read.All). It never gets a write scope.
                     </p>
                   ) : (
                   <fieldset
-                    className="space-y-2 rounded-lg border border-border/60 bg-surface-2/30 p-3.5"
+                    className="space-y-2 rounded-lg border border-border-subtle bg-surface-2/30 p-3.5"
                     data-testid="automation-scope-mode"
                   >
                     <legend className="px-1 text-xs font-semibold text-fg">Which permissions should the app get?</legend>
@@ -509,7 +509,7 @@ export function DedicatedIntegration({
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
-                      variant="primary"
+                      variant="solid"
                       disabled={deployBusy || keyMissing}
                       onClick={() => void startDeploy("create")}
                       data-testid={`deploy-${v.tid}-azure-btn`}
@@ -522,7 +522,7 @@ export function DedicatedIntegration({
               ) : null}
 
               {deploySession && (
-                <div className="space-y-3 rounded-lg border border-border/70 bg-surface-2/20 p-4">
+                <div className="space-y-3 rounded-lg border border-border-subtle bg-surface-2/20 p-4">
                   {deploySession.phase === "awaiting_login" && deploySession.deviceCode && (
                     <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3.5">
                       <p className="text-xs font-semibold text-fg">
@@ -652,7 +652,7 @@ export function DedicatedIntegration({
               </div>
 
               {advAuthMode === "certificate" && (
-                <div className="space-y-3 rounded-lg border border-border/60 bg-surface-2/20 p-3.5 text-xs">
+                <div className="space-y-3 rounded-lg border border-border-subtle bg-surface-2/20 p-3.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="font-semibold text-fg">Dedicated {v.name} X.509 Certificate</p>
@@ -731,7 +731,7 @@ export function DedicatedIntegration({
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
-                  variant="primary"
+                  variant="solid"
                   size="sm"
                   disabled={savingCreds || keyMissing}
                   onClick={() => void saveManualCreds()}
@@ -754,9 +754,9 @@ export function DedicatedIntegration({
               )}
 
               {auditLog.length > 0 && (
-                <div className="space-y-2 border-t border-border/50 pt-4">
+                <div className="space-y-2 border-t border-border-subtle pt-4">
                   <p className="text-xs font-semibold text-fg">Recent {v.name} Security Audit Trail</p>
-                  <div className="divide-y divide-border/50 rounded-lg border border-border/50 text-xs">
+                  <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle text-xs">
                     {auditLog.slice(0, 5).map((entry) => (
                       <div key={entry.id} className="flex items-center justify-between px-3 py-2">
                         <span className="font-mono text-fg">{entry.action}</span>

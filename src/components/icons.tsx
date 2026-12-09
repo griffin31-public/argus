@@ -239,17 +239,18 @@ export function ArgusEmptyArt({ className }: { className?: string }) {
 }
 
 /**
- * Argus logo: three bars and an offset accent bar. The bars follow the text color,
- * so the mark reads on light and dark backgrounds; the accent uses the theme's primary.
+ * Argus logo: four slanted bars, the last one offset in the accent colour. The bars follow
+ * the text colour so the mark reads on light and dark backgrounds. The accent is the theme's
+ * primary unless `--argus-mark-accent` is set (the sidebar sets its own).
  */
 export function ArgusMark({ className, mono = false }: { className?: string; mono?: boolean }) {
   return (
-    <svg className={className} width={28} height={28} viewBox="0 0 96 96" aria-hidden="true">
-      <g transform="translate(5.5 18.5)" fill="currentColor">
-        <rect x="0" y="0" width="62" height="11" rx="0.7" />
-        <rect x="0" y="16" width="62" height="11" rx="0.7" />
-        <rect x="0" y="32" width="62" height="11" rx="0.7" />
-        <rect x="23" y="48" width="62" height="11" rx="0.7" fill={mono ? "currentColor" : "hsl(var(--primary))"} />
+    <svg className={className} width={28} height={28} viewBox="0 0 32 32" aria-hidden="true">
+      <g fill="currentColor">
+        <polygon points="9,4 27,4 25,9 7,9" />
+        <polygon points="7,11 25,11 23,16 5,16" />
+        <polygon points="5,18 23,18 21,23 3,23" />
+        <polygon points="13,25 31,25 29,30 11,30" fill={mono ? "currentColor" : "var(--argus-mark-accent, hsl(var(--primary)))"} />
       </g>
     </svg>
   );

@@ -59,7 +59,7 @@ export function TrendChart({ points, currentId, label }: TrendChartProps) {
     label ?? `Trend over ${points.length} runs: min ${min}, max ${max}, latest ${latest}`;
 
   return (
-    <div className="rounded-lg border border-border/70 bg-surface p-4 shadow-sm">
+    <div className="rounded-lg border border-border-subtle bg-surface p-4 shadow-sm">
       <div className="mb-2.5 flex items-center justify-between">
         <p className="text-[11px] uppercase tracking-wider text-fg-muted/60">Count over time</p>
         <p className="font-mono text-xs text-fg-muted/80 tabular-nums">

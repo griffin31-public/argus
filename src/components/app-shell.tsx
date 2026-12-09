@@ -206,19 +206,16 @@ function SidebarBody({
     <>
       {/* Logo area */}
       <div className="relative z-10 mx-4 mt-5 mb-6 flex items-center gap-3">
-        <ArgusMark className="h-7 w-7 shrink-0 text-sidebar-fg" />
-        <div>
-          <p className="text-base font-semibold leading-none tracking-[-0.01em] text-sidebar-fg">Argus</p>
-          <p className="mt-1 text-[9px] uppercase tracking-[0.22em] text-sidebar-fg-muted/70">M365 Notifications</p>
-        </div>
+        <ArgusMark className="h-7 w-7 shrink-0 text-sidebar-fg [--argus-mark-accent:hsl(var(--sidebar-accent))]" />
+        <p className="text-[21px] font-semibold leading-none tracking-[-0.02em] text-sidebar-fg">argus</p>
       </div>
 
       {/* Navigation */}
       <nav className="relative z-10 flex flex-1 flex-col px-3">
         {NAV_GROUPS.map((group, i) => (
-          <div key={group.label} className={cn("flex flex-col gap-0.5", i > 0 && "mt-3 border-t border-sidebar-border/60 pt-3")}>
+          <div key={group.label} className={cn("flex flex-col gap-0.5", i > 0 && "mt-5")}>
             {group.label && (
-              <p className="px-3 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-sidebar-fg-muted/70">{group.label}</p>
+              <p className="px-2.5 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-sidebar-fg-muted">{group.label}</p>
             )}
             {group.items.filter((n) => (!n.adminOnly || me?.role === "admin") && (!n.needsAi || health.aiEnabled || pathname.startsWith(n.href))).map(({ href, label, icon: Icon, testId }) => {
               const active = activeNavHref(pathname) === href;
@@ -230,16 +227,15 @@ function SidebarBody({
                   data-testid={`nav-${testId ?? href.slice(1).replace(/\//g, "-")}`}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150",
+                    "group relative flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors duration-150",
                     active
-                      ? "bg-white/[0.04] text-sidebar-fg"
-                      : "text-sidebar-fg-muted hover:bg-white/[0.04] hover:text-sidebar-fg",
+                      ? "bg-sidebar-accent/18 font-medium text-sidebar-fg shadow-[inset_2px_0_0_0_hsl(var(--sidebar-accent))]"
+                      : "text-sidebar-fg-muted hover:bg-white/[0.06] hover:text-sidebar-fg",
                   )}
                 >
-                  {active && <span className="nav-active-indicator" />}
                   <span className={cn(
-                    "flex h-5 w-5 items-center justify-center",
-                    active ? "text-accent" : "text-sidebar-fg-muted group-hover:text-sidebar-fg",
+                    "flex h-4 w-4 items-center justify-center",
+                    active ? "text-sidebar-accent" : "text-sidebar-fg-muted group-hover:text-sidebar-fg",
                   )}>
                     <Icon className="h-4 w-4" />
                   </span>
@@ -368,7 +364,7 @@ export function AppShell({ title, actions, children }: { title: string; actions?
       {/* Main area */}
       <div className="relative flex min-w-0 flex-1 flex-col">
         {/* Header */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border/60 bg-bg px-4 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border-subtle bg-bg px-4 sm:px-8">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -380,12 +376,12 @@ export function AppShell({ title, actions, children }: { title: string; actions?
             >
               <IconMenu className="h-5 w-5" />
             </button>
-            <h1 className="truncate text-xl font-semibold tracking-[-0.02em] text-fg sm:text-2xl">{title}</h1>
+            <h1 className="truncate text-xl font-semibold tracking-[-0.01em] text-fg sm:text-2xl">{title}</h1>
             {me?.role === "viewer" && (
               <span
                 data-testid="view-only-badge"
                 title="Your role can look but not change anything. Ask an admin for Operator access."
-                className="shrink-0 rounded-full border border-border/70 px-2 py-0.5 text-[12px] font-medium text-fg-muted"
+                className="shrink-0 rounded-full border border-border-subtle px-2 py-0.5 text-[12px] font-medium text-fg-muted"
               >
                 View only
               </span>
@@ -399,17 +395,17 @@ export function AppShell({ title, actions, children }: { title: string; actions?
               onClick={() =>
                 window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }))
               }
-              className="hidden h-8 items-center gap-1.5 rounded-lg border border-border/70 px-2.5 text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg sm:inline-flex"
+              className="hidden h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-xs text-fg-muted shadow-sm transition-colors hover:border-border-strong hover:text-fg sm:inline-flex"
             >
               <span>Search</span>
-              <kbd className="rounded border border-border/70 bg-surface-2 px-1 font-mono text-[11px]">⌘K</kbd>
+              <kbd className="rounded-sm border border-border-subtle bg-surface-2 px-1 font-mono text-[11px]">⌘K</kbd>
             </button>
             {actions}
           </div>
         </header>
 
         {/* Page content */}
-        <main className="flex-1 px-4 py-6 sm:px-6">
+        <main className="flex-1 px-4 py-6 sm:px-8">
           {children}
         </main>
       </div>

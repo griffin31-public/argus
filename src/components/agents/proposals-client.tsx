@@ -50,7 +50,7 @@ export function ProposalsClient() {
   return (
     <div className="space-y-5" data-testid="proposals-page">
       <nav className="flex items-center gap-1.5" aria-label="Investigations sections">
-        <Link href="/agents" className="rounded-md border border-border/60 px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:text-fg">
+        <Link href="/agents" className="rounded-md border border-border-subtle px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:text-fg">
           Investigations
         </Link>
         <Link href="/agents/proposals" aria-current="page" className="rounded-md border border-primary/45 bg-primary/12 px-2.5 py-1 text-xs font-medium text-fg">
