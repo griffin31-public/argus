@@ -403,124 +403,131 @@ export async function runAutomationPolicy(
             ? "drift_detected"
             : "success";
 
-    const s = settingsDao.get();
-    const m365 = integrationsDao.findByProvider("microsoft365");
-    const m365Config = (m365?.config ?? {}) as { tenantDisplayName?: unknown; primaryDomain?: unknown };
-    const orgName = resolveOrganizationName({
-      settingsOrgName: s.organizationDisplayName,
-      tenantDisplayName: m365Config.tenantDisplayName,
-      primaryDomain: m365Config.primaryDomain,
-    });
-
-    // Same template system as reports: the operator-editable automation template (H9 ownership rules).
-    const template = templatesDao.sharedDefault("en", AUTOMATION_TEMPLATE_TYPE);
-    const rendered = renderAutomationRunHtml({
-      organizationName: orgName,
-      policyName: policy.name,
-      definition: def,
-      run: {
-        id: runRow.id,
-        mode: effectiveMode,
-        status: terminalStatus,
-        startedAt,
-        evaluatedCount: planResult.evaluatedCount,
-        plannedCount: planResult.actions.length,
-        appliedCount,
-        failedCount,
-        summaryText: planResult.summary,
-      },
-      actions: actionBuffer.map((a) => ({
-        targetType: a.targetType,
-        targetLabel: a.targetLabel,
-        actionType: a.actionType,
-        status: a.status as AutomationAction["status"],
-        reason: a.reason,
-        errorMessage: a.errorMessage ?? null,
-      })),
-    }, template);
-
-    // 4. Optional Notification Dispatch (respects notifyOn + maintenance windows).
-    const shouldNotify =
-      policy.notifyOn === "always" ||
-      (policy.notifyOn === "changes_only" && (planResult.actions.length > 0 || failedCount > 0)) ||
-      (policy.notifyOn === "failures_only" && failedCount > 0);
-
+    // Reporting runs after the writes. A failure here (template, recipients, email, webhooks)
+    // is logged and must not turn applied changes into a failed or interrupted run.
+    let outputHtml: string | undefined;
     let emailSent = false;
     let emailRecipients: string[] | null = null;
     let webhookDelivered = false;
     let webhookError: string | null = null;
-
-    // isMuted returns { muted, reason }; testing the object itself muted every notification.
-    const mute = isMuted(maintenanceWindowsDao.list(), now(), s.timezone || "UTC");
-    if (shouldNotify && mute.muted) log("info", `Notification muted by maintenance window "${mute.reason}"`);
-    if (shouldNotify && !mute.muted) {
-      const resolver = deps.resolveRecipients ?? resolveJobRecipients;
-      const resolved = await resolver({
-        directRecipients: policy.recipients,
-        groupIds: policy.recipientGroupIds,
-        globalRecipients: s.globalRecipients,
-        globalGroupIds: s.globalRecipientGroupIds,
-        syncLive: false,
+    try {
+      const s = settingsDao.get();
+      const m365 = integrationsDao.findByProvider("microsoft365");
+      const m365Config = (m365?.config ?? {}) as { tenantDisplayName?: unknown; primaryDomain?: unknown };
+      const orgName = resolveOrganizationName({
+        settingsOrgName: s.organizationDisplayName,
+        tenantDisplayName: m365Config.tenantDisplayName,
+        primaryDomain: m365Config.primaryDomain,
       });
-      // Same sender and send check as report jobs (H2/H3): one identity, one preflight.
-      const senderMailbox = effectiveSender(s).address ?? "";
-      const preflight = deliveryPreflight(s);
-      const canSend = deps.canSendEmail ?? preflight.canDeliver;
-      if (!canSend) log("warning", `Notification blocked: ${preflight.reason ?? "delivery is not ready"}`);
-      else if (resolved.emails.length === 0) log("warning", "Notification skipped: no recipients (policy and global lists are empty)");
 
-      if (canSend && resolved.emails.length > 0 && senderMailbox) {
-        try {
-          await email.send({
-            context: { kind: "alert" },
-            from: senderMailbox,
-            replyTo: s.replyTo ?? undefined,
-            to: resolved.emails,
-            subject: rendered.subject,
-            html: rendered.html,
-          });
-          emailSent = true;
-          emailRecipients = resolved.emails;
-          log("info", `Dispatched notification email to ${resolved.emails.length} recipient(s)`);
-        } catch (err) {
-          log("warning", `Notification email failed: ${err instanceof Error ? err.message : String(err)}`);
+      // Same template system as reports: the operator-editable automation template (H9 ownership rules).
+      const template = templatesDao.sharedDefault("en", AUTOMATION_TEMPLATE_TYPE);
+      const rendered = renderAutomationRunHtml({
+        organizationName: orgName,
+        policyName: policy.name,
+        definition: def,
+        run: {
+          id: runRow.id,
+          mode: effectiveMode,
+          status: terminalStatus,
+          startedAt,
+          evaluatedCount: planResult.evaluatedCount,
+          plannedCount: planResult.actions.length,
+          appliedCount,
+          failedCount,
+          summaryText: planResult.summary,
+        },
+        actions: actionBuffer.map((a) => ({
+          targetType: a.targetType,
+          targetLabel: a.targetLabel,
+          actionType: a.actionType,
+          status: a.status as AutomationAction["status"],
+          reason: a.reason,
+          errorMessage: a.errorMessage ?? null,
+        })),
+      }, template);
+      outputHtml = rendered.html;
+
+      // 4. Optional Notification Dispatch (respects notifyOn + maintenance windows).
+      const shouldNotify =
+        policy.notifyOn === "always" ||
+        (policy.notifyOn === "changes_only" && (planResult.actions.length > 0 || failedCount > 0)) ||
+        (policy.notifyOn === "failures_only" && failedCount > 0);
+
+      // isMuted returns { muted, reason }; testing the object itself muted every notification.
+      const mute = isMuted(maintenanceWindowsDao.list(), now(), s.timezone || "UTC");
+      if (shouldNotify && mute.muted) log("info", `Notification muted by maintenance window "${mute.reason}"`);
+      if (shouldNotify && !mute.muted) {
+        const resolver = deps.resolveRecipients ?? resolveJobRecipients;
+        const resolved = await resolver({
+          directRecipients: policy.recipients,
+          groupIds: policy.recipientGroupIds,
+          globalRecipients: s.globalRecipients,
+          globalGroupIds: s.globalRecipientGroupIds,
+          syncLive: false,
+        });
+        // Same sender and send check as report jobs (H2/H3): one identity, one preflight.
+        const senderMailbox = effectiveSender(s).address ?? "";
+        const preflight = deliveryPreflight(s);
+        const canSend = deps.canSendEmail ?? preflight.canDeliver;
+        if (!canSend) log("warning", `Notification blocked: ${preflight.reason ?? "delivery is not ready"}`);
+        else if (resolved.emails.length === 0) log("warning", "Notification skipped: no recipients (policy and global lists are empty)");
+
+        if (canSend && resolved.emails.length > 0 && senderMailbox) {
+          try {
+            await email.send({
+              context: { kind: "alert" },
+              from: senderMailbox,
+              replyTo: s.replyTo ?? undefined,
+              to: resolved.emails,
+              subject: rendered.subject,
+              html: rendered.html,
+            });
+            emailSent = true;
+            emailRecipients = resolved.emails;
+            log("info", `Dispatched notification email to ${resolved.emails.length} recipient(s)`);
+          } catch (err) {
+            log("warning", `Notification email failed: ${err instanceof Error ? err.message : String(err)}`);
+          }
+        }
+
+        const hooks = webhooksDao.enabledTargets();
+        if (hooks.length > 0) {
+          try {
+            const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;
+            const results = await dispatch(hooks, {
+              executionId: runRow.id,
+              jobId: policy.id,
+              jobName: policy.name,
+              suppressionReason: `automation:${effectiveMode}:${terminalStatus}`,
+              timestamp: now().toISOString(),
+              recordsProcessed: effectiveMode === "enforce" ? appliedCount : planResult.actions.length,
+              baselineSnapshot: null,
+              metadata: {
+                source: "automation",
+                automationType: policy.automationType,
+                status: terminalStatus,
+                mode: effectiveMode,
+                evaluated: planResult.evaluatedCount,
+                planned: planResult.actions.length,
+                applied: appliedCount,
+                failed: failedCount,
+                graphApiLatencyMs: totalLatencyMs,
+              },
+              fullHtml: rendered.html,
+            });
+            for (const r of results) webhooksDao.recordDelivery(r.webhookId, r.status);
+            const failures = results.filter((r) => r.status === "failed");
+            webhookDelivered = failures.length < results.length;
+            if (failures.length) webhookError = failures.map((f) => `${f.webhookId}: ${f.error}`).join("; ");
+          } catch (err) {
+            webhookError = err instanceof Error ? err.message : String(err);
+            log("warning", `Webhook dispatch failed (degraded): ${webhookError}`);
+          }
         }
       }
-
-      const hooks = webhooksDao.enabledTargets();
-      if (hooks.length > 0) {
-        try {
-          const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;
-          const results = await dispatch(hooks, {
-            executionId: runRow.id,
-            jobId: policy.id,
-            jobName: policy.name,
-            suppressionReason: `automation:${effectiveMode}:${terminalStatus}`,
-            timestamp: now().toISOString(),
-            recordsProcessed: effectiveMode === "enforce" ? appliedCount : planResult.actions.length,
-            baselineSnapshot: null,
-            metadata: {
-              source: "automation",
-              automationType: policy.automationType,
-              status: terminalStatus,
-              mode: effectiveMode,
-              evaluated: planResult.evaluatedCount,
-              planned: planResult.actions.length,
-              applied: appliedCount,
-              failed: failedCount,
-              graphApiLatencyMs: totalLatencyMs,
-            },
-            fullHtml: rendered.html,
-          });
-          for (const r of results) webhooksDao.recordDelivery(r.webhookId, r.status);
-          const failures = results.filter((r) => r.status === "failed");
-          webhookDelivered = failures.length < results.length;
-          if (failures.length) webhookError = failures.map((f) => `${f.webhookId}: ${f.error}`).join("; ");
-        } catch (err) {
-          webhookError = err instanceof Error ? err.message : String(err);
-          log("warning", `Webhook dispatch failed (degraded): ${webhookError}`);
-        }
-      }
+    } catch (err) {
+      log("warning", `Run report or notification failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return finalize(terminalStatus, {
@@ -532,7 +539,7 @@ export async function runAutomationPolicy(
       summaryText: heldCount > 0
         ? `${planResult.summary} ${heldCount} irreversible change(s) held: run audit and review them before enforcing.`
         : planResult.summary,
-      outputHtml: rendered.html,
+      outputHtml,
       emailSent,
       emailRecipients,
       webhookDelivered,
