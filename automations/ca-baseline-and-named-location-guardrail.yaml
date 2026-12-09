@@ -1,5 +1,5 @@
 id: ca-baseline-and-named-location-guardrail
-version: 1.0.0
+version: 1.1.0
 title: Conditional Access Baseline & Trusted IP Guardrail
 summary: "Prevents configuration drift on mandatory Conditional Access policies (re-enabling any baseline policy left disabled/report-only) and reconciles corporate CIDR ranges on Trusted IP Named Locations."
 category: conditional-access
@@ -159,7 +159,7 @@ plan:
         targetId: "{{id}}"
         targetLabel: "{{label}}"
         actionType: sync_named_location_cidrs
-        reason: "Trusted IP Named Location drifted (current: [{{currentText||none}}], desired: [{{desiredText}}])"
+        reason: "IP Named Location drifted (isTrusted: {{curTrusted}} -> {{wantTrusted}}; current ranges: [{{currentText||none}}], desired ranges: [{{desiredText}}])"
         beforeState:
           id: { $: { field: id } }
           displayName: { $: { field: displayName } }

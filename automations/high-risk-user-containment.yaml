@@ -1,5 +1,5 @@
 id: high-risk-user-containment
-version: 1.0.0
+version: 1.1.0
 title: High-Risk User Auto-Containment
 summary: "Contains users flagged at risk by Entra ID Protection: blocks sign-in first, revokes all refresh/session tokens, and confirms compromise while never touching protected/break-glass accounts or directory role holders, which are listed for a person to handle. Accounts that are already disabled are skipped."
 category: security
@@ -141,8 +141,8 @@ plan:
         description: 'Re-enable sign-in for "{{@targetLabel}}" (also review ID Protection state in Entra)'
       meta: { confirmCompromised: { $: { field: input.confirm } } }
   summary:
-    some: "Queued auto-containment (block sign-in + revoke sessions) for {{count}} {{input.minRisk}}-risk user(s)."
-    none: "No uncontained {{input.minRisk}}-risk users detected across {{evaluated}} risky user record(s)."
+    some: "Flagged {{count}} {{input.minRisk}}-risk user(s) for containment (automated block + session revoke where policy allows; privileged and synced users are reported for manual handling)."
+    none: "No {{input.minRisk}}-risk users needing containment detected across {{evaluated}} risky user record(s)."
 apply:
   # Disable first so no new refresh token can be minted during revocation.
   writes:

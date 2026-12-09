@@ -1,5 +1,5 @@
 id: ownerless-m365-group-remediation
-version: 1.0.0
+version: 1.1.0
 title: Ownerless M365 Group & Team Custodian Assignment
 summary: "Detects Microsoft 365 Unified Groups and Teams left with zero active owners after employee offboarding and assigns a governance custodian (or promotes an active member)."
 category: governance
@@ -58,8 +58,12 @@ plan:
   steps:
     - derive:
         - key: activeOwners
-          each: { items: owners, where: [{ field: item.id, notEmpty: true }, { field: item.accountEnabled, notEquals: false }] }
-    - where: [{ field: activeOwners, isEmpty: true }]
+          each: { items: owners, where: [{ field: item.id, notEmpty: true }, { field: item.accountEnabled, equals: true }] }
+        - key: unknownOwners
+          each: { items: owners, where: [{ field: item.id, notEmpty: true }, { field: item.accountEnabled, isEmpty: true }] }
+    # Only groups with no known-active owner AND no owner of unknown state are remediated;
+    # an owner whose enabled state is unread must never make a group look ownerless.
+    - where: [{ field: activeOwners, isEmpty: true }, { field: unknownOwners, isEmpty: true }]
     - read:
         # Plain member read (a type cast needs advanced query headers); non-users have no userType.
         path: "/groups/{{id}}/members?$select=id,userPrincipalName,accountEnabled,userType&$top=25"
@@ -113,7 +117,7 @@ plan:
           - { field: input.promote, falsy: true }
         text: "Evaluated {{evaluated}} M365 Group(s). Set Fallback Custodian User Object ID or enable member promotion to remediate ownerless groups."
     some: "Found {{count}} ownerless M365 Group(s) ready for owner assignment."
-    none: "All {{evaluated}} M365 Unified Group(s) have at least one active owner."
+    none: "No M365 Unified Group(s) ready for owner assignment among {{evaluated}} evaluated (groups whose owner state could not be verified are not auto-remediated)."
 apply:
   writes:
     - method: POST
