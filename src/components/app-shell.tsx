@@ -10,6 +10,7 @@ import {
   IconSpark,
   IconLogs,
   IconSettings,
+  IconSend,
   IconPlug,
   IconShield,
   IconUsers,
@@ -70,7 +71,8 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/settings/recipients", label: "Groups", icon: IconUsers, testId: "groups" },
       { href: "/backups", label: "Backups", icon: IconCloud, testId: "backups", adminOnly: true },
       // Email templates hang off Settings.
-      { href: "/settings", label: "Settings", icon: IconSettings, also: ["/templates"] },
+      { href: "/templates", label: "Templates", icon: IconSend },
+      { href: "/settings", label: "Settings", icon: IconSettings },
       // Every report run, automation run, log line and platform event.
       { href: "/activity", label: "Activity", icon: IconLogs, also: ["/runs", "/executions", "/automations/runs"] },
     ],

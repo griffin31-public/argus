@@ -13,6 +13,7 @@ test.describe("Activity — unified runs, logs and events", () => {
       "Users & roles",
       "Groups",
       "Backups",
+      "Templates",
       "Settings",
       "Activity",
     ]);

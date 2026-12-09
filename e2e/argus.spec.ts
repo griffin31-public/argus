@@ -64,7 +64,9 @@ test.describe("Argus — navigation & workflows", () => {
   });
 
   test("templates: logo and contact email show on every report email", async ({ page }) => {
-    await page.goto("/templates");
+    await page.goto("/dashboard");
+    await page.getByTestId("nav-templates").click();
+    await expect(page).toHaveURL(/\/templates$/);
     // 1x1 PNG
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
     await page.getByTestId("branding-logo-file").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
