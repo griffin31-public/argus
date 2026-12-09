@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { IconPlus } from "@/components/icons";
 import { Button, Card, CardContent, Input } from "@/components/ui/primitives";
 import { ROLE_LABEL } from "@/lib/auth/roles";
 import { useCurrentUser } from "@/lib/use-current-user";
@@ -8,7 +9,6 @@ import { cn } from "@/lib/utils";
 import { AddUser } from "./users/add-user";
 import { NoticeBanner } from "./users/notice-banner";
 import { UserPanel } from "./users/user-panel";
-import { SidePanel } from "@/components/ui/side-panel";
 import { STATUS_META, call, mailNotice, statusOf, type CallResult, type MailResult, type Notice, type UserRow } from "./users/types";
 
 type SortKey = "email" | "role" | "joined" | "login" | "status";
@@ -100,7 +100,12 @@ export function UsersAdmin() {
 
   return (
     <div className="space-y-4" data-testid="users-admin">
-      <p className="text-sm text-fg-muted">Who can sign in to Argus, and what each person can do.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-fg-muted">Who can sign in to Argus, and what each person can do.</p>
+        <Button variant="solid" className="shrink-0 whitespace-nowrap" onClick={() => setAdding(true)} data-testid="user-add-toggle">
+          <IconPlus className="h-3.5 w-3.5" /> Invite user
+        </Button>
+      </div>
       {!canMail && (
         <p className="text-xs text-fg-muted" data-testid="users-no-sender">
           No sender mailbox is set up (Integrations), so Argus can&apos;t email passwords or reset codes.
@@ -109,40 +114,30 @@ export function UsersAdmin() {
       {/* While the panel is open it shows the notice itself (the dialog covers the page). */}
       {!open && <NoticeBanner notice={notice} />}
 
-      <div className="space-y-3 rounded-lg border border-border-subtle bg-surface p-3">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-sm">
+        <div className="border-b border-border-subtle p-3">
           <Input
             type="search"
             aria-label="Search users"
             placeholder="Search users…"
-            className="h-9 w-full max-w-sm"
+            className="w-full max-w-sm"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <Button
-            size="sm"
-            variant="outline"
-            className="ml-auto shrink-0 whitespace-nowrap"
-            onClick={() => setAdding(true)}
-            data-testid="user-add-toggle"
-          >
-            Invite user
-          </Button>
         </div>
         {adding && (
-          <SidePanel title="Invite user" subtitle="Who can sign in to Argus" onClose={() => setAdding(false)} testId="user-add-panel">
-            <AddUser
-              onDone={async (n) => {
-                setAdding(false);
-                setNotice(n);
-                await load();
-              }}
-            />
-          </SidePanel>
+          <AddUser
+            onClose={() => setAdding(false)}
+            onDone={async (n) => {
+              setAdding(false);
+              setNotice(n);
+              await load();
+            }}
+          />
         )}
 
-        <div className="overflow-x-auto rounded-md border border-border-subtle">
-          <p className="border-b border-border-subtle px-3 py-2.5 text-xs text-fg-muted">
+        <div className="overflow-x-auto">
+          <p className="border-b border-border-subtle px-3 py-2.5 font-mono text-xs text-fg-muted">
             {rows.length} {rows.length === 1 ? "user" : "users"}
           </p>
           <table className="w-full text-sm" data-testid="users-table">

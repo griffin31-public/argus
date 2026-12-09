@@ -709,11 +709,11 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
 
                     <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface-2/20 p-3.5 text-xs">
                       <div>
-                        <p className="text-[11px] uppercase tracking-wider text-fg-muted/70">Domain</p>
+                        <p className="text-xs text-fg-muted">Domain</p>
                         <p className="mt-0.5 font-mono text-fg">{primaryDomain ?? "—"}</p>
                       </div>
                       <div>
-                        <p className="text-[11px] uppercase tracking-wider text-fg-muted/70">Sender mailbox</p>
+                        <p className="text-xs text-fg-muted">Sender mailbox</p>
                         <div className="mt-0.5 flex items-center gap-2">
                           <p className="truncate font-mono text-fg">{mailboxData?.configuredMailbox ?? "Not configured"}</p>
                           <button
@@ -726,8 +726,8 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                         </div>
                       </div>
                       <div>
-                        <p className="text-[11px] uppercase tracking-wider text-fg-muted/70">Permissions</p>
-                        <p className="mt-0.5 font-medium uppercase text-fg">{permStatus}</p>
+                        <p className="text-xs text-fg-muted">Permissions</p>
+                        <p className="mt-0.5 font-medium capitalize text-fg">{permStatus}</p>
                       </div>
                     </div>
 
@@ -1082,7 +1082,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       </div>
                     </div>
                     <span
-                      className={`rounded-md border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${
+                      className={`rounded-md border px-2.5 py-0.5 text-[12px] font-medium capitalize ${
                         PERM_TONE[permStatus] ?? "bg-surface-2 text-fg-muted border-border-subtle"
                       }`}
                     >
@@ -1109,7 +1109,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                                 <span className="font-mono text-fg-muted/80">{new Date(a.createdAt).toLocaleString()}</span>
                                 <span className="truncate font-medium text-fg">{a.action}</span>
                                 <span
-                                  className={`rounded-md border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${
+                                  className={`rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${
                                     a.outcome === "success"
                                       ? "bg-success/10 text-success border-success/20"
                                       : a.outcome === "partial"
@@ -1338,7 +1338,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       <div className="flex items-center gap-1">
                         {w.lastDeliveryStatus && (
                           <span
-                            className={`rounded-md border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${
+                            className={`rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${
                               w.lastDeliveryStatus === "success"
                                 ? "bg-success/10 text-success border-success/20"
                                 : "bg-danger/10 text-danger border-danger/20"

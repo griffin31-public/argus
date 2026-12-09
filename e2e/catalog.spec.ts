@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 /**
  * Catalog discovery tile grid + E1.3 discoverability (search/filters/drawer).
- * Operator: airy 2-col tiles, icon-on-wash, Create job deep-link (Q1),
+ * Operator: airy 2-col tiles, icon-on-wash, Add report deep-link (Q1),
  * card body opens detail drawer (does not navigate).
  */
 
@@ -28,11 +28,11 @@ test.describe("Catalog — discovery tile grid", () => {
     expect(await page.locator('[data-testid^="catalog-card-"] img').count()).toBe(0);
 
     const first = tiles.first();
-    await expect(first.getByText("Create job")).toBeVisible();
+    await expect(first.getByText("Add report")).toBeVisible();
     await expect(first.locator("svg")).toHaveCount(1); // the category icon tile
   });
 
-  test("Q1: Create job deep-link funnels to creation page with report preselected", async ({ page }) => {
+  test("Q1: Add report deep-link funnels to creation page with report preselected", async ({ page }) => {
     await page.goto("/catalog");
     await page.getByTestId("catalog-create-risky-users").click();
     await expect(page).toHaveURL(/\?new=report:risky-users/);
@@ -57,7 +57,7 @@ test.describe("Catalog — discovery tile grid", () => {
     await expect(page.getByTestId("catalog-drawer")).toHaveCount(0);
 
     await page.getByTestId("catalog-card-risky-users").click();
-    await page.getByTestId("catalog-drawer-close").click();
+    await page.getByTestId("catalog-drawer-panel-close").click();
     await expect(page.getByTestId("catalog-drawer")).toHaveCount(0);
   });
 
@@ -130,18 +130,19 @@ test.describe("Catalog — discovery tile grid", () => {
   test("/automations/catalog redirects to the unified catalog filtered to automations", async ({ page }) => {
     await page.goto("/automations/catalog");
     await expect(page).toHaveURL(/\/catalog\?type=automation/);
-    await expect(page.getByTestId("catalog-type-automation")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("catalog-type-automation")).toHaveAttribute("aria-selected", "true");
   });
 
   test("packs strip shows report and automation packs", async ({ page }) => {
     await page.goto("/catalog");
+    await page.getByTestId("catalog-packs").click();
     await expect(page.getByTestId("catalog-pack-secops")).toHaveAttribute("data-pack-type", "report");
     await expect(page.getByTestId("catalog-pack-zero-trust-guardrails")).toHaveAttribute("data-pack-type", "automation");
   });
 
   test("E1.3: category filter narrows the grid", async ({ page }) => {
     await page.goto("/catalog");
-    await page.getByTestId("catalog-category-security").click();
+    await page.getByTestId("catalog-category").selectOption("security");
     const cards = page.locator('[data-testid^="catalog-card-"]');
     await expect(cards.first()).toBeVisible();
     expect(await cards.count()).toBe(await page.locator('[data-testid^="catalog-card-"][data-category="security"]').count());

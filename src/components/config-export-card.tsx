@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, Button } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/primitives";
 import { BackupImportPreview, type ImportPreviewData } from "@/components/backup-import-preview";
 
 /** Settings → Backups: export / import the configuration (jobs, templates, non-secret settings) as JSON. */
@@ -51,17 +51,13 @@ export function ConfigExportCard() {
   }
 
   return (
-    <Card data-testid="config-export-card">
-      <CardHeader>
-        <CardTitle>Export / import settings</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <div className="space-y-3" data-testid="config-export-card">
         <p className="text-xs text-fg-muted/80 leading-relaxed">
           Export jobs, templates, and non-secret settings as JSON. Credentials and the master key are never included. Import shows a preview first, upserts by id, keeps settings the file doesn&apos;t carry, and lands every job paused.
         </p>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={doExport} data-testid="export-backup">Export</Button>
-          <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-border bg-transparent px-4 text-sm font-medium text-fg transition-colors hover:bg-surface-2">
+          <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-surface px-3.5 text-sm text-fg shadow-sm transition-colors hover:border-border-strong hover:bg-bg-subtle">
             Import
             <input
               type="file"
@@ -89,7 +85,6 @@ export function ConfigExportCard() {
             {importMsg}
           </p>
         )}
-      </CardContent>
-    </Card>
+    </div>
   );
 }

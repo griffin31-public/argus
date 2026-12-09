@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { IconSave } from "@/components/icons";
 import { Button, Input, Label, Select, Skeleton } from "@/components/ui/primitives";
-import { SidePanel } from "@/components/ui/side-panel";
+import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { SettingsGroup, SettingsRow } from "@/components/ui/settings-rows";
 import { useCurrentUser } from "@/lib/use-current-user";
 import { ConfigExportCard } from "@/components/config-export-card";
@@ -106,6 +106,7 @@ export function BackupsClient() {
   const [busy, setBusy] = useState<null | "save" | "test" | "now" | "remove">(null);
   const [msg, setMsg] = useState<Msg>(null);
   const [nowMsg, setNowMsg] = useState<Msg>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   const applyRemote = useCallback((r: RemoteBackupView) => {
     setEnabled(r.provider ? r.enabled : true);
@@ -256,11 +257,20 @@ export function BackupsClient() {
       </SettingsGroup>
 
       {panel === "snapshots" && (
-        <SidePanel testId="snapshots-panel" title="Database backups" subtitle="Copies on this server" onClose={() => setPanel(null)}>
-          <Button size="sm" className="self-start" onClick={() => void backupNow()} disabled={busy !== null} data-testid="backup-now">
-            <IconSave className="h-3.5 w-3.5" />
-            {busy === "now" ? "Backing up…" : "Back up now"}
-          </Button>
+        <SidePanel
+          testId="snapshots-panel"
+          title="Database backups"
+          subtitle="Copies on this server"
+          onClose={() => setPanel(null)}
+          footer={
+            <PanelActions onCancel={() => setPanel(null)} cancelLabel="Close">
+              <Button variant="solid" onClick={() => void backupNow()} disabled={busy !== null} data-testid="backup-now">
+                <IconSave className="h-3.5 w-3.5" />
+                {busy === "now" ? "Backing up…" : "Back up now"}
+              </Button>
+            </PanelActions>
+          }
+        >
           <p className="text-xs leading-relaxed text-fg-muted">
             Daily at 03:17, newest {view.keepDaily} kept. Restoring needs the same{" "}
             <code className="text-[12px]">ARGUS_MASTER_KEY</code>: keep a copy off this server.
@@ -269,8 +279,8 @@ export function BackupsClient() {
           {view.snapshots.length === 0 ? (
             <p className="text-xs text-fg-muted/70">No snapshots yet. The first one is taken tonight, or now with Back up now.</p>
           ) : (
-            <table className="w-full text-left text-xs" data-testid="backup-list">
-              <thead className="text-[11px] uppercase tracking-wider text-fg-muted/70">
+            <table className="w-full text-left text-sm" data-testid="backup-list">
+              <thead className="border-b border-border-subtle text-xs text-fg-muted">
                 <tr>
                   <th className="py-1.5 font-medium">Taken</th>
                   <th className="py-1.5 font-medium">Kind</th>
@@ -282,7 +292,7 @@ export function BackupsClient() {
                   <tr key={s.name} title={s.name}>
                     <td className="py-1.5 text-fg">{fmtDate(s.takenAt)}</td>
                     <td className="py-1.5 text-fg-muted">{REASON_LABEL[s.reason]}</td>
-                    <td className="py-1.5 text-right tabular-nums text-fg-muted">{fmtSize(s.bytes)}</td>
+                    <td className="py-1.5 text-right font-mono text-xs text-fg-muted">{fmtSize(s.bytes)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -292,7 +302,22 @@ export function BackupsClient() {
       )}
 
       {panel === "offsite" && (
-        <SidePanel testId="offsite-panel" title="Off-server copy" subtitle={remoteStatus} onClose={() => setPanel(null)}>
+        <SidePanel
+          testId="offsite-panel"
+          title="Off-server copy"
+          subtitle={remoteStatus}
+          onClose={() => setPanel(null)}
+          footer={
+            <PanelActions onCancel={() => setPanel(null)}>
+              <Button variant="outline" onClick={() => void test()} disabled={!remote.configured || busy !== null} data-testid="bk-test">
+                Test connection
+              </Button>
+              <Button variant="solid" onClick={() => void save()} disabled={!canSave} data-testid="bk-save">
+                {busy === "save" ? "Saving…" : busy === "test" ? "Testing…" : "Save and test"}
+              </Button>
+            </PanelActions>
+          }
+        >
           <p className="text-xs leading-relaxed text-fg-muted">
             Optional. Uploads each backup to your own storage, with a write-only key.
           </p>
@@ -379,20 +404,25 @@ export function BackupsClient() {
             only with this server&apos;s master key: <code>bun run db:backup --decrypt in.db.enc out.db</code>.
           </p>
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-4">
-            <Button onClick={() => void save()} disabled={!canSave} data-testid="bk-save">
-              {busy === "save" ? "Saving…" : busy === "test" ? "Testing…" : "Save and test"}
-            </Button>
-            <Button variant="secondary" onClick={() => void test()} disabled={!remote.configured || busy !== null} data-testid="bk-test">
-              Test connection
-            </Button>
-            {remote.provider && (
-              <Button variant="ghost" onClick={() => void remove()} disabled={busy !== null} data-testid="bk-remove">
-                Remove
-              </Button>
-            )}
-            {msg && <span className={cn("text-xs", msg.ok ? "text-success" : "text-danger")} data-testid="bk-result">{msg.text}</span>}
-          </div>
+          {msg && <p className={cn("text-xs", msg.ok ? "text-success" : "text-danger")} data-testid="bk-result">{msg.text}</p>}
+
+          {remote.provider && (
+            <PanelSection title="Danger zone" className="border-t border-danger/20 pt-5">
+              <p className="text-xs text-fg-muted">Stops uploads and deletes the stored storage credentials. Copies already uploaded stay where they are.</p>
+              {confirmRemove ? (
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="danger" onClick={() => { setConfirmRemove(false); void remove(); }} disabled={busy !== null} data-testid="bk-remove-confirm">
+                    Remove
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(false)}>Cancel</Button>
+                </div>
+              ) : (
+                <Button size="sm" variant="danger" onClick={() => setConfirmRemove(true)} disabled={busy !== null} data-testid="bk-remove">
+                  Remove off-server copy
+                </Button>
+              )}
+            </PanelSection>
+          )}
         </SidePanel>
       )}
 
