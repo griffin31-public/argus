@@ -15,7 +15,7 @@ The sidebar (`src/components/app-shell.tsx`) is organised by what the operator i
 | Activity | `/activity`: every report run, automation run, log line and platform event | `/executions/*`, `/automations/runs/*` |
 | Investigations | `/agents`: AI investigations | `/agents/*` |
 | Catalog | `/catalog`: reports, automations and AI investigations to add | |
-| Templates | `/templates`: email templates | |
+| Templates | `/templates`: organization logo and contact email for report emails | |
 | Users (admins) | `/users` | |
 | Settings | `/settings` | `/settings/*` |
 
@@ -39,7 +39,7 @@ Sign out) and the light/dark toggle in the sidebar footer.
 | `/agents`, `/agents/new`, `/agents/[id]`, `/agents/[id]/edit` | AI investigations: list, editor, runs with findings and tool trace |
 | `/agents/proposals` | automations suggested by investigations, for an admin to approve or reject |
 | `/catalog` | one catalog for reports, automations (`?type=automation`) and investigations, with a detail drawer |
-| `/templates` | template studio: visual composer, HTML/text editor, live preview, versions, test send |
+| `/templates` | the report email layout is fixed: upload the organization logo, set the contact email, and see a live preview |
 | `/users` | accounts, roles, invitations, sign out everywhere (admin) |
 | `/account` | My account: email, password, sign out other sessions |
 | `/settings` | General · Recipients · Integrations · AI · Backups · API tabs |

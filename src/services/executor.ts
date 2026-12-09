@@ -11,7 +11,7 @@ import { isMuted } from "@/services/report-engine/maintenance";
 import { maintenanceWindowsDao } from "@/db/dao/maintenance-windows";
 import { toKeyedRows, diffRows } from "@/services/report-engine/diff";
 import { isIncomplete, notReadByReason } from "@/plugins/yaml-reports";
-import { renderReport, renderSubject, type RenderInput } from "@/services/report-engine/default-template";
+import { brandingFromSettings, renderReport, renderSubject, type RenderInput } from "@/services/report-engine/default-template";
 import { templatesDao } from "@/db/dao/templates";
 import { executionsDao } from "@/db/dao/executions";
 import { executionRowsDao, INCOMPLETE_RUN_MARK } from "@/db/dao/execution-rows";
@@ -253,6 +253,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       });
     const renderInput: RenderInput = {
       reportName: report.name,
+      branding: brandingFromSettings(settings),
       organizationName,
       category: report.category,
       executionId: execution.id,

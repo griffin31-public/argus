@@ -4,7 +4,7 @@ import { jobsDao } from "@/db/dao/jobs";
 import { templatesDao } from "@/db/dao/templates";
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
-import { renderReport, renderSubject } from "@/services/report-engine/default-template";
+import { brandingFromSettings, renderReport, renderSubject } from "@/services/report-engine/default-template";
 import { buildSampleRenderInput } from "@/services/report-engine/preview-samples";
 import { liveEmailTransport } from "@/services/dispatch/email";
 import { buildTestSendEmail } from "@/services/dispatch/alerts";
@@ -52,13 +52,14 @@ export async function POST(req: Request, { params }: Ctx) {
       tenantDisplayName: m365?.config?.tenantDisplayName,
       primaryDomain: m365?.config?.primaryDomain,
     });
-    const { input } = await buildSampleRenderInput({
+    const { input: sample } = await buildSampleRenderInput({
       reportType: job.reportType,
       organizationName: orgName,
       jobName: job.name,
       executionId: "test-send-0000",
       timezone: settings.timezone,
     });
+    const input = { ...sample, branding: brandingFromSettings(settings) };
     const template = templatesDao.resolve(job.templateId);
     const html = renderReport(input, template?.htmlBody);
     const subject = renderSubject(input, template?.subject);

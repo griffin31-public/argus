@@ -121,6 +121,9 @@ export const protectedPrincipalsSchema = z
   .max(200)
   .refine((list) => new Set(list.map((p) => `${p.kind}:${p.value.toLowerCase()}`)).size === list.length, "each entry may appear only once");
 
+/** 200 KB of image, base64-encoded (4/3), plus the data URL prefix. */
+export const REPORT_LOGO_MAX_CHARS = Math.ceil((200 * 1024 * 4) / 3) + 32;
+
 export const settingsInputSchema = z.object({
   globalRecipients: z.array(z.string().email()).optional(),
   globalRecipientGroupIds: z.array(z.string().min(1)).optional(),
@@ -132,6 +135,13 @@ export const settingsInputSchema = z.object({
   fromAddress: z.string().email().nullable().optional(),
   replyTo: z.string().email().nullable().optional(),
   organizationDisplayName: z.string().trim().max(120).nullable().optional(),
+  reportLogo: z
+    .string()
+    .max(REPORT_LOGO_MAX_CHARS, "Logo must be 200 KB or smaller")
+    .regex(/^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+\/]+=*$/, "Logo must be a PNG, JPEG or GIF image")
+    .nullable()
+    .optional(),
+  reportContactEmail: z.string().trim().email().max(254).nullable().optional(),
   // Failure alerts: notify admins after N consecutive failures (0 = disabled).
   alertThreshold: z.number().int().min(0).max(50).optional(),
   suppressEmptyReports: z.boolean().optional(),

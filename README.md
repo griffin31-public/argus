@@ -78,7 +78,7 @@ Rules: do NOT create the admin account yourself, I choose my own password. Never
 - **Email only when it matters:** always, threshold, change, anomaly, new items, or metric delta, plus maintenance windows.
 - **19 automations** with Audit → Enforce → Roll back, per-run safety limits, and exclusion lists. [Guide](docs/04-Guides/automations.md)
 - **AI investigations** (optional): read-only agents that email findings and propose fixes for admin approval. [Guide](docs/04-Guides/ai-investigations.md)
-- **One shared email template** with a visual editor, live preview, and version history.
+- **One fixed email template** for every report. Add your organization's logo and a contact address, and check the result in a live preview.
 - **Guided Microsoft 365 setup** with Device Login and an automatically generated certificate.
 - **Backups:** daily database snapshots and optional encrypted copies to S3 or Azure Blob. [Guide](docs/04-Guides/BACKUPS.md)
 - **API tokens** and an OpenAPI 3.1 spec on `/api/v1`. [API](docs/01-Architecture/API.md)

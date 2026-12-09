@@ -4,7 +4,7 @@ import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
 import { liveEmailTransport } from "@/services/dispatch/email";
 import { buildTestSendEmail } from "@/services/dispatch/alerts";
-import { renderReport, renderSubject } from "@/services/report-engine/default-template";
+import { brandingFromSettings, renderReport, renderSubject } from "@/services/report-engine/default-template";
 import { buildSampleRenderInput } from "@/services/report-engine/preview-samples";
 import { resolveOrganizationName } from "@/lib/org-name";
 import { ok, fail } from "@/lib/api";
@@ -46,13 +46,14 @@ export async function POST(req: Request) {
       fallback: "your organization",
     });
 
-    const { input } = await buildSampleRenderInput({
+    const { input: sample } = await buildSampleRenderInput({
       reportType: body.reportType,
       organizationName: orgName,
       executionId: "template-test-0000",
       timezone: settings.timezone,
       dataSource: body.dataSource,
     });
+    const input = { ...sample, branding: brandingFromSettings(settings) };
 
     const renderedHtml = renderReport(input, body.htmlBody);
     const renderedSubject = renderSubject(input, body.subject);

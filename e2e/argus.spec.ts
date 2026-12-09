@@ -56,29 +56,33 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(drawer).toBeHidden();
   });
 
-  test("templates: deep-link previews the shared template as that report (UX-T)", async ({ page }) => {
+  test("templates: deep-link previews the fixed template as that report (UX-T)", async ({ page }) => {
     await page.goto("/templates?report=risky-users");
-    // The one shared template is selected and previewed with the deep-linked report's data.
-    await expect(page.getByText("Shared report template").first()).toBeVisible();
     await expect(page.getByTestId("preview-report")).toHaveValue("risky-users");
-    await expect(page.getByTestId("editor-html")).toBeVisible();
-    const frame = page.frameLocator('iframe[title="preview"]');
+    const frame = page.frameLocator('iframe[title="Report email preview"]');
     await expect(frame.locator("body")).toContainText("Risky Users Report", { timeout: 10_000 });
   });
 
-  test("template editor: HTML ↔ Text choice switches editor + preview (AC-T1)", async ({ page }) => {
+  test("templates: logo and contact email show on every report email", async ({ page }) => {
     await page.goto("/templates");
-    await expect(page.getByTestId("editor-html")).toBeVisible();
-    await expect(page.getByTestId("preview-html")).toBeVisible();
+    // 1x1 PNG
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+    await page.getByTestId("branding-logo-file").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
+    await expect(page.getByTestId("branding-logo-preview").locator("img")).toBeVisible();
+    await page.getByTestId("branding-contact-email").fill("it-support@example.com");
+    await page.getByTestId("branding-save").click();
+    await expect(page.getByTestId("branding-msg")).toContainText("Saved");
 
-    await page.getByTestId("template-mode").selectOption("text");
-    await expect(page.getByTestId("editor-text")).toBeVisible();
-    await expect(page.getByTestId("preview-text")).toBeVisible();
-    await expect(page.getByTestId("editor-html")).toHaveCount(0);
+    const frame = page.frameLocator('iframe[title="Report email preview"]');
+    await expect(frame.locator("body")).toContainText("Contact it-support@example.com", { timeout: 10_000 });
+    await expect(frame.locator('img[alt="Logo"]')).toHaveCount(1);
 
-    await page.getByTestId("template-mode").selectOption("html");
-    await expect(page.getByTestId("editor-html")).toBeVisible();
-    await expect(page.getByTestId("preview-text")).toHaveCount(0);
+    // Put it back so other screens stay as they were.
+    await page.getByTestId("branding-logo-remove").click();
+    await page.getByTestId("branding-contact-email").fill("");
+    await page.getByTestId("branding-save").click();
+    await expect(page.getByTestId("branding-msg")).toContainText("Saved");
+    await expect(frame.locator('img[alt="Logo"]')).toHaveCount(0);
   });
 
   test("settings: General default, Integrations in the sidebar, permissions folded into M365 (UX-S)", async ({ page }) => {
@@ -284,23 +288,6 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page).toHaveURL(/\/jobs\?edit=job(:|%3A).+&paused=no_recipients$/);
     await expect(page.getByTestId("report-panel")).toBeVisible();
     await expect(page.getByTestId("job-error")).toContainText("Saved as paused");
-  });
-
-  test("templates: clone, dirty indicator, and delete custom template", async ({ page }) => {
-    await page.goto("/templates?report=risky-users");
-    await expect(page.getByTestId("preview-subject")).toBeVisible();
-
-    await page.getByTestId("clone-template").click();
-    await expect(page.getByTestId("template-name")).toHaveValue(/\(copy\)$/);
-    await expect(page.getByTestId("delete-template")).toBeVisible();
-
-    await page.getByTestId("template-subject").fill("[Custom] {{reportName}}");
-    await expect(page.getByText("Unsaved")).toBeVisible();
-    await page.getByTestId("save-template").click();
-    await expect(page.getByTestId("template-save-msg")).toContainText("Saved.");
-
-    await page.getByTestId("delete-template").click();
-    await expect(page.getByTestId("delete-template")).toHaveCount(0);
   });
 
   test("setup card: opens from the corner button, walks the steps, and shrinks back on Later / Esc", async ({ page }) => {

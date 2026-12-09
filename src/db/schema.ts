@@ -302,6 +302,9 @@ export const settings = sqliteTable("settings", {
   fromAddress: text("from_address"),
   replyTo: text("reply_to"),
   organizationDisplayName: text("organization_display_name"),
+  // Organization branding on report emails: a PNG/JPEG/GIF data URL, and a contact address for the footer.
+  reportLogo: text("report_logo"),
+  reportContactEmail: text("report_contact_email"),
   missingPermissions: text("missing_permissions", { mode: "json" }).$type<string[]>().notNull().default([]),
   // Failure alerts: notify adminContacts after this many consecutive failures (0 = off).
   alertThreshold: integer("alert_threshold").notNull().default(0),

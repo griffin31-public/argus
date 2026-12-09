@@ -1,4 +1,4 @@
-import { buildVars, renderReport, renderText, renderSubject } from "@/services/report-engine/default-template";
+import { brandingFromSettings, buildVars, renderReport, renderText, renderSubject } from "@/services/report-engine/default-template";
 import { buildSampleRenderInput } from "@/services/report-engine/preview-samples";
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
@@ -34,12 +34,13 @@ export async function POST(req: Request) {
         fallback: "Contoso Ltd",
       });
 
-    const { input, pluginVars, dataMode } = await buildSampleRenderInput({
+    const { input: sample, pluginVars, dataMode } = await buildSampleRenderInput({
       reportType: body.reportType,
       organizationName: orgName,
       timezone: settings.timezone,
       dataSource: body.dataSource,
     });
+    const input = { ...sample, branding: brandingFromSettings(settings) };
 
     const resolvedVars = buildVars(input);
     const sampleValues: Record<string, string> = {};

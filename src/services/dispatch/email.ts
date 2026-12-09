@@ -29,6 +29,27 @@ export interface SendProof {
   recipients: string[];
 }
 
+/**
+ * Outlook and Gmail do not show `data:` images, so each one (the organization logo) goes out as an
+ * inline attachment, and the `<img>` points at it by Content-ID.
+ */
+export function inlineDataImages(html: string): { html: string; attachments: Record<string, unknown>[] } {
+  const attachments: Record<string, unknown>[] = [];
+  const out = html.replace(/src="data:(image\/(?:png|jpeg|gif));base64,([A-Za-z0-9+\/]+=*)"/g, (_m, contentType: string, bytes: string) => {
+    const contentId = `argus-img-${attachments.length + 1}`;
+    attachments.push({
+      "@odata.type": "#microsoft.graph.fileAttachment",
+      name: `${contentId}.${contentType.split("/")[1]}`,
+      contentType,
+      contentBytes: bytes,
+      contentId,
+      isInline: true,
+    });
+    return `src="cid:${contentId}"`;
+  });
+  return { html: out, attachments };
+}
+
 /** Pluggable email transport — live uses Graph sendMail; tests inject a fake. */
 export interface EmailTransport {
   send(message: EmailMessage, options?: { sleep?: (ms: number) => Promise<void> }): Promise<SendProof[] | void>;
@@ -46,6 +67,7 @@ export const liveEmailTransport: EmailTransport = {
     }
 
     const safeSubject = message.subject.replace(/[\r\n]+/g, " ").trim().slice(0, 300) || "[Argus] Report";
+    const body = inlineDataImages(message.html);
     const client = getSharedGraphClient();
     const proofs: SendProof[] = [];
 
@@ -63,7 +85,8 @@ export const liveEmailTransport: EmailTransport = {
               .post({
               message: {
                 subject: safeSubject,
-                body: { contentType: "HTML", content: message.html },
+                body: { contentType: "HTML", content: body.html },
+                ...(body.attachments.length > 0 ? { attachments: body.attachments } : {}),
                 toRecipients: batch.map((address) => ({ emailAddress: { address } })),
                 ...(message.replyTo ? { replyTo: [{ emailAddress: { address: message.replyTo } }] } : {}),
                 // Asks Exchange not to auto-reply. Graph accepts only "x-" header names.

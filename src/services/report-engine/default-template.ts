@@ -109,6 +109,33 @@ export interface RenderInput {
   removedCount?: number;
   totalCount?: number;
   timezone?: string;
+  /** Organization branding from Settings: logo above the report, contact address under it. */
+  branding?: ReportBranding;
+}
+
+export interface ReportBranding {
+  logo?: string | null;
+  contactEmail?: string | null;
+}
+
+const LOGO_DATA_URL = /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+\/]+=*$/;
+const FONT = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+/** Branding fields as stored on the settings row. */
+export function brandingFromSettings(s: { reportLogo?: string | null; reportContactEmail?: string | null }): ReportBranding {
+  return { logo: s.reportLogo, contactEmail: s.reportContactEmail };
+}
+
+function logoHtml(b?: ReportBranding): string {
+  if (!b?.logo || !LOGO_DATA_URL.test(b.logo)) return "";
+  return `<div style="max-width:680px;margin:0 auto 12px;text-align:left"><img src="${b.logo}" alt="Logo" style="display:block;max-height:48px;max-width:220px;height:auto;border:0"></div>`;
+}
+
+function contactHtml(b?: ReportBranding): string {
+  const email = b?.contactEmail?.trim();
+  if (!email) return "";
+  const e = escapeHtml(email);
+  return `<p style="${FONT};max-width:680px;margin:12px auto 0;text-align:center;font-size:12px;color:#475569">Questions about this report? Contact <a href="mailto:${e}" style="color:#2563eb">${e}</a></p>`;
 }
 
 const ARROWS = { up: "▲", down: "▼", flat: "■" } as const;
@@ -298,10 +325,13 @@ export function renderReport(input: RenderInput, templateHtml?: string): string 
   const vars = buildVars(input);
   const raw = buildRawFragments(input);
   const body = render(templateHtml ?? DEFAULT_TEMPLATE_HTML, vars, raw);
-  const taglineHtml = `<p style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:680px;margin:12px auto 0;text-align:center;font-size:11px;font-style:italic;color:#64748b">${escapeHtml(TAGLINE)}</p>`;
+  const logo = logoHtml(input.branding);
+  const taglineHtml = `${contactHtml(input.branding)}<p style="${FONT};max-width:680px;margin:12px auto 0;text-align:center;font-size:11px;font-style:italic;color:#64748b">${escapeHtml(TAGLINE)}</p>`;
 
   if (/<\/body>/i.test(body)) {
-    return body.replace(/<\/body>/i, `${taglineHtml}\n</body>`);
+    return body
+      .replace(/<body[^>]*>/i, (m) => `${m}\n${logo}`)
+      .replace(/<\/body>/i, `${taglineHtml}\n</body>`);
   }
   return `<!DOCTYPE html>
 <html lang="en">
@@ -312,7 +342,7 @@ export function renderReport(input: RenderInput, templateHtml?: string): string 
 <meta name="supported-color-schemes" content="light">
 </head>
 <body style="margin:0;padding:16px;background:#f8fafc;color:#1a202c">
-${body}
+${logo}${body}
 ${taglineHtml}
 </body>
 </html>`;
@@ -325,5 +355,7 @@ export function renderSubject(input: RenderInput, subjectTemplate?: string): str
 
 /** Render the plain-text body (text/plain alternative). */
 export function renderText(input: RenderInput, textTemplate?: string): string {
-  return `${renderPlain(textTemplate ?? DEFAULT_TEXT_TEMPLATE, buildVars(input))}\n\n${TAGLINE}`;
+  const email = input.branding?.contactEmail?.trim();
+  const contact = email ? `\n\nQuestions about this report? Contact ${email}` : "";
+  return `${renderPlain(textTemplate ?? DEFAULT_TEXT_TEMPLATE, buildVars(input))}${contact}\n\n${TAGLINE}`;
 }
