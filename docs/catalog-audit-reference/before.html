@@ -1,0 +1,1078 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Argus Catalog Audit — Before</title><style>
+:root{color-scheme:dark;--paper:#111719;--text:#e5efeb;--sub:#b7cac3;--border:#3c5150;--surface:#1a2527;--accent:#9fe5cb}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--text);font:100%/1.6 system-ui,sans-serif}main,footer{width:min(94%,84rem);margin-inline:auto}main{padding-block:2rem 3rem}h1,h2,h3{line-height:1.2;text-wrap:balance}h1{font:700 clamp(2rem,5vw,3.3rem)/1.1 Georgia,serif;margin:1rem 0}h2{margin-top:3rem;padding-bottom:.4rem;border-bottom:1px solid var(--border)}h3{margin-top:1.8rem}p,li{max-width:95ch}li+li{margin-top:.4rem}code{font:.88em/1.45 ui-monospace,monospace;overflow-wrap:anywhere;color:var(--accent)}a{color:var(--accent);text-underline-offset:.23em}a:focus-visible,.table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:4px}nav{display:flex;flex-wrap:wrap;gap:.2rem .85rem;padding:.4rem 0;border-bottom:1px solid var(--border)}nav a{display:flex;align-items:center;min-height:44px}aside{color:var(--sub);margin:.3rem 0 1rem;font-size:.97rem;max-width:75ch}small{font-size:.85rem;text-transform:uppercase;letter-spacing:.11em;color:var(--accent);font-weight:650}.table-wrap{overflow:auto;max-width:100%;border:1px solid var(--border);margin:1rem 0}table{width:100%;border-collapse:collapse;font-size:.91rem}th,td{padding:.55rem .7rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}th{background:var(--surface)}td:first-child code{overflow-wrap:normal}td:last-child{min-width:21rem}h2+div.table-wrap{margin-top:0}tbody tr:nth-child(2n){background:var(--surface)}footer{padding:1rem 0 2rem;border-top:1px solid var(--border);color:var(--sub)}@media(max-width:34rem){main{padding-top:1rem}h2{margin-top:2.3rem}ul,ol{padding-left:1.35rem}td:last-child{min-width:13rem}}@media print{:root{color-scheme:light;--paper:#fff;--surface:#eee;--text:#111;--sub:#333;--border:#888;--accent:#142d25}nav{display:none}.table-wrap{overflow:visible}table{font-size:.7rem}td:last-child{min-width:auto}td:first-child code{overflow-wrap:anywhere}}
+</style></head><body><main><header><small>Argus / Historical reference</small><aside>Before changes · frozen at audited commit <code>f3c165ea808f475ec673e53ad8533c329e26006f</code>. This is a comparison artifact, not the current <code>dev</code> branch or the post-change report.</aside><nav aria-label="Audit sections"><a href="#section-1">Summary</a><a href="#section-2">Catalog matrix</a><a href="#section-3">Remove</a><a href="#section-4">Improve / consolidate</a><a href="#section-5">Retain</a><a href="#section-6">Roadmap</a></nav></header><h1>Argus catalog audit</h1>
+<h2 id="section-1">1. Executive Summary &amp; Catalog Health</h2>
+<p><strong>Decision status: ready for catalog prioritization; not cleared for removals or enforcement.</strong> This is a read-only source audit of checkout <code>feat/phone-mfa-reliance</code> at <code>f3c165ea808f475ec673e53ad8533c329e26006f</code>. It is not a claim about <code>origin/dev</code>, the deployed image, any tenant's configuration or actual traffic. The current checkout is the scope anchor; it includes the phone-MFA feature. No fetch that would update repository metadata, checkout, Graph call, production DB query, migration, PR, or rewrite was performed.</p>
+<p>Audited <strong>51/51</strong> registry definitions: <strong>32 reports</strong> (30 built-in YAML, including nine hidden, plus two community reports) and <strong>19 automations</strong>. The runtime discovery test found 23 visible reports and zero quarantines. Clara assessed the reports; Bob assessed the automations. The report track was 62.7% of the catalog, below the 65% rebalance threshold.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable audit table"><table>
+<thead>
+<tr>
+<th>Verdict</th>
+<th style="text-align:right">Count</th>
+<th style="text-align:right">Share</th>
+<th style="text-align:right">Reports</th>
+<th style="text-align:right">Automations</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>KEEP</code></td>
+<td style="text-align:right">10</td>
+<td style="text-align:right">19.6%</td>
+<td style="text-align:right">10</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td><code>IMPROVE</code></td>
+<td style="text-align:right">37</td>
+<td style="text-align:right">72.5%</td>
+<td style="text-align:right">18</td>
+<td style="text-align:right">19</td>
+</tr>
+<tr>
+<td><code>CONSOLIDATE</code></td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5.9%</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td><code>REMOVE</code></td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">2.0%</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">0</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Estimated reduction:</strong> up to <strong>4/51 registry definitions (7.8%)</strong> after explicit migrations and retirement parity checks. Of those candidates, <strong>1/42 currently visible catalog entries (2.4%)</strong> would disappear; already-hidden compatibility IDs are not new UI savings. Retaining aliases may leave the count of addressable IDs unchanged even after implementations are unified. No reduction is claimed for this audit itself.</p>
+<p><strong>Top systemic issues</strong></p>
+<ol>
+<li><strong>Unknown or blocked can be reported as clean.</strong> In local fixtures, an ownerless group with no eligible nominee was reported as having an active owner (<code>automations/ownerless-m365-group-remediation.yaml:57-110</code>); an unauthorized Global Admin held back by the safety check was reported as matching the allowlist (<code>automations/privileged-role-drift-guard.yaml:64-103</code>). No CSV roll-up and no Secure Score snapshots produced “0 of 0” headlines (<code>reports/active-users-counts.yaml:45-56</code>, <code>reports/secure-score.yaml:34-43,73-76</code>).</li>
+<li><strong>Automation plan counts are not remediation counts.</strong> DSL <code>count</code> includes <code>reportOnly</code> rows (<code>src/plugins/yaml-automations.ts:624-652</code>), which <code>high-risk-user-containment</code> describes as automatic containment (<code>automations/high-risk-user-containment.yaml:100-147</code>). The shared template labels its aggregate “Planned / drift” (<code>src/services/report-engine/automation-template.ts:22-32</code>), and <code>changes_only</code> can notify on any planned row (<code>src/services/automations/engine.ts:675-679</code>).</li>
+<li><strong>Discovery and write predicates are not interchangeable.</strong> <code>reports/dormant-licensed-users.yaml:49-61</code> uses a successful sign-in or explicit unknown; <code>automations/dormant-user-license-reclaim.yaml:54-79</code> uses any interactive/noninteractive timestamp or creation. Paired reports are contextual links, not proof of enforceable scope. Similarly, the guest report explicitly runs before write-policy exclusions (<code>reports/inactive-guest-users.yaml:63-83</code>).</li>
+<li><strong>Hidden definitions carry real contracts.</strong> Legacy usage and DLP keep old schedules alive; three hidden detail views are the default investigation path behind digest IDs (<code>src/services/agents/tools.ts:96-112,132-158</code>; <code>tests/catalog-reshape.test.ts:32-96</code>). Retiring an ID is different from hiding it or consolidating its implementation.</li>
+<li><strong>A reporting row often lacks the next decision.</strong> Examples: provisioning rows contain status without a failure/skip reason (<code>reports/provisioning-summary.yaml:30-48</code>), and raw Secure Score points do not explain priority or control status (<code>reports/secure-score.yaml:70-82</code>). Show owner, evidence, and next action where available; do not imply data the endpoint does not return.</li>
+</ol>
+<p><strong>Rubric.</strong> V = operational value; S = finding quality/signal; T = structure/presentation; U = uniqueness. Each is scored 1–5 on inspected code, not production outcomes. Items with a strong use case but an evidenced signal/presentation defect are <code>IMPROVE</code>. High overlap at U=2 goes to <code>CONSOLIDATE</code> only where an exact target can preserve the specific variant; overlap alone does not justify retiring a distinct investigation or write surface. <code>KEEP</code> is an inclusion decision, not approval to run Enforce.</p>
+<h2 id="section-2">2. Master Catalog Matrix</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable audit table"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Type</th>
+<th>Category</th>
+<th style="text-align:right">Value (1–5)</th>
+<th style="text-align:right">Signal (1–5)</th>
+<th style="text-align:right">Structure (1–5)</th>
+<th style="text-align:right">Uniqueness (1–5)</th>
+<th>Verdict</th>
+<th>One-Line Rationale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>active-users-counts</code></td>
+<td>Active Users per Service</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td><code>REMOVE</code></td>
+<td>Newest D7 CSV is unpivoted into services and the Office 365 roll-up. (<code>reports/active-users-counts.yaml:22-41</code>, <code>reports/active-users-counts.yaml:42-62</code>)</td>
+</tr>
+<tr>
+<td><code>app-secrets-expiry</code></td>
+<td>App Secrets / Certificates Expiry</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Unnests app registration secrets/certs and uses distinct expiry windows, extending ahead of post-expiry cleanup. (<code>reports/app-secrets-expiry.yaml:22-47</code>, <code>reports/app-secrets-expiry.yaml:48-62</code>)</td>
+</tr>
+<tr>
+<td><code>audit-log-summary-events</code></td>
+<td>Entra Directory Audit Summary (event detail)</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>KEEP</code></td>
+<td>Event rows retain operation, actor, result, timestamp and ID from directory audits; the digest only records first-seen highlights and totals. (<code>reports/audit-log-summary-events.yaml:24-44</code>)</td>
+</tr>
+<tr>
+<td><code>audit-log-summary</code></td>
+<td>Entra Directory Audit Digest</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>KEEP</code></td>
+<td>Daily directory audit digest shows outcomes and first-seen activity/people/apps per schedule without claiming Purview coverage. (<code>reports/audit-log-summary.yaml:21-52</code>)</td>
+</tr>
+<tr>
+<td><code>conditional-access-failures</code></td>
+<td>Conditional Access Failures</td>
+<td>report</td>
+<td>security</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">5</td>
+<td><code>KEEP</code></td>
+<td>Dedicated CA-failed sign-ins with failed policy attribution and unknown-detail counter plus Entra link. (<code>reports/conditional-access-failures.yaml:24-52</code>, <code>reports/conditional-access-failures.yaml:53-77</code>)</td>
+</tr>
+<tr>
+<td><code>custom-attr-audits</code></td>
+<td>Custom Security Attribute Audit</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">5</td>
+<td><code>KEEP</code></td>
+<td>Dedicated beta custom-attribute audit feed provides actor, affected targets and outcome per event with stable event ID and separate failure count. (<code>reports/custom-attr-audits.yaml:22-48</code>)</td>
+</tr>
+<tr>
+<td><code>device-compliance</code></td>
+<td>Device Compliance (Intune)</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Intune reported noncompliance (not stale or OS floor) produces device rows; other/error-like states are only an aggregate and known failures are not prioritized or explained by policy/reason. (<code>reports/device-compliance.yaml:23-43</code>)</td>
+</tr>
+<tr>
+<td><code>dlp-alerts</code></td>
+<td>DLP Alerts</td>
+<td>report</td>
+<td>security</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">2</td>
+<td><code>CONSOLIDATE</code></td>
+<td>Seven-day Purview-only all-status alert listing reuses the shared Defender alert feed. (<code>reports/dlp-alerts.yaml:24-49</code>)</td>
+</tr>
+<tr>
+<td><code>dormant-licensed-users</code></td>
+<td>Dormant and Disabled Licensed Users</td>
+<td>report</td>
+<td>identity</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Last successful sign-in (not product use) plus disabled account state and direct/inherited SKU attribution are useful review evidence. (<code>reports/dormant-licensed-users.yaml:24-62</code>, <code>reports/dormant-licensed-users.yaml:63-89</code>)</td>
+</tr>
+<tr>
+<td><code>groups-and-sites-activity</code></td>
+<td>Microsoft 365 Groups and SharePoint Sites Activity</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Combines Group and Site CSVs, dedupes within kind, distinguishes group sites without claiming group-to-site joins. (<code>reports/groups-and-sites-activity.yaml:22-54</code>, <code>reports/groups-and-sites-activity.yaml:55-96</code>)</td>
+</tr>
+<tr>
+<td><code>inactive-guest-users</code></td>
+<td>Stale Guest Candidates</td>
+<td>report</td>
+<td>identity</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>KEEP</code></td>
+<td>Explains pending/stale/creation-based guest cases and missing data; headline explicitly before automation exclusions. (<code>reports/inactive-guest-users.yaml:24-69</code>, <code>reports/inactive-guest-users.yaml:70-91</code>)</td>
+</tr>
+<tr>
+<td><code>license-utilization</code></td>
+<td>License Utilization</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">5</td>
+<td><code>KEEP</code></td>
+<td>Flags user SKU overages and unknown/disabled usable headroom, ranks attention first and offers per-SKU review steps; aggregate free seats do not cancel individual shortages. (<code>reports/license-utilization.yaml:22-56</code>, <code>reports/license-utilization.yaml:57-79</code>)</td>
+</tr>
+<tr>
+<td><code>m365-groups-activity</code></td>
+<td>M365 Groups Activity</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">2</td>
+<td><code>CONSOLIDATE</code></td>
+<td>Same D7 groups endpoint and guest/stale selection as Groups leg of <code>groups-and-sites-activity</code>. (<code>reports/m365-groups-activity.yaml:22-55</code>)</td>
+</tr>
+<tr>
+<td><code>mailbox-quota</code></td>
+<td>Mailbox Quota Status</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>KEEP</code></td>
+<td>Non-deleted mailboxes at or above 90% prohibit-send quota sorted by utilization, separately identifies invalid/unknown values. (<code>reports/mailbox-quota.yaml:24-59</code>)</td>
+</tr>
+<tr>
+<td><code>manual-graph-query</code></td>
+<td>Custom Graph Query</td>
+<td>report</td>
+<td>custom</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Hidden scheduled/custom report selected through the new-job workflow. (<code>reports/manual-graph-query.yaml:20-36</code>, <code>reports/manual-graph-query.yaml:38-44</code>)</td>
+</tr>
+<tr>
+<td><code>mfa-registration</code></td>
+<td>MFA Registration Status</td>
+<td>report</td>
+<td>identity</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Lists explicitly unregistered members and counts unknown separately; useful enrollment gap, not enforcement or phone method dependence. (<code>reports/mfa-registration.yaml:23-44</code>)</td>
+</tr>
+<tr>
+<td><code>onedrive-usage</code></td>
+<td>OneDrive Storage &amp; Quota</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Configurable OneDrive quota threshold with sorted at-risk rows; unknowns counted but no affected identities shown for unknown data, and checked count uses all non-deleted accounts including unknowns. (<code>reports/onedrive-usage.yaml:24-50</code>, <code>reports/onedrive-usage.yaml:51-63</code>)</td>
+</tr>
+<tr>
+<td><code>phone-mfa-reliance</code></td>
+<td>Users Relying on Phone (SMS/Voice) MFA</td>
+<td>report</td>
+<td>identity</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Registration plus per-user method lookups identify enabled members with only phone methods or observed phone use; disabled-join/method errors are marked. (<code>reports/phone-mfa-reliance.yaml:24-57</code>, <code>reports/phone-mfa-reliance.yaml:60-119</code>, <code>reports/phone-mfa-reliance.yaml:148-174</code>)</td>
+</tr>
+<tr>
+<td><code>provisioning-summary</code></td>
+<td>Provisioning Log Summary</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>HR/SCIM provisioning failures and skips from dedicated source. (<code>reports/provisioning-summary.yaml:24-48</code>)</td>
+</tr>
+<tr>
+<td><code>risk-detections</code></td>
+<td>User Risk Detections</td>
+<td>report</td>
+<td>security</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>User risk events retain event IDs, timestamps, risk types, risk-at-event and current-state join; current-risk user rows compress these signals and exclude resolved risk. (<code>reports/risk-detections.yaml:22-65</code>)</td>
+</tr>
+<tr>
+<td><code>risky-service-principals</code></td>
+<td>Risky Service Principals</td>
+<td>report</td>
+<td>security</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Current risky workload rollup with recent detection counts/types by principal, and explicit workload prerequisites. (<code>reports/risky-service-principals.yaml:24-69</code>)</td>
+</tr>
+<tr>
+<td><code>risky-users</code></td>
+<td>Risky Users Report</td>
+<td>report</td>
+<td>identity</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Non-deleted at-risk or compromised users with recent event detail, separate from historical detection and automatic containment. (<code>reports/risky-users.yaml:24-81</code>)</td>
+</tr>
+<tr>
+<td><code>secure-score</code></td>
+<td>Secure Score Snapshot and Change</td>
+<td>report</td>
+<td>security</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Snapshot change may be useful posture context; raw lowest achieved points are not normalized against control maximums or implementation status. (<code>reports/secure-score.yaml:21-44</code>, <code>reports/secure-score.yaml:46-82</code>)</td>
+</tr>
+<tr>
+<td><code>security-alerts-digest</code></td>
+<td>Security Alerts Digest</td>
+<td>report</td>
+<td>security</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Single source-selectable Defender alert queue ranks open alerts by severity. (<code>reports/security-alerts-digest.yaml:25-62</code>, <code>reports/security-alerts-digest.yaml:63-72</code>)</td>
+</tr>
+<tr>
+<td><code>sharepoint-site-usage</code></td>
+<td>SharePoint Site Usage</td>
+<td>report</td>
+<td>infrastructure</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">2</td>
+<td><code>CONSOLIDATE</code></td>
+<td>Same D7 Site query and stale/unknown filter as site portion of <code>groups-and-sites-activity</code>. (<code>reports/sharepoint-site-usage.yaml:24-58</code>)</td>
+</tr>
+<tr>
+<td><code>sign-in-anomalies-events</code></td>
+<td>Daily Interactive Sign-in Failures and Legacy Clients (event detail)</td>
+<td>report</td>
+<td>identity</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Failed sign-ins grouped by user+app+error code with attempt count and context, needed by default agent detail routing. (<code>reports/sign-in-anomalies-events.yaml:26-56</code>, <code>reports/sign-in-anomalies-events.yaml:83-115</code>)</td>
+</tr>
+<tr>
+<td><code>sign-in-anomalies</code></td>
+<td>Daily Sign-in Digest</td>
+<td>report</td>
+<td>identity</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>KEEP</code></td>
+<td>Interactive sign-in noise reduced by classifying interrupts, counting failures/legacy clients and emitting new countries/IPs/apps per job. (<code>reports/sign-in-anomalies.yaml:22-39</code>, <code>reports/sign-in-anomalies.yaml:40-88</code>)</td>
+</tr>
+<tr>
+<td><code>sp-risk-detections</code></td>
+<td>Service Principal Risk Detections</td>
+<td>report</td>
+<td>security</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Individual workload detections with event type, detection timing and current risk joined by servicePrincipalId; restores event chronology absent from current-risk rollup. (<code>reports/sp-risk-detections.yaml:22-65</code>)</td>
+</tr>
+<tr>
+<td><code>sp-sign-ins-events</code></td>
+<td>Service Principal Sign-Ins (event detail)</td>
+<td>report</td>
+<td>security</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>KEEP</code></td>
+<td>Graph beta service-principal event rows preserve ID, app, IP, timestamp and error. (<code>reports/sp-sign-ins-events.yaml:27-62</code>)</td>
+</tr>
+<tr>
+<td><code>sp-sign-ins</code></td>
+<td>Service Principal Sign-In Digest</td>
+<td>report</td>
+<td>security</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>KEEP</code></td>
+<td>Daily beta app sign-in counts and first-seen App/IP highlights with unknown outcomes, excluding managed identities. (<code>reports/sp-sign-ins.yaml:24-62</code>)</td>
+</tr>
+<tr>
+<td><code>guests-invited-last-7-days</code></td>
+<td>Guests invited in the last 7 days</td>
+<td>report</td>
+<td>identity</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Recent guest-account creation (not invitation event, actor or sponsor) in rolling seven-day window, weekly new-items rule and stable guest ID. (<code>community-reports/guests-invited-last-7-days.yaml:13-38</code>)</td>
+</tr>
+<tr>
+<td><code>users-without-manager</code></td>
+<td>Users without a manager</td>
+<td>report</td>
+<td>identity</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Enabled members with empty manager expansion, usable HR data hygiene list by department/title. (<code>community-reports/users-without-manager.yaml:13-37</code>)</td>
+</tr>
+<tr>
+<td><code>break-glass-ca-exclusion-guardrail</code></td>
+<td>Break-Glass Conditional Access Exclusion Guardrail</td>
+<td>automation</td>
+<td>conditional-access</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Verifies recovery accounts, requires two verified users, and adds missing emergency exclusions without changing existing declared exclusions. (<code>automations/break-glass-ca-exclusion-guardrail.yaml:41-63</code>, <code>automations/break-glass-ca-exclusion-guardrail.yaml:64-98</code>, <code>automations/break-glass-ca-exclusion-guardrail.yaml:99-140</code>)</td>
+</tr>
+<tr>
+<td><code>ca-baseline-and-named-location-guardrail</code></td>
+<td>Conditional Access Baseline &amp; Trusted IP Guardrail</td>
+<td>automation</td>
+<td>conditional-access</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Re-enables required CA policies only where recovery exclusions pass; separately reconciles a configured IP location. (<code>automations/ca-baseline-and-named-location-guardrail.yaml:66-83</code>, <code>automations/ca-baseline-and-named-location-guardrail.yaml:92-142</code>, <code>automations/ca-baseline-and-named-location-guardrail.yaml:144-197</code>)</td>
+</tr>
+<tr>
+<td><code>disabled-user-cleanup</code></td>
+<td>Disabled Account Cleanup (Soft-Delete)</td>
+<td>automation</td>
+<td>identity</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Soft-delete is distinct from disabling/clearing licenses: requires disabled cloud member, inactivity and per-policy first-seen grace, then replans. (<code>automations/disabled-user-cleanup.yaml:18-30</code>, <code>automations/disabled-user-cleanup.yaml:50-57</code>, <code>automations/disabled-user-cleanup.yaml:67-109</code>)</td>
+</tr>
+<tr>
+<td><code>disabled-user-license-group-reclaim</code></td>
+<td>Disabled User License &amp; Group Reclaim</td>
+<td>automation</td>
+<td>licensing</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Targets disabled users and distinct SKU/group actions, with group removal opt-in. (<code>automations/disabled-user-license-group-reclaim.yaml:17-26</code>, <code>automations/disabled-user-license-group-reclaim.yaml:37-77</code>, <code>automations/disabled-user-license-group-reclaim.yaml:78-139</code>)</td>
+</tr>
+<tr>
+<td><code>dormant-user-license-reclaim</code></td>
+<td>Dormant Premium &amp; Add-On License Reclaim</td>
+<td>automation</td>
+<td>licensing</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Enabled-only holders of configured direct add-ons are a different population from disabled-user reclaim; detection report does not reclaim. (<code>automations/dormant-user-license-reclaim.yaml:39-79</code>, <code>automations/dormant-user-license-reclaim.yaml:80-105</code>)</td>
+</tr>
+<tr>
+<td><code>expired-app-secret-hygiene</code></td>
+<td>Expired App Secret Cleanup &amp; Owner Enforcement</td>
+<td>automation</td>
+<td>governance</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Removes expired password credentials after grace and optionally assigns a verified fallback owner; expiry report is preventive, not the same control. (<code>automations/expired-app-secret-hygiene.yaml:34-55</code>, <code>automations/expired-app-secret-hygiene.yaml:58-103</code>, <code>automations/expired-app-secret-hygiene.yaml:104-117</code>)</td>
+</tr>
+<tr>
+<td><code>external-mailbox-forwarding-remediation</code></td>
+<td>External Mailbox Forwarding Rule Remediation</td>
+<td>automation</td>
+<td>security</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Actionable BEC Inbox-rule disable/delete with separate not-read rule; excludes users with no licenses before any attempt and scans per-user Inbox rule lists hourly. (<code>automations/external-mailbox-forwarding-remediation.yaml:40-84</code>, <code>automations/external-mailbox-forwarding-remediation.yaml:85-112</code>, <code>automations/external-mailbox-forwarding-remediation.yaml:118-144</code>)</td>
+</tr>
+<tr>
+<td><code>high-risk-user-containment</code></td>
+<td>High-Risk User Auto-Containment</td>
+<td>automation</td>
+<td>security</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Blocks cloud ordinary high-risk users and revokes sessions; synchronized and privileged cases stay manual. (<code>automations/high-risk-user-containment.yaml:39-68</code>, <code>automations/high-risk-user-containment.yaml:69-125</code>, <code>automations/high-risk-user-containment.yaml:145-161</code>)</td>
+</tr>
+<tr>
+<td><code>inactive-user-disable</code></td>
+<td>Inactive Member Account Disable</td>
+<td>automation</td>
+<td>identity</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Enforces inactivity rather than an HR leave date, and does not require users to have licenses. (<code>automations/inactive-user-disable.yaml:33-58</code>, <code>automations/inactive-user-disable.yaml:59-81</code>, <code>automations/inactive-user-disable.yaml:82-101</code>)</td>
+</tr>
+<tr>
+<td><code>joiner-mover-group-sync</code></td>
+<td>Joiner / Mover Group Sync</td>
+<td>automation</td>
+<td>governance</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Reconciles assigned-cloud membership using HR attributes, rejects unsupported group types, add-only by default. (<code>automations/joiner-mover-group-sync.yaml:39-90</code>, <code>automations/joiner-mover-group-sync.yaml:95-105</code>, <code>automations/joiner-mover-group-sync.yaml:128-178</code>)</td>
+</tr>
+<tr>
+<td><code>leaver-offboarding</code></td>
+<td>Leaver Offboarding (Leave Date)</td>
+<td>automation</td>
+<td>identity</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>HR leave date, not inactivity, triggers disable + session revoke on enabled cloud members. (<code>automations/leaver-offboarding.yaml:29-55</code>, <code>automations/leaver-offboarding.yaml:56-79</code>, <code>automations/leaver-offboarding.yaml:80-92</code>)</td>
+</tr>
+<tr>
+<td><code>ownerless-m365-group-remediation</code></td>
+<td>Ownerless M365 Group &amp; Team Custodian Assignment</td>
+<td>automation</td>
+<td>governance</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Governance transfer for Unified groups, distinct from groups/sites usage. (<code>automations/ownerless-m365-group-remediation.yaml:35-60</code>, <code>automations/ownerless-m365-group-remediation.yaml:61-86</code>, <code>automations/ownerless-m365-group-remediation.yaml:87-116</code>)</td>
+</tr>
+<tr>
+<td><code>privileged-role-drift-guard</code></td>
+<td>Privileged Tier-0 Role Drift Guard</td>
+<td>automation</td>
+<td>governance</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Allowlist detects drift in direct Tier-0 standing roles. (<code>automations/privileged-role-drift-guard.yaml:31-44</code>, <code>automations/privileged-role-drift-guard.yaml:49-78</code>, <code>automations/privileged-role-drift-guard.yaml:79-107</code>)</td>
+</tr>
+<tr>
+<td><code>risky-oauth-consent-revocation</code></td>
+<td>Unverified OAuth2 Phishing Consent Revocation</td>
+<td>automation</td>
+<td>security</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Detects targeted delegated consents; verified publisher and tenant/allowlist filters are heuristic, not compromise evidence. (<code>automations/risky-oauth-consent-revocation.yaml:35-69</code>, <code>automations/risky-oauth-consent-revocation.yaml:70-108</code>, <code>automations/risky-oauth-consent-revocation.yaml:109-112</code>)</td>
+</tr>
+<tr>
+<td><code>risky-workload-identity-containment</code></td>
+<td>Compromised Workload Identity Auto-Containment</td>
+<td>automation</td>
+<td>security</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Disables at-risk Application principals, excludes two named Microsoft owner tenant IDs, known allowlist and unknown owner/type. (<code>automations/risky-workload-identity-containment.yaml:39-65</code>, <code>automations/risky-workload-identity-containment.yaml:66-91</code>, <code>automations/risky-workload-identity-containment.yaml:92-102</code>)</td>
+</tr>
+<tr>
+<td><code>stale-b2b-guest-cleanup</code></td>
+<td>Stale &amp; Unredeemed B2B Guest Cleanup</td>
+<td>automation</td>
+<td>identity</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4</td>
+<td><code>IMPROVE</code></td>
+<td>Stage-specific disable or soft-delete; delete requires stricter thresholds and additional first-seen disabled grace, with replan. (<code>automations/stale-b2b-guest-cleanup.yaml:89-117</code>, <code>automations/stale-b2b-guest-cleanup.yaml:118-140</code>, <code>automations/stale-b2b-guest-cleanup.yaml:141-186</code>)</td>
+</tr>
+<tr>
+<td><code>stale-device-hygiene</code></td>
+<td>Stale Intune &amp; Entra Device Lifecycle Hygiene</td>
+<td>automation</td>
+<td>devices</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Report-only stale cloud Entra records (skips synced/Autopilot) plus opt-in irreversible Intune retire request. (<code>automations/stale-device-hygiene.yaml:33-57</code>, <code>automations/stale-device-hygiene.yaml:60-93</code>, <code>automations/stale-device-hygiene.yaml:94-142</code>)</td>
+</tr>
+<tr>
+<td><code>tenant-authorization-policy-guardrail</code></td>
+<td>Entra Tenant Authorization Policy Guardrail</td>
+<td>automation</td>
+<td>identity</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Single authorizationPolicy read presents exact before/after deltas for guest invitation and app/tenant creation, distinct from consent revocation. (<code>automations/tenant-authorization-policy-guardrail.yaml:9-13</code>, <code>automations/tenant-authorization-policy-guardrail.yaml:43-85</code>, <code>automations/tenant-authorization-policy-guardrail.yaml:87-94</code>)</td>
+</tr>
+<tr>
+<td><code>unsupported-os-lifecycle</code></td>
+<td>Minimum OS Version Device Group</td>
+<td>automation</td>
+<td>devices</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">5</td>
+<td><code>IMPROVE</code></td>
+<td>Joins managed devices to Entra object IDs and reconciles dedicated group by version floor; not vendor support/compliance. (<code>automations/unsupported-os-lifecycle.yaml:55-88</code>, <code>automations/unsupported-os-lifecycle.yaml:89-120</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="section-3">3. <code>REMOVE</code> Candidates</h2>
+<h3><code>active-users-counts</code> — <code>REMOVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>active-users-counts</code> · <code>reports/active-users-counts.yaml:22-41</code>, <code>reports/active-users-counts.yaml:42-62</code>.</li>
+<li><strong>What it does:</strong> Newest D7 CSV is unpivoted into services and the Office 365 roll-up.</li>
+<li><strong>Why remove:</strong> It reports inactive totals without assigning any owner, follow-up, threshold or trend; even unavailable roll-up falls through to a numeric headline. Service adoption is better treated as portal/FinOps context, not scheduled hygiene.</li>
+<li><strong>Dependency check and removal risk:</strong> catalog order and eager export (<code>src/services/reports/builtin-order.ts:24</code>, <code>src/services/reports/catalog-csv.ts:8</code>), tracked docs and fixtures; no literal ID in automation YAML, agent templates or dashboard presets in the checked tree. Saved schedules/templates/exports not inspected. <code>src/services/agents/tools.ts:106-111</code> excludes usage CSV, but check stored selectors, integrations and backup compatibility before removal.</li>
+</ul>
+<h2 id="section-4">4. <code>IMPROVE</code> and <code>CONSOLIDATE</code> Candidates</h2>
+<h3><code>app-secrets-expiry</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>app-secrets-expiry</code> · <code>reports/app-secrets-expiry.yaml:22-47</code>, <code>reports/app-secrets-expiry.yaml:48-62</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Unnests app registration secrets/certs and uses distinct expiry windows, extending ahead of post-expiry cleanup.</li>
+<li><strong>What does not work now:</strong> Missing dates excluded together with out-of-window; no owner, rotation handoff or action-specific link, and oldest expired may crowd upcoming ones. The golden freezes repeated empty <code>|</code> identities (<code>tests/golden/reports/app-secrets-expiry.json:70-76</code>).</li>
+<li><strong>Recommended change or merge target:</strong> Add owner/routing, imminent vs overdue bands and unknown-date coverage; verify genuine app/key identities in fixtures.</li>
+</ul>
+<h3><code>device-compliance</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>device-compliance</code> · <code>reports/device-compliance.yaml:23-43</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Intune reported noncompliance (not stale or OS floor) produces device rows; other/error-like states are only an aggregate and known failures are not prioritized or explained by policy/reason.</li>
+<li><strong>What does not work; recommended change or merge target:</strong> Show unknown/other separately, last successful sync context and Intune remediation link; do not invent per-policy cause from this endpoint.</li>
+</ul>
+<h3><code>dormant-licensed-users</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>dormant-licensed-users</code> · <code>reports/dormant-licensed-users.yaml:24-62</code>, <code>reports/dormant-licensed-users.yaml:63-89</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Last successful sign-in (not product use) plus disabled account state and direct/inherited SKU attribution are useful review evidence.</li>
+<li><strong>What does not work now:</strong> Unknown activity is explicit with a recommendation, but it shares one list with confirmed dormant and disabled; golden inputs use <code>lastSignInDateTime</code> rather than <code>lastSuccessfulSignInDateTime</code> (<code>tests/golden/report-scenarios.ts:339-350</code>).</li>
+<li><strong>Recommended change or merge target:</strong> Present queues with explicit overlap and validate known-success cases, not just unknown; retain the read-only review distinction from enforcement.</li>
+</ul>
+<h3><code>groups-and-sites-activity</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>groups-and-sites-activity</code> · <code>reports/groups-and-sites-activity.yaml:22-54</code>, <code>reports/groups-and-sites-activity.yaml:55-96</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Combines Group and Site CSVs, dedupes within kind, distinguishes group sites without claiming group-to-site joins.</li>
+<li><strong>What does not work now:</strong> Fixed 7-day cutoff and one row list mingle stale, unknown and guest exposure; limited reason, age and owner context.</li>
+<li><strong>Recommended change or merge target:</strong> Split typed queues, make inactivity threshold intentional, retain all original variant contracts where selected, and add ownership review without guessing mappings.</li>
+</ul>
+<h3><code>manual-graph-query</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>manual-graph-query</code> · <code>reports/manual-graph-query.yaml:20-36</code>, <code>reports/manual-graph-query.yaml:38-44</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Hidden scheduled/custom report selected through the new-job workflow.</li>
+<li><strong>What does not work now:</strong> Operator controls relative endpoint and OData parameters; first six fields are auto-rendered, without a typed finding contract or declared query-specific owner/remediation.</li>
+<li><strong>Recommended change or merge target:</strong> Keep distinct from agents' Graph GET; provide explicit column selection, truncation context and a manual-purpose label.</li>
+</ul>
+<h3><code>mfa-registration</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>mfa-registration</code> · <code>reports/mfa-registration.yaml:23-44</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Lists explicitly unregistered members and counts unknown separately; useful enrollment gap, not enforcement or phone method dependence.</li>
+<li><strong>What does not work now:</strong> Unknown registrations are aggregate-only; no explicit enabled-account verification or identity key beyond rendered user.</li>
+<li><strong>Recommended change or merge target:</strong> Surface checked enabled scope, show unknowns as a separate queue and use stable IDs.</li>
+</ul>
+<h3><code>onedrive-usage</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>onedrive-usage</code> · <code>reports/onedrive-usage.yaml:24-50</code>, <code>reports/onedrive-usage.yaml:51-63</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Configurable OneDrive quota threshold with sorted at-risk rows; unknowns counted but no affected identities shown for unknown data, and checked count uses all non-deleted accounts including unknowns.</li>
+<li><strong>What does not work; recommended change or merge target:</strong> Split known vs unknown coverage, show snapshot date and keep OneDrive separately from Exchange prohibit-send use.</li>
+</ul>
+<h3><code>phone-mfa-reliance</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>phone-mfa-reliance</code> · <code>reports/phone-mfa-reliance.yaml:24-57</code>, <code>reports/phone-mfa-reliance.yaml:60-119</code>, <code>reports/phone-mfa-reliance.yaml:148-174</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Registration plus per-user method lookups identify enabled members with only phone methods or observed phone use; disabled-join/method errors are marked.</li>
+<li><strong>What does not work now:</strong> Missing alternate-method dates can be classified as no recent use despite uncertainty; all unrecognized types can count as viable alternatives.</li>
+<li><strong>Recommended change or merge target:</strong> Split observed dependence from telemetry gaps, verify actual method/type last-use availability and preserve admin/emergency review instructions.</li>
+</ul>
+<h3><code>provisioning-summary</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>provisioning-summary</code> · <code>reports/provisioning-summary.yaml:24-48</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> HR/SCIM provisioning failures and skips from dedicated source.</li>
+<li><strong>What does not work now:</strong> Displays app, system, target and status but no failure/skip reason, repeats events and sorts only by time.</li>
+<li><strong>Recommended change or merge target:</strong> Group recurring sync failures by connector/error, prioritize failures over expected skips, show diagnostic context.</li>
+</ul>
+<h3><code>risk-detections</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>risk-detections</code> · <code>reports/risk-detections.yaml:22-65</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> User risk events retain event IDs, timestamps, risk types, risk-at-event and current-state join; current-risk user rows compress these signals and exclude resolved risk.</li>
+<li><strong>What does not work now:</strong> Mandatory context read can suppress primary event evidence (<code>src/plugins/yaml-reports.ts:535-554</code>).</li>
+<li><strong>Recommended change or merge target:</strong> Keep the event contract, mark unavailable current risk without suppressing the underlying chronology, and verify both joined and unmatched events.</li>
+</ul>
+<h3><code>risky-service-principals</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>risky-service-principals</code> · <code>reports/risky-service-principals.yaml:24-69</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Current risky workload rollup with recent detection counts/types by principal, and explicit workload prerequisites.</li>
+<li><strong>What does not work now:</strong> Optional failed enrichment can render zero detections on a row while the headline says unavailable; no explicit severity ordering.</li>
+<li><strong>Recommended change or merge target:</strong> Preserve incident events separately, label per-row unknown enrichment, and prioritize high severity before the display cap.</li>
+</ul>
+<h3><code>risky-users</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>risky-users</code> · <code>reports/risky-users.yaml:24-81</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Non-deleted at-risk or compromised users with recent event detail, separate from historical detection and automatic containment.</li>
+<li><strong>What does not work now:</strong> Missing optional enrichment defaults the row to 0 detections; <code>sortAfterLimit</code> ranks only the already selected subset (<code>src/plugins/yaml-reports.ts:668-675</code>).</li>
+<li><strong>Recommended change or merge target:</strong> Mark unavailable rather than zero and prioritize severity before limiting, with an explicit shown/total count.</li>
+</ul>
+<h3><code>secure-score</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>secure-score</code> · <code>reports/secure-score.yaml:21-44</code>, <code>reports/secure-score.yaml:46-82</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Snapshot change may be useful posture context; raw lowest achieved points are not normalized against control maximums or implementation status.</li>
+<li><strong>What does not work now:</strong> Empty data defaults current/max to zero.</li>
+<li><strong>Recommended change or merge target:</strong> Separate unavailable from scored 0, make trend date/denominator explicit, and tie top changes to actionable improvement evidence rather than scoring alone.</li>
+</ul>
+<h3><code>security-alerts-digest</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>security-alerts-digest</code> · <code>reports/security-alerts-digest.yaml:25-62</code>, <code>reports/security-alerts-digest.yaml:63-72</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Single source-selectable Defender alert queue ranks open alerts by severity.</li>
+<li><strong>What does not work now:</strong> Created-date filter can omit older unresolved alerts; hourly repeated snapshots rely on saved send rules; title/severity/status don't show incident grouping.</li>
+<li><strong>Recommended change or merge target:</strong> Expose age/backlog and active vs all-status modes, preserve truncation metadata and incident IDs where available.</li>
+</ul>
+<h3><code>sign-in-anomalies-events</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>sign-in-anomalies-events</code> · <code>reports/sign-in-anomalies-events.yaml:26-56</code>, <code>reports/sign-in-anomalies-events.yaml:83-115</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Failed sign-ins grouped by user+app+error code with attempt count and context, needed by default agent detail routing.</li>
+<li><strong>What does not work now:</strong> Grouping keeps the first row and updates the newest timestamp independently (<code>src/plugins/tools/pipeline.ts:89-108</code>), so IP and client may not describe the last attempt.</li>
+<li><strong>Recommended change or merge target:</strong> Keep the view; bind output context to the selected event or report the fields as group-level summaries.</li>
+</ul>
+<h3><code>sp-risk-detections</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>sp-risk-detections</code> · <code>reports/sp-risk-detections.yaml:22-65</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Individual workload detections with event type, detection timing and current risk joined by servicePrincipalId; restores event chronology absent from current-risk rollup.</li>
+<li><strong>What does not work now:</strong> Context read is mandatory (<code>src/plugins/yaml-reports.ts:535-554</code>), so failure can suppress the primary evidence.</li>
+<li><strong>Recommended change or merge target:</strong> Keep the hidden investigation and legacy contract; surface unavailable current-risk enrichment instead of losing the history.</li>
+</ul>
+<h3><code>guests-invited-last-7-days</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>guests-invited-last-7-days</code> · <code>community-reports/guests-invited-last-7-days.yaml:13-38</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Recent guest-account creation (not invitation event, actor or sponsor) in rolling seven-day window, weekly new-items rule and stable guest ID.</li>
+<li><strong>What does not work; recommended change or merge target:</strong> Keep early external-access review, rename signal to creation or enrich with verified invite event/owner; do not collapse into old guest inactivity. Verify schedule/window loss boundaries.</li>
+</ul>
+<h3><code>users-without-manager</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>users-without-manager</code> · <code>community-reports/users-without-manager.yaml:13-37</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Enabled members with empty manager expansion, usable HR data hygiene list by department/title.</li>
+<li><strong>What does not work now:</strong> Empty expansion is not verified absent when source shape/permissions are uncertain; <code>count_changed</code> misses same-count user swaps.</li>
+<li><strong>Recommended change or merge target:</strong> Use keyed new items and explicit unknown manager data, with a data owner for follow-up.</li>
+</ul>
+<h3><code>break-glass-ca-exclusion-guardrail</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>break-glass-ca-exclusion-guardrail</code> · <code>automations/break-glass-ca-exclusion-guardrail.yaml:41-63</code>, <code>automations/break-glass-ca-exclusion-guardrail.yaml:64-98</code>, <code>automations/break-glass-ca-exclusion-guardrail.yaml:99-140</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Verifies recovery accounts, requires two verified users, and adds missing emergency exclusions without changing existing declared exclusions.</li>
+<li><strong>What does not work now:</strong> The dedicated-only guard recognizes direct users and configured groups but treats any included role as evidence of broader targeting; it does not establish actual role coverage. Rollback replays the entire saved users condition without a current-policy comparison (<code>src/services/automations/engine.ts:849-871</code>).</li>
+<li><strong>Recommended change or merge target:</strong> Keep explicit policy exceptions and fresh replanning; require an explicit audit review for ambiguous targeting and conflict-aware rollback. CA baseline controls policy enablement, not exemption drift.</li>
+</ul>
+<h3><code>ca-baseline-and-named-location-guardrail</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>ca-baseline-and-named-location-guardrail</code> · <code>automations/ca-baseline-and-named-location-guardrail.yaml:66-83</code>, <code>automations/ca-baseline-and-named-location-guardrail.yaml:92-142</code>, <code>automations/ca-baseline-and-named-location-guardrail.yaml:144-197</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Re-enables required CA policies only where recovery exclusions pass; separately reconciles a configured IP location.</li>
+<li><strong>What does not work now:</strong> Single drift count combines blocked/report-only enables, actionable enables and CIDR/trust changes. <code>sync_named_location_cidrs</code> reason prints ranges but not old/new <code>isTrusted</code>, so trust-only drift can show identical ranges.</li>
+<li><strong>Recommended change or merge target:</strong> Split counts and disclose trust flag diff, checked scope and blocked cause. Keep separate from break-glass writer and sign-in report.</li>
+</ul>
+<h3><code>disabled-user-cleanup</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>disabled-user-cleanup</code> · <code>automations/disabled-user-cleanup.yaml:18-30</code>, <code>automations/disabled-user-cleanup.yaml:50-57</code>, <code>automations/disabled-user-cleanup.yaml:67-109</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Soft-delete is distinct from disabling/clearing licenses: requires disabled cloud member, inactivity and per-policy first-seen grace, then replans.</li>
+<li><strong>What does not work now:</strong> Last activity falls back to creation even if sign-in data is absent; action reason calls that confirmed idle. Optional PIM read can silently lose coverage.</li>
+<li><strong>Recommended change or merge target:</strong> Expose activity basis and unknowns, distinguish wait/grace from eligible, and verify entitlement/read completeness before delete. Keep recycle-bin deadline explicit.</li>
+</ul>
+<h3><code>disabled-user-license-group-reclaim</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>disabled-user-license-group-reclaim</code> · <code>automations/disabled-user-license-group-reclaim.yaml:17-26</code>, <code>automations/disabled-user-license-group-reclaim.yaml:37-77</code>, <code>automations/disabled-user-license-group-reclaim.yaml:78-139</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Targets disabled users and distinct SKU/group actions, with group removal opt-in.</li>
+<li><strong>What does not work now:</strong> Unknown SKU skips, but missing <code>licenseAssignmentStates</code> is not separately marked; protected SKU list does not protect the groups that supply those SKUs when group removal is enabled (the parameter warns about this). Combined count masks difference.</li>
+<li><strong>Recommended change or merge target:</strong> Separate direct licenses, group removals, retained/unknown licenses and hold-sensitive review; do not equate default SKU exclusions with legal-hold validation.</li>
+</ul>
+<h3><code>dormant-user-license-reclaim</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>dormant-user-license-reclaim</code> · <code>automations/dormant-user-license-reclaim.yaml:39-79</code>, <code>automations/dormant-user-license-reclaim.yaml:80-105</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Enabled-only holders of configured direct add-ons are a different population from disabled-user reclaim; detection report does not reclaim.</li>
+<li><strong>What does not work now:</strong> Uses account creation if sign-in timestamps are absent and uses latest attempted interactive/noninteractive timestamps as a proxy, not use of the add-on.</li>
+<li><strong>Recommended change or merge target:</strong> Disclose basis, unknown telemetry and direct/group assignment certainty; report affected SKU and verify use before reclaim.</li>
+</ul>
+<h3><code>expired-app-secret-hygiene</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>expired-app-secret-hygiene</code> · <code>automations/expired-app-secret-hygiene.yaml:34-55</code>, <code>automations/expired-app-secret-hygiene.yaml:58-103</code>, <code>automations/expired-app-secret-hygiene.yaml:104-117</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Removes expired password credentials after grace and optionally assigns a verified fallback owner; expiry report is preventive, not the same control.</li>
+<li><strong>What does not work now:</strong> <code>owners($select=id)</code> plus <code>owners isEmpty</code> detects zero listed owners, not zero active owners; disabled owners are not evaluated, and no fallback means no orphan action.</li>
+<li><strong>Recommended change or merge target:</strong> Report orphan/coverage before remediation and separate irreversible secret cleanup from owner assignment.</li>
+</ul>
+<h3><code>external-mailbox-forwarding-remediation</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>external-mailbox-forwarding-remediation</code> · <code>automations/external-mailbox-forwarding-remediation.yaml:40-84</code>, <code>automations/external-mailbox-forwarding-remediation.yaml:85-112</code>, <code>automations/external-mailbox-forwarding-remediation.yaml:118-144</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Actionable BEC Inbox-rule disable/delete with separate not-read rule; excludes users with no licenses before any attempt and scans per-user Inbox rule lists hourly.</li>
+<li><strong>What does not work now:</strong> No coverage count for potentially in-scope unlicensed/shared mailboxes; no mailbox-level or transport forwarding as explicitly noted at line 4.</li>
+<li><strong>Recommended change or merge target:</strong> Separate configured coverage, not attempted and not read, tune cadence/coalesce repeated failures; retain disable-first and clarify recreation is not original rule identity.</li>
+</ul>
+<h3><code>high-risk-user-containment</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>high-risk-user-containment</code> · <code>automations/high-risk-user-containment.yaml:39-68</code>, <code>automations/high-risk-user-containment.yaml:69-125</code>, <code>automations/high-risk-user-containment.yaml:145-161</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Blocks cloud ordinary high-risk users and revokes sessions; synchronized and privileged cases stay manual.</li>
+<li><strong>What does not work now:</strong> <code>summary.some</code> claims auto-containment for action count including both manual <code>reportOnly</code> types; optional PIM read can reduce role visibility.</li>
+<li><strong>Recommended change or merge target:</strong> Split automated/manual/unchecked counts, make incomplete privilege evidence explicit, and report partial multi-step outcome distinct from success. <code>risky-users</code> remains read-only triage, not a substitute.</li>
+</ul>
+<h3><code>inactive-user-disable</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>inactive-user-disable</code> · <code>automations/inactive-user-disable.yaml:33-58</code>, <code>automations/inactive-user-disable.yaml:59-81</code>, <code>automations/inactive-user-disable.yaml:82-101</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Enforces inactivity rather than an HR leave date, and does not require users to have licenses.</li>
+<li><strong>What does not work now:</strong> Enabled cloud accounts with old creation dates and no sign-in dates can qualify; none text asserts all evaluated users signed in recently, which is false for newly created users with no sign-in.</li>
+<li><strong>Recommended change or merge target:</strong> Distinguish known activity, no record/unknown and recent accounts; do not treat missing evidence as a verified idle account for enforcement.</li>
+</ul>
+<h3><code>joiner-mover-group-sync</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>joiner-mover-group-sync</code> · <code>automations/joiner-mover-group-sync.yaml:39-90</code>, <code>automations/joiner-mover-group-sync.yaml:95-105</code>, <code>automations/joiner-mover-group-sync.yaml:128-178</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Reconciles assigned-cloud membership using HR attributes, rejects unsupported group types, add-only by default.</li>
+<li><strong>What does not work now:</strong> Only enabled Member users enter <code>lists.users</code>; &quot;leavers&quot; removal requires presence in that list, so disabled/deleted users are not covered; add-only can still say all groups in sync.</li>
+<li><strong>Recommended change or merge target:</strong> Show adds/removals/skips by group, label disabled accounts out of scope, and avoid overlapping membership authority with disabled-user reclaim.</li>
+</ul>
+<h3><code>leaver-offboarding</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>leaver-offboarding</code> · <code>automations/leaver-offboarding.yaml:29-55</code>, <code>automations/leaver-offboarding.yaml:56-79</code>, <code>automations/leaver-offboarding.yaml:80-92</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> HR leave date, not inactivity, triggers disable + session revoke on enabled cloud members.</li>
+<li><strong>What does not work; recommended change or merge target:</strong> Missing <code>employeeLeaveDateTime</code> has no finding/coverage bucket, so no-leavers text can mean no HR dates; disable success followed by revoke failure can fall out of enabled-only scan. Count HR data coverage and surface follow-up for partially completed actions; acknowledge re-enable rollback does not restore session state.</li>
+</ul>
+<h3><code>ownerless-m365-group-remediation</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>ownerless-m365-group-remediation</code> · <code>automations/ownerless-m365-group-remediation.yaml:35-60</code>, <code>automations/ownerless-m365-group-remediation.yaml:61-86</code>, <code>automations/ownerless-m365-group-remediation.yaml:87-116</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Governance transfer for Unified groups, distinct from groups/sites usage.</li>
+<li><strong>What does not work now:</strong> <code>accountEnabled notEquals false</code> lets unknown owner state count as active; <code>newOwner notEmpty</code> drops genuinely ownerless groups when no candidate exists while <code>none</code> says all have owners.</li>
+<li><strong>Recommended change or merge target:</strong> Emit ownerless without candidate and unknown owner state separately; record nomination and ownership handover as an explicit decision.</li>
+</ul>
+<h3><code>privileged-role-drift-guard</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>privileged-role-drift-guard</code> · <code>automations/privileged-role-drift-guard.yaml:31-44</code>, <code>automations/privileged-role-drift-guard.yaml:49-78</code>, <code>automations/privileged-role-drift-guard.yaml:79-107</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Allowlist detects drift in direct Tier-0 standing roles.</li>
+<li><strong>What does not work now:</strong> PIM read is optional for any non-truncation failure; GA guard counts assignment rows, not distinct verified principals, and does not filter scope in the count. Unauthorized GA held back by safety can disappear into &quot;all match approved&quot; text.</li>
+<li><strong>Recommended change or merge target:</strong> Distinguish blocked/unchecked with human triage and validate distinct effective emergency admins before any enforcement.</li>
+</ul>
+<h3><code>risky-oauth-consent-revocation</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>risky-oauth-consent-revocation</code> · <code>automations/risky-oauth-consent-revocation.yaml:35-69</code>, <code>automations/risky-oauth-consent-revocation.yaml:70-108</code>, <code>automations/risky-oauth-consent-revocation.yaml:109-112</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Detects targeted delegated consents; verified publisher and tenant/allowlist filters are heuristic, not compromise evidence.</li>
+<li><strong>What does not work now:</strong> Client lookup failures are explicit, but Graph/Exchange resource lookup errors use <code>onError: skip</code>, indistinguishable from out of scope. Revokes the entire grant when any configured scope matches.</li>
+<li><strong>Recommended change or merge target:</strong> Disclose unverified resource/grant scope and blast radius, and separate recommendation from confirmed malicious consent.</li>
+</ul>
+<h3><code>risky-workload-identity-containment</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>risky-workload-identity-containment</code> · <code>automations/risky-workload-identity-containment.yaml:39-65</code>, <code>automations/risky-workload-identity-containment.yaml:66-91</code>, <code>automations/risky-workload-identity-containment.yaml:92-102</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Disables at-risk Application principals, excludes two named Microsoft owner tenant IDs, known allowlist and unknown owner/type.</li>
+<li><strong>What does not work now:</strong> Code does not compare owner to current tenant, despite third-party-only comment; allowlist uses risk-row appId before live detail.</li>
+<li><strong>Recommended change or merge target:</strong> Explicitly report skipped/unknown and publisher/tenant boundary; validate exemptions against current appId and identify disabled-but-confirm-only cases. Risky workload report still supplies triage.</li>
+</ul>
+<h3><code>stale-b2b-guest-cleanup</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>stale-b2b-guest-cleanup</code> · <code>automations/stale-b2b-guest-cleanup.yaml:89-117</code>, <code>automations/stale-b2b-guest-cleanup.yaml:118-140</code>, <code>automations/stale-b2b-guest-cleanup.yaml:141-186</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Stage-specific disable or soft-delete; delete requires stricter thresholds and additional first-seen disabled grace, with replan.</li>
+<li><strong>What does not work now:</strong> Partner-domain allowlist derives only from <code>mail</code>, so missing/mismatched mail is not classified as an unresolved partner identity; broad inactivity cases do not require <code>Accepted</code>.</li>
+<li><strong>Recommended change or merge target:</strong> Show thresholds, activity evidence and unknown guest/domain separately; retain paired discovery report and stage-specific policy history.</li>
+</ul>
+<h3><code>stale-device-hygiene</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>stale-device-hygiene</code> · <code>automations/stale-device-hygiene.yaml:33-57</code>, <code>automations/stale-device-hygiene.yaml:60-93</code>, <code>automations/stale-device-hygiene.yaml:94-142</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Report-only stale cloud Entra records (skips synced/Autopilot) plus opt-in irreversible Intune retire request.</li>
+<li><strong>What does not work now:</strong> Optional Intune failure becomes an empty list while Entra results still look successful; zero-data warning activates only when total evaluated is zero.</li>
+<li><strong>Recommended change or merge target:</strong> Report read health per service, reject unsupported threshold ranges visibly, and distinguish retire requested vs completed. Compliance report and OS-floor group solve different problems.</li>
+</ul>
+<h3><code>tenant-authorization-policy-guardrail</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>tenant-authorization-policy-guardrail</code> · <code>automations/tenant-authorization-policy-guardrail.yaml:9-13</code>, <code>automations/tenant-authorization-policy-guardrail.yaml:43-85</code>, <code>automations/tenant-authorization-policy-guardrail.yaml:87-94</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Single authorizationPolicy read presents exact before/after deltas for guest invitation and app/tenant creation, distinct from consent revocation.</li>
+<li><strong>What does not work now:</strong> Any drift sends all managed settings and a merged copy of the plan-time permissions object, and rollback uses a snapshot; the definition does not opt into replan (<code>src/services/automations/engine.ts:484-499,849-871</code>). A concurrent permissions edit can be overwritten.</li>
+<li><strong>Recommended change or merge target:</strong> Prefer field-minimal updates or a fresh comparison and explicit stale-state conflict; MSOnline is secondary.</li>
+</ul>
+<h3><code>unsupported-os-lifecycle</code> — <code>IMPROVE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>unsupported-os-lifecycle</code> · <code>automations/unsupported-os-lifecycle.yaml:55-88</code>, <code>automations/unsupported-os-lifecycle.yaml:89-120</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Joins managed devices to Entra object IDs and reconciles dedicated group by version floor; not vendor support/compliance.</li>
+<li><strong>What does not work now:</strong> Missing version/platform/identity and exemptions vanish from <code>evaluated</code>; remove row displays only object ID and presumes upgrade.</li>
+<li><strong>Recommended change or merge target:</strong> Show observed/required version and per-skip reasons and distinguish approved exception/no data from upgraded. Existing group ID could be a downstream Intune/CA target; retain control separately from retirement.</li>
+</ul>
+<h3><code>dlp-alerts</code> — <code>CONSOLIDATE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>dlp-alerts</code> · <code>reports/dlp-alerts.yaml:24-49</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Seven-day Purview-only all-status alert listing reuses the shared Defender alert feed.</li>
+<li><strong>What does not work; recommended change or merge target:</strong> Target <code>security-alerts-digest</code> with DLP source and an explicitly preserved all-status legacy mode; current target filters new/inProgress, so not a drop-in. Preserve per-alert rows, severity/status fields, saved sends and agent selectors. No external forwarding equivalence.</li>
+</ul>
+<h3><code>m365-groups-activity</code> — <code>CONSOLIDATE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>m365-groups-activity</code> · <code>reports/m365-groups-activity.yaml:22-55</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Same D7 groups endpoint and guest/stale selection as Groups leg of <code>groups-and-sites-activity</code>.</li>
+<li><strong>What does not work; recommended change or merge target:</strong> Legacy report counts unknown activity without a matching row unless guest/stale; preserve groups-only selection and columns/saved send semantics, and don't silently add SharePoint or expand unknown rows.</li>
+</ul>
+<h3><code>sharepoint-site-usage</code> — <code>CONSOLIDATE</code></h3>
+<ul>
+<li><strong>ID &amp; source:</strong> <code>sharepoint-site-usage</code> · <code>reports/sharepoint-site-usage.yaml:24-58</code>.</li>
+<li><strong>Why the objective is worth keeping:</strong> Same D7 Site query and stale/unknown filter as site portion of <code>groups-and-sites-activity</code>.</li>
+<li><strong>What does not work now:</strong> Legacy table contains page views and raw template that target does not preserve.</li>
+<li><strong>Recommended change or merge target:</strong> Provide site-only view plus page/template fields, recipients/history and row parity before transitioning jobs.</li>
+</ul>
+<h2 id="section-5">5. Retained Core (<code>KEEP</code>)</h2>
+<h3>Reports</h3>
+<p><strong>identity</strong></p>
+<ul>
+<li><code>inactive-guest-users</code> — Explains pending/stale/creation-based guest cases and missing data; headline explicitly before automation exclusions. This is a read-only broad review, not an exact Enforce preview or a new guest creation report. (<code>reports/inactive-guest-users.yaml:24-69</code>, <code>reports/inactive-guest-users.yaml:70-91</code>)</li>
+<li><code>sign-in-anomalies</code> — Interactive sign-in noise reduced by classifying interrupts, counting failures/legacy clients and emitting new countries/IPs/apps per job. A first-seen indicator is context, not compromise; preserve schedule memory and event-detail route. (<code>reports/sign-in-anomalies.yaml:22-39</code>, <code>reports/sign-in-anomalies.yaml:40-88</code>)</li>
+</ul>
+<p><strong>infrastructure</strong></p>
+<ul>
+<li><code>audit-log-summary-events</code> — Event rows retain operation, actor, result, timestamp and ID from directory audits; the digest only records first-seen highlights and totals. Investigation dispatcher uses this ID by default; event detail is not removable as a duplicate. (<code>reports/audit-log-summary-events.yaml:24-44</code>)</li>
+<li><code>audit-log-summary</code> — Daily directory audit digest shows outcomes and first-seen activity/people/apps per schedule without claiming Purview coverage. Event-view route remains essential for investigation. (<code>reports/audit-log-summary.yaml:21-52</code>)</li>
+<li><code>custom-attr-audits</code> — Dedicated beta custom-attribute audit feed provides actor, affected targets and outcome per event with stable event ID and separate failure count. This scoped review surface is not duplicated by general directory audits or standing role drift. Keep the preview label; do not promise attribute before/after coverage. (<code>reports/custom-attr-audits.yaml:22-48</code>)</li>
+<li><code>license-utilization</code> — Flags user SKU overages and unknown/disabled usable headroom, ranks attention first and offers per-SKU review steps; aggregate free seats do not cancel individual shortages. Account-level reclaim is a separate decision. (<code>reports/license-utilization.yaml:22-56</code>, <code>reports/license-utilization.yaml:57-79</code>)</li>
+<li><code>mailbox-quota</code> — Non-deleted mailboxes at or above 90% prohibit-send quota sorted by utilization, separately identifies invalid/unknown values. Distinct Exchange delivery risk versus OneDrive storage pressure and forwarding rules. (<code>reports/mailbox-quota.yaml:24-59</code>)</li>
+</ul>
+<p><strong>security</strong></p>
+<ul>
+<li><code>conditional-access-failures</code> — Dedicated CA-failed sign-ins with failed policy attribution and unknown-detail counter plus Entra link. Distinct from general sign-in failures and from two automation writers that check configured policy drift. (<code>reports/conditional-access-failures.yaml:24-52</code>, <code>reports/conditional-access-failures.yaml:53-77</code>)</li>
+<li><code>sp-sign-ins-events</code> — Graph beta service-principal event rows preserve ID, app, IP, timestamp and error. This is an investigation view, not a duplicate of first-seen app/IP digest rows; retain explicit tenant coverage limit. (<code>reports/sp-sign-ins-events.yaml:27-62</code>)</li>
+<li><code>sp-sign-ins</code> — Daily beta app sign-in counts and first-seen App/IP highlights with unknown outcomes, excluding managed identities. Distinct workload, no overlap with interactive user digest for coverage. Keep paired event route for investigations. (<code>reports/sp-sign-ins.yaml:24-62</code>)</li>
+</ul>
+<h3>Automations</h3>
+<p>None meets the unqualified <code>KEEP</code> threshold. All 19 automation objectives are retained for improvement; none was recommended for deletion or merger.</p>
+<h2 id="section-6">6. Systemic Standards &amp; Proposed Cleanup Roadmap</h2>
+<p><strong>Standards to adopt after approval</strong></p>
+<ul>
+<li>Give each finding a stable identity, source and exact scope/window, observed versus expected state, severity, confidence, owner, next decision and portal link where available. Separate Graph errors, partial data, row limits and unknown timestamps from a clean result. For writes, keep observed, planned, blocked, applied, partially applied and rollback outcomes distinct.</li>
+<li>Describe what a threshold actually measures. A sign-in is not product usage; a configured version floor is not vendor support; a score is not an implemented control; first seen is not compromise. Triage human-review and write candidates separately.</li>
+<li>Preserve output contracts when reducing catalog surface: IDs/aliases, params/defaults, row grain/keys, template variables, job send rules, first-seen baselines and agent views. Changes conflicting over the same object—such as group membership drift versus reclaim—need separate authorities and precedence. Retain the current protected-accounts design; this review did not authorize engine or safety rewrites.</li>
+</ul>
+<p><strong>Phase 1 — Safe removals.</strong> No candidate is certified zero-dependency today. First review tracked exports/order/tests and exercise a retirement migration for <code>active-users-counts</code>. Before any removal, inventory enabled and disabled saved jobs, their templates and consumers (including exported schedules, backups, webhooks and external dashboards); document zero dependents or explicit pause/replacement. Use the retirement precedent at <code>src/db/catalog-upgrade.ts:164-206</code> so missing jobs are not silently broken. <code>src/db/schema.ts:34-56,443-463,568-585</code> identifies persisted selectors. Never treat an empty agent allowlist as a harmless migration target.</p>
+<p><strong>Phase 2 — Consolidations.</strong> Validate per-variant parity before retiring a hidden ID. DLP needs its all-status source view; Group/Site need independent scope, column and trend semantics. Preserve phase-1 and versioned migration decisions. Do not replace the default event-investigation route with digest rows.</p>
+<p><strong>Phase 3 — High-impact improvements.</strong> Fix misleading privilege/ownerless/containment state first; then evidence handling on high-risk lifecycle, consent, mailbox and device controls. Next address suppression/ordering, confidence and explicit remediation on high-value reports. Test positive, empty, unknown, partial and permission-denied inputs; include time boundaries, real output templates and migration parity. Tenant verification is separate and requires a safe test plan and approval.</p>
+<h3>Verification and Open Questions</h3>
+<ul>
+<li><strong>Coverage:</strong> matched all 51 IDs against the actual Bun registries in an isolated commit snapshot; 23 visible reports, 9 hidden, 19 automations, zero quarantines. Plugin validation included two extra declarative examples, not registry entries. Ran 200 tests, 0 failures, across goldens, catalog migration, community reports and automation catalog safety. All execution used fixture transports, not Graph or a live tenant.</li>
+<li><strong>Evidence grounding:</strong> every matrix row has an exact ID and source location. Non-<code>KEEP</code> entries have a specific reason and concrete next action; merge targets are checked against the canonical manifest. Four focused fixture probes reproduced the false-clean examples above. Source paths and ranges were checked in the pinned checkout.</li>
+<li><strong>Removal dependency gate:</strong> documented known source dependencies and runtime unknowns; no claim that any existing schedule or external dashboard is unused. Saved jobs, agent/tool invocation patterns, recipient owners, deployment-specific runtime plugin directories and overrides, and actual Graph/licensing coverage remain unverified. Runtime install state is not implied by the code snapshot.</li>
+<li><strong>Read-only integrity:</strong> before/after HEAD, Git index, porcelain status and content/mode hashes for 762 tracked plus non-ignored untracked paths matched. The existing untracked planning file was already present and unchanged. No audit artifact was placed in the Argus worktree. Outside-repo audit scratch and the Clara evidence snapshot were newly created; no existing project files were changed.</li>
+<li><strong>Out of catalog:</strong> <code>examples/plugins/active-users-csv.json</code> (<code>active-users-csv-example</code>) illustrates per-user usage CSV columns, and <code>examples/plugins/security-groups-inventory.yaml</code> (<code>security-groups-inventory</code>) illustrates security-enabled group JSON output. Validator loads them explicitly from the examples directory (<code>scripts/validate-plugins.ts:69-90</code>); the default runtime reads <code>data/plugins</code> instead (<code>src/plugins/declarative.ts:130-146</code>). <code>teams-user-activity</code> is already retired (<code>src/db/catalog-upgrade.ts:120-122</code>). None of these three is counted as a registered definition. Confirm the intended release branch before applying any recommendation to remotely advanced <code>dev</code>.</li>
+</ul>
+<h3>Clara–Bob cross-examination</h3>
+<p><strong>Independent review and convergence.</strong> Clara returned a verdict for each of the 32 report IDs (<code>run_e888c257608e43619d30a9cb104ced8b</code>), then challenged Bob's automation findings in Herald session <code>api_1796845859_1cddbebf</code>. The shared source packet had a commit marker, not Git metadata; Bob verified the actual checkout, registry, run routing and fixture tests. Clara independently confirmed the three legacy merge targets and moved <code>active-users-counts</code> from <code>IMPROVE</code> to gated <code>REMOVE</code>: the review found no distinct adoption intervention; a named owner using it to trigger a defined action would change the verdict.</p>
+<ul>
+<li><strong>Automation KEEP challenges accepted:</strong> <code>break-glass-ca-exclusion-guardrail</code> and <code>tenant-authorization-policy-guardrail</code> both move to <code>IMPROVE</code>. Their purpose remains essential, but role-based targeting is not proven by the first guard's filter, its rollback replays an entire saved users condition, and the authorization guard writes a broader plan-time snapshot than its summary suggests. No automation has a duplicate full write contract. The 19 <code>IMPROVE</code> verdicts are retention decisions with deficiencies, not removal recommendations.</li>
+<li><strong>Report KEEP challenges:</strong> Clara agreed <code>device-compliance</code> needs triage for unknown/other states and defended <code>custom-attr-audits</code> as unique scoped evidence; both accepted. Clara favored <code>KEEP</code> for <code>mfa-registration</code> outreach; final <code>IMPROVE</code> retains that use but treats missing enabled-account scope and nonstable row identity as material for scheduled comparisons. For <code>conditional-access-failures</code>, final <code>KEEP</code> credits observable CA-failure labeling, known/unknown policy attribution and event-level evidence—not independent validation of Graph's interactive feed or text-based advice. That scope and reason heuristic are explicit limitations.</li>
+<li><strong>Investigation and compatibility challenges:</strong> Held exact event view IDs, confirmed direct dispatcher evidence, and adopted Clara's zero-versus-unavailable and pre-sort cap findings for the two risky principal rollups. All consolidations require old aliases and per-variant parity first; combining implementations alone does not remove an addressable ID.</li>
+</ul>
+<p><strong>Verification iterations (two):</strong> (1) reconcile discovery versus loader/contract-test output and separate declarative examples; (2) independently verify Clara's decisive counterexamples against source, resolve thresholds and confirm exact coverage, merge targets and dependency caveats. Remaining ambiguities are above; none is silently converted to a production claim.</p>
+<h3>Canonical source manifest (query inputs, scheduling and output)</h3>
+<p>The schedule below is a recommendation or default, not a deployed timer. Report jobs select preset/cron and send rules; automations can be manual, preset or cron. Report outputs use their DSL rows and the report template; automation plans emit typed candidate/findings and use the shared run template (<code>src/services/report-engine/default-template.ts:212-235,260-310</code>; <code>src/services/report-engine/automation-template.ts:7-32</code>).</p>
+<ul>
+<li><strong><code>active-users-counts</code></strong> — Active Users per Service · report/infrastructure (visible) · <code>reports/active-users-counts.yaml</code> · <code>/reports/getOffice365ServicesUserCounts(period='D7')</code> · <code>weekly</code>; saved job controls delivery · summary and table (service, activeUsers, inactiveUsers, totalUsers, inactivePercent).</li>
+<li><strong><code>app-secrets-expiry</code></strong> — App Secrets / Certificates Expiry · report/infrastructure (visible) · <code>reports/app-secrets-expiry.yaml</code> · <code>/applications</code> · <code>weekly</code>; saved job controls delivery · summary and table (app, appObjectId, keyId, credential, kind, state, expires, daysLeft).</li>
+<li><strong><code>audit-log-summary-events</code></strong> — Entra Directory Audit Summary (event detail) · report/infrastructure (hidden) · <code>reports/audit-log-summary-events.yaml</code> · <code>/auditLogs/directoryAudits</code> · <code>daily</code>; saved job controls delivery · summary and table (id, time, activity, category, by, result).</li>
+<li><strong><code>audit-log-summary</code></strong> — Entra Directory Audit Digest · report/infrastructure (visible) · <code>reports/audit-log-summary.yaml</code> · <code>/auditLogs/directoryAudits</code> · <code>daily</code>; saved job controls delivery · summary and table (what, value, id, events, firstSeen).</li>
+<li><strong><code>conditional-access-failures</code></strong> — Conditional Access Failures · report/security (visible) · <code>reports/conditional-access-failures.yaml</code> · <code>/auditLogs/signIns</code> · <code>daily</code>; saved job controls delivery · summary and table (id, user, app, policy, reason, recommendation, created, ipAddress, clientApp).</li>
+<li><strong><code>custom-attr-audits</code></strong> — Custom Security Attribute Audit · report/infrastructure (visible) · <code>reports/custom-attr-audits.yaml</code> · <code>/auditLogs/customSecurityAttributeAudits</code> · <code>weekly</code>; saved job controls delivery · summary and table (id, time, activity, by, targets, result).</li>
+<li><strong><code>device-compliance</code></strong> — Device Compliance (Intune) · report/infrastructure (visible) · <code>reports/device-compliance.yaml</code> · <code>/deviceManagement/managedDevices</code> · <code>daily</code>; saved job controls delivery · summary and table (id, device, os, state, lastSync, daysSinceSync).</li>
+<li><strong><code>dlp-alerts</code></strong> — DLP Alerts · report/security (hidden) · <code>reports/dlp-alerts.yaml</code> · <code>/security/alerts_v2</code> · <code>daily</code>; saved job controls delivery · summary and table (id, title, severity, status, alertWebUrl).</li>
+<li><strong><code>dormant-licensed-users</code></strong> — Dormant and Disabled Licensed Users · report/identity (visible) · <code>reports/dormant-licensed-users.yaml</code> · <code>/users</code>; <code>/subscribedSkus</code> · <code>weekly</code>; saved job controls delivery · summary and table (id, user, account, licenses, directLicenses, groupLicenses, accountEnabled, activity, lastSignIn, recommendation).</li>
+<li><strong><code>groups-and-sites-activity</code></strong> — Microsoft 365 Groups and SharePoint Sites Activity · report/infrastructure (visible) · <code>reports/groups-and-sites-activity.yaml</code> · <code>/reports/getOffice365GroupsActivityDetail(period='D7')</code>; <code>/reports/getSharePointSiteUsageDetail(period='D7')</code> · <code>weekly</code>; saved job controls delivery · summary and table (kind, id, name, members, guestCount, lastActivity, daysInactive, activeFiles, storageUsed, reportDate).</li>
+<li><strong><code>inactive-guest-users</code></strong> — Stale Guest Candidates · report/identity (visible) · <code>reports/inactive-guest-users.yaml</code> · <code>/users</code> · <code>weekly</code>; saved job controls delivery · summary and table (id, user, state, lastActivity, daysInactive, reason).</li>
+<li><strong><code>license-utilization</code></strong> — License Utilization · report/infrastructure (visible) · <code>reports/license-utilization.yaml</code> · <code>/subscribedSkus</code> · <code>weekly</code>; saved job controls delivery · summary and table (skuId, sku, status, appliesTo, enabled, consumed, available, overage, utilizationPercent, recommendation).</li>
+<li><strong><code>m365-groups-activity</code></strong> — M365 Groups Activity · report/infrastructure (hidden) · <code>reports/m365-groups-activity.yaml</code> · <code>/reports/getOffice365GroupsActivityDetail(period='D7')</code> · <code>weekly</code>; saved job controls delivery · summary and table (group, members, guestCount, reportDate, lastActivity, daysInactive).</li>
+<li><strong><code>mailbox-quota</code></strong> — Mailbox Quota Status · report/infrastructure (visible) · <code>reports/mailbox-quota.yaml</code> · <code>/reports/getMailboxUsageDetail(period='D7')</code> · <code>daily</code>; saved job controls delivery · summary and table (mailbox, usedBytes, quotaBytes, usedPercent).</li>
+<li><strong><code>manual-graph-query</code></strong> — Custom Graph Query · report/custom (hidden) · <code>reports/manual-graph-query.yaml</code> · <code>graphFromParams.endpoint</code> (operator-supplied relative Graph path) · <code>weekly</code>; saved job controls delivery · summary and table (dynamic columns).</li>
+<li><strong><code>mfa-registration</code></strong> — MFA Registration Status · report/identity (visible) · <code>reports/mfa-registration.yaml</code> · <code>/reports/authenticationMethods/userRegistrationDetails</code> · <code>weekly</code>; saved job controls delivery · summary and table (user, registered, capable).</li>
+<li><strong><code>onedrive-usage</code></strong> — OneDrive Storage &amp; Quota · report/infrastructure (visible) · <code>reports/onedrive-usage.yaml</code> · <code>/reports/getOneDriveUsageAccountDetail(period='D7')</code> · <code>weekly</code>; saved job controls delivery · summary and table (owner, usedBytes, allocatedBytes, usedPercent, activeFiles).</li>
+<li><strong><code>phone-mfa-reliance</code></strong> — Users Relying on Phone (SMS/Voice) MFA · report/identity (visible) · <code>reports/phone-mfa-reliance.yaml</code> · <code>/reports/authenticationMethods/userRegistrationDetails</code>; <code>/users</code>; <code>/users/{{id}}/authentication/methods</code> · <code>weekly</code>; saved job controls delivery · summary and table (id, user, name, status, phoneMethods, phoneLastUsed, otherMethods, otherLastUsed, undatedMethods, window, defaultMethod, admin, recommendation).</li>
+<li><strong><code>provisioning-summary</code></strong> — Provisioning Log Summary · report/infrastructure (visible) · <code>reports/provisioning-summary.yaml</code> · <code>/auditLogs/provisioning</code> · <code>daily</code>; saved job controls delivery · summary and table (id, target, app, sourceSystem, targetSystem, time, action, status).</li>
+<li><strong><code>risk-detections</code></strong> — User Risk Detections · report/security (hidden) · <code>reports/risk-detections.yaml</code> · <code>/identityProtection/riskDetections</code>; <code>/identityProtection/riskyUsers</code> · <code>daily</code>; saved job controls delivery · summary and table (id, user, type, level, eventState, riskDetail, currentState, currentLevel, detected, eventUpdated, ipAddress, country).</li>
+<li><strong><code>risky-service-principals</code></strong> — Risky Service Principals · report/security (visible) · <code>reports/risky-service-principals.yaml</code> · <code>/identityProtection/riskyServicePrincipals</code>; <code>/identityProtection/servicePrincipalRiskDetections</code> · <code>daily</code>; saved job controls delivery · summary and table (servicePrincipalId, servicePrincipal, appId, level, state, isEnabled, lastUpdated, detections, detectionTypes, latestDetection).</li>
+<li><strong><code>risky-users</code></strong> — Risky Users Report · report/identity (visible) · <code>reports/risky-users.yaml</code> · <code>/identityProtection/riskyUsers</code>; <code>/identityProtection/riskDetections</code> · <code>daily</code>; saved job controls delivery · summary and table (id, user, level, state, detections, detectionTypes, latestDetection).</li>
+<li><strong><code>secure-score</code></strong> — Secure Score Snapshot and Change · report/security (visible) · <code>reports/secure-score.yaml</code> · <code>/security/secureScores</code> · <code>weekly</code>; saved job controls delivery · summary and table (category, control, score, description).</li>
+<li><strong><code>security-alerts-digest</code></strong> — Security Alerts Digest · report/security (visible) · <code>reports/security-alerts-digest.yaml</code> · <code>/security/alerts_v2</code> · <code>hourly</code>; saved job controls delivery · summary and table (id, title, severity, status, serviceSource, categories, alertWebUrl, created).</li>
+<li><strong><code>sharepoint-site-usage</code></strong> — SharePoint Site Usage · report/infrastructure (hidden) · <code>reports/sharepoint-site-usage.yaml</code> · <code>/reports/getSharePointSiteUsageDetail(period='D7')</code> · <code>weekly</code>; saved job controls delivery · summary and table (site, template, reportDate, lastActivity, daysInactive, usedBytes, activeFiles, pageViews).</li>
+<li><strong><code>sign-in-anomalies-events</code></strong> — Daily Interactive Sign-in Failures and Legacy Clients (event detail) · report/identity (hidden) · <code>reports/sign-in-anomalies-events.yaml</code> · <code>/auditLogs/signIns</code> · <code>daily</code>; saved job controls delivery · summary and table (user, app, status, errorCode, client, attempts, date, ip, country, reason, recommendation).</li>
+<li><strong><code>sign-in-anomalies</code></strong> — Daily Sign-in Digest · report/identity (visible) · <code>reports/sign-in-anomalies.yaml</code> · <code>/auditLogs/signIns</code> · <code>daily</code>; saved job controls delivery · summary and table (what, value, id, events, firstSeen).</li>
+<li><strong><code>sp-risk-detections</code></strong> — Service Principal Risk Detections · report/security (hidden) · <code>reports/sp-risk-detections.yaml</code> · <code>/identityProtection/servicePrincipalRiskDetections</code>; <code>/identityProtection/riskyServicePrincipals</code> · <code>daily</code>; saved job controls delivery · summary and table (id, servicePrincipal, servicePrincipalId, appId, type, level, eventState, riskDetail, currentState, currentLevel, timing, detected, eventUpdated, ipAddress).</li>
+<li><strong><code>sp-sign-ins-events</code></strong> — Service Principal Sign-Ins (event detail) · report/security (hidden) · <code>reports/sp-sign-ins-events.yaml</code> · <code>/auditLogs/signIns</code> · <code>daily</code>; saved job controls delivery · summary and table (id, app, servicePrincipalId, ipAddress, created, result, errorCode, failureReason).</li>
+<li><strong><code>sp-sign-ins</code></strong> — Service Principal Sign-In Digest · report/security (visible) · <code>reports/sp-sign-ins.yaml</code> · <code>/auditLogs/signIns</code> · <code>daily</code>; saved job controls delivery · summary and table (what, value, id, events, firstSeen).</li>
+<li><strong><code>guests-invited-last-7-days</code></strong> — Guests invited in the last 7 days · report/identity (visible) · <code>community-reports/guests-invited-last-7-days.yaml</code> · <code>/users</code> · <code>weekly</code>; suggested send rule <code>new_items</code> · summary and table (displayName, mail, createdDateTime, externalUserState, id).</li>
+<li><strong><code>users-without-manager</code></strong> — Users without a manager · report/identity (visible) · <code>community-reports/users-without-manager.yaml</code> · <code>/users</code> · <code>weekly</code>; suggested send rule <code>count_changed</code> · summary and table (displayName, userPrincipalName, department, jobTitle, id).</li>
+<li><strong><code>break-glass-ca-exclusion-guardrail</code></strong> — Break-Glass Conditional Access Exclusion Guardrail · automation/conditional-access (visible) · <code>automations/break-glass-ca-exclusion-guardrail.yaml</code> · <code>/users/{{value}}?$select=id,userPrincipalName</code>; <code>/identity/conditionalAccess/policies</code>; engine-provided protected-account context · <code>hourly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>ca-baseline-and-named-location-guardrail</code></strong> — Conditional Access Baseline &amp; Trusted IP Guardrail · automation/conditional-access (visible) · <code>automations/ca-baseline-and-named-location-guardrail.yaml</code> · <code>/identity/conditionalAccess/policies/{{value}}?$select=id,displayName,state,conditions</code>; <code>/identity/conditionalAccess/namedLocations/{{input.locationId}}</code>; engine-provided protected-account context · <code>hourly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>disabled-user-cleanup</code></strong> — Disabled Account Cleanup (Soft-Delete) · automation/identity (visible) · <code>automations/disabled-user-cleanup.yaml</code> · <code>/roleManagement/directory/roleAssignments</code>; <code>/roleManagement/directory/roleEligibilityScheduleInstances</code>; <code>/groups</code>; <code>/groups/{{id}}/members?$select=id</code>; <code>/users</code>; engine-provided protected-account context · <code>weekly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>disabled-user-license-group-reclaim</code></strong> — Disabled User License &amp; Group Reclaim · automation/licensing (visible) · <code>automations/disabled-user-license-group-reclaim.yaml</code> · <code>/subscribedSkus</code>; <code>/users</code>; <code>/users/{{id}}/memberOf/microsoft.graph.group?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole,mailEnabled</code>; engine-provided protected-account context · <code>daily</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>dormant-user-license-reclaim</code></strong> — Dormant Premium &amp; Add-On License Reclaim · automation/licensing (visible) · <code>automations/dormant-user-license-reclaim.yaml</code> · <code>/subscribedSkus</code>; <code>/users</code>; engine-provided protected-account context · <code>weekly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>expired-app-secret-hygiene</code></strong> — Expired App Secret Cleanup &amp; Owner Enforcement · automation/governance (visible) · <code>automations/expired-app-secret-hygiene.yaml</code> · <code>/users/{{input.fallbackOwner}}?$select=id,userPrincipalName,accountEnabled,userType</code>; <code>/applications</code> · <code>weekly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>external-mailbox-forwarding-remediation</code></strong> — External Mailbox Forwarding Rule Remediation · automation/security (visible) · <code>automations/external-mailbox-forwarding-remediation.yaml</code> · <code>/organization</code>; <code>/users</code>; <code>/users/{{id}}/mailFolders/inbox/messageRules</code>; engine-provided protected-account context · <code>hourly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>high-risk-user-containment</code></strong> — High-Risk User Auto-Containment · automation/security (visible) · <code>automations/high-risk-user-containment.yaml</code> · <code>/roleManagement/directory/roleAssignments</code>; <code>/roleManagement/directory/roleEligibilityScheduleInstances</code>; <code>/groups</code>; <code>/groups/{{id}}/members?$select=id</code>; <code>/identityProtection/riskyUsers</code>; <code>/users/{{id}}?$select=id,userPrincipalName,accountEnabled,onPremisesSyncEnabled,signInSessionsValidFromDateTime</code>; engine-provided protected-account context · <code>hourly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>inactive-user-disable</code></strong> — Inactive Member Account Disable · automation/identity (visible) · <code>automations/inactive-user-disable.yaml</code> · <code>/roleManagement/directory/roleAssignments</code>; <code>/roleManagement/directory/roleEligibilityScheduleInstances</code>; <code>/groups</code>; <code>/groups/{{id}}/members?$select=id</code>; <code>/users</code>; engine-provided protected-account context · <code>weekly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>joiner-mover-group-sync</code></strong> — Joiner / Mover Group Sync · automation/governance (visible) · <code>automations/joiner-mover-group-sync.yaml</code> · <code>/users</code>; <code>/groups/{{value}}?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole,mailEnabled</code>; <code>/groups/{{value}}/members?$select=id&amp;$top=999</code>; engine-provided protected-account context · <code>daily</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>leaver-offboarding</code></strong> — Leaver Offboarding (Leave Date) · automation/identity (visible) · <code>automations/leaver-offboarding.yaml</code> · <code>/roleManagement/directory/roleAssignments</code>; <code>/roleManagement/directory/roleEligibilityScheduleInstances</code>; <code>/groups</code>; <code>/groups/{{id}}/members?$select=id</code>; <code>/users</code>; engine-provided protected-account context · <code>daily</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>ownerless-m365-group-remediation</code></strong> — Ownerless M365 Group &amp; Team Custodian Assignment · automation/governance (visible) · <code>automations/ownerless-m365-group-remediation.yaml</code> · <code>/users/{{input.fallbackOwner}}?$select=id,userPrincipalName,accountEnabled,userType</code>; <code>/groups</code>; <code>/groups/{{id}}/members?$select=id,userPrincipalName,accountEnabled,userType&amp;$top=25</code> · <code>weekly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>privileged-role-drift-guard</code></strong> — Privileged Tier-0 Role Drift Guard · automation/governance (visible) · <code>automations/privileged-role-drift-guard.yaml</code> · <code>/roleManagement/directory/roleAssignmentScheduleInstances</code>; <code>/roleManagement/directory/roleAssignments</code>; engine-provided protected-account context · <code>hourly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>risky-oauth-consent-revocation</code></strong> — Unverified OAuth2 Phishing Consent Revocation · automation/security (visible) · <code>automations/risky-oauth-consent-revocation.yaml</code> · <code>/organization</code>; <code>/oauth2PermissionGrants</code>; <code>/servicePrincipals/{{resourceId}}?$select=id,appId,displayName</code>; <code>/servicePrincipals/{{clientId}}?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher</code> · <code>daily</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>risky-workload-identity-containment</code></strong> — Compromised Workload Identity Auto-Containment · automation/security (visible) · <code>automations/risky-workload-identity-containment.yaml</code> · <code>/identityProtection/riskyServicePrincipals</code>; <code>/servicePrincipals/{{id}}?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType</code> · <code>hourly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>stale-b2b-guest-cleanup</code></strong> — Stale &amp; Unredeemed B2B Guest Cleanup · automation/identity (visible) · <code>automations/stale-b2b-guest-cleanup.yaml</code> · <code>/roleManagement/directory/roleAssignments</code>; <code>/roleManagement/directory/roleEligibilityScheduleInstances</code>; <code>/groups</code>; <code>/groups/{{id}}/members?$select=id</code>; <code>/users</code>; engine-provided protected-account context · <code>weekly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>stale-device-hygiene</code></strong> — Stale Intune &amp; Entra Device Lifecycle Hygiene · automation/devices (visible) · <code>automations/stale-device-hygiene.yaml</code> · <code>/deviceManagement/managedDevices</code>; <code>/devices</code> · <code>weekly</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>tenant-authorization-policy-guardrail</code></strong> — Entra Tenant Authorization Policy Guardrail · automation/identity (visible) · <code>automations/tenant-authorization-policy-guardrail.yaml</code> · <code>/policies/authorizationPolicy</code> · <code>daily</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+<li><strong><code>unsupported-os-lifecycle</code></strong> — Minimum OS Version Device Group · automation/devices (visible) · <code>automations/unsupported-os-lifecycle.yaml</code> · <code>/groups/{{groupId}}?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole,mailEnabled</code>; <code>/deviceManagement/managedDevices?$select=id,deviceName,operatingSystem,osVersion,azureADDeviceId&amp;$top=999</code>; <code>/devices?$select=id,deviceId&amp;$top=999</code>; <code>/groups/{{groupId}}/members?$select=id&amp;$top=999</code> · <code>daily</code>; recommended <code>audit</code> · plan summary and action/evidence rows with run outcome.</li>
+</ul>
+</main><footer>Powered by caffeine and questionable life choices.</footer></body></html>
