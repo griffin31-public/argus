@@ -10,6 +10,7 @@ import {
   type NewLog,
   type NewExecutionRow,
 } from "../schema";
+import { completeRunOnly } from "./execution-rows";
 
 export type ExecutionSummary = Omit<Execution, "outputHtml">;
 
@@ -163,6 +164,8 @@ export const executionsDao = {
           ne(executions.id, excludeExecutionId),
           // Interrupted runs never finished counting; don't let them skew trends.
           ne(executions.status, "interrupted"),
+          // Nor do runs that could not check everything.
+          completeRunOnly(),
         ),
       )
       .orderBy(desc(executions.startedAt))
@@ -191,6 +194,7 @@ export const executionsDao = {
           eq(executions.jobId, jobId),
           ne(executions.id, excludeExecutionId),
           isNotNull(executions.metricsSnapshot),
+          completeRunOnly(),
         ),
       )
       .orderBy(desc(executions.startedAt))

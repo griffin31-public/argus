@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BUILTIN_REPORTS_DIR, loadYamlReports } from "../src/plugins/yaml-reports";
+import { BUILTIN_REPORTS_DIR, isIncomplete, loadYamlReports } from "../src/plugins/yaml-reports";
 import { getReport, getYamlReportEntry } from "../src/services/reports/registry";
 import type { GraphTransport } from "../src/services/graph/client";
 
@@ -114,5 +114,71 @@ describe("built-in YAML reports", () => {
       expect(getReport(e.spec.id)?.source).toBe("builtin");
       expect(getYamlReportEntry(e.spec.id)?.file).toBe(e.file);
     }
+  });
+
+  test("readEach reads one more Graph list per row, marks failed reads and never builds a path from an empty value", async () => {
+    const yaml = `id: per-row-read${BASE.replace("graph:\n  path: /alerts\n  top: 50\n  select: [id, sev]\n", "graph:\n  path: /alerts\nreadEach:\n  path: /users/{{id}}/methods\n  as: methods\n  when: [{ field: open, truthy: true }]\n  typeAs: kind\n")}`;
+    const { entries, quarantined } = loadYamlReports(dirWith({ "per-row-read.yaml": yaml }), { now: () => NOW });
+    expect(quarantined).toEqual([]);
+    const requests: string[] = [];
+    const transport = {
+      async get(path: string) {
+        requests.push(path);
+        if (path === "/alerts") return { value: [{ id: "a/1", open: true }, { id: "b", open: true }, { id: "c", open: false }, { open: true }], latencyMs: 0 };
+        if (path === "/users/a%2F1/methods") return { value: [{ "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "mobile" }], latencyMs: 0 };
+        throw Object.assign(new Error("Forbidden"), { graphStatus: 403 });
+      },
+    } as unknown as GraphTransport;
+    const rows = (await entries[0].plugin.fetch(transport, {})) as Record<string, unknown>[];
+    // Path values are URL-encoded; rows failing `when` and rows without the value are not read.
+    expect(requests.sort()).toEqual(["/alerts", "/users/a%2F1/methods", "/users/b/methods"]);
+    expect(rows[0].methods).toEqual([{ "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", kind: "phoneAuthenticationMethod", phoneType: "mobile" }]);
+    expect(rows[1]).toMatchObject({ methods: [], methodsError: "Forbidden", methodsErrorCode: "403" });
+    expect(rows[2].methods).toBeUndefined();
+    expect(rows[3]).toMatchObject({ methods: [], methodsError: "Not read: the row has no value for the request path" });
+    expect(isIncomplete(rows)).toBe(true);
+  });
+
+  test("readEach stops at its row limit, keeps at most four reads in flight and marks cut lists incomplete", async () => {
+    const yaml = `id: per-row-cap${BASE.replace("graph:\n  path: /alerts\n  top: 50\n  select: [id, sev]\n", "graph:\n  path: /alerts\nreadEach:\n  path: /users/{{id}}/methods\n  as: methods\n  max: 8\n")}`;
+    const { entries } = loadYamlReports(dirWith({ "per-row-cap.yaml": yaml }), { now: () => NOW });
+    let inFlight = 0;
+    let peak = 0;
+    const transport = (cutAt?: string) =>
+      ({
+        async get(path: string) {
+          if (path === "/alerts") return { value: Array.from({ length: 10 }, (_, i) => ({ id: String(i) })), latencyMs: 0 };
+          inFlight++;
+          peak = Math.max(peak, inFlight);
+          await new Promise((r) => setTimeout(r, 2));
+          inFlight--;
+          return { value: [{ x: 1 }], latencyMs: 0, truncated: path === cutAt };
+        },
+      }) as unknown as GraphTransport;
+    const rows = (await entries[0].plugin.fetch(transport(), {})) as Record<string, unknown>[];
+    expect(peak).toBe(4);
+    expect(rows.slice(8).map((r) => r.methodsError)).toEqual(["Not read: more than 8 rows to read in one run", "Not read: more than 8 rows to read in one run"]);
+    expect(isIncomplete(rows)).toBe(true);
+    const cut = (await entries[0].plugin.fetch(transport("/users/3/methods"), {})) as Record<string, unknown>[];
+    expect(cut[3].methodsError).toBe("Not read: Graph returned more items than Argus reads in one run");
+    // A complete run is not marked.
+    const ok = (await loadYamlReports(dirWith({ "per-row-cap.yaml": yaml.replace("  max: 8\n", "") }), { now: () => NOW }).entries[0].plugin.fetch(transport(), {})) as Record<string, unknown>[];
+    expect(isIncomplete(ok)).toBe(false);
+  });
+
+  test("a main list from job params cut at the page limit marks a per-row report incomplete", async () => {
+    const yaml = `id: per-row-params${BASE.replace("graph:\n  path: /alerts\n  top: 50\n  select: [id, sev]\n", "graphFromParams:\n  path: endpoint\n  missing: Give the endpoint.\nreadEach:\n  path: /users/{{id}}/methods\n  as: methods\n")}`;
+    const { entries, quarantined } = loadYamlReports(dirWith({ "per-row-params.yaml": yaml }), { now: () => NOW });
+    expect(quarantined).toEqual([]);
+    const transport = {
+      async get(path: string) {
+        if (path.startsWith("/alerts")) return { value: [{ id: "1" }], latencyMs: 0, truncated: true };
+        return { value: [{ x: 1 }], latencyMs: 0 };
+      },
+    } as unknown as GraphTransport;
+    const rows = (await entries[0].plugin.fetch(transport, { endpoint: "/alerts" })) as Record<string, unknown>[];
+    // Every per-row read worked, but the list itself was cut.
+    expect(rows[0].methodsError).toBeUndefined();
+    expect(isIncomplete(rows)).toBe(true);
   });
 });

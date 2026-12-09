@@ -6,6 +6,7 @@ export const BUILTIN_REPORT_ORDER: readonly string[] = [
   "sign-in-anomalies",
   "risky-users",
   "mfa-registration",
+  "phone-mfa-reliance",
   "inactive-guest-users",
   "dormant-licensed-users",
   "security-alerts-digest",

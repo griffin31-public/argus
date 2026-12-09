@@ -41,7 +41,7 @@ drizzle/           # generated SQLite migrations (0000–0030)
 
 | Task | Location | Notes |
 |------|----------|-------|
-| Report implementations | `reports/*.yaml` | 26 built-in YAML reports on the shared tools in `src/plugins/tools/`; registry in `src/services/reports/` |
+| Report implementations | `reports/*.yaml` | 27 built-in YAML reports on the shared tools in `src/plugins/tools/`; registry in `src/services/reports/` |
 | Automations | `src/services/automations/` | `registry.ts`, `engine.ts` (read-only `plan()` guard, enforce, rollback), `provision.ts`; the 19 built-in automations are `automations/*.yaml`, loaded by `src/plugins/yaml-automations.ts`; separate Entra app via `graph/automation-client.ts` |
 | Report engine | `src/services/report-engine/` | baseline, `metric_delta` conditions, maintenance mute, row diff, templates |
 | Graph API transport & setup | `src/services/graph/` | `cert.ts`, `provisioner.ts`, `auth.ts`, `client.ts`, `mailboxes.ts`, `groups.ts`, `connection-test.ts`, `permissions-grant.ts` |

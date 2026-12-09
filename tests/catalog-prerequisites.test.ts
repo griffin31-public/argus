@@ -51,6 +51,7 @@ describe("licence prerequisites", () => {
     "dormant-licensed-users": /P1/,
     "inactive-guest-users": /P1/,
     "mfa-registration": /P1/,
+    "phone-mfa-reliance": /P1/,
     "provisioning-summary": /P1/,
     "device-compliance": /Intune/,
   };

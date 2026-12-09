@@ -98,6 +98,8 @@ export interface RenderInput {
   executiveSummary: string;
   trendPercent: number;
   trendDirection: "up" | "down" | "flat";
+  /** The run could not check everything: no trend is shown instead of a misleading 0%. */
+  trendNotEvaluated?: boolean;
   isAnomaly: boolean;
   baselineMean: number;
   variables: TemplateVars;
@@ -243,8 +245,8 @@ function detailsText(rows?: Record<string, string | number>[], totalCount?: numb
 export function buildVars(input: RenderInput): TemplateVars {
   const isFirst = Boolean(input.isFirstRun);
   const pct = Math.abs(input.trendPercent);
-  const trendDisplay = isFirst ? "First run" : `${pct}%`;
-  const trendCaption = isFirst ? "baseline initialized" : "vs. previous run";
+  const trendDisplay = isFirst ? "First run" : input.trendNotEvaluated ? "Not evaluated" : `${pct}%`;
+  const trendCaption = input.trendNotEvaluated ? "some items could not be checked" : isFirst ? "baseline initialized" : "vs. previous run";
   const add = input.addedCount ?? 0;
   const rem = input.removedCount ?? 0;
   const anomalyText = input.isAnomaly

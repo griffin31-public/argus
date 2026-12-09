@@ -215,6 +215,98 @@ describe("runJob", () => {
     expect(logsDao.forExecution(r2.id).some((l) => l.message.includes("1 added, 1 removed"))).toBe(true);
   });
 
+  test("a run that could not check everyone is not compared, and the next full run compares with the last full one", async () => {
+    const job = makeJob({ name: "Phone reliance diff", reportType: "phone-mfa-reliance", conditionalRules: { mode: "always" } });
+    const email = capturingEmail();
+    const now = new Date().toISOString();
+    const phoneOnly = [{ "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "mobile", lastUsedDateTime: now }];
+    const movedOn = [
+      { "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "mobile", lastUsedDateTime: "2020-01-01T00:00:00Z" },
+      { "@odata.type": "#microsoft.graph.fido2AuthenticationMethod", lastUsedDateTime: now },
+    ];
+    const tenant = (methods: Record<string, unknown[] | undefined>): GraphTransport => ({
+      get: async (path: string) => {
+        const bare = path.split("?")[0];
+        if (bare.endsWith("userRegistrationDetails")) return { value: ["x", "y"].map((id) => ({ id, userPrincipalName: `${id}@contoso.com`, userType: "member", methodsRegistered: ["mobilePhone"] })) as never[], latencyMs: 1 };
+        if (bare === "/users") return { value: [], latencyMs: 1 };
+        const list = methods[bare.split("/")[2]];
+        if (!list) throw new GraphApiError("Forbidden", { graphStatus: 403 });
+        return { value: list as never[], latencyMs: 1 };
+      },
+    });
+    const diffLog = (id: string) => logsDao.forExecution(id).find((l) => l.message.startsWith("Row diff"))?.message;
+    // Run 1 (complete): x has moved on to a passkey, y is flagged.
+    await runJob(job, { transport: tenant({ x: movedOn, y: phoneOnly }), email: email.transport, canSendEmail: true });
+    // Run 2: x can't be read and shows as "Not checked": nothing is compared, and the email says why.
+    const r2 = await runJob(job, { transport: tenant({ y: phoneOnly }), email: email.transport, canSendEmail: true });
+    expect(diffLog(r2.id)).toStartWith("Row diff: not compared");
+    expect(r2.outputHtml).toContain("could not be checked");
+    // The run page still shows what this run found, including the user it could not check.
+    expect(executionRowsDao.forExecution(r2.id).map((r) => r.status).sort()).toEqual(["Not checked", "Phone only registered"]);
+    // Run 3: x is read again and not flagged; compared with run 1, so x is never called resolved.
+    const r3 = await runJob(job, { transport: tenant({ x: movedOn, y: phoneOnly }), email: email.transport, canSendEmail: true });
+    expect(diffLog(r3.id)).toStartWith("Row diff: 0 added, 0 removed");
+    // Run 4: y can't be read: not "resolved" ...
+    const r4 = await runJob(job, { transport: tenant({ x: movedOn }), email: email.transport, canSendEmail: true });
+    expect(diffLog(r4.id)).toStartWith("Row diff: not compared");
+    // ... and run 5 compares with run 3: y is flagged again, not "new".
+    const r5 = await runJob(job, { transport: tenant({ x: movedOn, y: phoneOnly }), email: email.transport, canSendEmail: true });
+    expect(diffLog(r5.id)).toStartWith("Row diff: 0 added, 0 removed");
+  });
+
+  test("change alerts are not evaluated on an incomplete run, and later runs compare only with complete ones", async () => {
+    const regs = (ids: string[]) => ids.map((id) => ({ id, userPrincipalName: `${id}@contoso.com`, userType: "member", methodsRegistered: ["mobilePhone"] }));
+    const tenant = (ids: string[], unreadable: string[] = []): GraphTransport => ({
+      get: async (path: string) => {
+        const bare = path.split("?")[0];
+        if (bare.endsWith("userRegistrationDetails")) return { value: regs(ids) as never[], latencyMs: 1 };
+        if (bare === "/users") return { value: [], latencyMs: 1 };
+        const id = bare.split("/")[2];
+        if (unreadable.includes(id)) throw new GraphApiError("Forbidden", { graphStatus: 403 });
+        return { value: [{ "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "mobile", lastUsedDateTime: new Date().toISOString() }] as never[], latencyMs: 1 };
+      },
+    });
+    const deps = { email: capturingEmail().transport, canSendEmail: true };
+    for (const mode of ["count_changed", "anomaly", "new_items"] as const) {
+      const job = makeJob({ name: `Incomplete ${mode}`, reportType: "phone-mfa-reliance", conditionalRules: { mode } });
+      await runJob(job, { ...deps, transport: tenant(["a", "b", "c"]) });
+      const partial = await runJob(job, { ...deps, transport: tenant(["a", "b", "c"], ["b", "c"]) });
+      expect(partial.status).toBe("suppressed");
+      expect(partial.suppressionReason).toContain("could not be checked");
+    }
+    // metric_delta: the partial run (count 1) is neither alerted on nor the next run's "previous".
+    const job = makeJob({ name: "Incomplete delta", reportType: "phone-mfa-reliance", conditionalRules: { mode: "metric_delta", metric: "count", direction: "either", delta: 1 } });
+    await runJob(job, { ...deps, transport: tenant(["a", "b", "c"]) });
+    const partial = await runJob(job, { ...deps, transport: tenant(["a", "b", "c"], ["b", "c"]) });
+    expect(partial.suppressionReason).toContain("could not be checked");
+    const full = await runJob(job, { ...deps, transport: tenant(["a", "b", "c"]) });
+    expect(full.suppressionReason).toContain("(3→3)");
+  });
+
+  test("an incomplete run lists every user it could not check in the run log, and the email says the trend was not evaluated", async () => {
+    const ids = Array.from({ length: 51 }, (_, i) => `u${i}`);
+    const job = makeJob({ name: "Phone reliance many unreadable", reportType: "phone-mfa-reliance", conditionalRules: { mode: "always" } });
+    const transport = (unreadable: boolean): GraphTransport => ({
+      get: async (path: string) => {
+        const bare = path.split("?")[0];
+        if (bare.endsWith("userRegistrationDetails")) return { value: ids.map((id) => ({ id, userPrincipalName: `${id}@contoso.com`, userType: "member", methodsRegistered: ["mobilePhone"] })) as never[], latencyMs: 1 };
+        if (bare === "/users") return { value: [], latencyMs: 1 };
+        if (unreadable) throw new GraphApiError("Forbidden", { graphStatus: 403 });
+        return { value: [{ "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "mobile", lastUsedDateTime: new Date().toISOString() }] as never[], latencyMs: 1 };
+      },
+    });
+    const deps = { email: capturingEmail().transport, canSendEmail: true };
+    await runJob(job, { ...deps, transport: transport(false) });
+    const r = await runJob(job, { ...deps, transport: transport(true) });
+    // The table holds 50; the run log names all 51.
+    const notChecked = logsDao.forExecution(r.id).filter((l) => l.message.startsWith("Not checked"));
+    expect(notChecked).toHaveLength(1);
+    expect(notChecked[0].message).toStartWith("Not checked (51): Forbidden (403):");
+    for (const id of ids) expect(notChecked[0].message).toContain(`/users/${id}/authentication/methods`);
+    expect(r.outputHtml).toContain("Not evaluated");
+    expect(r.outputHtml).not.toMatch(/[▲▼■] 0%/);
+  });
+
   test("new_items suppresses when the identical row set repeats", async () => {
     const job = makeJob({ name: "Diff stable", conditionalRules: { mode: "new_items" } });
     const email = capturingEmail();

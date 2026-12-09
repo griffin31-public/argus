@@ -74,7 +74,7 @@ Rules: do NOT create the admin account yourself, I choose my own password. Never
 
 ## Features
 
-- **26 built-in reports** across identity, security, infrastructure, and usage (including a custom Graph query). [Catalog](docs/04-Guides/report-catalog.md)
+- **27 built-in reports** across identity, security, infrastructure, and usage (including a custom Graph query). [Catalog](docs/04-Guides/report-catalog.md)
 - **Email only when it matters:** always, threshold, change, anomaly, new items, or metric delta, plus maintenance windows.
 - **19 automations** with Audit → Enforce → Roll back, per-run safety limits, and exclusion lists. [Guide](docs/04-Guides/automations.md)
 - **AI investigations** (optional): read-only agents that email findings and propose fixes for admin approval. [Guide](docs/04-Guides/ai-investigations.md)

@@ -85,8 +85,8 @@ const keylessColumn = z.preprocess((v) => (v && typeof v === "object" ? { key: "
  * Work over the items of an array field (or several, joined; a plain value counts as one item). Each item is seen as `item` (or `as`)
  * next to the row's own fields; `derive` adds helper fields per item, `where` keeps items,
  * then each kept item becomes `value` (one value), `shape` (an object) or stays as is.
- * `unique` drops repeats, `sort` sorts text; `first` returns the first kept item only and
- * `join` joins the results into one text.
+ * `unique` drops repeats, `sort` sorts text; `first` returns the first kept item only, `last`
+ * the last one (after `sort`, e.g. the newest ISO date), and `join` joins the results into one text.
  */
 const eachSchema = z
   .object({
@@ -101,6 +101,7 @@ const eachSchema = z
     unique: z.literal(true).optional(),
     sort: z.literal(true).optional(),
     first: z.literal(true).optional(),
+    last: z.literal(true).optional(),
     join: z.string().max(10).optional(),
   })
   .strict();
@@ -272,6 +273,7 @@ function eachValue(spec: z.infer<typeof eachSchema>, row: Row, out: Record<strin
   if (spec.first) return undefined;
   if (spec.unique) kept = [...new Set(kept)];
   if (spec.sort) kept.sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
+  if (spec.last) return kept.at(-1);
   return spec.join !== undefined ? kept.map((v) => (v === null || v === undefined ? "" : String(v))).join(spec.join) : kept;
 }
 
