@@ -1,79 +1,28 @@
-import { cn } from "@/lib/utils";
+import { BarStatus, type BarTone } from "@/components/ui/bar-status";
 
 export type JobStatus = "success" | "warning" | "failed" | "disabled" | "suppressed" | "interrupted" | "drift" | "halted";
 
-/** Single source of truth for status → label / pill classes / glyph / dot color.
- *  Reused by StatusPill, the dashboard overview strip, and any status surface. */
-export const STATUS_META: Record<
-  JobStatus,
-  { label: string; cls: string; glyph: string; dot: string }
-> = {
-  success: {
-    label: "Success",
-    cls: "bg-success/8 text-success border-success/15",
-    glyph: "✓",
-    dot: "bg-success",
-  },
-  warning: {
-    label: "Warning",
-    cls: "bg-warning/8 text-warning border-warning/15",
-    glyph: "!",
-    dot: "bg-warning",
-  },
-  failed: {
-    label: "Failed",
-    cls: "bg-danger/8 text-danger border-danger/15",
-    glyph: "✕",
-    dot: "bg-danger",
-  },
-  disabled: {
-    label: "Disabled",
-    cls: "bg-fg-muted/8 text-fg-muted border-fg-muted/15",
-    glyph: "—",
-    dot: "bg-fg-muted",
-  },
-  suppressed: {
-    label: "Suppressed",
-    cls: "bg-info/8 text-info border-info/15",
-    glyph: "◐",
-    dot: "bg-info",
-  },
-  // H5: the process stopped mid-run; delivery outcome unknown, never auto-retried.
-  interrupted: {
-    label: "Interrupted",
-    cls: "bg-warning/8 text-warning border-warning/15",
-    glyph: "⏸",
-    dot: "bg-warning",
-  },
+/** Single source of truth for a run status's word and bar colour. */
+export const STATUS_META: Record<JobStatus, { label: string; tone: BarTone }> = {
+  success: { label: "Success", tone: "ok" },
+  warning: { label: "Warning", tone: "warn" },
+  failed: { label: "Failed", tone: "danger" },
+  disabled: { label: "Disabled", tone: "muted" },
+  suppressed: { label: "Suppressed", tone: "info" },
+  // The process stopped mid-run; delivery outcome unknown, never auto-retried.
+  interrupted: { label: "Interrupted", tone: "warn" },
   // Automation runs: an audit found targets out of policy (nothing was changed).
-  drift: {
-    label: "Drift found",
-    cls: "bg-warning/8 text-warning border-warning/15",
-    glyph: "≠",
-    dot: "bg-warning",
-  },
+  drift: { label: "Drift found", tone: "warn" },
   // Automation runs: the blast-radius circuit breaker stopped the run before applying.
-  halted: {
-    label: "Halted",
-    cls: "bg-danger/8 text-danger border-danger/15",
-    glyph: "■",
-    dot: "bg-danger",
-  },
+  halted: { label: "Halted", tone: "danger" },
 };
 
+/** DESIGN.md: a status is a short coloured bar plus a word, never a filled pill. */
 export function StatusPill({ status, className }: { status: JobStatus; className?: string }) {
   const s = STATUS_META[status];
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[12px] font-semibold",
-        "transition-all duration-200",
-        s.cls,
-        className,
-      )}
-    >
-      <span aria-hidden className="font-mono text-[11px]">{s.glyph}</span>
+    <BarStatus tone={s.tone} className={className}>
       {s.label}
-    </span>
+    </BarStatus>
   );
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { safeNextPath } from "@/lib/auth/access";
-import { ArgusMark } from "@/components/icons";
+import { AuthSplit } from "@/components/auth-split";
 import { Button, Input, Label } from "@/components/ui/primitives";
 import { ForgotPassword } from "./forgot-password";
 
@@ -95,21 +95,19 @@ export function LoginForm() {
   }
 
   const isSetup = mode === "setup";
-  const title = forgot ? "Reset your password" : isSetup ? "Set up Argus" : "Argus";
+  const title = forgot ? "Reset your password" : isSetup ? "Set up Argus" : "Welcome back";
   const subtitle = forgot
     ? resetChannel === "log"
       ? "Argus writes a code to its log, then you choose a new password."
       : "We email you a code, then you choose a new password."
-    : null;
+    : isSetup
+      ? "Create the first admin account."
+      : microsoft
+        ? "Sign in with Microsoft or with your Argus username and password."
+        : "Sign in with your Argus username and password.";
 
   return (
-    <div className="w-full max-w-[440px] [&_input]:h-12 [&_input]:text-base [&_label]:text-sm">
-      <div className="mb-9 flex flex-col items-center text-center">
-        <ArgusMark className="h-[88px] w-[88px] text-fg" />
-        <h1 className="mt-3 text-[34px] font-semibold leading-tight tracking-tight text-fg">{title}</h1>
-        {subtitle && <p className="mt-2 text-xs text-fg-muted">{subtitle}</p>}
-      </div>
-
+    <AuthSplit title={title} subtitle={subtitle}>
         {forgot ? (
           <ForgotPassword
             initialUsername={username}
@@ -133,7 +131,7 @@ export function LoginForm() {
               <a
                 href={`/api/auth/microsoft/start?next=${encodeURIComponent(safeNextPath(params.get("next")))}`}
                 data-testid="sign-in-microsoft"
-                className="flex h-12 w-full items-center justify-center gap-2.5 rounded-md border border-border bg-surface text-base font-medium text-fg transition-colors hover:bg-surface-2"
+                className="flex h-10 w-full items-center justify-center gap-2.5 rounded-md border border-border-strong bg-surface text-[15px] font-medium text-fg shadow-sm transition-colors hover:bg-bg-subtle"
               >
                 <svg aria-hidden viewBox="0 0 21 21" className="h-4 w-4">
                   <rect x="1" y="1" width="9" height="9" fill="#f25022" />
@@ -191,7 +189,22 @@ export function LoginForm() {
               />
             </div>
             <div>
-              <Label htmlFor="password">Password</Label>
+              <div className="flex items-baseline justify-between">
+                <Label htmlFor="password">Password</Label>
+                {!isSetup && mode === "login" && canReset && (
+                  <button
+                    type="button"
+                    className="text-sm text-primary-press hover:underline"
+                    data-testid="forgot-password-link"
+                    onClick={() => {
+                      setForgot(true);
+                      setNotice(null);
+                    }}
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <Input
                 id="password"
                 name="password"
@@ -247,22 +260,9 @@ export function LoginForm() {
                 {error}
               </p>
             )}
-            <Button type="submit" className="h-12 text-base" disabled={busy || mode === "loading" || !username || !password || (isSetup && (!setupCode || !email.trim()))}>
+            <Button type="submit" variant="solid" size="lg" className="mt-1 text-[15px] font-medium" disabled={busy || mode === "loading" || !username || !password || (isSetup && (!setupCode || !email.trim()))}>
               {busy ? (isSetup ? "Creating…" : "Signing in…") : isSetup ? "Create account" : "Sign in"}
             </Button>
-            {!isSetup && mode === "login" && canReset && (
-              <button
-                type="button"
-                className="self-center text-sm text-fg-muted hover:text-fg"
-                data-testid="forgot-password-link"
-                onClick={() => {
-                  setForgot(true);
-                  setNotice(null);
-                }}
-              >
-                Forgot password?
-              </button>
-            )}
             {!isSetup && mode === "login" && !canReset && (
               <p className="text-[12px] text-fg-muted">
                 Forgot your password? On the host run{" "}
@@ -275,6 +275,6 @@ export function LoginForm() {
           </form>
         </>
         )}
-    </div>
+    </AuthSplit>
   );
 }

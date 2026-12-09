@@ -67,7 +67,7 @@ export function TemplateVisualComposer({
       {/* One-click design presets */}
       <div>
         <Label>Design preset</Label>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2">
           {(Object.entries(VISUAL_PRESETS) as Array<[VisualPresetId, (typeof VISUAL_PRESETS)[VisualPresetId]]>).map(
             ([id, p]) => {
               const active = !isCustomHtml && config.preset === id;
@@ -100,7 +100,7 @@ export function TemplateVisualComposer({
       </div>
 
       {/* Branding controls */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3">
         <div>
           <Label>Accent color</Label>
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -219,7 +219,7 @@ export function TemplateVisualComposer({
       </div>
 
       {/* Optional custom intro & footer copy */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3">
         <div>
           <Label>Custom intro callout <span className="text-fg-muted/60">(supports {"{{vars}}"})</span></Label>
           <Input

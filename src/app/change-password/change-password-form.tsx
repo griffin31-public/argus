@@ -4,8 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { safeNextPath } from "@/lib/auth/access";
-import { ArgusMark } from "@/components/icons";
-import { Button, Card, CardContent, Input, Label } from "@/components/ui/primitives";
+import { AuthSplit } from "@/components/auth-split";
+import { Button, Input, Label } from "@/components/ui/primitives";
 import { useCurrentUser } from "@/lib/use-current-user";
 
 const MIN = 10;
@@ -54,19 +54,10 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardContent className="p-6">
-        <div className="mb-6 flex items-center gap-3">
-          <ArgusMark className="h-8 w-8 shrink-0 text-fg" />
-          <div>
-            <h1 className="text-base font-semibold leading-none text-fg">{forced ? "Set your password" : "Change password"}</h1>
-            <p className="mt-1.5 text-xs text-fg-muted">
-              {forced
-                ? "You signed in with a one-time password. Choose your own to continue."
-                : `Signed in as ${me?.username ?? "…"}`}
-            </p>
-          </div>
-        </div>
+    <AuthSplit
+      title={forced ? "Set your password" : "Change password"}
+      subtitle={forced ? "You signed in with a one-time password. Choose your own to continue." : `Signed in as ${me?.username ?? "…"}`}
+    >
         <form onSubmit={submit} className="flex flex-col gap-4" data-testid="change-password-form">
           <div>
             <Label htmlFor="current-password">{forced ? "One-time password" : "Current password"}</Label>
@@ -112,10 +103,10 @@ export function ChangePasswordForm() {
               {error}
             </p>
           )}
-          <Button type="submit" variant="solid" disabled={busy || !current || next.length < MIN || !confirm}>
+          <Button type="submit" variant="solid" size="lg" className="mt-1 text-[15px] font-medium" disabled={busy || !current || next.length < MIN || !confirm}>
             {busy ? "Saving…" : forced ? "Set password and continue" : "Change password"}
           </Button>
-          <div className="flex justify-between text-[12px] text-fg-muted">
+          <div className="flex justify-between text-sm text-fg-muted">
             {forced ? (
               <button
                 type="button"
@@ -131,7 +122,6 @@ export function ChangePasswordForm() {
             )}
           </div>
         </form>
-      </CardContent>
-    </Card>
+    </AuthSplit>
   );
 }

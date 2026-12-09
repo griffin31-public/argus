@@ -142,10 +142,10 @@ export function ForgotPassword({
           {error}
         </p>
       )}
-      <Button type="submit" disabled={busy}>
+      <Button type="submit" variant="solid" size="lg" className="mt-1 text-[15px] font-medium" disabled={busy}>
         {busy ? "Working…" : step === "username" ? (channel === "log" ? "Get a code" : "Email me a code") : step === "code" ? "Check code" : "Set new password"}
       </Button>
-      <div className="flex justify-between text-xs">
+      <div className="flex justify-between text-sm">
         <button type="button" className="text-fg-muted hover:text-fg" onClick={() => onClose()}>
           Back to sign in
         </button>
