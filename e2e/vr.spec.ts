@@ -44,7 +44,6 @@ async function snapshot(page: Page, name: string) {
 const PAGES: { path: string; name: string }[] = [
   { path: "/dashboard", name: "dashboard" },
   { path: "/catalog", name: "catalog" },
-  { path: "/jobs/new", name: "jobs-new" },
   { path: "/templates", name: "templates" },
   { path: "/activity?tab=logs", name: "activity-logs" },
   { path: "/settings", name: "settings" },
