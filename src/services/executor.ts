@@ -10,10 +10,11 @@ import { evaluateCondition } from "@/services/report-engine/conditions";
 import { isMuted } from "@/services/report-engine/maintenance";
 import { maintenanceWindowsDao } from "@/db/dao/maintenance-windows";
 import { toKeyedRows, diffRows } from "@/services/report-engine/diff";
+import { isIncomplete, notReadByReason } from "@/plugins/yaml-reports";
 import { renderReport, renderSubject, type RenderInput } from "@/services/report-engine/default-template";
 import { templatesDao } from "@/db/dao/templates";
 import { executionsDao } from "@/db/dao/executions";
-import { executionRowsDao } from "@/db/dao/execution-rows";
+import { executionRowsDao, INCOMPLETE_RUN_MARK } from "@/db/dao/execution-rows";
 import { baselinesDao } from "@/db/dao/baselines";
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
@@ -134,25 +135,36 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     const latencyMs = Math.round(performance.now() - fetchStart);
     const summary = report.summarize(rows);
     log("info", `Fetched ${rows.length} record(s); primary metric = ${summary.count}`);
+    // The report could not check everything (a failed or skipped per-row read, or a list cut at the
+    // page limit): its count is only part of the answer and an item missing from it may just not
+    // have been read. Such a run is shown, but never compared, alerted on as a change, or used as
+    // the next run's comparison.
+    const incomplete = isIncomplete(rows);
+    if (incomplete) log("warning", "Some items could not be checked this run: changes since the last run are not evaluated");
+    // The table holds at most 50 rows: the run log names every item that was not checked.
+    for (const { reason, paths } of notReadByReason(rows)) log("warning", `Not checked (${paths.length}): ${reason}: ${paths.join(", ")}`);
 
     // 2. Baseline (non-critical — degrade to warning on error).
     let isAnomaly = false;
     let baselineMean = 0;
     let baselineSnapshot: Record<string, number> | null = null;
-    try {
-      const history = baselinesDao.history(job.id, METRIC);
-      const result = detectAnomaly(summary.count, history);
-      isAnomaly = result.isAnomaly;
-      baselineMean = result.mean;
-      baselineSnapshot = { mean: result.mean, stddev: result.stddev, zScore: result.zScore };
-      if (isAnomaly) log("warning", `Anomaly: z-score ${result.zScore.toFixed(2)} vs baseline`);
-    } catch (err) {
-      log("warning", `Baseline computation failed (degraded): ${errMsg(err)}`);
+    // A partial count says nothing about an anomaly.
+    if (!incomplete) {
+      try {
+        const history = baselinesDao.history(job.id, METRIC);
+        const result = detectAnomaly(summary.count, history);
+        isAnomaly = result.isAnomaly;
+        baselineMean = result.mean;
+        baselineSnapshot = { mean: result.mean, stddev: result.stddev, zScore: result.zScore };
+        if (isAnomaly) log("warning", `Anomaly: z-score ${result.zScore.toFixed(2)} vs baseline`);
+      } catch (err) {
+        log("warning", `Baseline computation failed (degraded): ${errMsg(err)}`);
+      }
     }
 
     // 3. Previous count + trend.
     const previousCount = executionsDao.latestCountForJob(job.id, execution.id);
-    const trend = computeTrend(summary.count, previousCount ?? summary.count);
+    const trend = computeTrend(summary.count, incomplete ? summary.count : (previousCount ?? summary.count));
 
     // 3b. Row-level diff (spec-history-and-diff). When the report returns structured
     // rows, key them by identity and diff against the previous run's snapshot so
@@ -164,13 +176,20 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     let diffRemoved = 0;
     if (summary.rows && summary.rows.length > 0) {
       const keyed = toKeyedRows(report, summary.rows);
-      const priorKeys = executionRowsDao.keysForLatestPriorSnapshot(job.id, execution.id);
-      const diff = diffRows(keyed, priorKeys);
-      newItemCount = diff.added.length;
-      if (priorKeys !== null) {
-        diffAdded = diff.added.length;
-        diffRemoved = diff.removed.length;
+      if (incomplete) {
+        newItemCount = 0;
+        log("warning", "Row diff: not compared, because some items could not be checked this run");
+      } else {
+        const priorKeys = executionRowsDao.keysForLatestPriorSnapshot(job.id, execution.id);
+        const diff = diffRows(keyed, priorKeys);
+        newItemCount = diff.added.length;
+        if (priorKeys !== null) {
+          diffAdded = diff.added.length;
+          diffRemoved = diff.removed.length;
+        }
+        log("info", `Row diff: ${diff.added.length} added, ${diff.removed.length} removed, ${diff.unchanged} unchanged`);
       }
+      // Kept for the run page either way; an incomplete run is never the next run's comparison.
       snapshotRows = keyed.map((k) => ({
         id: crypto.randomUUID(),
         executionId: execution.id,
@@ -178,7 +197,9 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
         rowKey: k.key,
         rowData: k.row,
       }));
-      log("info", `Row diff: ${diff.added.length} added, ${diff.removed.length} removed, ${diff.unchanged} unchanged`);
+    } else if (incomplete) {
+      newItemCount = 0;
+      log("warning", "Row diff: not compared, because some items could not be checked this run");
     }
 
     // 3c. Capture numeric metrics for this run, and resolve the metric_delta rule's
@@ -187,6 +208,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     for (const [k, v] of Object.entries(summary.variables)) {
       if (typeof v === "number" && Number.isFinite(v)) metricsSnapshot[k] = v;
     }
+    if (incomplete) metricsSnapshot[INCOMPLETE_RUN_MARK] = 1;
     let metricValue: number | undefined;
     let previousMetricValue: number | null | undefined;
     if (job.conditionalRules.mode === "metric_delta") {
@@ -200,14 +222,18 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
 
     // 4. Conditional send. A maintenance window overrides any "send" to a mute —
     // the run still executes and persists as suppressed (forensic record, S2/AC6).
-    const baseDecision = evaluateCondition(job.conditionalRules, {
-      count: summary.count,
-      previousCount,
-      isAnomaly,
-      newItemCount,
-      metricValue,
-      previousMetricValue,
-    });
+    const changeRule = ["count_changed", "anomaly", "new_items", "metric_delta"].includes(job.conditionalRules.mode);
+    const baseDecision =
+      incomplete && changeRule
+        ? { send: false, reason: "some items could not be checked this run, so changes were not evaluated" }
+        : evaluateCondition(job.conditionalRules, {
+            count: summary.count,
+            previousCount,
+            isAnomaly,
+            newItemCount,
+            metricValue,
+            previousMetricValue,
+          });
     log("info", `Condition (${job.conditionalRules.mode}): ${baseDecision.reason}`);
     const mute = isMuted(maintenanceWindowsDao.listEnabled(), now(), settingsDao.get().timezone);
     const decision = mute.muted
@@ -231,9 +257,10 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       category: report.category,
       executionId: execution.id,
       count: summary.count,
-      executiveSummary: `${summary.count} item(s) detected. ${decision.reason}.`,
+      executiveSummary: `${summary.count} item(s) detected.${incomplete ? " Some items could not be checked this run, so changes since the last run are not shown." : ""} ${decision.reason}.`,
       trendPercent: trend.percent,
       trendDirection: trend.direction,
+      ...(incomplete ? { trendNotEvaluated: true } : {}),
       isAnomaly,
       baselineMean,
       variables: summary.variables,
@@ -251,7 +278,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
 
     // 6. Record baseline metric for future runs; prune old data at most once/day
     // (a full scan every execution was wasteful — AC-S4).
-    baselinesDao.record(job.id, METRIC, summary.count);
+    if (!incomplete) baselinesDao.record(job.id, METRIC, summary.count);
     const nowMs = now().getTime();
     if (nowMs - lastPruneAt >= PRUNE_INTERVAL_MS) {
       const retentionDays = settings.retentionDays; // RT-2: configurable window

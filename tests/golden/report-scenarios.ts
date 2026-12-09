@@ -228,6 +228,43 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
       ],
     },
   },
+  // Positive (phone only, admin on phone), unknown (methods unreadable, no last-use dates) and clean rows.
+  "phone-mfa-reliance": {
+    params: { inactiveDays: 60 },
+    json: {
+      "/reports/authenticationMethods/userRegistrationDetails": [
+        { id: "pm-1", userPrincipalName: "sms.only@contoso.example", userDisplayName: "Sms Only", userType: "member", isAdmin: false, methodsRegistered: ["mobilePhone"], userPreferredMethodForSecondaryAuthentication: "sms" },
+        { id: "pm-2", userPrincipalName: "phone.habit@contoso.example", userType: "member", isAdmin: false, methodsRegistered: ["mobilePhone", "microsoftAuthenticatorPush"], userPreferredMethodForSecondaryAuthentication: "push" },
+        { id: "pm-3", userPrincipalName: "admin.voice@contoso.example", userType: "member", isAdmin: true, methodsRegistered: ["alternateMobilePhone", "fido2"], userPreferredMethodForSecondaryAuthentication: "voiceAlternateMobile" },
+        { id: "pm-4", userPrincipalName: "moved.on@contoso.example", userType: "member", isAdmin: false, methodsRegistered: ["mobilePhone", "microsoftAuthenticatorPush"] },
+        { id: "pm-5", userPrincipalName: "no.dates@contoso.example", userType: "member", methodsRegistered: ["officePhone", "softwareOneTimePasscode"] },
+        { id: "pm-6", userPrincipalName: "unreadable@contoso.example", userType: "member", methodsRegistered: ["mobilePhone"] },
+        { id: "pm-7", userPrincipalName: "disabled@contoso.example", userType: "member", methodsRegistered: ["mobilePhone"] },
+        { id: "pm-8", userPrincipalName: "app.only@contoso.example", userType: "member", methodsRegistered: ["microsoftAuthenticatorPush"] },
+      ],
+      "/users": [{ id: "PM-7", accountEnabled: false }],
+      "/users/pm-1/authentication/methods": [
+        { "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "mobile", lastUsedDateTime: daysAgo(3) },
+        { "@odata.type": "#microsoft.graph.passwordAuthenticationMethod", lastUsedDateTime: daysAgo(1) },
+      ],
+      "/users/pm-2/authentication/methods": [
+        { "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "mobile", lastUsedDateTime: daysAgo(1) },
+        { "@odata.type": "#microsoft.graph.microsoftAuthenticatorAuthenticationMethod", lastUsedDateTime: daysAgo(300) },
+      ],
+      "/users/pm-3/authentication/methods": [
+        { "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "alternateMobile", lastUsedDateTime: daysAgo(20) },
+        { "@odata.type": "#microsoft.graph.fido2AuthenticationMethod", lastUsedDateTime: daysAgo(2) },
+      ],
+      "/users/pm-4/authentication/methods": [
+        { "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "mobile", lastUsedDateTime: daysAgo(200) },
+        { "@odata.type": "#microsoft.graph.microsoftAuthenticatorAuthenticationMethod", lastUsedDateTime: daysAgo(1) },
+      ],
+      "/users/pm-5/authentication/methods": [
+        { "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "office" },
+        { "@odata.type": "#microsoft.graph.softwareOathAuthenticationMethod" },
+      ],
+    },
+  },
   "dormant-licensed-users": {
     params: { dormantDays: 45 },
     json: {

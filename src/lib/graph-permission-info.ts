@@ -55,6 +55,7 @@ const DESCRIPTIONS: Record<string, string> = {
   "User.EnableDisableAccount.All": "Enable and disable user accounts",
   "User.Read.All": "Read all users' full profiles",
   "User.ReadWrite.All": "Read and write all users' full profiles",
+  "UserAuthenticationMethod.Read.All": "Read all users' authentication methods",
   "User.RevokeSessions.All": "Revoke all sign in sessions for a user",
 };
 

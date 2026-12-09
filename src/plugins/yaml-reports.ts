@@ -38,7 +38,7 @@ import {
  * The same idea as community reports, with the full set of shared tools. A
  * YAML report only wires tools together and never runs code of its own:
  *
- *   fetch:      graph (or graphFromParams) → join → lookups + enrich
+ *   fetch:      graph (or graphFromParams) → join → lookups + enrich → readEach
  *   summarize:  unpivot → keep → unnest → derive → where (matched)
  *               → stats (variables) → display (prefer, groupBy, sort, limit) → columns
  */
@@ -72,6 +72,44 @@ const joinSchema = z
     appendUnmatched: z.object({ where: z.array(conditionSchema).max(6).optional(), set: columns }).strict().optional(),
   })
   .strict();
+
+/**
+ * One more Graph list read per row (e.g. a user's authentication methods), after `enrich`.
+ * `{{field}}` tokens in `path` are URL-encoded; a row without the value is not read. A failed read
+ * keeps the row with an empty list, the error text in `<as>Error` and Graph's HTTP status in
+ * `<as>ErrorCode`, so the row can show as "not checked", never as clean. Rows past `max` are not
+ * read. Any of these marks the result incomplete (see `isIncomplete`).
+ */
+const readEachSchema = z
+  .object({
+    path: z.string().regex(/^\/[^?#]*$/).min(2).max(300),
+    as: z.string().regex(NAME),
+    /** Only rows passing these tests are read. */
+    when: z.array(conditionSchema).max(6).optional(),
+    /** Copy each item's `@odata.type` (without `#microsoft.graph.`) to this field: field paths can't read `@odata.type`. */
+    typeAs: z.string().regex(NAME).optional(),
+    max: z.number().int().min(1).max(20000).default(5000),
+  })
+  .strict();
+
+/** Per-row reads run a few at a time: enough to finish, few enough to stay under Graph's throttling. */
+const READ_EACH_CONCURRENCY = 4;
+
+/**
+ * Results that could not check everything: a per-row read failed or was skipped, or Graph stopped a
+ * list at Argus's page limit in a report that reads per row. Row history must not compare them.
+ */
+const INCOMPLETE = new WeakSet<object>();
+export function isIncomplete(rows: unknown): boolean {
+  return typeof rows === "object" && rows !== null && INCOMPLETE.has(rows);
+}
+
+/** Every per-row read that was not made or failed, by reason: the full list, which the 50-row table can't hold. */
+const NOT_READ = new WeakMap<object, Map<string, string[]>>();
+export function notReadByReason(rows: unknown): Array<{ reason: string; paths: string[] }> {
+  const m = typeof rows === "object" && rows !== null ? NOT_READ.get(rows) : undefined;
+  return m ? [...m].map(([reason, paths]) => ({ reason, paths })) : [];
+}
 
 export const yamlReportSchema = z
   .object({
@@ -114,6 +152,7 @@ export const yamlReportSchema = z
     lookups: z.record(z.string().regex(NAME), z.object({ graph: graphQuerySchema, key: z.string().regex(FIELD_PATH_RE) }).strict()).optional(),
     /** Fields added to every fetched row (can read `lookups` and `params`). */
     enrich: columns.optional(),
+    readEach: readEachSchema.optional(),
     /** Fixed tables for `lookup` values, e.g. error code → text. */
     tables: z.record(z.string().regex(NAME), z.record(z.string(), z.unknown())).optional(),
 
@@ -249,7 +288,7 @@ export type ReportPipeline = Pick<YamlReportSpec, "count" | "stats" | "display" 
   Partial<
     Pick<
       YamlReportSpec,
-      "params" | "graph" | "graphFromParams" | "join" | "lookups" | "enrich" | "tables" | "unpivot" | "keep" | "unnest" | "derive" | "where" | "rowKey"
+      "params" | "graph" | "graphFromParams" | "join" | "lookups" | "enrich" | "readEach" | "tables" | "unpivot" | "keep" | "unnest" | "derive" | "where" | "rowKey"
     >
   >;
 
@@ -268,10 +307,19 @@ export function buildReportRuntime(
       const at = now();
       const params = resolveParams(spec.params, rawParams);
       const env: ValueEnv = { now: at, params, tables: { ...tables } };
-      const get = async (q: z.infer<typeof graphQuerySchema>, order?: string[]) => (await transport.get<Row>(buildGraphPath(q, at, order))).value;
+      // Graph stopped some list at the page limit (only acted on by reports that read per row).
+      let cut = false;
+      const get = async (q: z.infer<typeof graphQuerySchema>, order?: string[]) => {
+        const page = await transport.get<Row>(buildGraphPath(q, at, order));
+        if (page.truncated) cut = true;
+        return page.value;
+      };
       let main: Promise<Row[]>;
       if (spec.graphFromParams) {
-        main = transport.get<Row>(buildGraphPathFromParams(spec.graphFromParams, params)).then((p) => p.value);
+        main = transport.get<Row>(buildGraphPathFromParams(spec.graphFromParams, params)).then((p) => {
+          if (p.truncated) cut = true;
+          return p.value;
+        });
       } else if (csv) {
         if (!transport.getCsv) throw new Error("This report requires CSV transport, which is unavailable.");
         main = transport.getCsv(buildGraphPath(spec.graph!, at, opts.graphKeyOrder)).then((r) => r.rows as Row[]);
@@ -293,6 +341,48 @@ export function buildReportRuntime(
       });
       let out = spec.join ? joinRows(rows, other, spec.join, env) : rows;
       if (spec.enrich) out = out.map((r) => deriveFields(spec.enrich, r, env));
+      if (spec.readEach) {
+        const rd = spec.readEach;
+        let incomplete = cut;
+        const targets = out.map((_r, i) => i).filter((i) => matchesAll(out[i], rd.when, at));
+        const notRead = new Map<string, string[]>();
+        const fail = (i: number, message: string, code = "", path?: string) => {
+          incomplete = true;
+          out[i] = { ...out[i], [rd.as]: [], [`${rd.as}Error`]: message, [`${rd.as}ErrorCode`]: code };
+          const reason = code ? `${message} (${code})` : message;
+          notRead.set(reason, [...(notRead.get(reason) ?? []), path ?? renderTemplate(rd.path, out[i])]);
+        };
+        const readOne = async (i: number) => {
+          let empty = false;
+          const path = rd.path.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (_m, name: string) => {
+            const v = getField(out[i], name);
+            if (v === undefined || v === null || String(v).trim() === "") empty = true;
+            return encodeURIComponent(String(v ?? ""));
+          });
+          if (empty) return fail(i, "Not read: the row has no value for the request path");
+          try {
+            const page = await transport.get<Row>(path);
+            if (page.truncated) return fail(i, "Not read: Graph returned more items than Argus reads in one run", "", path);
+            const items = rd.typeAs
+              ? page.value.map((item) => {
+                  const t = item["@odata.type"];
+                  return { ...item, [rd.typeAs!]: typeof t === "string" ? t.replace(/^#microsoft\.graph\./, "") : null };
+                })
+              : page.value;
+            out[i] = { ...out[i], [rd.as]: items };
+          } catch (err) {
+            const status = (err as { graphStatus?: number })?.graphStatus;
+            fail(i, err instanceof Error ? err.message : String(err), status ? String(status) : "", path);
+          }
+        };
+        const toRead = targets.slice(0, rd.max);
+        for (let n = 0; n < toRead.length; n += READ_EACH_CONCURRENCY) {
+          await Promise.all(toRead.slice(n, n + READ_EACH_CONCURRENCY).map(readOne));
+        }
+        for (const i of targets.slice(rd.max)) fail(i, `Not read: more than ${rd.max} rows to read in one run`);
+        if (incomplete) INCOMPLETE.add(out);
+        if (notRead.size) NOT_READ.set(out, notRead);
+      }
       return out;
     },
     summarize(input): ReportSummary {

@@ -1,0 +1,171 @@
+id: phone-mfa-reliance
+version: 1.0.0
+title: Users Relying on Phone (SMS/Voice) MFA
+summary: "Enabled members who still depend on SMS or voice MFA, judged by when each method was last used, not only by what is registered: phone is their only method, phone is the only method seen in use in the window, or an admin still uses the phone. Microsoft records last use on a best-effort basis: a missing date counts as not used and the method is listed under undated methods, so review those users before acting. The window is 60 days by default and can be changed per job."
+category: identity
+service: Microsoft Entra ID
+icon: entra
+dataSource: graph-v1
+metrics:
+  - Users who depend on phone MFA
+  - Admins still using phone MFA
+  - Phone MFA users by last use
+permissions:
+  - AuditLog.Read.All
+  - UserAuthenticationMethod.Read.All
+  - User.Read.All
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (authentication methods registration report)"
+schedule: weekly
+group: Argus - Identity & Access
+kpi: { metric: atRisk, label: Users relying on phone MFA, good: down }
+tags: [mfa, authentication, phishing-resistant, sms]
+params:
+  inactiveDays: { type: number, default: 60, positive: true }
+graph:
+  path: /reports/authenticationMethods/userRegistrationDetails
+  filter: userType eq 'member'
+  select: [id, userPrincipalName, userDisplayName, userType, isAdmin, methodsRegistered, userPreferredMethodForSecondaryAuthentication]
+# Disabled accounts are matched and left out; everyone else counts as enabled.
+join:
+  graph:
+    path: /users
+    filter: accountEnabled eq false
+    select: [id, accountEnabled]
+    top: 999
+  on: [{ left: id, right: id }]
+  ignoreCase: true
+  set:
+    - { key: accountEnabled, field: other.accountEnabled, default: true }
+enrich:
+  - { key: thresholdDays, param: inactiveDays }
+readEach:
+  path: /users/{{id}}/authentication/methods
+  as: methods
+  typeAs: methodType
+  when:
+    - { field: userType, equals: member }
+    - { field: accountEnabled, equals: true }
+    - { field: methodsRegistered, contains: [mobilePhone, alternateMobilePhone, officePhone] }
+keep:
+  - { field: userType, equals: member }
+  - { field: accountEnabled, equals: true }
+  - { field: methodsRegistered, contains: [mobilePhone, alternateMobilePhone, officePhone] }
+derive:
+  - { key: thresholdDays, field: thresholdDays, default: 60 }
+  - key: phoneItems
+    each: { items: methods, where: [{ field: item.methodType, equals: phoneAuthenticationMethod }] }
+  # Password, email and Temporary Access Pass are not a usable second factor (or are temporary by design).
+  - key: otherItems
+    each: { items: methods, where: [{ field: item.methodType, notIn: [phoneAuthenticationMethod, passwordAuthenticationMethod, emailAuthenticationMethod, temporaryAccessPassAuthenticationMethod] }] }
+  - { key: phoneCount, size: phoneItems }
+  - { key: otherCount, size: otherItems }
+  - key: phoneLastUsed
+    each: { items: methods, where: [{ field: item.methodType, equals: phoneAuthenticationMethod }, { field: item.lastUsedDateTime, notEmpty: true }], value: { field: item.lastUsedDateTime }, sort: true, last: true }
+  - key: otherLastUsed
+    each: { items: methods, where: [{ field: item.methodType, notIn: [phoneAuthenticationMethod, passwordAuthenticationMethod, emailAuthenticationMethod, temporaryAccessPassAuthenticationMethod] }, { field: item.lastUsedDateTime, notEmpty: true }], value: { field: item.lastUsedDateTime }, sort: true, last: true }
+  - { key: phoneDays, ageDays: phoneLastUsed }
+  - { key: otherDays, ageDays: otherLastUsed }
+  - key: phoneRecent
+    cases:
+      - { when: [{ field: phoneDays, lessThan: thresholdDays }], value: true }
+      - { else: true, value: false }
+  - key: otherRecent
+    cases:
+      - { when: [{ field: otherDays, lessThan: thresholdDays }], value: true }
+      - { else: true, value: false }
+  - key: status
+    cases:
+      - { when: [{ field: methodsError, notEmpty: true }], value: lookupFailed }
+      # The registration report lags behind: the phone was removed since it was generated.
+      - { when: [{ field: phoneCount, equals: 0 }], value: noPhoneMethod }
+      - { when: [{ field: otherCount, equals: 0 }], value: phoneOnlyRegistered }
+      - { when: [{ field: phoneRecent, equals: true }, { field: otherRecent, equals: false }], value: phoneOnlyInUse }
+      - { when: [{ field: phoneRecent, equals: true }, { field: isAdmin, equals: true }], value: adminUsesPhone }
+      - { when: [{ field: phoneRecent, equals: true }], value: mixedUse }
+      - { when: [{ field: otherRecent, equals: true }], value: otherMethodInUse }
+      - { else: true, value: noRecentUse }
+  - key: riskOrder
+    cases:
+      # Not checked first: the table holds 50 rows, and these must never be cut off.
+      - { when: [{ field: status, equals: lookupFailed }], value: 4 }
+      - { when: [{ field: isAdmin, equals: true }], value: 3 }
+      - { when: [{ field: status, equals: phoneOnlyRegistered }], value: 2 }
+      - { else: true, value: 1 }
+# Flagged users, plus users whose methods could not be read (listed as "Not checked", never counted as flagged;
+# such a run is incomplete, so row history does not compare it).
+where:
+  - { field: status, in: [phoneOnlyRegistered, phoneOnlyInUse, adminUsesPhone, lookupFailed] }
+count: atRisk
+stats:
+  phoneUsers: { count: all, where: [{ field: status, notIn: [noPhoneMethod, lookupFailed] }] }
+  atRisk: { count: all, where: [{ field: status, in: [phoneOnlyRegistered, phoneOnlyInUse, adminUsesPhone] }] }
+  phoneOnlyRegistered: { count: all, where: [{ field: status, equals: phoneOnlyRegistered }] }
+  phoneOnlyInUse: { count: all, where: [{ field: status, equals: phoneOnlyInUse }] }
+  adminsUsingPhone: { count: all, where: [{ field: status, in: [phoneOnlyRegistered, phoneOnlyInUse, adminUsesPhone] }, { field: isAdmin, equals: true }] }
+  mixedUse: { count: all, where: [{ field: status, in: [mixedUse, adminUsesPhone] }] }
+  otherMethodInUse: { count: all, where: [{ field: status, equals: otherMethodInUse }] }
+  noRecentUse: { count: all, where: [{ field: status, equals: noRecentUse }] }
+  notChecked: { count: all, where: [{ field: status, equals: lookupFailed }] }
+  thresholdDays: { pick: thresholdDays, default: 60 }
+display:
+  sort: [{ field: riskOrder, desc: true }, { field: userPrincipalName }]
+columns:
+  - { key: id, field: id }
+  - { key: user, fields: [userPrincipalName, id] }
+  - { key: name, field: userDisplayName, default: "—" }
+  - key: status
+    cases:
+      - { when: [{ field: status, equals: phoneOnlyRegistered }], value: Phone only registered }
+      - { when: [{ field: status, equals: phoneOnlyInUse }], value: Only phone use observed }
+      - { when: [{ field: status, equals: adminUsesPhone }], value: Admin uses phone }
+      - { when: [{ field: status, equals: lookupFailed }], value: Not checked }
+      - { else: true, field: status }
+  - { key: phoneMethods, each: { items: methods, where: [{ field: item.methodType, equals: phoneAuthenticationMethod }], value: { field: item.phoneType }, unique: true, sort: true, join: ", " }, default: "—", defaultOnEmpty: true }
+  - { key: phoneLastUsed, field: phoneLastUsed, format: date, default: unknown }
+  - key: otherMethods
+    each:
+      items: methods
+      where: [{ field: item.methodType, notIn: [phoneAuthenticationMethod, passwordAuthenticationMethod, emailAuthenticationMethod, temporaryAccessPassAuthenticationMethod] }]
+      value: { regex: { field: item.methodType, pattern: "^(.*?)(AuthenticationMethod)?$" } }
+      unique: true
+      sort: true
+      join: ", "
+    default: "—"
+    defaultOnEmpty: true
+  - { key: otherLastUsed, field: otherLastUsed, format: date, default: unknown }
+  # Methods without a last-use date: Microsoft may not record it, so "not used" is not proven.
+  - key: undatedMethods
+    each:
+      items: methods
+      where: [{ field: item.methodType, notIn: [passwordAuthenticationMethod, emailAuthenticationMethod, temporaryAccessPassAuthenticationMethod] }, { field: item.lastUsedDateTime, isEmpty: true }]
+      value: { regex: { field: item.methodType, pattern: "^(.*?)(AuthenticationMethod)?$" } }
+      unique: true
+      sort: true
+      join: ", "
+    default: "—"
+    defaultOnEmpty: true
+  - { key: window, template: "{{thresholdDays}} days" }
+  - { key: defaultMethod, field: userPreferredMethodForSecondaryAuthentication, default: "—" }
+  - key: admin
+    cases:
+      - { when: [{ field: isAdmin, equals: true }], value: "yes" }
+      - { else: true, value: "no" }
+  - key: recommendation
+    cases:
+      - { when: [{ field: status, equals: lookupFailed }], template: "Not checked: {{methodsError}} {{methodsErrorCode}}" }
+      # Admins first, whatever their status: emergency-access accounts must never be changed as routine work.
+      - { when: [{ field: isAdmin, equals: true }], value: "Emergency-access accounts: review with their owner and verify recovery access before any change. Other admins: move to a phishing-resistant method (passkey/FIDO2 or Windows Hello), confirm it works, then remove the phone method." }
+      - { when: [{ field: status, equals: phoneOnlyRegistered }], value: "Register Microsoft Authenticator or a passkey and confirm it works before phone methods are restricted." }
+      - { else: true, value: "Another method is registered but no recent use was seen; confirm it works for the user, make it the default, then retire the phone method." }
+rowKey: "{{id}}"
+
+fixture:
+  params: { inactiveDays: 60 }
+  value:
+    - id: u-phone-only
+      userPrincipalName: phone.only@example.test
+      userType: member
+      isAdmin: false
+      methodsRegistered: [mobilePhone]
+      userPreferredMethodForSecondaryAuthentication: sms

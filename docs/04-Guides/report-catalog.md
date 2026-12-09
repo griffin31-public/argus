@@ -68,15 +68,16 @@ against a live tenant. Updated as we work through them.
 <!-- BEGIN GENERATED: report-catalog (bun run docs:catalog) -->
 <!-- Do not edit by hand: regenerate with `bun run docs:catalog`. -->
 
-**26 built-in reports** registered and contract-tested (`bun run plugin:validate`).
+**27 built-in reports** registered and contract-tested (`bun run plugin:validate`).
 
-### Identity (5)
+### Identity (6)
 
 | Report | id | Data source | Maturity | Required Graph permissions |
 |---|---|---|---|---|
 | Daily Interactive Sign-in Failures and Legacy Clients | `sign-in-anomalies` | graph-v1 | stable | `AuditLog.Read.All` |
 | Risky Users Report | `risky-users` | graph-v1 | stable | `IdentityRiskyUser.Read.All` |
 | MFA Registration Status | `mfa-registration` | graph-v1 | stable | `AuditLog.Read.All` |
+| Users Relying on Phone (SMS/Voice) MFA | `phone-mfa-reliance` | graph-v1 | stable | `AuditLog.Read.All`, `UserAuthenticationMethod.Read.All`, `User.Read.All` |
 | Guest Sign-in Activity Review | `inactive-guest-users` | graph-v1 | stable | `User.Read.All`, `AuditLog.Read.All` |
 | Dormant and Disabled Licensed Users | `dormant-licensed-users` | graph-v1 | stable | `User.Read.All`, `AuditLog.Read.All`, `LicenseAssignment.Read.All` |
 
@@ -131,7 +132,7 @@ Read-only Microsoft Graph **application** permissions needed to run every built-
 (dispatch additionally needs `Mail.Send` — see SETUP.md):
 
 - `Application.Read.All` — `app-secrets-expiry`
-- `AuditLog.Read.All` — `sign-in-anomalies`, `mfa-registration`, `inactive-guest-users`, `dormant-licensed-users`, `conditional-access-failures`, `audit-log-summary`, `provisioning-summary`, `sp-sign-ins`
+- `AuditLog.Read.All` — `sign-in-anomalies`, `mfa-registration`, `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`, `conditional-access-failures`, `audit-log-summary`, `provisioning-summary`, `sp-sign-ins`
 - `CustomSecAttributeAuditLogs.Read.All` — `custom-attr-audits`
 - `DeviceManagementManagedDevices.Read.All` — `device-compliance`
 - `Directory.Read.All` — `provisioning-summary`
@@ -143,7 +144,8 @@ Read-only Microsoft Graph **application** permissions needed to run every built-
 - `Reports.Read.All` — `teams-user-activity`, `mailbox-quota`, `m365-groups-activity`, `onedrive-usage`, `sharepoint-site-usage`, `active-users-counts`
 - `SecurityAlert.Read.All` — `security-alerts-digest`, `dlp-alerts`
 - `SecurityEvents.Read.All` — `secure-score`
-- `User.Read.All` — `inactive-guest-users`, `dormant-licensed-users`
+- `User.Read.All` — `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`
+- `UserAuthenticationMethod.Read.All` — `phone-mfa-reliance`
 
 <!-- END GENERATED: report-catalog -->
 
