@@ -28,7 +28,7 @@
     "severity": "low",
     "license": "Microsoft Entra ID Free",
     "recommendedRule": {
-      "mode": "count_changed"
+      "mode": "new_items"
     },
     "docsPath": "community-reports/users-without-manager.md"
   },

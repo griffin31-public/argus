@@ -1,5 +1,5 @@
 id: provisioning-summary
-version: 1.0.0
+version: 1.1.0
 title: Provisioning Log Summary
 summary: Failed and skipped HR-to-Entra and SCIM provisioning events from the last 24 hours (UTC).
 category: infrastructure
@@ -35,7 +35,7 @@ stats:
   skipped: { count: matched, where: [{ field: provisioningStatusInfo.status, equals: skipped }] }
   actions: { breakdown: provisioningAction, default: other }
 display:
-  sort: [{ field: activityDateTime, desc: true }]
+  sort: [{ field: provisioningStatusInfo.status }, { field: activityDateTime, desc: true }]
 columns:
   - { key: id, field: id }
   - { key: target, field: targetIdentity.displayName, default: "—" }
@@ -45,6 +45,7 @@ columns:
   - { key: time, field: activityDateTime, format: datetime, default: "—" }
   - { key: action, field: provisioningAction, default: "—" }
   - { key: status, field: provisioningStatusInfo.status, default: unknown }
+  - { key: reason, field: provisioningStatusInfo.statusDetails, default: "—", defaultOnEmpty: true }
 rowKey: "{{id}}"
 
 fixture:

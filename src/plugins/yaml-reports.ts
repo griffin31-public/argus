@@ -70,6 +70,13 @@ const joinSchema = z
     set: columns,
     /** Rows of the joined request that matched nothing and pass `where`, appended as new rows built by `set`. */
     appendUnmatched: z.object({ where: z.array(conditionSchema).max(6).optional(), set: columns }).strict().optional(),
+    /**
+     * A failed context read leaves every row unmatched (so `set` fields fall back to their
+     * defaults, e.g. "unknown") and marks the result incomplete, instead of failing the run.
+     * For reports whose join is enrichment context around primary evidence — never for joins
+     * that decide whether a row is in scope.
+     */
+    optional: z.literal(true).optional(),
   })
   .strict();
 
@@ -346,7 +353,14 @@ export function buildReportRuntime(
         main = get(spec.graph!, opts.graphKeyOrder);
       }
       const order = opts.keyOrders ?? {};
-      const joined = spec.join ? get(spec.join.graph, order.join) : Promise.resolve([] as Row[]);
+      let joinFailed = false;
+      const joined = spec.join
+        ? get(spec.join.graph, order.join).catch((err) => {
+            if (!spec.join!.optional) throw err;
+            joinFailed = true;
+            return [] as Row[];
+          })
+        : Promise.resolve([] as Row[]);
       const lookupNames = Object.keys(spec.lookups ?? {});
       const lookupRows = Promise.all(lookupNames.map((n) => get(spec.lookups![n].graph, order[`lookups.${n}`])));
       const [rows, other, looked] = await Promise.all([main, joined, lookupRows]);
@@ -413,6 +427,7 @@ export function buildReportRuntime(
         if (incomplete) INCOMPLETE.add(out);
         if (notRead.size) NOT_READ.set(out, notRead);
       }
+      if (joinFailed) INCOMPLETE.add(out);
       return out;
     },
     summarize(input): ReportSummary {
@@ -424,7 +439,10 @@ export function buildReportRuntime(
       if (spec.derive) rows = rows.map((r) => deriveFields(spec.derive, r, env));
       const matched = rows.filter((r) => matchesAll(r, spec.where, at));
       const variables = computeStats(spec.stats, { all: rows, matched, input }, [], at);
-      const count = spec.count === "matched" ? matched.length : spec.count === "all" ? rows.length : Number(variables[spec.count] ?? 0);
+      // A count variable holding a non-numeric marker (e.g. "unavailable" when no evidence
+      // arrived) counts as 0 rows rather than NaN; the variable itself stays honest.
+      const countRaw = Number(variables[spec.count] ?? 0);
+      const count = spec.count === "matched" ? matched.length : spec.count === "all" ? rows.length : Number.isFinite(countRaw) ? countRaw : 0;
       let shown = spec.display.from === "all" ? rows : matched;
       if (spec.display.prefer) {
         const preferred = shown.filter((r) => matchesAll(r, spec.display.prefer, at));

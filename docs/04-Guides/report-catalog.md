@@ -124,7 +124,7 @@ Read-only YAML reports from `community-reports/` (see [write-a-report.md](write-
 
 | Report | id | Product | Severity | Author | Required Graph permissions |
 |---|---|---|---|---|---|
-| [Guests invited in the last 7 days](../../community-reports/guests-invited-last-7-days.md) | `guests-invited-last-7-days` | Entra ID | medium | @argus-maintainers | `User.Read.All` |
+| [Guest accounts created in the last 7 days](../../community-reports/guests-invited-last-7-days.md) | `guests-invited-last-7-days` | Entra ID | medium | @argus-maintainers | `User.Read.All` |
 | [Users without a manager](../../community-reports/users-without-manager.md) | `users-without-manager` | Entra ID | low | @argus-maintainers | `User.Read.All` |
 
 ### Application permissions (union)

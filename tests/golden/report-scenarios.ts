@@ -69,6 +69,7 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { userPrincipalName: "d@contoso.example" },
         { userPrincipalName: "e@contoso.example", isMfaRegistered: true },
       ],
+      "/users": [],
     },
   },
   "security-alerts-digest": { json: { "/security/alerts_v2": alerts } },

@@ -1,5 +1,5 @@
 id: mfa-registration
-version: 1.0.0
+version: 1.1.0
 title: MFA Registration Status
 summary: MFA registration and capability for member users in the authentication methods registration report; guests are left out. Neither metric shows MFA enforcement or bypass.
 category: identity
@@ -24,6 +24,20 @@ tags:
 graph:
   path: /reports/authenticationMethods/userRegistrationDetails
   filter: userType eq 'member'
+# Disabled accounts are matched here and left out of the report (and its denominators);
+# the registration report itself carries no accountEnabled field. Same pattern as phone-mfa-reliance.
+join:
+  graph:
+    path: /users
+    filter: accountEnabled eq false
+    select: [id, accountEnabled]
+    top: 999
+  on: [{ left: id, right: id }]
+  ignoreCase: true
+  set:
+    - { key: accountEnabled, field: other.accountEnabled, default: true }
+keep:
+  - { field: accountEnabled, notEquals: false }
 where:
   - { field: isMfaRegistered, equals: false }
 stats:

@@ -1,5 +1,5 @@
 id: risky-users
-version: 1.0.0
+version: 1.1.0
 title: Risky Users Report
 summary: Non-deleted users currently marked at risk or confirmed compromised in Microsoft Entra ID Protection.
 category: identity
@@ -29,6 +29,15 @@ graph:
 where:
   - { field: isDeleted, notEquals: true }
   - { field: riskState, in: [atRisk, confirmedCompromised] }
+derive:
+  - key: severityOrder
+    cases:
+      - { when: [{ field: riskLevel, equals: high }], value: 3 }
+      - { when: [{ field: riskLevel, equals: medium }], value: 2 }
+      - { when: [{ field: riskLevel, equals: low }], value: 1 }
+      - { else: true, value: 0 }
+display:
+  sort: [{ field: severityOrder, desc: true }, { field: userPrincipalName }]
 stats:
   totalFlagged: { count: matched }
   highRisk: { count: matched, where: [{ field: riskLevel, equals: high }] }
