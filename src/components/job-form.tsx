@@ -3,17 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Button,
-  Input,
-  Select,
-  Label,
-  Skeleton,
-} from "@/components/ui/primitives";
+import { Input, Select, Label, Skeleton } from "@/components/ui/primitives";
 import { GraphConsent } from "@/components/graph-consent";
 import { GroupLookup } from "@/components/recipients/group-lookup";
 import { PRESET_KEYS, resolveScheduleCron, describeSchedule } from "@/lib/schedule";
@@ -67,31 +57,27 @@ const DEFAULTS: JobFormValues = {
 };
 
 interface JobFormProps {
-  /** create → POST /api/jobs · edit → PUT /api/jobs/:id */
-  mode: "create" | "edit";
   /** Edit/clone source job id to prefill from (GET /api/jobs/:id). */
   sourceJobId?: string;
   /** Edit target id (PUT). Omit for create/clone. */
   jobId?: string;
   /** Locked report type for create-from-catalog. */
   reportType?: string;
-  /** Display name for the report (header). */
+  /** Display name for the report (placeholder and fallback name). */
   reportName?: string;
-  /** Selectable report types when not locked. */
-  catalog?: { id: string; name: string }[];
   /** Message shown on load (e.g. why a just-created job was saved paused). */
   notice?: string;
-  /** Initial overrides (e.g. from a quick-setup preset). Remount via `key` to apply. */
-  initial?: Partial<JobFormValues>;
-  /** Non-destructive preset patch (merges without wiping typed fields). */
-  presetPatch?: Partial<JobFormValues>;
-  presetSeq?: number;
   /** Append " (copy)" to the prefilled name (clone flow). */
   cloneName?: boolean;
-  /** Inside the side panel: called after a save or Cancel instead of going to the dashboard. */
-  onDone?: () => void;
-  /** Inside the side panel: no card around the form (the panel has its own header). */
-  bare?: boolean;
+  /**
+   * The form's id. The side panel's footer (`PanelActions`) holds the buttons, so its
+   * Save button submits with `form={formId}`.
+   */
+  formId: string;
+  /** Saving started or ended, so the footer can disable its buttons. */
+  onBusyChange?: (busy: boolean) => void;
+  /** Called after a save. */
+  onDone: () => void;
 }
 
 function safeNextRuns(cron: string | null, tz: string): Date[] {
@@ -103,27 +89,12 @@ function safeNextRuns(cron: string | null, tz: string): Date[] {
   }
 }
 
-export function JobForm({
-  mode,
-  sourceJobId,
-  jobId,
-  reportType,
-  reportName,
-  catalog,
-  initial,
-  presetPatch,
-  presetSeq = 0,
-  cloneName,
-  notice,
-  onDone,
-  bare = false,
-}: JobFormProps) {
+export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName, notice, formId, onBusyChange, onDone }: JobFormProps) {
   const router = useRouter();
   const [v, setV] = useState<JobFormValues>({
     ...DEFAULTS,
-    reportType: reportType ?? catalog?.[0]?.id ?? "",
+    reportType: reportType ?? "",
     name: reportName ?? "",
-    ...initial,
   });
   const [permsByReport, setPermsByReport] = useState<Record<string, string[]>>({});
   const [permStatus, setPermStatus] = useState<string>("unknown");
@@ -133,14 +104,15 @@ export function JobForm({
   const [showPerms, setShowPerms] = useState(false);
   const [tz, setTz] = useState("UTC");
   const [loading, setLoading] = useState(Boolean(sourceJobId));
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusyState] = useState(false);
   const [err, setErr] = useState<string | null>(notice ?? null);
-
-  useEffect(() => {
-    if (presetSeq > 0 && presetPatch) {
-      setV((prev) => ({ ...prev, ...presetPatch }));
-    }
-  }, [presetSeq, presetPatch]);
+  const setBusy = useCallback(
+    (b: boolean) => {
+      setBusyState(b);
+      onBusyChange?.(b);
+    },
+    [onBusyChange],
+  );
 
   const set = useCallback(
     <K extends keyof JobFormValues>(key: K, value: JobFormValues[K]) =>
@@ -238,7 +210,9 @@ export function JobForm({
   const requiredPermissions = permsByReport[v.reportType] ?? [];
 
 
-  async function submit() {
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setErr(null);
     const recipients = v.recipients.split(",").map((s) => s.trim()).filter(Boolean);
@@ -285,21 +259,19 @@ export function JobForm({
         set("status", "disabled");
         setErr(`Saved as paused — ${blockers[0].message}`);
         setBusy(false);
-        // The edit page remounts this form, so pass the reason along by code (not free text).
-        if (!jobId && json.data?.id && !onDone) router.replace(`/jobs/${json.data.id}/edit?paused=${blockers[0].code}`);
-        if (onDone && !jobId && json.data?.id) {
+        if (!jobId && json.data?.id) {
           // Created inside the side panel: reopen it on the saved job, so the next Save edits it instead of creating another.
           const url = new URL(window.location.href);
           url.searchParams.delete("new");
           url.searchParams.set("edit", `job:${json.data.id}`);
-          // The panel remounts on the new id, so carry the reason by code like the full-page path.
+          // The panel remounts on the new id, so carry the reason along by code (not free text).
           url.searchParams.set("paused", blockers[0].code);
           router.replace(`${url.pathname}?${url.searchParams.toString()}`, { scroll: false });
         }
-        if (onDone) router.refresh();
+        router.refresh();
       } else if (json.success) {
-        if (onDone) onDone();
-        else router.push("/jobs");
+        setBusy(false);
+        onDone();
         router.refresh();
       } else {
         setErr(json.error?.message ?? "Failed to save job");
@@ -333,18 +305,11 @@ export function JobForm({
 
   const body = (
     <>
-        {/* Report type — locked when launched from catalog, selectable otherwise */}
-        {catalog && !reportType ? (
-          <div>
-            <Label>Report</Label>
-            <Select value={v.reportType} onChange={(e) => set("reportType", e.target.value)}>
-              {catalog.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </Select>
-          </div>
-        ) : null}
-
+        {err && (
+          <p className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger" data-testid="job-error" role="alert">
+            {err}
+          </p>
+        )}
         <div>
           <Label>Name</Label>
           <Input value={v.name} onChange={(e) => set("name", e.target.value)} placeholder={reportName ?? "Report name"} data-testid="job-name" />
@@ -449,7 +414,7 @@ export function JobForm({
             </div>
           )}
           {sendValue === "metric_delta" && (
-            <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="mt-2 space-y-3">
               <div>
                 <Label>Number</Label>
                 <Input value={v.metric} onChange={(e) => set("metric", e.target.value)} placeholder="count" data-testid="job-metric" />
@@ -477,27 +442,12 @@ export function JobForm({
           </div>
         )}
 
-
-        {/* Actions */}
-        {/* DESIGN.md: Cancel first, the main action last on the right. */}
-        <div className="flex items-center justify-end gap-2 pt-1">
-          {err && <span className="mr-auto text-xs text-danger" data-testid="job-error">{err}</span>}
-          <Button variant="outline" onClick={() => (onDone ? onDone() : router.push("/jobs"))} disabled={busy}>Cancel</Button>
-          <Button variant="solid" onClick={submit} disabled={busy} data-testid="submit-job">
-            {busy ? "Saving…" : mode === "edit" ? "Save changes" : "Add report"}
-          </Button>
-        </div>
     </>
   );
 
-  if (bare) return <div className="space-y-5">{body}</div>;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{mode === "edit" ? "Edit report" : "Set up report"}</CardTitle>
-        {reportName && <span className="text-[11px] uppercase tracking-wider text-fg-muted/60">{reportName}</span>}
-      </CardHeader>
-      <CardContent className="space-y-5">{body}</CardContent>
-    </Card>
+    <form id={formId} onSubmit={submit} className="space-y-5" noValidate>
+      {body}
+    </form>
   );
 }
