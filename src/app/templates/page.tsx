@@ -675,7 +675,7 @@ function TemplatesEditor() {
   }
   if (!loaded) {
     return (
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="space-y-4">
         <Skeleton className="h-96" /><Skeleton className="h-96" />
       </div>
     );
@@ -719,7 +719,7 @@ function TemplatesEditor() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="space-y-4">
         {/* Dual-Mode Studio Editor panel */}
         <Card className="min-w-0">
           <CardHeader>
@@ -747,7 +747,7 @@ function TemplatesEditor() {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3">
               <div>
                 <Label>Template name</Label>
                 <Input
@@ -946,52 +946,28 @@ function TemplatesEditor() {
                 </Select>
               )}
               {mode !== "text" && (
-                <div className="inline-flex rounded-md border border-border-subtle bg-surface-2 p-0.5 text-[12px]">
-                  <button
-                    type="button"
-                    data-testid="preview-device-desktop"
-                    onClick={() => setPreviewDevice("desktop")}
-                    className={`rounded px-2 py-0.5 font-medium transition-colors ${
-                      previewDevice === "desktop" ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg"
-                    }`}
-                  >
-                    Desktop
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="preview-device-mobile"
-                    onClick={() => setPreviewDevice("mobile")}
-                    className={`rounded px-2 py-0.5 font-medium transition-colors ${
-                      previewDevice === "mobile" ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg"
-                    }`}
-                  >
-                    Mobile
-                  </button>
-                </div>
+                <Select
+                  aria-label="Preview size"
+                  value={previewDevice}
+                  onChange={(e) => setPreviewDevice(e.target.value as PreviewDevice)}
+                  className="h-7 w-auto py-0 text-[12px]"
+                  data-testid="preview-device"
+                >
+                  <option value="desktop">Desktop</option>
+                  <option value="mobile">Mobile</option>
+                </Select>
               )}
 
-              <div className="inline-flex rounded-md border border-border-subtle bg-surface-2 p-0.5 text-[12px]">
-                <button
-                  type="button"
-                  data-testid="preview-source-fixture"
-                  onClick={() => setPreviewDataSource("fixture")}
-                  className={`rounded px-2 py-0.5 font-medium transition-colors ${
-                    previewDataSource === "fixture" ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg"
-                  }`}
-                >
-                  Fixture
-                </button>
-                <button
-                  type="button"
-                  data-testid="preview-source-live"
-                  onClick={() => setPreviewDataSource("live")}
-                  className={`rounded px-2 py-0.5 font-medium transition-colors ${
-                    previewDataSource === "live" ? "bg-primary/15 text-primary shadow-xs" : "text-fg-muted hover:text-fg"
-                  }`}
-                >
-                  Live
-                </button>
-              </div>
+              <Select
+                aria-label="Preview data"
+                value={previewDataSource}
+                onChange={(e) => setPreviewDataSource(e.target.value as PreviewDataSource)}
+                className="h-7 w-auto py-0 text-[12px]"
+                data-testid="preview-source"
+              >
+                <option value="fixture">Sample data</option>
+                <option value="live">Live tenant data</option>
+              </Select>
 
               {mode !== "text" && (
                 <Button

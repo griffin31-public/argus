@@ -5,7 +5,9 @@ import Link from "next/link";
 import { Button, Card, Select, EmptyState } from "@/components/ui/primitives";
 import { StatusPill } from "@/components/ui/status-pill";
 import { RelativeTime } from "@/components/ui/relative-time";
-import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
+import { ModeTag } from "@/components/ui/bar-status";
+import { ROW_LINK, TD, TH, TOOLBAR } from "@/components/ui/table";
 import { formatDuration, runPillStatus, runSummary } from "@/lib/activity";
 
 export interface RunRow {
@@ -23,15 +25,11 @@ export interface RunRow {
   href: string;
 }
 
-const SOURCE_CLS: Record<RunRow["source"], string> = {
-  report: "border-border-subtle text-fg-muted",
-  automation: "border-primary/40 text-primary",
-};
-
 const PAGE_SIZE = 50;
 
 /** One table for report executions and automation runs, newest first. */
 export function ActivityRuns({ initialSource = "all" }: { initialSource?: "all" | "report" | "automation" }) {
+  const router = useRouter();
   const [rows, setRows] = useState<RunRow[]>([]);
   const [source, setSource] = useState<string>(initialSource);
   const [outcome, setOutcome] = useState("all");
@@ -82,8 +80,8 @@ export function ActivityRuns({ initialSource = "all" }: { initialSource?: "all" 
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <Card className="overflow-hidden">
+      <div className={TOOLBAR}>
         <Select
           value={source}
           onChange={(e) => {
@@ -92,11 +90,11 @@ export function ActivityRuns({ initialSource = "all" }: { initialSource?: "all" 
           }}
           aria-label="Filter runs by source"
           data-testid="run-source-filter"
-          className="h-8 w-40 py-0 text-xs"
+          className="w-auto"
         >
-          <option value="all">Reports & automations</option>
-          <option value="report">Reports</option>
-          <option value="automation">Automations</option>
+          <option value="all">Kind: Any</option>
+          <option value="report">Kind: Reports</option>
+          <option value="automation">Kind: Automations</option>
         </Select>
         <Select
           value={outcome}
@@ -106,69 +104,81 @@ export function ActivityRuns({ initialSource = "all" }: { initialSource?: "all" 
           }}
           aria-label="Filter runs by outcome"
           data-testid="run-outcome-filter"
-          className="h-8 w-40 py-0 text-xs"
+          className="w-auto"
         >
-          <option value="all">Any outcome</option>
-          <option value="ok">Succeeded</option>
-          <option value="attention">Needs attention</option>
-          <option value="failed">Failed</option>
+          <option value="all">Outcome: Any</option>
+          <option value="ok">Outcome: Succeeded</option>
+          <option value="attention">Outcome: Needs attention</option>
+          <option value="failed">Outcome: Failed</option>
         </Select>
         {total !== null && (
-          <span className="ml-auto text-[12px] text-fg-muted" data-testid="run-count">
+          <span className="ml-auto font-mono text-xs text-fg-muted" data-testid="run-count">
             {rows.length}
-            {total !== rows.length ? ` of ${total}` : ""} runs
+            {total !== rows.length ? ` of ${total}` : ""} {total === 1 ? "run" : "runs"}
           </span>
         )}
       </div>
 
-      {!loading && rows.length === 0 ? (
-        <EmptyState title="No runs yet" hint="Report jobs and automation policies show up here every time they run." />
+      {loading ? (
+        <p className="border-t border-border-subtle px-4 py-6 text-sm text-fg-muted">Loading…</p>
+      ) : rows.length === 0 ? (
+        <div className="border-t border-border-subtle p-4">
+          <EmptyState title="No runs yet" hint="Report jobs and automation policies show up here every time they run." />
+        </div>
       ) : (
-        <Card className="overflow-hidden border-border-subtle">
-          <div className="divide-y divide-border-subtle" data-testid="run-list">
-            {loading ? (
-              <p className="px-4 py-6 text-xs text-fg-muted">Loading…</p>
-            ) : (
-              rows.map((r) => (
-                <Link
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm" data-testid="run-list">
+            <thead className="border-y border-border-subtle">
+              <tr>
+                <th className={TH}>Job</th>
+                <th className={TH}>Kind</th>
+                <th className={TH}>Outcome</th>
+                <th className={TH}>Result</th>
+                <th className={TH}>Took</th>
+                <th className={TH}>Started by</th>
+                <th className={`${TH} text-right`}>When</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-subtle">
+              {rows.map((r) => (
+                <tr
                   key={`${r.source}:${r.id}`}
-                  href={r.href}
                   data-testid="run-row"
                   data-source={r.source}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-xs transition-colors hover:bg-bg-subtle/70"
+                  onClick={() => router.push(r.href)}
+                  className={ROW_LINK}
                 >
-                  <StatusPill status={runPillStatus(r.status)} className="w-[104px] justify-center" />
-                  <span
-                    className={cn(
-                      "w-[78px] shrink-0 rounded border px-1.5 py-0.5 text-center text-[9px] font-semibold uppercase tracking-wider",
-                      SOURCE_CLS[r.source],
-                    )}
-                  >
+                  <td className={TD}>
+                    <Link href={r.href} className="text-fg" onClick={(e) => e.stopPropagation()} title={r.errorMessage ?? undefined}>
+                      {r.name}
+                    </Link>
+                  </td>
+                  <td className={`${TD} whitespace-nowrap`}>
                     {r.source === "report" ? "Report" : "Automation"}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate font-medium text-fg" title={r.errorMessage ?? undefined}>
-                    {r.name}
-                    {r.mode && (
-                      <span className="ml-2 text-[11px] font-normal capitalize text-fg-muted">{r.mode}</span>
-                    )}
-                  </span>
-                  <span className="w-[150px] text-right font-mono text-[12px] text-fg-muted">{runSummary(r)}</span>
-                  <span className="w-[56px] text-right font-mono text-[12px] text-fg-muted">{formatDuration(r.durationMs)}</span>
-                  <span className="w-[72px] text-right text-[12px] capitalize text-fg-muted">{r.trigger ?? "—"}</span>
-                  <RelativeTime iso={r.startedAt} className="w-[80px] text-right text-[12px] text-fg-muted" />
-                </Link>
-              ))
-            )}
-          </div>
-          {!loading && nextCursor && (
-            <div className="flex justify-center border-t border-border-subtle p-3">
-              <Button variant="ghost" size="sm" onClick={() => void loadMore()} disabled={loadingMore} data-testid="runs-load-more">
-                {loadingMore ? "Loading…" : "Load more"}
-              </Button>
-            </div>
-          )}
-        </Card>
+                    {r.mode && <ModeTag mode={r.mode} className="ml-2" />}
+                  </td>
+                  <td className={`${TD} whitespace-nowrap`}>
+                    <StatusPill status={runPillStatus(r.status)} />
+                  </td>
+                  <td className={`${TD} whitespace-nowrap text-fg-muted`}>{runSummary(r)}</td>
+                  <td className={`${TD} whitespace-nowrap font-mono text-xs text-fg-muted`}>{formatDuration(r.durationMs)}</td>
+                  <td className={`${TD} whitespace-nowrap capitalize text-fg-muted`}>{r.trigger ?? "—"}</td>
+                  <td className={`${TD} whitespace-nowrap text-right text-fg-muted`}>
+                    <RelativeTime iso={r.startedAt} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </div>
+      {!loading && nextCursor && (
+        <div className="flex justify-center border-t border-border-subtle p-3">
+          <Button variant="ghost" size="sm" onClick={() => void loadMore()} disabled={loadingMore} data-testid="runs-load-more">
+            {loadingMore ? "Loading…" : "Load more"}
+          </Button>
+        </div>
+      )}
+    </Card>
   );
 }
