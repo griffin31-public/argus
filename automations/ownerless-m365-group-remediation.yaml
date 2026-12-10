@@ -1,5 +1,5 @@
 id: ownerless-m365-group-remediation
-version: 1.1.0
+version: 1.2.0
 title: Ownerless M365 Group & Team Custodian Assignment
 summary: "Detects Microsoft 365 Unified Groups and Teams left with zero active owners after employee offboarding and assigns a governance custodian (or promotes an active member)."
 category: governance
@@ -63,13 +63,20 @@ plan:
           each: { items: owners, where: [{ field: item.id, notEmpty: true }, { field: item.accountEnabled, isEmpty: true }] }
     # Only groups with no known-active owner AND no owner of unknown state are remediated;
     # an owner whose enabled state is unread must never make a group look ownerless.
-    - where: [{ field: activeOwners, isEmpty: true }, { field: unknownOwners, isEmpty: true }]
+    # Groups that cannot be remediated (no eligible candidate, or owner state unverifiable)
+    # are reported below instead of being silently dropped.
+    - derive:
+        - key: verifiedOwnerless
+          cases:
+            - when: [{ field: activeOwners, isEmpty: true }, { field: unknownOwners, isEmpty: true }]
+              value: true
+            - { else: true, value: false }
     - read:
         # Plain member read (a type cast needs advanced query headers); non-users have no userType.
         path: "/groups/{{id}}/members?$select=id,userPrincipalName,accountEnabled,userType&$top=25"
         as: members
         list: true
-        when: [{ field: input.promote, truthy: true }]
+        when: [{ field: input.promote, truthy: true }, { field: verifiedOwnerless, truthy: true }]
     - derive:
         - key: member
           each:
@@ -93,31 +100,59 @@ plan:
         - { key: label, fields: [displayName, mail, id] }
         - key: previousOwnerIds
           each: { items: owners, where: [{ field: item.id, notEmpty: true }], value: { field: item.id } }
-    - where: [{ field: newOwner, notEmpty: true }]
-  action:
-    targetType: unifiedGroup
-    targetId: "{{id}}"
-    targetLabel: "{{label}}"
-    actionType: assign_group_owner
-    reason: "M365 Group has 0 enabled owners; assigning {{ownerSource}}"
-    beforeState:
-      groupId: "{{id}}"
-      displayName: "{{label}}"
-      previousOwnerIds: { $: { field: previousOwnerIds } }
-    plannedAfterState: { groupId: "{{id}}", addedOwnerId: "{{newOwner}}" }
-    # No automatic rollback: removing the only owner again would leave the group
-    # ownerless, and Graph refuses to remove a group's last owner. Hand over manually.
-    rollback: null
-    irreversible: true
-    meta: { newOwnerId: "{{newOwner}}" }
+  actions:
+    - when: [{ field: verifiedOwnerless, truthy: true }, { field: newOwner, notEmpty: true }]
+      targetType: unifiedGroup
+      targetId: "{{id}}"
+      targetLabel: "{{label}}"
+      actionType: assign_group_owner
+      reason: "M365 Group has 0 enabled owners; assigning {{ownerSource}}"
+      beforeState:
+        groupId: "{{id}}"
+        displayName: "{{label}}"
+        previousOwnerIds: { $: { field: previousOwnerIds } }
+      plannedAfterState: { groupId: "{{id}}", addedOwnerId: "{{newOwner}}" }
+      # No automatic rollback: removing the only owner again would leave the group
+      # ownerless, and Graph refuses to remove a group's last owner. Hand over manually.
+      rollback: null
+      irreversible: true
+      meta: { newOwnerId: "{{newOwner}}" }
+    # Verified ownerless but nobody eligible to assign: report, never a clean "none".
+    - when: [{ field: verifiedOwnerless, truthy: true }, { field: newOwner, isEmpty: true }]
+      reportOnly: true
+      targetType: unifiedGroup
+      targetId: "{{id}}"
+      targetLabel: "{{label}}"
+      actionType: report_ownerless_group_no_candidate
+      reason: "M365 Group has 0 enabled owners and no eligible candidate to assign (no enabled internal member to promote and no configured fallback custodian). Configure a fallback custodian or enable member promotion, or assign an owner manually."
+      beforeState:
+        groupId: "{{id}}"
+        displayName: "{{label}}"
+        previousOwnerIds: { $: { field: previousOwnerIds } }
+      rollback: null
+    # Owner state unverifiable: never auto-remediated, always surfaced for manual verification.
+    - when: [{ field: activeOwners, isEmpty: true }, { field: unknownOwners, notEmpty: true }]
+      reportOnly: true
+      targetType: unifiedGroup
+      targetId: "{{id}}"
+      targetLabel: "{{label}}"
+      actionType: report_group_owner_state_unknown
+      reason: "M365 Group has owner(s) whose enabled state could not be verified, so Argus did not assign an owner. Verify the owners' account state manually."
+      beforeState:
+        groupId: "{{id}}"
+        displayName: "{{label}}"
+        previousOwnerIds: { $: { field: previousOwnerIds } }
+      rollback: null
   summary:
     cases:
-      - when:
-          - { field: input.fallbackOwner, notMatches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
-          - { field: input.promote, falsy: true }
-        text: "Evaluated {{evaluated}} M365 Group(s). Set Fallback Custodian User Object ID or enable member promotion to remediate ownerless groups."
+      - when: [{ field: "byType.report_ownerless_group_no_candidate", atLeast: 1 }, { field: "byType.report_group_owner_state_unknown", atLeast: 1 }]
+        text: "Evaluated {{evaluated}} M365 Group(s): {{byType.assign_group_owner|0}} ownerless group(s) ready for owner assignment, {{byType.report_ownerless_group_no_candidate|0}} ownerless group(s) with no eligible candidate (configure a fallback custodian or enable member promotion), and {{byType.report_group_owner_state_unknown|0}} group(s) whose owner state could not be verified (not auto-remediated)."
+      - when: [{ field: "byType.report_ownerless_group_no_candidate", atLeast: 1 }]
+        text: "Evaluated {{evaluated}} M365 Group(s): {{byType.assign_group_owner|0}} ownerless group(s) ready for owner assignment, and {{byType.report_ownerless_group_no_candidate|0}} ownerless group(s) with no eligible candidate (configure a fallback custodian or enable member promotion)."
+      - when: [{ field: "byType.report_group_owner_state_unknown", atLeast: 1 }]
+        text: "Evaluated {{evaluated}} M365 Group(s): {{byType.assign_group_owner|0}} ownerless group(s) ready for owner assignment, and {{byType.report_group_owner_state_unknown|0}} group(s) whose owner state could not be verified (not auto-remediated)."
     some: "Found {{count}} ownerless M365 Group(s) ready for owner assignment."
-    none: "No M365 Unified Group(s) ready for owner assignment among {{evaluated}} evaluated (groups whose owner state could not be verified are not auto-remediated)."
+    none: "All {{evaluated}} evaluated M365 Unified Group(s) have at least one verified active owner."
 apply:
   writes:
     - method: POST

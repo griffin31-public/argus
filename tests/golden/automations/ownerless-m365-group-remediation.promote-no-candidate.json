@@ -1,0 +1,33 @@
+{
+  "params": {
+    "fallbackOwnerUserId": "",
+    "promoteActiveMemberFirst": true,
+    "excludedGroupIds": []
+  },
+  "reads": [
+    "GET /groups?$filter=groupTypes/any(c:c eq 'Unified')&$select=id,displayName,mail&$expand=owners($select=id,accountEnabled)&$top=500",
+    "GET /groups/grp-orphan/members?$select=id,userPrincipalName,accountEnabled,userType&$top=25"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 2,
+    "summary": "Evaluated 2 M365 Group(s): 0 ownerless group(s) ready for owner assignment, and 1 ownerless group(s) with no eligible candidate (configure a fallback custodian or enable member promotion).",
+    "actions": [
+      {
+        "targetType": "unifiedGroup",
+        "targetId": "grp-orphan",
+        "targetLabel": "Orphan Team",
+        "actionType": "report_ownerless_group_no_candidate",
+        "reason": "M365 Group has 0 enabled owners and no eligible candidate to assign (no enabled internal member to promote and no configured fallback custodian). Configure a fallback custodian or enable member promotion, or assign an owner manually.",
+        "beforeState": {
+          "groupId": "grp-orphan",
+          "displayName": "Orphan Team",
+          "previousOwnerIds": []
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      }
+    ]
+  },
+  "applies": []
+}

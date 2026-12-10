@@ -10,8 +10,83 @@
   "planError": null,
   "plan": {
     "evaluatedCount": 6,
-    "summary": "Evaluated 6 M365 Group(s). Set Fallback Custodian User Object ID or enable member promotion to remediate ownerless groups.",
-    "actions": []
+    "summary": "Evaluated 6 M365 Group(s): 0 ownerless group(s) ready for owner assignment, 4 ownerless group(s) with no eligible candidate (configure a fallback custodian or enable member promotion), and 1 group(s) whose owner state could not be verified (not auto-remediated).",
+    "actions": [
+      {
+        "targetType": "unifiedGroup",
+        "targetId": "grp-orphan",
+        "targetLabel": "Orphan Team",
+        "actionType": "report_ownerless_group_no_candidate",
+        "reason": "M365 Group has 0 enabled owners and no eligible candidate to assign (no enabled internal member to promote and no configured fallback custodian). Configure a fallback custodian or enable member promotion, or assign an owner manually.",
+        "beforeState": {
+          "groupId": "grp-orphan",
+          "displayName": "Orphan Team",
+          "previousOwnerIds": []
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "unifiedGroup",
+        "targetId": "grp-disabled-owner",
+        "targetLabel": "dis@contoso.example",
+        "actionType": "report_ownerless_group_no_candidate",
+        "reason": "M365 Group has 0 enabled owners and no eligible candidate to assign (no enabled internal member to promote and no configured fallback custodian). Configure a fallback custodian or enable member promotion, or assign an owner manually.",
+        "beforeState": {
+          "groupId": "grp-disabled-owner",
+          "displayName": "dis@contoso.example",
+          "previousOwnerIds": [
+            "00000000-0000-4000-8000-000000000111"
+          ]
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "unifiedGroup",
+        "targetId": "grp-unknown-owner-state",
+        "targetLabel": "Owner state unknown",
+        "actionType": "report_group_owner_state_unknown",
+        "reason": "M365 Group has owner(s) whose enabled state could not be verified, so Argus did not assign an owner. Verify the owners' account state manually.",
+        "beforeState": {
+          "groupId": "grp-unknown-owner-state",
+          "displayName": "Owner state unknown",
+          "previousOwnerIds": [
+            "00000000-0000-4000-8000-000000000113"
+          ]
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "unifiedGroup",
+        "targetId": "grp-excluded",
+        "targetLabel": "Excluded",
+        "actionType": "report_ownerless_group_no_candidate",
+        "reason": "M365 Group has 0 enabled owners and no eligible candidate to assign (no enabled internal member to promote and no configured fallback custodian). Configure a fallback custodian or enable member promotion, or assign an owner manually.",
+        "beforeState": {
+          "groupId": "grp-excluded",
+          "displayName": "Excluded",
+          "previousOwnerIds": []
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "unifiedGroup",
+        "targetId": "grp-no-members",
+        "targetLabel": "Nobody",
+        "actionType": "report_ownerless_group_no_candidate",
+        "reason": "M365 Group has 0 enabled owners and no eligible candidate to assign (no enabled internal member to promote and no configured fallback custodian). Configure a fallback custodian or enable member promotion, or assign an owner manually.",
+        "beforeState": {
+          "groupId": "grp-no-members",
+          "displayName": "Nobody",
+          "previousOwnerIds": []
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      }
+    ]
   },
   "applies": []
 }
