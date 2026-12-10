@@ -168,13 +168,10 @@ export async function createLocalUser(
 
 export function updateUser(
   id: string,
-  patch: { role?: Role; disabled?: boolean; selfResetEnabled?: boolean },
+  patch: { role?: Role; disabled?: boolean },
   actor: string,
 ): UserSummary {
   const user = mustFind(id);
-  if (patch.selfResetEnabled && user.authSource === "entra") {
-    throw new ValidationError("This user signs in with Microsoft and has no Argus password.");
-  }
   if (patch.role !== undefined && patch.role !== user.role) {
     if (patch.role !== "admin" && isLastActiveAdmin(user)) throw new ValidationError(LAST_ADMIN);
   }
@@ -188,11 +185,7 @@ export function updateUser(
   const next = usersDao.update(id, {
     ...(patch.role !== undefined ? { role: patch.role } : {}),
     ...(patch.disabled !== undefined ? { disabledAt: patch.disabled ? new Date().toISOString() : null } : {}),
-    ...(patch.selfResetEnabled !== undefined ? { selfResetEnabled: patch.selfResetEnabled } : {}),
   })!;
-  if (patch.selfResetEnabled !== undefined && patch.selfResetEnabled !== user.selfResetEnabled) {
-    record(patch.selfResetEnabled ? "user.self_reset_enable" : "user.self_reset_disable", actor, user.username);
-  }
   if (patch.role !== undefined && patch.role !== user.role) {
     record("user.role_change", actor, user.username, { from: ROLE_LABEL[user.role], to: ROLE_LABEL[patch.role] });
   }

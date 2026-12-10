@@ -129,7 +129,7 @@ Reports are sent from the configured sender address (**Settings → General → 
   bun run auth:reset-password <username>
   ```
 
-- **Self-service Forgot password?** on the sign-in page: opt-in per local password user under **Settings → Users → Allow self-service password reset** (off by default). Requires a sender mailbox. Argus emails an 8-digit code (to the recovery email if set; valid 10 minutes, 5 tries, max 5 requests/hour per username and 20 per address); a restart cancels pending resets. Before a sender mailbox is set up, any active password account can use **Forgot password?** and read the code from the Argus log (`docker logs argus 2>&1 | grep 'reset code'`). Set `ARGUS_RESET_CODE_LOG=off` to disable log fallback.
+- **Self-service Forgot password?** on the sign-in page: on for every active local password user with an email. Requires a sender mailbox. Argus emails an 8-digit code (to the recovery email if set; valid 10 minutes, 5 tries, max 5 requests/hour per username and 20 per address); a restart cancels pending resets. Before a sender mailbox is set up, any active password account can use **Forgot password?** and read the code from the Argus log (`docker logs argus 2>&1 | grep 'reset code'`). Set `ARGUS_RESET_CODE_LOG=off` to disable log fallback.
 - **Outgoing webhooks and AI endpoints:** webhooks cannot target loopback, private, link-local, or cloud metadata addresses (`169.254.169.254`). To allow an internal receiver such as n8n, list its host in `ARGUS_ALLOWED_PRIVATE_HOSTS`. AI model servers (such as Ollama or LM Studio) may be on your LAN, but never on link-local addresses.
 
 For sign-in throttling, session revocation, roles, and cross-site write protection, see [SECURITY.md](../01-Architecture/SECURITY.md).

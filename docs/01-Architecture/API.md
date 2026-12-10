@@ -114,7 +114,7 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `POST` | `/api/auth/setup` | Create the first admin account and sign it in. |
 | `GET` | `/api/users` | Every account (no password hashes). |
 | `POST` | `/api/users` | Invite someone from Entra ID, or add a password account. |
-| `PATCH` | `/api/users/{id}` | Role, disable/enable, self-service reset, email. |
+| `PATCH` | `/api/users/{id}` | Role, disable/enable, email. |
 | `DELETE` | `/api/users/{id}` | Remove an account. |
 | `POST` | `/api/users/{id}/invite` | Email the invitation again. |
 | `POST` | `/api/users/{id}/password` | Email the user a new one-time password. |

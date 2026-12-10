@@ -58,11 +58,10 @@ const NEW_PW = "a brand new password";
 const MIN = 60_000;
 const T0 = Date.UTC(2026, 0, 1);
 
-async function person(username = "dana", opts: { email?: string | null; selfReset?: boolean } = {}) {
+async function person(username = "dana", opts: { email?: string | null } = {}) {
   const u = usersDao.create(username, await accounts.hashPassword(PW), {
     email: opts.email === undefined ? `${username}@example.com` : opts.email,
   });
-  if (opts.selfReset !== false) usersDao.update(u.id, { selfResetEnabled: true });
   return usersDao.findById(u.id)!;
 }
 
@@ -84,8 +83,10 @@ describe("email address", () => {
     expect(usersDao.create("ms@example.com", "", { authSource: "entra" }).email).toBeNull();
   });
 
-  test("self-service reset is off by default", () => {
-    expect(usersDao.create("plain", "x").selfResetEnabled).toBe(false);
+  test("every password account with an email can reset by code, no opt-in needed", async () => {
+    const u = usersDao.create("plain", await accounts.hashPassword(PW), { email: "plain@example.com" });
+    expect(u.selfResetEnabled).toBe(false);
+    expect(await ask("plain")).toMatch(/^\d{8}$/u);
   });
 
   test("admin reset uses only the saved email, never the username", async () => {
@@ -107,7 +108,6 @@ describe("email address", () => {
     await expect(users.setUserEmail(u.id, "nope", "admin", { transport })).rejects.toThrow();
     const ms = usersDao.create("ms@example.com", "", { authSource: "entra" });
     await expect(users.setUserEmail(ms.id, "a@b.co", "admin", { transport })).rejects.toThrow(/Microsoft/u);
-    expect(() => users.updateUser(ms.id, { selfResetEnabled: true }, "admin")).toThrow(/Microsoft/u);
   });
 
   test("own email change needs the current password", async () => {
@@ -270,20 +270,17 @@ describe("reset flow", () => {
     expect(() => reset.requestReset("user20", { now: T0, ip: "10.0.0.2", transport })).not.toThrow();
   });
 
-  test("no code for switched-off, disabled, email-less, Microsoft or unknown accounts", async () => {
-    await person("off", { selfReset: false });
+  test("no code for disabled, email-less, Microsoft or unknown accounts", async () => {
     await person("noemail", { email: null });
     const d = await person("gone");
     usersDao.update(d.id, { disabledAt: new Date().toISOString() });
     const ms = usersDao.create("ms@example.com", "", { authSource: "entra", email: "ms@example.com" });
-    usersDao.update(ms.id, { selfResetEnabled: true });
-    for (const name of ["off", "noemail", "gone", "ms@example.com", "nobody"]) expect(await ask(name)).toBe("");
+    for (const name of ["noemail", "gone", "ms@example.com", "nobody"]) expect(await ask(name)).toBe("");
     expect(sent).toHaveLength(0);
   });
 
   test("any later change to the account cancels a pending code and ticket", async () => {
     const changes: ((id: string) => unknown)[] = [
-      (id) => usersDao.update(id, { selfResetEnabled: false }),
       (id) => usersDao.update(id, { email: "x@example.com" }),
       (id) => usersDao.update(id, { recoveryEmail: "y@example.com" }),
       (id) => usersDao.update(id, { disabledAt: new Date().toISOString() }),
@@ -342,7 +339,7 @@ describe("without a sender mailbox: the code goes to the Argus log", () => {
   });
 
   test("a local account without email or opt-in resets with the logged code; sessions end", async () => {
-    const u = await person("solo", { email: null, selfReset: false });
+    const u = await person("solo", { email: null });
     const code = await askLog("solo");
     expect(code).toMatch(/^\d{8}$/u);
     expect(sent).toHaveLength(0);
