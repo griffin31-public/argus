@@ -38,9 +38,12 @@ export async function POST(req: Request) {
       reportType: body.reportType,
       organizationName: orgName,
       timezone: settings.timezone,
+      templateVariables: settings.templateVariables,
       dataSource: body.dataSource,
     });
 
+    // Organization template variables (Settings) are offered next to the report ones.
+    const availableVars = [...new Set([...pluginVars, ...Object.keys(settings.templateVariables ?? {})])];
     const resolvedVars = buildVars(input);
     const sampleValues: Record<string, string> = {};
     for (const [k, v] of Object.entries(resolvedVars)) {
@@ -57,7 +60,7 @@ export async function POST(req: Request) {
         dataMode,
         text: renderText(input, textTpl),
         subject: renderSubject(input, body.subject),
-        availableVars: pluginVars,
+        availableVars,
         sampleValues,
       });
     }
@@ -68,7 +71,7 @@ export async function POST(req: Request) {
       dataMode,
       html: renderReport(input, htmlTpl),
       subject: renderSubject(input, body.subject),
-      availableVars: pluginVars,
+      availableVars,
       sampleValues,
     });
   } catch (err) {

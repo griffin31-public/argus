@@ -92,6 +92,27 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page.getByTestId("preview-text")).toHaveCount(0);
   });
 
+  test("template editor: Markdown with an email theme, filled with a template variable", async ({ page }) => {
+    // An organization template variable, used by the Markdown starter as {{contact_email}}.
+    const put = await page.request.put("/api/settings", { data: { templateVariables: { contact_email: "it@contoso.com" } } });
+    expect(put.ok()).toBeTruthy();
+    try {
+      await page.goto("/templates");
+      await expect(page.getByTestId("editor-html")).toBeVisible();
+      await page.getByTestId("template-mode").selectOption("markdown");
+      await expect(page.getByTestId("editor-markdown")).toBeVisible();
+      await expect(page.getByTestId("email-theme")).toHaveValue("argus");
+      const frame = page.frameLocator('iframe[title="preview"]');
+      await expect(frame.locator("h1").first()).toHaveAttribute("style", /font-size: 20px/, { timeout: 10_000 });
+      await expect(frame.locator("body")).toContainText("Contact it@contoso.com.");
+
+      await page.getByTestId("email-theme").selectOption("plain");
+      await expect(frame.locator("h1").first()).toHaveAttribute("style", /font-size: 20px;margin: 0 0 8px/, { timeout: 10_000 });
+    } finally {
+      await page.request.put("/api/settings", { data: { templateVariables: {} } });
+    }
+  });
+
   test("settings: General default, Integrations in the sidebar, permissions folded into M365 (UX-S)", async ({ page }) => {
     await page.goto("/dashboard");
     await page.getByTestId("nav-settings").click();

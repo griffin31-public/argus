@@ -270,6 +270,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       removedCount: diffRemoved,
       totalCount: summary.count,
       timezone: settings.timezone,
+      templateVariables: settings.templateVariables,
     };
     const template = templatesDao.resolve(job.templateId);
     if (template) log("info", `Using template "${template.name}"`);

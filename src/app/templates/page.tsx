@@ -26,8 +26,8 @@ import {
   Skeleton,
   Select,
 } from "@/components/ui/primitives";
-import { extractVariables } from "@/services/report-engine/template";
-import { SHARED_TEMPLATE_TYPE } from "@/services/report-engine/default-template";
+import { SHARED_TEMPLATE_TYPE, extractVariables } from "@/services/report-engine/template";
+import { STARTER_MARKDOWN_TEMPLATE, isMarkdownTemplate, templateTheme, withTemplateTheme } from "@/lib/markdown-template";
 
 interface Template {
   id: string;
@@ -49,7 +49,7 @@ interface TemplateVersion {
   createdAt: string;
 }
 
-type Mode = "visual" | "html" | "text";
+type Mode = "visual" | "html" | "markdown" | "text";
 type PreviewDevice = "desktop" | "mobile";
 type PreviewDataSource = "fixture" | "live";
 
@@ -196,6 +196,31 @@ function TemplatesEditor() {
   const [reverting, setReverting] = useState<string | null>(null);
   const [reports, setReports] = useState<ReportOption[]>([]);
   const [previewReportPick, setPreviewReportPick] = useState<string | null>(null);
+  const [emailThemes, setEmailThemes] = useState<string[]>([]);
+
+  useEffect(() => {
+    void fetch("/api/templates/email-themes")
+      .then((r) => r.json())
+      .then((b) => setEmailThemes(b.success ? b.data : []))
+      .catch(() => setEmailThemes([]));
+  }, []);
+
+  // A Markdown template and an HTML one are different bodies: switching starts from a starter
+  // (or the saved HTML), and nothing changes until Save.
+  const changeMode = (next: Mode) => {
+    const isMd = isMarkdownTemplate(html);
+    if (next === "markdown" && !isMd) {
+      setHtml(STARTER_MARKDOWN_TEMPLATE);
+      setMsg("Started a Markdown version. It replaces the HTML body when you save.");
+    } else if ((next === "html" || next === "visual") && isMd) {
+      if (!selected || isMarkdownTemplate(selected.htmlBody)) {
+        setMsg("This template is written in Markdown. Clone the shared template to start an HTML one.");
+        return;
+      }
+      setHtml(selected.htmlBody);
+    }
+    setMode(next);
+  };
 
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const previewSeq = useRef(0);
@@ -320,6 +345,8 @@ function TemplatesEditor() {
       setSubject(t.subject);
       setHtml(t.htmlBody);
       setText(t.textBody ?? "");
+      if (isMarkdownTemplate(t.htmlBody)) setMode("markdown");
+      else setMode((m) => (m === "markdown" ? "html" : m));
       setMsg(null);
       setFieldErrors({});
       setConfirmReset(false);
@@ -632,7 +659,7 @@ function TemplatesEditor() {
       return;
     }
 
-    if (mode === "html" && codeEditorRef.current) {
+    if ((mode === "html" || mode === "markdown") && codeEditorRef.current) {
       codeEditorRef.current.insertText(token);
       return;
     }
@@ -730,18 +757,21 @@ function TemplatesEditor() {
                   ? "Configure layout & branding visually"
                   : mode === "html"
                     ? "Syntax-highlighted HTML · Type {{ for variables"
-                    : "Plain-text preview & export body"}
+                    : mode === "markdown"
+                      ? "Markdown with an email theme · Type {{ for variables"
+                      : "Plain-text preview & export body"}
               </p>
             </div>
             <Select
               aria-label="Edit as"
               value={mode}
-              onChange={(e) => setMode(e.target.value as Mode)}
+              onChange={(e) => changeMode(e.target.value as Mode)}
               className="w-auto"
               data-testid="template-mode"
             >
               <option value="visual">Visual</option>
               <option value="html">HTML</option>
+              <option value="markdown">Markdown</option>
               <option value="text">Text</option>
             </Select>
           </CardHeader>
@@ -799,6 +829,39 @@ function TemplatesEditor() {
                   onFocus={() => { focusedField.current = "body"; }}
                   onBlur={() => setFieldErrors(validateFields())}
                 />
+              </div>
+            ) : mode === "markdown" ? (
+              <div className="space-y-3">
+                <div>
+                  <Label htmlFor="email-theme">Email theme</Label>
+                  <Select
+                    id="email-theme"
+                    value={templateTheme(html)}
+                    onChange={(e) => setHtml((src) => withTemplateTheme(src, e.target.value))}
+                    data-testid="email-theme"
+                  >
+                    {[...new Set([templateTheme(html), ...emailThemes])].map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </Select>
+                  <p className="mt-1 text-[12px] text-fg-muted">
+                    A theme is a CSS file in <code>email-themes/</code>. Argus writes its styles inline so Outlook shows them.
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="mb-0">Markdown source</Label>
+                  <TemplateCodeEditor
+                    ref={codeEditorRef}
+                    value={html}
+                    onChange={setHtml}
+                    variables={editorVariableOptions}
+                    testId="editor-markdown"
+                    onFocus={() => { focusedField.current = "body"; }}
+                    onBlur={() => setFieldErrors(validateFields())}
+                  />
+                </div>
               </div>
             ) : (
               <div>

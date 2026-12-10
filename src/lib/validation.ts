@@ -121,6 +121,24 @@ export const protectedPrincipalsSchema = z
   .max(200)
   .refine((list) => new Set(list.map((p) => `${p.kind}:${p.value.toLowerCase()}`)).size === list.length, "each entry may appear only once");
 
+/** 200 KB of image, base64-encoded (4/3), plus the data URL prefix. */
+export const TEMPLATE_IMAGE_MAX_CHARS = Math.ceil((200 * 1024 * 4) / 3) + 32;
+const TEMPLATE_IMAGE = /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+\/]+=*$/;
+
+/**
+ * Template variables: lower-case names, short text values, and images as PNG/JPEG/GIF
+ * data URLs up to 200 KB (used as {{logo}} and the like).
+ */
+export const templateVariablesSchema = z
+  .record(
+    z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, "Use lower-case letters, digits and _ (start with a letter)"),
+    z.string().max(TEMPLATE_IMAGE_MAX_CHARS).refine(
+      (v) => !v.startsWith("data:") || TEMPLATE_IMAGE.test(v),
+      "Images must be PNG, JPEG or GIF, 200 KB or smaller",
+    ).refine((v) => v.startsWith("data:") || v.length <= 500, "Text values must be 500 characters or fewer"),
+  )
+  .refine((r) => Object.keys(r).length <= 30, "At most 30 variables");
+
 export const settingsInputSchema = z.object({
   globalRecipients: z.array(z.string().email()).optional(),
   globalRecipientGroupIds: z.array(z.string().min(1)).optional(),
@@ -132,6 +150,7 @@ export const settingsInputSchema = z.object({
   fromAddress: z.string().email().nullable().optional(),
   replyTo: z.string().email().nullable().optional(),
   organizationDisplayName: z.string().trim().max(120).nullable().optional(),
+  templateVariables: templateVariablesSchema.optional(),
   // Failure alerts: notify admins after N consecutive failures (0 = disabled).
   alertThreshold: z.number().int().min(0).max(50).optional(),
   suppressEmptyReports: z.boolean().optional(),

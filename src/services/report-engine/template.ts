@@ -46,3 +46,6 @@ export function extractVariables(template: string): string[] {
   for (const m of template.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)) found.add(m[1]);
   return [...found];
 }
+
+/** reportType of templates that apply to every report (the shared default and its clones). */
+export const SHARED_TEMPLATE_TYPE = "*";

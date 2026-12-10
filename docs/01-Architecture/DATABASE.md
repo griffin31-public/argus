@@ -96,7 +96,7 @@ UTC strings; JSON columns use `text({ mode: "json" })` with a typed `$type<T>()`
 - **`vault`**: `id`, `key`, `value`, `iv`, `tag`, `updated_at`
 - **`integrations`**: `id`, `provider`, `name`, `status`, `config`, `last_health_check`, `error_message`, `created_at`, `updated_at`
 - **`webhooks`**: `id`, `integration_id`, `name`, `url`, `secret`, `include_full_html`, `payload_template`, `enabled`, `last_delivery_status`, `last_delivery_at`, `created_at`, `updated_at`
-- **`settings`**: `id`, `master_key_hash`, `global_recipients`, `global_recipient_group_ids`, `admin_contacts`, `last_permission_check`, `permission_status`, `language`, `timezone`, `retention_days`, `from_address`, `reply_to`, `organization_display_name`, `missing_permissions`, `alert_threshold`, `suppress_empty_reports`
+- **`settings`**: `id`, `master_key_hash`, `global_recipients`, `global_recipient_group_ids`, `admin_contacts`, `last_permission_check`, `permission_status`, `language`, `timezone`, `retention_days`, `from_address`, `reply_to`, `organization_display_name`, `template_variables`, `missing_permissions`, `alert_threshold`, `suppress_empty_reports`
 
 ---
 

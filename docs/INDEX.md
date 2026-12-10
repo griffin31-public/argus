@@ -36,6 +36,7 @@ Technical reference for contributors and operators extending Argus.
 | [UI](./01-Architecture/UI.md) | Pages, components, navigation |
 | [Testing](./01-Architecture/TESTING.md) | Test strategy, patterns, green gate |
 | [Write a Report](./04-Guides/write-a-report.md) | Build a community report (YAML + Markdown) |
+| [Email templates](./04-Guides/email-templates.md) | Markdown templates, email themes and template variables |
 
 ---
 

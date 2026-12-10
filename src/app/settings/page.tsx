@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { IconAlert } from "@/components/icons";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { SettingsGroup, SettingsRow } from "@/components/ui/settings-rows";
 import { ApiTokensAdmin } from "@/components/api-tokens-admin";
 import { ProtectedAccountsPanel } from "@/components/protected-accounts-card";
+import { TemplateVariablesEditor } from "@/components/template-variables-editor";
 
 interface GeneralState {
   adminContacts: string;
@@ -20,6 +22,7 @@ interface GeneralState {
   suppressEmptyReports: boolean;
   appVersion: string;
   masterKeyPresent: boolean;
+  templateVariables: { name: string; value: string }[];
 }
 
 const EMPTY: GeneralState = {
@@ -34,6 +37,7 @@ const EMPTY: GeneralState = {
   suppressEmptyReports: true,
   appVersion: "—",
   masterKeyPresent: true,
+  templateVariables: [],
 };
 
 const TIMEZONES = [
@@ -92,11 +96,12 @@ function parseList(s: string): string[] {
 }
 
 export default function GeneralSettingsPage() {
+  const router = useRouter();
   const [state, setState] = useState<GeneralState>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [panel, setPanel] = useState<"org" | "email" | "alerts" | "quiet" | "protected" | "api" | null>(null);
+  const [panel, setPanel] = useState<"org" | "email" | "vars" | "alerts" | "quiet" | "protected" | "api" | null>(null);
 
   const [windows, setWindows] = useState<MaintenanceWindowRow[]>([]);
   const [winKind, setWinKind] = useState<"recurring" | "oneoff">("recurring");
@@ -127,6 +132,7 @@ export default function GeneralSettingsPage() {
           suppressEmptyReports: d.suppressEmptyReports ?? true,
           appVersion: d.appVersion ?? "—",
           masterKeyPresent: d.masterKeyPresent ?? true,
+          templateVariables: Object.entries((d.templateVariables ?? {}) as Record<string, string>).map(([name, value]) => ({ name, value })),
         });
       })
       .finally(() => setLoaded(true));
@@ -212,6 +218,9 @@ export default function GeneralSettingsPage() {
         organizationDisplayName: state.organizationDisplayName.trim() || null,
         alertThreshold: Number(state.alertThreshold) || 0,
         suppressEmptyReports: state.suppressEmptyReports,
+        templateVariables: Object.fromEntries(
+          state.templateVariables.filter((v) => v.name.trim() !== "").map((v) => [v.name.trim(), v.value]),
+        ),
       }),
     });
     const body = await res.json();
@@ -268,6 +277,18 @@ export default function GeneralSettingsPage() {
           value={`${state.fromAddress || "The connected mailbox"}${state.replyTo ? ` · Reply-To ${state.replyTo}` : ""}`}
           onOpen={() => setPanel("email")}
           testId="row-email"
+        />
+        <SettingsRow
+          title="Email templates"
+          value="How report emails look: HTML or Markdown with a theme"
+          onOpen={() => router.push("/templates")}
+          testId="row-templates"
+        />
+        <SettingsRow
+          title="Template variables"
+          value={state.templateVariables.length ? state.templateVariables.map((v) => `{{${v.name}}}`).join(", ") : "None. Add a logo or contact email for report emails"}
+          onOpen={() => setPanel("vars")}
+          testId="row-vars"
         />
         <SettingsRow
           title="Alerts and history"
@@ -344,6 +365,15 @@ export default function GeneralSettingsPage() {
             <Label>Reply-To</Label>
             <Input type="email" value={state.replyTo} onChange={(e) => setState((s) => ({ ...s, replyTo: e.target.value }))} placeholder="Optional, e.g. soc@contoso.com" data-testid="reply-to" />
           </div>
+        </SidePanel>
+      )}
+
+      {panel === "vars" && (
+        <SidePanel testId="vars-panel" title="Template variables" subtitle="Values every report template can use" onClose={close} footer={saveBar}>
+          <TemplateVariablesEditor
+            value={state.templateVariables}
+            onChange={(templateVariables) => setState((s) => ({ ...s, templateVariables }))}
+          />
         </SidePanel>
       )}
 

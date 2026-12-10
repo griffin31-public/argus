@@ -57,6 +57,7 @@ COPY examples ./examples
 COPY community-reports ./community-reports
 COPY reports ./reports
 COPY automations ./automations
+COPY email-themes ./email-themes
 COPY scripts ./scripts
 COPY src ./src
 
