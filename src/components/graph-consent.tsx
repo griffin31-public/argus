@@ -304,7 +304,7 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
     return (
       <div className="mt-3 space-y-2" data-testid="graph-consent-compact">
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="solid" size="sm" onClick={() => void openAuthorize()} data-testid="authorize">
+          <Button type="button" variant="primary" size="sm" onClick={() => void openAuthorize()} data-testid="authorize">
             Authorize
           </Button>
           <Button type="button" variant="outline" size="sm" disabled={testing} onClick={() => void revalidate()} data-testid="recheck-permissions">

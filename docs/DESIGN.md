@@ -23,6 +23,18 @@ on Settings.
 
 Pages are full width. No tabs inside a page; split into rows or sidebar entries instead.
 
+Every page can carry one plain line under its title that says what it is for
+(`AppShell`'s `description`), e.g. "Every report and automation in this tenant. Click a row to edit it."
+
+- **Pulse cards** (`DashboardCard` in `src/components/dashboard/panels.tsx`): the title on the
+  left with an optional count badge, at most one quiet link on the right ("Open Activity",
+  "All jobs") or the card's own dropdowns, then the table edge to edge inside the card. Cards
+  stack, one per row. Times and counts are mono.
+- **List toolbar:** the list's table sits in one card; the top row of that card holds the
+  search (with the search icon), filter dropdowns that say their value ("Status: Any",
+  "Last run: Any"), tag chips, and the result count in mono on the right. When filters hide
+  everything, the card shows "Nothing matches these filters" and a `Clear filters` button.
+
 ## Side panel
 
 Every add and every edit happens in the side panel (`SidePanel` in `src/components/ui/side-panel.tsx`),
@@ -36,7 +48,13 @@ never in a form on the page and never on a separate edit page.
   action (`Save`, `Create …`) last, on the right, as the `solid` button.
 - Deleting lives last, in a **Danger zone** section, and asks before it deletes.
 - Reports and automations open it from the address (`?edit=job:<id>`, `?edit=automation:<id>`,
-  `?new=report:<type>`) through `EditPanelHost`, so any page can link to it.
+  `?new=report:<type>`, `?new=clone:<id>` for Duplicate) through `EditPanelHost`, so any page
+  can link to it. Old edit-page addresses (`/jobs/new`, `/jobs/<id>/edit`) only redirect there.
+- A form inside the panel is a `<form id=…>`; the footer's main button submits it with
+  `form={id}` (see `JobForm`'s `formId` / `onBusyChange`). The form shows its error at its top,
+  not next to the buttons.
+- Buttons that act on the thing right away (Run now, Test-send, Pause, Duplicate) sit in an
+  **Actions** section above the Danger zone, as `outline` buttons; only Save is `solid`.
 - Normal text size, same as pages.
 
 ## Controls
@@ -51,7 +69,8 @@ never in a form on the page and never on a separate edit page.
 - Tabs are allowed only for switching what a list shows (Jobs: All / Reports / Automations).
   Use `TabBar` (`src/components/ui/tabs.tsx`): one full-width bar, equal tabs, a 2px accent line
   under the active one.
-- Row actions in tables are text buttons at the end of the row, quiet until hover.
+- Row actions in tables are `link` text buttons at the end of the row (`Run`, `Logs`, `Edit`),
+  hidden until the row is hovered or focused.
 
 ## Words
 
@@ -70,7 +89,8 @@ never in a form on the page and never on a separate edit page.
 
 - Green = fine, amber = needs a look, red = broken or destructive, blue = Audit / informational.
 - A table status is a straight 2px coloured bar plus a word (`| Active`, `BarStatus`), not a
-  filled pill.
+  filled pill. Jobs keeps two apart: **Last run** (how it went: Fine, Needs a look, Failed) and
+  **Status** (what it does next: Active, Paused, Snoozed).
 - An automation's mode is a `ModeTag` (`src/components/ui/bar-status.tsx`): **Audit** has a
   dashed blue outline (changes nothing), **Enforce** is solid (makes real changes), **Rollback**
   is a quiet outline with a back arrow. The Kind cell reads `Automation [Audit]`.

@@ -279,7 +279,18 @@ function SidebarBody({
   );
 }
 
-export function AppShell({ title, actions, children }: { title: string; actions?: React.ReactNode; children: React.ReactNode }) {
+export function AppShell({
+  title,
+  description,
+  actions,
+  children,
+}: {
+  title: string;
+  /** One plain line under the title: what this page is for. */
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const me = useCurrentUser();
   const [navOpen, setNavOpen] = useState(false);
@@ -406,6 +417,11 @@ export function AppShell({ title, actions, children }: { title: string; actions?
 
         {/* Page content */}
         <main className="flex-1 px-4 py-6 sm:px-8">
+          {description && (
+            <p className="mb-6 max-w-3xl text-[15px] text-fg-muted" data-testid="page-description">
+              {description}
+            </p>
+          )}
           {children}
         </main>
       </div>
