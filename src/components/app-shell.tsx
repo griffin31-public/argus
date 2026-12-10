@@ -127,6 +127,9 @@ interface ShellHealth {
   aiEnabled?: boolean;
 }
 
+/** Last health answer, kept across page changes so the sidebar footer does not flash "Checking…". */
+let lastHealth: ShellHealth = { label: "Checking…", dotClass: "bg-sidebar-fg-muted/40", version: "" };
+
 async function signOut() {
   try {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -288,11 +291,9 @@ export function AppShell({
   const pathname = usePathname();
   const me = useCurrentUser();
   const [navOpen, setNavOpen] = useState(false);
-  const [health, setHealth] = useState<ShellHealth>({
-    label: "Checking…",
-    dotClass: "bg-sidebar-fg-muted/40",
-    version: "",
-  });
+  const [health, setHealthState] = useState<ShellHealth>(lastHealth);
+  const setHealth = (next: ShellHealth | ((h: ShellHealth) => ShellHealth)) =>
+    setHealthState((h) => (lastHealth = typeof next === "function" ? next(h) : next));
 
   useEffect(() => {
     let active = true;
