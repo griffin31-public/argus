@@ -302,6 +302,8 @@ export const settings = sqliteTable("settings", {
   fromAddress: text("from_address"),
   replyTo: text("reply_to"),
   organizationDisplayName: text("organization_display_name"),
+  // Values every report template can use as {{name}} (contact_email, a logo as a data URL, ...).
+  templateVariables: text("template_variables", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
   missingPermissions: text("missing_permissions", { mode: "json" }).$type<string[]>().notNull().default([]),
   // Failure alerts: notify adminContacts after this many consecutive failures (0 = off).
   alertThreshold: integer("alert_threshold").notNull().default(0),

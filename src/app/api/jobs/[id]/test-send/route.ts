@@ -58,6 +58,7 @@ export async function POST(req: Request, { params }: Ctx) {
       jobName: job.name,
       executionId: "test-send-0000",
       timezone: settings.timezone,
+      templateVariables: settings.templateVariables,
     });
     const template = templatesDao.resolve(job.templateId);
     const html = renderReport(input, template?.htmlBody);
