@@ -709,7 +709,7 @@ function TemplatesEditor() {
     );
 
   return (
-    <div className="mx-auto max-w-4xl space-y-3">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Select
           aria-label="Template"
