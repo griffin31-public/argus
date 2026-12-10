@@ -201,7 +201,7 @@ export function authMode(env: Record<string, string | undefined> = process.env):
   return env.ARGUS_AUTH_MODE === "off" ? "off" : "password";
 }
 
-function readCookie(header: string | null, name: string): string | undefined {
+export function readCookie(header: string | null, name: string): string | undefined {
   if (!header) return undefined;
   for (const part of header.split(";")) {
     const idx = part.indexOf("=");
