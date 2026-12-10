@@ -27,6 +27,8 @@ if (process.argv.includes("--check")) {
 
 process.env.ARGUS_PROCESS_ROLE = "worker";
 
+const { requireMasterKey } = await import("../src/config/master-key-file");
+requireMasterKey();
 const { getEnv } = await import("../src/config/env");
 const { ensureBackgroundStarted, stopBackground } = await import("../src/services/worker");
 const { closeDb, getRawDb } = await import("../src/db/client");

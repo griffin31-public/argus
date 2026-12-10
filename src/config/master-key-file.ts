@@ -17,6 +17,8 @@ export function loadMasterKeyFile(
   env: Record<string, string | undefined> = process.env,
   read: (path: string) => string = (p) => readFileSync(p, "utf8"),
 ): void {
+  // Compose passes `${ARGUS_MASTER_KEY:-}` through as "": that means unset.
+  if (env.ARGUS_MASTER_KEY === "") delete env.ARGUS_MASTER_KEY;
   const path = env.ARGUS_MASTER_KEY_FILE?.trim();
   if (!path) return;
   if (env.ARGUS_MASTER_KEY) {
@@ -33,6 +35,23 @@ export function loadMasterKeyFile(
   // Validated by the env schema like a key from the environment.
   env.ARGUS_MASTER_KEY = key;
   env.ARGUS_MASTER_KEY_FROM_FILE = path;
+}
+
+/**
+ * For the container entrypoints (web and worker): stop at start with a clear
+ * message when no key is configured, instead of running with a vault that can
+ * never be opened.
+ */
+export function requireMasterKey(
+  env: Record<string, string | undefined> = process.env,
+  read?: (path: string) => string,
+): void {
+  loadMasterKeyFile(env, read);
+  if (!env.ARGUS_MASTER_KEY) {
+    throw new Error(
+      "No master key: set ARGUS_MASTER_KEY (64 hex characters, `openssl rand -hex 32`) or ARGUS_MASTER_KEY_FILE in .env",
+    );
+  }
 }
 
 /**

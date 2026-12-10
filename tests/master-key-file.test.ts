@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { childEnv, loadMasterKeyFile } from "@/config/master-key-file";
+import { childEnv, loadMasterKeyFile, requireMasterKey } from "@/config/master-key-file";
 
 const KEY = "ab".repeat(32);
 const dir = mkdtempSync(join(tmpdir(), "argus-keyfile-"));
@@ -69,5 +69,23 @@ describe("ARGUS_MASTER_KEY_FILE", () => {
     loadMasterKeyFile(fromFile);
     expect(childEnv(fromFile)).toEqual({ ARGUS_MASTER_KEY_FILE: keyPath, PORT: "8100" });
     expect(childEnv({ ARGUS_MASTER_KEY: KEY })).toEqual({ ARGUS_MASTER_KEY: KEY });
+  });
+
+  test("an empty ARGUS_MASTER_KEY (Compose default) counts as unset", () => {
+    const env: Record<string, string | undefined> = { ARGUS_MASTER_KEY: "", ARGUS_MASTER_KEY_FILE: keyPath };
+    loadMasterKeyFile(env);
+    expect(env.ARGUS_MASTER_KEY).toBe(KEY);
+  });
+
+  test("requireMasterKey stops with a clear message when neither is set", () => {
+    expect(() => requireMasterKey({})).toThrow("No master key: set ARGUS_MASTER_KEY");
+    expect(() => requireMasterKey({ ARGUS_MASTER_KEY: "" })).toThrow("ARGUS_MASTER_KEY_FILE");
+  });
+
+  test("requireMasterKey accepts a key from the environment or the file", () => {
+    expect(() => requireMasterKey({ ARGUS_MASTER_KEY: KEY })).not.toThrow();
+    const env: Record<string, string | undefined> = { ARGUS_MASTER_KEY_FILE: keyPath };
+    requireMasterKey(env);
+    expect(env.ARGUS_MASTER_KEY).toBe(KEY);
   });
 });
