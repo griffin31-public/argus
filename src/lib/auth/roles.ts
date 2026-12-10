@@ -1,37 +1,27 @@
 /**
- * Role-based access (admin > operator > viewer), enforced centrally in the proxy.
+ * Role-based access (admin > viewer), enforced centrally in the proxy.
  *
- * - viewer:   read everything that is not a secret.
- * - operator: create, edit and run report jobs and automation policies (Audit only;
- *             Enforce is checked in the automation routes, since it depends on the body).
- * - admin:    everything, including users, integrations, secrets and tenant writes.
+ * - viewer: read everything that is not a secret.
+ * - admin:  everything, including users, integrations, secrets and tenant writes.
  *
  * One table decides the minimum role per request; anything not listed falls back to
- * "viewer for reads, operator for writes".
+ * "viewer for reads, admin for writes".
  */
-export type Role = "admin" | "operator" | "viewer";
+export type Role = "admin" | "viewer";
 
-export const ROLES: readonly Role[] = ["admin", "operator", "viewer"];
+export const ROLES: readonly Role[] = ["admin", "viewer"];
 
-export const ROLE_LABEL: Record<Role, string> = { admin: "Admin", operator: "Operator", viewer: "Viewer" };
+export const ROLE_LABEL: Record<Role, string> = { admin: "Admin", viewer: "Viewer" };
 
 export const ROLE_DESCRIPTION: Record<Role, string> = {
-  admin: "Everything, including users, integrations and switching automations to Enforce.",
-  operator: "Create, edit and run reports and automations (Audit mode only).",
+  admin: "Everything: reports, automations (including Enforce), users and integrations.",
   viewer: "Read-only: dashboard, activity, catalog and reports.",
 };
 
-const RANK: Record<Role, number> = { viewer: 0, operator: 1, admin: 2 };
+const RANK: Record<Role, number> = { viewer: 0, admin: 1 };
 
 export function hasRole(actual: Role, required: Role): boolean {
   return RANK[actual] >= RANK[required];
-}
-
-/** Highest of several roles (e.g. a user in more than one Entra group). */
-export function highestRole(roles: Iterable<Role>): Role | null {
-  let best: Role | null = null;
-  for (const r of roles) if (!best || RANK[r] > RANK[best]) best = r;
-  return best;
 }
 
 export function isRole(v: unknown): v is Role {
@@ -79,5 +69,5 @@ export function requiredRole(method: string, pathname: string): Role {
   for (const r of RULES) {
     if (r.test.test(pathname) && (!r.methods || r.methods.includes(m))) return r.role;
   }
-  return READ_METHODS.has(m) ? "viewer" : "operator";
+  return READ_METHODS.has(m) ? "viewer" : "admin";
 }

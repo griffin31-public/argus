@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 function fallbackRecipient(req: Request): string | undefined {
   const username = req.headers.get(USER_HEADER);
   const user = username ? usersDao.findByUsername(username) : undefined;
-  const candidates = [user?.email, user?.recoveryEmail, vaultService.isConfigured() ? vaultService.get("mailbox") : undefined];
+  const candidates = [user?.email, vaultService.isConfigured() ? vaultService.get("mailbox") : undefined];
   return candidates.map((c) => c?.trim()).find((c): c is string => !!c && c.includes("@"));
 }
 

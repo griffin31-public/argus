@@ -9,13 +9,13 @@ import { cn } from "@/lib/utils";
 import { AddUser } from "./users/add-user";
 import { NoticeBanner } from "./users/notice-banner";
 import { UserPanel } from "./users/user-panel";
-import { STATUS_META, call, mailNotice, statusOf, type CallResult, type MailResult, type Notice, type UserRow } from "./users/types";
+import { STATUS_META, call, statusOf, type CallResult, type Notice, type UserRow } from "./users/types";
 import { ROW_ACTIONS } from "@/components/ui/table";
 
-type SortKey = "email" | "role" | "joined" | "login" | "status";
+type SortKey = "user" | "role" | "joined" | "login" | "status";
 
 const SORTS: Record<SortKey, (u: UserRow) => string> = {
-  email: (u) => (u.email ?? u.username).toLowerCase(),
+  user: (u) => u.username,
   role: (u) => u.role,
   joined: (u) => u.createdAt,
   login: (u) => u.lastLoginAt ?? "",
@@ -24,7 +24,7 @@ const SORTS: Record<SortKey, (u: UserRow) => string> = {
 
 const STATUS_BAR: Record<ReturnType<typeof statusOf>, string> = {
   active: "bg-success",
-  invited: "bg-warning",
+  pending: "bg-warning",
   disabled: "bg-fg-muted/50",
 };
 
@@ -36,9 +36,7 @@ export function UsersAdmin() {
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "email", dir: "asc" });
-  // Whether Argus has a mailbox to send reset codes and one-time passwords from.
-  const [canMail, setCanMail] = useState(true);
+  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "user", dir: "asc" });
 
   const load = useCallback(async () => {
     const r = await call("/api/users");
@@ -50,9 +48,6 @@ export function UsersAdmin() {
   useEffect(() => {
     if (!isAdmin) return;
     void load();
-    void call("/api/auth/providers").then((r) => {
-      if (r.ok) setCanMail(Boolean((r.data as { passwordReset?: boolean }).passwordReset));
-    });
   }, [isAdmin, load]);
 
   if (!me) return <p className="text-sm text-fg-muted">Loading…</p>;
@@ -77,7 +72,7 @@ export function UsersAdmin() {
   const term = query.trim().toLowerCase();
   const shown = all.filter(
     (u) =>
-      [u.username, u.displayName, u.email, u.recoveryEmail].some((v) => v?.toLowerCase().includes(term)),
+      [u.username, u.displayName, u.email].some((v) => v?.toLowerCase().includes(term)),
   );
   const open = all.find((u) => u.id === selected);
 
@@ -104,14 +99,9 @@ export function UsersAdmin() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-fg-muted">Who can sign in to Argus, and what each person can do.</p>
         <Button variant="solid" className="shrink-0 whitespace-nowrap" onClick={() => setAdding(true)} data-testid="user-add-toggle">
-          <IconPlus className="h-3.5 w-3.5" /> Invite user
+          <IconPlus className="h-3.5 w-3.5" /> Add user
         </Button>
       </div>
-      {!canMail && (
-        <p className="text-xs text-fg-muted" data-testid="users-no-sender">
-          No sender mailbox is set up (Integrations), so Argus can&apos;t email passwords or reset codes.
-        </p>
-      )}
       {/* While the panel is open it shows the notice itself (the dialog covers the page). */}
       {!open && <NoticeBanner notice={notice} />}
 
@@ -129,11 +119,7 @@ export function UsersAdmin() {
         {adding && (
           <AddUser
             onClose={() => setAdding(false)}
-            onDone={async (n) => {
-              setAdding(false);
-              setNotice(n);
-              await load();
-            }}
+            onDone={load}
           />
         )}
 
@@ -144,7 +130,7 @@ export function UsersAdmin() {
           <table className="w-full text-sm" data-testid="users-table">
             <thead className="whitespace-nowrap border-b border-border-subtle text-left text-xs text-fg-muted">
               <tr>
-                {header("email", "Email")}
+                {header("user", "User")}
                 {header("role", "Role")}
                 {header("joined", "Joined")}
                 {header("login", "Last login")}
@@ -162,15 +148,6 @@ export function UsersAdmin() {
                     setNotice(null);
                     setSelected(u.id);
                   }}
-                  onReinvite={() =>
-                    void call(`/api/users/${u.id}/invite`, { method: "POST" }).then((r) =>
-                      setNotice(
-                        r.ok
-                          ? mailNotice(r.data as MailResult, `Invitation sent again to ${u.email ?? u.username}.`, "Invitation not resent")
-                          : { tone: "error", text: r.message ?? "Failed" },
-                      ),
-                    )
-                  }
                   onToggle={() =>
                     void act(
                       () => call(`/api/users/${u.id}`, { method: "PATCH", body: JSON.stringify({ disabled: !u.disabledAt }) }),
@@ -194,7 +171,6 @@ export function UsersAdmin() {
           key={open.id}
           user={open}
           self={open.username === me.username}
-          canMail={canMail}
           notice={notice}
           setNotice={setNotice}
           act={act}
@@ -228,13 +204,11 @@ function UserTableRow({
   user: u,
   self,
   onOpen,
-  onReinvite,
   onToggle,
 }: {
   user: UserRow;
   self: boolean;
   onOpen: () => void;
-  onReinvite: () => void;
   onToggle: () => void;
 }) {
   const status = statusOf(u);
@@ -243,12 +217,12 @@ function UserTableRow({
       <td className="px-3 py-3">
         {/* The keyboard way in: the whole row is also clickable. */}
         <button type="button" className="break-all text-left text-fg hover:underline" data-testid={`user-open-${u.username}`}>
-          {u.email ?? u.username}
+          {u.displayName ?? u.username}
         </button>
         {self && <span className="ml-2 text-[12px] text-fg-muted">(you)</span>}
-        {u.recoveryEmail && (
-          <div className="mt-0.5 break-all text-[12px] text-fg-muted" data-testid={`user-recovery-${u.username}`}>
-            Recovery: {u.recoveryEmail}
+        {(u.displayName || u.email) && (
+          <div className="mt-0.5 break-all text-[12px] text-fg-muted">
+            {[u.displayName ? u.username : null, u.email].filter(Boolean).join(" · ")}
           </div>
         )}
       </td>
@@ -265,7 +239,6 @@ function UserTableRow({
         {/* Shown when the row is hovered or focused. */}
         <span className={cn("inline-flex gap-4 text-fg-muted", ROW_ACTIONS)}>
           <RowAction label="Edit" onClick={onOpen} testId={`user-row-edit-${u.username}`} />
-          {status === "invited" && <RowAction label="Re-invite" onClick={onReinvite} testId={`user-row-reinvite-${u.username}`} />}
           {!self && (
             <RowAction
               label={u.disabledAt ? "Activate" : "Disable"}

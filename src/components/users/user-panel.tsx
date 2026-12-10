@@ -5,16 +5,15 @@ import { PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type Role } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
-import { EntraPersonPicker, type EntraPerson } from "./entra-person-picker";
 import { NoticeBanner } from "./notice-banner";
+import { OneTimePassword } from "./one-time-password";
 import { UserAvatar } from "./user-avatar";
 import { UserGroups } from "./user-groups";
-import { STATUS_META, call, mailNotice, statusOf, type CallResult, type MailResult, type Notice, type UserRow } from "./types";
+import { STATUS_META, call, statusOf, type CallResult, type Notice, type UserRow } from "./types";
 
 interface PanelProps {
   user: UserRow;
   self: boolean;
-  canMail: boolean;
   notice: Notice;
   setNotice: (n: Notice) => void;
   /** Run a change, show its result and reload the list. */
@@ -23,18 +22,19 @@ interface PanelProps {
 }
 
 /** Everything about one user, in a side panel. A native modal dialog: Esc and focus come free. */
-export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onClose }: PanelProps) {
+export function UserPanel({ user: u, self, notice, setNotice, act, onClose }: PanelProps) {
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [newPassword, setNewPassword] = useState<string | null>(null);
   const name = u.displayName ?? u.username;
   const status = statusOf(u);
-  const local = u.authSource === "local";
-  const resetBlocked = !u.email ? "Add an email first." : !canMail ? "Set up a sender mailbox first." : null;
   const patch = (body: object, success: string) =>
     act(() => call(`/api/users/${u.id}`, { method: "PATCH", body: JSON.stringify(body) }), success);
 
-  async function send(path: "password" | "invite", sent: string, what: string) {
-    const r = await call(`/api/users/${u.id}/${path}`, { method: "POST" });
-    setNotice(r.ok ? mailNotice(r.data as MailResult, sent, what) : { tone: "error", text: r.message ?? "Failed" });
+  async function resetPassword() {
+    setConfirmReset(false);
+    const r = await act(() => call(`/api/users/${u.id}/password`, { method: "POST" }), `New one-time password for ${name}. They were signed out everywhere.`);
+    if (r.ok) setNewPassword((r.data as { password: string }).password);
   }
 
   return (
@@ -48,26 +48,12 @@ export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onCl
           {self && <span className="ml-2 text-[12px] font-normal text-fg-muted">(you)</span>}
         </>
       }
-      subtitle={`${ROLE_LABEL[u.role]} · ${STATUS_META[status].label} · ${local ? "Password" : "Microsoft"}`}
+      subtitle={`${ROLE_LABEL[u.role]} · ${STATUS_META[status].label}`}
     >
           <NoticeBanner notice={notice} />
 
-          <PanelSection title="Sign-in & recovery">
-            {local ? (
-              <>
-                <EmailsForm key={`${u.email}|${u.recoveryEmail}`} user={u} onSave={(body) => patch(body, `Emails of ${name} saved.`)} />
-                <p className="text-xs text-fg-muted" data-testid={`user-reset-note-${u.username}`}>
-                  {u.email || u.recoveryEmail
-                    ? "Forgot password sends a code to the recovery email, or to the main email if there is none."
-                    : "Add an email so this user can reset a forgotten password with an emailed code."}
-                </p>
-              </>
-            ) : (
-              <p className="text-xs text-fg-muted">
-                Signs in with Microsoft as <span className="text-fg">{u.email ?? u.username}</span>. Email and password are
-                managed in Entra ID.
-              </p>
-            )}
+          <PanelSection title="Details">
+            <DetailsForm key={`${u.displayName}|${u.email}`} user={u} onSave={(body) => patch(body, `${name} saved.`)} />
           </PanelSection>
 
           <PanelSection title="Role">
@@ -91,32 +77,27 @@ export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onCl
           </PanelSection>
 
           <PanelSection title="Access">
-            {local && (
-              <>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="w-full"
-                  data-testid={`user-reset-${u.username}`}
-                  disabled={Boolean(resetBlocked)}
-                  onClick={() =>
-                    void send("password", `Emailed a new one-time password to ${u.email}.`, "Password reset")
-                  }
-                >
-                  Send one-time password
+            {newPassword ? (
+              <OneTimePassword username={u.username} password={newPassword} />
+            ) : confirmReset ? (
+              <div className="flex gap-2">
+                <Button size="sm" variant="danger" className="flex-1" data-testid={`user-reset-confirm-${u.username}`} onClick={() => void resetPassword()}>
+                  Reset and sign out
                 </Button>
-                {resetBlocked && <p className="text-xs text-fg-muted">{resetBlocked}</p>}
-              </>
-            )}
-            {status === "invited" && (
+                <Button size="sm" variant="outline" className="flex-1" onClick={() => setConfirmReset(false)}>
+                  Cancel
+                </Button>
+              </div>
+            ) : (
               <Button
                 size="sm"
                 variant="secondary"
                 className="w-full"
-                data-testid={`user-resend-${u.username}`}
-                onClick={() => void send("invite", `Invitation sent again to ${u.email ?? u.username}.`, "Invitation not resent")}
+                data-testid={`user-reset-${u.username}`}
+                title="Replace their password with a one-time password and sign them out everywhere"
+                onClick={() => setConfirmReset(true)}
               >
-                Resend invite
+                Reset password
               </Button>
             )}
             {!self && !u.disabledAt && (
@@ -181,15 +162,13 @@ export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onCl
 }
 
 
-/** Email and recovery email, saved together. Only changed fields are sent. */
-function EmailsForm({ user: u, onSave }: { user: UserRow; onSave: (body: object) => Promise<CallResult> }) {
+/** Name and email (where reports go), saved together. Only changed fields are sent. */
+function DetailsForm({ user: u, onSave }: { user: UserRow; onSave: (body: object) => Promise<CallResult> }) {
+  const [displayName, setDisplayName] = useState(u.displayName ?? "");
   const [email, setEmail] = useState(u.email ?? "");
-  const [recovery, setRecovery] = useState(u.recoveryEmail ?? "");
-  const [picking, setPicking] = useState(false);
-  const [picked, setPicked] = useState<EntraPerson | null>(null);
   const changes = {
+    ...(displayName !== (u.displayName ?? "") ? { displayName } : {}),
     ...(email !== (u.email ?? "") ? { email } : {}),
-    ...(recovery !== (u.recoveryEmail ?? "") ? { recoveryEmail: recovery } : {}),
   };
 
   return (
@@ -201,38 +180,17 @@ function EmailsForm({ user: u, onSave }: { user: UserRow; onSave: (body: object)
       }}
     >
       <div>
-        <Label htmlFor="panel-email">Email</Label>
-        <Input id="panel-email" type="email" placeholder="Not set" value={email} onChange={(e) => setEmail(e.target.value)} />
-        {picking ? (
-          <div className="mt-2">
-            <EntraPersonPicker
-              value={picked}
-              onChange={(p) => {
-                setPicked(p);
-                if (p) setEmail(p.email);
-              }}
-            />
-          </div>
-        ) : (
-          <button type="button" className="mt-1.5 text-[12px] font-medium text-primary hover:underline" onClick={() => setPicking(true)}>
-            Pick from Entra ID
-          </button>
-        )}
+        <Label htmlFor="panel-name">Name</Label>
+        <Input id="panel-name" placeholder="Not set" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
       </div>
       <div>
-        <Label htmlFor="panel-recovery">Recovery email</Label>
-        <Input
-          id="panel-recovery"
-          type="email"
-          placeholder="Optional, e.g. a personal address"
-          value={recovery}
-          onChange={(e) => setRecovery(e.target.value)}
-        />
-        <p className="mt-1.5 text-[12px] text-fg-muted">If set, password reset codes go here instead.</p>
+        <Label htmlFor="panel-email">Email</Label>
+        <Input id="panel-email" type="email" placeholder="Not set" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <p className="mt-1.5 text-[12px] text-fg-muted">Only used to send them reports. Never used to sign in.</p>
       </div>
       {Object.keys(changes).length > 0 && (
-        <Button size="sm" type="submit" variant="solid" data-testid="user-email-save">
-          Save emails
+        <Button size="sm" type="submit" variant="solid" data-testid="user-details-save">
+          Save
         </Button>
       )}
     </form>

@@ -5,41 +5,29 @@ export interface UserRow {
   username: string;
   role: Role;
   disabledAt: string | null;
-  authSource: "local" | "entra";
-  entraOid?: string | null;
   displayName: string | null;
   email: string | null;
-  recoveryEmail: string | null;
-  selfResetEnabled: boolean;
+  mustChangePassword: boolean;
   lastLoginAt: string | null;
   createdAt: string;
-  invitedAt: string | null;
 }
 
 export type Notice = { tone: "ok" | "warn" | "error"; text: string } | null;
 
-export type MailResult = { emailSent: boolean; emailError?: string };
-
 export type CallResult = { ok: boolean; data?: unknown; message?: string };
 
-/** Tell the admin whether the email went out, without ever showing a password. */
-export function mailNotice(r: MailResult | undefined, sent: string, what: string): Notice {
-  return r?.emailSent
-    ? { tone: "ok", text: sent }
-    : { tone: "warn", text: `${what}, but the email wasn't sent: ${r?.emailError ?? "unknown error"}` };
-}
+export type Status = "active" | "pending" | "disabled";
 
-export type Status = "active" | "invited" | "disabled";
-
+/** "pending": still on the one-time password from an admin (has not chosen their own yet). */
 export function statusOf(u: UserRow): Status {
   if (u.disabledAt) return "disabled";
-  if (u.authSource === "entra" && !u.lastLoginAt) return "invited";
+  if (u.mustChangePassword) return "pending";
   return "active";
 }
 
 export const STATUS_META: Record<Status, { label: string; cls: string }> = {
   active: { label: "Active", cls: "border-success/30 text-success" },
-  invited: { label: "Invited", cls: "border-info/30 text-info" },
+  pending: { label: "New password pending", cls: "border-info/30 text-info" },
   disabled: { label: "Disabled", cls: "border-border text-fg-muted" },
 };
 

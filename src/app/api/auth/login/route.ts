@@ -7,6 +7,7 @@ import { parseBody } from "@/lib/validation";
 import { logger } from "@/lib/logger";
 import { setSessionCookie } from "@/lib/auth/session-cookie";
 import { verifyLogin } from "@/services/auth/accounts";
+import { ensureFirstAdmin } from "@/services/auth/first-admin";
 import { auditDao } from "@/db/dao/audit";
 import type { User } from "@/db/schema";
 import { getClientIp } from "@/lib/request-origin";
@@ -29,6 +30,9 @@ export async function POST(req: Request) {
     if (!env.ARGUS_MASTER_KEY) {
       throw new UnauthorizedError("Sign-in is unavailable until ARGUS_MASTER_KEY is set");
     }
+
+    // A fresh install gets its admin before the first sign-in is checked.
+    await ensureFirstAdmin();
 
     let user: User;
     try {

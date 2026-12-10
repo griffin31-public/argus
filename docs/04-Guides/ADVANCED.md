@@ -119,9 +119,11 @@ Reports are sent from the configured sender address (**Settings → General → 
 
 ---
 
-## Password recovery and outbound URLs
+## First admin, password recovery and outbound URLs
 
-- **Reset a password from the host** (also creates the account if it does not exist):
+- **First admin:** set `ARGUS_ADMIN_USERNAME` (default `admin`) and `ARGUS_ADMIN_PASSWORD` (or `ARGUS_ADMIN_PASSWORD_FILE` for a Compose secret) before the first start. Leave the password empty and Argus generates one and prints it to its log once (`docker logs argus | grep "Admin password"`); it asks for a new one at first sign-in. These only seed an empty database.
+- **Other users:** an admin adds them under **Users & roles** and passes on the one-time password Argus shows once. A user who forgot their password asks an admin to reset it (a new one-time password, shown once). Nothing is emailed.
+- **Reset a password from the host** (for an admin who forgot theirs; also creates the account if it does not exist, and makes it an enabled admin):
 
   ```bash
   docker exec argus bun run auth:reset-password <username>
@@ -129,7 +131,6 @@ Reports are sent from the configured sender address (**Settings → General → 
   bun run auth:reset-password <username>
   ```
 
-- **Self-service Forgot password?** on the sign-in page: on for every active local password user with an email. Requires a sender mailbox. Argus emails an 8-digit code (to the recovery email if set; valid 10 minutes, 5 tries, max 5 requests/hour per username and 20 per address); a restart cancels pending resets. Before a sender mailbox is set up, any active password account can use **Forgot password?** and read the code from the Argus log (`docker logs argus 2>&1 | grep 'reset code'`). Set `ARGUS_RESET_CODE_LOG=off` to disable log fallback.
 - **Outgoing webhooks and AI endpoints:** webhooks cannot target loopback, private, link-local, or cloud metadata addresses (`169.254.169.254`). To allow an internal receiver such as n8n, list its host in `ARGUS_ALLOWED_PRIVATE_HOSTS`. AI model servers (such as Ollama or LM Studio) may be on your LAN, but never on link-local addresses.
 
 For sign-in throttling, session revocation, roles, and cross-site write protection, see [SECURITY.md](../01-Architecture/SECURITY.md).
@@ -149,9 +150,11 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 | `ARGUS_ALLOWED_PRIVATE_HOSTS` | — | Comma-separated private hosts/IPs that webhooks may call (e.g. `n8n.lan,10.0.0.9`) |
 | `ARGUS_MAX_CONCURRENT_RUNS` | `4` | Max reports and automations running at the same time |
 | `ARGUS_PROCESS_ROLE` | `all` | `all` = single container (default); `web` = UI/API only; `worker` = scheduler + runs (`docker-compose.worker.yml`) |
-| `ARGUS_AUTH_MODE` | `password` | Sign-in gate (`password` = username/password or Microsoft; `off` only on an unreachable host; `access-key` accepted as an old alias) |
+| `ARGUS_ADMIN_USERNAME` | `admin` | First admin's username (used once, on an empty database) |
+| `ARGUS_ADMIN_PASSWORD` | — | First admin's password; empty = generated and printed to the log |
+| `ARGUS_ADMIN_PASSWORD_FILE` | — | Read the first admin's password from a file (Compose secret); do not set both |
+| `ARGUS_AUTH_MODE` | `password` | Sign-in gate (`password` = username and password; `off` only on an unreachable host; `access-key` accepted as an old alias) |
 | `ARGUS_ACCESS_KEY_MODE` | `on` | Set `off` to disable the derived machine key once scripts use API tokens from **Settings → API** |
-| `ARGUS_RESET_CODE_LOG` | `on` | Set `off` to stop logging forgot-password reset codes when no sender mailbox is configured |
 | `ARGUS_TLS` | `on` | Container HTTPS on `PORT` (`off` serves plain HTTP) |
 | `ARGUS_MEM_LIMIT` | `2g` | Docker Compose container memory limit |
 
@@ -163,10 +166,10 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 |---------|-----|
 | `/api/health` 500 `no such table: vault` | Run `bun run db:migrate && bun run db:seed` (`install.sh` runs these for you). |
 | `docker compose down` errors about `ARGUS_MASTER_KEY` | Export the key first: `export ARGUS_MASTER_KEY=$(grep ^ARGUS_MASTER_KEY= .env \| cut -d= -f2)`. |
-| "Wrong setup code" on first run | Read the code with `docker exec argus bun run auth:setup-code` or `docker logs argus`. It changes if `ARGUS_MASTER_KEY` changes. |
-| Forgot the password | Use **Forgot password?** on the sign-in page if enabled, or run `docker exec argus bun run auth:reset-password <username>`. |
+| First admin password missing from the log | It is printed once, when Argus creates the admin. Run `docker exec argus bun run auth:reset-password admin` for a new one. |
+| Forgot the password | Ask an admin to reset it under **Users & roles**, or run `docker exec argus bun run auth:reset-password <username>`. |
 | "Too many failed attempts" | Wait the time shown or sign in from another device; an admin can also reset the password. |
-| Can't reach Argus from another machine | Use `https://` (plain HTTP is refused), make sure `ARGUS_BIND` is not `127.0.0.1`, and add the hostname or IP to `ARGUS_TLS_HOSTNAMES`. |
+| Can't reach Argus from another machine | Use `https://` (plain HTTP is refused), set `ARGUS_BIND=0.0.0.0` in `.env` (the default `127.0.0.1` keeps Argus on the host), and add the hostname or IP to `ARGUS_TLS_HOSTNAMES`. |
 | Browser says the certificate is not trusted | Expected for the self-signed certificate. Compare its fingerprint in `docker logs argus`, or mount your own cert with `ARGUS_TLS_CERT_FILE`/`ARGUS_TLS_KEY_FILE`. |
 | Port 8100 in use | Set `PORT`, run `./install.sh dev` (port `8101`), or stop the other process. |
 | Credentials won't decrypt after a key change | Restore the original `ARGUS_MASTER_KEY` from your `.env` backup, or re-enter credentials in **Settings → Integrations**. |

@@ -6,22 +6,24 @@ import { join } from "node:path";
 const MASTER = "c".repeat(64);
 const dir = mkdtempSync(join(tmpdir(), "argus-auth-"));
 const prev = { key: process.env.ARGUS_MASTER_KEY, db: process.env.ARGUS_DB_PATH, mode: process.env.ARGUS_AUTH_MODE };
+const ADMIN_ENV = ["ARGUS_ADMIN_USERNAME", "ARGUS_ADMIN_PASSWORD", "ARGUS_ADMIN_PASSWORD_FILE"] as const;
+for (const k of ADMIN_ENV) delete process.env[k];
 process.env.ARGUS_DB_PATH = join(dir, "test.db");
 process.env.ARGUS_MASTER_KEY = MASTER;
 delete process.env.ARGUS_AUTH_MODE;
 
 const { runMigrations } = await import("../src/db/migrate");
-const { closeDb } = await import("../src/db/client");
+const { closeDb, getRawDb } = await import("../src/db/client");
 const { usersDao } = await import("../src/db/dao/users");
 const { auditDao } = await import("../src/db/dao/audit");
 const accounts = await import("../src/services/auth/accounts");
+const { ensureFirstAdmin } = await import("../src/services/auth/first-admin");
 const setupRoute = await import("../src/app/api/auth/setup/route");
 const loginRoute = await import("../src/app/api/auth/login/route");
 const logoutRoute = await import("../src/app/api/auth/logout/route");
 const passwordRoute = await import("../src/app/api/auth/password/route");
 const meRoute = await import("../src/app/api/auth/me/route");
-const { readSessionToken, SESSION_COOKIE, deriveSetupCode } = await import("../src/lib/auth/access");
-const CODE = await deriveSetupCode(MASTER);
+const { readSessionToken, SESSION_COOKIE } = await import("../src/lib/auth/access");
 
 beforeAll(() => {
   runMigrations();
@@ -30,6 +32,7 @@ beforeAll(() => {
 afterAll(() => {
   closeDb();
   rmSync(dir, { recursive: true, force: true });
+  for (const k of ADMIN_ENV) delete process.env[k];
   for (const [k, v] of [["ARGUS_MASTER_KEY", prev.key], ["ARGUS_DB_PATH", prev.db], ["ARGUS_AUTH_MODE", prev.mode]] as const) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
@@ -49,56 +52,81 @@ const cookieUser = async (res: Response) => {
   return readSessionToken(MASTER, token);
 };
 
-describe("first-run setup", () => {
-  test("reports that setup is needed", async () => {
-    const b = await (await setupRoute.GET()).json();
-    expect(b.data).toEqual({ needsSetup: true, minPasswordLength: 10 });
+describe("first admin from the host", () => {
+  const lines: string[] = [];
+  const log = (l: string) => void lines.push(l);
+  const reset = () => {
+    getRawDb().run("DELETE FROM users");
+    for (const k of ADMIN_ENV) delete process.env[k];
+    lines.length = 0;
+  };
+
+  test("no password set: generates one, prints it once to the log, and asks for a new one at first sign-in", async () => {
+    reset();
+    const r = await ensureFirstAdmin({ log });
+    expect(r).toMatchObject({ created: true, username: "admin" });
+    expect(r.generatedPassword).toHaveLength(24);
+    expect(lines.join("\n")).toContain(`Admin password: ${r.generatedPassword}`);
+    const u = usersDao.findByUsername("admin")!;
+    expect(u).toMatchObject({ role: "admin", mustChangePassword: true });
+    expect(u.passwordHash.startsWith("$argon2id$")).toBe(true);
+    expect((await accounts.verifyLogin("admin", r.generatedPassword!)).username).toBe("admin");
+    // Only once: an existing account means nothing more is created or printed.
+    lines.length = 0;
+    expect(await ensureFirstAdmin({ log })).toEqual({ created: false });
+    expect(lines).toEqual([]);
+    expect(usersDao.count()).toBe(1);
+    accounts.resetAuthState();
   });
 
-  test("rejects a short password and a bad username", async () => {
-    expect((await setupRoute.POST(post("/api/auth/setup", { username: "admin", password: "short", setupCode: CODE }))).status).toBe(400);
-    expect((await setupRoute.POST(post("/api/auth/setup", { username: "a b", password: "long-enough-pw", setupCode: CODE }))).status).toBe(400);
-    expect(usersDao.count()).toBe(0);
+  test("concurrent first calls create one admin", async () => {
+    reset();
+    const [a, b] = await Promise.all([ensureFirstAdmin({ log }), ensureFirstAdmin({ log })]);
+    expect(usersDao.count()).toBe(1);
+    expect(a.generatedPassword).toBe(b.generatedPassword!);
   });
 
-  test("refuses without the setup code from the log, and slows down repeated guesses", async () => {
-    const none = await setupRoute.POST(post("/api/auth/setup", { username: "admin", password: "correct horse battery" }));
-    expect(none.status).toBe(400);
-    expect((await none.json()).error.fields).toEqual({ setupCode: "Wrong setup code" });
-    for (const code of ["0000-0000-0000-0000", "1111-1111-1111-1111"]) {
-      await setupRoute.POST(post("/api/auth/setup", { username: "admin", password: "correct horse battery", setupCode: code }));
-    }
-    const slowed = await setupRoute.POST(post("/api/auth/setup", { username: "admin", password: "correct horse battery", setupCode: CODE }));
-    expect((await slowed.json()).error.message).toMatch(/Too many failed attempts/);
+  test("ARGUS_ADMIN_PASSWORD_FILE is read; never printed; both variables at once is an error", async () => {
+    reset();
+    process.env.ARGUS_ADMIN_USERNAME = "Root";
+    process.env.ARGUS_ADMIN_PASSWORD_FILE = "/run/secrets/argus_admin_password";
+    const r = await ensureFirstAdmin({ log, read: () => "from the secret file\n" });
+    expect(r).toEqual({ created: true, username: "root" });
+    expect(lines.join("\n")).not.toContain("from the secret file");
+    expect(usersDao.findByUsername("root")!.mustChangePassword).toBe(false);
+    expect((await accounts.verifyLogin("root", "from the secret file")).username).toBe("root");
+
+    reset();
+    process.env.ARGUS_ADMIN_PASSWORD = "x".repeat(12);
+    process.env.ARGUS_ADMIN_PASSWORD_FILE = "/run/secrets/p";
+    await expect(ensureFirstAdmin({ log, read: () => "y".repeat(12) })).rejects.toThrow(/not both/);
     expect(usersDao.count()).toBe(0);
     accounts.resetAuthState();
   });
 
-  test("requires an email address for the first admin", async () => {
-    for (const email of [undefined, "", "not-an-email"]) {
-      const res = await setupRoute.POST(post("/api/auth/setup", { username: "admin", password: "correct horse battery", setupCode: CODE, email }));
-      expect(res.status).toBe(400);
-      expect((await res.json()).error.fields).toEqual({ email: "Enter a valid email address" });
-    }
+  test("a too-short ARGUS_ADMIN_PASSWORD creates nothing", async () => {
+    reset();
+    process.env.ARGUS_ADMIN_PASSWORD = "short";
+    await expect(ensureFirstAdmin({ log })).rejects.toThrow(/too short/);
     expect(usersDao.count()).toBe(0);
   });
 
-  test("creates the admin (argon2id, lowercased) and signs it in", async () => {
-    // Case, spaces and dashes in the typed code do not matter.
-    const typed = ` ${CODE.replaceAll("-", "").toLowerCase()} `;
-    const res = await setupRoute.POST(post("/api/auth/setup", { username: "Admin", password: "correct horse battery", setupCode: typed, email: "Admin@Contoso.com" }));
-    expect(res.status).toBe(200);
-    expect(await cookieUser(res)).toBe("admin");
+  test("the sign-in page's setup check creates the admin from ARGUS_ADMIN_PASSWORD and says it's a first run", async () => {
+    reset();
+    process.env.ARGUS_ADMIN_USERNAME = "Admin";
+    process.env.ARGUS_ADMIN_PASSWORD = "correct horse battery";
+    const b = await (await setupRoute.GET()).json();
+    expect(b.data).toEqual({ firstRun: true, containerName: "argus" });
     const u = usersDao.findByUsername("admin")!;
-    expect(u.passwordHash.startsWith("$argon2id$")).toBe(true);
+    expect(u).toMatchObject({ role: "admin", mustChangePassword: false });
     expect(u.passwordHash).not.toContain("correct horse");
-    expect(u.email).toBe("admin@contoso.com");
-  });
 
-  test("cannot run twice", async () => {
-    const res = await setupRoute.POST(post("/api/auth/setup", { username: "eve", password: "another password", setupCode: CODE }));
-    expect(res.status).toBe(409);
-    expect((await (await setupRoute.GET()).json()).data.needsSetup).toBe(false);
+    // The variables only seed an empty database.
+    process.env.ARGUS_ADMIN_PASSWORD = "a different password";
+    await setupRoute.GET();
+    expect(usersDao.count()).toBe(1);
+    await expect(accounts.verifyLogin("admin", "a different password")).rejects.toThrow(/incorrect/);
+    accounts.resetAuthState();
   });
 });
 
@@ -113,6 +141,8 @@ describe("sign-in", () => {
     expect(cookie).not.toContain("secure");
     expect(await cookieUser(res)).toBe("admin");
     expect(usersDao.findByUsername("admin")!.lastLoginAt).not.toBeNull();
+    // Someone has signed in: the sign-in page stops showing the first-run hint.
+    expect((await (await setupRoute.GET()).json()).data.firstRun).toBe(false);
   });
 
   test("Secure cookie behind HTTPS", async () => {

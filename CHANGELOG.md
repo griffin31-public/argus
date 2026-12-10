@@ -16,6 +16,12 @@ All notable changes to Argus are documented here. Format follows
   ask for `GroupMember.Read.All`, and the CA baseline guardrail for `User.Read.All`.
 
 ### Changed
+- **Simpler sign-in and users** — the host decides who runs Argus, like pgAdmin. The first admin comes
+  from `ARGUS_ADMIN_USERNAME` / `ARGUS_ADMIN_PASSWORD` (or `_FILE`), or Argus generates a password and
+  prints it to its log; this replaces the setup code. Admins add users and reset passwords on the Users
+  page, and Argus shows a one-time password once instead of emailing it. Two roles: Admin and Viewer.
+  Docker Compose now publishes the port on `127.0.0.1` by default; set `ARGUS_BIND=0.0.0.0` to reach
+  Argus from other machines.
 - **Tier-0 automations are marked** — the catalog and the automation integration page warn when an automation
   needs a permission that lets the app grant itself more access (`Application.ReadWrite.All`,
   `RoleManagement.ReadWrite.Directory`), with steps to protect the app.
@@ -30,6 +36,12 @@ All notable changes to Argus are documented here. Format follows
   automation apps need a re-grant.
 - **Safer defaults** — Intune retire, joiner/mover member removal, disabled-user group removal and compromise
   confirmation (risky users and workload identities) are now opt-in.
+
+### Removed
+- **Forgot password by email**, recovery emails, invitation emails and **Sign in with Microsoft**.
+  Admins reset passwords on the Users page; `bun run auth:reset-password` recovers any account.
+- **The Operator role.** Upgrading turns Operators (users and API tokens) into Viewers. Accounts that
+  signed in with Microsoft are disabled; an admin can enable one and give it a password.
 
 ### Fixed
 - Catalog review fixes for all 19 automations and the built-in reports (see `docs/04-Guides/automations.md`):

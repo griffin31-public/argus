@@ -53,24 +53,21 @@ The proxy also answers `403 PasswordChangeRequired` while a user still has a one
 
 `src/proxy.ts` checks every request before it reaches a handler.
 
-- **Who can call:** a signed-in user (password or Microsoft session cookie), an API token on
+- **Who can call:** a signed-in user (session cookie), an API token on
   `/api/v1`, or a script with `Authorization: Bearer <access key>` (print the derived machine key
   with `bun run --silent auth:access-key`, or `docker exec argus bun run --silent auth:access-key`;
-  set `ARGUS_ACCESS_KEY_MODE=off` once scripts use API tokens). Public paths are the sign-in,
-  first-run setup and forgot-password flows, `GET /api/auth/providers` and the minimal
-  `GET /api/health`.
-- **Roles:** `viewer` < `operator` < `admin` (`src/lib/auth/roles.ts`). Reads need viewer and writes
-  need operator, unless a rule says otherwise. Admin only: users, API tokens, vault, backups,
-  integration setup and every integration write, settings writes, AI settings writes, approving AI
-  proposals, rolling back automation actions, one-click provisioning, and recipient-group writes.
-  Switching an automation to Enforce is checked in the automation routes and needs admin.
+  set `ARGUS_ACCESS_KEY_MODE=off` once scripts use API tokens). Public paths are sign-in and sign-out,
+  the first-run check `GET /api/auth/setup` and the minimal `GET /api/health`.
+- **Roles:** `viewer` < `admin` (`src/lib/auth/roles.ts`). Reads need viewer and writes need admin,
+  unless a rule says otherwise (your own password and sessions, template preview). Some reads are
+  admin only too: users, API tokens, vault, backups and integration setup.
 - **API tokens** (`argus_pat_…`, created on Settings → API) carry their own role and expiry.
   They work **only** on `/api/v1/…`; the unversioned `/api/…` refuses them with 403.
 - **Cross-site writes** (another site's page sending POST/PUT/PATCH/DELETE) are refused with 403.
 - **Sign-in throttling:** repeated failures slow sign-in down per address instead of locking the
   account. There is no general API rate limit.
 
-See [SECURITY.md](./SECURITY.md) for sessions, the setup code and the access key.
+See [SECURITY.md](./SECURITY.md) for the first admin, sessions and the access key.
 
 ## External API (`/api/v1`)
 
@@ -98,26 +95,17 @@ Generated from the route files on `dev`. Roles follow the rules above.
 
 | Method | Path | What it does |
 |---|---|---|
-| `POST` | `/api/auth/email` | Change your own email; the current password is required. |
-| `POST` | `/api/auth/forgot` | Public. Email a reset code if the account may reset itself. |
-| `POST` | `/api/auth/forgot/reset` | Public. Set the new password; needs the verify step's cookie. |
-| `POST` | `/api/auth/forgot/verify` | Public. Trade the emailed code for a one-time ticket cookie. |
 | `POST` | `/api/auth/login` | Username + password → 12-hour session cookie. |
 | `POST` | `/api/auth/logout` | Clear the session cookie. |
 | `GET` | `/api/auth/me` | The signed-in identity and role (set by the proxy), plus display details. |
-| `GET` | `/api/auth/microsoft/callback` | Public. Microsoft redirects here after sign-in. |
-| `GET` | `/api/auth/microsoft/start` | Public. Begin "Sign in with Microsoft". |
 | `POST` | `/api/auth/password` | Change the signed-in user's password. |
-| `GET` | `/api/auth/providers` | Public. Which sign-in methods the login page should offer. |
 | `POST` | `/api/auth/sessions/revoke` | Sign the current user out of every other browser and device. |
-| `GET` | `/api/auth/setup` | Public. Does Argus still need its first account? |
-| `POST` | `/api/auth/setup` | Create the first admin account and sign it in. |
+| `GET` | `/api/auth/setup` | Public. Creates the first admin from `ARGUS_ADMIN_*` if there is no account; says whether anyone has signed in yet. |
 | `GET` | `/api/users` | Every account (no password hashes). |
-| `POST` | `/api/users` | Invite someone from Entra ID, or add a password account. |
-| `PATCH` | `/api/users/{id}` | Role, disable/enable, email. |
+| `POST` | `/api/users` | Add a user; returns their one-time password once. |
+| `PATCH` | `/api/users/{id}` | Role, disable/enable, name, email. |
 | `DELETE` | `/api/users/{id}` | Remove an account. |
-| `POST` | `/api/users/{id}/invite` | Email the invitation again. |
-| `POST` | `/api/users/{id}/password` | Email the user a new one-time password. |
+| `POST` | `/api/users/{id}/password` | New one-time password (returned once); signs the user out everywhere. |
 | `POST` | `/api/users/{id}/sessions/revoke` | Sign this user out of every browser and device. |
 
 ### API tokens

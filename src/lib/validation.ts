@@ -344,7 +344,7 @@ export const activityQuerySchema = z.object({
 /** Body of POST /api/api-tokens. */
 export const apiTokenCreateSchema = z.object({
   name: z.string().trim().min(1, "Give the token a name").max(80),
-  role: z.enum(["admin", "operator", "viewer"]).default("viewer"),
+  role: z.enum(["admin", "viewer"]).default("viewer"),
   expiresInDays: z.number().int().min(1).max(365).nullable().default(90).describe("Days until it expires; null = never"),
 });
 

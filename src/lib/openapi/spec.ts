@@ -75,7 +75,7 @@ export function buildOpenApiSpec(opts: { version: string; serverUrl?: string }):
       version: opts.version,
       description:
         "External API of Argus. Authenticate with an API token from Settings → API: " +
-        "`Authorization: Bearer argus_pat_…`. Each token has a role (Viewer, Operator, Admin), " +
+        "`Authorization: Bearer argus_pat_…`. Each token has a role (Viewer or Admin), " +
         "an optional expiry, and can be revoked at any time. Every response uses the envelope " +
         "`{ success, data, meta? }` or `{ success: false, error: { code, message, fields? } }`.",
     },

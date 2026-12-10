@@ -8,8 +8,6 @@ export interface CurrentUser {
   role: Role;
   displayName: string | null;
   email: string | null;
-  recoveryEmail: string | null;
-  authSource: "local" | "entra";
   mustChangePassword: boolean;
 }
 

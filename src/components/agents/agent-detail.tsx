@@ -121,7 +121,7 @@ export function AgentDetail({ id }: { id: string }) {
   }
 
   const { agent } = data;
-  const canEdit = me?.role === "admin" || me?.role === "operator";
+  const canEdit = me?.role === "admin";
 
   return (
     <div className="space-y-6" data-testid="agent-detail">
