@@ -1,8 +1,8 @@
 # Email templates
 
 Every report email is built from a template (**Templates** in the sidebar). The page
-opens on **Preview**: the email as it will arrive, filled with a report's sample or
-live data. **Write** is where you change it.
+opens on **Write**, where you change it. **Preview** shows the email as it will arrive,
+filled with a report's sample or live data.
 
 ## Writing a template
 

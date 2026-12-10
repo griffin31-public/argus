@@ -180,7 +180,7 @@ function TemplatesEditor() {
   const reportParam = useSearchParams().get("report");
   const [templates, setTemplates] = useState<Template[]>([]);
   const [selected, setSelected] = useState<Template | null>(null);
-  const [tab, setTab] = useState<Tab>("preview");
+  const [tab, setTab] = useState<Tab>("write");
 
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
@@ -742,11 +742,11 @@ function TemplatesEditor() {
         </div>
 
         <div role="tablist" className="flex gap-1 border-b border-border-subtle px-4">
-          <button type="button" role="tab" aria-selected={tab === "preview"} className={tabClass("preview")} onClick={() => setTab("preview")} data-testid="tab-preview">
-            Preview
-          </button>
           <button type="button" role="tab" aria-selected={tab === "write"} className={tabClass("write")} onClick={() => setTab("write")} data-testid="tab-write">
             Write{isDirty ? " •" : ""}
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "preview"} className={tabClass("preview")} onClick={() => setTab("preview")} data-testid="tab-preview">
+            Preview
           </button>
         </div>
 

@@ -69,9 +69,10 @@ test.describe("Argus — navigation & workflows", () => {
 
   test("templates: deep-link previews the shared template as that report (UX-T)", async ({ page }) => {
     await page.goto("/templates?report=risky-users");
-    // The page opens on the preview of the one shared template, with the deep-linked report data.
+    // The page opens on Write; Preview shows the one shared template with the deep-linked report data.
     await expect(page.getByTestId("template-picker")).toContainText("Shared report template");
-    await expect(page.getByTestId("tab-preview")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("tab-write")).toHaveAttribute("aria-selected", "true");
+    await page.getByTestId("tab-preview").click();
     await expect(page.getByTestId("preview-report")).toHaveValue("risky-users");
     const frame = page.frameLocator('iframe[title="preview"]');
     await expect(frame.locator("body")).toContainText("Risky Users Report", { timeout: 10_000 });
@@ -87,6 +88,7 @@ test.describe("Argus — navigation & workflows", () => {
       await expect(page).toHaveURL(/\/templates$/);
 
       const frame = page.frameLocator('iframe[title="preview"]');
+      await page.getByTestId("tab-preview").click();
       await expect(frame.locator("h1").first()).toHaveAttribute("style", /font-size: 20px/, { timeout: 10_000 });
 
       await page.getByTestId("tab-write").click();
@@ -319,7 +321,7 @@ test.describe("Argus — navigation & workflows", () => {
 
   test("templates: clone, dirty indicator, and delete custom template", async ({ page }) => {
     await page.goto("/templates?report=risky-users");
-    await expect(page.getByTestId("preview-subject")).toBeVisible();
+    await expect(page.getByTestId("editor-markdown")).toBeVisible();
 
     await page.getByTestId("clone-template").click();
     await expect(page.getByTestId("template-name")).toHaveValue(/\(copy\)$/);
