@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { useCurrentUser } from "@/lib/use-current-user";
 import { AgentPanel } from "./agent-panel";
 import { agentApi, RunStatus, scheduleLabel, SeverityCounts, type AgentListItem, type AgentsIndex } from "./shared";
+import { ROW_ACTIONS } from "@/components/ui/table";
 
 export type InvestigationsTab = "investigations" | "proposals";
 
@@ -196,7 +197,7 @@ export function AgentsClient() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="opacity-70 group-hover:opacity-100"
+                          className={ROW_ACTIONS}
                           disabled={!data.ai.enabled || running || busy !== null}
                           onClick={() => void run(a)}
                           data-testid={`agent-run-${a.id}`}
