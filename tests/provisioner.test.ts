@@ -15,8 +15,10 @@ const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
 const { settingsDao } = await import("../src/db/dao/settings");
 
-beforeAll(() => runMigrations());
+const savedSetupFlow = process.env.ARGUS_M365_SETUP_FLOW;
+beforeAll(() => { process.env.ARGUS_M365_SETUP_FLOW = "device-code"; runMigrations(); });
 afterAll(() => {
+  if (savedSetupFlow === undefined) delete process.env.ARGUS_M365_SETUP_FLOW; else process.env.ARGUS_M365_SETUP_FLOW = savedSetupFlow;
   closeDb();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -359,4 +361,34 @@ describe("One-click Azure provisioner", () => {
     expect(failed.correlationId).toBe("corr-login-1");
     expect(failed.steps.find((s) => s.id === "login")?.status).toBe("error");
   });
+});
+
+
+test("automatic bootstrap creates the tenant app and saves a certificate without manual registration", async () => {
+  const tenant = vaultService.get("tenantId");
+  const client = vaultService.get("clientId");
+  const flow = process.env.ARGUS_M365_SETUP_FLOW;
+  process.env.ARGUS_M365_SETUP_FLOW = "auto";
+  vaultService.remove("tenantId"); vaultService.remove("clientId");
+  try {
+    const mock = makeMockFetch({ mode: "create" });
+    const session = await startDeploySession({ mode: "create", origin: "https://argus.contoso.com" }, { fetch: mock.fetchImpl });
+    expect(session.authFlow).toBe("device-code");
+    await pollDeploySession(session.id, { fetch: mock.fetchImpl });
+    const done = await pollDeploySession(session.id, {
+      fetch: mock.fetchImpl, sleep: async () => {}, waitForPipeline: true,
+      testConnection: async () => ({ ok: true, authMode: "certificate", steps: { auth: { ok: true, latencyMs: 1 }, permissions: { ok: true, readable: true, granted: requiredScopes(), missing: [] }, mailbox: { ok: true } } }),
+    });
+    expect(done.phase).toBe("succeeded");
+    expect(mock.stats().createdApp).toBe(true);
+    expect(vaultService.authMode()).toBe("certificate");
+    expect(vaultService.get("clientId")).toBe(APP_ID);
+    const later = await startDeploySession({ mode: "scope", origin: "https://argus.contoso.com" }, { fetch: mock.fetchImpl });
+    expect(later.authFlow).toBe("auth-code");
+    expect(later.deviceCode).toBeUndefined();
+  } finally {
+    if (flow === undefined) delete process.env.ARGUS_M365_SETUP_FLOW; else process.env.ARGUS_M365_SETUP_FLOW = flow;
+    if (tenant === undefined) vaultService.remove("tenantId"); else vaultService.set("tenantId", tenant);
+    if (client === undefined) vaultService.remove("clientId"); else vaultService.set("clientId", client);
+  }
 });

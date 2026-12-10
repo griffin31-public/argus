@@ -122,7 +122,7 @@ export function authorizeOrigin(req: Request): string {
 }
 
 /** Which way Microsoft 365 setup signs the admin in (ARGUS_M365_SETUP_FLOW). */
-export function setupFlow(): "device-code" | "auth-code" {
+export function setupFlow(): "auto" | "device-code" | "auth-code" {
   return getEnv().ARGUS_M365_SETUP_FLOW;
 }
 

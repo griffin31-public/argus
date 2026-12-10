@@ -1,5 +1,4 @@
 import { SIGNIN_CALLBACK_PATH } from "@/lib/auth/paths";
-import { getPublicOrigin } from "@/lib/request-origin";
 import { hasMasterKey } from "@/config/env";
 import { vaultService } from "@/services/vault/vault";
 import { clearTokenCache } from "./auth";
@@ -19,7 +18,7 @@ import { GraphApiError, NotFoundError, VaultError, ValidationError } from "@/lib
 import { applySenderScope, graphBetaCall, type SenderScopeResult } from "./sender-scope";
 import { configuredSenders } from "@/services/bounce/watcher";
 import { integrationsDao } from "@/db/dao/integrations";
-import { setupFlow } from "./authorize-attempts";
+import { setupFlow, authorizeOrigin } from "./authorize-attempts";
 
 // Microsoft's well-known first-party public client ID (Microsoft Graph Command Line Tools)
 // used for one-time delegated Device Code sign-in to provision Argus's own app registration.
@@ -108,6 +107,8 @@ export interface DeploySessionSnapshot {
   /** How the admin signs in for this session (ARGUS_M365_SETUP_FLOW at start). */
   authFlow: "device-code" | "auth-code";
   steps: DeployStep[];
+  /** Safe browser URL used to resume the pending sign-in after a reload. */
+  authorizeUrl?: string;
   deviceCode?: {
     userCode: string;
     verificationUri: string;
@@ -195,6 +196,7 @@ function toSnapshot(s: InternalDeploySession): DeploySessionSnapshot {
     phase: s.phase,
     authFlow: s.authFlow,
     steps: s.steps.map((x) => ({ ...x })),
+    ...(s.phase === "awaiting_login" && s.authorizeUrl ? { authorizeUrl: s.authorizeUrl } : {}),
     ...(s.deviceCode ? { deviceCode: { ...s.deviceCode } } : {}),
     ...(s.result ? { result: { ...s.result } } : {}),
     ...(s.error ? { error: s.error } : {}),
@@ -224,10 +226,12 @@ export async function startDeploySession(
     throw new ValidationError("No existing Client ID in vault to upgrade");
   }
 
-  const origin = opts.origin ?? (opts.req ? getPublicOrigin(opts.req) : "http://localhost:8100");
+  const origin = opts.origin ?? (opts.req ? authorizeOrigin(opts.req) : "http://localhost:8100");
   const redirectUri = `${origin}${AUTHORIZE_CALLBACK_PATH}`;
   const appName = opts.appName?.trim() || "Argus M365";
-  if (setupFlow() === "auth-code") {
+  const flow = setupFlow();
+  const firstApp = mode === "create" && !vaultService.get("tenantId") && !vaultService.get("clientId");
+  if (flow === "auth-code" || (flow === "auto" && !firstApp)) {
     return startAuthCodeSession({ mode, appName, mailbox: opts.mailbox, mailboxMode: opts.mailboxMode, redirectUri });
   }
   const f = deps.fetch ?? fetch;
@@ -337,6 +341,12 @@ function startAuthCodeSession(opts: {
   };
   store().set(session.id, session);
   return toSnapshot(session);
+}
+
+/** Retain only the public sign-in URL, never the PKCE verifier or access token. */
+export function setDeployAuthorizeUrl(sessionId: string, url: string): void {
+  const session = store().get(sessionId);
+  if (session?.authFlow === "auth-code" && session.phase === "awaiting_login") session.authorizeUrl = url;
 }
 
 /** The Authorization Code callback verified the admin: run the pipeline with their token. */

@@ -10,8 +10,12 @@ Once Argus is running and you have created the first admin account ([INSTALL.md]
 
 1. Click **Connect Microsoft 365 →** on the Dashboard checklist (or open **Settings → Integrations → Microsoft 365 Reporting**).
 2. Click **Deploy to Microsoft 365**.
-3. Copy the device code, click **Open Microsoft Sign-in**, and sign in as your Microsoft 365 Global Administrator.
+3. For the first connection, copy the device code, click **Open Microsoft Sign-in**, and sign in as your Microsoft 365 Global Administrator. You do not need to create an app or run a setup script.
 4. Argus registers a dedicated read-only Reporting app in Entra ID, generates a local certificate (the private key stays encrypted inside Argus), grants the required permissions, and verifies the connection.
+
+After the Reporting app exists, later setup and permission changes use normal Microsoft browser sign-in with Authorization Code + PKCE. Scheduled reports authenticate with the app's locally generated certificate. Automation and AI Agents setup also sign in through the Reporting app, so connect Reporting first.
+
+`ARGUS_M365_SETUP_FLOW=auto` is the default: device code only for a fresh Reporting-app create, then PKCE. An incomplete saved connection or a saved app without a certificate produces a setup error instead of silently switching back to device code. Explicit `device-code` retains the legacy setup flow; strict `auth-code` requires an existing app and certificate and never uses device code.
 
 > Conditional Access blocking device sign-in, or prefer to register the Entra app yourself? Expand **Advanced settings** on the same page and follow [Manual Microsoft 365 setup](./ADVANCED.md#manual-microsoft-365-setup).
 

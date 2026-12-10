@@ -754,7 +754,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       <div className="space-y-1">
                         <p className="text-sm font-semibold text-fg">Deploy Argus to Microsoft 365</p>
                         <p className="text-xs text-fg-muted leading-relaxed">
-                          Sign in with a Microsoft device code to register the Reporting app and set up a certificate. Review the permissions below before you start.
+                          Sign in with Microsoft to register the Reporting app and set up a certificate. Review the permissions below before you start.
                         </p>
                       </div>
                       <Button

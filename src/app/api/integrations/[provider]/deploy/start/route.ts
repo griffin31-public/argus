@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { authCodeDeployScopes, failDeployLogin, startDeploySession } from "@/services/graph/provisioner";
+import { authCodeDeployScopes, failDeployLogin, startDeploySession, setDeployAuthorizeUrl } from "@/services/graph/provisioner";
 import { beginAuthorize, type AttemptPurpose } from "@/services/graph/authorize-attempts";
 import { vaultService } from "@/services/vault/vault";
 import {
   AUTH_CODE_DEPLOY_SCOPES,
   failAutomationDeployLogin,
   startAutomationDeploySession,
+  setAutomationDeployAuthorizeUrl,
 } from "@/services/graph/automation-provisioner";
 import { dedicatedApp } from "@/services/graph/dedicated-apps";
 import { ok, fail } from "@/lib/api";
@@ -91,6 +92,8 @@ function withSignIn<T extends { id: string }>(
       purpose,
       scope,
     });
+    if (purpose.kind === "deploy") setDeployAuthorizeUrl(session.id, attempt.url);
+    else if (purpose.kind === "dedicated-deploy") setAutomationDeployAuthorizeUrl(session.id, attempt.url);
     return attempt.attach(ok({ ...session, authorizeUrl: attempt.url }));
   } catch (err) {
     onError();

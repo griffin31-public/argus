@@ -63,12 +63,12 @@ const envSchema = z.object({
   // Microsoft sign-in redirects for admin Authorize are built from it instead of
   // request headers. Must match the redirect URI registered on the Entra app.
   ARGUS_PUBLIC_ORIGIN: z.string().trim().optional(),
-  // How Microsoft 365 setup signs the admin in. "device-code" (default) is the old
-  // Device Code flow; "auth-code" uses Authorization Code + PKCE through Argus's own
-  // app (certificate required) for the modes moved so far, and refuses the others.
+  // "auto": device-code only to create the first Reporting app, then certificate-backed
+  // Authorization Code + PKCE for later admin setup. Explicit modes keep their
+  // original behavior; "auth-code" never falls back to device-code.
   ARGUS_M365_SETUP_FLOW: z.preprocess(
     (v) => (v === "" ? undefined : v),
-    z.enum(["device-code", "auth-code"]).default("device-code"),
+    z.enum(["auto", "device-code", "auth-code"]).default("auto"),
   ),
   // Loopback port `next start` listens on behind the HTTPS front.
   ARGUS_INTERNAL_PORT: z.coerce.number().int().positive().default(8180),

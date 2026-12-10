@@ -1,4 +1,3 @@
-import { getPublicOrigin } from "@/lib/request-origin";
 import { hasMasterKey } from "@/config/env";
 import { vaultService } from "@/services/vault/vault";
 import { generateSelfSignedCert } from "./cert";
@@ -9,7 +8,7 @@ import { appVaultKeys } from "./entra-apps";
 import { auditDao } from "@/db/dao/audit";
 import { AUTHORIZE_CALLBACK_PATH, isAlreadyAssignedError } from "@/lib/graph-consent";
 import { GraphApiError, NotFoundError, VaultError, ValidationError } from "@/lib/errors";
-import { setupFlow } from "./authorize-attempts";
+import { setupFlow, authorizeOrigin } from "./authorize-attempts";
 
 const AZURE_PUBLIC_CLIENT_ID = "14d82eec-204b-4c2f-b7e8-296a70dab67e";
 const DEPLOY_SCOPES = [
@@ -63,6 +62,7 @@ export interface AutomationDeploySnapshot {
   /** How the admin signs in for this session (ARGUS_M365_SETUP_FLOW at start). */
   authFlow: "device-code" | "auth-code";
   steps: AutomationDeployStep[];
+  authorizeUrl?: string;
   deviceCode?: {
     userCode: string;
     verificationUri: string;
@@ -151,6 +151,7 @@ function toSnapshot(s: InternalAutomationDeploySession): AutomationDeploySnapsho
     phase: s.phase,
     authFlow: s.authFlow,
     steps: s.steps.map((x) => ({ ...x })),
+    ...(s.phase === "awaiting_login" && s.authorizeUrl ? { authorizeUrl: s.authorizeUrl } : {}),
     ...(s.deviceCode ? { deviceCode: { ...s.deviceCode } } : {}),
     ...(s.result ? { result: { ...s.result } } : {}),
     ...(s.error ? { error: s.error } : {}),
@@ -198,10 +199,10 @@ export async function startAutomationDeploySession(
     throw new ValidationError(`No existing ${app.profile.label} Client ID in vault to upgrade`);
   }
 
-  const origin = opts.origin ?? (opts.req ? getPublicOrigin(opts.req) : "http://localhost:8100");
+  const origin = opts.origin ?? (opts.req ? authorizeOrigin(opts.req) : "http://localhost:8100");
   const redirectUri = `${origin}${AUTHORIZE_CALLBACK_PATH}`;
   const appName = opts.appName?.trim() || app.profile.defaultAppName;
-  if (setupFlow() === "auth-code") {
+  if (setupFlow() !== "device-code") {
     return startAuthCodeSession({ app, mode, appName, scopeMode: opts.scopeMode, redirectUri });
   }
   const f = deps.fetch ?? fetch;
@@ -305,6 +306,12 @@ function startAuthCodeSession(opts: {
   };
   store().set(session.id, session);
   return toSnapshot(session);
+}
+
+/** Retain the public sign-in URL for setup-card reload recovery. */
+export function setAutomationDeployAuthorizeUrl(sessionId: string, url: string): void {
+  const session = store().get(sessionId);
+  if (session?.authFlow === "auth-code" && session.phase === "awaiting_login") session.authorizeUrl = url;
 }
 
 /** The Authorization Code callback verified the admin: run the pipeline with their token. */

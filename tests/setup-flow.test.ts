@@ -15,7 +15,7 @@ const { generateSelfSignedCert } = await import("../src/services/graph/cert");
 const { clearAttempts } = await import("../src/services/graph/authorize-attempts");
 const { AUTHORIZE_CALLBACK_PATH, OAUTH_BINDING_COOKIE } = await import("../src/lib/graph-consent");
 const { startDeploySession, pollDeploySession, completeDeployLogin } = await import("../src/services/graph/provisioner");
-const { pollAutomationDeploySession } = await import("../src/services/graph/automation-provisioner");
+const { pollAutomationDeploySession, startAutomationDeploySession } = await import("../src/services/graph/automation-provisioner");
 const { POST: deployStart } = await import("../src/app/api/integrations/[provider]/deploy/start/route");
 const { GET: callback } = await import("../src/app/api/integrations/[provider]/authorize/callback/route");
 
@@ -61,14 +61,14 @@ beforeEach(() => {
 });
 
 describe("ARGUS_M365_SETUP_FLOW", () => {
-  test("defaults to device-code, also when empty", () => {
+  test("defaults to automatic bootstrap selection, also when empty", () => {
     delete process.env.ARGUS_M365_SETUP_FLOW;
-    expect(getEnv().ARGUS_M365_SETUP_FLOW).toBe("device-code");
+    expect(getEnv().ARGUS_M365_SETUP_FLOW).toBe("auto");
     process.env.ARGUS_M365_SETUP_FLOW = "";
-    expect(getEnv().ARGUS_M365_SETUP_FLOW).toBe("device-code");
+    expect(getEnv().ARGUS_M365_SETUP_FLOW).toBe("auto");
   });
 
-  test("first-time create without an operator-made app asks for the setup script, never Device Code", async () => {
+  test("strict auth-code requires an existing app and never starts Device Code", async () => {
     const { calls, f } = recorder();
     const clientId = vaultService.get("clientId") ?? "";
     vaultService.remove("clientId");
@@ -221,6 +221,7 @@ describe("deploy start + callback under auth-code", () => {
     expect(token.get("scope")).not.toContain("offline_access");
     const snap = await pollDeploySession(body.data.id);
     expect(snap.steps[0].status).toBe("done");
+    expect(snap.authorizeUrl).toBeUndefined();
   });
 
   test("a denied sign-in fails the deploy session", async () => {
@@ -235,5 +236,127 @@ describe("deploy start + callback under auth-code", () => {
     const snap = await pollDeploySession(body.data.id);
     expect(snap.phase).toBe("failed");
     expect(snap.error).toContain("User declined");
+  });
+});
+
+
+describe("automatic first-install bootstrap", () => {
+  async function withoutIdentity<T>(tenant: string | undefined, client: string | undefined, run: () => Promise<T>): Promise<T> {
+    const savedTenant = vaultService.get("tenantId");
+    const savedClient = vaultService.get("clientId");
+    if (tenant === undefined) vaultService.remove("tenantId"); else vaultService.set("tenantId", tenant);
+    if (client === undefined) vaultService.remove("clientId"); else vaultService.set("clientId", client);
+    try { return await run(); }
+    finally {
+      if (savedTenant === undefined) vaultService.remove("tenantId"); else vaultService.set("tenantId", savedTenant);
+      if (savedClient === undefined) vaultService.remove("clientId"); else vaultService.set("clientId", savedClient);
+    }
+  }
+  test("a fresh install requests device code and registers callbacks for its configured public origin", async () => {
+    process.env.ARGUS_M365_SETUP_FLOW = "auto";
+    await withoutIdentity(undefined, undefined, async () => {
+      const calls: string[] = [];
+      const f = (async (input: string | URL | Request) => {
+        calls.push(String(input));
+        return Response.json({ device_code: "device-secret", user_code: "ABCD-1234", verification_uri: "https://microsoft.com/devicelogin", expires_in: 900, interval: 5 });
+      }) as typeof fetch;
+      globalThis.fetch = f;
+      const response = await deployStart(new Request("http://127.0.0.1:8180/api/integrations/microsoft365/deploy/start", { method: "POST", body: JSON.stringify({ mode: "create" }) }), { params: Promise.resolve({ provider: "microsoft365" }) });
+      const body = await response.json() as { data: { authFlow: string; deviceCode: { userCode: string }; authorizeUrl?: string } };
+      expect(response.status).toBe(200);
+      expect(body.data.authFlow).toBe("device-code");
+      expect(body.data.deviceCode.userCode).toBe("ABCD-1234");
+      expect(body.data.authorizeUrl).toBeUndefined();
+      expect(response.headers.get("set-cookie")).toBeNull();
+      expect(JSON.stringify(body)).not.toContain("device-secret");
+      expect(calls).toEqual(["https://login.microsoftonline.com/organizations/oauth2/v2.0/devicecode"]);
+    });
+  });
+
+  test("an incomplete saved identity never starts a new device-code bootstrap", async () => {
+    process.env.ARGUS_M365_SETUP_FLOW = "auto";
+    for (const [tenant, client] of [["saved-tenant", undefined], [undefined, "saved-client"]]) {
+      await withoutIdentity(tenant, client, async () => {
+        const { calls, f } = recorder();
+        await expect(startDeploySession({ mode: "create", origin: ORIGIN }, { fetch: f })).rejects.toThrow();
+        expect(calls).toHaveLength(0);
+      });
+    }
+  });
+
+  test("existing certificate-backed app uses PKCE and preserves its link when polled", async () => {
+    process.env.ARGUS_M365_SETUP_FLOW = "auto";
+    const { calls, f } = recorder();
+    globalThis.fetch = f;
+    for (const mode of ["create", "upgrade", "scope"]) {
+      const response = await deployStart(new Request(`${ORIGIN}/api/integrations/microsoft365/deploy/start`, { method: "POST", headers: { "x-argus-user": "admin", cookie: "argus_session=auto-session" }, body: JSON.stringify({ mode }) }), { params: Promise.resolve({ provider: "microsoft365" }) });
+      const body = await response.json() as { data: { id: string; authFlow: string; authorizeUrl: string } };
+      expect(response.status).toBe(200);
+      expect(body.data.authFlow).toBe("auth-code");
+      const url = new URL(body.data.authorizeUrl);
+      expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+      expect(url.searchParams.get("redirect_uri")).toBe(ORIGIN + AUTHORIZE_CALLBACK_PATH);
+      expect((await pollDeploySession(body.data.id, { fetch: f })).authorizeUrl).toBe(body.data.authorizeUrl);
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  test("an expired PKCE session no longer returns its sign-in link", async () => {
+    process.env.ARGUS_M365_SETUP_FLOW = "auto";
+    const response = await deployStart(new Request(`${ORIGIN}/api/integrations/microsoft365/deploy/start`, { method: "POST", headers: { "x-argus-user": "admin", cookie: "argus_session=expiry-session" }, body: JSON.stringify({ mode: "scope" }) }), { params: Promise.resolve({ provider: "microsoft365" }) });
+    const body = await response.json() as { data: { id: string; authorizeUrl: string } };
+    expect(body.data.authorizeUrl).toBeTruthy();
+    const originalNow = Date.now;
+    const later = originalNow() + 11 * 60_000;
+    try {
+      Date.now = () => later;
+      const snapshot = await pollDeploySession(body.data.id);
+      expect(snapshot.phase).toBe("failed");
+      expect(snapshot.authorizeUrl).toBeUndefined();
+    } finally { Date.now = originalNow; }
+  });
+
+  test("secret-only saved app cannot silently fall back to device code", async () => {
+    process.env.ARGUS_M365_SETUP_FLOW = "auto";
+    vaultService.remove("clientPrivateKey");
+    const { calls, f } = recorder();
+    await expect(startDeploySession({ mode: "create", origin: ORIGIN }, { fetch: f })).rejects.toThrow(/certificate/);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("dedicated apps require Reporting first and use its PKCE afterward", async () => {
+    process.env.ARGUS_M365_SETUP_FLOW = "auto";
+    const { calls, f } = recorder();
+    await withoutIdentity(undefined, undefined, async () => {
+      await expect(startAutomationDeploySession({ mode: "create", origin: ORIGIN }, { fetch: f })).rejects.toThrow(/Reporting app.*first/);
+    });
+    globalThis.fetch = f;
+    const response = await deployStart(new Request(`${ORIGIN}/api/integrations/microsoft365-automation/deploy/start`, { method: "POST", headers: { "x-argus-user": "admin", cookie: "argus_session=auto-session" }, body: JSON.stringify({ mode: "create" }) }), { params: Promise.resolve({ provider: "microsoft365-automation" }) });
+    const body = await response.json() as { data: { id: string; authFlow: string; authorizeUrl: string } };
+    expect(response.status).toBe(200);
+    expect(body.data.authFlow).toBe("auth-code");
+    expect((await pollAutomationDeploySession(body.data.id, { fetch: f })).authorizeUrl).toBe(body.data.authorizeUrl);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("blocked first sign-in fails visibly without switching authentication flows", async () => {
+    process.env.ARGUS_M365_SETUP_FLOW = "auto";
+    await withoutIdentity(undefined, undefined, async () => {
+      const calls: string[] = [];
+      const f = (async (input: string | URL | Request) => {
+        const url = String(input); calls.push(url);
+        return url.endsWith("/devicecode")
+          ? Response.json({ device_code: "device-secret", user_code: "ABCD-1234", verification_uri: "https://microsoft.com/devicelogin" })
+          : Response.json({ error: "access_denied", error_description: "Device code is blocked by tenant policy." }, { status: 400 });
+      }) as typeof fetch;
+      const session = await startDeploySession({ mode: "create", origin: ORIGIN }, { fetch: f });
+      const failed = await pollDeploySession(session.id, { fetch: f });
+      expect(failed.phase).toBe("failed");
+      expect(failed.authFlow).toBe("device-code");
+      expect(failed.error).toContain("blocked by tenant policy");
+      expect(failed.authorizeUrl).toBeUndefined();
+      expect(calls).toHaveLength(2);
+      expect(calls.some((url) => url.includes("/authorize"))).toBe(false);
+    });
   });
 });
