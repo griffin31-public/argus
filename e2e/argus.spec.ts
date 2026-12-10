@@ -78,7 +78,7 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(frame.locator("body")).toContainText("Risky Users Report", { timeout: 10_000 });
   });
 
-  test("template editor: Templates in the sidebar, Write in Markdown, insert a field, switch to HTML", async ({ page }) => {
+  test("template editor: Templates in the sidebar, Write in Markdown, insert a field, HTML tab", async ({ page }) => {
     // An organization template variable shows up under Insert field.
     const put = await page.request.put("/api/settings", { data: { templateVariables: { contact_email: "it@contoso.com" } } });
     expect(put.ok()).toBeTruthy();
@@ -106,9 +106,13 @@ test.describe("Argus — navigation & workflows", () => {
       await page.getByTestId("tab-preview").click();
       await expect(frame.locator("body")).toContainText("it@contoso.com", { timeout: 10_000 });
 
-      await page.getByTestId("switch-format").click();
+      // HTML is a tab: first the HTML made from the Markdown, then by hand if asked.
+      await page.getByTestId("tab-html").click();
+      await expect(page.getByTestId("html-generated")).toContainText("{{reportName}}");
+      await page.getByTestId("to-html").click();
       await expect(page.getByTestId("editor-html")).toBeVisible();
-      await expect(page.getByTestId("switch-format")).toHaveText("Write in Markdown instead");
+      await page.getByTestId("tab-write").click();
+      await expect(page.getByTestId("to-markdown")).toBeVisible();
     } finally {
       await page.request.put("/api/settings", { data: { templateVariables: {} } });
     }

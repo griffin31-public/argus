@@ -50,6 +50,8 @@ interface TemplateCodeEditorProps {
   kind?: "html" | "markdown";
   /** When set, {{tokens}} show as labeled pills (the text underneath is unchanged). */
   fieldLabel?: (name: string) => string;
+  /** Show the text without letting it be edited. Fixed at mount. */
+  readOnly?: boolean;
 }
 
 class FieldPill extends WidgetType {
@@ -175,7 +177,7 @@ const argusHighlight = HighlightStyle.define([
 ]);
 
 export const TemplateCodeEditor = forwardRef<TemplateCodeEditorHandle, TemplateCodeEditorProps>(
-  function TemplateCodeEditor({ value, onChange, variables, testId, onFocus, onBlur, kind = "html", fieldLabel }, ref) {
+  function TemplateCodeEditor({ value, onChange, variables, testId, onFocus, onBlur, kind = "html", fieldLabel, readOnly = false }, ref) {
     const hostRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<EditorView | null>(null);
     const completionCompartment = useRef(new Compartment());
@@ -270,6 +272,7 @@ export const TemplateCodeEditor = forwardRef<TemplateCodeEditorHandle, TemplateC
               ]
             : []),
           ...(fieldLabelRef.current ? [fieldPills((n) => fieldLabelRef.current?.(n) ?? n)] : []),
+          ...(readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []),
           history(),
           drawSelection(),
           highlightSelectionMatches(),

@@ -34,9 +34,9 @@ change how every Markdown email looks, edit it there or replace `markdownToEmail
 
 ## HTML
 
-For full control, **Edit HTML instead** (bottom right) turns the Markdown into the same
-HTML the email gets, and you edit that. **Write in Markdown instead** goes back. Nothing
-changes until you save.
+The **HTML** tab shows the HTML Argus makes from your Markdown. For full control,
+**Edit the HTML by hand** switches the template to that HTML, and **Write in Markdown
+instead** goes back. Nothing changes until you save.
 
 ## Organization fields
 

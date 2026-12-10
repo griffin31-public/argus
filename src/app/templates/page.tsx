@@ -36,7 +36,7 @@ interface TemplateVersion {
   createdAt: string;
 }
 
-type Tab = "preview" | "write";
+type Tab = "write" | "html" | "preview";
 type PreviewDevice = "desktop" | "mobile";
 type PreviewDataSource = "fixture" | "live";
 
@@ -176,6 +176,17 @@ function InsertFieldMenu({
   );
 }
 
+function FormatNotice({ text, action, onClick, testId }: { text: string; action: string; onClick: () => void; testId: string }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-[13px] text-fg-muted">
+      <span>{text}</span>
+      <Button type="button" size="sm" variant="outline" onClick={onClick} data-testid={testId}>
+        {action}
+      </Button>
+    </div>
+  );
+}
+
 function TemplatesEditor() {
   const reportParam = useSearchParams().get("report");
   const [templates, setTemplates] = useState<Template[]>([]);
@@ -220,7 +231,10 @@ function TemplatesEditor() {
   const [reports, setReports] = useState<ReportOption[]>([]);
   const [previewReportPick, setPreviewReportPick] = useState<string | null>(null);
 
-  const isMarkdown = isMarkdownTemplate(html);
+  // A Markdown template keeps its front matter out of sight: the editor shows the body only.
+  const md = useMemo(() => parseMarkdownTemplate(html), [html]);
+  const mdHeader = md ? html.slice(0, html.length - md.body.length) : "";
+  const generatedHtml = useMemo(() => (md ? markdownToEmailHtml(md) : ""), [md]);
 
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const previewSeq = useRef(0);
@@ -605,19 +619,67 @@ function TemplatesEditor() {
     codeEditorRef.current?.insertText(token);
   }
 
-  // HTML is for people who want full control: the Markdown body is turned into the same HTML
-  // the email gets, so nothing is lost. Going back to Markdown starts from the default.
-  function switchBodyFormat() {
-    const md = parseMarkdownTemplate(html);
-    if (md) {
-      setHtml(markdownToEmailHtml(md));
-      setMsg("Now editing HTML. Nothing changes until you save.");
-    } else {
-      const saved = selected && isMarkdownTemplate(selected.htmlBody) ? selected.htmlBody : STARTER_MARKDOWN_TEMPLATE;
-      setHtml(saved);
-      setMsg("Back to Markdown. Nothing changes until you save.");
-    }
+  // Markdown is the default. "Edit the HTML by hand" turns the Markdown into the same HTML the
+  // email gets, so nothing is lost; going back to Markdown starts from the saved Markdown or the default.
+  function toHtml() {
+    if (!md) return;
+    setHtml(markdownToEmailHtml(md));
+    setMsg("This template is now HTML. Nothing changes until you save.");
+  }
+
+  function toMarkdown() {
+    setHtml(selected && isMarkdownTemplate(selected.htmlBody) ? selected.htmlBody : STARTER_MARKDOWN_TEMPLATE);
+    setMsg("Back to Markdown. Nothing changes until you save.");
     setTab("write");
+  }
+
+  function bodyEditor(kind: "markdown" | "html", value: string, onChange: (next: string) => void) {
+    return (
+      <div>
+        <div className="flex flex-wrap items-center gap-1 border-b border-border-subtle bg-surface-2/40 px-4 py-2">
+          {kind === "markdown" &&
+            TOOLBAR.map((b) => (
+              <button
+                key={b.title}
+                type="button"
+                title={b.title}
+                aria-label={b.title}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => codeEditorRef.current && b.run(codeEditorRef.current)}
+                className={cn("min-w-8 rounded-md px-2 py-1 text-sm text-fg-muted hover:bg-surface-2 hover:text-fg", b.className)}
+              >
+                {b.label}
+              </button>
+            ))}
+          <div className="ml-auto">
+            <InsertFieldMenu groups={fieldGroups} onPick={insertField} />
+          </div>
+        </div>
+        <div className="p-4">
+          <TemplateCodeEditor
+            key={kind}
+            ref={codeEditorRef}
+            value={value}
+            onChange={onChange}
+            variables={editorVariableOptions}
+            kind={kind}
+            fieldLabel={kind === "markdown" ? fieldLabel : undefined}
+            testId={kind === "markdown" ? "editor-markdown" : "editor-html"}
+            onFocus={() => {
+              focusedField.current = "body";
+            }}
+            onBlur={() => setFieldErrors(validateFields())}
+          />
+          <div className="mt-2 space-y-1 text-[13px]">
+            {fieldErrors.htmlBody && <p className="text-danger">{fieldErrors.htmlBody}</p>}
+            {syntaxWarning && <p className="text-warning">{syntaxWarning}</p>}
+            {unknownVars.length > 0 && (
+              <p className="text-warning">These fields are not known and will be empty: {unknownVars.map((v) => `{{${v}}}`).join(", ")}</p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const inspectedVersion = versions.find((v) => v.id === inspectVersionId) ?? null;
@@ -742,15 +804,50 @@ function TemplatesEditor() {
         </div>
 
         <div role="tablist" className="flex gap-1 border-b border-border-subtle px-4">
-          <button type="button" role="tab" aria-selected={tab === "write"} className={tabClass("write")} onClick={() => setTab("write")} data-testid="tab-write">
-            Write{isDirty ? " •" : ""}
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "preview"} className={tabClass("preview")} onClick={() => setTab("preview")} data-testid="tab-preview">
-            Preview
-          </button>
+          {(
+            [
+              ["write", "Write"],
+              ["html", "HTML"],
+              ["preview", "Preview"],
+            ] as const
+          ).map(([t, label]) => (
+            <button key={t} type="button" role="tab" aria-selected={tab === t} className={tabClass(t)} onClick={() => setTab(t)} data-testid={`tab-${t}`}>
+              {label}
+              {t === "write" && isDirty ? " •" : ""}
+            </button>
+          ))}
         </div>
 
-        {tab === "preview" ? (
+        {tab === "write" &&
+          (md ? (
+            bodyEditor("markdown", md.body, (body) => setHtml(`${mdHeader}${body}`))
+          ) : (
+            <FormatNotice
+              text="This template is written in HTML. Edit it in the HTML tab, or start over in Markdown."
+              action="Write in Markdown instead"
+              onClick={toMarkdown}
+              testId="to-markdown"
+            />
+          ))}
+
+        {tab === "html" &&
+          (md ? (
+            <div>
+              <FormatNotice
+                text="This is the HTML Argus makes from what you wrote. To change the HTML by hand, switch this template to HTML."
+                action="Edit the HTML by hand"
+                onClick={toHtml}
+                testId="to-html"
+              />
+              <div className="px-4 pb-4">
+                <TemplateCodeEditor key="html-generated" value={generatedHtml} onChange={() => {}} variables={[]} readOnly testId="html-generated" />
+              </div>
+            </div>
+          ) : (
+            bodyEditor("html", html, setHtml)
+          ))}
+
+        {tab === "preview" && (
           <div>
             <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle px-5 py-2.5 text-[13px] text-fg-muted">
               <span>Preview with</span>
@@ -826,59 +923,9 @@ function TemplatesEditor() {
               )}
             </div>
           </div>
-        ) : (
-          <div>
-            <div className="flex flex-wrap items-center gap-1 border-b border-border-subtle bg-surface-2/40 px-4 py-2">
-              {isMarkdown ? (
-                TOOLBAR.map((b) => (
-                  <button
-                    key={b.title}
-                    type="button"
-                    title={b.title}
-                    aria-label={b.title}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => codeEditorRef.current && b.run(codeEditorRef.current)}
-                    className={cn("min-w-8 rounded-md px-2 py-1 text-sm text-fg-muted hover:bg-surface-2 hover:text-fg", b.className)}
-                  >
-                    {b.label}
-                  </button>
-                ))
-              ) : (
-                <span className="px-1 text-[13px] text-fg-muted">HTML</span>
-              )}
-              <div className="ml-auto">
-                <InsertFieldMenu groups={fieldGroups} onPick={insertField} />
-              </div>
-            </div>
-            <div className="p-4">
-              <TemplateCodeEditor
-                key={isMarkdown ? "markdown" : "html"}
-                ref={codeEditorRef}
-                value={html}
-                onChange={setHtml}
-                variables={editorVariableOptions}
-                kind={isMarkdown ? "markdown" : "html"}
-                fieldLabel={isMarkdown ? fieldLabel : undefined}
-                testId={isMarkdown ? "editor-markdown" : "editor-html"}
-                onFocus={() => {
-                  focusedField.current = "body";
-                }}
-                onBlur={() => setFieldErrors(validateFields())}
-              />
-              <div className="mt-2 space-y-1 text-[13px]">
-                {fieldErrors.htmlBody && <p className="text-danger">{fieldErrors.htmlBody}</p>}
-                {syntaxWarning && <p className="text-warning">{syntaxWarning}</p>}
-                {unknownVars.length > 0 && (
-                  <p className="text-warning">
-                    These fields are not known and will be empty: {unknownVars.map((v) => `{{${v}}}`).join(", ")}
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-5 py-3 text-[13px] text-fg-muted">
+        <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle px-5 py-3 text-[13px] text-fg-muted">
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="hover:text-fg" onClick={() => setShowHistory((s) => !s)} data-testid="version-history-toggle">
               Version history ({versions.length})
@@ -906,9 +953,6 @@ function TemplatesEditor() {
               </button>
             )}
           </div>
-          <button type="button" className="text-primary hover:underline" onClick={switchBodyFormat} data-testid="switch-format">
-            {isMarkdown ? "Edit HTML instead" : "Write in Markdown instead"}
-          </button>
         </div>
 
         {showHistory && (
