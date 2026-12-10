@@ -9,7 +9,8 @@ import { dedicatedApp } from "@/services/graph/dedicated-apps";
 import { appVaultKeys } from "@/services/graph/entra-apps";
 import type { EntraAppClient } from "@/services/graph/entra-app-client";
 import { AUTHORIZE_CALLBACK_PATH } from "@/lib/graph-consent";
-import { getPublicOrigin } from "@/lib/request-origin";
+import { authorizeOrigin } from "@/services/graph/authorize-attempts";
+import { SIGNIN_CALLBACK_PATH } from "@/lib/auth/paths";
 import { ok, fail } from "@/lib/api";
 import { NotFoundError, ValidationError, VaultError } from "@/lib/errors";
 
@@ -81,13 +82,13 @@ export async function GET(req: Request, { params }: Ctx) {
     }
 
     const scopes = k.app ? await k.app.requiredScopes() : requiredScopes();
-    const origin = getPublicOrigin(req);
+    const origin = authorizeOrigin(req);
     const scripts = certPem
       ? buildAzureCertScripts({
           appName: k.appName,
           certPem,
           scopes,
-          redirectUri: `${origin}${AUTHORIZE_CALLBACK_PATH}`,
+          redirectUris: [`${origin}${AUTHORIZE_CALLBACK_PATH}`, `${origin}${SIGNIN_CALLBACK_PATH}`],
           existingClientId: vaultService.get(k.clientId) ?? undefined,
         })
       : null;
@@ -127,12 +128,12 @@ export async function POST(req: Request, { params }: Ctx) {
     }
 
     const scopes = k.app ? await k.app.requiredScopes() : requiredScopes();
-    const origin = getPublicOrigin(req);
+    const origin = authorizeOrigin(req);
     const scripts = buildAzureCertScripts({
       appName: k.appName,
       certPem: cert.certPem,
       scopes,
-      redirectUri: `${origin}${AUTHORIZE_CALLBACK_PATH}`,
+      redirectUris: [`${origin}${AUTHORIZE_CALLBACK_PATH}`, `${origin}${SIGNIN_CALLBACK_PATH}`],
       existingClientId: vaultService.get(k.clientId) ?? undefined,
     });
 

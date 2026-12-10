@@ -68,10 +68,55 @@ describe("ARGUS_M365_SETUP_FLOW", () => {
     expect(getEnv().ARGUS_M365_SETUP_FLOW).toBe("device-code");
   });
 
-  test("auth-code refuses first-time create instead of falling back to Device Code", async () => {
+  test("first-time create without an operator-made app asks for the setup script, never Device Code", async () => {
     const { calls, f } = recorder();
-    await expect(startDeploySession({ mode: "create", origin: ORIGIN }, { fetch: f })).rejects.toThrow(/device-code/);
+    const clientId = vaultService.get("clientId") ?? "";
+    vaultService.remove("clientId");
+    try {
+      await expect(startDeploySession({ mode: "create", origin: ORIGIN }, { fetch: f })).rejects.toThrow(/setup script/);
+    } finally {
+      vaultService.set("clientId", clientId);
+    }
     expect(calls).toHaveLength(0);
+  });
+
+  test("first-time create adopts the operator's app: same cert, no second app", async () => {
+    vaultService.set("certPublicPem", cert.certPem);
+    vaultService.set("certThumbprint", cert.thumbprintSha1Hex);
+    vaultService.set("certExpiresAt", cert.notAfterIso);
+    const writes: Array<{ method: string; url: string; body: string }> = [];
+    const f = (async (u: string | URL | Request, init?: RequestInit) => {
+      const url = String(u);
+      const method = init?.method ?? "GET";
+      if (method !== "GET") writes.push({ method, url, body: String(init?.body ?? "") });
+      const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 });
+      if (url.includes("/organization")) return json({ value: [{ id: "11111111-1111-1111-1111-111111111111", displayName: "Contoso" }] });
+      if (url.includes("/me?")) return json({ id: "me" });
+      if (url.includes("/users?")) return json({ value: [] });
+      if (url.includes("/servicePrincipals?") && url.includes("00000003")) return json({ value: [{ id: "graph-sp", appRoles: [] }] });
+      if (url.includes("/applications?")) return json({ value: [{ id: "app-obj", appId: "22222222-2222-2222-2222-222222222222", keyCredentials: [] }] });
+      if (method === "PATCH") return new Response(null, { status: 204 });
+      return new Response(JSON.stringify({ error: { message: "stop here" } }), { status: 403 });
+    }) as typeof fetch;
+    const s = await startDeploySession({ mode: "create", origin: ORIGIN });
+    const done = await completeDeployLogin(s.id, "delegated-fixture", { fetch: f, waitForPipeline: true });
+    expect(done.steps.find((x) => x.id === "cert")?.detail).toContain("Using the app's certificate");
+    expect(writes.some((w) => w.method === "POST" && w.url.endsWith("/applications"))).toBe(false);
+    const patch = writes.find((w) => w.method === "PATCH");
+    expect(patch?.url).toContain("/applications/app-obj");
+    expect(JSON.parse(patch?.body ?? "{}").keyCredentials).toBeUndefined();
+    expect(vaultService.get("certThumbprintX5t")).toBe(cert.x5t);
+  });
+
+  test("auth-code setup refuses a token from another tenant", async () => {
+    const f = (async (u: string | URL | Request) =>
+      String(u).includes("/organization")
+        ? new Response(JSON.stringify({ value: [{ id: "99999999-9999-9999-9999-999999999999" }] }), { status: 200 })
+        : new Response("{}", { status: 200 })) as typeof fetch;
+    const s = await startDeploySession({ mode: "upgrade", origin: ORIGIN });
+    const done = await completeDeployLogin(s.id, "delegated-fixture", { fetch: f, waitForPipeline: true });
+    expect(done.phase).toBe("failed");
+    expect(done.error).toContain("belongs to");
   });
 
   test("auth-code refuses a secret-only install", async () => {
