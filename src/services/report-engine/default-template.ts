@@ -315,7 +315,7 @@ function imageTemplateVariables(vars?: Record<string, string>): Record<string, s
 }
 
 /** {{logo}} before an organization uploads its own: the Argus logo. */
-const DEFAULT_LOGO = `<img src="${ARGUS_LOGO_PNG}" alt="Argus" width="118" height="32" style="display:block;height:32px;width:118px;border:0">`;
+const DEFAULT_LOGO = `<img src="${ARGUS_LOGO_PNG}" alt="Argus" width="118" height="32" style="display:block;height:32px;width:118px;border:0;margin:0 0 16px">`;
 
 /** Raw (unescaped) HTML fragments available to every template. */
 export function buildRawFragments(input: RenderInput): Record<string, string> {
