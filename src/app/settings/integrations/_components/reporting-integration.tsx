@@ -27,7 +27,7 @@ import { ConnectionPanel } from "./integration-layout";
 import { MailScopePanel } from "./mail-scope-panel";
 import { SetupScriptButton } from "./setup-script-panel";
 import { PanelButton } from "@/components/ui/panel-button";
-import { openAuthorizeWindow } from "@/lib/authorize-popup";
+import { authorizeWindow, openAuthorizeWindow } from "@/lib/authorize-popup";
 
 interface Webhook {
   id: string;
@@ -348,6 +348,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
   }, [deploySession, refreshAll]);
 
   async function startDeploy(mode: "create" | "upgrade") {
+    const popup = authorizeWindow();
     setDeployBusy(true);
     setStarterMsg(null);
     try {
@@ -360,12 +361,13 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
       if (body.success) {
         setDeploySession(body.data);
         setAuthorizeUrl(body.data.authorizeUrl ?? null);
-        if (body.data.authorizeUrl) openAuthorizeWindow(body.data.authorizeUrl);
+        if (body.data.authorizeUrl) popup.go(body.data.authorizeUrl);
       } else toast.push(body.error?.message ?? "Failed to start deployment", "danger");
     } catch (e) {
       toast.push(e instanceof Error ? e.message : String(e), "danger");
     } finally {
       setDeployBusy(false);
+      popup.done();
     }
   }
 

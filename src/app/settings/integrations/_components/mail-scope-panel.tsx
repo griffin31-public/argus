@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, CardContent } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
-import { openAuthorizeWindow } from "@/lib/authorize-popup";
+import { authorizeWindow, openAuthorizeWindow } from "@/lib/authorize-popup";
 import type { MailScopeReport, ScopeState } from "@/services/graph/mail-scope";
 import type { DeploySessionSnapshot } from "@/services/graph/provisioner";
 
@@ -70,16 +70,23 @@ export function MailScopePanel() {
   // Apply or update the limit: an admin signs in once (device code or Microsoft sign-in); Argus's app never holds this right.
   async function applyLimit() {
     setError(null);
-    const b = await fetch(`${DEPLOY}/start`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mode: "scope" }),
-    }).then((r) => r.json());
-    if (b.success) {
-      setSession(b.data);
-      setAuthorizeUrl(b.data.authorizeUrl ?? null);
-      if (b.data.authorizeUrl) openAuthorizeWindow(b.data.authorizeUrl);
-    } else setError(b.error?.message ?? "Could not start the sign-in.");
+    const popup = authorizeWindow();
+    try {
+      const b = await fetch(`${DEPLOY}/start`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mode: "scope" }),
+      }).then((r) => r.json());
+      if (b.success) {
+        setSession(b.data);
+        setAuthorizeUrl(b.data.authorizeUrl ?? null);
+        if (b.data.authorizeUrl) popup.go(b.data.authorizeUrl);
+      } else setError(b.error?.message ?? "Could not start the sign-in.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      popup.done();
+    }
   }
 
   useEffect(() => {

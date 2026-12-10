@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/primitives";
-import { openAuthorizeWindow } from "@/lib/authorize-popup";
+import { authorizeWindow, openAuthorizeWindow } from "@/lib/authorize-popup";
 import type { DeploySessionSnapshot } from "@/services/graph/provisioner";
 
 export const REPORTING = "/settings/integrations/reporting";
@@ -78,6 +78,7 @@ export function ConnectStep({
   }, [session?.phase, onConnected, SESSION_KEY]);
 
   async function start() {
+    const popup = authorizeWindow();
     setBusy(true);
     setError(null);
     setAuthorizeUrl(null);
@@ -96,12 +97,13 @@ export function ConnectStep({
       setSession(snap);
       if (snap.authFlow === "auth-code" && snap.authorizeUrl) {
         setAuthorizeUrl(snap.authorizeUrl);
-        openAuthorizeWindow(snap.authorizeUrl);
+        popup.go(snap.authorizeUrl);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+      popup.done();
     }
   }
 
