@@ -81,13 +81,14 @@ export function buildAdminAuthorizeUrl(
   redirectUri: string,
   state: string,
   codeChallenge: string,
+  scope: string = DELEGATED_ADMIN_SCOPES.join(" "),
 ): string {
   const params = new URLSearchParams({
     client_id: clientId,
     response_type: "code",
     response_mode: "query",
     redirect_uri: redirectUri,
-    scope: DELEGATED_ADMIN_SCOPES.join(" "),
+    scope,
     state,
     code_challenge: codeChallenge,
     code_challenge_method: "S256",

@@ -21,6 +21,8 @@ interface ExchangeArgs {
   redirectUri: string;
   /** PKCE verifier stored with the attempt that produced `code`. */
   codeVerifier: string;
+  /** Scopes requested at start. Default: the admin Authorize set. */
+  scope?: string;
 }
 
 /** Replace each non-empty secret in `text` (OAuth code, state, verifier) before it is shown or logged. */
@@ -37,7 +39,7 @@ export async function exchangeCodeForToken(args: ExchangeArgs, deps: { fetch?: F
     code: args.code,
     redirect_uri: args.redirectUri,
     code_verifier: args.codeVerifier,
-    scope: DELEGATED_ADMIN_SCOPES.join(" "),
+    scope: args.scope ?? DELEGATED_ADMIN_SCOPES.join(" "),
   };
   if (args.privateKeyPem && args.x5t) {
     params.client_assertion_type = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";

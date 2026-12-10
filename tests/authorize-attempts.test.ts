@@ -13,7 +13,10 @@ import { exchangeCodeForToken, redactSecrets } from "../src/services/graph/admin
 
 const who = { user: "admin", sessionToken: "session-a" };
 const start = (now = 1_000) =>
-  startAttempt({ tenantId: "t1", clientId: "c1", origin: "https://argus.example.com", ...who }, now);
+  startAttempt(
+    { tenantId: "t1", clientId: "c1", origin: "https://argus.example.com", purpose: { kind: "admin-authorize" }, scope: "s", ...who },
+    now,
+  );
 
 beforeEach(() => clearAttempts());
 

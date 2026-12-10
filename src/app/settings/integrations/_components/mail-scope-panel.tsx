@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, CardContent } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
+import { openAuthorizeWindow } from "@/lib/authorize-popup";
 import type { MailScopeReport, ScopeState } from "@/services/graph/mail-scope";
 import type { DeploySessionSnapshot } from "@/services/graph/provisioner";
 
@@ -43,6 +44,7 @@ export function MailScopePanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<DeploySessionSnapshot | null>(null);
+  const [authorizeUrl, setAuthorizeUrl] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -65,7 +67,7 @@ export function MailScopePanel() {
     void load();
   }, [load]);
 
-  // Apply or update the limit: an admin signs in once (device code); Argus's app never holds this right.
+  // Apply or update the limit: an admin signs in once (device code or Microsoft sign-in); Argus's app never holds this right.
   async function applyLimit() {
     setError(null);
     const b = await fetch(`${DEPLOY}/start`, {
@@ -73,8 +75,11 @@ export function MailScopePanel() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ mode: "scope" }),
     }).then((r) => r.json());
-    if (b.success) setSession(b.data);
-    else setError(b.error?.message ?? "Could not start the sign-in.");
+    if (b.success) {
+      setSession(b.data);
+      setAuthorizeUrl(b.data.authorizeUrl ?? null);
+      if (b.data.authorizeUrl) openAuthorizeWindow(b.data.authorizeUrl);
+    } else setError(b.error?.message ?? "Could not start the sign-in.");
   }
 
   useEffect(() => {
@@ -117,6 +122,14 @@ export function MailScopePanel() {
             <a href={session.deviceCode.verificationUri} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary hover:underline">
               Open Microsoft sign-in ↗
             </a>
+          </div>
+        )}
+        {session?.phase === "awaiting_login" && session.authFlow === "auth-code" && authorizeUrl && (
+          <div className="space-y-2 rounded-lg border border-border p-4 text-sm" data-testid="mail-scope-auth-code">
+            <p className="text-fg">Sign in as an administrator in the Microsoft window. This page updates when you finish.</p>
+            <button type="button" onClick={() => openAuthorizeWindow(authorizeUrl)} className="text-sm font-medium text-primary hover:underline">
+              Open Microsoft sign-in again
+            </button>
           </div>
         )}
         {session && session.phase !== "awaiting_login" && scopeStep?.detail && (

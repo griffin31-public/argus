@@ -1,5 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { AUTHORIZE_CALLBACK_PATH } from "@/lib/graph-consent";
+import type { NextResponse } from "next/server";
+import { AUTHORIZE_CALLBACK_PATH, DELEGATED_ADMIN_SCOPES, OAUTH_BINDING_COOKIE, buildAdminAuthorizeUrl } from "@/lib/graph-consent";
+import { SESSION_COOKIE, USER_HEADER, readCookie } from "@/lib/auth/access";
 import { ConflictError, ValidationError } from "@/lib/errors";
 import { getEnv } from "@/config/env";
 import { canonicalOrigin, getPublicOrigin } from "@/lib/request-origin";
@@ -15,7 +17,13 @@ import { canonicalOrigin, getPublicOrigin } from "@/lib/request-origin";
 export const ATTEMPT_TTL_MS = 10 * 60_000;
 export const MAX_ATTEMPTS = 20;
 
+/** What a successful callback does. Decided at start; never taken from the callback URL. */
+export type AttemptPurpose = { kind: "admin-authorize" } | { kind: "deploy"; sessionId: string };
+
 export interface AuthorizeAttempt {
+  purpose: AttemptPurpose;
+  /** Delegated scopes requested at start, sent again on the token exchange. */
+  scope: string;
   tenantId: string;
   clientId: string;
   origin: string;
@@ -48,7 +56,15 @@ function prune(now: number): void {
 }
 
 export function startAttempt(
-  args: { tenantId: string; clientId: string; origin: string; user: string; sessionToken: string },
+  args: {
+    tenantId: string;
+    clientId: string;
+    origin: string;
+    user: string;
+    sessionToken: string;
+    purpose: AttemptPurpose;
+    scope: string;
+  },
   now = Date.now(),
 ): { state: string; browserBinding: string; challenge: string; redirectUri: string } {
   prune(now);
@@ -60,6 +76,8 @@ export function startAttempt(
   const browserBinding = random(32);
   const redirectUri = `${args.origin}${AUTHORIZE_CALLBACK_PATH}`;
   attempts.set(state, {
+    purpose: args.purpose,
+    scope: args.scope,
     tenantId: args.tenantId,
     clientId: args.clientId,
     origin: args.origin,
@@ -98,6 +116,46 @@ export function authorizeOrigin(req: Request): string {
   } catch (err) {
     throw new ValidationError(err instanceof Error ? err.message : String(err));
   }
+}
+
+/** Which way Microsoft 365 setup signs the admin in (ARGUS_M365_SETUP_FLOW). */
+export function setupFlow(): "device-code" | "auth-code" {
+  return getEnv().ARGUS_M365_SETUP_FLOW;
+}
+
+/**
+ * Start an attempt for this request's admin and browser: returns the Entra URL to open
+ * and `attach`, which puts the browser-binding cookie on the response.
+ */
+export function beginAuthorize(
+  req: Request,
+  opts: { tenantId: string; clientId: string; purpose: AttemptPurpose; scope?: string },
+): { url: string; redirectUri: string; attach: <R extends NextResponse>(res: R) => R } {
+  const origin = authorizeOrigin(req);
+  const scope = opts.scope ?? DELEGATED_ADMIN_SCOPES.join(" ");
+  const a = startAttempt({
+    tenantId: opts.tenantId,
+    clientId: opts.clientId,
+    origin,
+    user: req.headers.get(USER_HEADER) ?? "",
+    sessionToken: readCookie(req.headers.get("cookie"), SESSION_COOKIE) ?? "",
+    purpose: opts.purpose,
+    scope,
+  });
+  return {
+    url: buildAdminAuthorizeUrl(opts.tenantId, opts.clientId, a.redirectUri, a.state, a.challenge, scope),
+    redirectUri: a.redirectUri,
+    attach: (res) => {
+      res.cookies.set(OAUTH_BINDING_COOKIE, a.browserBinding, {
+        httpOnly: true,
+        secure: origin.startsWith("https://"),
+        sameSite: "lax",
+        path: AUTHORIZE_CALLBACK_PATH,
+        maxAge: ATTEMPT_TTL_MS / 1000,
+      });
+      return res;
+    },
+  };
 }
 
 /** Test helper. */

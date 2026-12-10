@@ -1,7 +1,8 @@
 import { SIGNIN_CALLBACK_PATH } from "@/services/auth/entra";
 import { NextResponse } from "next/server";
 import { exchangeCodeForToken, appendAndGrant, redactSecrets } from "@/services/graph/admin-authorize";
-import { authorizeOrigin, consumeAttempt } from "@/services/graph/authorize-attempts";
+import { authorizeOrigin, consumeAttempt, type AuthorizeAttempt } from "@/services/graph/authorize-attempts";
+import { completeDeployLogin, failDeployLogin } from "@/services/graph/provisioner";
 import { SESSION_COOKIE, USER_HEADER, readCookie } from "@/lib/auth/access";
 import { requiredScopes, testConnection } from "@/services/graph/connection-test";
 import { vaultService } from "@/services/vault/vault";
@@ -12,6 +13,10 @@ import { getPublicOrigin } from "@/lib/request-origin";
 export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ provider: string }> };
+
+function sameApp(a: AuthorizeAttempt): boolean {
+  return vaultService.get("tenantId") === a.tenantId && vaultService.get("clientId") === a.clientId;
+}
 
 function popupBridgeHtml(origin: string, payload: Record<string, string | undefined>, fallbackUrl: string): NextResponse {
   const safePayload = JSON.stringify({ type: "argus-oauth-complete", ...payload });
@@ -81,14 +86,45 @@ export async function GET(req: Request, { params }: Ctx) {
     return res;
   };
 
+  /** Setup sign-in (Device Code replacement): hand the token to the deploy session, never to the browser. */
+  const completeDeploy = async (a: AuthorizeAttempt, sessionId: string) => {
+    const done = (payload: Record<string, string | undefined>) => back({ deploy: "ok", ...payload });
+    const failed = (reason: string) => {
+      failDeployLogin(sessionId, reason);
+      return done({ deploy: "err", reason });
+    };
+    if (oauthError) return failed(scrub(url.searchParams.get("error_description") ?? oauthError));
+    if (!code) return failed("Microsoft returned no authorization code.");
+    if (!sameApp(a)) return failed("Tenant or client changed during sign-in. Start again.");
+    try {
+      // Certificate only: no client-secret fallback on the new setup path.
+      const token = await exchangeCodeForToken({
+        tenantId: a.tenantId,
+        clientId: a.clientId,
+        privateKeyPem: vaultService.get("clientPrivateKey"),
+        x5t: vaultService.get("certThumbprintX5t"),
+        code,
+        redirectUri: a.redirectUri,
+        codeVerifier: a.verifier,
+        scope: a.scope,
+      });
+      await completeDeployLogin(sessionId, token);
+      return done({});
+    } catch (err) {
+      return failed(scrub(err instanceof Error ? err.message : String(err)));
+    }
+  };
+
   try {
     const { provider } = await params;
     if (provider !== "microsoft365") return back({ authorized: "err", reason: "provider" });
+    if (!attempt) return back({ authorized: "err", reason: "state" });
+    if (attempt.purpose.kind === "deploy") return await completeDeploy(attempt, attempt.purpose.sessionId);
     if (oauthError) return back({ authorized: "err", reason: scrub(url.searchParams.get("error_description") ?? oauthError) });
-    if (!code || !attempt) return back({ authorized: "err", reason: "state" });
+    if (!code) return back({ authorized: "err", reason: "state" });
 
     // The app must still be the one the attempt was started for.
-    if (vaultService.get("tenantId") !== attempt.tenantId || vaultService.get("clientId") !== attempt.clientId) {
+    if (!sameApp(attempt)) {
       return back({ authorized: "err", reason: "Tenant or client changed during sign-in. Start Authorize again." });
     }
 

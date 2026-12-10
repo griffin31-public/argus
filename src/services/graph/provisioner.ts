@@ -19,6 +19,7 @@ import { GraphApiError, NotFoundError, VaultError, ValidationError } from "@/lib
 import { applySenderScope, graphBetaCall, type SenderScopeResult } from "./sender-scope";
 import { configuredSenders } from "@/services/bounce/watcher";
 import { integrationsDao } from "@/db/dao/integrations";
+import { setupFlow } from "./authorize-attempts";
 
 // Microsoft's well-known first-party public client ID (Microsoft Graph Command Line Tools)
 // used for one-time delegated Device Code sign-in to provision Argus's own app registration.
@@ -38,6 +39,22 @@ export function deployScopes(directoryWrites: boolean): string {
     "offline_access",
   ].join(" ");
 }
+
+/**
+ * Delegated scopes for the Authorization Code sign-in, per mode. The mail limit only
+ * reads the service principal and mailboxes and writes Exchange role assignments.
+ * Other modes: the Device Code set without a refresh token (narrowed in Phase 2).
+ */
+export function authCodeDeployScopes(mode: "create" | "upgrade" | "scope"): string {
+  if (mode === "scope") return ["Application.Read.All", "User.Read.All", "RoleManagement.ReadWrite.Exchange"].join(" ");
+  return deployScopes(directoryWritesEnabled())
+    .split(" ")
+    .filter((s) => s !== "offline_access")
+    .join(" ");
+}
+
+/** Sign-in window for an Authorization Code deploy (matches the attempt lifetime). */
+const AUTH_CODE_LOGIN_MS = 10 * 60_000;
 
 const SESSION_TTL_MS = 15 * 60_000;
 
@@ -88,6 +105,8 @@ export interface DeploySessionSnapshot {
   id: string;
   mode: "create" | "upgrade" | "scope";
   phase: "awaiting_login" | "running" | "succeeded" | "failed";
+  /** How the admin signs in for this session (ARGUS_M365_SETUP_FLOW at start). */
+  authFlow: "device-code" | "auth-code";
   steps: DeployStep[];
   deviceCode?: {
     userCode: string;
@@ -169,6 +188,7 @@ function toSnapshot(s: InternalDeploySession): DeploySessionSnapshot {
     id: s.id,
     mode: s.mode,
     phase: s.phase,
+    authFlow: s.authFlow,
     steps: s.steps.map((x) => ({ ...x })),
     ...(s.deviceCode ? { deviceCode: { ...s.deviceCode } } : {}),
     ...(s.result ? { result: { ...s.result } } : {}),
@@ -202,6 +222,9 @@ export async function startDeploySession(
   const origin = opts.origin ?? (opts.req ? getPublicOrigin(opts.req) : "http://localhost:8100");
   const redirectUri = `${origin}${AUTHORIZE_CALLBACK_PATH}`;
   const appName = opts.appName?.trim() || "Argus M365";
+  if (setupFlow() === "auth-code") {
+    return startAuthCodeSession({ mode, appName, mailbox: opts.mailbox, mailboxMode: opts.mailboxMode, redirectUri });
+  }
   const f = deps.fetch ?? fetch;
 
   let res: Response;
@@ -242,6 +265,7 @@ export async function startDeploySession(
     id: crypto.randomUUID(),
     mode,
     phase: "awaiting_login",
+    authFlow: "device-code",
     steps: initialSteps(mode),
     deviceCode: {
       userCode: body.user_code,
@@ -260,6 +284,87 @@ export async function startDeploySession(
   };
   store().set(session.id, session);
   return toSnapshot(session);
+}
+
+/**
+ * Authorization Code variant: no Microsoft call here. The route starts a bound PKCE
+ * attempt for this session; the callback hands the admin's token to
+ * completeDeployLogin(). Only modes that reuse Argus's own app (and its certificate)
+ * are supported; anything else is refused, never switched to Device Code.
+ */
+function startAuthCodeSession(opts: {
+  mode: "create" | "upgrade" | "scope";
+  appName: string;
+  mailbox?: string;
+  mailboxMode?: "existing" | "create";
+  redirectUri: string;
+}): DeploySessionSnapshot {
+  if (opts.mode === "create") {
+    throw new ValidationError(
+      "Creating a new Reporting app isn't available with ARGUS_M365_SETUP_FLOW=auth-code yet. Use device-code for a first-time setup.",
+    );
+  }
+  if (!vaultService.get("tenantId") || !vaultService.get("clientId")) {
+    throw new ValidationError("Connect Microsoft 365 first: Authorization Code sign-in uses Argus's own app");
+  }
+  if (!vaultService.get("clientPrivateKey") || !vaultService.get("certThumbprintX5t")) {
+    throw new ValidationError(
+      "Authorization Code sign-in needs Argus's app certificate, and this install only has a client secret. Add a certificate first.",
+    );
+  }
+  const now = Date.now();
+  const steps = initialSteps(opts.mode);
+  steps[0] = { ...steps[0], detail: "Waiting for Microsoft sign-in" };
+  const session: InternalDeploySession = {
+    id: crypto.randomUUID(),
+    mode: opts.mode,
+    phase: "awaiting_login",
+    authFlow: "auth-code",
+    steps,
+    appName: opts.appName,
+    mailbox: opts.mailbox?.trim() || undefined,
+    mailboxMode: opts.mailboxMode ?? "existing",
+    redirectUri: opts.redirectUri,
+    deviceCodeSecret: "",
+    createdAtMs: now,
+    expiresAtMs: now + AUTH_CODE_LOGIN_MS,
+    lastPollMs: 0,
+  };
+  store().set(session.id, session);
+  return toSnapshot(session);
+}
+
+/** The Authorization Code callback verified the admin: run the pipeline with their token. */
+export async function completeDeployLogin(
+  sessionId: string,
+  accessToken: string,
+  deps: ProvisionerDeps = {},
+): Promise<DeploySessionSnapshot> {
+  const session = store().get(sessionId);
+  if (!session) throw new NotFoundError(`Deploy session ${sessionId} not found`);
+  if (session.authFlow !== "auth-code" || session.phase !== "awaiting_login" || session.pipelineStarted) {
+    throw new ValidationError("This deployment is not waiting for a Microsoft sign-in");
+  }
+  if (Date.now() > session.expiresAtMs) {
+    failDeployLogin(sessionId, "Microsoft sign-in took too long. Start again.");
+    throw new ValidationError("Microsoft sign-in took too long. Start again.");
+  }
+  setStep(session, "login", { status: "done", detail: "Admin sign-in verified" });
+  session.phase = "running";
+  session.pipelineStarted = true;
+  const p = runProvisioningPipeline(session, accessToken, deps);
+  if (deps.waitForPipeline) await p;
+  else void p;
+  return toSnapshot(session);
+}
+
+/** The Authorization Code sign-in failed (denied, bad code, exchange error). */
+export function failDeployLogin(sessionId: string, message: string): void {
+  const session = store().get(sessionId);
+  if (!session || session.phase !== "awaiting_login") return;
+  session.phase = "failed";
+  session.error = message;
+  setStep(session, "login", { status: "error", detail: message });
 }
 
 class GraphStepError extends Error {
@@ -810,6 +915,11 @@ export async function pollDeploySession(
   if (!session) throw new NotFoundError(`Deploy session ${sessionId} not found`);
 
   if (session.phase !== "awaiting_login") {
+    return toSnapshot(session);
+  }
+  if (session.authFlow === "auth-code") {
+    // Completion comes from the web callback only; polling just reports progress.
+    if (Date.now() > session.expiresAtMs) failDeployLogin(sessionId, "Microsoft sign-in took too long. Start again.");
     return toSnapshot(session);
   }
   if (Date.now() > session.expiresAtMs) {
