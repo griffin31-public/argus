@@ -5,7 +5,7 @@ import { join } from "node:path";
 /**
  * AC-UI19 — body-muted text must meet WCAG AA (≥4.5:1) on the canvas, in both
  * light and dark. Reads the real tokens from globals.css so the assertion tracks
- * the source of truth. P2 extends this to all 5 themes (the helpers are reused).
+ * the source of truth.
  */
 
 const css = readFileSync(join(import.meta.dir, "../src/app/globals.css"), "utf8");
@@ -46,24 +46,25 @@ function contrast(fg: [number, number, number], bg: [number, number, number]): n
   return (l1 + 0.05) / (l2 + 0.05);
 }
 
-describe("AC-UI19/AC-TH5 — muted text contrast across all themes (WCAG AA)", () => {
-  const ALT_THEMES = ["slate-bone", "carbon-coral", "ink-sky", "paper-ink"];
-  const modes: { name: string; selector: string }[] = [
-    // Default palette lives in :root/.dark.
-    { name: "graphite-amber light", selector: ":root {" },
-    { name: "graphite-amber dark", selector: ".dark {" },
-    // Alternate palettes are scoped per mode.
-    ...ALT_THEMES.flatMap((t) => [
-      { name: `${t} light`, selector: `html:not(.dark)[data-theme="${t}"] {` },
-      { name: `${t} dark`, selector: `html.dark[data-theme="${t}"] {` },
-    ]),
+describe("AC-UI19 — text contrast in light and dark (WCAG AA)", () => {
+  const modes = [
+    { name: "light", selector: ":root {" },
+    { name: "dark", selector: ".dark {" },
+  ];
+  const pairs: [string, string][] = [
+    ["fg-muted", "bg"],
+    ["fg-muted", "surface"],
+    ["fg-2", "surface"],
+    ["primary-press", "surface"],
+    ["sidebar-fg-muted", "sidebar-bg"],
   ];
 
   for (const { name, selector } of modes) {
-    test(`${name}: --fg-muted on --bg ≥ 4.5:1`, () => {
-      const block = rule(selector);
-      const ratio = contrast(hsl(block, "fg-muted"), hsl(block, "bg"));
-      expect(ratio).toBeGreaterThanOrEqual(4.5);
-    });
+    for (const [fg, bg] of pairs) {
+      test(`${name}: --${fg} on --${bg} ≥ 4.5:1`, () => {
+        const block = rule(selector);
+        expect(contrast(hsl(block, fg), hsl(block, bg))).toBeGreaterThanOrEqual(4.5);
+      });
+    }
   }
 });

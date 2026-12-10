@@ -77,7 +77,7 @@ export function AgentsClient() {
           <Link
             href="/agents/proposals"
             data-testid="agents-tab-proposals"
-            className="rounded-md border border-border/60 px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:text-fg"
+            className="rounded-md border border-border-subtle px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:text-fg"
           >
             Suggested changes{data.pendingProposals > 0 ? ` (${data.pendingProposals})` : ""}
           </Link>
@@ -88,7 +88,7 @@ export function AgentsClient() {
               Browse built-in investigations →
             </LinkButton>
             {canEdit && (
-              <LinkButton href="/agents/new" size="sm" variant="primary" data-testid="agents-new">
+              <LinkButton href="/agents/new" size="sm" variant="solid" data-testid="agents-new">
                 New investigation
               </LinkButton>
             )}
@@ -122,7 +122,7 @@ export function AgentsClient() {
           hint="An investigation is an AI agent that runs reports and read-only Graph queries on a schedule, then reports what it found here and by email."
           action={
             data.ai.enabled ? (
-              <LinkButton href="/catalog?type=agent" variant="primary" size="sm">
+              <LinkButton href="/catalog?type=agent" variant="solid" size="sm">
                 Add a built-in investigation
               </LinkButton>
             ) : undefined
@@ -139,7 +139,7 @@ export function AgentsClient() {
                   {template ? (
                     <WorkloadIcon icon={template.icon} className="h-8 w-8 shrink-0" />
                   ) : (
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-surface-2 text-accent">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface-2 text-accent">
                       <IconSpark className="h-4 w-4" />
                     </span>
                   )}

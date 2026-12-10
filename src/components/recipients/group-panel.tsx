@@ -239,7 +239,7 @@ export function GroupPanel({
             data-testid="group-people-lookup"
           />
           {(suggestions.length > 0 || canAddAddress) && (
-            <ul role="listbox" className="absolute z-10 mt-1 w-full divide-y divide-border/40 overflow-hidden rounded-md border border-border/70 bg-surface shadow-lg">
+            <ul role="listbox" className="absolute z-10 mt-1 w-full divide-y divide-border-subtle overflow-hidden rounded-md border border-border-subtle bg-surface shadow-lg">
               {suggestions.map((u) => (
                 <li key={u.id}>
                   <button type="button" role="option" aria-selected={false} className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-surface-2/60" onClick={() => addPerson({ id: u.id, name: u.displayName, email: u.email })}>
@@ -261,7 +261,7 @@ export function GroupPanel({
         {people.length === 0 ? (
           <p className="text-xs text-fg-muted">No one yet.</p>
         ) : (
-          <ul className="divide-y divide-border/40 rounded-md border border-border/50" data-testid="group-people">
+          <ul className="divide-y divide-border-subtle rounded-md border border-border-subtle" data-testid="group-people">
             {people.map((p) => (
               <li key={p.key} className="flex items-center gap-3 px-3 py-2 text-sm">
                 <span className="min-w-0 flex-1 truncate text-fg">
@@ -302,7 +302,7 @@ export function GroupPanel({
         </Select>
       </PanelSection>
 
-      <div className="flex gap-2 border-t border-border/50 pt-4">
+      <div className="flex gap-2 border-t border-border-subtle pt-4">
         <Button onClick={() => void save()} disabled={busy || (kind === "link_entra" && !entraId) || (!current && !name.trim() && kind !== "link_entra")} data-testid="submit-create-group">
           {busy ? "Saving…" : current ? "Save" : "Create group"}
         </Button>

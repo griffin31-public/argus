@@ -31,7 +31,7 @@ export function TrendPanel({ trends, now }: { trends: KpiTrend[]; now: string })
   if (trends.length === 0) {
     return (
       <section className="space-y-2" data-testid="trend-panel">
-        <h2 className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">Tenant trend</h2>
+        <h2 className="text-lg font-semibold tracking-tight text-fg">Tenant trend</h2>
         <Card className="p-4">
           <p className="text-sm text-fg-muted">
             Shows after a report such as MFA Registration Coverage runs.{" "}
@@ -55,7 +55,7 @@ export function TrendPanel({ trends, now }: { trends: KpiTrend[]; now: string })
 
   return (
     <section className="space-y-2" data-testid="trend-panel">
-      <h2 className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">Tenant trend</h2>
+      <h2 className="text-lg font-semibold tracking-tight text-fg">Tenant trend</h2>
       <Card className="flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-center gap-2.5">
           {trends.length > 1 ? (

@@ -230,7 +230,7 @@ export const TemplateCodeEditor = forwardRef<TemplateCodeEditorHandle, TemplateC
       <div
         ref={hostRef}
         data-testid={testId}
-        className="overflow-hidden rounded-lg border border-border/70 bg-surface focus-within:border-primary"
+        className="overflow-hidden rounded-lg border border-border-subtle bg-surface focus-within:border-primary"
       />
     );
   },

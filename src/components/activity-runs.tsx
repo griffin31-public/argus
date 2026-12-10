@@ -24,7 +24,7 @@ export interface RunRow {
 }
 
 const SOURCE_CLS: Record<RunRow["source"], string> = {
-  report: "border-border/70 text-fg-muted",
+  report: "border-border-subtle text-fg-muted",
   automation: "border-primary/40 text-primary",
 };
 
@@ -124,8 +124,8 @@ export function ActivityRuns({ initialSource = "all" }: { initialSource?: "all" 
       {!loading && rows.length === 0 ? (
         <EmptyState title="No runs yet" hint="Report jobs and automation policies show up here every time they run." />
       ) : (
-        <Card className="overflow-hidden border-border/50">
-          <div className="divide-y divide-border/40" data-testid="run-list">
+        <Card className="overflow-hidden border-border-subtle">
+          <div className="divide-y divide-border-subtle" data-testid="run-list">
             {loading ? (
               <p className="px-4 py-6 text-xs text-fg-muted">Loading…</p>
             ) : (
@@ -135,7 +135,7 @@ export function ActivityRuns({ initialSource = "all" }: { initialSource?: "all" 
                   href={r.href}
                   data-testid="run-row"
                   data-source={r.source}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-xs transition-colors hover:bg-surface-2/40"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-xs transition-colors hover:bg-bg-subtle/70"
                 >
                   <StatusPill status={runPillStatus(r.status)} className="w-[104px] justify-center" />
                   <span
@@ -161,7 +161,7 @@ export function ActivityRuns({ initialSource = "all" }: { initialSource?: "all" 
             )}
           </div>
           {!loading && nextCursor && (
-            <div className="flex justify-center border-t border-border/40 p-3">
+            <div className="flex justify-center border-t border-border-subtle p-3">
               <Button variant="ghost" size="sm" onClick={() => void loadMore()} disabled={loadingMore} data-testid="runs-load-more">
                 {loadingMore ? "Loading…" : "Load more"}
               </Button>

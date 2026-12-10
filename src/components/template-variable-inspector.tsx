@@ -29,7 +29,7 @@ const GROUPS: { id: VariableGroup; label: string; hint: string; token: string }[
     id: "context",
     label: "Context",
     hint: "Available in every report — subject, HTML and text.",
-    token: "border-border/70 bg-surface-2 text-fg",
+    token: "border-border-subtle bg-surface-2 text-fg",
   },
   {
     id: "trend",
@@ -106,7 +106,7 @@ export function TemplateVariableInspector({
   }
 
   return (
-    <div className="space-y-2.5 rounded-lg border border-border/60 bg-surface-2/25 p-3" data-testid="variable-inspector">
+    <div className="space-y-2.5 rounded-lg border border-border-subtle bg-surface-2/25 p-3" data-testid="variable-inspector">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Variable groups">
           {visibleGroups.map((g) => {
@@ -140,7 +140,7 @@ export function TemplateVariableInspector({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="hidden rounded border border-border/50 bg-surface px-1.5 py-0.5 font-mono text-[11px] text-fg-muted xl:inline">
+          <span className="hidden rounded border border-border-subtle bg-surface px-1.5 py-0.5 font-mono text-[11px] text-fg-muted xl:inline">
             → {insertTargetLabel}
           </span>
           <Input
@@ -158,7 +158,7 @@ export function TemplateVariableInspector({
       {!q && hint && <p className="text-[12px] text-fg-muted/80">{hint}</p>}
 
       <div
-        className="max-h-[240px] divide-y divide-border/45 overflow-y-auto rounded-lg border border-border/60 bg-surface"
+        className="max-h-[240px] divide-y divide-border/45 overflow-y-auto rounded-lg border border-border-subtle bg-surface"
         data-testid={!q && activeTab === "report" ? "report-var-chips" : undefined}
       >
         {filtered.length === 0 ? (
@@ -167,7 +167,7 @@ export function TemplateVariableInspector({
           filtered.map((item) => (
             <div
               key={item.name}
-              className="group flex items-center justify-between gap-3 px-3 py-2 text-xs transition-colors hover:bg-surface-2/40"
+              className="group flex items-center justify-between gap-3 px-3 py-2 text-xs transition-colors hover:bg-bg-subtle/70"
             >
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -201,7 +201,7 @@ export function TemplateVariableInspector({
                   onClick={() => copyToken(item.name)}
                   title={`Copy {{${item.name}}}`}
                   aria-label={`Copy {{${item.name}}}`}
-                  className="rounded border border-border/60 bg-surface-2/60 px-2 py-1 text-[11px] font-medium text-fg-muted transition-colors hover:border-border hover:text-fg"
+                  className="rounded border border-border-subtle bg-surface-2/60 px-2 py-1 text-[11px] font-medium text-fg-muted transition-colors hover:border-border hover:text-fg"
                 >
                   {copiedName === item.name ? "Copied" : "Copy"}
                 </button>

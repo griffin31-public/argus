@@ -181,14 +181,14 @@ export function AgentDetail({ id }: { id: string }) {
       ) : (
         <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
           <Card className="h-fit">
-            <ul className="divide-y divide-border/50" data-testid="agent-runs">
+            <ul className="divide-y divide-border-subtle" data-testid="agent-runs">
               {data.runs.map((r) => (
                 <li key={r.id}>
                   <button
                     type="button"
                     onClick={() => setSelected(r.id)}
                     className={cn(
-                      "flex w-full flex-col gap-1.5 px-4 py-3 text-left transition-colors hover:bg-surface-2/40",
+                      "flex w-full flex-col gap-1.5 px-4 py-3 text-left transition-colors hover:bg-bg-subtle/70",
                       selected === r.id && "bg-primary/5",
                     )}
                   >

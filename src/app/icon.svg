@@ -1,16 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 32 32">
   <style>
-    .bar { fill: #1B2436; }
-    .accent { fill: #365BD3; }
+    .bar { fill: #14161A; }
+    .accent { fill: #3660D3; }
     @media (prefers-color-scheme: dark) {
-      .bar { fill: #EDF3FF; }
-      .accent { fill: #83A9FF; }
+      .bar { fill: #ECEDEE; }
+      .accent { fill: #8AA5EE; }
     }
   </style>
-  <g transform="translate(5.5 18.5)">
-    <rect class="bar" x="0" y="0" width="62" height="11" rx="0.7" />
-    <rect class="bar" x="0" y="16" width="62" height="11" rx="0.7" />
-    <rect class="bar" x="0" y="32" width="62" height="11" rx="0.7" />
-    <rect class="accent" x="23" y="48" width="62" height="11" rx="0.7" />
-  </g>
+  <polygon class="bar" points="9,4 27,4 25,9 7,9" />
+  <polygon class="bar" points="7,11 25,11 23,16 5,16" />
+  <polygon class="bar" points="5,18 23,18 21,23 3,23" />
+  <polygon class="accent" points="13,25 31,25 29,30 11,30" />
 </svg>

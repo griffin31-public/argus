@@ -4,8 +4,8 @@
 
 /* Operator design tokens — single source of truth (migrated from tailwind.config.ts). */
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   --color-bg: hsl(var(--bg));
   --color-bg-subtle: hsl(var(--bg-subtle));
@@ -16,12 +16,16 @@
 
   --color-fg: hsl(var(--fg));
   --color-fg-muted: hsl(var(--fg-muted));
+  --color-fg-2: hsl(var(--fg-2));
 
   --color-border: hsl(var(--border));
   --color-border-subtle: hsl(var(--border-subtle));
+  --color-border-strong: hsl(var(--border-strong));
 
   --color-primary: hsl(var(--primary));
   --color-primary-fg: hsl(var(--primary-fg));
+  --color-primary-press: hsl(var(--primary-press));
+  --color-primary-solid: hsl(var(--primary-solid));
   --color-accent: hsl(var(--accent));
   --color-ring: hsl(var(--ring));
 
@@ -35,6 +39,7 @@
   --color-sidebar-border: hsl(var(--sidebar-border));
   --color-sidebar-fg: hsl(var(--sidebar-fg));
   --color-sidebar-fg-muted: hsl(var(--sidebar-fg-muted));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
 }
 
 @theme {
@@ -46,17 +51,19 @@
   --text-base: 1.0625rem;
   --text-base--line-height: 1.625rem;
 
+  /* 7px controls, 10px cards, 16px large surfaces. */
+  --radius-2xl: 16px;
   --radius-xl: 12px;
-  --radius-lg: 8px;
-  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-md: 7px;
   --radius-sm: 4px;
   --radius-xs: 3px;
 
-  /* Operator: subtle single-step elevation. Borders carry structure; no glow. */
+  /* Soft, low elevation: borders carry the structure. */
   --shadow-none: none;
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.06);
-  --shadow-md: 0 2px 8px -2px rgb(0 0 0 / 0.10);
-  --shadow-elevated: 0 8px 24px -6px rgb(0 0 0 / 0.18);
+  --shadow-sm: 0 1px 2px rgb(20 22 26 / 0.04), 0 1px 3px rgb(20 22 26 / 0.03);
+  --shadow-md: 0 4px 12px -2px rgb(20 22 26 / 0.08);
+  --shadow-elevated: 0 24px 48px -12px rgb(20 22 26 / 0.22);
 
   --animate-fade-in: fade-in 0.2s ease-out;
   --animate-slide-in-right: slide-in-right 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -97,138 +104,89 @@
 }
 
 @layer base {
-  /* ── Operator · refined SaaS ─────────────────────────────────────────────
-     Cool blue-tinted neutral canvas, one muted-cobalt accent used scarcely
-     (primary action · active nav · focus · links). Soft radius, subtle real
-     elevation. Dark is primary; light is a cool-paper inversion. Semantic
-     state colors (success/warning/danger/info) stay separate and meaningful. */
+  /* ── Argus tokens ────────────────────────────────────────────────────────
+     Two layers, kept apart on purpose:
+     1. Base: neutral canvas, surfaces, text, borders and status colours.
+     2. Brand: the accent (--primary*), the sidebar (--sidebar-*) and the
+        sign-in brand panel (--brand-panel). Changing the product's look means
+        editing the brand layer only; the base layer and every component stay.
+     Status colours: success = fine, warning = needs a look, danger = broken or
+     destructive, info = Audit / informational. */
 
-  /* Light = cool off-white inversion of the same system. */
   :root {
     color-scheme: light;
-    --bg: 220 20% 98%;
-    --bg-subtle: 220 18% 95%;
+    /* Base */
+    --bg: 220 43% 97.3%;              /* canvas */
+    --bg-subtle: 216 17% 94.3%;       /* hover */
     --surface: 0 0% 100%;
-    --surface-2: 220 16% 96%;
+    --surface-2: 210 17% 95.3%;       /* panel, raised areas */
     --surface-elevated: 0 0% 100%;
-    --fg: 222 24% 14%;
-    --fg-muted: 220 10% 38%;
-    --border: 220 14% 86%;
-    --border-subtle: 220 16% 91%;
-    --primary: 224 64% 52%;          /* muted cobalt, darkened for paper AA */
+    --fg: 220 13% 9%;
+    --fg-2: 221 13% 28.8%;            /* secondary text: table cells, descriptions */
+    --fg-muted: 220 9% 46.1%;         /* tertiary text: hints, headers, meta */
+    --border: 215 15% 83.9%;          /* controls */
+    --border-subtle: 217 15% 89.8%;   /* cards, table rows */
+    --border-strong: 216 11% 74.3%;   /* hover on controls */
+
+    --success: 150 56% 38%;
+    --warning: 33 100% 46%;
+    --danger: 358 66% 51%;
+    --info: 211 49% 46%;
+
+    /* Brand */
+    --primary: 224 64% 52%;           /* Argus blue */
+    --primary-press: 224 66% 42%;     /* text on tonal buttons, links */
+    --primary-solid: 224 64% 52%;     /* the one main action */
     --primary-fg: 0 0% 100%;
     --accent: 224 64% 52%;
-    --ring: 224 70% 56%;
+    --ring: 224 64% 52%;
 
-    --success: 152 46% 36%;
-    --warning: 32 84% 44%;
-    --danger: 0 64% 50%;
-    --info: 210 70% 48%;
+    --sidebar-bg: 224 61% 14.9%;      /* ink blue */
+    --sidebar-surface: 224 45% 20%;
+    --sidebar-border: 224 30% 24%;
+    --sidebar-fg: 0 0% 100%;
+    --sidebar-fg-muted: 224 29% 72%;
+    --sidebar-accent: 224 75% 73.7%;
 
-    --sidebar-bg: 220 22% 13%;       /* cool slate sidebar */
-    --sidebar-surface: 220 18% 17%;
-    --sidebar-border: 220 12% 26%;
-    --sidebar-fg: 210 20% 96%;
-    --sidebar-fg-muted: 215 12% 66%;
+    --brand-panel: 224 61% 14.9%;
   }
 
-  /* Dark = cool neutral operator (primary theme). */
   .dark {
     color-scheme: dark;
-    --bg: 222 16% 9%;                /* cool near-black, blue-tinted */
-    --bg-subtle: 222 15% 11%;
-    --surface: 222 14% 11%;
-    --surface-2: 222 12% 15%;
-    --surface-elevated: 222 16% 13%;
-    --fg: 210 16% 96%;               /* cool white */
-    --fg-muted: 215 12% 70%;         /* ≥4.5:1 on canvas */
-    --border: 220 10% 24%;
-    --border-subtle: 220 10% 18%;
-    --primary: 224 70% 62%;          /* muted cobalt */
+    /* Base */
+    --bg: 228 12% 8.4%;
+    --bg-subtle: 218 11% 14.9%;
+    --surface: 220 10% 11.4%;
+    --surface-2: 214 11% 12.7%;
+    --surface-elevated: 218 11% 14.9%;
+    --fg: 210 6% 92.9%;
+    --fg-2: 218 6% 72.2%;
+    --fg-muted: 223 6% 56.9%;
+    --border: 218 10% 22.2%;
+    --border-subtle: 220 9% 18.6%;
+    --border-strong: 219 9% 29%;
+
+    --success: 150 52% 54%;
+    --warning: 35 100% 56%;
+    --danger: 358 81% 69%;
+    --info: 214 58% 63%;
+
+    /* Brand */
+    --primary: 224 70% 62%;
+    --primary-press: 224 75% 74%;
+    --primary-solid: 224 56% 50.6%;
     --primary-fg: 0 0% 100%;
     --accent: 224 70% 62%;
     --ring: 224 70% 62%;
 
-    --success: 152 44% 54%;
-    --warning: 36 84% 60%;
-    --danger: 0 72% 64%;
-    --info: 210 80% 64%;
+    --sidebar-bg: 227 51% 10.4%;
+    --sidebar-surface: 227 40% 15%;
+    --sidebar-border: 226 27% 18.2%;
+    --sidebar-fg: 210 6% 92.9%;
+    --sidebar-fg-muted: 224 20% 66%;
+    --sidebar-accent: 224 75% 73.7%;
 
-    --sidebar-bg: 222 18% 10%;
-    --sidebar-surface: 222 14% 13%;
-    --sidebar-border: 220 10% 22%;
-    --sidebar-fg: 210 18% 95%;
-    --sidebar-fg-muted: 215 12% 66%;
-  }
-
-  /* ── Theme palettes (user-selectable) ───────────────────────────────────
-     Default (Cobalt·Neutral) lives in :root/.dark above. These re-tint canvas
-     + accent ONLY — radius/spacing/shadow tokens are untouched, so a theme can
-     never break the editorial DNA (AC-TH4/TH6). Scoped with :not(.dark)/.dark
-     so light + dark variants never collide regardless of source order. */
-
-  /* Slate · Bone — the Vivid+Co art-gallery palette. */
-  html:not(.dark)[data-theme="slate-bone"] {
-    --bg: 40 18% 91%; --bg-subtle: 40 14% 87%; --surface: 40 24% 95%;
-    --surface-2: 40 14% 89%; --surface-elevated: 40 30% 97%;
-    --fg: 205 22% 16%; --fg-muted: 205 14% 32%;
-    --border: 205 14% 72%; --border-subtle: 205 14% 84%;
-    --primary: 205 32% 38%; --primary-fg: 40 30% 97%; --accent: 205 36% 40%; --ring: 205 36% 42%;
-  }
-  html.dark[data-theme="slate-bone"] {
-    --bg: 205 18% 14%; --bg-subtle: 205 16% 17%; --surface: 205 16% 16%;
-    --surface-2: 205 14% 21%; --surface-elevated: 205 22% 10%;
-    --fg: 40 28% 95%; --fg-muted: 205 12% 75%;
-    --border: 205 12% 32%; --border-subtle: 205 12% 24%;
-    --primary: 205 30% 64%; --primary-fg: 205 30% 10%; --accent: 205 30% 64%; --ring: 205 30% 64%;
-  }
-
-  /* Carbon · Coral — near-black canvas, coral accent. */
-  html:not(.dark)[data-theme="carbon-coral"] {
-    --bg: 0 0% 96%; --bg-subtle: 0 0% 92%; --surface: 0 0% 99%;
-    --surface-2: 0 0% 94%; --surface-elevated: 0 0% 100%;
-    --fg: 0 0% 10%; --fg-muted: 0 0% 32%;
-    --border: 0 0% 82%; --border-subtle: 0 0% 90%;
-    --primary: 351 64% 48%; --primary-fg: 0 0% 99%; --accent: 351 64% 48%; --ring: 351 64% 50%;
-  }
-  html.dark[data-theme="carbon-coral"] {
-    --bg: 0 0% 6%; --bg-subtle: 0 0% 9%; --surface: 0 0% 8%;
-    --surface-2: 0 0% 12%; --surface-elevated: 0 0% 4%;
-    --fg: 0 0% 96%; --fg-muted: 0 0% 74%;
-    --border: 0 0% 24%; --border-subtle: 0 0% 17%;
-    --primary: 351 83% 64%; --primary-fg: 0 0% 8%; --accent: 351 83% 64%; --ring: 351 83% 64%;
-  }
-
-  /* Ink · Sky — cool navy canvas, sky-blue accent. */
-  html:not(.dark)[data-theme="ink-sky"] {
-    --bg: 210 30% 95%; --bg-subtle: 210 24% 90%; --surface: 0 0% 99%;
-    --surface-2: 210 24% 92%; --surface-elevated: 0 0% 100%;
-    --fg: 222 32% 14%; --fg-muted: 215 18% 32%;
-    --border: 214 22% 78%; --border-subtle: 214 22% 88%;
-    --primary: 205 80% 40%; --primary-fg: 210 30% 98%; --accent: 205 80% 42%; --ring: 205 80% 44%;
-  }
-  html.dark[data-theme="ink-sky"] {
-    --bg: 222 24% 9%; --bg-subtle: 222 22% 12%; --surface: 222 22% 11%;
-    --surface-2: 222 20% 15%; --surface-elevated: 222 28% 6%;
-    --fg: 210 30% 96%; --fg-muted: 215 18% 76%;
-    --border: 222 16% 28%; --border-subtle: 222 16% 20%;
-    --primary: 205 90% 64%; --primary-fg: 222 30% 8%; --accent: 205 90% 64%; --ring: 205 90% 64%;
-  }
-
-  /* Paper · Ink — warm paper canvas, monochrome ink accent (no chroma). */
-  html:not(.dark)[data-theme="paper-ink"] {
-    --bg: 40 30% 95%; --bg-subtle: 40 20% 90%; --surface: 40 36% 97%;
-    --surface-2: 40 18% 91%; --surface-elevated: 40 40% 99%;
-    --fg: 30 12% 10%; --fg-muted: 30 10% 32%;
-    --border: 36 14% 72%; --border-subtle: 36 14% 85%;
-    --primary: 30 12% 16%; --primary-fg: 40 36% 97%; --accent: 30 12% 16%; --ring: 30 12% 24%;
-  }
-  html.dark[data-theme="paper-ink"] {
-    --bg: 30 6% 8%; --bg-subtle: 30 6% 11%; --surface: 30 6% 10%;
-    --surface-2: 30 6% 14%; --surface-elevated: 30 8% 5%;
-    --fg: 40 24% 95%; --fg-muted: 40 12% 76%;
-    --border: 33 7% 28%; --border-subtle: 33 7% 20%;
-    --primary: 40 24% 86%; --primary-fg: 30 10% 10%; --accent: 40 24% 86%; --ring: 40 24% 80%;
+    --brand-panel: 227 63% 11.6%;
   }
 
   * {
@@ -305,17 +263,6 @@
 }
 
 @layer components {
-  /* Active indicator — accent hairline marker. */
-  .nav-active-indicator {
-    position: absolute;
-    left: 0;
-    top: 50%;
-    width: 2px;
-    height: 20px;
-    background: hsl(var(--accent));
-    transform: translateY(-50%);
-  }
-
   /* Status dot (kept for ops scannability — static, muted, no glow). */
   .status-dot {
     @apply inline-block h-2 w-2 rounded-full;

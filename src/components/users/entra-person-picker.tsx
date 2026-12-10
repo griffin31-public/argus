@@ -44,7 +44,7 @@ export function EntraPersonPicker({ value, onChange }: { value: EntraPerson | nu
   if (value) {
     return (
       <div
-        className="flex h-9 items-center justify-between rounded-md border border-border/60 bg-surface px-3 text-sm"
+        className="flex h-9 items-center justify-between rounded-md border border-border-subtle bg-surface px-3 text-sm"
         data-testid="entra-person-picked"
       >
         <span className="truncate">
@@ -62,7 +62,7 @@ export function EntraPersonPicker({ value, onChange }: { value: EntraPerson | nu
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or email…" data-testid="entra-person-search" />
       {q.trim().length >= 2 && (
         <ul
-          className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-md border border-border/70 bg-surface py-1 shadow-lg"
+          className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-md border border-border-subtle bg-surface py-1 shadow-lg"
           data-testid="entra-person-results"
         >
           {doneFor !== q.trim() ? (

@@ -28,7 +28,7 @@ function CompareSide({
   job: ReturnType<typeof jobsDao.findById>;
 }) {
   return (
-    <div className="space-y-1 rounded-lg border border-border/60 bg-surface p-4">
+    <div className="space-y-1 rounded-lg border border-border-subtle bg-surface p-4">
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted/60">{label}</span>
         <StatusPill status={e.status as JobStatus} />
@@ -67,7 +67,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         </div>
 
         {/* Metric diff */}
-        <div className="rounded-lg border border-border/60 bg-surface p-4">
+        <div className="rounded-lg border border-border-subtle bg-surface p-4">
           <p className="mb-3 text-[11px] uppercase tracking-wider text-fg-muted/60">Metrics</p>
           <table className="w-full text-sm" data-testid="compare-metrics">
             <thead>
@@ -78,7 +78,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                 <th className="pb-2 text-right font-medium">Δ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/40">
+            <tbody className="divide-y divide-border-subtle">
               {diff.map((d) => (
                 <tr key={d.key}>
                   <td className="py-1.5 font-mono text-xs text-fg-muted/80">{d.key}</td>
@@ -96,7 +96,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         {/* Logs side by side */}
         <div className="grid gap-4 sm:grid-cols-2">
           {[{ label: "A", logs: la }, { label: "B", logs: lb }].map((side) => (
-            <div key={side.label} className="overflow-hidden rounded-lg border border-border/60">
+            <div key={side.label} className="overflow-hidden rounded-lg border border-border-subtle">
               <div className="border-b border-sidebar-border/40 bg-sidebar-bg px-3 py-2 text-[11px] uppercase tracking-wider text-sidebar-fg-muted/70">
                 {side.label} · {side.logs.length} log entries
               </div>

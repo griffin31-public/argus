@@ -6,7 +6,6 @@ import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { SettingsGroup, SettingsRow } from "@/components/ui/settings-rows";
 import { ApiTokensAdmin } from "@/components/api-tokens-admin";
-import { ThemePicker } from "@/components/theme-picker";
 import { ProtectedAccountsCard } from "@/components/protected-accounts-card";
 
 interface GeneralState {
@@ -232,7 +231,7 @@ export default function GeneralSettingsPage() {
   const activeWindows = windows.filter((w) => w.enabled);
   const threshold = Number(state.alertThreshold) || 0;
   const saveBar = (
-    <div className="flex items-center gap-3 border-t border-border/50 pt-4">
+    <div className="flex items-center gap-3 border-t border-border-subtle pt-4">
       <Button onClick={() => void saveAndClose()} disabled={saving || !loaded} data-testid="save-general">
         {saving ? "Saving…" : "Save"}
       </Button>
@@ -330,7 +329,6 @@ export default function GeneralSettingsPage() {
             </Select>
             <p className="mt-1 text-[12px] text-fg-muted">Schedules run and show in this zone.</p>
           </div>
-          <ThemePicker />
           {saveBar}
         </SidePanel>
       )}
@@ -391,7 +389,7 @@ export default function GeneralSettingsPage() {
             No report emails during these times. Times are in {state.timezone.replace(/_/g, " ")}.
           </p>
           {windows.length > 0 && (
-            <ul className="divide-y divide-border/40 rounded-lg border border-border/50">
+            <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
               {windows.map((w) => (
                 <li key={w.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5" data-testid={`mw-row-${w.id}`}>
                   <span className="min-w-0">

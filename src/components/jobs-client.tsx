@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/toast";
 import { ALL, jobLifecycle, lastOutcome } from "@/lib/job-filter";
 import { countByKind, filterWorkItems, type WorkItem } from "@/lib/work-items";
 import { cn } from "@/lib/utils";
+import { TabBar } from "@/components/ui/tabs";
 
 type KindTab = "all" | "report" | "automation";
 
@@ -89,39 +90,15 @@ export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
 
       {/* List tabs + search (DESIGN.md: tabs allowed only for switching what a list shows) */}
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60">
-          <div role="tablist" aria-label="Job types" className="flex gap-5">
-            {tabs.map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  data-testid={`jobs-tab-${t.id}`}
-                  onClick={() => setTab(t.id)}
-                  className={cn(
-                    "-mb-px border-b-2 px-0.5 py-2.5 text-sm font-medium transition-colors",
-                    active ? "border-primary text-fg" : "border-transparent text-fg-muted hover:text-fg",
-                  )}
-                >
-                  {t.label} <span className="ml-1 text-xs tabular-nums text-fg-muted">{t.count}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="pb-2">
-            <Input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search jobs…"
-              data-testid="job-search"
-              className="h-8.5 w-60"
-            />
-          </div>
-        </div>
+        <TabBar tabs={tabs} value={tab} onChange={setTab} label="Job types" testIdPrefix="jobs-tab" />
+        <Input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search jobs…"
+          data-testid="job-search"
+          className="w-72 max-w-full"
+        />
 
         {allTags.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" data-testid="tag-filter">
@@ -162,16 +139,16 @@ export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
                 Clear filters
               </Button>
             ) : (
-              <LinkButton href="/catalog" variant="primary" size="sm">
+              <LinkButton href="/catalog" variant="solid" size="sm">
                 Browse catalog
               </LinkButton>
             )
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border/60 bg-surface">
+        <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface">
           <table className="w-full text-sm" data-testid="data-table">
-            <thead className="border-b border-border/60 bg-surface-2/30 text-left text-xs text-fg-muted">
+            <thead className="border-b border-border-subtle text-left text-xs text-fg-muted">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Name</th>
                 <th className="px-4 py-2.5 font-medium">Kind</th>
@@ -180,7 +157,7 @@ export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
                 <th className="px-4 py-2.5" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/40">
+            <tbody className="divide-y divide-border-subtle">
               {filtered.map((item) => {
                 const lifecycle = jobLifecycle(item, new Date(now));
                 const outcome = lastOutcome(item);
@@ -197,7 +174,7 @@ export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
                     key={`${item.kind}:${item.id}`}
                     data-testid="data-row"
                     onClick={() => router.push(item.manageHref, { scroll: false })}
-                    className="group cursor-pointer transition-colors hover:bg-surface-2/40"
+                    className="group cursor-pointer transition-colors hover:bg-bg-subtle/70"
                   >
                     <td className="px-4 py-3">
                       <div className="font-medium text-fg">{item.name}</div>

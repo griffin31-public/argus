@@ -89,7 +89,7 @@ export function ApiTokensAdmin() {
           <CardTitle>API tokens</CardTitle>
           <Button
             size="sm"
-            variant="primary"
+            variant="solid"
             className="shrink-0 whitespace-nowrap"
             onClick={() => {
               setAdding((v) => !v);
@@ -135,11 +135,11 @@ export function ApiTokensAdmin() {
           )}
 
           {tokens && tokens.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border/60 px-3 py-6 text-center text-xs text-fg-muted" data-testid="api-tokens-empty">
+            <p className="rounded-lg border border-dashed border-border-subtle px-3 py-6 text-center text-xs text-fg-muted" data-testid="api-tokens-empty">
               No API tokens yet.
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border/60">
+            <div className="overflow-x-auto rounded-lg border border-border-subtle">
               <table className="w-full text-sm" data-testid="api-tokens-table">
                 <thead className="whitespace-nowrap bg-surface-2/50 text-left text-[12px] uppercase tracking-wider text-fg-muted">
                   <tr>
@@ -151,7 +151,7 @@ export function ApiTokensAdmin() {
                     <th className="px-3 py-2" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/40">
+                <tbody className="divide-y divide-border-subtle">
                   {[...active, ...inactive].map((t) => (
                     <tr key={t.id} data-testid={`api-token-row-${t.id}`} className={cn(t.status !== "active" && "opacity-70")}>
                       <td className="px-3 py-2.5">
@@ -238,7 +238,7 @@ export function ApiTokensAdmin() {
             The OpenAPI 3.1 description lists every endpoint under <code className="font-mono">/api/v1</code>, its request
             body and the minimum token role. Import it into Postman, Insomnia or a client generator.
           </p>
-          <pre className="overflow-x-auto rounded-lg border border-border/60 bg-surface-2/40 p-3 font-mono text-[12px] text-fg">
+          <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-surface-2/40 p-3 font-mono text-[12px] text-fg">
             {`curl -H "Authorization: Bearer $ARGUS_TOKEN" \\\n  ${typeof window === "undefined" ? "" : window.location.origin}/api/v1/jobs`}
           </pre>
         </CardContent>
@@ -271,7 +271,7 @@ function CreateToken({ onCreated }: { onCreated: (token: string, name: string) =
   }
 
   return (
-    <form onSubmit={submit} data-testid="api-token-form" className="space-y-3 rounded-lg border border-border/60 bg-surface-2/30 p-3">
+    <form onSubmit={submit} data-testid="api-token-form" className="space-y-3 rounded-lg border border-border-subtle bg-surface-2/30 p-3">
       <div className="space-y-3">
         <div>
           <Label htmlFor="token-name">Name</Label>
@@ -305,7 +305,7 @@ function CreateToken({ onCreated }: { onCreated: (token: string, name: string) =
             ))}
           </Select>
         </div>
-        <Button type="submit" variant="primary" disabled={busy || !name.trim()} data-testid="api-token-submit">
+        <Button type="submit" variant="solid" disabled={busy || !name.trim()} data-testid="api-token-submit">
           {busy ? "Creating…" : "Create"}
         </Button>
       </div>

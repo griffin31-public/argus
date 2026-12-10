@@ -124,7 +124,7 @@ export function ProtectedAccountsCard() {
         </p>
 
         {entries.length > 0 && (
-          <div className="divide-y divide-border/40 rounded-lg border border-border/50">
+          <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
             {entries.map((e, i) => {
               const r = resultFor(e);
               return (
@@ -164,7 +164,7 @@ export function ProtectedAccountsCard() {
           Add account
         </Button>
 
-        <div className="space-y-2 border-t border-border/50 pt-4">
+        <div className="space-y-2 border-t border-border-subtle pt-4">
           <Label className="mb-0">When an automation would change a protected account</Label>
           <Select
             value={mode}

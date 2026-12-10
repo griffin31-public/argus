@@ -59,11 +59,10 @@ Old URLs redirect: `/settings/users` → `/users`, `/settings/account` → `/acc
 
 ## Look and feel
 
-- Light and dark mode (`argus-theme` in `localStorage`; the OS preference by default) and five
-  palettes (`argus-palette`): Cobalt · Neutral (default), Slate · Bone, Carbon · Coral, Ink · Sky,
-  Paper · Ink. Colours are CSS variables, so a palette never changes layout.
-- Soft radius from `--radius-*` tokens, flat 1px borders, one accent colour used sparingly
-  (primary action, active nav, focus, links), separate semantic colours for status.
+- Light and dark mode (`argus-theme` in `localStorage`; the OS preference by default). Colours
+  are CSS variables in two layers (base and brand), described in `docs/DESIGN.md` → Look.
+- IBM Plex Sans and Mono (bundled from `@fontsource`, so builds stay offline), 7px controls,
+  10px cards, flat 1px borders, one accent colour (Argus blue), separate status colours.
 - No icon library, no stack traces in the UI, and no emoji or images in catalog tiles.
 - Visual-regression baselines cover desktop and mobile widths (`e2e/vr.spec.ts`).
 

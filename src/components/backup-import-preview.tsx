@@ -78,7 +78,7 @@ export function BackupImportPreview({
       </div>
 
       {preview.jobs.items.length > 0 && (
-        <ul className="max-h-40 space-y-1 overflow-auto border-t border-border/60 pt-2 text-xs" data-testid="import-preview-jobs">
+        <ul className="max-h-40 space-y-1 overflow-auto border-t border-border-subtle pt-2 text-xs" data-testid="import-preview-jobs">
           {preview.jobs.items.map((j) => (
             <li key={j.id} className="flex items-center justify-between gap-3">
               <span className="truncate text-fg">{j.name}</span>

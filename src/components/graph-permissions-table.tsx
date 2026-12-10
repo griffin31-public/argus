@@ -32,8 +32,8 @@ export function GraphPermissionsTable({
   const granted = rows.filter((p) => p.status === "granted").length;
 
   return (
-    <div className="rounded-lg border border-border/60" data-testid={testId}>
-      <div className="flex items-baseline justify-between gap-3 border-b border-border/60 px-4 py-3">
+    <div className="rounded-lg border border-border-subtle" data-testid={testId}>
+      <div className="flex items-baseline justify-between gap-3 border-b border-border-subtle px-4 py-3">
         <p className="text-sm font-semibold text-fg">
           Microsoft Graph{tenantName ? <span className="font-normal text-fg-muted"> · {tenantName}</span> : null}
         </p>
@@ -41,7 +41,7 @@ export function GraphPermissionsTable({
           {granted} of {rows.length} granted
         </p>
       </div>
-      <ul className="divide-y divide-border/40">
+      <ul className="divide-y divide-border-subtle">
         {rows.map((p) => (
           <li key={p.name} data-permission={p.name} className="flex items-start justify-between gap-4 px-4 py-2.5">
             <div className="min-w-0">
@@ -58,7 +58,7 @@ export function GraphPermissionsTable({
         ))}
       </ul>
       {tier0.size > 0 && (
-        <p className="border-t border-border/60 px-4 py-2.5 text-xs text-fg-muted">
+        <p className="border-t border-border-subtle px-4 py-2.5 text-xs text-fg-muted">
           <span className="font-semibold text-danger">High risk</span>: lets the app give itself or anyone more access. Protect it like a Global Admin.
         </p>
       )}

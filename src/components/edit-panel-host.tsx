@@ -107,7 +107,7 @@ function ReportPanel({ jobId, notice, onClose }: { jobId: string; notice?: strin
     >
       <JobForm mode="edit" sourceJobId={jobId} jobId={jobId} notice={notice} onDone={onClose} bare />
 
-      <PanelSection title="Actions" className="border-t border-border/50 pt-4">
+      <PanelSection title="Actions" className="border-t border-border-subtle pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
@@ -166,7 +166,7 @@ function ReportPanel({ jobId, notice, onClose }: { jobId: string; notice?: strin
         </div>
       </PanelSection>
 
-      <PanelSection title="Danger zone" className="border-t border-border/50 pt-4">
+      <PanelSection title="Danger zone" className="border-t border-border-subtle pt-4">
         {confirmDelete ? (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-fg-muted">Delete this report and its run history?</span>
