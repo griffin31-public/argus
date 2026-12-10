@@ -16,8 +16,8 @@ export const metadata: Metadata = {
   description: "Self-hosted Microsoft 365 admin notification system",
 };
 
-// Set the dark class before paint to avoid a flash (FOUC).
-const themeScript = `(function(){try{var e=document.documentElement;var s=localStorage.getItem('argus-theme');var d=s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches;e.classList.toggle('dark',d);}catch(e){}})();`;
+// Set the dark class and the color theme (public/themes/<id>.css) before paint to avoid a flash.
+const themeScript = `(function(){try{var e=document.documentElement;var s=localStorage.getItem('argus-theme');var d=s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches;e.classList.toggle('dark',d);var p=localStorage.getItem('argus-palette');if(p&&p!=='default'&&/^[a-z0-9-]+$/.test(p)){var l=document.createElement('link');l.id='argus-theme-css';l.rel='stylesheet';l.href='/themes/'+p+'.css';document.head.appendChild(l);e.setAttribute('data-theme',p);}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

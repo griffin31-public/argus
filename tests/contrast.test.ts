@@ -1,6 +1,7 @@
 import { test, expect, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { listThemes } from "../src/lib/themes";
 
 /**
  * AC-UI19 — body-muted text must meet WCAG AA (≥4.5:1) on the canvas, in both
@@ -65,6 +66,42 @@ describe("AC-UI19 — text contrast in light and dark (WCAG AA)", () => {
         const block = rule(selector);
         expect(contrast(hsl(block, fg), hsl(block, bg))).toBeGreaterThanOrEqual(4.5);
       });
+    }
+  }
+});
+
+describe("color themes in public/themes keep text readable (WCAG AA)", () => {
+  const dir = join(import.meta.dir, "../public/themes");
+  const themes = listThemes(dir);
+  const pairs: [string, string][] = [
+    ["fg", "bg"],
+    ["fg-2", "surface"],
+    ["fg-muted", "surface"],
+    ["primary-press", "surface"],
+    ["primary-fg", "primary-solid"],
+    ["sidebar-fg-muted", "sidebar-bg"],
+  ];
+
+  test("the bundled themes are found", () => {
+    expect(themes.map((t) => t.id).sort()).toEqual(["carbon-coral", "ink-sky", "paper-ink", "slate-bone"]);
+  });
+
+  for (const { id, name } of themes) {
+    const file = readFileSync(join(dir, `${id}.css`), "utf8");
+    const block = (sel: string) => {
+      const i = file.indexOf(sel);
+      if (i === -1) throw new Error(`${id}: ${sel} not found`);
+      const open = file.indexOf("{", i);
+      return file.slice(open, file.indexOf("}", open));
+    };
+    for (const mode of ["light", "dark"] as const) {
+      const sel = mode === "light" ? `html:not(.dark)[data-theme="${id}"]` : `html.dark[data-theme="${id}"]`;
+      for (const [fg, bg] of pairs) {
+        test(`${name} ${mode}: --${fg} on --${bg} ≥ 4.5:1`, () => {
+          const b = block(sel);
+          expect(contrast(hsl(b, fg), hsl(b, bg))).toBeGreaterThanOrEqual(4.5);
+        });
+      }
     }
   }
 });
