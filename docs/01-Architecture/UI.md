@@ -40,7 +40,7 @@ Sign out) and the light/dark toggle in the sidebar footer.
 | `/agents/proposals` | automations suggested by investigations, for an admin to approve or reject |
 | `/catalog` | one catalog for reports, automations (`?type=automation`) and investigations, with a detail drawer |
 | `/templates` | template studio: visual composer, HTML/text editor, live preview, versions, test send |
-| `/users` | accounts, roles, invitations, self-service reset opt-in, sign out everywhere (admin) |
+| `/users` | accounts, roles, invitations, sign out everywhere (admin) |
 | `/account` | My account: email, password, sign out other sessions |
 | `/settings` | General · Recipients · Integrations · AI · Backups · API tabs |
 | `/settings/integrations/reporting`, `/automation`, `/ai-agents` | setup and health of each Microsoft 365 app |

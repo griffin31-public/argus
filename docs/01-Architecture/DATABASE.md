@@ -53,7 +53,7 @@ The web process and the worker share it. Secrets in it are encrypted; see [SECUR
 
 | Table | Purpose | References |
 |---|---|---|
-| `users` | Accounts: username, email, role, auth source (password or Microsoft), argon2id hash, self-service reset flag. | — |
+| `users` | Accounts: username, email, role, auth source (password or Microsoft), argon2id hash. (`self_reset_enabled` is no longer read: reset by code is on for every password account.) | — |
 | `api_tokens` | API tokens for `/api/v1`: SHA-256 hash only, own role, optional expiry, revocation. | — |
 | `audit` | Append-only log of privileged actions (grants, deploys, enforce runs, rollbacks, user changes). | — |
 

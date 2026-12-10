@@ -34,7 +34,7 @@ const PER_ADDRESS = 20;
 const MAX_ENTRIES = 10_000;
 
 /**
- * How a code reaches its owner. "email": opted-in accounts with an address, once a sender
+ * How a code reaches its owner. "email": every password account with an address, once a sender
  * mailbox is set up. "log": with no sender mailbox, any active password account gets its
  * code in the Argus log, which only someone with host access can read (like the setup
  * code). null: no self-service reset; the host CLI `auth:reset-password` still works.
@@ -85,7 +85,7 @@ const codeAddress = (user: User) => user.recoveryEmail || user.email;
 function eligible(user: User | undefined, channel: ResetChannel): User | undefined {
   if (!user || user.authSource !== "local" || user.disabledAt) return undefined;
   if (channel === "log") return user;
-  return user.selfResetEnabled && codeAddress(user) ? user : undefined;
+  return codeAddress(user) ? user : undefined;
 }
 
 /** The account a code or ticket was issued for, if nothing about it changed since. */
