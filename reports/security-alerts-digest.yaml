@@ -1,7 +1,7 @@
 id: security-alerts-digest
-version: 1.0.0
+version: 1.1.0
 title: Security Alerts Digest
-summary: Open alerts created in the last seven days (UTC) from products connected to Microsoft Defender. The table shows up to 50, highest severity first.
+summary: Alerts created in the last seven days (UTC) from products connected to Microsoft Defender. By default only open alerts from all sources are listed, highest severity first (up to 50). The job's advanced settings can narrow to one source (for example dataLossPrevention for the Purview DLP view) and include resolved alerts.
 category: security
 service: Microsoft Defender
 icon: defender
@@ -24,6 +24,14 @@ tags:
 graph:
   path: /security/alerts_v2
   filter: "createdDateTime ge {{daysAgo:7}} and createdDateTime le {{now}}"
+# Source/status selection (consolidation: the DLP view is source=dataLossPrevention
+# with statusMode=all; defaults keep the historical all-sources, open-only behaviour).
+params:
+  source: { type: string, default: all }
+  statusMode: { type: string, default: active }
+enrich:
+  - { key: wantSource, param: source }
+  - { key: wantStatusMode, param: statusMode }
 derive:
   - key: severityOrder
     cases:
@@ -32,8 +40,21 @@ derive:
       - { when: [{ field: severity, equals: low }], value: 2 }
       - { when: [{ field: severity, equals: informational }], value: 1 }
       - { else: true, value: 0 }
+  - key: sourceOk
+    cases:
+      - { when: [{ field: wantSource, isEmpty: true }], value: true }
+      - { when: [{ field: wantSource, equals: all }], value: true }
+      - { when: [{ field: serviceSource, sameAs: wantSource }], value: true }
+      - { else: true, value: false }
+  - key: statusOk
+    cases:
+      - { when: [{ field: wantStatusMode, equals: all }], value: true }
+      - { when: [{ field: wantStatusMode, isEmpty: true }, { field: status, in: [new, inProgress] }], value: true }
+      - { when: [{ field: wantStatusMode, equals: active }, { field: status, in: [new, inProgress] }], value: true }
+      - { else: true, value: false }
 where:
-  - { field: status, in: [new, inProgress] }
+  - { field: sourceOk, truthy: true }
+  - { field: statusOk, truthy: true }
 stats:
   totalAlerts: { count: all }
   activeAlerts: { count: matched }

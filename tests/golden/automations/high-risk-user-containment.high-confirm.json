@@ -17,7 +17,7 @@
   "planError": null,
   "plan": {
     "evaluatedCount": 6,
-    "summary": "Queued auto-containment (block sign-in + revoke sessions) for 1 high-risk user(s).",
+    "summary": "Flagged 1 high-risk user(s) for containment (automated block + session revoke where policy allows; privileged and synced users are reported for manual handling).",
     "actions": [
       {
         "targetType": "riskyUser",

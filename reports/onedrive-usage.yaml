@@ -1,5 +1,5 @@
 id: onedrive-usage
-version: 1.0.0
+version: 1.1.0
 title: OneDrive Storage & Quota
 summary: Non-deleted OneDrive accounts using at least 90% of allocated storage, ordered by utilization. Unknown utilization is counted separately.
 category: infrastructure
@@ -38,6 +38,7 @@ stats:
   totalAccounts: { count: all, where: [{ field: deleted, notEquals: 'true' }] }
   nearQuota: { count: matched }
   unknownUtilization: { count: all, where: [{ field: deleted, notEquals: 'true' }, { field: usedShare, isEmpty: true }] }
+  knownAccounts: { count: all, where: [{ field: deleted, notEquals: 'true' }, { field: usedShare, notEmpty: true }] }
 display:
   sort: [{ field: usedShare, desc: true }]
 columns:

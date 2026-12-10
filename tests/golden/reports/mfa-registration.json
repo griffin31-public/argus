@@ -1,6 +1,7 @@
 {
   "requests": [
-    "GET /reports/authenticationMethods/userRegistrationDetails?$filter=userType eq 'member'"
+    "GET /reports/authenticationMethods/userRegistrationDetails?$filter=userType eq 'member'",
+    "GET /users?$filter=accountEnabled eq false&$select=id,accountEnabled&$top=999"
   ],
   "count": 2,
   "variables": {

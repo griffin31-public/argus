@@ -1,5 +1,5 @@
 id: privileged-role-drift-guard
-version: 1.0.0
+version: 1.1.0
 title: Privileged Tier-0 Role Drift Guard
 summary: "Detects and removes standing direct assignments on Tier-0 Entra directory roles (Global Admin, Privileged Role Admin, Security Admin, Conditional Access Admin, Application Admin) held by principals outside your approved allowlist. Never removes a Global Admin unless at least two approved Global Admins remain, and leaves PIM activations alone."
 category: governance
@@ -66,39 +66,70 @@ plan:
           where:
             - { field: roleDefinitionId, equals: 62e90394-69f5-4237-9190-012177145e10, ignoreCase: true }
             - { field: principalId, inList: input.approved, ignoreCase: true }
-    - where:
-        - { field: principalId, notInList: input.approved, ignoreCase: true }
-        - any:
-            - { field: roleDefinitionId, notEquals: 62e90394-69f5-4237-9190-012177145e10, ignoreCase: true }
-            - { field: stats.approvedGlobalAdmins, atLeast: 2 }
+    # Lockout guard flag: an unapproved Global Admin is only removable when at least two
+    # approved Global Admins remain (Microsoft's emergency-access guidance: at least two).
+    # Held assignments are reported below instead of being silently dropped, so a run with
+    # only held drift never reads as "all match approved".
     - derive:
+        - key: heldByLockoutGuard
+          cases:
+            - when:
+                - { field: roleDefinitionId, equals: 62e90394-69f5-4237-9190-012177145e10, ignoreCase: true }
+                - { field: stats.approvedGlobalAdmins, lessThan: 2 }
+              value: true
+            - { else: true, value: false }
         - { key: principalName, fields: [principal.userPrincipalName, principal.displayName, principalId] }
         - { key: roleShort, regex: { field: roleDefinitionId, pattern: "^.{0,8}", group: 0 } }
         - { key: scope, field: directoryScopeId, default: / }
-  action:
-    targetType: unifiedRoleAssignment
-    targetId: "{{id}}"
-    targetLabel: "{{principalName}} (role {{roleShort}}…)"
-    principals: ["{{principalId}}", "{{principal.userPrincipalName}}"]
-    actionType: remove_unauthorized_role_assignment
-    reason: "Standing Tier-0 role assignment ({{roleDefinitionId}}) is not in approvedPrincipalIds"
-    beforeState:
-      assignmentId: "{{id}}"
-      principalId: "{{principalId}}"
-      principalName: "{{principalName}}"
-      roleDefinitionId: "{{roleDefinitionId}}"
-      directoryScopeId: "{{scope}}"
-    plannedAfterState: { removed: true }
-    rollback:
-      method: POST
-      path: /roleManagement/directory/roleAssignments
-      body:
-        "@odata.type": "#microsoft.graph.unifiedRoleAssignment"
+  actions:
+    - when:
+        - { field: principalId, notInList: input.approved, ignoreCase: true }
+        - { field: heldByLockoutGuard, falsy: true }
+      targetType: unifiedRoleAssignment
+      targetId: "{{id}}"
+      targetLabel: "{{principalName}} (role {{roleShort}}…)"
+      principals: ["{{principalId}}", "{{principal.userPrincipalName}}"]
+      actionType: remove_unauthorized_role_assignment
+      reason: "Standing Tier-0 role assignment ({{roleDefinitionId}}) is not in approvedPrincipalIds"
+      beforeState:
+        assignmentId: "{{id}}"
         principalId: "{{principalId}}"
+        principalName: "{{principalName}}"
         roleDefinitionId: "{{roleDefinitionId}}"
         directoryScopeId: "{{scope}}"
-      description: 'Restore role assignment ({{roleDefinitionId}}) for "{{principalName}}"'
+      plannedAfterState: { removed: true }
+      rollback:
+        method: POST
+        path: /roleManagement/directory/roleAssignments
+        body:
+          "@odata.type": "#microsoft.graph.unifiedRoleAssignment"
+          principalId: "{{principalId}}"
+          roleDefinitionId: "{{roleDefinitionId}}"
+          directoryScopeId: "{{scope}}"
+        description: 'Restore role assignment ({{roleDefinitionId}}) for "{{principalName}}"'
+    # Held by the lockout guard: reported for manual review, never removed automatically.
+    - when:
+        - { field: principalId, notInList: input.approved, ignoreCase: true }
+        - { field: heldByLockoutGuard, truthy: true }
+      reportOnly: true
+      targetType: unifiedRoleAssignment
+      targetId: "{{id}}"
+      targetLabel: "{{principalName}} (role {{roleShort}}…)"
+      principals: ["{{principalId}}", "{{principal.userPrincipalName}}"]
+      actionType: report_held_global_admin_assignment
+      reason: "Unapproved standing Global Admin assignment held by the lockout guard: fewer than two approved Global Admins remain, so Argus did not remove it. Review manually and approve a second Global Admin before removal."
+      beforeState:
+        assignmentId: "{{id}}"
+        principalId: "{{principalId}}"
+        principalName: "{{principalName}}"
+        roleDefinitionId: "{{roleDefinitionId}}"
+        directoryScopeId: "{{scope}}"
+        approvedGlobalAdminsRemaining: { $: { field: stats.approvedGlobalAdmins } }
+      rollback: null
   summary:
+    cases:
+      - when: [{ field: "byType.report_held_global_admin_assignment", atLeast: 1 }]
+        text: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing Tier-0 role assignment(s) to remove; {{byType.report_held_global_admin_assignment|0}} unapproved Global Admin assignment(s) held by the lockout guard (fewer than two approved Global Admins remain) and reported for manual review — not removed."
     some: "Detected {{count}} unauthorized standing Tier-0 role assignment(s)."
     none: "All {{evaluated}} standing Tier-0 role assignment(s) match approved principals."
 apply:

@@ -12,7 +12,7 @@
   "planError": null,
   "plan": {
     "evaluatedCount": 6,
-    "summary": "4 member account(s) inactive ≥ 30 days.",
+    "summary": "3 member account(s) inactive ≥ 30 days.",
     "actions": [
       {
         "targetType": "user",
@@ -56,28 +56,6 @@
             "accountEnabled": true
           },
           "description": "Re-enable sign-in for \"VIP@contoso.example\""
-        }
-      },
-      {
-        "targetType": "user",
-        "targetId": "00000000-0000-4000-8000-000000000005",
-        "targetLabel": "never-old@contoso.example",
-        "actionType": "disable_inactive_user",
-        "reason": "No sign-in for 200 days (threshold 30d)",
-        "beforeState": {
-          "accountEnabled": true,
-          "lastActivity": "2025-11-27T12:00:00.000Z"
-        },
-        "plannedAfterState": {
-          "accountEnabled": false
-        },
-        "rollbackPayload": {
-          "method": "PATCH",
-          "path": "/users/00000000-0000-4000-8000-000000000005",
-          "body": {
-            "accountEnabled": true
-          },
-          "description": "Re-enable sign-in for \"never-old@contoso.example\""
         }
       },
       {
@@ -154,32 +132,6 @@
             "accountEnabled": true
           },
           "description": "Re-enable sign-in for \"VIP@contoso.example\""
-        }
-      }
-    },
-    {
-      "targetId": "00000000-0000-4000-8000-000000000005",
-      "actionType": "disable_inactive_user",
-      "writes": [
-        {
-          "method": "PATCH",
-          "path": "/users/00000000-0000-4000-8000-000000000005",
-          "body": {
-            "accountEnabled": false
-          }
-        }
-      ],
-      "result": {
-        "afterState": {
-          "accountEnabled": false
-        },
-        "rollbackPayload": {
-          "method": "PATCH",
-          "path": "/users/00000000-0000-4000-8000-000000000005",
-          "body": {
-            "accountEnabled": true
-          },
-          "description": "Re-enable sign-in for \"never-old@contoso.example\""
         }
       }
     },

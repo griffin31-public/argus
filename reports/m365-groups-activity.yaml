@@ -14,6 +14,9 @@ permissions:
   - Reports.Read.All
 schedule: weekly
 group: Argus - M365 Operations
+# Consolidated into groups-and-sites-activity. Stays resolvable so saved
+# jobs keep their exact output; new jobs use the combined report.
+hidden: true
 tags:
   - groups
   - usage

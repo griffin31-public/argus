@@ -97,6 +97,14 @@ export function listReports(): ReportDefinition<object>[] {
   return [...ensureLoaded().reports.values()];
 }
 
+/**
+ * Reports offered for NEW jobs: everything registered except `hidden` retirees.
+ * Saved jobs keep resolving through `getReport`; only creation surfaces use this.
+ */
+export function listCatalogReports(): ReportDefinition<object>[] {
+  return listReports().filter((r) => !r.hidden);
+}
+
 export function getQuarantinedPlugins(): QuarantinedPlugin[] {
   return [...ensureLoaded().quarantined];
 }

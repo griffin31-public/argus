@@ -22,6 +22,7 @@ export const BUILTIN_REPORT_ORDER: readonly string[] = [
   "teams-user-activity",
   "mailbox-quota",
   "m365-groups-activity",
+  "groups-and-sites-activity",
   "onedrive-usage",
   "sharepoint-site-usage",
   "active-users-counts",

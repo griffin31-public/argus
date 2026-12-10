@@ -18,17 +18,8 @@
       "targetSystem": "—",
       "time": "—",
       "action": "update",
-      "status": "failure"
-    },
-    {
-      "id": "pv-3",
-      "target": "Carol",
-      "app": "—",
-      "sourceSystem": "—",
-      "targetSystem": "—",
-      "time": "—",
-      "action": "delete",
-      "status": "skipped"
+      "status": "failure",
+      "reason": "—"
     },
     {
       "id": "pv-4",
@@ -38,12 +29,24 @@
       "targetSystem": "—",
       "time": "—",
       "action": "—",
-      "status": "failure"
+      "status": "failure",
+      "reason": "—"
+    },
+    {
+      "id": "pv-3",
+      "target": "Carol",
+      "app": "—",
+      "sourceSystem": "—",
+      "targetSystem": "—",
+      "time": "—",
+      "action": "delete",
+      "status": "skipped",
+      "reason": "—"
     }
   ],
   "rowKeys": [
     "pv-2",
-    "pv-3",
-    "pv-4"
+    "pv-4",
+    "pv-3"
   ]
 }

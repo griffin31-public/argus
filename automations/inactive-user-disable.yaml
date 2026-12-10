@@ -1,5 +1,5 @@
 id: inactive-user-disable
-version: 1.0.0
+version: 1.1.0
 title: Inactive Member Account Disable
 summary: "Blocks sign-in for cloud member accounts with no interactive or non-interactive sign-in for N days. Skips AD-synced and excluded accounts. Rollback re-enables."
 category: identity
@@ -69,7 +69,7 @@ plan:
     - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
     - { field: onPremisesSyncEnabled, falsy: true }
   derive:
-    - { key: lastActivity, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime, createdDateTime] }
+    - { key: lastActivity, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime] }
     - { key: idleDays, ageDays: lastActivity }
   where:
     - { field: idleDays, atLeast: input.days }
@@ -88,7 +88,7 @@ plan:
       description: 'Re-enable sign-in for "{{@targetLabel}}"'
   summary:
     some: "{{count}} member account(s) inactive ≥ {{input.days}} days."
-    none: "All {{evaluated}} cloud member(s) signed in within {{input.days}} days."
+    none: "No evaluated member account(s) with recorded sign-in inactivity ≥ {{input.days}} days (accounts without sign-in evidence are left alone)."
 apply:
   writes:
     - { method: PATCH, path: "/users/{{targetId}}", body: { accountEnabled: false } }

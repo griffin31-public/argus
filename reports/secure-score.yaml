@@ -1,5 +1,5 @@
 id: secure-score
-version: 1.0.0
+version: 1.1.0
 title: Secure Score Snapshot and Change
 summary: Secure Score and achieved control points from the first snapshot returned by Graph, with change direction when a dated prior snapshot is available. Points do not establish implementation status.
 category: security
@@ -29,15 +29,16 @@ unnest:
   only: first
 count: currentScore
 stats:
-  _current: { pick: currentScore, from: input, default: 0 }
-  _max: { pick: maxScore, from: input, default: 0 }
+  snapshots: { count: input }
+  _current: { pick: currentScore, from: input, default: unavailable }
+  _max: { pick: maxScore, from: input, default: unavailable }
   _previous: { pick: currentScore, from: input, index: 1, default: unavailable }
   _firstAge: { pick: snapshotAge, from: input, default: unavailable }
   _secondAge: { pick: snapshotAge, from: input, index: 1, default: unavailable }
   _delta: { difference: [_current, _previous] }
   _deltaRounded: { difference: [_current, _previous], round: true }
-  currentScore: { pick: currentScore, from: input, default: 0, round: true }
-  maxScore: { pick: maxScore, from: input, default: 0, round: true }
+  currentScore: { pick: currentScore, from: input, default: unavailable, round: true }
+  maxScore: { pick: maxScore, from: input, default: unavailable, round: true }
   pctOfMax: { percent: [_current, _max] }
   previousScore: { pick: currentScore, from: input, index: 1, default: unavailable, round: true }
   # Kept for templates that show the change.

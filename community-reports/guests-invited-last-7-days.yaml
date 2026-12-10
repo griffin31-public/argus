@@ -1,7 +1,7 @@
 # Community report — see docs/04-Guides/write-a-report.md
 id: guests-invited-last-7-days
 version: 1.0.0
-title: Guests invited in the last 7 days
+title: Guest accounts created in the last 7 days
 summary: Lists guest accounts created in the last 7 days, so someone confirms each new outside user is expected.
 author: "@argus-maintainers"
 product: Entra ID
@@ -28,7 +28,7 @@ columns:
     label: Guest
   - mail
   - field: createdDateTime
-    label: Invited
+    label: Created
   - field: externalUserState
     label: Invitation state
   - id

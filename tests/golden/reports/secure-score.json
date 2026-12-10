@@ -4,6 +4,7 @@
   ],
   "count": 62,
   "variables": {
+    "snapshots": 2,
     "currentScore": 62,
     "maxScore": 120,
     "pctOfMax": 51,
