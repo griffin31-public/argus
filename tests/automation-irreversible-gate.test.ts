@@ -70,12 +70,16 @@ describe("irreversible changes need a reviewed audit", () => {
     const t = tenant([{ id: APP(1) }]);
     const run = await runAutomationPolicy(policy(), { ...quietDeps, transport: t.transport, modeOverride: "enforce" });
     const actions = automationActionsDao.forRun(run.id);
-    expect(actions.length).toBeGreaterThan(0);
+    const writes = actions.filter((a) => a.irreversible);
+    expect(writes).toHaveLength(1);
     expect(t.writes).toEqual([]);
-    for (const a of actions) {
+    for (const a of writes) {
       expect(a.status).toBe("skipped");
       expect(a.errorMessage).toMatch(/audit/i);
     }
+    const findings = actions.filter((a) => a.actionType === "report_unowned_app_no_fallback");
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ status: "skipped", irreversible: false, errorMessage: null });
   });
 
   test("targets listed by the reviewed audit are applied; new ones are held", async () => {
@@ -85,10 +89,15 @@ describe("irreversible changes need a reviewed audit", () => {
     const t = tenant([{ id: APP(1) }, { id: APP(2) }]);
     const run = await runAutomationPolicy(p, { ...quietDeps, transport: t.transport, modeOverride: "enforce" });
     const actions = automationActionsDao.forRun(run.id);
-    const byApp = (id: string) => actions.filter((a) => a.targetId.includes(id) || JSON.stringify(a.beforeState).includes(id));
+    const byApp = (id: string) => actions.filter((a) => a.irreversible && a.targetId.startsWith(`${id}:`));
 
+    expect(byApp(APP(1))).toHaveLength(1);
+    expect(byApp(APP(2))).toHaveLength(1);
     expect(byApp(APP(1)).every((a) => a.status === "applied")).toBe(true);
     expect(byApp(APP(2)).every((a) => a.status === "skipped")).toBe(true);
+    const findings = actions.filter((a) => a.actionType === "report_unowned_app_no_fallback");
+    expect(findings.map((a) => a.targetId).sort()).toEqual([APP(1), APP(2)]);
+    expect(findings.every((a) => a.status === "skipped" && a.errorMessage === null)).toBe(true);
     expect(t.writes.some((w) => w.includes(APP(2)))).toBe(false);
     expect(t.writes.some((w) => w.includes(APP(1)))).toBe(true);
   });

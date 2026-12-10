@@ -104,9 +104,12 @@ describe("automation smoke: every catalog automation through the real engine", (
       expect(enforce.failedCount).toBe(0);
       const enforced = automationActionsDao.forRun(enforce.id);
       expect(enforced).toHaveLength(enforce.plannedCount);
-      expect(enforce.appliedCount).toBe(enforce.plannedCount - enforced.filter((a) =>
-        a.actionType === "report_stale_entra_device" && a.status === "skipped",
-      ).length);
+      for (const a of enforced) {
+        const p = planned.actions.find((x) => x.targetId === a.targetId && x.actionType === a.actionType && x.targetLabel === a.targetLabel);
+        expect(p).toBeDefined();
+        expect(a.status).toBe(p?.reportOnly ? "skipped" : "applied");
+      }
+      expect(enforce.appliedCount).toBe(planned.actions.filter((a) => !a.reportOnly).length);
       expect(g.writes.length).toBeGreaterThan(0);
 
       // 3. Rollback: every reversible change rolls back cleanly.
