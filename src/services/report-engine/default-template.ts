@@ -1,3 +1,4 @@
+import { ARGUS_LOGO_PNG } from "./argus-logo";
 import { render, renderPlain, escapeHtml, type TemplateVars } from "./template";
 import { EMAIL_RULES, inlineTheme, markdownToEmailHtml, parseMarkdownTemplate } from "./markdown";
 
@@ -313,9 +314,13 @@ function imageTemplateVariables(vars?: Record<string, string>): Record<string, s
   );
 }
 
+/** {{logo}} before an organization uploads its own: the Argus logo. */
+const DEFAULT_LOGO = `<img src="${ARGUS_LOGO_PNG}" alt="Argus" width="118" height="32" style="display:block;height:32px;width:118px;border:0">`;
+
 /** Raw (unescaped) HTML fragments available to every template. */
 export function buildRawFragments(input: RenderInput): Record<string, string> {
   return {
+    logo: DEFAULT_LOGO,
     ...imageTemplateVariables(input.templateVariables),
     anomalyBanner: anomalyBanner(input.isAnomaly, input.baselineMean, input.count),
     diffBanner: diffBanner(input.addedCount, input.removedCount),

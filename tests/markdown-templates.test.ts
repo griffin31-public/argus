@@ -106,7 +106,7 @@ test("a text token alone on a line stays a styled paragraph", () => {
   expect(html).toContain("\n{{detailsTable}}\n");
 });
 
-test("an empty logo leaves no empty paragraph", () => {
+test("the default template leaves no empty paragraph", () => {
   const html = renderReport(input, STARTER_MARKDOWN_TEMPLATE);
   expect(html).not.toMatch(/<p[^>]*>\s*<\/p>/);
 });
@@ -115,4 +115,11 @@ test("fields get friendly names in the editor", () => {
   expect(fieldLabel("reportName")).toBe("Report name");
   expect(fieldLabel("failedSignIns")).toBe("Failed sign ins");
   expect(fieldLabel("contact_email")).toBe("Contact email");
+});
+
+test("without an uploaded logo, {{logo}} shows the Argus logo; an uploaded one wins", () => {
+  expect(renderReport(input, STARTER_MARKDOWN_TEMPLATE)).toContain('alt="Argus"');
+  const own = renderReport({ ...input, templateVariables: { logo: PNG } }, STARTER_MARKDOWN_TEMPLATE);
+  expect(own).toContain(`<img src="${PNG}" alt="logo"`);
+  expect(own).not.toContain('alt="Argus"');
 });
