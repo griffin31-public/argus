@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { IconPlus } from "@/components/icons";
 import { GroupPanel, type DirectoryStatus, type SenderItem } from "@/components/recipients/group-panel";
 import { api, type Msg, type RecipientGroupItem } from "@/components/recipients/types";
+import { BarStatus } from "@/components/ui/bar-status";
 import { Button, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +72,7 @@ export default function GroupsPage() {
     <div className="space-y-5" data-testid="recipients-panel">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-fg-muted">Groups of people who get reports, in Entra ID or kept in Argus. Click a group to change it.</p>
-        <Button size="sm" onClick={() => openPanel("new")} data-testid="toggle-create-group">
+        <Button variant="solid" onClick={() => openPanel("new")} data-testid="toggle-create-group">
           <IconPlus className="h-3.5 w-3.5" /> New group
         </Button>
       </div>
@@ -91,9 +92,9 @@ export default function GroupsPage() {
       ) : groups.length === 0 ? (
         <EmptyState title="No groups yet" hint="Create a group, or link one you already have in Entra ID." />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border/60 bg-surface">
+        <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface shadow-sm">
           <table className="w-full text-sm" data-testid="groups-table">
-            <thead className="border-b border-border/60 text-left text-xs text-fg-muted">
+            <thead className="border-b border-border-subtle text-left text-xs text-fg-muted">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Name</th>
                 <th className="px-4 py-2.5 font-medium">Type</th>
@@ -101,17 +102,24 @@ export default function GroupsPage() {
                 <th className="px-4 py-2.5 font-medium">Where to</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/40">
+            <tbody className="divide-y divide-border-subtle">
               {groups.map((g) => {
                 const uses = usedBy.get(g.id) ?? [];
                 return (
-                  <tr key={g.id} onClick={() => openPanel(g.id)} className="cursor-pointer transition-colors hover:bg-surface-2/40" data-testid={`group-row-${g.id}`}>
+                  <tr key={g.id} onClick={() => openPanel(g.id)} className="cursor-pointer transition-colors hover:bg-bg-subtle/70" data-testid={`group-row-${g.id}`}>
                     <td className="px-4 py-3">
                       <button type="button" className="text-left font-medium text-fg hover:underline">{g.name}</button>
-                      {g.lastSyncError && <span className="ml-2 text-[12px] text-warning">sync problem</span>}
                     </td>
-                    <td className="px-4 py-3 text-fg-muted">{g.entraGroupId ? "Entra group" : "List"}</td>
-                    <td className="px-4 py-3 tabular-nums text-fg" data-testid={`group-people-count-${g.id}`}>{g.memberCount}</td>
+                    <td className="px-4 py-3 text-fg-muted">
+                      {g.entraGroupId ? (
+                        <BarStatus tone={g.lastSyncError ? "warn" : "ok"} title={g.lastSyncError ?? undefined}>
+                          {g.lastSyncError ? "Entra group · sync problem" : "Entra group"}
+                        </BarStatus>
+                      ) : (
+                        "List"
+                      )}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-fg" data-testid={`group-people-count-${g.id}`}>{g.memberCount}</td>
                     <td className="px-4 py-3 text-fg-muted">{uses.length === 0 ? "—" : uses.length === 1 ? uses[0] : `${uses.length} reports`}</td>
                   </tr>
                 );

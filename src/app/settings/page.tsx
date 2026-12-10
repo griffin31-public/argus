@@ -3,11 +3,10 @@
 import { useEffect, useState } from "react";
 import { IconAlert } from "@/components/icons";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
-import { PanelSection, SidePanel } from "@/components/ui/side-panel";
+import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { SettingsGroup, SettingsRow } from "@/components/ui/settings-rows";
 import { ApiTokensAdmin } from "@/components/api-tokens-admin";
-import { ThemePicker } from "@/components/theme-picker";
-import { ProtectedAccountsCard } from "@/components/protected-accounts-card";
+import { ProtectedAccountsPanel } from "@/components/protected-accounts-card";
 
 interface GeneralState {
   adminContacts: string;
@@ -232,20 +231,21 @@ export default function GeneralSettingsPage() {
   const activeWindows = windows.filter((w) => w.enabled);
   const threshold = Number(state.alertThreshold) || 0;
   const saveBar = (
-    <div className="flex items-center gap-3 border-t border-border/50 pt-4">
-      <Button onClick={() => void saveAndClose()} disabled={saving || !loaded} data-testid="save-general">
-        {saving ? "Saving…" : "Save"}
-      </Button>
-      <Button variant="ghost" onClick={close}>Cancel</Button>
-      {msg && <span className="text-xs text-fg-muted">{msg}</span>}
-    </div>
+    <>
+      {msg && <span className="mr-auto text-xs text-fg-muted">{msg}</span>}
+      <PanelActions onCancel={close}>
+        <Button variant="solid" onClick={() => void saveAndClose()} disabled={saving || !loaded} data-testid="save-general">
+          {saving ? "Saving…" : "Save"}
+        </Button>
+      </PanelActions>
+    </>
   );
 
   return (
     <div className="space-y-6" data-testid="general-panel">
       {/* Master key status (UX-F2) */}
       {loaded && !state.masterKeyPresent && (
-        <div className="flex items-start gap-3 rounded-lg border border-danger/30 border-l-2 border-l-danger bg-danger/5 p-4" data-testid="master-key-alert">
+        <div className="flex items-start gap-3 rounded-lg border border-danger/30 bg-danger/5 p-4" data-testid="master-key-alert">
           <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
           <div className="space-y-1">
             <p className="text-sm font-semibold text-fg">ARGUS_MASTER_KEY is not set</p>
@@ -300,7 +300,7 @@ export default function GeneralSettingsPage() {
       <p className="text-xs text-fg-muted" data-testid="app-version">Version {state.appVersion}</p>
 
       {panel === "org" && (
-        <SidePanel testId="org-panel" title="Organization" subtitle="Name, time zone and look" onClose={close}>
+        <SidePanel testId="org-panel" title="Organization" subtitle="Name and time zone" onClose={close} footer={saveBar}>
           <div>
             <Label>Organization name</Label>
             <Input
@@ -330,13 +330,11 @@ export default function GeneralSettingsPage() {
             </Select>
             <p className="mt-1 text-[12px] text-fg-muted">Schedules run and show in this zone.</p>
           </div>
-          <ThemePicker />
-          {saveBar}
         </SidePanel>
       )}
 
       {panel === "email" && (
-        <SidePanel testId="email-panel" title="Email sender" subtitle="Who reports come from" onClose={close}>
+        <SidePanel testId="email-panel" title="Email sender" subtitle="Who reports come from" onClose={close} footer={saveBar}>
           <div>
             <Label>Send from</Label>
             <Input type="email" value={state.fromAddress} onChange={(e) => setState((s) => ({ ...s, fromAddress: e.target.value }))} placeholder="The connected mailbox" data-testid="from-address" />
@@ -346,12 +344,11 @@ export default function GeneralSettingsPage() {
             <Label>Reply-To</Label>
             <Input type="email" value={state.replyTo} onChange={(e) => setState((s) => ({ ...s, replyTo: e.target.value }))} placeholder="Optional, e.g. soc@contoso.com" data-testid="reply-to" />
           </div>
-          {saveBar}
         </SidePanel>
       )}
 
       {panel === "alerts" && (
-        <SidePanel testId="alerts-panel" title="Alerts and history" subtitle="When Argus tells you something is wrong" onClose={close}>
+        <SidePanel testId="alerts-panel" title="Alerts and history" subtitle="When Argus tells you something is wrong" onClose={close} footer={saveBar}>
           <div>
             <Label>Who gets problem alerts</Label>
             <Input value={state.adminContacts} onChange={(e) => setState((s) => ({ ...s, adminContacts: e.target.value }))} placeholder="ops@contoso.com" data-testid="admin-contacts" />
@@ -381,17 +378,25 @@ export default function GeneralSettingsPage() {
               <span className="mt-0.5 block text-[12px] text-fg-muted">When a run finds nothing, no email goes out. Applies to every report.</span>
             </span>
           </label>
-          {saveBar}
         </SidePanel>
       )}
 
       {panel === "quiet" && (
-        <SidePanel testId="quiet-panel" title="Quiet times" subtitle="Maintenance windows" onClose={close}>
+        <SidePanel testId="quiet-panel" title="Quiet times" subtitle="Maintenance windows"
+          onClose={close}
+          footer={
+            <PanelActions onCancel={close} cancelLabel="Close">
+              <Button variant="solid" onClick={() => void addWindow()} disabled={winBusy || !winName.trim()} data-testid="mw-add">
+                {winBusy ? "Adding…" : "Add quiet time"}
+              </Button>
+            </PanelActions>
+          }
+        >
           <p className="text-xs text-fg-muted">
             No report emails during these times. Times are in {state.timezone.replace(/_/g, " ")}.
           </p>
           {windows.length > 0 && (
-            <ul className="divide-y divide-border/40 rounded-lg border border-border/50">
+            <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
               {windows.map((w) => (
                 <li key={w.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5" data-testid={`mw-row-${w.id}`}>
                   <span className="min-w-0">
@@ -449,21 +454,12 @@ export default function GeneralSettingsPage() {
                 </div>
               </>
             )}
-            <div className="flex items-center gap-3">
-              <Button variant="outline" size="sm" onClick={() => void addWindow()} disabled={winBusy || !winName.trim()} data-testid="mw-add">
-                {winBusy ? "Adding…" : "Add quiet time"}
-              </Button>
-              {winErr && <span className="text-xs text-danger" data-testid="mw-error">{winErr}</span>}
-            </div>
+            {winErr && <p className="text-xs text-danger" data-testid="mw-error">{winErr}</p>}
           </PanelSection>
         </SidePanel>
       )}
 
-      {panel === "protected" && (
-        <SidePanel testId="protected-panel" title="Protected accounts" subtitle="Never changed by an automation" onClose={close} wide>
-          <ProtectedAccountsCard />
-        </SidePanel>
-      )}
+      {panel === "protected" && <ProtectedAccountsPanel onClose={close} />}
 
       {panel === "api" && (
         <SidePanel testId="api-panel" title="API tokens" subtitle="Access for scripts and other tools" onClose={close} wide>

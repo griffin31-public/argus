@@ -14,7 +14,8 @@ import { AppShell } from "@/components/app-shell";
 import { Badge, LinkButton } from "@/components/ui/primitives";
 import type { JobStatus } from "@/components/ui/status-pill";
 import { TrendChart } from "@/components/ui/trend-chart";
-import { Notice, RowsTable, RunConsole, RunHeader, RunSection, durationLabel } from "@/components/runs/run-parts";
+import { RowsTable, RunConsole, RunHeader, RunSection, durationLabel } from "@/components/runs/run-parts";
+import { Notice } from "@/components/ui/notice";
 import { MODE_LABEL, automationRunOutcome } from "@/lib/work-items";
 import { RollbackButton } from "@/components/automations/rollback-button";
 import { LEGACY_ENTRA_DEVICE_DELETE_ACTION, isPartiallyApplied } from "@/services/automations/types";
@@ -167,7 +168,7 @@ function AutomationRun({ run }: { run: AutomationRunRow }) {
           {actions.length === 0 ? (
             <p className="text-sm text-fg-muted">Nothing needed a change.</p>
           ) : (
-            <ul className="divide-y divide-border/40">
+            <ul className="divide-y divide-border-subtle">
               {actions.map((a) => (
                 <li key={a.id} className="py-2" data-testid="run-action">
                   <details>

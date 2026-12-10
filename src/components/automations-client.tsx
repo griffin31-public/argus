@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
-import { SidePanel } from "@/components/ui/side-panel";
+import { PanelActions, SidePanel } from "@/components/ui/side-panel";
+import { ModeTag } from "@/components/ui/bar-status";
 import { useToast } from "@/components/ui/toast";
 import type { AutomationCategory, AutomationParamField, AutomationRiskLevel } from "@/services/automations/types";
 import type { PluginIconKey, RecommendedSchedule } from "@/services/reports/types";
@@ -193,40 +194,6 @@ export function PolicyFields({
         <Label htmlFor="policy-name">Name</Label>
         <Input id="policy-name" value={draft.name} onChange={(e) => set({ name: e.target.value })} data-testid="policy-name" />
       </div>
-      <div className="flex flex-col gap-3">
-        <div>
-          <Label>Schedule</Label>
-          <Select value={draft.schedule} onChange={(e) => set({ schedule: e.target.value })}>
-            <option value="manual">Manual only</option>
-            <option value="hourly">Hourly</option>
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="business_days">Business days</option>
-            {hasCron && <option value="cron">Custom (cron)</option>}
-          </Select>
-        </div>
-        <div>
-          <Label title="A safety limit: an Enforce run that would change more than this stops without changing anything.">Max changes per run</Label>
-          <Input type="number" min={1} max={500} value={draft.maxActions} onChange={(e) => set({ maxActions: Number(e.target.value) })} />
-        </div>
-        <div>
-          <Label>Notify</Label>
-          <Select value={draft.notifyOn} onChange={(e) => set({ notifyOn: e.target.value })}>
-            <option value="changes_only">On changes</option>
-            <option value="failures_only">On failures</option>
-            <option value="always">Always</option>
-          </Select>
-        </div>
-        <div>
-          <Label>Recipient group</Label>
-          <Select value={draft.groupId} onChange={(e) => set({ groupId: e.target.value })}>
-            <option value="">{defaultTargets.length > 0 ? `No group picked: goes to ${defaultTargets.join(", ")}` : "No group picked: goes to no one"}</option>
-            {recipientGroups.map((g) => (
-              <option key={g.id} value={g.id}>{g.name}</option>
-            ))}
-          </Select>
-        </div>
-      </div>
       {paramSchema.map((f) => (
         <div key={f.key}>
           <Label>
@@ -238,6 +205,41 @@ export function PolicyFields({
           <p className="mt-1 text-[12px] text-fg-muted">{f.description}</p>
         </div>
       ))}
+      <div className="flex flex-col gap-3">
+        <div>
+          <Label htmlFor="policy-schedule">Schedule</Label>
+          <Select id="policy-schedule" value={draft.schedule} onChange={(e) => set({ schedule: e.target.value })}>
+            <option value="manual">Manual only</option>
+            <option value="hourly">Hourly</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="business_days">Business days</option>
+            {hasCron && <option value="cron">Custom (cron)</option>}
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor="policy-max-actions">Max changes per run</Label>
+          <Input id="policy-max-actions" type="number" min={1} max={500} value={draft.maxActions} onChange={(e) => set({ maxActions: Number(e.target.value) })} className="w-32" />
+          <p className="mt-1 text-[12px] text-fg-muted">A safety limit: an Enforce run that would change more than this stops without changing anything.</p>
+        </div>
+        <div>
+          <Label htmlFor="policy-notify">Send the email</Label>
+          <Select id="policy-notify" value={draft.notifyOn} onChange={(e) => set({ notifyOn: e.target.value })}>
+            <option value="changes_only">Only when it finds or changes something</option>
+            <option value="failures_only">Only when a run fails</option>
+            <option value="always">After every run</option>
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor="policy-group">To</Label>
+          <Select id="policy-group" value={draft.groupId} onChange={(e) => set({ groupId: e.target.value })}>
+            <option value="">{defaultTargets.length > 0 ? `No group picked: goes to ${defaultTargets.join(", ")}` : "No group picked: goes to no one"}</option>
+            {recipientGroups.map((g) => (
+              <option key={g.id} value={g.id}>{g.name}</option>
+            ))}
+          </Select>
+        </div>
+      </div>
     </>
   );
 }
@@ -262,37 +264,52 @@ export function CreatePolicyDialog({
     params: item.defaultParams,
   });
 
+  const ready = Boolean(draft.name.trim());
+  const create = () =>
+    onCreate({
+      ...draftToBody(draft),
+      description: item.description,
+      automationType: item.id,
+      mode: "audit",
+      tags: item.tags.slice(0, 5),
+    });
+
   return (
-    <SidePanel testId="new-policy-panel" title={item.name} subtitle="New automation" onClose={onClose} wide>
-      <div className="space-y-4" role="form" aria-label="New automation policy">
-          <p className="rounded-md border border-info/25 bg-info/8 px-3 py-2 text-xs text-info">
-            Starts in Audit mode: it reports what it would change and changes nothing. Turn on Enforce from the automation when ready.
-          </p>
-          <PolicyFields
-            automationType={item.id}
-            paramSchema={item.paramSchema}
-            recipientGroups={recipientGroups}
-            draft={draft}
-            onChange={setDraft}
-          />
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button
-              disabled={!draft.name.trim()}
-              onClick={() =>
-                onCreate({
-                  ...draftToBody(draft),
-                  description: item.description,
-                  automationType: item.id,
-                  mode: "audit",
-                  tags: item.tags.slice(0, 5),
-                })
-              }
-            >
-              Create policy
-            </Button>
-          </div>
-      </div>
+    <SidePanel
+      testId="new-policy-panel"
+      title={item.name}
+      subtitle="New automation"
+      onClose={onClose}
+      wide
+      footer={
+        <PanelActions onCancel={onClose}>
+          <Button type="submit" form="new-policy-form" variant="solid" disabled={!ready} data-testid="new-policy-create">
+            Create automation
+          </Button>
+        </PanelActions>
+      }
+    >
+      <form
+        id="new-policy-form"
+        className="space-y-4"
+        aria-label="New automation"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready) create();
+        }}
+      >
+        <p className="flex flex-wrap items-center gap-2 rounded-md border border-info/25 bg-info/8 px-3 py-2 text-xs text-fg-2">
+          <ModeTag mode="audit" />
+          Starts in Audit mode: it reports what it would change and changes nothing. Turn on Enforce from the automation when ready.
+        </p>
+        <PolicyFields
+          automationType={item.id}
+          paramSchema={item.paramSchema}
+          recipientGroups={recipientGroups}
+          draft={draft}
+          onChange={setDraft}
+        />
+      </form>
     </SidePanel>
   );
 }

@@ -70,7 +70,7 @@ test.describe("Users & roles", () => {
     await ctx.close();
   });
 
-  test("an admin allows self-service reset; the user resets a forgotten password by emailed code", async ({
+  test("every password user can reset a forgotten password by emailed code", async ({
     page,
     browser,
     baseURL,
@@ -80,11 +80,7 @@ test.describe("Users & roles", () => {
     await page.goto("/users");
     await page.getByTestId(`user-open-${email}`).click();
     await expect(page.getByTestId("user-panel")).toBeVisible();
-    const toggle = page.getByTestId(`user-self-reset-${email}`);
-    await expect(toggle).not.toBeChecked();
-    await toggle.click();
-    await expect(page.getByTestId("users-notice")).toContainText("turned on");
-    await expect(toggle).toBeChecked();
+    await expect(page.getByTestId(`user-reset-note-${email}`)).toContainText("Forgot password sends a code");
 
     // A recovery email is shown on the page and receives the code instead of the main one.
     const recovery = "e2e-recovery@example.net";

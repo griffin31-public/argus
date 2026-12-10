@@ -145,11 +145,11 @@ export function MailScopePanel() {
         )}
 
         <div>
-          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-fg-muted">Recent emails</p>
+          <p className="mb-1.5 text-sm font-semibold text-fg">Recent emails</p>
           {recent.length === 0 ? (
             <p className="text-xs text-fg-muted">No emails sent yet.</p>
           ) : (
-            <ul className="divide-y divide-border/50 rounded-lg border border-border/60 text-xs" data-testid="mail-recent">
+            <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle text-xs" data-testid="mail-recent">
               {recent.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
                   <span className="min-w-0 truncate text-fg">{m.subject} → {m.recipients.join(", ")}</span>

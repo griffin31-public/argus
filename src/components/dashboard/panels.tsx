@@ -3,139 +3,176 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarStatus, OUTCOME_BAR, WorkItemKindBar } from "@/components/ui/bar-status";
-import { Button, LinkButton } from "@/components/ui/primitives";
+import { AllClear } from "@/components/ui/all-clear";
+import { Badge } from "@/components/ui/primitives";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { lastOutcome } from "@/lib/job-filter";
 import type { WorkItem } from "@/lib/work-items";
 
-export function NeedsALook({ items, totalJobs, activeJobs }: { items: WorkItem[]; totalJobs: number; activeJobs: number }) {
-  const router = useRouter();
+const TH = "h-10 px-3 text-left text-xs font-medium text-fg-muted first:pl-5 last:pr-5";
+const TD = "px-3 py-2.5 first:pl-5 last:pr-5";
+const ROW = "cursor-pointer transition-colors hover:bg-bg-subtle/70";
 
+/**
+ * A dashboard card: title (and an optional count) on the left, one quiet link on the
+ * right, then a full-width table or chart. Tables run edge to edge inside the card.
+ */
+export function DashboardCard({
+  title,
+  count,
+  link,
+  actions,
+  testId,
+  flush = false,
+  children,
+}: {
+  title: string;
+  count?: number;
+  link?: { href: string; label: string; testId?: string };
+  /** Controls on the right of the title (e.g. the trend's dropdowns). */
+  actions?: React.ReactNode;
+  testId?: string;
+  /** Edge-to-edge content (tables): no side padding, a little bottom padding. */
+  flush?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="space-y-2" data-testid="needs-a-look">
-      <div className="flex items-center justify-between">
-        <h2 className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">Needs a look</h2>
-        {items.length > 0 && (
-          <span className="text-xs text-fg-muted">
-            {items.length} of {totalJobs} {totalJobs === 1 ? "job" : "jobs"}
-          </span>
+    <section
+      data-testid={testId}
+      className={
+        flush
+          ? "flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface pb-2 pt-5 shadow-sm"
+          : "flex flex-col gap-4 rounded-lg border border-border-subtle bg-surface p-5 shadow-sm"
+      }
+    >
+      <div className={flush ? "flex flex-wrap items-center justify-between gap-3 px-5" : "flex flex-wrap items-center justify-between gap-3"}>
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-lg font-semibold tracking-tight text-fg">{title}</h2>
+          {count !== undefined && (
+            <Badge className="font-mono" data-testid={testId ? `${testId}-count` : undefined}>
+              {count}
+            </Badge>
+          )}
+        </div>
+        {actions}
+        {link && (
+          <Link
+            href={link.href}
+            data-testid={link.testId}
+            className="rounded-md px-2 py-1 text-sm font-medium text-primary-press transition-colors hover:bg-primary/8"
+          >
+            {link.label}
+          </Link>
         )}
       </div>
-
-      {items.length === 0 ? (
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-surface px-4 py-3"
-          data-testid="all-clear"
-        >
-          <BarStatus tone="ok">
-            <strong className="font-medium text-fg">All clear</strong>{" "}
-            <span className="text-fg-muted">
-              · {activeJobs} active {activeJobs === 1 ? "job" : "jobs"} with no failures or drift
-            </span>
-          </BarStatus>
-          <LinkButton href="/activity" variant="ghost" size="sm">
-            See recent runs →
-          </LinkButton>
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-border/60 bg-surface">
-          <table className="w-full text-sm">
-            <thead className="border-b border-border/60 bg-surface-2/30 text-left text-xs text-fg-muted">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">Job</th>
-                <th className="px-4 py-2.5 font-medium">Kind</th>
-                <th className="px-4 py-2.5 font-medium">What happened</th>
-                <th className="px-4 py-2.5" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/40">
-              {items.map((item) => {
-                const outcome = lastOutcome(item);
-                const ob = OUTCOME_BAR[outcome];
-                const template = item.typeLabel ?? item.reportType;
-                return (
-                  <tr
-                    key={`${item.kind}:${item.id}`}
-                    data-testid="attention-row"
-                    onClick={() => router.push(item.manageHref, { scroll: false })}
-                    className="cursor-pointer transition-colors hover:bg-surface-2/40"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-fg">{item.name}</div>
-                      {template !== item.name && <div className="mt-0.5 text-xs text-fg-muted">{template}</div>}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <WorkItemKindBar item={item} />
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3" onClick={item.lastRunHref ? (e) => e.stopPropagation() : undefined}>
-                      {item.lastRun && item.lastRunHref ? (
-                        <Link href={item.lastRunHref} className="inline-flex items-center gap-1.5 hover:underline">
-                          <BarStatus tone={ob.tone}>
-                            {ob.label} · <RelativeTime iso={item.lastRun.startedAt} className="text-fg-muted" />
-                          </BarStatus>
-                        </Link>
-                      ) : (
-                        <BarStatus tone={ob.tone}>{ob.label}</BarStatus>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1">
-                        {item.lastRunHref && (
-                          <LinkButton href={item.lastRunHref} variant="ghost" size="sm">
-                            Open run
-                          </LinkButton>
-                        )}
-                        <Button variant="ghost" size="sm" onClick={() => router.push(item.manageHref, { scroll: false })}>
-                          Edit
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {children}
     </section>
   );
 }
 
-export function ComingUp({ items, totalJobs }: { items: WorkItem[]; totalJobs: number }) {
+export function NeedsALook({ items, activeJobs }: { items: WorkItem[]; activeJobs: number }) {
+  const router = useRouter();
+
+  if (items.length === 0) {
+    return (
+      <section data-testid="needs-a-look" className="space-y-2">
+        <h2 className="sr-only">Needs a look</h2>
+        <AllClear
+          detail={`${activeJobs} active ${activeJobs === 1 ? "job" : "jobs"} with no failures or drift`}
+          action={
+            <Link href="/activity" className="text-sm font-medium text-primary-press hover:underline">
+              See recent runs
+            </Link>
+          }
+        />
+      </section>
+    );
+  }
+
+  return (
+    <DashboardCard title="Needs a look" count={items.length} link={{ href: "/activity", label: "Open Activity" }} testId="needs-a-look" flush>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="border-b border-border-subtle">
+            <tr>
+              <th className={TH}>Job</th>
+              <th className={TH}>Kind</th>
+              <th className={TH}>What happened</th>
+              <th className={`${TH} text-right`}>When</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border-subtle">
+            {items.map((item) => {
+              const ob = OUTCOME_BAR[lastOutcome(item)];
+              const template = item.typeLabel ?? item.reportType;
+              return (
+                <tr
+                  key={`${item.kind}:${item.id}`}
+                  data-testid="attention-row"
+                  onClick={() => router.push(item.manageHref, { scroll: false })}
+                  className={ROW}
+                >
+                  <td className={TD}>
+                    <div className="text-fg">{item.name}</div>
+                    {template !== item.name && <div className="text-xs text-fg-muted">{template}</div>}
+                  </td>
+                  <td className={`${TD} whitespace-nowrap`}>
+                    <WorkItemKindBar item={item} />
+                  </td>
+                  <td className={`${TD} whitespace-nowrap`} onClick={item.lastRunHref ? (e) => e.stopPropagation() : undefined}>
+                    {item.lastRunHref ? (
+                      <Link href={item.lastRunHref} className="hover:underline" title="Open the run">
+                        <BarStatus tone={ob.tone}>{ob.label}</BarStatus>
+                      </Link>
+                    ) : (
+                      <BarStatus tone={ob.tone}>{ob.label}</BarStatus>
+                    )}
+                  </td>
+                  <td className={`${TD} whitespace-nowrap text-right font-mono text-[13px] text-fg-muted`}>
+                    {item.lastRun ? <RelativeTime iso={item.lastRun.startedAt} /> : "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </DashboardCard>
+  );
+}
+
+export function ComingUp({ items }: { items: WorkItem[] }) {
   const router = useRouter();
   if (items.length === 0) return null;
 
   return (
-    <section className="space-y-2" data-testid="coming-up">
-      <div className="flex items-center justify-between">
-        <h2 className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">Coming up next</h2>
-        <Link href="/jobs" className="text-xs font-medium text-fg-muted hover:text-fg">
-          All {totalJobs} {totalJobs === 1 ? "job" : "jobs"} →
-        </Link>
-      </div>
-      <div className="overflow-x-auto rounded-lg border border-border/60 bg-surface">
+    <DashboardCard title="Coming up next" link={{ href: "/jobs", label: "All jobs" }} testId="coming-up" flush>
+      <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <tbody className="divide-y divide-border/40">
+          <thead className="border-b border-border-subtle">
+            <tr>
+              <th className={TH}>Job</th>
+              <th className={TH}>Kind</th>
+              <th className={TH}>Schedule</th>
+              <th className={`${TH} text-right`}>Next run</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border-subtle">
             {items.map((i) => (
-              <tr
-                key={`${i.kind}:${i.id}`}
-                data-testid="coming-up-row"
-                onClick={() => router.push(i.manageHref, { scroll: false })}
-                className="cursor-pointer transition-colors hover:bg-surface-2/40"
-              >
-                <td className="w-32 whitespace-nowrap px-4 py-3 text-fg-muted">
-                  <RelativeTime iso={i.nextRunAt} />
-                </td>
-                <td className="px-4 py-3 font-medium text-fg">{i.name}</td>
-                <td className="whitespace-nowrap px-4 py-3">
+              <tr key={`${i.kind}:${i.id}`} data-testid="coming-up-row" onClick={() => router.push(i.manageHref, { scroll: false })} className={ROW}>
+                <td className={`${TD} text-fg`}>{i.name}</td>
+                <td className={`${TD} whitespace-nowrap`}>
                   <WorkItemKindBar item={i} />
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 text-right text-fg-muted">{i.scheduleSummary}</td>
+                <td className={`${TD} text-fg-2`}>{i.scheduleSummary}</td>
+                <td className={`${TD} whitespace-nowrap text-right font-mono text-[13px] text-fg-2`}>
+                  <RelativeTime iso={i.nextRunAt} />
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-    </section>
+    </DashboardCard>
   );
 }

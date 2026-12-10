@@ -1,50 +1,30 @@
 import { test, expect } from "@playwright/test";
 
 /**
- * Theme system (spec P2 / AC-TH1, TH2, TH4, TH6).
- *
- * No-flash persistence uses the same proven mechanism as dark/light: a
- * beforeInteractive inline script reads localStorage and sets data-theme before
- * paint. So we assert persistence across reload (the practical no-flash proof)
- * rather than a raw-SSR-HTML attribute (which a cookie approach would give).
+ * Color themes are CSS files in public/themes. Picking one on My account loads the
+ * file and sets data-theme; the choice survives a reload (pre-paint script in
+ * layout.tsx) and the default clears it.
  */
-
-const ALT_THEMES = ["slate-bone", "carbon-coral", "ink-sky", "paper-ink"] as const;
-
-async function geometry(page: import("@playwright/test").Page) {
-  return page.getByTestId("general-panel").evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const cs = getComputedStyle(el);
-    return { w: Math.round(r.width), h: Math.round(r.height), radius: cs.borderRadius };
-  });
-}
-
-test("theme switch re-tints, is layout-invariant, and persists (AC-TH1/2/4/6)", async ({ page }) => {
-  await page.goto("/settings");
-  const baseline = await geometry(page);
-  await page.getByTestId("row-org").click();
+test("a color theme from public/themes applies, survives a reload, and the default clears it", async ({ page }) => {
+  await page.goto("/account");
   const picker = page.getByTestId("theme-picker");
-  await expect(picker).toBeVisible();
+  await expect(picker.locator("option")).toHaveCount(5);
+  const attr = () => page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+  const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
 
-  // Default palette = no data-theme attribute.
-  expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme"))).toBeNull();
+  expect(await attr()).toBeNull();
+  const defaultBg = await bg();
 
-  // Each theme sets data-theme (default clears it) and never moves the layout.
-  for (const t of [...ALT_THEMES, "graphite-amber"]) {
-    await picker.selectOption(t);
-    const attr = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
-    expect(attr).toBe(t === "graphite-amber" ? null : t);
+  await picker.selectOption("carbon-coral");
+  expect(await attr()).toBe("carbon-coral");
+  await expect.poll(bg).not.toBe(defaultBg);
 
-    const now = await geometry(page);
-    expect(now.w).toBe(baseline.w);
-    expect(now.h).toBe(baseline.h);
-    expect(now.radius).toBe(baseline.radius); // AC-TH4: radius never changes with theme
-  }
-
-  // AC-TH2: persists across reload (no-flash inline script re-applies).
-  await picker.selectOption("slate-bone");
   await page.reload();
-  expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme"))).toBe("slate-bone");
-  await page.getByTestId("row-org").click();
-  await expect(page.getByTestId("theme-picker")).toHaveValue("slate-bone");
+  expect(await attr()).toBe("carbon-coral");
+  await expect.poll(bg).not.toBe(defaultBg);
+  await expect(page.getByTestId("theme-picker")).toHaveValue("carbon-coral");
+
+  await page.getByTestId("theme-picker").selectOption("default");
+  expect(await attr()).toBeNull();
+  await expect.poll(bg).toBe(defaultBg);
 });

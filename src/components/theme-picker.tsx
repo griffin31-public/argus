@@ -1,63 +1,60 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Label, Select } from "@/components/ui/primitives";
 
-/** User-selectable palettes. The default lives in :root/.dark (no data-theme). */
-export const THEMES = [
-  { value: "graphite-amber", label: "Cobalt · Neutral" },
-  { value: "slate-bone", label: "Slate · Bone" },
-  { value: "carbon-coral", label: "Carbon · Coral" },
-  { value: "ink-sky", label: "Ink · Sky" },
-  { value: "paper-ink", label: "Paper · Ink" },
-] as const;
-
-export type ThemeValue = (typeof THEMES)[number]["value"];
-const DEFAULT: ThemeValue = "graphite-amber";
+const DEFAULT = "default";
 const STORAGE_KEY = "argus-palette";
+const noSubscribe = () => () => {};
 
-/** Apply a palette: default removes the attribute, others set data-theme. */
-function applyTheme(value: ThemeValue) {
+/** Apply a theme: load its CSS file and set data-theme; the default clears both. */
+function applyTheme(id: string) {
   const el = document.documentElement;
-  if (value === DEFAULT) el.removeAttribute("data-theme");
-  else el.setAttribute("data-theme", value);
+  document.getElementById("argus-theme-css")?.remove();
+  if (id === DEFAULT) {
+    el.removeAttribute("data-theme");
+    return;
+  }
+  const link = document.createElement("link");
+  link.id = "argus-theme-css";
+  link.rel = "stylesheet";
+  link.href = `/themes/${id}.css`;
+  document.head.appendChild(link);
+  el.setAttribute("data-theme", id);
 }
 
-export function ThemePicker() {
-  const [theme, setTheme] = useState<ThemeValue>(DEFAULT);
+/** Color theme for this browser. Themes come from public/themes (see src/lib/themes.ts). */
+export function ThemePicker({ themes }: { themes: { id: string; name: string }[] }) {
+  // Start from what the pre-paint script in layout.tsx already applied (the server renders the default).
+  const applied = useSyncExternalStore(
+    noSubscribe,
+    () => document.documentElement.getAttribute("data-theme") ?? DEFAULT,
+    () => DEFAULT,
+  );
+  const [picked, setTheme] = useState<string | null>(null);
+  const current = picked ?? applied;
+  const theme = current === DEFAULT || themes.some((t) => t.id === current) ? current : DEFAULT;
 
-  // Hydrate from the attribute the pre-paint inline script already set.
-  useEffect(() => {
-    const current = (document.documentElement.getAttribute("data-theme") as ThemeValue) ?? DEFAULT;
-    setTheme(THEMES.some((t) => t.value === current) ? current : DEFAULT);
-  }, []);
-
-  function onChange(value: ThemeValue) {
-    setTheme(value);
-    applyTheme(value);
+  function onChange(id: string) {
+    setTheme(id);
+    applyTheme(id);
     try {
-      localStorage.setItem(STORAGE_KEY, value);
+      localStorage.setItem(STORAGE_KEY, id);
     } catch {
-      /* private mode / storage disabled — palette just won't persist */
+      /* storage disabled: the theme lasts until the page reloads */
     }
   }
 
   return (
-    <div className="flex items-center justify-between">
-      <div>
-        <Label className="mb-0">Theme</Label>
-        <p className="mt-1 text-[12px] text-fg-muted/60">Canvas and accent palette.</p>
-      </div>
-      <Select
-        value={theme}
-        onChange={(e) => onChange(e.target.value as ThemeValue)}
-        data-testid="theme-picker"
-        className="w-48"
-      >
-        {THEMES.map((t) => (
-          <option key={t.value} value={t.value}>{t.label}</option>
+    <div>
+      <Label htmlFor="theme-picker">Color theme</Label>
+      <Select id="theme-picker" value={theme} onChange={(e) => onChange(e.target.value)} data-testid="theme-picker">
+        <option value={DEFAULT}>Argus (default)</option>
+        {themes.map((t) => (
+          <option key={t.id} value={t.id}>{t.name}</option>
         ))}
       </Select>
+      <p className="mt-1.5 text-[13px] text-fg-muted">Only changes this browser. Add your own by dropping a CSS file in public/themes.</p>
     </div>
   );
 }

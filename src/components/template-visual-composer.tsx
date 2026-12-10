@@ -55,7 +55,7 @@ export function TemplateVisualComposer({
   }
 
   return (
-    <div className="space-y-4 rounded-lg border border-border/60 bg-surface-2/25 p-3.5" data-testid="editor-visual">
+    <div className="space-y-4 rounded-lg border border-border-subtle bg-surface-2/25 p-3.5" data-testid="editor-visual">
       {isCustomHtml && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-fg">
           <span>
@@ -67,7 +67,7 @@ export function TemplateVisualComposer({
       {/* One-click design presets */}
       <div>
         <Label>Design preset</Label>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2">
           {(Object.entries(VISUAL_PRESETS) as Array<[VisualPresetId, (typeof VISUAL_PRESETS)[VisualPresetId]]>).map(
             ([id, p]) => {
               const active = !isCustomHtml && config.preset === id;
@@ -81,7 +81,7 @@ export function TemplateVisualComposer({
                     "rounded-lg border p-2.5 text-left transition-colors",
                     active
                       ? "border-primary/60 bg-primary/10"
-                      : "border-border/60 bg-surface hover:border-border",
+                      : "border-border-subtle bg-surface hover:border-border",
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -100,7 +100,7 @@ export function TemplateVisualComposer({
       </div>
 
       {/* Branding controls */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3">
         <div>
           <Label>Accent color</Label>
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -112,7 +112,7 @@ export function TemplateVisualComposer({
                 onClick={() => update({ accentColor: hex })}
                 className={cn(
                   "h-6 w-6 rounded-md border transition-transform hover:scale-105",
-                  config.accentColor.toLowerCase() === hex ? "ring-2 ring-ring border-white" : "border-border/70",
+                  config.accentColor.toLowerCase() === hex ? "ring-2 ring-ring border-white" : "border-border-subtle",
                 )}
                 style={{ backgroundColor: hex }}
               />
@@ -147,7 +147,7 @@ export function TemplateVisualComposer({
       </div>
 
       {/* Header metadata toggles */}
-      <div className="flex flex-wrap items-center gap-4 border-t border-border/40 pt-3 text-xs">
+      <div className="flex flex-wrap items-center gap-4 border-t border-border-subtle pt-3 text-xs">
         <label className="inline-flex cursor-pointer items-center gap-2 text-fg">
           <input
             type="checkbox"
@@ -171,7 +171,7 @@ export function TemplateVisualComposer({
       {/* Reorderable email sections */}
       <div>
         <Label>Email blocks &amp; order</Label>
-        <div className="divide-y divide-border/40 rounded-lg border border-border/60 bg-surface">
+        <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
           {config.sectionOrder.map((key, idx) => {
             const meta = SECTION_META[key];
             const enabled = meta.toggleKey ? config[meta.toggleKey] : config.customIntro.trim().length > 0;
@@ -219,7 +219,7 @@ export function TemplateVisualComposer({
       </div>
 
       {/* Optional custom intro & footer copy */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3">
         <div>
           <Label>Custom intro callout <span className="text-fg-muted/60">(supports {"{{vars}}"})</span></Label>
           <Input

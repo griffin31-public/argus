@@ -17,13 +17,14 @@ export default function DashboardPage() {
   return (
     <AppShell
       title="Dashboard"
+      description="What needs a look in your tenant, and what runs next."
       actions={
         cards.length > 0 ? (
           <LinkButton href="/jobs" variant="outline" size="sm" data-testid="manage-jobs-link">
-            Manage jobs ({cards.length}) →
+            Manage jobs ({cards.length})
           </LinkButton>
         ) : (
-          <LinkButton href="/catalog" variant="primary" size="sm">
+          <LinkButton href="/catalog" variant="solid" size="sm">
             + Add from catalog
           </LinkButton>
         )
@@ -34,16 +35,16 @@ export default function DashboardPage() {
           title="No jobs yet"
           hint="Add a report or an automation from the Catalog."
           action={
-            <LinkButton href="/catalog" variant="primary" size="sm">
+            <LinkButton href="/catalog" variant="solid" size="sm">
               Browse catalog
             </LinkButton>
           }
         />
       ) : (
         <div className="space-y-6" data-testid="dashboard-pulse">
-          <NeedsALook items={attention} totalJobs={cards.length} activeJobs={activeJobs} />
+          <NeedsALook items={attention} activeJobs={activeJobs} />
           <TrendPanel trends={isBuild ? [] : kpiTrends(cards)} now={new Date().toISOString()} />
-          <ComingUp items={comingUp(cards, 5)} totalJobs={cards.length} />
+          <ComingUp items={comingUp(cards, 5)} />
         </div>
       )}
     </AppShell>

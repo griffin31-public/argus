@@ -675,7 +675,7 @@ function TemplatesEditor() {
   }
   if (!loaded) {
     return (
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="space-y-4">
         <Skeleton className="h-96" /><Skeleton className="h-96" />
       </div>
     );
@@ -684,7 +684,7 @@ function TemplatesEditor() {
   return (
     <div className="space-y-3">
       {/* Studio top bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-surface px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs">
         <div className="flex items-center gap-2.5">
           {selected && (
             <div className="flex min-w-0 items-center gap-2">
@@ -719,7 +719,7 @@ function TemplatesEditor() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="space-y-4">
         {/* Dual-Mode Studio Editor panel */}
         <Card className="min-w-0">
           <CardHeader>
@@ -747,7 +747,7 @@ function TemplatesEditor() {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3">
               <div>
                 <Label>Template name</Label>
                 <Input
@@ -785,7 +785,7 @@ function TemplatesEditor() {
                     type="button"
                     onClick={() => setHtml((src) => formatHtmlSource(src))}
                     data-testid="format-html"
-                    className="rounded border border-border/60 bg-surface-2 px-2 py-0.5 text-[12px] font-medium text-fg-muted transition-colors hover:border-border hover:text-fg"
+                    className="rounded border border-border-subtle bg-surface-2 px-2 py-0.5 text-[12px] font-medium text-fg-muted transition-colors hover:border-border hover:text-fg"
                   >
                     Format HTML
                   </button>
@@ -848,7 +848,7 @@ function TemplatesEditor() {
             </div>
 
             {/* Version history (progressive disclosure) */}
-            <div className="border-t border-border/50 pt-3" data-testid="version-history">
+            <div className="border-t border-border-subtle pt-3" data-testid="version-history">
               <button
                 type="button"
                 onClick={() => setShowHistory((s) => !s)}
@@ -862,7 +862,7 @@ function TemplatesEditor() {
                   {versions.length === 0 ? (
                     <p className="text-xs text-fg-muted/60">No previous versions yet — saving content changes creates a snapshot.</p>
                   ) : (
-                    <ul className="max-h-56 divide-y divide-border/40 overflow-auto rounded-lg border border-border/50">
+                    <ul className="max-h-56 divide-y divide-border-subtle overflow-auto rounded-lg border border-border-subtle">
                       {versions.map((v) => (
                         <li key={v.id} className="space-y-2 px-3 py-2">
                           <div className="flex items-center justify-between gap-2">
@@ -906,7 +906,7 @@ function TemplatesEditor() {
                             </div>
                           </div>
                           {inspectedVersion?.id === v.id && (
-                            <pre className="max-h-36 overflow-auto rounded-md border border-border/40 bg-surface-2/60 p-2 font-mono text-[12px] text-fg-muted">
+                            <pre className="max-h-36 overflow-auto rounded-md border border-border-subtle bg-surface-2/60 p-2 font-mono text-[12px] text-fg-muted">
                               {mode === "text" ? v.textBody ?? "(empty plain-text body)" : v.htmlBody}
                             </pre>
                           )}
@@ -946,52 +946,28 @@ function TemplatesEditor() {
                 </Select>
               )}
               {mode !== "text" && (
-                <div className="inline-flex rounded-md border border-border/60 bg-surface-2 p-0.5 text-[12px]">
-                  <button
-                    type="button"
-                    data-testid="preview-device-desktop"
-                    onClick={() => setPreviewDevice("desktop")}
-                    className={`rounded px-2 py-0.5 font-medium transition-colors ${
-                      previewDevice === "desktop" ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg"
-                    }`}
-                  >
-                    Desktop
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="preview-device-mobile"
-                    onClick={() => setPreviewDevice("mobile")}
-                    className={`rounded px-2 py-0.5 font-medium transition-colors ${
-                      previewDevice === "mobile" ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg"
-                    }`}
-                  >
-                    Mobile
-                  </button>
-                </div>
+                <Select
+                  aria-label="Preview size"
+                  value={previewDevice}
+                  onChange={(e) => setPreviewDevice(e.target.value as PreviewDevice)}
+                  className="h-7 w-auto py-0 text-[12px]"
+                  data-testid="preview-device"
+                >
+                  <option value="desktop">Desktop</option>
+                  <option value="mobile">Mobile</option>
+                </Select>
               )}
 
-              <div className="inline-flex rounded-md border border-border/60 bg-surface-2 p-0.5 text-[12px]">
-                <button
-                  type="button"
-                  data-testid="preview-source-fixture"
-                  onClick={() => setPreviewDataSource("fixture")}
-                  className={`rounded px-2 py-0.5 font-medium transition-colors ${
-                    previewDataSource === "fixture" ? "bg-surface text-fg shadow-xs" : "text-fg-muted hover:text-fg"
-                  }`}
-                >
-                  Fixture
-                </button>
-                <button
-                  type="button"
-                  data-testid="preview-source-live"
-                  onClick={() => setPreviewDataSource("live")}
-                  className={`rounded px-2 py-0.5 font-medium transition-colors ${
-                    previewDataSource === "live" ? "bg-primary/15 text-primary shadow-xs" : "text-fg-muted hover:text-fg"
-                  }`}
-                >
-                  Live
-                </button>
-              </div>
+              <Select
+                aria-label="Preview data"
+                value={previewDataSource}
+                onChange={(e) => setPreviewDataSource(e.target.value as PreviewDataSource)}
+                className="h-7 w-auto py-0 text-[12px]"
+                data-testid="preview-source"
+              >
+                <option value="fixture">Sample data</option>
+                <option value="live">Live tenant data</option>
+              </Select>
 
               {mode !== "text" && (
                 <Button
@@ -1011,7 +987,7 @@ function TemplatesEditor() {
           </CardHeader>
 
           {testSendOpen && mode !== "text" && (
-            <div className="flex flex-wrap items-center gap-2 border-b border-border/50 bg-surface-2/40 px-4 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-surface-2/40 px-4 py-2.5 text-xs">
               <Input
                 type="email"
                 value={testTo}
@@ -1032,7 +1008,7 @@ function TemplatesEditor() {
             </div>
           )}
 
-          <div className="border-b border-border/50 bg-surface-2/40 px-4 py-2 text-xs">
+          <div className="border-b border-border-subtle bg-surface-2/40 px-4 py-2 text-xs">
             <span className="text-fg-muted">Subject: </span>
             <span className="font-mono text-fg" data-testid="preview-subject">{previewSubject || "—"}</span>
           </div>
@@ -1064,7 +1040,7 @@ function TemplatesEditor() {
                 </div>
               ) : (
                 <div
-                  className="relative w-full overflow-hidden rounded-lg border border-border/50 bg-white"
+                  className="relative w-full overflow-hidden rounded-lg border border-border-subtle bg-white"
                   style={{ height: `${DESKTOP_PREVIEW_HEIGHT}px` }}
                 >
                   <iframe

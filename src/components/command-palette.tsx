@@ -126,7 +126,7 @@ export function CommandPalette() {
           onKeyDown={onKeyDown}
           placeholder="Search commands…"
           data-testid="command-input"
-          className="w-full border-b border-border/60 bg-transparent px-4 py-3.5 text-sm text-fg placeholder:text-fg-muted/60 focus:outline-none"
+          className="w-full border-b border-border-subtle bg-transparent px-4 py-3.5 text-sm text-fg placeholder:text-fg-muted/60 focus:outline-none"
         />
         <ul className="max-h-80 overflow-auto p-1.5">
           {results.length === 0 ? (

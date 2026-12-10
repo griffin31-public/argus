@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Select } from "@/components/ui/primitives";
+import { BarStatus, type BarTone } from "@/components/ui/bar-status";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type Role } from "@/lib/auth/roles";
 import { useCurrentUser } from "@/lib/use-current-user";
 import { cn } from "@/lib/utils";
+import { ROW_ACTIONS } from "@/components/ui/table";
 
 interface TokenRow {
   id: string;
@@ -22,10 +24,10 @@ interface TokenRow {
 
 type Notice = { tone: "ok" | "error"; text: string } | null;
 
-const STATUS_META: Record<TokenRow["status"], { label: string; cls: string }> = {
-  active: { label: "Active", cls: "border-success/30 text-success" },
-  expired: { label: "Expired", cls: "border-warning/30 text-warning" },
-  revoked: { label: "Revoked", cls: "border-border text-fg-muted" },
+const STATUS_META: Record<TokenRow["status"], { label: string; tone: BarTone }> = {
+  active: { label: "Active", tone: "ok" },
+  expired: { label: "Expired", tone: "warn" },
+  revoked: { label: "Revoked", tone: "muted" },
 };
 
 const EXPIRY_OPTIONS: { value: string; label: string }[] = [
@@ -89,7 +91,7 @@ export function ApiTokensAdmin() {
           <CardTitle>API tokens</CardTitle>
           <Button
             size="sm"
-            variant="primary"
+            variant="solid"
             className="shrink-0 whitespace-nowrap"
             onClick={() => {
               setAdding((v) => !v);
@@ -135,13 +137,13 @@ export function ApiTokensAdmin() {
           )}
 
           {tokens && tokens.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border/60 px-3 py-6 text-center text-xs text-fg-muted" data-testid="api-tokens-empty">
+            <p className="rounded-lg border border-dashed border-border-subtle px-3 py-6 text-center text-xs text-fg-muted" data-testid="api-tokens-empty">
               No API tokens yet.
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border/60">
+            <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface">
               <table className="w-full text-sm" data-testid="api-tokens-table">
-                <thead className="whitespace-nowrap bg-surface-2/50 text-left text-[12px] uppercase tracking-wider text-fg-muted">
+                <thead className="whitespace-nowrap border-b border-border-subtle text-left text-xs text-fg-muted">
                   <tr>
                     <th className="px-3 py-2 font-medium">Token</th>
                     <th className="px-3 py-2 font-medium">Role</th>
@@ -151,9 +153,9 @@ export function ApiTokensAdmin() {
                     <th className="px-3 py-2" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/40">
+                <tbody className="divide-y divide-border-subtle">
                   {[...active, ...inactive].map((t) => (
-                    <tr key={t.id} data-testid={`api-token-row-${t.id}`} className={cn(t.status !== "active" && "opacity-70")}>
+                    <tr key={t.id} data-testid={`api-token-row-${t.id}`} className={cn("group transition-colors hover:bg-bg-subtle/70", t.status !== "active" && "opacity-70")}>
                       <td className="px-3 py-2.5">
                         <div className="font-medium text-fg">{t.name}</div>
                         <div className="text-[12px] text-fg-muted">
@@ -165,12 +167,9 @@ export function ApiTokensAdmin() {
                         {ROLE_LABEL[t.role]}
                       </td>
                       <td className="px-3 py-2.5">
-                        <span
-                          data-testid={`api-token-status-${t.id}`}
-                          className={cn("rounded-full border px-2 py-0.5 text-[12px] font-medium", STATUS_META[t.status].cls)}
-                        >
+                        <BarStatus tone={STATUS_META[t.status].tone} testId={`api-token-status-${t.id}`}>
                           {STATUS_META[t.status].label}
-                        </span>
+                        </BarStatus>
                       </td>
                       <td className="px-3 py-2.5 text-xs text-fg-muted">
                         {t.revokedAt ? "—" : t.expiresAt ? fmtDate(t.expiresAt) : "Never"}
@@ -202,7 +201,7 @@ export function ApiTokensAdmin() {
                             ) : (
                               <button
                                 type="button"
-                                className="text-fg-muted hover:text-danger"
+                                className={`text-fg-muted hover:text-danger ${ROW_ACTIONS}`}
                                 data-testid={`api-token-revoke-${t.id}`}
                                 onClick={() => setConfirmRevoke(t.id)}
                               >
@@ -238,7 +237,7 @@ export function ApiTokensAdmin() {
             The OpenAPI 3.1 description lists every endpoint under <code className="font-mono">/api/v1</code>, its request
             body and the minimum token role. Import it into Postman, Insomnia or a client generator.
           </p>
-          <pre className="overflow-x-auto rounded-lg border border-border/60 bg-surface-2/40 p-3 font-mono text-[12px] text-fg">
+          <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-surface-2/40 p-3 font-mono text-[12px] text-fg">
             {`curl -H "Authorization: Bearer $ARGUS_TOKEN" \\\n  ${typeof window === "undefined" ? "" : window.location.origin}/api/v1/jobs`}
           </pre>
         </CardContent>
@@ -271,7 +270,7 @@ function CreateToken({ onCreated }: { onCreated: (token: string, name: string) =
   }
 
   return (
-    <form onSubmit={submit} data-testid="api-token-form" className="space-y-3 rounded-lg border border-border/60 bg-surface-2/30 p-3">
+    <form onSubmit={submit} data-testid="api-token-form" className="space-y-3 rounded-lg border border-border-subtle bg-surface-2/30 p-3">
       <div className="space-y-3">
         <div>
           <Label htmlFor="token-name">Name</Label>
@@ -305,7 +304,7 @@ function CreateToken({ onCreated }: { onCreated: (token: string, name: string) =
             ))}
           </Select>
         </div>
-        <Button type="submit" variant="primary" disabled={busy || !name.trim()} data-testid="api-token-submit">
+        <Button type="submit" variant="solid" disabled={busy || !name.trim()} data-testid="api-token-submit">
           {busy ? "Creating…" : "Create"}
         </Button>
       </div>

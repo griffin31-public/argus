@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Select, Skeleton, Textarea } from "@/components/ui/primitives";
+import { Input, Label, Select, Skeleton, Textarea } from "@/components/ui/primitives";
+import { PanelSection } from "@/components/ui/side-panel";
 import { useToast } from "@/components/ui/toast";
 import { PRESET_KEYS, describeSchedule } from "@/lib/schedule";
-import { cn } from "@/lib/utils";
 import { agentApi, type Agent, type AgentsIndex, type AgentToolId } from "./shared";
 
 type ScheduleType = "manual" | "preset" | "cron";
@@ -42,16 +41,21 @@ const EMPTY: FormState = {
   notifyOn: "findings_only",
 };
 
-function chip(selected: boolean) {
-  return cn(
-    "rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
-    selected ? "border-primary bg-primary/15 text-fg" : "border-border/60 bg-surface text-fg-muted hover:border-border hover:text-fg",
-  );
-}
-
-/** Create or edit an investigation. */
-export function AgentForm({ agentId }: { agentId?: string }) {
-  const router = useRouter();
+/**
+ * Create or edit an investigation, inside the side panel (`AgentPanel`). The panel footer's
+ * button submits it through `formId`; `onBusyChange` tells the footer while it saves.
+ */
+export function AgentForm({
+  agentId,
+  formId = "agent-form",
+  onBusyChange,
+  onSaved,
+}: {
+  agentId?: string;
+  formId?: string;
+  onBusyChange?: (busy: boolean) => void;
+  onSaved: (id: string) => void;
+}) {
   const toast = useToast();
   const [meta, setMeta] = useState<AgentsIndex | null>(null);
   const [groups, setGroups] = useState<{ id: string; name: string; memberCount: number }[]>([]);
@@ -84,6 +88,8 @@ export function AgentForm({ agentId }: { agentId?: string }) {
       });
     }
   }, [agentId]);
+
+  useEffect(() => onBusyChange?.(saving), [saving, onBusyChange]);
 
   const set = <K extends keyof FormState>(k: K, val: FormState[K]) => setV((s) => ({ ...s, [k]: val }));
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
@@ -119,7 +125,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
         return;
       }
       toast.push(agentId ? "Investigation saved" : "Investigation created", "success");
-      router.push(`/agents/${b.data.id}`);
+      onSaved(b.data.id);
     } finally {
       setSaving(false);
     }
@@ -129,12 +135,18 @@ export function AgentForm({ agentId }: { agentId?: string }) {
   const err = (k: string) => errors[k] && <p className="mt-1 text-[12px] text-danger">{errors[k]}</p>;
 
   return (
-    <div className="space-y-5" data-testid="agent-form">
-      <Card>
-        <CardHeader>
-          <CardTitle>What to investigate</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+    <form
+      id={formId}
+      className="space-y-6"
+      data-testid="agent-form"
+      aria-label={agentId ? "Edit investigation" : "New investigation"}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!saving) void save();
+      }}
+    >
+      <PanelSection title="What to investigate">
+        <div className="space-y-4">
           <div>
             <Label htmlFor="agent-name">Name</Label>
             <Input id="agent-name" value={v.name} onChange={(e) => set("name", e.target.value)} placeholder="Weekly admin access review" data-testid="agent-name" />
@@ -159,15 +171,12 @@ export function AgentForm({ agentId }: { agentId?: string }) {
             </p>
             {err("instructions")}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </PanelSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Tools</CardTitle>
-          <span className="text-[12px] text-fg-muted">Everything is read-only</span>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <PanelSection title="Tools" className="border-t border-border-subtle pt-5">
+        <p className="text-xs text-fg-muted">Everything is read-only.</p>
+        <div className="space-y-4">
           <div>
             <Label htmlFor="agent-model-connection">Model connection</Label>
             <Select id="agent-model-connection" value={v.modelConnectionId} onChange={(e) => set("modelConnectionId", e.target.value)}>
@@ -188,7 +197,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                   type="checkbox"
                   checked={v.tools.includes(t)}
                   onChange={() => set("tools", toggle(v.tools, t))}
-                  className="mt-0.5 h-4 w-4 accent-accent"
+                  className="mt-0.5 h-4 w-4 accent-primary"
                   data-testid={`agent-tool-${t}`}
                 />
                 <span>
@@ -203,11 +212,17 @@ export function AgentForm({ agentId }: { agentId?: string }) {
             <div>
               <Label className="mb-1">Reports it may run</Label>
               <p className="mb-2 text-[12px] text-fg-muted/60">None selected means any report.</p>
-              <div className="flex flex-wrap gap-1.5" data-testid="agent-reports">
+              <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-md border border-border-subtle bg-surface px-3 py-2.5" data-testid="agent-reports">
                 {meta.reports.map((r) => (
-                  <button key={r.id} type="button" className={chip(v.reportIds.includes(r.id))} onClick={() => set("reportIds", toggle(v.reportIds, r.id))}>
+                  <label key={r.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-fg">
+                    <input
+                      type="checkbox"
+                      checked={v.reportIds.includes(r.id)}
+                      onChange={() => set("reportIds", toggle(v.reportIds, r.id))}
+                      className="h-4 w-4 accent-primary"
+                    />
                     {r.name}
-                  </button>
+                  </label>
                 ))}
               </div>
             </div>
@@ -223,15 +238,12 @@ export function AgentForm({ agentId }: { agentId?: string }) {
               onChange={(e) => set("maxSteps", Number(e.target.value) || 12)}
             />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </PanelSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Schedule and email</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2.5 rounded-lg border border-border/50 bg-surface-2/30 p-3.5">
+      <PanelSection title="Schedule and email" className="border-t border-border-subtle pt-5">
+        <div className="space-y-4">
+          <div className="space-y-2.5">
             <div>
               <Label htmlFor="agent-schedule-type">Schedule</Label>
               <Select
@@ -282,29 +294,26 @@ export function AgentForm({ agentId }: { agentId?: string }) {
               </div>
               {groups.length > 0 && (
                 <div>
-                  <Label className="mb-1.5">Recipient groups</Label>
-                  <div className="flex flex-wrap gap-1.5">
+                  <Label className="mb-1.5">Groups</Label>
+                  <div className="space-y-1.5">
                     {groups.map((g) => (
-                      <button key={g.id} type="button" className={chip(v.recipientGroupIds.includes(g.id))} onClick={() => set("recipientGroupIds", toggle(v.recipientGroupIds, g.id))}>
-                        {g.name} ({g.memberCount})
-                      </button>
+                      <label key={g.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-fg">
+                        <input
+                          type="checkbox"
+                          checked={v.recipientGroupIds.includes(g.id)}
+                          onChange={() => set("recipientGroupIds", toggle(v.recipientGroupIds, g.id))}
+                          className="h-4 w-4 accent-primary"
+                        />
+                        {g.name} <span className="font-mono text-xs text-fg-muted">{g.memberCount}</span>
+                      </label>
                     ))}
                   </div>
                 </div>
               )}
             </>
           )}
-        </CardContent>
-      </Card>
-
-      <div className="flex items-center gap-2">
-        <Button onClick={() => void save()} disabled={saving} data-testid="agent-save">
-          {saving ? "Saving…" : agentId ? "Save changes" : "Create investigation"}
-        </Button>
-        <Button variant="ghost" onClick={() => router.back()}>
-          Cancel
-        </Button>
-      </div>
-    </div>
+        </div>
+      </PanelSection>
+    </form>
   );
 }

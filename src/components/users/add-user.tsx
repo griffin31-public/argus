@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
+import { PanelActions, SidePanel } from "@/components/ui/side-panel";
 import { ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type Role } from "@/lib/auth/roles";
 import { EntraPersonPicker, type EntraPerson } from "./entra-person-picker";
 import { call, mailNotice, type MailResult, type Notice } from "./types";
 
 type AddMode = "entra" | "local";
 
-export function AddUser({ onDone }: { onDone: (n: Notice) => Promise<void> }) {
+/** The "Invite user" side panel: fields in the body, Cancel and the main action in the footer. */
+export function AddUser({ onDone, onClose }: { onDone: (n: Notice) => Promise<void>; onClose: () => void }) {
   const [mode, setMode] = useState<AddMode>("entra");
   const [role, setRole] = useState<Role>("viewer");
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +47,20 @@ export function AddUser({ onDone }: { onDone: (n: Notice) => Promise<void> }) {
   const canSubmit = mode === "entra" ? Boolean(picked) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email.trim());
 
   return (
-    <form onSubmit={submit} data-testid="user-add-form" className="space-y-4">
+    <SidePanel
+      title="Invite user"
+      subtitle="Who can sign in to Argus"
+      onClose={onClose}
+      testId="user-add-panel"
+      footer={
+        <PanelActions onCancel={onClose}>
+          <Button type="submit" form="user-add-form" variant="solid" disabled={busy || !canSubmit} data-testid="user-add-submit">
+            {busy ? "Adding…" : mode === "entra" ? (sendEmail ? "Invite" : "Add") : "Add & email password"}
+          </Button>
+        </PanelActions>
+      }
+    >
+    <form id="user-add-form" onSubmit={submit} data-testid="user-add-form" className="space-y-4">
       <div>
         <Label htmlFor="user-add-mode">Add someone</Label>
         <Select
@@ -114,9 +129,7 @@ export function AddUser({ onDone }: { onDone: (n: Notice) => Promise<void> }) {
           {error}
         </p>
       )}
-      <Button type="submit" variant="primary" disabled={busy || !canSubmit} data-testid="user-add-submit">
-        {busy ? "Adding…" : mode === "entra" ? (sendEmail ? "Invite" : "Add") : "Add & email password"}
-      </Button>
     </form>
+    </SidePanel>
   );
 }

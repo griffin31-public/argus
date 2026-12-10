@@ -1,22 +1,15 @@
-import { listCatalogReports } from "@/services/reports/registry";
-import { AppShell } from "@/components/app-shell";
-import { CreateJobClient } from "@/components/create-job-client";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-/** Dedicated job creation page (UX-C2). `?report=<id>` pre-selects a report; `?clone=<id>` duplicates a job. */
-export default async function NewJobPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ report?: string; clone?: string }>;
-}) {
+/**
+ * Old address for adding a report. Adding happens in the side panel now:
+ * `?report=<id>` opens the new-report panel, `?clone=<id>` the duplicate panel,
+ * and with neither the Catalog is where a report is picked.
+ */
+export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ report?: string; clone?: string }> }) {
   const { report, clone } = await searchParams;
-  const reports = listCatalogReports().map((r) => ({ id: r.id, name: r.name }));
-  const reportName = reports.find((r) => r.id === report)?.name;
-
-  return (
-    <AppShell title={clone ? "Duplicate job" : "New job"}>
-      <CreateJobClient catalog={reports} reportType={report} reportName={reportName} cloneId={clone} />
-    </AppShell>
-  );
+  if (clone) redirect(`/jobs?new=clone:${encodeURIComponent(clone)}`);
+  if (report) redirect(`/jobs?new=report:${encodeURIComponent(report)}`);
+  redirect("/catalog");
 }

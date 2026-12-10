@@ -69,32 +69,17 @@ export function RunHeader({
 
 export function RunSection({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
   return (
-    <section className="space-y-3 border-t border-border/50 pt-5" data-testid={testId}>
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-fg-muted">{title}</h2>
+    <section className="rounded-lg border border-border-subtle bg-surface p-5 shadow-sm space-y-3" data-testid={testId}>
+      <h2 className="text-[15px] font-semibold text-fg">{title}</h2>
       {children}
     </section>
   );
 }
 
-export function Notice({ tone, title, children, testId }: { tone: "info" | "danger"; title: string; children: React.ReactNode; testId?: string }) {
-  return (
-    <div
-      className={cn(
-        "rounded-lg border p-3 text-sm",
-        tone === "danger" ? "border-danger/30 bg-danger/5" : "border-info/25 bg-info/5",
-      )}
-      data-testid={testId}
-    >
-      <strong className={cn("text-xs uppercase tracking-wider", tone === "danger" ? "text-danger" : "text-info")}>{title}</strong>
-      <p className="mt-1 text-fg-muted">{children}</p>
-    </div>
-  );
-}
-
 export function RunConsole({ logs }: { logs: Array<{ id: string; timestamp: string; level: string; message: string }> }) {
   return (
-    <details className="border-t border-border/50 pt-5" data-testid="run-console">
-      <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-fg-muted">
+    <details className="rounded-lg border border-border-subtle bg-surface p-5 shadow-sm" data-testid="run-console">
+      <summary className="cursor-pointer text-[15px] font-semibold text-fg">
         Console · {logs.length} {logs.length === 1 ? "line" : "lines"}
       </summary>
       <div className="mt-3 max-h-[480px] overflow-auto rounded-lg bg-sidebar-bg p-4 font-mono text-xs leading-relaxed">
@@ -122,17 +107,17 @@ export function RowsTable({ rows, total }: { rows: Array<Record<string, string |
     <div className="overflow-x-auto">
       <table className="w-full text-sm" data-testid="run-rows">
         <thead>
-          <tr className="text-left text-[12px] uppercase tracking-wider text-fg-muted">
+          <tr className="border-b border-border-subtle text-left text-xs text-fg-muted">
             {cols.map((c) => (
-              <th key={c} className="py-1.5 pr-4 font-semibold">{c}</th>
+              <th key={c} className="h-9 pr-4 font-medium">{c}</th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border/40">
+        <tbody className="divide-y divide-border-subtle">
           {rows.map((r, i) => (
             <tr key={i}>
               {cols.map((c) => (
-                <td key={c} className="py-1.5 pr-4 text-fg">{String(r[c] ?? "")}</td>
+                <td key={c} className="py-2 pr-4 text-fg">{String(r[c] ?? "")}</td>
               ))}
             </tr>
           ))}

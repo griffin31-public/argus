@@ -42,7 +42,7 @@ test.describe("Operator sign-in", () => {
     await expect(page).toHaveURL(/\/login/);
     expect((await page.request.get("/api/jobs")).status()).toBe(401);
 
-    await expect(page.getByRole("heading", { name: "Argus", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welcome back", exact: true })).toBeVisible();
     await page.getByLabel("Username").fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill("not the password");
     await page.getByRole("button", { name: "Sign in" }).click();

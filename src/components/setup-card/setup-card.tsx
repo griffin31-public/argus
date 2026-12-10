@@ -177,7 +177,7 @@ function SetupCardView({ state, autoOpen, onChanged }: { state: SetupState; auto
               ))}
             </ol>
             <p className="text-xs text-fg-muted">About 5 minutes. You can stop at any step and pick up later.</p>
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-5">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle pt-5">
               <Button variant="ghost" onClick={minimize}>Later</Button>
               <Button
                 data-testid="setup-get-started"
@@ -246,7 +246,7 @@ function SetupCardView({ state, autoOpen, onChanged }: { state: SetupState; auto
               <section className="space-y-4">
                 <h2 className="text-xl font-semibold text-fg">Turn on your first reports</h2>
                 <p className="text-sm leading-relaxed text-fg-muted">They email you only when something matters. Add more from the Catalog any time.</p>
-                <div className="divide-y divide-border/60 rounded-lg border border-border/60">
+                <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
                   {STARTER_REPORTS.map((s) => (
                     <label key={s.reportType} className="flex cursor-pointer items-center gap-3 px-4 py-3">
                       <input
@@ -279,7 +279,7 @@ function SetupCardView({ state, autoOpen, onChanged }: { state: SetupState; auto
 
             {error && <p className="mt-4 text-sm text-danger" role="status">{error}</p>}
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-5">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-5">
               <Button variant="ghost" disabled={step === 0} onClick={() => { setError(null); setStep(step - 1); }}>Back</Button>
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="ghost" onClick={minimize} data-testid="setup-later">Later</Button>

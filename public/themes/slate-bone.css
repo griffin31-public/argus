@@ -1,0 +1,55 @@
+/* Argus theme: Slate · Bone */
+
+html:not(.dark)[data-theme="slate-bone"] {
+  --bg: 40 18% 91%;
+  --bg-subtle: 40 14% 87%;
+  --surface: 40 24% 95%;
+  --surface-2: 40 14% 89%;
+  --surface-elevated: 40 30% 97%;
+  --fg: 205 22% 16%;
+  --fg-2: 205 18% 24%;
+  --fg-muted: 205 14% 32%;
+  --border: 205 14% 72%;
+  --border-subtle: 205 14% 84%;
+  --border-strong: 205 14% 62%;
+  --primary: 205 32% 38%;
+  --primary-press: 205 32% 30%;
+  --primary-solid: 205 32% 38%;
+  --primary-fg: 40 30% 97%;
+  --accent: 205 36% 40%;
+  --ring: 205 36% 42%;
+  --sidebar-bg: 205 28% 14%;
+  --sidebar-surface: 205 28% 19%;
+  --sidebar-border: 205 28% 23%;
+  --sidebar-fg: 0 0% 100%;
+  --sidebar-fg-muted: 205 23% 72%;
+  --sidebar-accent: 205 30% 64%;
+  --brand-panel: 205 28% 14%;
+}
+
+html.dark[data-theme="slate-bone"] {
+  --bg: 205 18% 14%;
+  --bg-subtle: 205 16% 17%;
+  --surface: 205 16% 16%;
+  --surface-2: 205 14% 21%;
+  --surface-elevated: 205 22% 10%;
+  --fg: 40 28% 95%;
+  --fg-2: 205 20% 85%;
+  --fg-muted: 205 12% 75%;
+  --border: 205 12% 32%;
+  --border-subtle: 205 12% 24%;
+  --border-strong: 205 12% 39%;
+  --primary: 205 30% 64%;
+  --primary-press: 205 30% 74%;
+  --primary-solid: 205 30% 64%;
+  --primary-fg: 205 30% 10%;
+  --accent: 205 30% 64%;
+  --ring: 205 30% 64%;
+  --sidebar-bg: 205 28% 10%;
+  --sidebar-surface: 205 28% 15%;
+  --sidebar-border: 205 28% 19%;
+  --sidebar-fg: 40 28% 95%;
+  --sidebar-fg-muted: 205 23% 72%;
+  --sidebar-accent: 205 30% 64%;
+  --brand-panel: 205 28% 10%;
+}

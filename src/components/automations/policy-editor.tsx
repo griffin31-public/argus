@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, CardContent, Select } from "@/components/ui/primitives";
+import { Button, Label, Select } from "@/components/ui/primitives";
+import { PanelSection } from "@/components/ui/side-panel";
+import { BarStatus, ModeTag } from "@/components/ui/bar-status";
 import { useToast } from "@/components/ui/toast";
 import { automationApi, draftToBody, PolicyFields, type PolicyDraft } from "@/components/automations-client";
 import type { AutomationParamField } from "@/services/automations/types";
 import { MODE_HINT } from "@/lib/work-items";
-import { cn } from "@/lib/utils";
 
 export interface PolicyEditorProps {
   policy: {
@@ -24,27 +25,50 @@ export interface PolicyEditorProps {
   /** An audit of the current settings finished, so Enforce may be turned on. */
   auditedSinceChange: boolean;
   lastRun: { href: string; label: string } | null;
-  /** Inside the side panel: close it instead of going to the dashboard after Delete. */
+  /** Inside the side panel: close it instead of going to Jobs after Delete. */
   onDeleted?: () => void;
   /** Inside the side panel: reload the panel's data after a change (router.refresh() doesn't reach it). */
   onChanged?: () => void;
+  /** The panel footer's Save button submits this form (`<Button form={formId} type="submit">`). */
+  formId?: string;
+  /** Tells the panel footer when a save or action is running, so it can disable its buttons. */
+  onBusyChange?: (busy: boolean) => void;
 }
 
-/** Edit one automation: settings, mode, run, pause, delete. */
-export function PolicyEditor({ policy, initial, paramSchema, recipientGroups, auditedSinceChange, lastRun, onDeleted, onChanged }: PolicyEditorProps) {
+/**
+ * Edit one automation inside the side panel: settings (saved by the panel's Save), then mode,
+ * run, pause and the danger zone, which act at once. Enforce keeps its two safety steps: it
+ * can only be picked after an audit of the current settings, and it asks before it turns on
+ * or runs.
+ */
+export function PolicyEditor({
+  policy,
+  initial,
+  paramSchema,
+  recipientGroups,
+  auditedSinceChange,
+  lastRun,
+  onDeleted,
+  onChanged,
+  formId = "policy-form",
+  onBusyChange,
+}: PolicyEditorProps) {
   const router = useRouter();
   const toast = useToast();
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [confirmRun, setConfirmRun] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const base = `/api/automations/${encodeURIComponent(policy.id)}`;
+
+  useEffect(() => onBusyChange?.(busy !== null), [busy, onBusyChange]);
 
   async function act(key: string, fn: () => Promise<unknown>, done: string, after?: () => void) {
     setBusy(key);
     try {
       const res = (await fn()) as { notice?: string } | undefined;
-      toast.push(res?.notice ?? done, "success");
+      toast.push(res?.notice ?? done, key === "delete" ? "danger" : "success");
       if (after) after();
       else {
         router.refresh();
@@ -58,16 +82,15 @@ export function PolicyEditor({ policy, initial, paramSchema, recipientGroups, au
   }
 
   const put = (body: Record<string, unknown>) => automationApi(base, { method: "PUT", body: JSON.stringify(body) });
+  const enforceLocked = policy.mode !== "enforce" && !auditedSinceChange;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className={cn("font-medium", policy.mode === "enforce" ? "text-warning" : "text-info")}>
-          ● {policy.mode === "enforce" ? "Enforce" : "Audit"}
-        </span>
-        {policy.status === "disabled" && <span className="text-fg-muted">· Paused</span>}
+    <>
+      <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="policy-meta">
+        <ModeTag mode={policy.mode} testId="policy-mode-tag" />
+        {policy.status === "disabled" && <BarStatus tone="muted">Paused</BarStatus>}
         {lastRun ? (
-          <Link href={lastRun.href} className="text-primary hover:underline" data-testid="policy-last-run">
+          <Link href={lastRun.href} className="text-primary-press hover:underline" data-testid="policy-last-run">
             Last run: {lastRun.label} →
           </Link>
         ) : (
@@ -75,59 +98,10 @@ export function PolicyEditor({ policy, initial, paramSchema, recipientGroups, au
         )}
       </div>
 
-      <Card>
-        <CardContent className="space-y-4">
-          <PolicyFields
-            automationType={policy.automationType}
-            paramSchema={paramSchema}
-            recipientGroups={recipientGroups}
-            draft={draft}
-            onChange={setDraft}
-            hasCron={policy.cronExpression !== null}
-          />
-          <div className="flex flex-wrap gap-2 border-t border-border/50 pt-4">
-            <Button
-              disabled={busy !== null || !draft.name.trim()}
-              onClick={() => act("save", () => put(draftToBody(draft, policy.cronExpression)), "Saved")}
-              data-testid="policy-save"
-            >
-              {busy === "save" ? "Saving…" : "Save"}
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={busy !== null}
-              onClick={() =>
-                act("audit", () => automationApi(`${base}/run`, { method: "POST", body: JSON.stringify({ mode: "audit" }) }), "Audit finished")
-              }
-            >
-              {busy === "audit" ? "Running…" : "Run audit now"}
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={busy !== null}
-              onClick={() =>
-                act("toggle", () => put({ status: policy.status === "active" ? "disabled" : "active" }), policy.status === "active" ? "Paused" : "Resumed")
-              }
-            >
-              {policy.status === "active" ? "Pause" : "Resume"}
-            </Button>
-            <Button
-              variant="ghost"
-              className="ml-auto text-danger"
-              disabled={busy !== null}
-              onClick={() => act("delete", () => automationApi(base, { method: "DELETE" }), "Deleted", () => (onDeleted ? onDeleted() : router.push("/jobs")))}
-            >
-              Delete
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
 
-      <Card>
-        <CardContent className="space-y-3">
-          <h2 className="text-sm font-semibold text-fg">
-            <label htmlFor="policy-mode">Mode</label>
-          </h2>
+      <PanelSection title="Mode">
+        <div className="space-y-2">
+          <Label htmlFor="policy-mode" className="sr-only">Mode</Label>
           {/* While the Enforce confirm is open the select shows "enforce"; Cancel puts it back. */}
           <Select
             id="policy-mode"
@@ -141,63 +115,152 @@ export function PolicyEditor({ policy, initial, paramSchema, recipientGroups, au
             }}
             data-testid="policy-mode"
           >
-            <option value="audit" data-testid="policy-mode-audit">Audit: only report</option>
-            <option
-              value="enforce"
-              disabled={policy.mode !== "enforce" && !auditedSinceChange}
-              data-testid="policy-mode-enforce"
-            >
-              Enforce: make changes
+            <option value="audit" data-testid="policy-mode-audit">Audit: list what it would change, change nothing</option>
+            <option value="enforce" disabled={enforceLocked} data-testid="policy-mode-enforce">
+              Enforce: make the changes
             </option>
           </Select>
           <p className="text-xs text-fg-muted">{MODE_HINT[policy.mode]}</p>
-          {policy.mode === "audit" && !auditedSinceChange && (
-            <p className="text-xs text-fg-muted">Run an audit first. Then you can enforce.</p>
+          {enforceLocked && (
+            <p className="text-xs text-fg-muted" data-testid="policy-enforce-locked">
+              Run an audit of these settings first. Then you can switch to Enforce.
+            </p>
           )}
-          {policy.mode === "enforce" && !confirmRun && (
-            <Button variant="outline" disabled={busy !== null} onClick={() => setConfirmRun(true)} data-testid="policy-run-enforce">
+          <p className="flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
+            <ModeTag mode="audit" />
+            <span aria-hidden>→</span>
+            <ModeTag mode="enforce" />
+            <span aria-hidden>→</span>
+            <ModeTag mode="rollback" />
+            <span className="ml-1">Every change can be rolled back from Activity.</span>
+          </p>
+        </div>
+        {confirming && (
+          <div className="space-y-3 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm" data-testid="policy-enforce-confirm">
+            <p>Enforce changes your tenant on every run.</p>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setConfirming(false)}>Cancel</Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                disabled={busy !== null}
+                onClick={() => {
+                  setConfirming(false);
+                  void act("mode", () => put({ mode: "enforce", confirmEnforce: true }), "Enforce is on");
+                }}
+              >
+                Turn on Enforce
+              </Button>
+            </div>
+          </div>
+        )}
+      </PanelSection>
+
+      <form
+        id={formId}
+        className="space-y-4 border-t border-border-subtle pt-5"
+        aria-label="Automation settings"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (busy !== null || !draft.name.trim()) return;
+          void act("save", () => put(draftToBody(draft, policy.cronExpression)), "Saved");
+        }}
+      >
+        <PolicyFields
+          automationType={policy.automationType}
+          paramSchema={paramSchema}
+          recipientGroups={recipientGroups}
+          draft={draft}
+          onChange={setDraft}
+          hasCron={policy.cronExpression !== null}
+        />
+      </form>
+      <PanelSection title="Run" className="border-t border-border-subtle pt-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy !== null}
+            data-testid="policy-run-audit"
+            onClick={() => act("audit", () => automationApi(`${base}/run`, { method: "POST", body: JSON.stringify({ mode: "audit" }) }), "Audit finished")}
+          >
+            {busy === "audit" ? "Running…" : "Run audit now"}
+          </Button>
+          {policy.mode === "enforce" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy !== null || confirmRun}
+              onClick={() => setConfirmRun(true)}
+              data-testid="policy-run-enforce"
+            >
               {busy === "enforce" ? "Running…" : "Run enforce now"}
             </Button>
           )}
-          {confirmRun && (
-            <div className="space-y-3 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm">
-              <p>This run changes your tenant now.</p>
-              <div className="flex gap-2">
-                <Button
-                  variant="danger"
-                  disabled={busy !== null}
-                  onClick={() => {
-                    setConfirmRun(false);
-                    void act("enforce", () => automationApi(`${base}/run`, { method: "POST", body: JSON.stringify({ mode: "enforce" }) }), "Enforce run finished");
-                  }}
-                  data-testid="policy-run-enforce-confirm"
-                >
-                  Run enforce
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirmRun(false)}>Cancel</Button>
-              </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy !== null}
+            data-testid="policy-toggle"
+            onClick={() =>
+              act("toggle", () => put({ status: policy.status === "active" ? "disabled" : "active" }), policy.status === "active" ? "Paused" : "Resumed")
+            }
+          >
+            {policy.status === "active" ? "Pause" : "Resume"}
+          </Button>
+        </div>
+        {confirmRun && (
+          <div className="space-y-3 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm">
+            <p>This run changes your tenant now.</p>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setConfirmRun(false)}>Cancel</Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                disabled={busy !== null}
+                onClick={() => {
+                  setConfirmRun(false);
+                  void act("enforce", () => automationApi(`${base}/run`, { method: "POST", body: JSON.stringify({ mode: "enforce" }) }), "Enforce run finished");
+                }}
+                data-testid="policy-run-enforce-confirm"
+              >
+                Run enforce
+              </Button>
             </div>
-          )}
-          {confirming && (
-            <div className="space-y-3 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm">
-              <p>Enforce changes your tenant on every run.</p>
-              <div className="flex gap-2">
-                <Button
-                  variant="danger"
-                  disabled={busy !== null}
-                  onClick={() => {
-                    setConfirming(false);
-                    void act("mode", () => put({ mode: "enforce", confirmEnforce: true }), "Enforce is on");
-                  }}
-                >
-                  Turn on Enforce
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirming(false)}>Cancel</Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+          </div>
+        )}
+      </PanelSection>
+
+      <PanelSection title="Danger zone" className="border-t border-border-subtle pt-5">
+        <p className="text-xs text-fg-muted">Removes the automation and its schedule. Run history stays in Activity.</p>
+        {confirmDelete ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-fg-muted">Delete this automation?</span>
+            <Button type="button" variant="ghost" size="sm" disabled={busy !== null} onClick={() => setConfirmDelete(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              disabled={busy !== null}
+              data-testid="policy-delete-confirm"
+              onClick={() => act("delete", () => automationApi(base, { method: "DELETE" }), "Automation deleted", () => (onDeleted ? onDeleted() : router.push("/jobs")))}
+            >
+              {busy === "delete" ? "Deleting…" : "Confirm delete"}
+            </Button>
+          </div>
+        ) : (
+          <Button type="button" variant="danger" size="sm" disabled={busy !== null} onClick={() => setConfirmDelete(true)} data-testid="policy-delete">
+            Delete automation
+          </Button>
+        )}
+      </PanelSection>
+    </>
   );
 }

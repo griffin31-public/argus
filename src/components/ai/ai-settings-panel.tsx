@@ -129,7 +129,7 @@ export function AiSettingsPanel() {
           {feedback && <p role="status" className="text-sm text-success">{feedback}</p>}
           {!view.noticeCurrent && <p className="text-sm text-fg-muted">Accept the data-sharing notice above before adding connections.</p>}
           {view.noticeCurrent && view.connections.length === 0 && <p className="text-sm text-fg-muted">No models connected. Add a connection to get started.</p>}
-          <ul className="divide-y divide-border/50">
+          <ul className="divide-y divide-border-subtle">
             {view.connections.map((c) => (
               <li key={c.id} className="space-y-2 py-3" data-testid={`ai-connection-${c.id}`}>
                 <div className="flex flex-wrap items-center gap-2 text-sm">

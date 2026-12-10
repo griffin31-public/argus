@@ -12,8 +12,9 @@ export default function JobsPage() {
   return (
     <AppShell
       title="Jobs"
+      description="Every report and automation in this tenant. Click a row to edit it."
       actions={
-        <LinkButton href="/catalog" variant="primary" size="sm">
+        <LinkButton href="/catalog" variant="solid" size="sm">
           + Add from catalog
         </LinkButton>
       }
@@ -23,7 +24,7 @@ export default function JobsPage() {
           title="No jobs yet"
           hint="Add a report or an automation from the Catalog."
           action={
-            <LinkButton href="/catalog" variant="primary" size="sm">
+            <LinkButton href="/catalog" variant="solid" size="sm">
               Browse catalog
             </LinkButton>
           }

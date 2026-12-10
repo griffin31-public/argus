@@ -56,26 +56,11 @@ export function UserPanel({ user: u, self, canMail, notice, setNotice, act, onCl
             {local ? (
               <>
                 <EmailsForm key={`${u.email}|${u.recoveryEmail}`} user={u} onSave={(body) => patch(body, `Emails of ${name} saved.`)} />
-                <label className="flex items-start gap-3 rounded-lg border border-border/60 bg-surface-2/30 p-3">
-                  <span className="order-2">
-                    <span className="block text-sm font-medium">Allow self-service password reset</span>
-                    <span className="mt-0.5 block text-xs text-fg-muted">
-                      {u.selfResetEnabled && !u.email && !u.recoveryEmail
-                        ? "On, but there is no address to send a code to."
-                        : "Lets this user reset a forgotten password with an emailed code."}
-                    </span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    className="order-1 mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-primary"
-                    data-testid={`user-self-reset-${u.username}`}
-                    checked={u.selfResetEnabled}
-                    onChange={(e) => {
-                      const on = e.target.checked;
-                      void patch({ selfResetEnabled: on }, `Self-service password reset turned ${on ? "on" : "off"} for ${name}.`);
-                    }}
-                  />
-                </label>
+                <p className="text-xs text-fg-muted" data-testid={`user-reset-note-${u.username}`}>
+                  {u.email || u.recoveryEmail
+                    ? "Forgot password sends a code to the recovery email, or to the main email if there is none."
+                    : "Add an email so this user can reset a forgotten password with an emailed code."}
+                </p>
               </>
             ) : (
               <p className="text-xs text-fg-muted">
@@ -246,7 +231,7 @@ function EmailsForm({ user: u, onSave }: { user: UserRow; onSave: (body: object)
         <p className="mt-1.5 text-[12px] text-fg-muted">If set, password reset codes go here instead.</p>
       </div>
       {Object.keys(changes).length > 0 && (
-        <Button size="sm" type="submit" variant="primary" data-testid="user-email-save">
+        <Button size="sm" type="submit" variant="solid" data-testid="user-email-save">
           Save emails
         </Button>
       )}

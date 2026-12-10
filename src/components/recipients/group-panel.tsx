@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { IconTrash } from "@/components/icons";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
-import { PanelSection, SidePanel } from "@/components/ui/side-panel";
+import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { api, type EntraUserOption, type MemberChange, type Msg, type RecipientGroupItem } from "./types";
 
 export type GroupKind = "local" | "create_entra" | "link_entra";
@@ -188,6 +188,13 @@ export function GroupPanel({
       onClose={onClose}
       title={current ? current.name : "New group"}
       subtitle={`${kind === "local" ? "List" : "Entra group"} · ${people.length} ${people.length === 1 ? "person" : "people"}`}
+      footer={
+        <PanelActions onCancel={onClose}>
+          <Button variant="solid" onClick={() => void save()} disabled={busy || (kind === "link_entra" && !entraId) || (!current && !name.trim() && kind !== "link_entra")} data-testid="submit-create-group">
+            {busy ? "Saving…" : current ? "Save" : "Create group"}
+          </Button>
+        </PanelActions>
+      }
     >
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
 
@@ -239,7 +246,7 @@ export function GroupPanel({
             data-testid="group-people-lookup"
           />
           {(suggestions.length > 0 || canAddAddress) && (
-            <ul role="listbox" className="absolute z-10 mt-1 w-full divide-y divide-border/40 overflow-hidden rounded-md border border-border/70 bg-surface shadow-lg">
+            <ul role="listbox" className="absolute z-10 mt-1 w-full divide-y divide-border-subtle overflow-hidden rounded-md border border-border-subtle bg-surface shadow-lg">
               {suggestions.map((u) => (
                 <li key={u.id}>
                   <button type="button" role="option" aria-selected={false} className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-surface-2/60" onClick={() => addPerson({ id: u.id, name: u.displayName, email: u.email })}>
@@ -261,7 +268,7 @@ export function GroupPanel({
         {people.length === 0 ? (
           <p className="text-xs text-fg-muted">No one yet.</p>
         ) : (
-          <ul className="divide-y divide-border/40 rounded-md border border-border/50" data-testid="group-people">
+          <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface" data-testid="group-people">
             {people.map((p) => (
               <li key={p.key} className="flex items-center gap-3 px-3 py-2 text-sm">
                 <span className="min-w-0 flex-1 truncate text-fg">
@@ -302,13 +309,6 @@ export function GroupPanel({
         </Select>
       </PanelSection>
 
-      <div className="flex gap-2 border-t border-border/50 pt-4">
-        <Button onClick={() => void save()} disabled={busy || (kind === "link_entra" && !entraId) || (!current && !name.trim() && kind !== "link_entra")} data-testid="submit-create-group">
-          {busy ? "Saving…" : current ? "Save" : "Create group"}
-        </Button>
-        <Button variant="ghost" onClick={onClose}>Cancel</Button>
-      </div>
-
       {current && (
         <PanelSection title="Danger zone" className="border-t border-danger/20 pt-5">
           {confirmDelete ? (
@@ -318,7 +318,7 @@ export function GroupPanel({
               <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>Cancel</Button>
             </span>
           ) : (
-            <Button size="sm" variant="outline" className="text-danger" onClick={() => setConfirmDelete(true)} data-testid="delete-group-btn">
+            <Button size="sm" variant="danger" onClick={() => setConfirmDelete(true)} data-testid="delete-group-btn">
               <IconTrash className="h-3.5 w-3.5" /> Delete group
             </Button>
           )}

@@ -1,0 +1,55 @@
+/* Argus theme: Ink · Sky */
+
+html:not(.dark)[data-theme="ink-sky"] {
+  --bg: 210 30% 95%;
+  --bg-subtle: 210 24% 90%;
+  --surface: 0 0% 99%;
+  --surface-2: 210 24% 92%;
+  --surface-elevated: 0 0% 100%;
+  --fg: 222 32% 14%;
+  --fg-2: 215 25% 23%;
+  --fg-muted: 215 18% 32%;
+  --border: 214 22% 78%;
+  --border-subtle: 214 22% 88%;
+  --border-strong: 214 22% 68%;
+  --primary: 205 80% 40%;
+  --primary-press: 205 80% 32%;
+  --primary-solid: 205 80% 40%;
+  --primary-fg: 210 30% 98%;
+  --accent: 205 80% 42%;
+  --ring: 205 80% 44%;
+  --sidebar-bg: 222 34% 14%;
+  --sidebar-surface: 222 34% 19%;
+  --sidebar-border: 222 34% 23%;
+  --sidebar-fg: 0 0% 100%;
+  --sidebar-fg-muted: 222 25% 72%;
+  --sidebar-accent: 205 90% 64%;
+  --brand-panel: 222 34% 14%;
+}
+
+html.dark[data-theme="ink-sky"] {
+  --bg: 222 24% 9%;
+  --bg-subtle: 222 22% 12%;
+  --surface: 222 22% 11%;
+  --surface-2: 222 20% 15%;
+  --surface-elevated: 222 28% 6%;
+  --fg: 210 30% 96%;
+  --fg-2: 215 24% 86%;
+  --fg-muted: 215 18% 76%;
+  --border: 222 16% 28%;
+  --border-subtle: 222 16% 20%;
+  --border-strong: 222 16% 35%;
+  --primary: 205 90% 64%;
+  --primary-press: 205 90% 74%;
+  --primary-solid: 205 90% 64%;
+  --primary-fg: 222 30% 8%;
+  --accent: 205 90% 64%;
+  --ring: 205 90% 64%;
+  --sidebar-bg: 222 34% 10%;
+  --sidebar-surface: 222 34% 15%;
+  --sidebar-border: 222 34% 19%;
+  --sidebar-fg: 210 30% 96%;
+  --sidebar-fg-muted: 222 25% 72%;
+  --sidebar-accent: 205 90% 64%;
+  --brand-panel: 222 34% 10%;
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { IconPlus } from "@/components/icons";
 import { Button, Card, CardContent, Input } from "@/components/ui/primitives";
 import { ROLE_LABEL } from "@/lib/auth/roles";
 import { useCurrentUser } from "@/lib/use-current-user";
@@ -8,8 +9,8 @@ import { cn } from "@/lib/utils";
 import { AddUser } from "./users/add-user";
 import { NoticeBanner } from "./users/notice-banner";
 import { UserPanel } from "./users/user-panel";
-import { SidePanel } from "@/components/ui/side-panel";
 import { STATUS_META, call, mailNotice, statusOf, type CallResult, type MailResult, type Notice, type UserRow } from "./users/types";
+import { ROW_ACTIONS } from "@/components/ui/table";
 
 type SortKey = "email" | "role" | "joined" | "login" | "status";
 
@@ -100,7 +101,12 @@ export function UsersAdmin() {
 
   return (
     <div className="space-y-4" data-testid="users-admin">
-      <p className="text-sm text-fg-muted">Who can sign in to Argus, and what each person can do.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-fg-muted">Who can sign in to Argus, and what each person can do.</p>
+        <Button variant="solid" className="shrink-0 whitespace-nowrap" onClick={() => setAdding(true)} data-testid="user-add-toggle">
+          <IconPlus className="h-3.5 w-3.5" /> Invite user
+        </Button>
+      </div>
       {!canMail && (
         <p className="text-xs text-fg-muted" data-testid="users-no-sender">
           No sender mailbox is set up (Integrations), so Argus can&apos;t email passwords or reset codes.
@@ -109,44 +115,34 @@ export function UsersAdmin() {
       {/* While the panel is open it shows the notice itself (the dialog covers the page). */}
       {!open && <NoticeBanner notice={notice} />}
 
-      <div className="space-y-3 rounded-lg border border-border/60 bg-surface p-3">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-sm">
+        <div className="border-b border-border-subtle p-3">
           <Input
             type="search"
             aria-label="Search users"
             placeholder="Search users…"
-            className="h-9 w-full max-w-sm"
+            className="w-full max-w-sm"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <Button
-            size="sm"
-            variant="outline"
-            className="ml-auto shrink-0 whitespace-nowrap"
-            onClick={() => setAdding(true)}
-            data-testid="user-add-toggle"
-          >
-            Invite user
-          </Button>
         </div>
         {adding && (
-          <SidePanel title="Invite user" subtitle="Who can sign in to Argus" onClose={() => setAdding(false)} testId="user-add-panel">
-            <AddUser
-              onDone={async (n) => {
-                setAdding(false);
-                setNotice(n);
-                await load();
-              }}
-            />
-          </SidePanel>
+          <AddUser
+            onClose={() => setAdding(false)}
+            onDone={async (n) => {
+              setAdding(false);
+              setNotice(n);
+              await load();
+            }}
+          />
         )}
 
-        <div className="overflow-x-auto rounded-md border border-border/60">
-          <p className="border-b border-border/60 px-3 py-2.5 text-xs text-fg-muted">
+        <div className="overflow-x-auto">
+          <p className="border-b border-border-subtle px-3 py-2.5 font-mono text-xs text-fg-muted">
             {rows.length} {rows.length === 1 ? "user" : "users"}
           </p>
           <table className="w-full text-sm" data-testid="users-table">
-            <thead className="whitespace-nowrap border-b border-border/60 text-left text-xs text-fg-muted">
+            <thead className="whitespace-nowrap border-b border-border-subtle text-left text-xs text-fg-muted">
               <tr>
                 {header("email", "Email")}
                 {header("role", "Role")}
@@ -156,7 +152,7 @@ export function UsersAdmin() {
                 <th className="px-3 py-2.5"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/40">
+            <tbody className="divide-y divide-border-subtle">
               {rows.map((u) => (
                 <UserTableRow
                   key={u.id}
@@ -243,7 +239,7 @@ function UserTableRow({
 }) {
   const status = statusOf(u);
   return (
-    <tr className="group cursor-pointer transition-colors hover:bg-surface-2/40" onClick={onOpen} data-testid={`user-row-${u.username}`}>
+    <tr className="group cursor-pointer transition-colors hover:bg-bg-subtle/70" onClick={onOpen} data-testid={`user-row-${u.username}`}>
       <td className="px-3 py-3">
         {/* The keyboard way in: the whole row is also clickable. */}
         <button type="button" className="break-all text-left text-fg hover:underline" data-testid={`user-open-${u.username}`}>
@@ -266,8 +262,8 @@ function UserTableRow({
         </span>
       </td>
       <td className="whitespace-nowrap px-3 py-3 text-right text-sm">
-        {/* Always there, quiet until the row is hovered or focused. */}
-        <span className="inline-flex gap-4 text-fg-muted/60 transition-colors group-focus-within:text-fg-muted group-hover:text-fg-muted">
+        {/* Shown when the row is hovered or focused. */}
+        <span className={cn("inline-flex gap-4 text-fg-muted", ROW_ACTIONS)}>
           <RowAction label="Edit" onClick={onOpen} testId={`user-row-edit-${u.username}`} />
           {status === "invited" && <RowAction label="Re-invite" onClick={onReinvite} testId={`user-row-reinvite-${u.username}`} />}
           {!self && (

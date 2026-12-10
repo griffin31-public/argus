@@ -28,14 +28,14 @@ function CompareSide({
   job: ReturnType<typeof jobsDao.findById>;
 }) {
   return (
-    <div className="space-y-1 rounded-lg border border-border/60 bg-surface p-4">
+    <div className="space-y-1 rounded-lg border border-border-subtle bg-surface shadow-sm p-5">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted/60">{label}</span>
+        <span className="text-[15px] font-semibold text-fg">Run {label}</span>
         <StatusPill status={e.status as JobStatus} />
       </div>
-      {job && <p className="truncate text-sm font-semibold text-fg">{job.name}</p>}
-      <p className="font-mono text-[12px] text-fg-muted/70">{e.id}</p>
-      <p className="text-xs text-fg-muted/60">{new Date(e.startedAt).toLocaleString()}</p>
+      {job && <p className="truncate text-sm text-fg">{job.name}</p>}
+      <p className="font-mono text-xs text-fg-muted">{e.id}</p>
+      <p className="text-sm text-fg-muted">{new Date(e.startedAt).toLocaleString()}</p>
     </div>
   );
 }
@@ -61,30 +61,30 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       actions={<LinkButton href={runHref(a)} variant="outline" size="sm">← Back</LinkButton>}
     >
       <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-4">
           <CompareSide label="A" e={ea} job={ja} />
           <CompareSide label="B" e={eb} job={jb} />
         </div>
 
         {/* Metric diff */}
-        <div className="rounded-lg border border-border/60 bg-surface p-4">
-          <p className="mb-3 text-[11px] uppercase tracking-wider text-fg-muted/60">Metrics</p>
+        <div className="rounded-lg border border-border-subtle bg-surface shadow-sm p-5">
+          <h2 className="mb-3 text-[15px] font-semibold text-fg">Metrics</h2>
           <table className="w-full text-sm" data-testid="compare-metrics">
             <thead>
-              <tr className="text-left text-[11px] uppercase tracking-wider text-fg-muted/50">
+              <tr className="border-b border-border-subtle text-left text-xs text-fg-muted">
                 <th className="pb-2 font-medium">Metric</th>
                 <th className="pb-2 text-right font-medium">A</th>
                 <th className="pb-2 text-right font-medium">B</th>
                 <th className="pb-2 text-right font-medium">Δ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/40">
+            <tbody className="divide-y divide-border-subtle">
               {diff.map((d) => (
                 <tr key={d.key}>
-                  <td className="py-1.5 font-mono text-xs text-fg-muted/80">{d.key}</td>
-                  <td className="py-1.5 text-right tabular-nums text-fg">{fmt(d.a)}</td>
-                  <td className="py-1.5 text-right tabular-nums text-fg">{fmt(d.b)}</td>
-                  <td className={`py-1.5 text-right tabular-nums font-medium ${deltaTone(d.delta)}`}>
+                  <td className="py-2 font-mono text-xs text-fg-muted">{d.key}</td>
+                  <td className="py-2 text-right tabular-nums text-fg">{fmt(d.a)}</td>
+                  <td className="py-2 text-right tabular-nums text-fg">{fmt(d.b)}</td>
+                  <td className={`py-2 text-right tabular-nums font-medium ${deltaTone(d.delta)}`}>
                     {d.delta == null ? "—" : d.delta > 0 ? `+${d.delta}` : String(d.delta)}
                   </td>
                 </tr>
@@ -94,11 +94,11 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         </div>
 
         {/* Logs side by side */}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-4">
           {[{ label: "A", logs: la }, { label: "B", logs: lb }].map((side) => (
-            <div key={side.label} className="overflow-hidden rounded-lg border border-border/60">
-              <div className="border-b border-sidebar-border/40 bg-sidebar-bg px-3 py-2 text-[11px] uppercase tracking-wider text-sidebar-fg-muted/70">
-                {side.label} · {side.logs.length} log entries
+            <div key={side.label} className="overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-sm">
+              <div className="border-b border-border-subtle px-5 py-3 text-[15px] font-semibold text-fg">
+                Run {side.label} console · {side.logs.length} {side.logs.length === 1 ? "line" : "lines"}
               </div>
               <div className="max-h-[360px] overflow-auto bg-sidebar-bg p-3 font-mono text-[12px] leading-relaxed">
                 {side.logs.length === 0 ? (
