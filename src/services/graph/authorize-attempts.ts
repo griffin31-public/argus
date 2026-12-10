@@ -18,7 +18,10 @@ export const ATTEMPT_TTL_MS = 10 * 60_000;
 export const MAX_ATTEMPTS = 20;
 
 /** What a successful callback does. Decided at start; never taken from the callback URL. */
-export type AttemptPurpose = { kind: "admin-authorize" } | { kind: "deploy"; sessionId: string };
+export type AttemptPurpose =
+  | { kind: "admin-authorize" }
+  | { kind: "deploy"; sessionId: string }
+  | { kind: "dedicated-deploy"; sessionId: string };
 
 export interface AuthorizeAttempt {
   purpose: AttemptPurpose;

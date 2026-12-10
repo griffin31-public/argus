@@ -15,6 +15,7 @@ const { generateSelfSignedCert } = await import("../src/services/graph/cert");
 const { clearAttempts } = await import("../src/services/graph/authorize-attempts");
 const { AUTHORIZE_CALLBACK_PATH, OAUTH_BINDING_COOKIE } = await import("../src/lib/graph-consent");
 const { startDeploySession, pollDeploySession, completeDeployLogin } = await import("../src/services/graph/provisioner");
+const { pollAutomationDeploySession } = await import("../src/services/graph/automation-provisioner");
 const { POST: deployStart } = await import("../src/app/api/integrations/[provider]/deploy/start/route");
 const { GET: callback } = await import("../src/app/api/integrations/[provider]/authorize/callback/route");
 
@@ -134,9 +135,26 @@ describe("deploy start + callback under auth-code", () => {
     expect(binding).toBeTruthy();
   });
 
-  test("dedicated apps are refused under auth-code", async () => {
-    const { res } = await begin("upgrade", "microsoft365-automation");
-    expect(res.status).toBe(400);
+  test("dedicated create signs in through the Reporting app and its callback starts that pipeline", async () => {
+    const { calls, f } = recorder();
+    const { body, binding } = await begin("create", "microsoft365-automation");
+    expect(body.success).toBe(true);
+    const u = new URL(body.data.authorizeUrl ?? "");
+    expect(u.searchParams.get("client_id")).toBe("22222222-2222-2222-2222-222222222222");
+    expect(u.searchParams.get("scope")).not.toContain("offline_access");
+    globalThis.fetch = f;
+    const res = await callback(
+      new Request(`${ORIGIN}${AUTHORIZE_CALLBACK_PATH}?code=c-2&state=${u.searchParams.get("state")}`, {
+        headers: { "x-argus-user": "admin", cookie: `argus_session=sess-1; ${OAUTH_BINDING_COOKIE}=${binding}` },
+      }),
+      { params: Promise.resolve({ provider: "microsoft365" }) },
+    );
+    expect(await res.text()).toContain('"deploy":"ok"');
+    expect(new URLSearchParams(calls[0].body).get("client_secret")).toBeNull();
+    const snap = await pollAutomationDeploySession(body.data.id, { fetch: f });
+    expect(snap.authFlow).toBe("auth-code");
+    expect(snap.steps[0].status).toBe("done");
+    expect(calls.some((c) => c.url.includes("/devicecode"))).toBe(false);
   });
 
   test("callback redeems with certificate only and starts the session's pipeline", async () => {

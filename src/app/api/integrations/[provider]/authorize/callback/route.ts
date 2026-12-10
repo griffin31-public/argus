@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { exchangeCodeForToken, appendAndGrant, redactSecrets } from "@/services/graph/admin-authorize";
 import { authorizeOrigin, consumeAttempt, type AuthorizeAttempt } from "@/services/graph/authorize-attempts";
 import { completeDeployLogin, failDeployLogin } from "@/services/graph/provisioner";
+import { completeAutomationDeployLogin, failAutomationDeployLogin } from "@/services/graph/automation-provisioner";
 import { SESSION_COOKIE, USER_HEADER, readCookie } from "@/lib/auth/access";
 import { requiredScopes, testConnection } from "@/services/graph/connection-test";
 import { vaultService } from "@/services/vault/vault";
@@ -87,10 +88,13 @@ export async function GET(req: Request, { params }: Ctx) {
   };
 
   /** Setup sign-in (Device Code replacement): hand the token to the deploy session, never to the browser. */
-  const completeDeploy = async (a: AuthorizeAttempt, sessionId: string) => {
+  const completeDeploy = async (
+    a: AuthorizeAttempt,
+    session: { complete: (token: string) => Promise<unknown>; fail: (reason: string) => void },
+  ) => {
     const done = (payload: Record<string, string | undefined>) => back({ deploy: "ok", ...payload });
     const failed = (reason: string) => {
-      failDeployLogin(sessionId, reason);
+      session.fail(reason);
       return done({ deploy: "err", reason });
     };
     if (oauthError) return failed(scrub(url.searchParams.get("error_description") ?? oauthError));
@@ -108,7 +112,7 @@ export async function GET(req: Request, { params }: Ctx) {
         codeVerifier: a.verifier,
         scope: a.scope,
       });
-      await completeDeployLogin(sessionId, token);
+      await session.complete(token);
       return done({});
     } catch (err) {
       return failed(scrub(err instanceof Error ? err.message : String(err)));
@@ -119,7 +123,19 @@ export async function GET(req: Request, { params }: Ctx) {
     const { provider } = await params;
     if (provider !== "microsoft365") return back({ authorized: "err", reason: "provider" });
     if (!attempt) return back({ authorized: "err", reason: "state" });
-    if (attempt.purpose.kind === "deploy") return await completeDeploy(attempt, attempt.purpose.sessionId);
+    const purpose = attempt.purpose;
+    if (purpose.kind === "deploy") {
+      return await completeDeploy(attempt, {
+        complete: (token) => completeDeployLogin(purpose.sessionId, token),
+        fail: (reason) => failDeployLogin(purpose.sessionId, reason),
+      });
+    }
+    if (purpose.kind === "dedicated-deploy") {
+      return await completeDeploy(attempt, {
+        complete: (token) => completeAutomationDeployLogin(purpose.sessionId, token),
+        fail: (reason) => failAutomationDeployLogin(purpose.sessionId, reason),
+      });
+    }
     if (oauthError) return back({ authorized: "err", reason: scrub(url.searchParams.get("error_description") ?? oauthError) });
     if (!code) return back({ authorized: "err", reason: "state" });
 

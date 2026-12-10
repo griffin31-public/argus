@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/primitives";
 import { SetupScriptButton } from "./setup-script-panel";
 import { PanelButton } from "@/components/ui/panel-button";
+import { openAuthorizeWindow } from "@/lib/authorize-popup";
 import { GraphPermissionsTable } from "@/components/graph-permissions-table";
 import { HighRiskNote } from "@/components/high-risk";
 
@@ -62,6 +63,7 @@ interface AutomationDeploySession {
   id: string;
   mode: "create" | "upgrade";
   phase: "awaiting_login" | "running" | "succeeded" | "failed";
+  authFlow?: "device-code" | "auth-code";
   steps: DeployStep[];
   deviceCode?: {
     userCode: string;
@@ -142,6 +144,7 @@ export function DedicatedIntegration({
   const toast = useToast();
   const [deployBusy, setDeployBusy] = useState(false);
   const [deploySession, setDeploySession] = useState<AutomationDeploySession | null>(null);
+  const [authorizeUrl, setAuthorizeUrl] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const pollRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -248,7 +251,11 @@ export function DedicatedIntegration({
         body: JSON.stringify(mode === "create" ? { mode, scopeMode } : { mode }),
       });
       const body = await res.json();
-      if (body.success) setDeploySession(body.data);
+      if (body.success) {
+        setDeploySession(body.data);
+        setAuthorizeUrl(body.data.authorizeUrl ?? null);
+        if (body.data.authorizeUrl) openAuthorizeWindow(body.data.authorizeUrl);
+      }
       else toast.push(body.error?.message ?? `Failed to start ${v.name} deployment`, "danger");
     } catch (e) {
       toast.push(e instanceof Error ? e.message : String(e), "danger");
@@ -523,6 +530,14 @@ export function DedicatedIntegration({
 
               {deploySession && (
                 <div className="space-y-3 rounded-lg border border-border-subtle bg-surface-2/20 p-4">
+                  {deploySession.phase === "awaiting_login" && deploySession.authFlow === "auth-code" && authorizeUrl && (
+                    <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3.5">
+                      <p className="text-xs font-semibold text-fg">Sign in as an administrator in the Microsoft window.</p>
+                      <Button type="button" variant="outline" size="sm" onClick={() => openAuthorizeWindow(authorizeUrl)}>
+                        Open Microsoft sign-in again
+                      </Button>
+                    </div>
+                  )}
                   {deploySession.phase === "awaiting_login" && deploySession.deviceCode && (
                     <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3.5">
                       <p className="text-xs font-semibold text-fg">
