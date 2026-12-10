@@ -27,6 +27,7 @@ import { ConnectionPanel } from "./integration-layout";
 import { MailScopePanel } from "./mail-scope-panel";
 import { SetupScriptButton } from "./setup-script-panel";
 import { PanelButton } from "@/components/ui/panel-button";
+import { authorizeWindow, openAuthorizeWindow } from "@/lib/authorize-popup";
 
 interface Webhook {
   id: string;
@@ -78,6 +79,7 @@ interface DeploySession {
   id: string;
   mode: "create" | "upgrade";
   phase: "awaiting_login" | "running" | "succeeded" | "failed";
+  authFlow?: "device-code" | "auth-code";
   steps: DeployStep[];
   deviceCode?: {
     userCode: string;
@@ -199,6 +201,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
   const toast = useToast();
   const [deployBusy, setDeployBusy] = useState(false);
   const [deploySession, setDeploySession] = useState<DeploySession | null>(null);
+  const [authorizeUrl, setAuthorizeUrl] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [starterMsg, setStarterMsg] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -345,6 +348,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
   }, [deploySession, refreshAll]);
 
   async function startDeploy(mode: "create" | "upgrade") {
+    const popup = authorizeWindow();
     setDeployBusy(true);
     setStarterMsg(null);
     try {
@@ -354,12 +358,16 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
         body: JSON.stringify({ mode }),
       });
       const body = await res.json();
-      if (body.success) setDeploySession(body.data);
-      else toast.push(body.error?.message ?? "Failed to start deployment", "danger");
+      if (body.success) {
+        setDeploySession(body.data);
+        setAuthorizeUrl(body.data.authorizeUrl ?? null);
+        if (body.data.authorizeUrl) popup.go(body.data.authorizeUrl);
+      } else toast.push(body.error?.message ?? "Failed to start deployment", "danger");
     } catch (e) {
       toast.push(e instanceof Error ? e.message : String(e), "danger");
     } finally {
       setDeployBusy(false);
+      popup.done();
     }
   }
 
@@ -748,7 +756,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       <div className="space-y-1">
                         <p className="text-sm font-semibold text-fg">Deploy Argus to Microsoft 365</p>
                         <p className="text-xs text-fg-muted leading-relaxed">
-                          Sign in with a Microsoft device code to register the Reporting app and set up a certificate. Review the permissions below before you start.
+                          Sign in with Microsoft to register the Reporting app and set up a certificate. Review the permissions below before you start.
                         </p>
                       </div>
                       <Button
@@ -764,6 +772,14 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
 
                     {deploySession && (
                       <div className="space-y-3 rounded-lg border border-border-subtle bg-surface-2/30 p-4" data-testid="deploy-progress">
+                        {deploySession.phase === "awaiting_login" && deploySession.authFlow === "auth-code" && authorizeUrl && (
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
+                            <p className="text-xs font-semibold text-fg">Sign in as an administrator in the Microsoft window.</p>
+                            <Button type="button" variant="outline" size="sm" onClick={() => openAuthorizeWindow(authorizeUrl)}>
+                              Open Microsoft sign-in again
+                            </Button>
+                          </div>
+                        )}
                         {deploySession.phase === "awaiting_login" && deploySession.deviceCode && (
                           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
                             <div className="space-y-1">

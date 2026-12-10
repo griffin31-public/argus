@@ -59,6 +59,17 @@ const envSchema = z.object({
   // Use your own certificate instead of the self-signed one (PEM file paths).
   ARGUS_TLS_CERT_FILE: z.string().min(1).optional(),
   ARGUS_TLS_KEY_FILE: z.string().min(1).optional(),
+  // The https:// origin people open Argus at (e.g. https://argus.example.com). When set,
+  // Microsoft sign-in redirects for admin Authorize are built from it instead of
+  // request headers. Must match the redirect URI registered on the Entra app.
+  ARGUS_PUBLIC_ORIGIN: z.string().trim().optional(),
+  // "auto": device-code only to create the first Reporting app, then certificate-backed
+  // Authorization Code + PKCE for later admin setup. Explicit modes keep their
+  // original behavior; "auth-code" never falls back to device-code.
+  ARGUS_M365_SETUP_FLOW: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.enum(["auto", "device-code", "auth-code"]).default("auto"),
+  ),
   // Loopback port `next start` listens on behind the HTTPS front.
   ARGUS_INTERNAL_PORT: z.coerce.number().int().positive().default(8180),
   // Default Ollama server URL in Settings → AI. The image sets

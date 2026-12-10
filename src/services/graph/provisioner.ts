@@ -1,10 +1,9 @@
 import { SIGNIN_CALLBACK_PATH } from "@/lib/auth/paths";
-import { getPublicOrigin } from "@/lib/request-origin";
 import { hasMasterKey } from "@/config/env";
 import { vaultService } from "@/services/vault/vault";
 import { clearTokenCache } from "./auth";
 import { resetGraphClient } from "./client";
-import { generateSelfSignedCert } from "./cert";
+import { generateSelfSignedCert, type GeneratedCert } from "./cert";
 import { buildSharedMailboxScript } from "./mailboxes";
 import { requiredScopes, testConnection } from "./connection-test";
 import { mapScopesToRoleIds, buildRequiredResourceAccess, GRAPH_APP_ID } from "./permissions-grant";
@@ -19,6 +18,7 @@ import { GraphApiError, NotFoundError, VaultError, ValidationError } from "@/lib
 import { applySenderScope, graphBetaCall, type SenderScopeResult } from "./sender-scope";
 import { configuredSenders } from "@/services/bounce/watcher";
 import { integrationsDao } from "@/db/dao/integrations";
+import { setupFlow, authorizeOrigin } from "./authorize-attempts";
 
 // Microsoft's well-known first-party public client ID (Microsoft Graph Command Line Tools)
 // used for one-time delegated Device Code sign-in to provision Argus's own app registration.
@@ -38,6 +38,22 @@ export function deployScopes(directoryWrites: boolean): string {
     "offline_access",
   ].join(" ");
 }
+
+/**
+ * Delegated scopes for the Authorization Code sign-in, per mode. The mail limit only
+ * reads the service principal and mailboxes and writes Exchange role assignments.
+ * Other modes: the Device Code set without a refresh token (narrowed in Phase 2).
+ */
+export function authCodeDeployScopes(mode: "create" | "upgrade" | "scope"): string {
+  if (mode === "scope") return ["Application.Read.All", "User.Read.All", "RoleManagement.ReadWrite.Exchange"].join(" ");
+  return deployScopes(directoryWritesEnabled())
+    .split(" ")
+    .filter((s) => s !== "offline_access")
+    .join(" ");
+}
+
+/** Sign-in window for an Authorization Code deploy (matches the attempt lifetime). */
+const AUTH_CODE_LOGIN_MS = 10 * 60_000;
 
 const SESSION_TTL_MS = 15 * 60_000;
 
@@ -88,7 +104,11 @@ export interface DeploySessionSnapshot {
   id: string;
   mode: "create" | "upgrade" | "scope";
   phase: "awaiting_login" | "running" | "succeeded" | "failed";
+  /** How the admin signs in for this session (ARGUS_M365_SETUP_FLOW at start). */
+  authFlow: "device-code" | "auth-code";
   steps: DeployStep[];
+  /** Safe browser URL used to resume the pending sign-in after a reload. */
+  authorizeUrl?: string;
   deviceCode?: {
     userCode: string;
     verificationUri: string;
@@ -110,6 +130,11 @@ interface InternalDeploySession extends DeploySessionSnapshot {
   expiresAtMs: number;
   lastPollMs: number;
   pipelineStarted?: boolean;
+  /**
+   * First-time setup with an app the operator already created (Authorization Code):
+   * keep its certificate and app, grant and finish setup instead of creating a second app.
+   */
+  adopt?: boolean;
 }
 
 export interface ProvisionerDeps {
@@ -169,7 +194,9 @@ function toSnapshot(s: InternalDeploySession): DeploySessionSnapshot {
     id: s.id,
     mode: s.mode,
     phase: s.phase,
+    authFlow: s.authFlow,
     steps: s.steps.map((x) => ({ ...x })),
+    ...(s.phase === "awaiting_login" && s.authorizeUrl ? { authorizeUrl: s.authorizeUrl } : {}),
     ...(s.deviceCode ? { deviceCode: { ...s.deviceCode } } : {}),
     ...(s.result ? { result: { ...s.result } } : {}),
     ...(s.error ? { error: s.error } : {}),
@@ -199,9 +226,14 @@ export async function startDeploySession(
     throw new ValidationError("No existing Client ID in vault to upgrade");
   }
 
-  const origin = opts.origin ?? (opts.req ? getPublicOrigin(opts.req) : "http://localhost:8100");
+  const origin = opts.origin ?? (opts.req ? authorizeOrigin(opts.req) : "http://localhost:8100");
   const redirectUri = `${origin}${AUTHORIZE_CALLBACK_PATH}`;
   const appName = opts.appName?.trim() || "Argus M365";
+  const flow = setupFlow();
+  const firstApp = mode === "create" && !vaultService.get("tenantId") && !vaultService.get("clientId");
+  if (flow === "auth-code" || (flow === "auto" && !firstApp)) {
+    return startAuthCodeSession({ mode, appName, mailbox: opts.mailbox, mailboxMode: opts.mailboxMode, redirectUri });
+  }
   const f = deps.fetch ?? fetch;
 
   let res: Response;
@@ -242,6 +274,7 @@ export async function startDeploySession(
     id: crypto.randomUUID(),
     mode,
     phase: "awaiting_login",
+    authFlow: "device-code",
     steps: initialSteps(mode),
     deviceCode: {
       userCode: body.user_code,
@@ -260,6 +293,115 @@ export async function startDeploySession(
   };
   store().set(session.id, session);
   return toSnapshot(session);
+}
+
+/**
+ * Authorization Code variant: no Microsoft call here. The route starts a bound PKCE
+ * attempt for this session; the callback hands the admin's token to
+ * completeDeployLogin(). Only modes that reuse Argus's own app (and its certificate)
+ * are supported; anything else is refused, never switched to Device Code.
+ */
+function startAuthCodeSession(opts: {
+  mode: "create" | "upgrade" | "scope";
+  appName: string;
+  mailbox?: string;
+  mailboxMode?: "existing" | "create";
+  redirectUri: string;
+}): DeploySessionSnapshot {
+  if (!vaultService.get("tenantId") || !vaultService.get("clientId")) {
+    throw new ValidationError(
+      opts.mode === "create"
+        ? "First create Argus's app in Entra ID: generate the certificate, run the setup script, then save the Tenant ID and Client ID it prints."
+        : "Connect Microsoft 365 first: Authorization Code sign-in uses Argus's own app",
+    );
+  }
+  if (!vaultService.get("clientPrivateKey") || !vaultService.get("certThumbprintX5t")) {
+    throw new ValidationError(
+      "Authorization Code sign-in needs Argus's app certificate, and this install only has a client secret. Add a certificate first.",
+    );
+  }
+  const now = Date.now();
+  const steps = initialSteps(opts.mode);
+  steps[0] = { ...steps[0], detail: "Waiting for Microsoft sign-in" };
+  const session: InternalDeploySession = {
+    id: crypto.randomUUID(),
+    mode: opts.mode,
+    phase: "awaiting_login",
+    authFlow: "auth-code",
+    steps,
+    appName: opts.appName,
+    mailbox: opts.mailbox?.trim() || undefined,
+    mailboxMode: opts.mailboxMode ?? "existing",
+    redirectUri: opts.redirectUri,
+    deviceCodeSecret: "",
+    createdAtMs: now,
+    expiresAtMs: now + AUTH_CODE_LOGIN_MS,
+    lastPollMs: 0,
+    adopt: opts.mode === "create",
+  };
+  store().set(session.id, session);
+  return toSnapshot(session);
+}
+
+/** Retain only the public sign-in URL, never the PKCE verifier or access token. */
+export function setDeployAuthorizeUrl(sessionId: string, url: string): void {
+  const session = store().get(sessionId);
+  if (session?.authFlow === "auth-code" && session.phase === "awaiting_login") session.authorizeUrl = url;
+}
+
+/** The Authorization Code callback verified the admin: run the pipeline with their token. */
+export async function completeDeployLogin(
+  sessionId: string,
+  accessToken: string,
+  deps: ProvisionerDeps = {},
+): Promise<DeploySessionSnapshot> {
+  const session = store().get(sessionId);
+  if (!session) throw new NotFoundError(`Deploy session ${sessionId} not found`);
+  if (session.authFlow !== "auth-code" || session.phase !== "awaiting_login" || session.pipelineStarted) {
+    throw new ValidationError("This deployment is not waiting for a Microsoft sign-in");
+  }
+  if (Date.now() > session.expiresAtMs) {
+    failDeployLogin(sessionId, "Microsoft sign-in took too long. Start again.");
+    throw new ValidationError("Microsoft sign-in took too long. Start again.");
+  }
+  setStep(session, "login", { status: "done", detail: "Admin sign-in verified" });
+  session.phase = "running";
+  session.pipelineStarted = true;
+  const p = runProvisioningPipeline(session, accessToken, deps);
+  if (deps.waitForPipeline) await p;
+  else void p;
+  return toSnapshot(session);
+}
+
+/** The Authorization Code sign-in failed (denied, bad code, exchange error). */
+export function failDeployLogin(sessionId: string, message: string): void {
+  const session = store().get(sessionId);
+  if (!session || session.phase !== "awaiting_login") return;
+  session.phase = "failed";
+  session.error = message;
+  setStep(session, "login", { status: "error", detail: message });
+}
+
+/** The certificate already in the vault (adopt), shaped like a freshly generated one. */
+function vaultCert(): GeneratedCert {
+  const privateKeyPem = vaultService.get("clientPrivateKey");
+  const x5t = vaultService.get("certThumbprintX5t");
+  const certPem = vaultService.get("certPublicPem");
+  if (!privateKeyPem || !x5t || !certPem) {
+    throw new GraphStepError("Argus's app certificate is missing from the vault. Generate it again and re-run the setup script.");
+  }
+  const der = Buffer.from(certPem.replace(/-----[^-]+-----|\s/g, ""), "base64");
+  return {
+    privateKeyPem,
+    certPem,
+    certDerBase64: der.toString("base64"),
+    thumbprintSha1Hex: vaultService.get("certThumbprint") ?? "",
+    x5t,
+    x5tS256: "",
+    keyId: "",
+    notBeforeIso: "",
+    notAfterIso: vaultService.get("certExpiresAt") ?? "",
+  };
 }
 
 class GraphStepError extends Error {
@@ -350,6 +492,10 @@ async function runProvisioningPipeline(
       org.verifiedDomains?.find((d) => d.isInitial)?.name ??
       org.verifiedDomains?.find((d) => d.name.toLowerCase().endsWith(".onmicrosoft.com"))?.name;
 
+    if (session.authFlow === "auth-code" && org.id !== vaultService.get("tenantId")) {
+      throw new GraphStepError(`Signed in to tenant ${org.id}, but Argus's app belongs to ${vaultService.get("tenantId")}`);
+    }
+
     const meRes = await graphReq(f, accessToken, "/me?$select=id,displayName,mail,userPrincipalName");
     const me = meRes.json as { id?: string; displayName?: string; mail?: string; userPrincipalName?: string };
     const usersRes = await graphReq(f, accessToken, "/users?$select=displayName,mail,userPrincipalName&$top=20");
@@ -380,10 +526,10 @@ async function runProvisioningPipeline(
     // 2. Generate X.509 certificate locally
     activeStep = "cert";
     setStep(session, "cert", { status: "running" });
-    const cert = generateSelfSignedCert({ commonName: session.appName });
+    const cert = session.adopt ? vaultCert() : generateSelfSignedCert({ commonName: session.appName });
     setStep(session, "cert", {
       status: "done",
-      detail: `SHA-1 ${cert.thumbprintSha1Hex.slice(0, 12)}… · expires ${cert.notAfterIso.slice(0, 10)}`,
+      detail: `${session.adopt ? "Using the app's certificate · " : ""}SHA-1 ${cert.thumbprintSha1Hex.slice(0, 12)}… · expires ${cert.notAfterIso.slice(0, 10)}`,
     });
 
     // 3. Create or upgrade Entra App Registration
@@ -404,7 +550,7 @@ async function runProvisioningPipeline(
 
     let appId = "";
     let appDisplayName = session.appName;
-    if (session.mode === "upgrade") {
+    if (session.mode === "upgrade" || session.adopt) {
       const existingClientId = (vaultService.get("clientId") ?? "").trim().replace(/'/g, "''");
       const existingRes = await must(`/applications?$filter=appId eq '${existingClientId}'&$select=id,appId,displayName,keyCredentials,requiredResourceAccess`);
       const existing = (existingRes.json.value as Array<{
@@ -423,8 +569,9 @@ async function runProvisioningPipeline(
       );
       await must(`/applications/${existing.id}`, {
         method: "PATCH",
+        // Adopt keeps the operator's certificate as is; upgrade adds the new one.
         body: JSON.stringify({
-          keyCredentials: [...(existing.keyCredentials ?? []), keyCredential],
+          ...(session.adopt ? {} : { keyCredentials: [...(existing.keyCredentials ?? []), keyCredential] }),
           requiredResourceAccess: mergedRra,
         }),
       });
@@ -720,7 +867,7 @@ async function runProvisioningPipeline(
     }
 
     auditDao.record({
-      action: session.mode === "upgrade" ? "azure_cert_upgrade" : "azure_one_click_deploy",
+      action: session.mode === "upgrade" ? "azure_cert_upgrade" : session.adopt ? "azure_app_adopted" : "azure_one_click_deploy",
       provider: "microsoft365",
       outcome: missingScopes.length === 0 ? "success" : "partial",
       detail: {
@@ -794,7 +941,7 @@ async function runProvisioningPipeline(
     session.error = message;
     session.correlationId = cid;
     auditDao.record({
-      action: session.mode === "upgrade" ? "azure_cert_upgrade" : "azure_one_click_deploy",
+      action: session.mode === "upgrade" ? "azure_cert_upgrade" : session.adopt ? "azure_app_adopted" : "azure_one_click_deploy",
       provider: "microsoft365",
       outcome: "error",
       detail: { step: activeStep, error: message, ...(cid ? { correlationId: cid } : {}) },
@@ -810,6 +957,11 @@ export async function pollDeploySession(
   if (!session) throw new NotFoundError(`Deploy session ${sessionId} not found`);
 
   if (session.phase !== "awaiting_login") {
+    return toSnapshot(session);
+  }
+  if (session.authFlow === "auth-code") {
+    // Completion comes from the web callback only; polling just reports progress.
+    if (Date.now() > session.expiresAtMs) failDeployLogin(sessionId, "Microsoft sign-in took too long. Start again.");
     return toSnapshot(session);
   }
   if (Date.now() > session.expiresAtMs) {

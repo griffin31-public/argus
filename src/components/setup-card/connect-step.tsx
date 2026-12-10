@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/primitives";
+import { authorizeWindow, openAuthorizeWindow } from "@/lib/authorize-popup";
 import type { DeploySessionSnapshot } from "@/services/graph/provisioner";
 
 export const REPORTING = "/settings/integrations/reporting";
@@ -11,7 +12,7 @@ const sessionKey = (provider: string) =>
   provider === "microsoft365" ? "argus.setup-card.deploy" : `argus.deploy.${provider}`;
 
 /**
- * The same one-click deploy as Settings → Integrations (device-code sign-in as a
+ * The same one-click deploy as Settings → Integrations (Microsoft sign-in as a
  * Global Administrator), on the page where it is needed: setup card step 1 for the
  * reporting app, the catalog for the automation app.
  */
@@ -32,6 +33,7 @@ export function ConnectStep({
 }) {
   const DEPLOY = deployPath(provider);
   const SESSION_KEY = sessionKey(provider);
+  const [authorizeUrl, setAuthorizeUrl] = useState<string | null>(null);
   const [session, setSession] = useState<DeploySessionSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,10 +44,17 @@ export function ConnectStep({
     if (!b.success) {
       // Sessions live in memory: a restart forgets them. Start over.
       window.localStorage.removeItem(SESSION_KEY);
+      setAuthorizeUrl(null);
       setSession(null);
       return;
     }
-    setSession(b.data as DeploySessionSnapshot);
+    const snapshot = b.data as DeploySessionSnapshot;
+    if (snapshot.phase !== "awaiting_login") {
+      setAuthorizeUrl(null);
+    } else {
+      setAuthorizeUrl((previous) => snapshot.authFlow === "auth-code" ? snapshot.authorizeUrl ?? previous : null);
+    }
+    setSession(snapshot);
   }, [DEPLOY, SESSION_KEY]);
 
   // Resume a deploy started before the card was closed or the page reloaded.
@@ -69,8 +78,10 @@ export function ConnectStep({
   }, [session?.phase, onConnected, SESSION_KEY]);
 
   async function start() {
+    const popup = authorizeWindow();
     setBusy(true);
     setError(null);
+    setAuthorizeUrl(null);
     try {
       const b = await fetch(`${DEPLOY}/start`, {
         method: "POST",
@@ -84,10 +95,15 @@ export function ConnectStep({
       const snap = b.data as DeploySessionSnapshot;
       window.localStorage.setItem(SESSION_KEY, snap.id);
       setSession(snap);
+      if (snap.authFlow === "auth-code" && snap.authorizeUrl) {
+        setAuthorizeUrl(snap.authorizeUrl);
+        popup.go(snap.authorizeUrl);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+      popup.done();
     }
   }
 
@@ -111,7 +127,31 @@ export function ConnectStep({
     </p>
   );
 
-  if (session?.phase === "awaiting_login" && session.deviceCode) {
+  if (session?.phase === "awaiting_login" && session.authFlow === "auth-code") {
+    return (
+      <div className="space-y-3 rounded-lg border border-border p-4" data-testid="setup-auth-code">
+        <p className="text-sm text-fg">Sign in with Microsoft as a Global Administrator. Argus then finishes setting up its app automatically.</p>
+        {authorizeUrl ? (
+          <>
+            <Button onClick={() => openAuthorizeWindow(authorizeUrl)} data-testid="setup-microsoft-sign-in">
+              Sign in with Microsoft
+            </Button>
+            <p className="text-xs text-fg-muted">Complete sign-in in the Microsoft window. This continues on its own.</p>
+          </>
+        ) : (
+          <>
+            <p className="text-xs text-fg-muted">Continue in the sign-in window you already opened, or start a new sign-in.</p>
+            <Button onClick={() => void start()} disabled={busy} data-testid="setup-restart-sign-in">
+              {busy ? "Starting…" : "Start sign-in again"}
+            </Button>
+          </>
+        )}
+        {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+      </div>
+    );
+  }
+
+  if (session?.phase === "awaiting_login" && session.authFlow === "device-code" && session.deviceCode) {
     const { userCode, verificationUri } = session.deviceCode;
     return (
       <div className="space-y-3 rounded-lg border border-border p-4" data-testid="setup-device-code">
@@ -128,7 +168,7 @@ export function ConnectStep({
           </a>
           <Button variant="outline" onClick={() => void copyCode(userCode)}>{copied ? "Copied" : "Copy code"}</Button>
         </div>
-        <p className="text-xs text-fg-muted">Sign in as a Global Administrator. This continues on its own.</p>
+        <p className="text-xs text-fg-muted">Sign in as a Global Administrator. Argus creates its app and certificate, then continues here.</p>
       </div>
     );
   }

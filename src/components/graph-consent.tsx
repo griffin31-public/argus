@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/primitives";
 import { GraphPermissionsTable, type PermissionStatus } from "@/components/graph-permissions-table";
 import { parseAdminConsentReturn, hasBootstrapScopes, AUTHORIZE_CALLBACK_PATH } from "@/lib/graph-consent";
@@ -41,6 +41,7 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
   const [copiedUri, setCopiedUri] = useState(false);
   const [copied, setCopied] = useState(false);
   const [redirectUri, setRedirectUri] = useState("");
+  const authorizePopup = useRef<Window | null>(null);
 
   useEffect(() => {
     setRedirectUri(`${window.location.origin}${AUTHORIZE_CALLBACK_PATH}`);
@@ -147,6 +148,8 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
       if (ev.origin !== window.location.origin) return;
+      if (!authorizePopup.current || ev.source !== authorizePopup.current) return;
+      authorizePopup.current = null;
       const d = ev.data as { type?: string; authorized?: string; partial?: string; reason?: string } | null;
       if (!d || d.type !== "argus-oauth-complete") return;
       if (d.authorized === "ok") {
@@ -199,18 +202,23 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
 
   async function openAuthorize() {
     setMsg(null);
+    // Open the popup on the click itself (before any await) so browsers don't block it.
+    const w = window.open("about:blank", "argus-authorize", "width=680,height=820");
+    authorizePopup.current = w;
     try {
-      const r = await fetch(`/api/integrations/${PROVIDER}/authorize`);
+      const r = await fetch(`/api/integrations/${PROVIDER}/authorize`, { method: "POST" });
       const b = await r.json();
       if (!b.success) {
+        w?.close();
         setMsg({ ok: false, text: b.error?.message ?? "Could not start authorization" });
         return;
       }
-      const w = window.open(b.data.url, "argus-authorize", "width=680,height=820");
-      if (!w) {
-        setMsg({ ok: false, text: "Popup was blocked by your browser — allow popups for this site and retry." });
-      }
+      if (b.data.redirectUri) setRedirectUri(b.data.redirectUri);
+      if (w) w.location.href = b.data.url;
+      // Popup blocked: continue in this tab; the callback returns to Settings → Integrations.
+      else window.location.assign(b.data.url);
     } catch (e) {
+      w?.close();
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
     }
   }

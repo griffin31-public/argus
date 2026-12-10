@@ -42,6 +42,9 @@ services:
       ARGUS_MAX_CONCURRENT_AGENTS: ${ARGUS_MAX_CONCURRENT_AGENTS:-1}
       PORT: "8100"
       ARGUS_AUTH_MODE: ${ARGUS_AUTH_MODE:-password}
+      # Device-code bootstrap for the first Reporting app, then PKCE admin sign-in.
+      ARGUS_M365_SETUP_FLOW: ${ARGUS_M365_SETUP_FLOW:-auto}
+      ARGUS_PUBLIC_ORIGIN: ${ARGUS_PUBLIC_ORIGIN:-}
       ARGUS_TLS: ${ARGUS_TLS:-on}
       # Extra names/IPs for the self-signed certificate, e.g. argus.lan,192.168.1.20
       ARGUS_TLS_HOSTNAMES: ${ARGUS_TLS_HOSTNAMES:-}

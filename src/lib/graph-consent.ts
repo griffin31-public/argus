@@ -67,22 +67,31 @@ export const DELEGATED_ADMIN_SCOPES = [
 /** Path of the OAuth callback the Authorize flow redirects to (must be registered on the app). */
 export const AUTHORIZE_CALLBACK_PATH = "/api/integrations/microsoft365/authorize/callback";
 
-/** Short-lived CSRF cookie name for the authorize round-trip. */
-export const OAUTH_STATE_COOKIE = "argus_oauth_state";
+/** Short-lived httpOnly cookie that ties the authorize round-trip to the browser that started it. */
+export const OAUTH_BINDING_COOKIE = "argus_oauth_bind";
 
 /**
  * Build the delegated admin authorization-code URL. The admin signs in and consents
  * the delegated write scopes (dynamic consent — no pre-declaration needed); Argus then
  * uses that session to append + grant its application permissions. Pure.
  */
-export function buildAdminAuthorizeUrl(tenantId: string, clientId: string, redirectUri: string, state: string): string {
+export function buildAdminAuthorizeUrl(
+  tenantId: string,
+  clientId: string,
+  redirectUri: string,
+  state: string,
+  codeChallenge: string,
+  scope: string = DELEGATED_ADMIN_SCOPES.join(" "),
+): string {
   const params = new URLSearchParams({
     client_id: clientId,
     response_type: "code",
     response_mode: "query",
     redirect_uri: redirectUri,
-    scope: DELEGATED_ADMIN_SCOPES.join(" "),
+    scope,
     state,
+    code_challenge: codeChallenge,
+    code_challenge_method: "S256",
     prompt: "consent",
   });
   return `https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/authorize?${params.toString()}`;
