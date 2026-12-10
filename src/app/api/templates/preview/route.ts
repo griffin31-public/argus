@@ -43,7 +43,8 @@ export async function POST(req: Request) {
     });
 
     // Organization template variables (Settings) are offered next to the report ones.
-    const availableVars = [...new Set([...pluginVars, ...Object.keys(settings.templateVariables ?? {})])];
+    const organizationVars = Object.keys(settings.templateVariables ?? {});
+    const availableVars = [...new Set([...pluginVars, ...organizationVars])];
     const resolvedVars = buildVars(input);
     const sampleValues: Record<string, string> = {};
     for (const [k, v] of Object.entries(resolvedVars)) {
@@ -72,6 +73,7 @@ export async function POST(req: Request) {
       html: renderReport(input, htmlTpl),
       subject: renderSubject(input, body.subject),
       availableVars,
+      organizationVars,
       sampleValues,
     });
   } catch (err) {

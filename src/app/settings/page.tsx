@@ -279,12 +279,6 @@ export default function GeneralSettingsPage() {
           testId="row-email"
         />
         <SettingsRow
-          title="Email templates"
-          value="How report emails look: HTML or Markdown with a theme"
-          onOpen={() => router.push("/templates")}
-          testId="row-templates"
-        />
-        <SettingsRow
           title="Template variables"
           value={state.templateVariables.length ? state.templateVariables.map((v) => `{{${v.name}}}`).join(", ") : "None. Add a logo or contact email for report emails"}
           onOpen={() => setPanel("vars")}

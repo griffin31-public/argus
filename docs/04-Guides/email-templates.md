@@ -1,17 +1,18 @@
 # Email templates
 
-Every report email is built from a template (**Settings → Email templates**). A template is either
-HTML (the shared default) or Markdown. Both use `{{variables}}`.
+Every report email is built from a template (**Templates** in the sidebar). The page
+opens on **Preview**: the email as it will arrive, filled with a report's sample or
+live data. **Write** is where you change it.
 
-## Markdown templates
+## Writing a template
 
-Pick **Markdown** in the editor's "Edit as" list. Argus starts you from a Markdown
-version of the default email. A Markdown template begins with a front-matter block
-that names its email theme:
+Templates are written in Markdown. The toolbar adds bold, headings, lists and links,
+and **Insert field** adds a value such as the report name, the summary or the details
+table. Fields show in the editor as labeled pills; underneath they are `{{fields}}`:
 
 ```markdown
 ---
-theme: argus
+format: markdown
 ---
 {{logo}}
 
@@ -20,27 +21,27 @@ theme: argus
 {{executiveSummary}}
 
 {{detailsTable}}
-
-Questions? Contact {{contact_email}}.
 ```
 
-Argus turns the Markdown into HTML, then writes the theme's styles inline on each tag,
-because Outlook and most mail apps ignore `<style>` blocks. Variables are filled in
-after that, so a value is never read as Markdown. Ready-made blocks such as
+The front-matter block at the top is how Argus tells a Markdown template from an HTML
+one. Argus turns the Markdown into HTML and writes one fixed, Outlook-safe style inline
+on each tag, because Outlook and most mail apps ignore `<style>` blocks. Fields are
+filled in after that, so a value is never read as Markdown. Ready-made blocks such as
 `{{detailsTable}}`, `{{anomalyBanner}}` and `{{diffBanner}}` keep their own look.
 
-## Email themes
+The style lives in code (`EMAIL_CSS` in `src/services/report-engine/markdown.ts`); to
+change how every Markdown email looks, edit it there or replace `markdownToEmailHtml`.
 
-A theme is a CSS file in `email-themes/` (`argus.css` is the default; `plain`, `github`, `dracula`, `nord`, `solarized-light`,
-`solarized-dark`, `gruvbox`, `catppuccin-latte`, `catppuccin-mocha`, `tokyo-night`,
-`one-dark`, `monokai` and `terminal` ship too). To make your own, copy one under a new name and set `theme: <name>` in
-a template. Use plain tag selectors only (`h1`, `p`, `a`, `table`, `th`, `td`, `ul`,
-`li`, `img`, ...) and `email` for the box around the whole message. Classes, ids and
-nested selectors are ignored, because the styles have to be written inline.
+## HTML
 
-## Template variables
+For full control, **Edit HTML instead** (bottom right) turns the Markdown into the same
+HTML the email gets, and you edit that. **Write in Markdown instead** goes back. Nothing
+changes until you save.
 
-**Settings → Template variables** holds values every template can use, such as
-`{{contact_email}}`. An image variable (a logo, PNG/JPEG/GIF up to 200 KB) shows as a
-picture, so `{{logo}}` puts your logo in the email. Images are sent as inline
-attachments, which Outlook and Gmail show without asking.
+## Organization fields
+
+Values in **Settings → Template variables** can be used in every template, such as
+`{{contact_email}}`. They are listed under **Insert field → Organization**. An image
+(a logo, PNG/JPEG/GIF up to 200 KB) shows as a picture, so `{{logo}}` puts your logo
+in the email. Images are sent as inline attachments, which Outlook and Gmail show
+without asking.

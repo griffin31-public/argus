@@ -15,6 +15,7 @@ import {
   AUTOMATION_DEFAULT_TEXT,
   AUTOMATION_TEMPLATE_TYPE,
 } from "./automation-template";
+import { STARTER_MARKDOWN_TEMPLATE } from "@/lib/markdown-template";
 
 /**
  * Managed (Argus-owned) default template content + ownership hashing.
@@ -31,10 +32,10 @@ export interface TemplateContent {
   textBody: string | null;
 }
 
-/** The current shipped default for every report's seeded template. */
+/** The current shipped default for every report's seeded template: Markdown (HTML stays an option). */
 export const MANAGED_DEFAULT_CONTENT: TemplateContent = Object.freeze({
   subject: DEFAULT_SUBJECT,
-  htmlBody: DEFAULT_TEMPLATE_HTML,
+  htmlBody: STARTER_MARKDOWN_TEMPLATE,
   textBody: DEFAULT_TEXT_TEMPLATE,
 });
 
@@ -71,7 +72,7 @@ export const SHARED_DEFAULT_TYPES = [SHARED_TEMPLATE_TYPE, AUTOMATION_TEMPLATE_T
  * back to the default text template).
  */
 const KNOWN_SUBJECTS = new Set<string>([DEFAULT_SUBJECT, LEGACY_SUBJECT, LEGACY_CATEGORY_SUBJECT]);
-const KNOWN_HTML = new Set<string>([DEFAULT_TEMPLATE_HTML, LEGACY_TEMPLATE_HTML]);
+const KNOWN_HTML = new Set<string>([STARTER_MARKDOWN_TEMPLATE, DEFAULT_TEMPLATE_HTML, LEGACY_TEMPLATE_HTML]);
 const KNOWN_TEXT = new Set<string | null>([DEFAULT_TEXT_TEMPLATE, LEGACY_TEXT_TEMPLATE, null]);
 
 /** True when every content field is an unmodified current or legacy Argus default. */

@@ -1,10 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { join } from "node:path";
 import {
   STARTER_MARKDOWN_TEMPLATE,
   inlineTheme,
+  EMAIL_RULES,
   isMarkdownTemplate,
-  listEmailThemes,
   markdownToEmailHtml,
   parseEmailTheme,
   parseMarkdownTemplate,
@@ -12,9 +11,10 @@ import {
 import { renderReport, type RenderInput } from "@/services/report-engine/default-template";
 import { inlineDataImages } from "@/services/dispatch/email";
 import { templateVariablesSchema } from "@/lib/validation";
+import { MANAGED_DEFAULT_CONTENT } from "@/services/report-engine/managed-template";
+import { fieldLabel } from "@/lib/template-fields";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
-const THEMES = join(import.meta.dir, "../email-themes");
 
 const input: RenderInput = {
   reportName: "Risky users",
@@ -32,17 +32,20 @@ const input: RenderInput = {
 
 describe("Markdown templates", () => {
   test("front matter marks a Markdown template; HTML templates have none", () => {
-    expect(parseMarkdownTemplate("---\ntheme: plain\n---\n# Hi")).toEqual({ theme: "plain", body: "# Hi" });
-    expect(parseMarkdownTemplate("---\n---\nbody")?.theme).toBe("argus");
-    expect(parseMarkdownTemplate("---\ntheme: ../etc\n---\nx")?.theme).toBe("argus");
+    expect(parseMarkdownTemplate("---\nformat: markdown\n---\n# Hi")).toEqual({ body: "# Hi" });
+    expect(parseMarkdownTemplate("---\n---\nbody")).toEqual({ body: "body" });
     expect(isMarkdownTemplate("<table></table>")).toBe(false);
   });
 
-  test("the bundled email themes are found", () => {
-    expect(listEmailThemes(THEMES)).toEqual(expect.arrayContaining(["argus", "plain", "dracula", "nord"]));
+  test("the shipped default template is Markdown", () => {
+    expect(isMarkdownTemplate(MANAGED_DEFAULT_CONTENT.htmlBody)).toBe(true);
   });
 
-  test("a theme accepts only tag selectors and safe declarations", () => {
+  test("the one email style covers the email box, headings and table cells", () => {
+    for (const tag of ["email", "h1", "p", "td", "th"]) expect(EMAIL_RULES.has(tag)).toBe(true);
+  });
+
+  test("email CSS accepts only tag selectors and safe declarations", () => {
     const rules = parseEmailTheme(`/* c */ h1, p { color: red; } .x { color: blue } td { x: "><script>" ; padding: 4px }`);
     expect(rules.get("h1")).toBe("color: red");
     expect(rules.get("p")).toBe("color: red");
@@ -58,20 +61,19 @@ describe("Markdown templates", () => {
   });
 
   test("tokens survive Markdown untouched, and a block token is not wrapped in <p>", () => {
-    const html = markdownToEmailHtml({ theme: "argus", body: "# {{report_name}}\n\n{{detailsTable}}\n\n![x]({{logo_url}})" }, parseEmailTheme("h1 { color: red }"));
+    const html = markdownToEmailHtml({ body: "# {{report_name}}\n\n{{detailsTable}}\n\n![x]({{logo_url}})" }, parseEmailTheme("h1 { color: red }"));
     expect(html).toContain('<h1 style="color: red">{{report_name}}</h1>');
     expect(html).toContain("\n{{detailsTable}}\n");
     expect(html).toContain('src="{{logo_url}}"');
   });
 
-  test("a Markdown report email is themed, filled in, and escapes values", () => {
+  test("a Markdown report email is styled, filled in, and escapes values", () => {
     const html = renderReport(
       { ...input, templateVariables: { contact_email: "it@contoso.com", logo: PNG } },
       STARTER_MARKDOWN_TEMPLATE,
     );
     expect(html).toContain(">Risky users</h1>");
     expect(html).toContain("3 users &lt;need&gt; a look");
-    expect(html).toContain("Contact it@contoso.com.");
     expect(html).toContain(`<img src="${PNG}" alt="logo"`);
     expect(html).toContain("a@contoso.com");
     expect(html).toMatch(/<h1 style="font-size: 20px/);
@@ -98,34 +100,19 @@ describe("Markdown templates", () => {
   });
 });
 
-describe("Markdown template front matter helpers", () => {
-  const { templateTheme, withTemplateTheme } = require("@/lib/markdown-template") as typeof import("@/lib/markdown-template");
-  test("read and change the theme, keeping other front matter and the body", () => {
-    const src = "---\ntheme: plain\nnote: x\n---\n# Hi";
-    expect(templateTheme(src)).toBe("plain");
-    expect(withTemplateTheme(src, "argus")).toBe("---\ntheme: argus\nnote: x\n---\n# Hi");
-    expect(templateTheme("<p>html</p>")).toBe("argus");
-    expect(withTemplateTheme("<p>html</p>", "plain")).toBe("<p>html</p>");
-  });
-});
-
-describe("bundled email themes", () => {
-  const { loadEmailTheme } = require("@/services/report-engine/markdown") as typeof import("@/services/report-engine/markdown");
-  test("every theme styles the email box, headings and table cells", () => {
-    for (const id of listEmailThemes(THEMES)) {
-      const rules = parseEmailTheme(loadEmailTheme(id, THEMES));
-      for (const tag of ["email", "h1", "p", "td"]) expect(rules.has(tag)).toBe(true);
-    }
-  });
-
-  test("a dark theme also colors the details table", () => {
-    const html = renderReport(input, "---\ntheme: dracula\n---\n{{detailsTable}}");
-    expect(html).toContain('<td style="padding: 8px 10px;border-bottom: 1px solid #44475a;font-size: 13px;color: #f8f8f2;vertical-align: top">a@contoso.com</td>');
-  });
-});
-
-test("a text token alone on a line stays a themed paragraph", () => {
-  const html = markdownToEmailHtml({ theme: "argus", body: "{{executiveSummary}}\n\n{{detailsTable}}" }, parseEmailTheme("p { color: red }"));
+test("a text token alone on a line stays a styled paragraph", () => {
+  const html = markdownToEmailHtml({ body: "{{executiveSummary}}\n\n{{detailsTable}}" }, parseEmailTheme("p { color: red }"));
   expect(html).toContain('<p style="color: red">{{executiveSummary}}</p>');
   expect(html).toContain("\n{{detailsTable}}\n");
+});
+
+test("an empty logo leaves no empty paragraph", () => {
+  const html = renderReport(input, STARTER_MARKDOWN_TEMPLATE);
+  expect(html).not.toMatch(/<p[^>]*>\s*<\/p>/);
+});
+
+test("fields get friendly names in the editor", () => {
+  expect(fieldLabel("reportName")).toBe("Report name");
+  expect(fieldLabel("failedSignIns")).toBe("Failed sign ins");
+  expect(fieldLabel("contact_email")).toBe("Contact email");
 });

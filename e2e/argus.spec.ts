@@ -69,45 +69,44 @@ test.describe("Argus — navigation & workflows", () => {
 
   test("templates: deep-link previews the shared template as that report (UX-T)", async ({ page }) => {
     await page.goto("/templates?report=risky-users");
-    // The one shared template is selected and previewed with the deep-linked report's data.
-    await expect(page.getByText("Shared report template").first()).toBeVisible();
+    // The page opens on the preview of the one shared template, with the deep-linked report data.
+    await expect(page.getByTestId("template-picker")).toContainText("Shared report template");
+    await expect(page.getByTestId("tab-preview")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("preview-report")).toHaveValue("risky-users");
-    await expect(page.getByTestId("editor-html")).toBeVisible();
     const frame = page.frameLocator('iframe[title="preview"]');
     await expect(frame.locator("body")).toContainText("Risky Users Report", { timeout: 10_000 });
   });
 
-  test("template editor: HTML ↔ Text choice switches editor + preview (AC-T1)", async ({ page }) => {
-    await page.goto("/templates");
-    await expect(page.getByTestId("editor-html")).toBeVisible();
-    await expect(page.getByTestId("preview-html")).toBeVisible();
-
-    await page.getByTestId("template-mode").selectOption("text");
-    await expect(page.getByTestId("editor-text")).toBeVisible();
-    await expect(page.getByTestId("preview-text")).toBeVisible();
-    await expect(page.getByTestId("editor-html")).toHaveCount(0);
-
-    await page.getByTestId("template-mode").selectOption("html");
-    await expect(page.getByTestId("editor-html")).toBeVisible();
-    await expect(page.getByTestId("preview-text")).toHaveCount(0);
-  });
-
-  test("template editor: Markdown with an email theme, filled with a template variable", async ({ page }) => {
-    // An organization template variable, used by the Markdown starter as {{contact_email}}.
+  test("template editor: Templates in the sidebar, Write in Markdown, insert a field, switch to HTML", async ({ page }) => {
+    // An organization template variable shows up under Insert field.
     const put = await page.request.put("/api/settings", { data: { templateVariables: { contact_email: "it@contoso.com" } } });
     expect(put.ok()).toBeTruthy();
     try {
-      await page.goto("/templates");
-      await expect(page.getByTestId("editor-html")).toBeVisible();
-      await page.getByTestId("template-mode").selectOption("markdown");
-      await expect(page.getByTestId("editor-markdown")).toBeVisible();
-      await expect(page.getByTestId("email-theme")).toHaveValue("argus");
+      await page.goto("/dashboard");
+      await page.getByTestId("nav-templates").click();
+      await expect(page).toHaveURL(/\/templates$/);
+
       const frame = page.frameLocator('iframe[title="preview"]');
       await expect(frame.locator("h1").first()).toHaveAttribute("style", /font-size: 20px/, { timeout: 10_000 });
-      await expect(frame.locator("body")).toContainText("Contact it@contoso.com.");
 
-      await page.getByTestId("email-theme").selectOption("plain");
-      await expect(frame.locator("h1").first()).toHaveAttribute("style", /font-size: 20px;margin: 0 0 8px/, { timeout: 10_000 });
+      await page.getByTestId("tab-write").click();
+      const editor = page.getByTestId("editor-markdown");
+      await expect(editor).toBeVisible();
+      // Fields show as labeled pills, not {{code}}.
+      await expect(editor.locator(".cm-field-pill", { hasText: "Report name" }).first()).toBeVisible();
+
+      await editor.locator(".cm-content").click();
+      await page.keyboard.press("ControlOrMeta+End");
+      await page.getByTestId("insert-field").click();
+      await page.getByTestId("insert-contact_email").click();
+      await expect(editor.locator(".cm-field-pill", { hasText: "Contact email" })).toBeVisible();
+
+      await page.getByTestId("tab-preview").click();
+      await expect(frame.locator("body")).toContainText("it@contoso.com", { timeout: 10_000 });
+
+      await page.getByTestId("switch-format").click();
+      await expect(page.getByTestId("editor-html")).toBeVisible();
+      await expect(page.getByTestId("switch-format")).toHaveText("Write in Markdown instead");
     } finally {
       await page.request.put("/api/settings", { data: { templateVariables: {} } });
     }
@@ -326,8 +325,9 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page.getByTestId("template-name")).toHaveValue(/\(copy\)$/);
     await expect(page.getByTestId("delete-template")).toBeVisible();
 
+    await expect(page.getByTestId("save-template")).toBeDisabled();
     await page.getByTestId("template-subject").fill("[Custom] {{reportName}}");
-    await expect(page.getByText("Unsaved")).toBeVisible();
+    await expect(page.getByTestId("tab-write")).toHaveText("Write •");
     await page.getByTestId("save-template").click();
     await expect(page.getByTestId("template-save-msg")).toContainText("Saved.");
 

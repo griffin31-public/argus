@@ -1,7 +1,20 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from "@codemirror/view";
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  MatchDecorator,
+  ViewPlugin,
+  type ViewUpdate,
+  WidgetType,
+  keymap,
+  lineNumbers,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  drawSelection,
+} from "@codemirror/view";
 import { Compartment, EditorState } from "@codemirror/state";
 import { html as htmlLang } from "@codemirror/lang-html";
 import { autocompletion, completionKeymap, type Completion, type CompletionContext } from "@codemirror/autocomplete";
@@ -19,6 +32,10 @@ export interface EditorVariableOption {
 
 export interface TemplateCodeEditorHandle {
   insertText(text: string): void;
+  /** Put `before`/`after` around the selection (or around `placeholder` when nothing is selected). */
+  wrapSelection(before: string, after: string, placeholder: string): void;
+  /** Start every selected line with `prefix` (Markdown headings and lists). */
+  prefixLines(prefix: string): void;
   focus(): void;
 }
 
@@ -29,6 +46,53 @@ interface TemplateCodeEditorProps {
   testId?: string;
   onFocus?: () => void;
   onBlur?: () => void;
+  /** "markdown" drops the HTML gutters and highlighting. Fixed at mount: change the React key to switch. */
+  kind?: "html" | "markdown";
+  /** When set, {{tokens}} show as labeled pills (the text underneath is unchanged). */
+  fieldLabel?: (name: string) => string;
+}
+
+class FieldPill extends WidgetType {
+  readonly label: string;
+  readonly name: string;
+  constructor(label: string, name: string) {
+    super();
+    this.label = label;
+    this.name = name;
+  }
+  eq(other: FieldPill) {
+    return other.label === this.label && other.name === this.name;
+  }
+  toDOM() {
+    const el = document.createElement("span");
+    el.className = "cm-field-pill";
+    el.textContent = this.label;
+    el.title = `{{${this.name}}}`;
+    return el;
+  }
+}
+
+function fieldPills(label: (name: string) => string) {
+  const matcher = new MatchDecorator({
+    regexp: /\{\{\s*([\w.]+)\s*\}\}/g,
+    decoration: (m) => Decoration.replace({ widget: new FieldPill(label(m[1]), m[1]) }),
+  });
+  const plugin = ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+      constructor(view: EditorView) {
+        this.decorations = matcher.createDeco(view);
+      }
+      update(update: ViewUpdate) {
+        this.decorations = matcher.updateDeco(update, this.decorations);
+      }
+    },
+    {
+      decorations: (v) => v.decorations,
+      provide: (p) => EditorView.atomicRanges.of((view) => view.plugin(p)?.decorations ?? Decoration.none),
+    },
+  );
+  return plugin;
 }
 
 const argusTheme = EditorView.theme({
@@ -83,6 +147,16 @@ const argusTheme = EditorView.theme({
     backgroundColor: "hsl(var(--primary) / 0.2)",
     color: "hsl(var(--fg))",
   },
+  ".cm-field-pill": {
+    backgroundColor: "hsl(var(--primary) / 0.12)",
+    color: "hsl(var(--primary))",
+    borderRadius: "5px",
+    padding: "1px 7px",
+    margin: "0 1px",
+    fontFamily: "var(--font-sans), system-ui, sans-serif",
+    fontSize: "12px",
+    fontWeight: "500",
+  },
   ".cm-completionDetail": {
     color: "hsl(var(--fg-muted))",
     fontStyle: "normal",
@@ -101,7 +175,7 @@ const argusHighlight = HighlightStyle.define([
 ]);
 
 export const TemplateCodeEditor = forwardRef<TemplateCodeEditorHandle, TemplateCodeEditorProps>(
-  function TemplateCodeEditor({ value, onChange, variables, testId, onFocus, onBlur }, ref) {
+  function TemplateCodeEditor({ value, onChange, variables, testId, onFocus, onBlur, kind = "html", fieldLabel }, ref) {
     const hostRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<EditorView | null>(null);
     const completionCompartment = useRef(new Compartment());
@@ -110,6 +184,8 @@ export const TemplateCodeEditor = forwardRef<TemplateCodeEditorHandle, TemplateC
     const onFocusRef = useRef(onFocus);
     const onBlurRef = useRef(onBlur);
     const syncingExternalRef = useRef(false);
+    const fieldLabelRef = useRef(fieldLabel);
+    fieldLabelRef.current = fieldLabel;
 
     variablesRef.current = variables;
     onChangeRef.current = onChange;
@@ -129,6 +205,28 @@ export const TemplateCodeEditor = forwardRef<TemplateCodeEditorHandle, TemplateC
       },
       focus() {
         viewRef.current?.focus();
+      },
+      wrapSelection(before: string, after: string, placeholder: string) {
+        const view = viewRef.current;
+        if (!view) return;
+        const { from, to } = view.state.selection.main;
+        const inner = from === to ? placeholder : view.state.sliceDoc(from, to);
+        view.dispatch({
+          changes: { from, to, insert: `${before}${inner}${after}` },
+          selection: { anchor: from + before.length, head: from + before.length + inner.length },
+        });
+        view.focus();
+      },
+      prefixLines(prefix: string) {
+        const view = viewRef.current;
+        if (!view) return;
+        const { from, to } = view.state.selection.main;
+        const first = view.state.doc.lineAt(from).number;
+        const last = view.state.doc.lineAt(to).number;
+        const changes = [];
+        for (let n = first; n <= last; n += 1) changes.push({ from: view.state.doc.line(n).from, insert: prefix });
+        view.dispatch({ changes });
+        view.focus();
       },
     }));
 
@@ -159,17 +257,22 @@ export const TemplateCodeEditor = forwardRef<TemplateCodeEditorHandle, TemplateC
       const state = EditorState.create({
         doc: value,
         extensions: [
-          lineNumbers(),
-          highlightActiveLineGutter(),
+          ...(kind === "html"
+            ? [
+                lineNumbers(),
+                highlightActiveLineGutter(),
+                foldGutter(),
+                indentOnInput(),
+                bracketMatching(),
+                highlightActiveLine(),
+                htmlLang(),
+                syntaxHighlighting(argusHighlight),
+              ]
+            : []),
+          ...(fieldLabelRef.current ? [fieldPills((n) => fieldLabelRef.current?.(n) ?? n)] : []),
           history(),
-          foldGutter(),
           drawSelection(),
-          indentOnInput(),
-          bracketMatching(),
-          highlightActiveLine(),
           highlightSelectionMatches(),
-          htmlLang(),
-          syntaxHighlighting(argusHighlight),
           argusTheme,
           EditorView.lineWrapping,
           completionCompartment.current.of(

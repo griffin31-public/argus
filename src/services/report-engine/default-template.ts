@@ -1,5 +1,5 @@
 import { render, renderPlain, escapeHtml, type TemplateVars } from "./template";
-import { inlineTheme, loadEmailTheme, markdownToEmailHtml, parseEmailTheme, parseMarkdownTemplate } from "./markdown";
+import { EMAIL_RULES, inlineTheme, markdownToEmailHtml, parseMarkdownTemplate } from "./markdown";
 
 /** Pre-0.5.0 HTML body preserved so idempotent seeding upgrades untouched defaults in place. */
 export const LEGACY_TEMPLATE_HTML = `
@@ -227,7 +227,7 @@ function detailsTable(rows?: Record<string, string | number>[], totalCount?: num
   return `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px"><table style="width:100%;border-collapse:collapse"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${truncatedNote}</div>`;
 }
 
-/** The details table with no colors of its own, for a Markdown template theme to style. */
+/** The details table with no colors of its own, styled by the Markdown email style. */
 function plainDetailsTable(rows?: Record<string, string | number>[], totalCount?: number): string {
   if (!rows || rows.length === 0) return detailsTable(rows, totalCount);
   const headers = [...new Set(rows.flatMap((r) => Object.keys(r)))];
@@ -335,10 +335,9 @@ export function renderReport(input: RenderInput, templateHtml?: string): string 
   const markdown = parseMarkdownTemplate(source);
   let body: string;
   if (markdown) {
-    // The theme styles the Markdown and the details table; the banners keep their own colors.
-    const rules = parseEmailTheme(loadEmailTheme(markdown.theme));
-    const themedRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), rules) };
-    body = render(markdownToEmailHtml(markdown, rules), vars, themedRaw);
+    // The email style covers the Markdown and the details table; the banners keep their own colors.
+    const styledRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), EMAIL_RULES) };
+    body = render(markdownToEmailHtml(markdown), vars, styledRaw);
   } else {
     body = render(source, vars, raw);
   }
