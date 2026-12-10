@@ -12,7 +12,7 @@ import { ALL, jobLifecycle, lastOutcome, type JobLifecycle, type LastOutcome } f
 import { countByKind, filterWorkItems, type WorkItem } from "@/lib/work-items";
 import { cn } from "@/lib/utils";
 import { TabBar } from "@/components/ui/tabs";
-import { TD, TH } from "@/components/ui/table";
+import { ROW_ACTIONS, TD, TH } from "@/components/ui/table";
 
 type KindTab = "all" | "report" | "automation";
 
@@ -256,7 +256,7 @@ export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
                       </td>
                       <td className={`${TD} whitespace-nowrap text-right`} onClick={(e) => e.stopPropagation()}>
                         {/* Row actions stay quiet until the row is hovered or focused. */}
-                        <div className="flex items-center justify-end gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                        <div className={cn("flex items-center justify-end gap-0.5", ROW_ACTIONS)}>
                           <Button variant="link" size="sm" disabled={runningId !== null} onClick={() => void runNow(item)}>
                             {runningId === item.id ? "Running…" : "Run"}
                           </Button>
