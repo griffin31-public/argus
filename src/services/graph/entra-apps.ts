@@ -5,6 +5,7 @@
  *
  *  - Automation: read-write, used only by automation apply()/rollback().
  *  - AI agents: read-only, used only by AI investigations.
+ *  - Drift monitoring: creates TCM monitors and snapshots and reads what drift needs.
  *
  * Client-safe (no server imports) so the settings UI can use the same profiles.
  */
@@ -22,6 +23,8 @@ export interface EntraAppProfile {
   grantAuditAction: string;
   /** Read-only apps never get write scopes and their transport only exposes GETs. */
   readOnly: boolean;
+  /** Label of the deploy step that grants Graph permissions, when the default doesn't fit. */
+  grantStepLabel?: string;
 }
 
 export const AUTOMATION_APP: EntraAppProfile = {
@@ -42,6 +45,18 @@ export const AGENTS_APP: EntraAppProfile = {
   certFileName: "argus-m365-agents.cer",
   grantAuditAction: "agents_permission_grant",
   readOnly: true,
+};
+
+export const DRIFT_APP: EntraAppProfile = {
+  provider: "microsoft365-drift",
+  label: "Microsoft 365 Drift Monitoring",
+  vaultPrefix: "drift_",
+  defaultAppName: "Argus M365 Drift Monitoring",
+  certFileName: "argus-m365-drift.cer",
+  grantAuditAction: "drift_permission_grant",
+  // It writes TCM monitors and snapshots, never tenant settings.
+  readOnly: false,
+  grantStepLabel: "Grant configuration monitoring and read permissions",
 };
 
 /** Vault key names of one app. */

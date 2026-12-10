@@ -4,6 +4,7 @@ export const M365_INTEGRATIONS = [
   { id: "reporting", provider: "microsoft365", title: "Microsoft 365 Reporting", href: `${INTEGRATIONS_SETTINGS}/reporting` },
   { id: "automation", provider: "microsoft365-automation", title: "Microsoft 365 Automation", href: `${INTEGRATIONS_SETTINGS}/automation` },
   { id: "ai-agents", provider: "microsoft365-agents", title: "Microsoft 365 AI Agents", href: `${INTEGRATIONS_SETTINGS}/ai-agents` },
+  { id: "drift", provider: "microsoft365-drift", title: "Microsoft 365 Drift Monitoring", href: `${INTEGRATIONS_SETTINGS}/drift` },
 ] as const;
 
 export type IntegrationId = (typeof M365_INTEGRATIONS)[number]["id"];
@@ -19,6 +20,7 @@ export function isIntegrationId(value: string): value is IntegrationId {
 export const REPORTING_SETTINGS = M365_INTEGRATIONS[0].href;
 export const AUTOMATION_SETTINGS = M365_INTEGRATIONS[1].href;
 export const AI_AGENTS_SETTINGS = M365_INTEGRATIONS[2].href;
+export const DRIFT_SETTINGS = M365_INTEGRATIONS[3].href;
 
 export type IntegrationHealth = "connected" | "disconnected" | "error";
 
@@ -33,16 +35,20 @@ export function integrationStatus(configured: boolean, health: IntegrationHealth
 export const DEDICATED_CONSENT_PATHS = {
   "microsoft365-automation": AUTOMATION_SETTINGS,
   "microsoft365-agents": AI_AGENTS_SETTINGS,
+  "microsoft365-drift": DRIFT_SETTINGS,
 } as const;
 
 export function dedicatedConsentId(state: string | string[] | undefined): IntegrationId | null {
   if (state === "microsoft365-automation") return "automation";
   if (state === "microsoft365-agents") return "ai-agents";
+  if (state === "microsoft365-drift") return "drift";
   return null;
 }
 
 export function dedicatedConsentPath(state: string | string[] | undefined) {
-  if (state === "microsoft365-automation" || state === "microsoft365-agents") return DEDICATED_CONSENT_PATHS[state];
+  if (typeof state === "string" && Object.hasOwn(DEDICATED_CONSENT_PATHS, state)) {
+    return DEDICATED_CONSENT_PATHS[state as keyof typeof DEDICATED_CONSENT_PATHS];
+  }
   return null;
 }
 

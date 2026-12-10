@@ -107,7 +107,7 @@ function store(): Map<string, InternalAutomationDeploySession> {
 }
 
 function initialSteps(mode: "create" | "upgrade", app: EntraAppClient): AutomationDeployStep[] {
-  const name = app.profile.readOnly ? "AI Agents" : "Automation";
+  const name = app.profile.label.replace(/^Microsoft 365 /u, "");
   return [
     {
       id: "login",
@@ -128,7 +128,9 @@ function initialSteps(mode: "create" | "upgrade", app: EntraAppClient): Automati
     { id: "sp", label: "Provision Enterprise Service Principal", status: "pending" },
     {
       id: "grants",
-      label: app.profile.readOnly ? "Grant read-only Graph permissions" : "Grant scoped Graph remediation permissions",
+      label:
+        app.profile.grantStepLabel ??
+        (app.profile.readOnly ? "Grant read-only Graph permissions" : "Grant scoped Graph remediation permissions"),
       status: "pending",
     },
     { id: "vault", label: "Encrypt keys in isolated vault & verify auth", status: "pending" },

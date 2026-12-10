@@ -25,7 +25,7 @@ import { authorizeWindow, openAuthorizeWindow } from "@/lib/authorize-popup";
 import { GraphPermissionsTable } from "@/components/graph-permissions-table";
 import { HighRiskNote } from "@/components/high-risk";
 
-/** Automation and AI Agents share the controls for their dedicated Entra apps. */
+/** Automation, AI Agents and Drift Monitoring share the controls for their dedicated Entra apps. */
 const VARIANTS = {
   automation: {
     provider: "microsoft365-automation",
@@ -35,6 +35,9 @@ const VARIANTS = {
     appName: "Argus M365 Automation",
     workspaceHref: "/dashboard",
     workspaceLabel: "Open Dashboard →",
+    doneLabel: "Configure Automations →",
+    scopeNote: null,
+    permissionsNote: "This app uses separate Microsoft Graph permissions for your configured automations.",
   },
   agents: {
     provider: "microsoft365-agents",
@@ -44,6 +47,23 @@ const VARIANTS = {
     appName: "Argus M365 AI Agents",
     workspaceHref: "/settings/ai",
     workspaceLabel: "Open AI settings →",
+    doneLabel: "Open AI settings →",
+    scopeNote:
+      "The app gets the read-only Graph scopes the report catalog uses (for example User.Read.All, AuditLog.Read.All). It never gets a write scope.",
+    permissionsNote: "The AI Agents app only requests Microsoft Graph read permissions.",
+  },
+  drift: {
+    provider: "microsoft365-drift",
+    prefix: "drift_",
+    tid: "drift",
+    name: "Drift Monitoring",
+    appName: "Argus M365 Drift Monitoring",
+    workspaceHref: "/dashboard",
+    workspaceLabel: "Open Dashboard →",
+    doneLabel: "Open Dashboard →",
+    scopeNote:
+      "The app can create and update Microsoft's configuration monitors and snapshots (ConfigurationMonitoring.ReadWrite.All). Everything else it gets is read-only: what the drift packs need to read, plus sign-in and audit logs to explain a change. It never changes a tenant setting.",
+    permissionsNote: "The Drift Monitoring app manages configuration monitors and reads everything else.",
   },
 } as const;
 
@@ -471,10 +491,9 @@ export function DedicatedIntegration({
                 </div>
               ) : ready && !deploySession ? (
                 <div className="space-y-4">
-                  {variant === "agents" ? (
-                    <p className="rounded-lg border border-border-subtle bg-surface-2/30 p-3.5 text-xs text-fg-muted" data-testid="agents-scope-note">
-                      The app gets the read-only Graph scopes the report catalog uses (for example User.Read.All,
-                      AuditLog.Read.All). It never gets a write scope.
+                  {v.scopeNote ? (
+                    <p className="rounded-lg border border-border-subtle bg-surface-2/30 p-3.5 text-xs text-fg-muted" data-testid={`${v.tid}-scope-note`}>
+                      {v.scopeNote}
                     </p>
                   ) : (
                   <fieldset
@@ -600,7 +619,7 @@ export function DedicatedIntegration({
                           href={v.workspaceHref}
                           className="text-xs font-medium text-primary hover:underline"
                         >
-                          {variant === "agents" ? "Open AI settings →" : "Configure Automations →"}
+                          {v.doneLabel}
                         </Link>
                       )}
                     </div>
@@ -620,9 +639,7 @@ export function DedicatedIntegration({
       <div className="flex flex-wrap gap-2">
         {configured && <PanelButton label="Permissions" testId={`${variant}-permissions`}>
         <p className="text-xs text-fg-muted">
-          {variant === "agents"
-            ? "The AI Agents app only requests Microsoft Graph read permissions."
-            : "This app uses separate Microsoft Graph permissions for your configured automations."}{" "}
+          {v.permissionsNote}{" "}
           {grantedCount ? "From the last connection test." : "Run a connection test to verify the granted scopes."}
         </p>
         {(grantedCount > 0 || !!configInfo.missingScopes?.length) && (
@@ -636,7 +653,7 @@ export function DedicatedIntegration({
           />
         )}
         </PanelButton>}
-        <PanelButton label="Advanced settings" subtitle="App credentials and certificate" testId={`${variant === "automation" ? "auto" : "agents"}-seg-advanced`}>
+        <PanelButton label="Advanced settings" subtitle="App credentials and certificate" testId={`${variant === "automation" ? "auto" : variant}-seg-advanced`}>
           {configured && <div className="space-y-2">
             {!replaceApp ? <Button variant="outline" size="sm" onClick={() => setReplaceApp(true)}>Replace app…</Button> : <>
               <p className="text-xs text-warning">This creates a new Entra app and replaces the connection when setup finishes.</p>

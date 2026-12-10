@@ -1,16 +1,16 @@
 import { z } from "zod";
 import { GraphApiError } from "@/lib/errors";
-import { getSharedGraphClient, graphErrorMessage, liveGraphTransport, requestIdFromError, type GraphTransport } from "./client";
+import type { GraphTransport } from "./client";
+import { driftApp } from "./drift-client";
 
 /**
  * Microsoft Graph Tenant Configuration Management (TCM, v1.0):
  * configuration monitors, their runs, the drifts they find, and snapshots.
  * https://learn.microsoft.com/en-us/graph/api/resources/unified-tenant-configuration-management-api-overview
  *
- * Reads go through the reporting transport (ConfigurationMonitoring.Read.All).
- * Writes (monitors, snapshots) need ConfigurationMonitoring.ReadWrite.All and a
- * caller-supplied writer: there is deliberately no default, so nothing here can
- * change the tenant until a writer is wired up on purpose.
+ * Everything goes through the dedicated drift app (ConfigurationMonitoring.ReadWrite.All),
+ * never the reporting or automation app. Monitors only watch: nothing here changes a
+ * tenant setting.
  */
 
 const BASE = "/admin/configurationManagement";
@@ -86,17 +86,7 @@ export interface TcmDeps {
   getOne?: (path: string) => Promise<unknown>;
 }
 
-async function liveGetOne(path: string): Promise<unknown> {
-  try {
-    return await getSharedGraphClient().api(path).get();
-  } catch (err) {
-    throw new GraphApiError(graphErrorMessage(err, path), {
-      graphStatus: (err as { statusCode?: number }).statusCode,
-      requestId: requestIdFromError(err),
-      cause: err,
-    });
-  }
-}
+const liveGetOne = async (path: string) => (await driftApp.transport.getOne(path)).data;
 
 /** OData string literal: single quotes doubled. */
 const odataString = (s: string) => `'${s.replace(/'/g, "''")}'`;
@@ -110,7 +100,7 @@ function parseAll<T>(schema: z.ZodType<T>, rows: unknown[], what: string): T[] {
 }
 
 async function list<T>(schema: z.ZodType<T>, path: string, what: string, deps: TcmDeps): Promise<T[]> {
-  const { value } = await (deps.transport ?? liveGraphTransport).get<unknown>(path);
+  const { value } = await (deps.transport ?? driftApp.transport).get<unknown>(path);
   return parseAll(schema, value, what);
 }
 
@@ -139,13 +129,19 @@ export async function getSnapshotJob(id: string, deps: TcmDeps = {}): Promise<Tc
   return parseAll(tcmSnapshotJobSchema, [body], "snapshot job")[0];
 }
 
-// ---- Writes: written for later phases, not called anywhere yet. ----
+// ---- Writes: monitors and snapshots (TCM objects, not tenant settings). ----
 
-/** POST/PATCH to Graph. Callers pass one on purpose (see the module note). */
 export interface TcmWriter {
   post(path: string, body: unknown): Promise<unknown>;
   patch(path: string, body: unknown): Promise<unknown>;
 }
+
+// ponytail: withRetry may resend a POST after a 5xx/429, so a create can in rare cases
+// leave a duplicate monitor; list monitors by displayName before creating once this is scheduled.
+const liveWriter: TcmWriter = {
+  post: async (path, body) => (await driftApp.transport.post(path, body)).data,
+  patch: async (path, body) => (await driftApp.transport.patch(path, body)).data,
+};
 
 export interface MonitorInput {
   displayName: string;
@@ -163,13 +159,13 @@ const monitorInputSchema = z.object({
   }),
 });
 
-export async function createMonitor(input: MonitorInput, writer: TcmWriter): Promise<TcmMonitor> {
+export async function createMonitor(input: MonitorInput, writer: TcmWriter = liveWriter): Promise<TcmMonitor> {
   const body = monitorInputSchema.parse(input);
   return parseAll(tcmMonitorSchema, [await writer.post(`${BASE}/configurationMonitors`, body)], "monitor")[0];
 }
 
 /** Graph answers 204: nothing to parse. */
-export async function updateMonitor(id: string, input: Partial<MonitorInput>, writer: TcmWriter): Promise<void> {
+export async function updateMonitor(id: string, input: Partial<MonitorInput>, writer: TcmWriter = liveWriter): Promise<void> {
   await writer.patch(`${BASE}/configurationMonitors/${encodeURIComponent(id)}`, monitorInputSchema.partial().parse(input));
 }
 
@@ -179,7 +175,7 @@ const snapshotInputSchema = z.object({
   resources: z.array(z.string().regex(/^microsoft\.[a-z]+\.[a-z0-9]+$/)).min(1),
 });
 
-export async function createSnapshot(input: z.input<typeof snapshotInputSchema>, writer: TcmWriter): Promise<TcmSnapshotJob> {
+export async function createSnapshot(input: z.input<typeof snapshotInputSchema>, writer: TcmWriter = liveWriter): Promise<TcmSnapshotJob> {
   const res = await writer.post(`${BASE}/configurationSnapshots/createSnapshot`, snapshotInputSchema.parse(input));
   return parseAll(tcmSnapshotJobSchema, [res], "snapshot job")[0];
 }

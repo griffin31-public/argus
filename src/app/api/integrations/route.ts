@@ -19,6 +19,9 @@ export async function GET() {
     if (!integrationsDao.findByProvider("microsoft365-agents")) {
       integrationsDao.upsert("microsoft365-agents", { name: "Microsoft 365 AI Agents", status: "disconnected" });
     }
+    if (!integrationsDao.findByProvider("microsoft365-drift")) {
+      integrationsDao.upsert("microsoft365-drift", { name: "Microsoft 365 Drift Monitoring", status: "disconnected" });
+    }
     const list = integrationsDao.findAll().map((i) => ({
       ...i,
       webhookCount: webhooksDao.forIntegration(i.id).length,

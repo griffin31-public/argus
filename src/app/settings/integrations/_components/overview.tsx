@@ -35,6 +35,12 @@ const LEGACY_FRAGMENTS: Record<string, string> = {
   "#integrations-section-agents": integrationPanelHref("ai-agents"),
 };
 
+const DEDICATED_VARIANTS = {
+  automation: "automation",
+  "ai-agents": "agents",
+  drift: "drift",
+} as const;
+
 /** One integration in the side panel (owner decision: integrations never get their own page). */
 function IntegrationPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const params = useSearchParams();
@@ -53,7 +59,7 @@ function IntegrationPanel({ id, onClose }: { id: string; onClose: () => void }) 
       {integration.id === "reporting" ? (
         <ReportingIntegration showConsent={Boolean(query.authorized || query.admin_consent || query.error)} />
       ) : (
-        <DedicatedIntegration variant={integration.id === "automation" ? "automation" : "agents"} consent={dedicatedConsentMessage(query)} />
+        <DedicatedIntegration variant={DEDICATED_VARIANTS[integration.id]} consent={dedicatedConsentMessage(query)} />
       )}
     </SidePanel>
   );
