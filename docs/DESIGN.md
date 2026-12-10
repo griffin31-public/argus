@@ -127,7 +127,10 @@ Tokens live in `src/app/globals.css`, in two layers:
   (`--sidebar-*`, the same in light and dark) and the sign-in brand panel (`--brand-panel`).
   A change of look edits this layer only; no component hard-codes a brand colour.
 
-One light and one dark theme; there are no other palettes.
+Argus blue is the default, in light and dark. Other color themes are plain CSS files in
+`public/themes/<id>.css`: a first-line comment `/* Argus theme: <name> */`, then the same tokens
+under `html:not(.dark)[data-theme="<id>"]` and `html.dark[data-theme="<id>"]`. Drop a file there and it
+shows up under My account → Appearance; `tests/contrast.test.ts` checks every theme for readable text.
 
 - **Type:** IBM Plex Sans for everything, IBM Plex Mono for counts, times, IDs and code.
   Page title `text-2xl` semibold, card and section titles `text-lg` semibold, normal case (no

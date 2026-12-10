@@ -288,6 +288,8 @@ export function isPublicPath(pathname: string): boolean {
     pathname === "/favicon.ico" ||
     // Static brand images shown on the login page.
     pathname.startsWith("/brand/") ||
+    // Color theme CSS (public/themes), applied on the login page too.
+    pathname.startsWith("/themes/") ||
     pathname.startsWith("/_next/")
   );
 }

@@ -1,0 +1,55 @@
+/* Argus theme: Carbon · Coral */
+
+html:not(.dark)[data-theme="carbon-coral"] {
+  --bg: 0 0% 96%;
+  --bg-subtle: 0 0% 92%;
+  --surface: 0 0% 99%;
+  --surface-2: 0 0% 94%;
+  --surface-elevated: 0 0% 100%;
+  --fg: 0 0% 10%;
+  --fg-2: 0 0% 21%;
+  --fg-muted: 0 0% 32%;
+  --border: 0 0% 82%;
+  --border-subtle: 0 0% 90%;
+  --border-strong: 0 0% 72%;
+  --primary: 351 64% 48%;
+  --primary-press: 351 64% 40%;
+  --primary-solid: 351 64% 48%;
+  --primary-fg: 0 0% 99%;
+  --accent: 351 64% 48%;
+  --ring: 351 64% 50%;
+  --sidebar-bg: 0 10% 14%;
+  --sidebar-surface: 0 10% 19%;
+  --sidebar-border: 0 10% 23%;
+  --sidebar-fg: 0 0% 100%;
+  --sidebar-fg-muted: 0 5% 72%;
+  --sidebar-accent: 351 83% 64%;
+  --brand-panel: 0 10% 14%;
+}
+
+html.dark[data-theme="carbon-coral"] {
+  --bg: 0 0% 6%;
+  --bg-subtle: 0 0% 9%;
+  --surface: 0 0% 8%;
+  --surface-2: 0 0% 12%;
+  --surface-elevated: 0 0% 4%;
+  --fg: 0 0% 96%;
+  --fg-2: 0 0% 85%;
+  --fg-muted: 0 0% 74%;
+  --border: 0 0% 24%;
+  --border-subtle: 0 0% 17%;
+  --border-strong: 0 0% 31%;
+  --primary: 351 83% 64%;
+  --primary-press: 351 83% 74%;
+  --primary-solid: 351 83% 64%;
+  --primary-fg: 0 0% 8%;
+  --accent: 351 83% 64%;
+  --ring: 351 83% 64%;
+  --sidebar-bg: 0 10% 10%;
+  --sidebar-surface: 0 10% 15%;
+  --sidebar-border: 0 10% 19%;
+  --sidebar-fg: 0 0% 96%;
+  --sidebar-fg-muted: 0 5% 72%;
+  --sidebar-accent: 351 83% 64%;
+  --brand-panel: 0 10% 10%;
+}

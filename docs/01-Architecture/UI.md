@@ -63,6 +63,8 @@ Old URLs redirect: `/settings/users` → `/users`, `/settings/account` → `/acc
 
 - Light and dark mode (`argus-theme` in `localStorage`; the OS preference by default). Colours
   are CSS variables in two layers (base and brand), described in `docs/DESIGN.md` → Look.
+- Color themes: CSS files in `public/themes` (four ship with Argus), picked per browser under My
+  account → Appearance (`argus-palette` in `localStorage`) and loaded before paint by `layout.tsx`.
 - IBM Plex Sans and Mono (bundled from `@fontsource`, so builds stay offline), 7px controls,
   10px cards, flat 1px borders, one accent colour (Argus blue), separate status colours.
 - No icon library, no stack traces in the UI, and no emoji or images in catalog tiles.
