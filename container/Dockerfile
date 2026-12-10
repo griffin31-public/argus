@@ -74,6 +74,7 @@ COPY examples ./examples
 COPY community-reports ./community-reports
 COPY reports ./reports
 COPY automations ./automations
+COPY drift-packs ./drift-packs
 COPY scripts ./scripts
 COPY src ./src
 COPY --chmod=0755 container/entrypoint.sh /usr/local/bin/argus-entrypoint

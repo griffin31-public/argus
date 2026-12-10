@@ -34,11 +34,14 @@ const before = join(dir, "drizzle-0039");
 
 function migrationsUpTo0039(): string {
   cpSync("./drizzle", before, { recursive: true });
-  rmSync(join(before, `${MIGRATION}.sql`));
-  rmSync(join(before, "meta", "0040_snapshot.json"));
   const journalPath = join(before, "meta", "_journal.json");
-  const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: { tag: string }[] };
-  journal.entries = journal.entries.filter((e) => e.tag !== MIGRATION);
+  const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: { idx: number; tag: string }[] };
+  const cut = journal.entries.findIndex((e) => e.tag === MIGRATION);
+  for (const dropped of journal.entries.slice(cut)) {
+    rmSync(join(before, `${dropped.tag}.sql`), { force: true });
+    rmSync(join(before, "meta", `${String(dropped.idx).padStart(4, "0")}_snapshot.json`), { force: true });
+  }
+  journal.entries = journal.entries.slice(0, cut);
   writeFileSync(journalPath, JSON.stringify(journal, null, 2));
   return before;
 }
