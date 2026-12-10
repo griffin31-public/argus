@@ -30,9 +30,9 @@ export function CatalogPermissionsBanner() {
 
   if (state === "unconfigured") {
     return (
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/5 p-4" data-testid="catalog-perms-banner">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/5 p-4" data-testid="catalog-perms-banner">
         <div>
-          <p className="text-sm font-semibold text-warning">Microsoft 365 not connected</p>
+          <p className="text-sm font-semibold text-fg">Microsoft 365 not connected</p>
           <p className="mt-0.5 text-xs text-fg-muted leading-relaxed">
             Deploy or connect an Entra ID app registration in Settings before running reports.
           </p>
@@ -45,8 +45,8 @@ export function CatalogPermissionsBanner() {
   }
 
   return (
-    <div className="mb-6 rounded-lg border border-warning/30 bg-warning/5 p-4" data-testid="catalog-perms-banner">
-      <p className="text-sm font-semibold text-warning">Permissions required</p>
+    <div className="mb-4 rounded-lg border border-warning/40 bg-warning/5 p-4" data-testid="catalog-perms-banner">
+      <p className="text-sm font-semibold text-fg">Permissions required</p>
       <p className="mt-0.5 text-xs text-fg-muted/80 leading-relaxed">
         Argus doesn&apos;t have all the Microsoft Graph permissions its reports need yet. Authorize once and every report will work.
       </p>

@@ -145,7 +145,7 @@ export function MailScopePanel() {
         )}
 
         <div>
-          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-fg-muted">Recent emails</p>
+          <p className="mb-1.5 text-sm font-semibold text-fg">Recent emails</p>
           {recent.length === 0 ? (
             <p className="text-xs text-fg-muted">No emails sent yet.</p>
           ) : (

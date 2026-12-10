@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { Button, Input, Select } from "@/components/ui/primitives";
+import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
 
 type Kind = "user" | "group" | "app";
 type Mode = "report" | "skip";
@@ -34,9 +35,9 @@ async function errorOf(res: Response): Promise<string> {
 
 /**
  * The tenant-wide protected accounts list: users, groups and apps no automation changes,
- * and whether runs show them as skipped lines or only count them.
+ * and whether runs show them as skipped lines or only count them. Opens in the side panel.
  */
-export function ProtectedAccountsCard() {
+export function ProtectedAccountsPanel({ onClose }: { onClose: () => void }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [mode, setMode] = useState<Mode>("report");
   const [loaded, setLoaded] = useState(false);
@@ -113,34 +114,45 @@ export function ProtectedAccountsCard() {
   const resultFor = (e: Entry) => checks?.find((c) => c.kind === e.kind && c.value === e.value.trim());
 
   return (
-    <Card data-testid="protected-accounts-card">
-      <CardHeader>
-        <CardTitle>Protected accounts</CardTitle>
-        <span className="font-mono text-[11px] uppercase tracking-wider text-fg-muted/60">{entries.length} protected</span>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-xs text-fg-muted/80 leading-relaxed">
+    <SidePanel
+      testId="protected-panel"
+      title="Protected accounts"
+      subtitle={`Never changed by an automation · ${entries.length} protected`}
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          {msg && <span className="mr-auto text-xs text-fg-muted">{msg}</span>}
+          {err && <span className="mr-auto text-xs text-danger" data-testid="protected-error">{err}</span>}
+          <PanelActions onCancel={onClose} cancelLabel="Close">
+            <Button variant="outline" onClick={() => void check()} disabled={busy || !loaded || clean().length === 0} data-testid="protected-check">
+              Check against the tenant
+            </Button>
+            <Button variant="solid" onClick={() => void save()} disabled={busy || !loaded} data-testid="protected-save">
+              {busy ? "Working…" : "Save"}
+            </Button>
+          </PanelActions>
+        </>
+      }
+    >
+      <div className="space-y-4" data-testid="protected-accounts-card">
+        <p className="text-sm text-fg-muted">
           No automation changes these users, groups or apps. A group covers its members.
         </p>
 
         {entries.length > 0 && (
-          <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
+          <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
             {entries.map((e, i) => {
               const r = resultFor(e);
               return (
-                <div key={i} className="space-y-2 px-3.5 py-2.5" data-testid={`protected-row-${i}`}>
-                  <div className="grid gap-2 sm:grid-cols-[110px_1fr_1fr_auto]">
-                    <Select value={e.kind} onChange={(ev) => update(i, { kind: ev.target.value as Kind })} aria-label="Kind">
-                      <option value="user">User</option>
-                      <option value="group">Group</option>
-                      <option value="app">App</option>
-                    </Select>
-                    <Input value={e.value} placeholder={PLACEHOLDER[e.kind]} onChange={(ev) => update(i, { value: ev.target.value })} aria-label="Account" />
-                    <Input value={e.note ?? ""} placeholder="Note (optional)" onChange={(ev) => update(i, { note: ev.target.value })} aria-label="Note" />
-                    <Button variant="ghost" size="sm" onClick={() => setEntries((list) => list.filter((_, j) => j !== i))}>
-                      Remove
-                    </Button>
-                  </div>
+                <div key={i} className="space-y-2 px-3.5 py-3" data-testid={`protected-row-${i}`}>
+                  <Select value={e.kind} onChange={(ev) => update(i, { kind: ev.target.value as Kind })} aria-label="Kind">
+                    <option value="user">User</option>
+                    <option value="group">Group</option>
+                    <option value="app">App</option>
+                  </Select>
+                  <Input value={e.value} placeholder={PLACEHOLDER[e.kind]} onChange={(ev) => update(i, { value: ev.target.value })} aria-label="Account" />
+                  <Input value={e.note ?? ""} placeholder="Note (optional)" onChange={(ev) => update(i, { note: ev.target.value })} aria-label="Note" />
                   <div className="flex flex-wrap items-center gap-3">
                     {e.kind !== "app" && (
                       <label className="flex items-center gap-2 text-xs text-fg-muted">
@@ -153,6 +165,9 @@ export function ProtectedAccountsCard() {
                         {r.ok ? `Found: ${r.detail}` : r.detail}
                       </span>
                     )}
+                    <Button variant="link" size="sm" className="ml-auto text-danger" onClick={() => setEntries((list) => list.filter((_, j) => j !== i))}>
+                      Remove
+                    </Button>
                   </div>
                 </div>
               );
@@ -161,11 +176,10 @@ export function ProtectedAccountsCard() {
         )}
 
         <Button variant="outline" size="sm" onClick={() => setEntries((list) => [...list, { kind: "user", value: "" }])} disabled={!loaded} data-testid="protected-add">
-          Add account
+          + Add account
         </Button>
 
-        <div className="space-y-2 border-t border-border-subtle pt-4">
-          <Label className="mb-0">When an automation would change a protected account</Label>
+        <PanelSection title="When an automation would change a protected account">
           <Select
             value={mode}
             aria-label="When an automation would change a protected account"
@@ -178,24 +192,13 @@ export function ProtectedAccountsCard() {
             <option value="report">Show it as skipped</option>
             <option value="skip">Skip quietly</option>
           </Select>
-          <p className="text-xs text-fg-muted/80">
+          <p className="text-xs text-fg-muted">
             {mode === "report"
               ? "Listed in the run as skipped."
               : "Only counted in the run summary."}
           </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Button size="sm" onClick={() => void save()} disabled={busy || !loaded} data-testid="protected-save">
-            {busy ? "Working…" : "Save"}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => void check()} disabled={busy || !loaded || clean().length === 0} data-testid="protected-check">
-            Check against the tenant
-          </Button>
-          {msg && <span className="text-xs text-fg-muted">{msg}</span>}
-          {err && <span className="text-xs text-danger" data-testid="protected-error">{err}</span>}
-        </div>
-      </CardContent>
-    </Card>
+        </PanelSection>
+      </div>
+    </SidePanel>
   );
 }

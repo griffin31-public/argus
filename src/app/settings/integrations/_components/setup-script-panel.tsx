@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Label, Select } from "@/components/ui/primitives";
-import { SidePanel } from "@/components/ui/side-panel";
+import { PanelActions, SidePanel } from "@/components/ui/side-panel";
 
 type Shell = "ps" | "az";
 
@@ -41,7 +41,28 @@ export function SetupScriptButton({
         View setup script
       </Button>
       {open && (
-        <SidePanel title="Setup script" subtitle={appName} onClose={() => setOpen(false)} testId={`${testId}-panel`} wide>
+        <SidePanel
+          title="Setup script"
+          subtitle={appName}
+          onClose={() => setOpen(false)}
+          testId={`${testId}-panel`}
+          wide
+          footer={
+            <PanelActions onCancel={() => setOpen(false)} cancelLabel="Close">
+              <Button
+                type="button"
+                variant="solid"
+                onClick={() => {
+                  void navigator.clipboard.writeText(script);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+              >
+                {copied ? "Copied" : "Copy script"}
+              </Button>
+            </PanelActions>
+          }
+        >
           <p className="text-xs text-fg-muted">{description}</p>
           {scripts.azCli && <div>
             <Label htmlFor={`${testId}-shell`}>Script for</Label>
@@ -53,18 +74,6 @@ export function SetupScriptButton({
           <pre className="max-h-[60vh] overflow-auto rounded-lg border border-border bg-bg p-3 font-mono text-[12px] leading-relaxed text-fg" data-testid={`${testId}-code`}>
             {script}
           </pre>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void navigator.clipboard.writeText(script);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            }}
-          >
-            {copied ? "Copied" : "Copy script"}
-          </Button>
         </SidePanel>
       )}
     </>
