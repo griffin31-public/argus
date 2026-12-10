@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Badge, Button, Card, CardContent, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { Button, Card, CardContent, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { BarStatus, ModeTag, type BarTone } from "@/components/ui/bar-status";
+import { InvestigationsTabs } from "./agents-client";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { useToast } from "@/components/ui/toast";
 import { useCurrentUser } from "@/lib/use-current-user";
@@ -11,7 +13,8 @@ import { agentApi, type AgentProposal } from "./shared";
 
 type ProposalRow = AgentProposal & { agentName: string | null; automationName: string; riskLevel: "low" | "medium" | "high" };
 
-const RISK_CLS = { low: "text-success border-success/20", medium: "text-warning border-warning/20", high: "text-danger border-danger/20" };
+const RISK_TONE: Record<ProposalRow["riskLevel"], BarTone> = { low: "ok", medium: "warn", high: "danger" };
+const RISK_LABEL: Record<ProposalRow["riskLevel"], string> = { low: "Small changes", medium: "Medium changes", high: "Big changes" };
 
 /** /agents/proposals — automations suggested by investigations, approved or rejected by an admin. */
 export function ProposalsClient() {
@@ -49,18 +52,11 @@ export function ProposalsClient() {
 
   return (
     <div className="space-y-5" data-testid="proposals-page">
-      <nav className="flex items-center gap-1.5" aria-label="Investigations sections">
-        <Link href="/agents" className="rounded-md border border-border-subtle px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:text-fg">
-          Investigations
-        </Link>
-        <Link href="/agents/proposals" aria-current="page" className="rounded-md border border-primary/45 bg-primary/12 px-2.5 py-1 text-xs font-medium text-fg">
-          Suggested changes{pending.length ? ` (${pending.length})` : ""}
-        </Link>
-      </nav>
-      <p className="text-xs text-fg-muted">
+      <p className="text-sm text-fg-muted">
         Investigations can suggest an automation when they find something it fixes. Approving creates the automation in
-        Audit mode and runs a what-if plan; nothing changes in the tenant until an admin enforces it from Automations.
+        Audit mode and runs a what-if plan; nothing changes in the tenant until an admin turns on Enforce.
       </p>
+      <InvestigationsTabs value="proposals" pending={pending.length} />
 
       {!rows ? (
         <Skeleton className="h-32" />
@@ -74,30 +70,30 @@ export function ProposalsClient() {
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-fg">{p.automationName}</span>
-                    <Badge className={RISK_CLS[p.riskLevel]}>{p.riskLevel} risk</Badge>
-                    {p.status !== "pending" && <Badge>{p.status}</Badge>}
+                    <BarStatus tone={RISK_TONE[p.riskLevel]} className="text-xs">{RISK_LABEL[p.riskLevel]}</BarStatus>
+                    {p.status !== "pending" && <BarStatus tone={p.status === "approved" ? "ok" : "muted"} className="text-xs">{p.status === "approved" ? "Approved" : "Rejected"}</BarStatus>}
                   </div>
-                  <p className="text-xs text-fg">{p.reason}</p>
+                  <p className="text-sm text-fg-2">{p.reason}</p>
                   <p className="text-[12px] text-fg-muted">
-                    From <Link href={`/agents/${p.agentId}`} className="text-primary hover:underline">{p.agentName ?? "an investigation"}</Link>{" "}
+                    From <Link href={`/agents/${p.agentId}`} className="text-primary-press hover:underline">{p.agentName ?? "an investigation"}</Link>{" "}
                     · <RelativeTime iso={p.createdAt} />
                     {Object.keys(p.params).length > 0 && <> · <code className="font-mono">{JSON.stringify(p.params)}</code></>}
                     {p.decidedBy && <> · {p.status} by {p.decidedBy}</>}
                     {p.policyId && (
                       <>
                         {" · "}
-                        <Link href={`?edit=automation:${encodeURIComponent(p.policyId)}`} className="text-primary hover:underline">Open automation</Link>
+                        <Link href={`?edit=automation:${encodeURIComponent(p.policyId)}`} className="text-primary-press hover:underline">Open automation</Link>
                       </>
                     )}
                   </p>
                 </div>
                 {p.status === "pending" && isAdmin && (
-                  <div className="flex items-center gap-1.5">
-                    <Button size="sm" disabled={busy !== null} onClick={() => void decide(p, "approve")} data-testid={`proposal-approve-${p.id}`}>
-                      Approve (audit first)
-                    </Button>
-                    <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => void decide(p, "reject")}>
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void decide(p, "reject")}>
                       Reject
+                    </Button>
+                    <Button size="sm" variant="primary" disabled={busy !== null} onClick={() => void decide(p, "approve")} data-testid={`proposal-approve-${p.id}`}>
+                      Approve in <ModeTag mode="audit" className="ml-1" />
                     </Button>
                   </div>
                 )}

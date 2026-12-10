@@ -259,6 +259,7 @@ type EditorData = PolicyEditorProps & { title: string; typeName: string };
 function AutomationPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const [data, setData] = useState<EditorData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const load = useCallback(
     () =>
       fetch(`/api/automations/${encodeURIComponent(id)}/editor`)
@@ -276,8 +277,23 @@ function AutomationPanel({ id, onClose }: { id: string; onClose: () => void }) {
       subtitle={data ? `Automation · ${data.typeName}` : undefined}
       onClose={onClose}
       wide
+      footer={
+        data ? (
+          <PanelActions onCancel={onClose}>
+            <Button type="submit" form="policy-form" variant="solid" disabled={busy} data-testid="policy-save">
+              {busy ? "Saving…" : "Save"}
+            </Button>
+          </PanelActions>
+        ) : undefined
+      }
     >
-      {error ? <p className="text-sm text-danger">{error}</p> : data ? <PolicyEditor {...data} onDeleted={onClose} onChanged={() => void load()} /> : <Skeleton className="h-96" />}
+      {error ? (
+        <p className="text-sm text-danger">{error}</p>
+      ) : data ? (
+        <PolicyEditor {...data} formId="policy-form" onBusyChange={setBusy} onDeleted={onClose} onChanged={() => void load()} />
+      ) : (
+        <Skeleton className="h-96" />
+      )}
     </SidePanel>
   );
 }

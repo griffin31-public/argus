@@ -1,12 +1,6 @@
-import { AppShell } from "@/components/app-shell";
-import { AgentForm } from "@/components/agents/agent-form";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
+/** Old page: a new investigation opens in the side panel on /agents (DESIGN.md: no edit pages). */
 export default function Page() {
-  return (
-    <AppShell title="New investigation">
-      <AgentForm />
-    </AppShell>
-  );
+  redirect("/agents?new=investigation");
 }

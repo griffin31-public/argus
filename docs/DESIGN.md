@@ -19,6 +19,7 @@ on Settings.
 |---|---|---|
 | **Pulse page** | Dashboard | Morning check: what needs a look (or the `AllClear` card), tenant trend, and what runs next. Links into Jobs and Activity; clicking an item opens the side panel. |
 | **List page** | Many things of one kind: Jobs, Users & roles, Groups | One line saying what the page is for, `New …` / `+ Add …` button top right, one full-width table. Clicking a row opens the side panel. |
+| **Detail page** | One investigation | A card with what it is and its actions (main action `solid`, last on the right), then the latest result, then a full-width table of runs. A run opens in the side panel. |
 | **Settings page** | One-off settings: Settings, Backups, Integrations | Titled groups of **rows**. Each row: name on the left, its current value in grey (a status is a `BarStatus`), `›` on the right. Clicking a row opens the side panel (Integrations rows open the integration's own page). |
 | **Catalog** | Everything Argus can run | `TabBar` for the kind (Everything / Reports / Automations), the search field on its own full-width line, one line of filter dropdowns, then the count, `Solution packs`, sort and view. Cards two to a row (the one exception to one column). A card opens its details in the side panel; Solution packs open in the side panel too, stacked. No filter sidebar. |
 
@@ -56,12 +57,17 @@ never in a form on the page and never on a separate edit page.
 - Deleting lives last, in a **Danger zone** section, and asks before it deletes.
 - Reports and automations open it from the address (`?edit=job:<id>`, `?edit=automation:<id>`,
   `?new=report:<type>`, `?new=clone:<id>` for Duplicate) through `EditPanelHost`, so any page
-  can link to it. Old edit-page addresses (`/jobs/new`, `/jobs/<id>/edit`) only redirect there.
+  can link to it. Investigations do the same on their own pages (`/agents?new=investigation`,
+  `/agents/<id>?edit=investigation`). Old edit pages (`/jobs/new`, `/jobs/<id>/edit`,
+  `/automations/<id>/edit`, `/agents/new`, `/agents/<id>/edit`) only redirect there.
 - A form inside the panel is a `<form id=…>`; the footer's main button submits it with
   `form={id}` (see `JobForm`'s `formId` / `onBusyChange`). The form shows its error at its top,
   not next to the buttons.
 - Buttons that act on the thing right away (Run now, Test-send, Pause, Duplicate) sit in an
   **Actions** section above the Danger zone, as `outline` buttons; only Save is `solid`.
+- An automation's panel shows its `ModeTag` at the top and keeps the Enforce safety steps:
+  Enforce can only be picked after an audit of the current settings, and turning it on or
+  running it asks first, in a warning box with `Cancel` then the red outline action.
 - Normal text size, same as pages.
 
 ## Controls
