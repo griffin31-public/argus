@@ -10,6 +10,7 @@ import { AddUser } from "./users/add-user";
 import { NoticeBanner } from "./users/notice-banner";
 import { UserPanel } from "./users/user-panel";
 import { STATUS_META, call, mailNotice, statusOf, type CallResult, type MailResult, type Notice, type UserRow } from "./users/types";
+import { ROW_ACTIONS } from "@/components/ui/table";
 
 type SortKey = "email" | "role" | "joined" | "login" | "status";
 
@@ -261,8 +262,8 @@ function UserTableRow({
         </span>
       </td>
       <td className="whitespace-nowrap px-3 py-3 text-right text-sm">
-        {/* Always there, quiet until the row is hovered or focused. */}
-        <span className="inline-flex gap-4 text-fg-muted/60 transition-colors group-focus-within:text-fg-muted group-hover:text-fg-muted">
+        {/* Shown when the row is hovered or focused. */}
+        <span className={cn("inline-flex gap-4 text-fg-muted", ROW_ACTIONS)}>
           <RowAction label="Edit" onClick={onOpen} testId={`user-row-edit-${u.username}`} />
           {status === "invited" && <RowAction label="Re-invite" onClick={onReinvite} testId={`user-row-reinvite-${u.username}`} />}
           {!self && (

@@ -7,6 +7,7 @@ import { RelativeTime } from "@/components/ui/relative-time";
 import { ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type Role } from "@/lib/auth/roles";
 import { useCurrentUser } from "@/lib/use-current-user";
 import { cn } from "@/lib/utils";
+import { ROW_ACTIONS } from "@/components/ui/table";
 
 interface TokenRow {
   id: string;
@@ -200,7 +201,7 @@ export function ApiTokensAdmin() {
                             ) : (
                               <button
                                 type="button"
-                                className="text-fg-muted opacity-60 transition-opacity hover:text-danger group-hover:opacity-100 focus-visible:opacity-100"
+                                className={`text-fg-muted hover:text-danger ${ROW_ACTIONS}`}
                                 data-testid={`api-token-revoke-${t.id}`}
                                 onClick={() => setConfirmRevoke(t.id)}
                               >

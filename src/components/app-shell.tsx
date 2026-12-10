@@ -108,13 +108,12 @@ function ThemeToggle() {
       onClick={toggle}
       aria-label="Toggle theme"
       className={cn(
-        "inline-flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-200",
-        "text-sidebar-fg-muted hover:bg-white/5 hover:text-sidebar-fg",
-        "active:scale-95",
+        "inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-fg-2 shadow-sm transition-colors",
+        "hover:border-border-strong hover:text-fg",
         mounted ? "opacity-100" : "opacity-0",
       )}
     >
-      {dark ? <IconSun className="h-3.5 w-3.5" /> : <IconMoon className="h-3.5 w-3.5" />}
+      {dark ? <IconSun className="h-4 w-4" /> : <IconMoon className="h-4 w-4" />}
     </button>
   );
 }
@@ -127,6 +126,9 @@ interface ShellHealth {
   authEnabled?: boolean;
   aiEnabled?: boolean;
 }
+
+/** Last health answer, kept across page changes so the sidebar footer does not flash "Checking…". */
+let lastHealth: ShellHealth = { label: "Checking…", dotClass: "bg-sidebar-fg-muted/40", version: "" };
 
 async function signOut() {
   try {
@@ -254,14 +256,9 @@ function SidebarBody({
             <AccountMenu me={me} onNavigate={onNavigate} />
           </div>
         )}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className={cn("status-dot", health.dotClass)} />
-            <span className="text-[12px] font-medium text-sidebar-fg-muted">{health.label}</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <ThemeToggle />
-          </div>
+        <div className="flex items-center gap-2">
+          <span className={cn("status-dot", health.dotClass)} />
+          <span className="text-[12px] font-medium text-sidebar-fg-muted">{health.label}</span>
         </div>
         <div className="mt-1 flex items-center gap-2">
           {health.version && <p className="font-mono text-[11px] text-sidebar-fg-muted/50">v{health.version}</p>}
@@ -294,11 +291,9 @@ export function AppShell({
   const pathname = usePathname();
   const me = useCurrentUser();
   const [navOpen, setNavOpen] = useState(false);
-  const [health, setHealth] = useState<ShellHealth>({
-    label: "Checking…",
-    dotClass: "bg-sidebar-fg-muted/40",
-    version: "",
-  });
+  const [health, setHealthState] = useState<ShellHealth>(lastHealth);
+  const setHealth = (next: ShellHealth | ((h: ShellHealth) => ShellHealth)) =>
+    setHealthState((h) => (lastHealth = typeof next === "function" ? next(h) : next));
 
   useEffect(() => {
     let active = true;
@@ -411,6 +406,7 @@ export function AppShell({
               <span>Search</span>
               <kbd className="rounded-sm border border-border-subtle bg-surface-2 px-1 font-mono text-[11px]">⌘K</kbd>
             </button>
+            <ThemeToggle />
             {actions}
           </div>
         </header>
@@ -427,6 +423,7 @@ export function AppShell({
       </div>
 
       <CommandPalette />
+
       <SetupCard autoOpen={pathname === "/dashboard"} />
       <Suspense fallback={null}>
         <EditPanelHost />
