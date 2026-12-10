@@ -1,0 +1,98 @@
+id: groups-and-sites-activity
+version: 1.0.0
+title: Microsoft 365 Groups and SharePoint Sites Activity
+summary: "Non-deleted Microsoft 365 groups and SharePoint sites (each listed once, typed by kind) with no activity for more than seven days, groups with guests, and items whose activity is unknown. Consolidates the legacy M365 Groups Activity and SharePoint Site Usage reports; those IDs stay resolvable for saved jobs."
+category: infrastructure
+service: Microsoft 365
+icon: sharepoint
+dataSource: usage-csv
+metrics:
+  - Inactive groups and sites
+  - Groups with guests
+  - Unknown activity
+permissions:
+  - Reports.Read.All
+schedule: weekly
+group: Argus - M365 Operations
+tags:
+  - groups
+  - sharepoint
+  - sites
+  - usage
+concealmentNote: true
+graph:
+  format: csv
+  path: /reports/getOffice365GroupsActivityDetail(period='D7')
+# Sites that belong to no group row: appended with kind=Site (a group's own
+# site also appears as its own Site row — no group-to-site join is claimed).
+append:
+  graph:
+    format: csv
+    path: /reports/getSharePointSiteUsageDetail(period='D7')
+  set:
+    - { key: kind, value: Site }
+derive:
+  - key: kind
+    cases:
+      - { when: [{ field: kind, notEmpty: true }], field: kind }
+      - { else: true, value: Group }
+  - key: name
+    cases:
+      - { when: [{ field: kind, equals: Site }], header: [Site URL, Site Id] }
+      - { else: true, header: [Group Display Name, Group Id] }
+  - { key: deleted, header: [Is Deleted], format: [trim, lower] }
+  - { key: snapshot, header: [Report Refresh Date] }
+  - { key: lastActivity, header: [Last Activity Date] }
+  - { key: snapshotAge, daysSince: snapshot }
+  - { key: activityAge, daysSince: lastActivity }
+  - { key: guestCount, header: [Guest Count] }
+  - key: daysInactive
+    cases:
+      - { when: [{ field: snapshotAge, notEmpty: true }, { field: activityAge, atLeast: snapshotAge }], difference: [activityAge, snapshotAge] }
+where:
+  # Deleted groups and sites are left out. Unknown activity is listed (typed
+  # by kind) rather than only counted, unlike the legacy groups report.
+  - { field: deleted, notEquals: 'true' }
+  - any:
+      - { field: daysInactive, greaterThan: 7 }
+      - { field: daysInactive, isEmpty: true }
+      - { field: guestCount, greaterThan: 0 }
+count: inactive
+stats:
+  groups: { count: all, where: [{ field: kind, equals: Group }, { field: deleted, notEquals: 'true' }] }
+  sites: { count: all, where: [{ field: kind, equals: Site }, { field: deleted, notEquals: 'true' }] }
+  inactive: { count: matched, where: [{ field: daysInactive, greaterThan: 7 }] }
+  withGuests: { count: matched, where: [{ field: guestCount, greaterThan: 0 }] }
+  unknownActivity: { count: matched, where: [{ field: daysInactive, isEmpty: true }] }
+  checked: { count: all, where: [{ field: deleted, notEquals: 'true' }] }
+display:
+  sort: [{ field: daysInactive, desc: true }]
+columns:
+  - { key: kind, field: kind }
+  - { key: name, field: name, default: "—", defaultOnEmpty: true }
+  - { key: members, header: [Member Count], format: number, default: "—", defaultOnEmpty: true }
+  - { key: guestCount, field: guestCount, default: "—", defaultOnEmpty: true }
+  - { key: template, header: [Root Web Template], default: "—", defaultOnEmpty: true }
+  - { key: lastActivity, field: lastActivity, default: unknown, defaultOnEmpty: true }
+  - { key: daysInactive, field: daysInactive, default: unknown }
+  - { key: activeFiles, header: [SharePoint Active File Count, Active File Count], default: unknown, defaultOnEmpty: true }
+  - { key: storageUsedBytes, header: [SharePoint Site Storage Used (Byte), Storage Used (Byte)], default: unknown, defaultOnEmpty: true }
+  - { key: pageViews, header: [Page View Count], default: unknown, defaultOnEmpty: true }
+  - { key: reportDate, field: snapshot, default: unknown, defaultOnEmpty: true }
+rowKey: "{{kind}}|{{name}}"
+
+fixture:
+  csvRows:
+    - Group Display Name: Project Archive
+      Site URL: https://contoso.sharepoint.com/sites/project-archive
+      Root Web Template: "Group"
+      Report Refresh Date: '2025-01-12'
+      Last Activity Date: '2025-01-01'
+      Is Deleted: 'False'
+      Member Count: "12"
+      Guest Count: '0'
+      Storage Used (Byte): '1000'
+      Active File Count: '0'
+      Page View Count: '0'
+    - { Group Display Name: Active with guests, Report Refresh Date: '2025-01-12', Last Activity Date: '2025-01-11', Is Deleted: 'False', Guest Count: '2' }
+    - { Site URL: 'https://contoso.sharepoint.com/sites/old-project', Root Web Template: "STS#3", Report Refresh Date: '2025-01-12', Last Activity Date: '2025-01-01', Is Deleted: 'False', Storage Used (Byte): '1000', Active File Count: '0', Page View Count: '0' }

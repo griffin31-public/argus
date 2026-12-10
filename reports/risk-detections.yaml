@@ -1,5 +1,5 @@
 id: risk-detections
-version: 1.0.0
+version: 1.1.0
 title: User Risk Detections
 summary: Microsoft Entra ID Protection user risk events detected in the last seven days, with current user risk shown separately when available.
 category: security
@@ -30,6 +30,8 @@ join:
     select: [id, riskState, riskLevel]
   on: [{ left: userId, right: id }]
   ignoreCase: true
+  # Current-risk context only: a failed read must not suppress the detection events.
+  optional: true
   as: current
   set:
     - { key: currentRiskState, field: current.riskState }

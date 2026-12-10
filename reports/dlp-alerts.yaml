@@ -17,6 +17,10 @@ prerequisites:
   - "Purview entitlement for the configured alert mode; threshold-based alerts have higher licence requirements"
 schedule: daily
 group: Argus - Security Alerts
+# Consolidated into security-alerts-digest (source=dataLossPrevention,
+# statusMode=all). Stays resolvable so saved DLP jobs keep their exact
+# output; new jobs use the digest. See catalog-implementation ledger.
+hidden: true
 tags:
   - dlp
   - purview

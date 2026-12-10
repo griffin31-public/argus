@@ -1,5 +1,5 @@
 id: leaver-offboarding
-version: 1.0.0
+version: 1.1.0
 title: Leaver Offboarding (Leave Date)
 summary: "Disables sign-in and revokes all refresh tokens for cloud members whose HR employeeLeaveDateTime has passed (plus optional grace days). Rollback re-enables the account."
 category: identity
@@ -83,7 +83,7 @@ plan:
       description: 'Re-enable sign-in for "{{@targetLabel}}"'
   summary:
     some: "{{count}} leaver(s) past their leave date still have active accounts."
-    none: "Checked {{evaluated}} enabled cloud member(s); no leavers past their leave date."
+    none: "Checked {{evaluated}} enabled cloud member(s); none past a recorded leave date."
 apply:
   writes:
     - { method: PATCH, path: "/users/{{targetId}}", body: { accountEnabled: false } }

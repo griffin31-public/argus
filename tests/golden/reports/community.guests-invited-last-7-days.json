@@ -6,7 +6,7 @@
     "apiVersion": "argus.report/v1",
     "id": "guests-invited-last-7-days",
     "version": "1.0.0",
-    "name": "Guests invited in the last 7 days",
+    "name": "Guest accounts created in the last 7 days",
     "category": "identity",
     "description": "Lists guest accounts created in the last 7 days, so someone confirms each new outside user is expected.",
     "requiredPermissions": [
@@ -43,35 +43,35 @@
     {
       "Guest": "Dana Contractor",
       "mail": "dana@partner.example",
-      "Invited": "2026-06-14T12:00:00Z",
+      "Created": "2026-06-14T12:00:00Z",
       "Invitation state": "PendingAcceptance",
       "id": "0b7e5d1a-0000-4000-8000-000000000001"
     },
     {
       "Guest": "Lee Auditor",
       "mail": "lee@audit-firm.example",
-      "Invited": "2026-06-11T12:00:00Z",
+      "Created": "2026-06-11T12:00:00Z",
       "Invitation state": "Accepted",
       "id": "0b7e5d1a-0000-4000-8000-000000000002"
     },
     {
       "Guest": "Object cell",
       "mail": "{\"primary\":\"x@y.example\"}",
-      "Invited": "2026-06-13T12:00:00.000Z",
+      "Created": "2026-06-13T12:00:00.000Z",
       "Invitation state": "true",
       "id": "odd-1"
     },
     {
       "Guest": "Array cell",
       "mail": "[\"a@b.example\"]",
-      "Invited": "2026-06-12T12:00:00.000Z",
+      "Created": "2026-06-12T12:00:00.000Z",
       "Invitation state": "false",
       "id": "odd-2"
     },
     {
       "Guest": "—",
       "mail": "—",
-      "Invited": "2026-06-08T14:24:00.000Z",
+      "Created": "2026-06-08T14:24:00.000Z",
       "Invitation state": "—",
       "id": "odd-3"
     }

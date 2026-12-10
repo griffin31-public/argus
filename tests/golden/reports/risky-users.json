@@ -19,21 +19,21 @@
       "state": "atRisk"
     },
     {
-      "id": "ru-2",
-      "user": "med.compromised@contoso.example",
-      "level": "medium",
-      "state": "confirmedCompromised"
-    },
-    {
       "id": "ru-6",
       "user": "high.old@contoso.example",
       "level": "high",
       "state": "atRisk"
+    },
+    {
+      "id": "ru-2",
+      "user": "med.compromised@contoso.example",
+      "level": "medium",
+      "state": "confirmedCompromised"
     }
   ],
   "rowKeys": [
     "ru-1",
-    "ru-2",
-    "ru-6"
+    "ru-6",
+    "ru-2"
   ]
 }

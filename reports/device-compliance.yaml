@@ -1,5 +1,5 @@
 id: device-compliance
-version: 1.0.0
+version: 1.1.0
 title: Device Compliance (Intune)
 summary: Intune managed-device compliance by reported state, with OS version and last sync for noncompliant devices. Other states are not treated as noncompliant.
 category: infrastructure
@@ -41,6 +41,9 @@ columns:
   - { key: lastSync, field: lastSyncDateTime, format: datetime, default: unknown }
   - { key: daysSinceSync, ageDays: lastSyncDateTime, default: unknown }
 rowKey: "{{id}}"
+display:
+  # Oldest sync first: a noncompliant device that has not reported in a long time needs attention before a fresh one.
+  sort: [{ field: lastSyncDateTime }]
 
 fixture:
   value:

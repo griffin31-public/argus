@@ -69,6 +69,7 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { userPrincipalName: "d@contoso.example" },
         { userPrincipalName: "e@contoso.example", isMfaRegistered: true },
       ],
+      "/users": [],
     },
   },
   "security-alerts-digest": { json: { "/security/alerts_v2": alerts } },
@@ -195,6 +196,19 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { "Group Display Name": "Finance", "Last Activity Date": dateAgo(40), "Member Count": "12", "External Member Count": "2" },
         { "Group Display Name": "", "Display Name": "Concealed", "Last Activity Date": "", "Member Count": "", "External Member Count": "0" },
         { "Group Display Name": "Active", "Last Activity Date": dateAgo(1), "Member Count": "5", "External Member Count": "1" },
+      ],
+    },
+  },
+  "groups-and-sites-activity": {
+    csv: {
+      "/reports/getOffice365GroupsActivityDetail(period='D7')": [
+        { "Group Display Name": "Finance", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(40), "Is Deleted": "False", "Member Count": "12", "Guest Count": "0", "Site URL": "https://contoso.sharepoint.com/sites/finance", "Root Web Template": "Group" },
+        { "Group Display Name": "Active project", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(1), "Is Deleted": "False", "Member Count": "5", "Guest Count": "1" },
+        { "Group Display Name": "Unknown group", "Report Refresh Date": dateAgo(1), "Last Activity Date": "", "Is Deleted": "False", "Member Count": "3", "Guest Count": "0" },
+      ],
+      "/reports/getSharePointSiteUsageDetail(period='D7')": [
+        { "Site URL": "https://contoso.sharepoint.com/sites/hr", "Root Web Template": "Team Site", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(60), "Is Deleted": "False", "Storage Used (Byte)": "2048", "Active File Count": "7", "Page View Count": "0" },
+        { "Site URL": "https://contoso.sharepoint.com/sites/active", "Root Web Template": "Communication Site", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(1), "Is Deleted": "False" },
       ],
     },
   },

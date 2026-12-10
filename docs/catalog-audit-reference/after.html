@@ -1,0 +1,233 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Argus Catalog — Verified Changes</title><style>
+:root{color-scheme:dark;--paper:#111719;--text:#e5efeb;--sub:#b7cac3;--border:#3c5150;--surface:#1a2527;--accent:#9fe5cb}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--text);font:100%/1.6 system-ui,sans-serif}main,footer{width:min(94%,84rem);margin-inline:auto}main{padding-block:2rem 3rem}h1,h2,h3{line-height:1.2;text-wrap:balance}h1{font:700 clamp(2rem,5vw,3.3rem)/1.1 Georgia,serif;margin:1rem 0}h2{margin-top:3rem;padding-bottom:.4rem;border-bottom:1px solid var(--border)}h3{margin-top:1.8rem}p,li{max-width:95ch}li+li{margin-top:.4rem}code{font:.88em/1.45 ui-monospace,monospace;overflow-wrap:anywhere;color:var(--accent)}a{color:var(--accent);text-underline-offset:.23em}a:focus-visible,.table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:4px}nav{display:flex;flex-wrap:wrap;gap:.2rem .85rem;padding:.4rem 0;border-bottom:1px solid var(--border)}nav a{display:flex;align-items:center;min-height:44px}aside{color:var(--sub);margin:.3rem 0 1rem;font-size:.97rem;max-width:75ch}small{font-size:.85rem;text-transform:uppercase;letter-spacing:.11em;color:var(--accent);font-weight:650}.table-wrap{overflow:auto;max-width:100%;border:1px solid var(--border);margin:1rem 0}table{width:100%;border-collapse:collapse;font-size:.91rem}th,td{padding:.55rem .7rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}th{background:var(--surface)}td:first-child code{overflow-wrap:normal}td:last-child{min-width:21rem}h2+div.table-wrap{margin-top:0}tbody tr:nth-child(2n){background:var(--surface)}footer{padding:1rem 0 2rem;border-top:1px solid var(--border);color:var(--sub)}@media(max-width:34rem){main{padding-top:1rem}h2{margin-top:2.3rem}ul,ol{padding-left:1.35rem}td:last-child{min-width:13rem}}@media print{:root{color-scheme:light;--paper:#fff;--surface:#eee;--text:#111;--sub:#333;--border:#888;--accent:#142d25}nav{display:none}.table-wrap{overflow:visible}table{font-size:.7rem}td:last-child{min-width:auto}td:first-child code{overflow-wrap:anywhere}}
+</style></head><body><main><header><small>Argus / Local implementation</small><nav aria-label="Change report sections"><a href="#section-1">Result at a glance</a><a href="#section-2">Every catalog definition changed</a><a href="#section-3">Limits and unresolved work</a><a href="#section-4">Commits and verification</a></nav></header><h1>Argus catalog — implementation report</h1>
+<p><strong>Status: verified on the local branch; not approved for deployment or hard deletion.</strong></p>
+<p>Branch <code>fix/catalog-audit-improvements</code> · implementation base <code>0b7d2ed2b3589733a5c1f4fecb23531ad1ebe46d</code> · verified code <code>1457453215c107406c436f5ad7f542f7674dfe1e</code>. No push, PR, deployment, live Graph, or live tenant DB. The <a href="before.html">historical audit</a> examined a divergent checkout; counts here are measured against the actual dev base, not the 51 historical audit definitions.</p>
+<h2 id="section-1">Result at a glance</h2>
+<ul>
+<li><strong>28 catalog definitions changed:</strong> <strong>19 reports</strong> and <strong>9 automations</strong>. Of these, 1 new and 0 hard-deleted. This is a catalog-item count, not a line or test count.</li>
+<li><strong>Four retired from new-job selection:</strong> <code>active-users-counts</code>, <code>dlp-alerts</code>, <code>m365-groups-activity</code>, <code>sharepoint-site-usage</code>. The four IDs remain registered for compatibility and are not silently migrated. Candidate hidden flags also include: none.</li>
+<li><strong>1,189 fixture/unit tests passed.</strong> Typecheck, lint, generated catalog parity, plugin validation (30 registered reports plus two examples; 19 automations), and the production build passed in an isolated checkout. No browser end-to-end tenant flow was run.</li>
+<li><strong>Independent review:</strong> Max approved the initial implementation at b84c126 and the runtime delta at fa18852. The final commit 1457453 changes only integration-test assertions, which Bob reran. Seven existing fixture pairs preserved the exact Graph requests, writable plans and simulated writes across the reporting follow-up.</li>
+</ul>
+<h2 id="section-2">Every catalog definition changed</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable change table"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Source</th>
+<th>User-visible or operational change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>active-users-counts</code></td>
+<td><code>reports/active-users-counts.yaml</code></td>
+<td>No longer selectable for new scheduled jobs or quick-enable; its full definition remains available to existing jobs. No hard deletion.</td>
+</tr>
+<tr>
+<td><code>app-secrets-expiry</code></td>
+<td><code>reports/app-secrets-expiry.yaml</code></td>
+<td>derive splits &quot;unknown date&quot; (expiryAge empty) from &quot;outside window&quot;; where now includes unknown-date credentials; stats.unknownDates; golden: NoDates row appears last (existing cred.endDateTime sort, missing last), count 6→7. Behavioural test: tests/catalog-phase3.test.ts.</td>
+</tr>
+<tr>
+<td><code>device-compliance</code></td>
+<td><code>reports/device-compliance.yaml</code></td>
+<td>display.sort by lastSyncDateTime ascending (oldest sync first; missing last). Unknown/other already split on dev (verified). Golden unchanged (fixture order already oldest-first).</td>
+</tr>
+<tr>
+<td><code>dlp-alerts</code></td>
+<td><code>reports/dlp-alerts.yaml</code></td>
+<td>Hidden from new jobs. Existing IDs stay resolvable. For new jobs use <code>security-alerts-digest</code> with <code>source=dataLossPrevention</code> and <code>statusMode=all</code>.</td>
+</tr>
+<tr>
+<td><code>groups-and-sites-activity</code></td>
+<td><code>reports/groups-and-sites-activity.yaml</code></td>
+<td>New combined report with separate Group and Site rows. Reads both CSVs and does not infer group-to-site identity.</td>
+</tr>
+<tr>
+<td><code>guests-invited-last-7-days</code></td>
+<td><code>community-reports/guests-invited-last-7-days.yaml</code></td>
+<td>title/column renamed Invited→Created (ID unchanged, saved jobs unaffected; signal is createdDateTime, never invite acceptance).</td>
+</tr>
+<tr>
+<td><code>m365-groups-activity</code></td>
+<td><code>reports/m365-groups-activity.yaml</code></td>
+<td>Hidden from new jobs; legacy schedules retain the original schema and behavior. The combined report also surfaces groups with unknown activity.</td>
+</tr>
+<tr>
+<td><code>manual-graph-query</code></td>
+<td><code>reports/manual-graph-query.yaml</code></td>
+<td>summary now labels it an operator tool, discloses first-six-fields display and truncation (absence in email ≠ absence in Graph).</td>
+</tr>
+<tr>
+<td><code>mfa-registration</code></td>
+<td><code>reports/mfa-registration.yaml</code></td>
+<td>joins disabled users (/users filter accountEnabled eq false, top 999 — phone-mfa-reliance pattern) and keeps them out of rows AND denominators; golden variables unchanged (only +1 request). Mandatory join (failure rejects run — regression-tested). Residual: registered-scope still lacks per-user methods detail (report scope, documented); rowKey remains UPN (stable).</td>
+</tr>
+<tr>
+<td><code>onedrive-usage</code></td>
+<td><code>reports/onedrive-usage.yaml</code></td>
+<td>stats.knownAccounts added (totalAccounts = knownAccounts + unknownUtilization reconciles: golden 4 = 2 + 2).</td>
+</tr>
+<tr>
+<td><code>provisioning-summary</code></td>
+<td><code>reports/provisioning-summary.yaml</code></td>
+<td>statusDetails reason column added (default —); display sort failures before skipped, then newest first. Golden reviewed: pv-3 (skipped) now last.</td>
+</tr>
+<tr>
+<td><code>risk-detections</code></td>
+<td><code>reports/risk-detections.yaml</code></td>
+<td>join.optional:true (new DSL flag): failed current-risk read keeps detection events, marks result incomplete (isIncomplete), currentState resolves unknown. Success path unchanged (golden identical). Regression-tested both paths.</td>
+</tr>
+<tr>
+<td><code>risky-service-principals</code></td>
+<td><code>reports/risky-service-principals.yaml</code></td>
+<td>severityOrder derive + sort severity desc, then riskLastUpdatedDateTime desc (engine sorts before limit on dev, so cap keeps highest severity). Regression-tested order.</td>
+</tr>
+<tr>
+<td><code>risky-users</code></td>
+<td><code>reports/risky-users.yaml</code></td>
+<td>same severity-first sort. Golden reviewed (ru-6 high moved above ru-2 medium).</td>
+</tr>
+<tr>
+<td><code>secure-score</code></td>
+<td><code>reports/secure-score.yaml</code></td>
+<td>empty input now reads currentScore/maxScore &quot;unavailable&quot; (was 0/0) + snapshots count stat; engine count coercion maps non-numeric count variable to 0 instead of NaN (variables stay honest; validator + existing empty-tolerance tests pass). Golden +snapshots only.</td>
+</tr>
+<tr>
+<td><code>security-alerts-digest</code></td>
+<td><code>reports/security-alerts-digest.yaml</code></td>
+<td>Adds source and status options for DLP and all-status review. Defaults still show active alerts across sources.</td>
+</tr>
+<tr>
+<td><code>sharepoint-site-usage</code></td>
+<td><code>reports/sharepoint-site-usage.yaml</code></td>
+<td>Hidden from new jobs; existing schedules retain legacy site rows, including legacy fields. The combined report adds a typed Site view.</td>
+</tr>
+<tr>
+<td><code>sp-risk-detections</code></td>
+<td><code>reports/sp-risk-detections.yaml</code></td>
+<td>same optional join as risk-detections. Golden identical.</td>
+</tr>
+<tr>
+<td><code>users-without-manager</code></td>
+<td><code>community-reports/users-without-manager.yaml</code></td>
+<td>send rule count_changed → new_items (keyed by rowKey id).</td>
+</tr>
+<tr>
+<td><code>ca-baseline-and-named-location-guardrail</code></td>
+<td><code>automations/ca-baseline-and-named-location-guardrail.yaml</code></td>
+<td>PARTIALLY FIXED — sync reason now discloses isTrusted transition (curTrusted -&gt; wantTrusted) alongside ranges (golden reviewed). Count split (policies vs locations) BLOCKED: summary contract exposes only count/evaluated, no per-kind counts. Next check: extend summary counts contract in automation engine, then split text.</td>
+</tr>
+<tr>
+<td><code>disabled-user-cleanup</code></td>
+<td><code>automations/disabled-user-cleanup.yaml</code></td>
+<td>lastActivity no longer falls back to createdDateTime; accounts with no recorded sign-in are left alone; none-text scoped to recorded inactivity. Residual preserved: optional PIM-coverage read (mandatory would break no-PIM tenants; standing privileged read stays mandatory).</td>
+</tr>
+<tr>
+<td><code>dormant-user-license-reclaim</code></td>
+<td><code>automations/dormant-user-license-reclaim.yaml</code></td>
+<td>lastIso no longer falls back to createdDateTime; none-text scoped to recorded inactivity.</td>
+</tr>
+<tr>
+<td><code>expired-app-secret-hygiene</code></td>
+<td><code>automations/expired-app-secret-hygiene.yaml</code></td>
+<td>owners($select=id,accountEnabled); activeOwners requires accountEnabled=true; orphan action now requires no known-active AND no unknown-state owners; reason reworded. Golden reviewed: genuinely ownerless fixtures still planned. Unowned apps without a fallback and apps with unverifiable owner state now show separate report-only findings alongside distinct expired-secret and owner-assignment counts. Existing write plans are unchanged for the compared fixtures.</td>
+</tr>
+<tr>
+<td><code>high-risk-user-containment</code></td>
+<td><code>automations/high-risk-user-containment.yaml</code></td>
+<td>summary no longer claims auto-containment for the mixed count (privileged/synced users are manual-report actions in the same plan).</td>
+</tr>
+<tr>
+<td><code>inactive-user-disable</code></td>
+<td><code>automations/inactive-user-disable.yaml</code></td>
+<td>createdDateTime removed from lastActivity latest[]; none-text no longer claims all accounts signed in. Golden proof: fixture never-old@contoso.example (created 200d ago, never signed in) is no longer planned for disable; count 3→2.</td>
+</tr>
+<tr>
+<td><code>leaver-offboarding</code></td>
+<td><code>automations/leaver-offboarding.yaml</code></td>
+<td>none now reads &quot;none past a recorded leave date&quot;. Coverage bucket for missing employeeLeaveDateTime + partial-action follow-up BLOCKED: no per-bucket counts/findings lane in automation contract today.</td>
+</tr>
+<tr>
+<td><code>ownerless-m365-group-remediation</code></td>
+<td><code>automations/ownerless-m365-group-remediation.yaml</code></td>
+<td>activeOwners requires accountEnabled=true (unknown-state owners no longer count as active); remediation additionally requires zero unknown-state owners; none-text no longer claims all groups have an active owner. Golden plans unchanged (fixtures fully known). Verified ownerless groups without an eligible nominee and groups with unverifiable owner state now produce separate report-only findings with a next step. Existing eligible assignments are unchanged. A clean fixture still reports verified ownership.</td>
+</tr>
+<tr>
+<td><code>privileged-role-drift-guard</code></td>
+<td><code>automations/privileged-role-drift-guard.yaml</code></td>
+<td>BLOCKED — distinct-principal counting + optional PIM read are engine/collect-contract changes; needs fake-Graph fixtures for assignment-vs-principal semantics before touching. Unapproved standing Global Admin assignments held by the existing lockout guard appear as report-only findings, not an “all approved” result; records the approved-assignment count and reports held versus planned changes separately. Distinct eligible principal counting and PIM read coverage remain unchanged.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="section-3">Limits and unresolved work</h2>
+<ul>
+<li><strong>Hard deletion:</strong> local tests confirm compatibility, not absence of saved jobs, dashboards, backup references or external consumers. Hard deletion still requires a live dependency inventory. Existing jobs are not silently migrated to the consolidated reports.</li>
+<li><strong>Enforcement:</strong> this was a fixture-tested catalog improvement, not validation of live Graph permissions, production behavior, or rollout readiness. Protected-account architecture and write-authority changes were not part of this work.</li>
+<li><strong>Dev reconciliation:</strong> <code>teams-user-activity</code> remained on dev. Three historical hidden detail IDs (<code>audit-log-summary-events</code>, <code>sign-in-anomalies-events</code>, <code>sp-sign-ins-events</code>) did not exist on this dev baseline; this branch did not remove them. <code>phone-mfa-reliance</code> and <code>dormant-licensed-users</code> retained their dev implementations.</li>
+</ul>
+<h3>Automation gaps still tracked</h3>
+<ul>
+<li><code>break-glass-ca-exclusion-guardrail</code> — BLOCKED (design) — audit defect: any included role treated as broader targeting; rollback replays saved users condition without current-policy comparison (engine.ts). Touches protected CA semantics; cannot be safely fixed as YAML-only change. Next check: design review of CA role-targeting semantics + rollback replay comparison, with fake-Graph CA fixtures; needs specialist (Gabriel) review before Enforce paths change.</li>
+<li><code>ca-baseline-and-named-location-guardrail</code> — PARTIALLY FIXED — sync reason now discloses isTrusted transition (curTrusted -&gt; wantTrusted) alongside ranges (golden reviewed). Count split (policies vs locations) BLOCKED: summary contract exposes only count/evaluated, no per-kind counts. Next check: extend summary counts contract in automation engine, then split text.</li>
+<li><code>disabled-user-cleanup</code> — FIXED — lastActivity no longer falls back to createdDateTime; accounts with no recorded sign-in are left alone; none-text scoped to recorded inactivity. Residual preserved: optional PIM-coverage read (mandatory would break no-PIM tenants; standing privileged read stays mandatory).</li>
+<li><code>disabled-user-license-group-reclaim</code> — PRESERVED (safe direction) — users whose licenseAssignmentStates are unread produce no reclaim action; protected-SKU-group warning already in param text. Full unknown-bucket display + legal-hold semantics BLOCKED pending live semantics verification (no live Graph allowed here).</li>
+<li><code>external-mailbox-forwarding-remediation</code> — PRESERVED — none-text already scopes to &quot;licensed mailbox(es)&quot;; unlicensed coverage count would need a second read (cost/scope decision for operator, not a correctness lie today).</li>
+<li><code>joiner-mover-group-sync</code> — PRESERVED — summary already reports per-group counts (counts.groupIds); add-only &quot;in sync&quot; wording is accurate for configured adds. No false-clean found on dev.</li>
+<li><code>leaver-offboarding</code> — FIXED (text) — none now reads &quot;none past a recorded leave date&quot;. Coverage bucket for missing employeeLeaveDateTime + partial-action follow-up BLOCKED: no per-bucket counts/findings lane in automation contract today.</li>
+<li><code>privileged-role-drift-guard</code> — Unapproved standing Global Admin assignments held by the existing lockout guard appear as report-only findings, not an “all approved” result; records the approved-assignment count and reports held versus planned changes separately. Distinct eligible principal counting and PIM read coverage remain unchanged. The implementation ledger also tracked: BLOCKED — distinct-principal counting + optional PIM read are engine/collect-contract changes; needs fake-Graph fixtures for assignment-vs-principal semantics before touching.</li>
+<li><code>risky-oauth-consent-revocation</code> — BLOCKED — onError skip indistinguishable from success needs collect-contract error surfacing; flipping to fail could break runs on benign per-app errors. Next check: contract review with error-kind fixtures.</li>
+<li><code>risky-workload-identity-containment</code> — BLOCKED — dev proxies third-party check via hardcoded Microsoft tenant GUIDs (f8cdef31…, 72f988bf…) instead of comparing appOwnerOrganizationId to the current tenant. Correct fix needs an /organization collect + cross-field compare verified against fake Graph; not merged unverified.</li>
+<li><code>stale-b2b-guest-cleanup</code> — BLOCKED — partner domain derives from mail; broad inactivity action should require externalUserState=Accepted. Needs careful derive restructure (pending vs accepted lanes) with fixtures; not rushed.</li>
+<li><code>stale-device-hygiene</code> — BLOCKED — Intune managedDevices collect read is optional:true; failure yields empty list with no cross-service incomplete gate in automation collect contract. Next check: engine support for failing the plan when a named optional read errored.</li>
+<li><code>tenant-authorization-policy-guardrail</code> — BLOCKED (design) — field-minimal updates/replan semantics risk overwriting rollback snapshots (engine write shape). Do not touch without dedicated design + review.</li>
+<li><code>unsupported-os-lifecycle</code> — BLOCKED — evaluated excludes missing-version/platform rows before counting; honest per-skip reasons need a findings lane. None-text (&quot;correctly classified&quot; among evaluated) is accurate as scoped.</li>
+</ul>
+<h2 id="section-4">Commits and verification</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable change table"><table>
+<thead>
+<tr>
+<th>Commit</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>40d0a64</code></td>
+<td>docs(catalog): preserve the pre-change audit reference</td>
+</tr>
+<tr>
+<td><code>7b47359</code></td>
+<td>feat(catalog): retire active-users-counts from new jobs, keep saved jobs working</td>
+</tr>
+<tr>
+<td><code>f4929f5</code></td>
+<td>feat(catalog): fold dlp-alerts into security-alerts-digest (phase 2a)</td>
+</tr>
+<tr>
+<td><code>bb63847</code></td>
+<td>feat(catalog): consolidate groups+sites behind one typed report (phase 2b)</td>
+</tr>
+<tr>
+<td><code>920c8c6</code></td>
+<td>fix(catalog): phase 3 report honesty — optional join context, unknown buckets, severity order</td>
+</tr>
+<tr>
+<td><code>b84c126</code></td>
+<td>fix(automations): phase 3 evidence honesty — no creation-date fallback, verified owners only</td>
+</tr>
+<tr>
+<td><code>fa18852</code></td>
+<td>fix(automations): surface blocked privilege and ownership findings</td>
+</tr>
+<tr>
+<td><code>1457453</code></td>
+<td>test(automations): verify findings do not count as applied writes</td>
+</tr>
+</tbody>
+</table></div>
+<p>Baseline test comparison: <strong>1,165 passed, 0 failed</strong> on dev before catalog changes. Fixture tests do not stand in for tenant verification.</p>
+</main><footer>Powered by caffeine and questionable life choices.</footer></body></html>

@@ -70,6 +70,13 @@ const joinSchema = z
     set: columns,
     /** Rows of the joined request that matched nothing and pass `where`, appended as new rows built by `set`. */
     appendUnmatched: z.object({ where: z.array(conditionSchema).max(6).optional(), set: columns }).strict().optional(),
+    /**
+     * A failed context read leaves every row unmatched (so `set` fields fall back to their
+     * defaults, e.g. "unknown") and marks the result incomplete, instead of failing the run.
+     * For reports whose join is enrichment context around primary evidence — never for joins
+     * that decide whether a row is in scope.
+     */
+    optional: z.literal(true).optional(),
   })
   .strict();
 
@@ -89,6 +96,22 @@ const readEachSchema = z
     /** Copy each item's `@odata.type` (without `#microsoft.graph.`) to this field: field paths can't read `@odata.type`. */
     typeAs: z.string().regex(NAME).optional(),
     max: z.number().int().min(1).max(20000).default(5000),
+  })
+  .strict();
+
+/**
+ * A second list appended to the main rows before join/enrich (e.g. the
+ * SharePoint sites CSV behind the M365 groups CSV). Each appended row is
+ * mapped through `set` (so it can carry a discriminator like kind=Site)
+ * and kept when it passes `where`. A failed read fails the run — appended
+ * rows are never silently dropped. Consolidated reports use this so one
+ * job covers both variants while legacy report IDs stay resolvable.
+ */
+const appendSchema = z
+  .object({
+    graph: graphQuerySchema,
+    set: columns,
+    where: z.array(conditionSchema).max(6).optional(),
   })
   .strict();
 
@@ -137,6 +160,8 @@ export const yamlReportSchema = z
       .optional(),
     tags: z.array(z.string().min(1).max(32)).max(8).optional(),
     maturity: z.enum(["stable", "preview"]).optional(),
+    /** Retired from the new-job catalog; still resolves for saved jobs (see ReportDefinition.hidden). */
+    hidden: z.boolean().optional(),
     baselineSupport: z.boolean().default(true),
     concealmentNote: z.boolean().optional(),
     /** Licences or services the tenant needs for this to return data (e.g. "Microsoft Entra ID P1"). */
@@ -147,6 +172,7 @@ export const yamlReportSchema = z
     params: z.record(z.string().regex(NAME), paramSchema).optional(),
     graph: graphQuerySchema.optional(),
     graphFromParams: graphFromParamsSchema.optional(),
+    append: appendSchema.optional(),
     join: joinSchema.optional(),
     /** Extra requests turned into tables keyed by a field, for `lookup` values in `enrich`. */
     lookups: z.record(z.string().regex(NAME), z.object({ graph: graphQuerySchema, key: z.string().regex(FIELD_PATH_RE) }).strict()).optional(),
@@ -288,7 +314,7 @@ export type ReportPipeline = Pick<YamlReportSpec, "count" | "stats" | "display" 
   Partial<
     Pick<
       YamlReportSpec,
-      "params" | "graph" | "graphFromParams" | "join" | "lookups" | "enrich" | "readEach" | "tables" | "unpivot" | "keep" | "unnest" | "derive" | "where" | "rowKey"
+      "params" | "graph" | "graphFromParams" | "append" | "join" | "lookups" | "enrich" | "readEach" | "tables" | "unpivot" | "keep" | "unnest" | "derive" | "where" | "rowKey"
     >
   >;
 
@@ -327,7 +353,14 @@ export function buildReportRuntime(
         main = get(spec.graph!, opts.graphKeyOrder);
       }
       const order = opts.keyOrders ?? {};
-      const joined = spec.join ? get(spec.join.graph, order.join) : Promise.resolve([] as Row[]);
+      let joinFailed = false;
+      const joined = spec.join
+        ? get(spec.join.graph, order.join).catch((err) => {
+            if (!spec.join!.optional) throw err;
+            joinFailed = true;
+            return [] as Row[];
+          })
+        : Promise.resolve([] as Row[]);
       const lookupNames = Object.keys(spec.lookups ?? {});
       const lookupRows = Promise.all(lookupNames.map((n) => get(spec.lookups![n].graph, order[`lookups.${n}`])));
       const [rows, other, looked] = await Promise.all([main, joined, lookupRows]);
@@ -340,6 +373,17 @@ export function buildReportRuntime(
         env.tables![n] = table;
       });
       let out = spec.join ? joinRows(rows, other, spec.join, env) : rows;
+      if (spec.append) {
+        const aq = spec.append.graph;
+        const aRows =
+          aq.format === "csv"
+            ? ((await transport.getCsv!(buildGraphPath(aq, at, order.append))).rows as Row[])
+            : await get(aq, order.append);
+        const appended = aRows
+          .map((r) => deriveFields(spec.append!.set, r, env))
+          .filter((r) => matchesAll(r, spec.append!.where, at));
+        out = [...out, ...appended];
+      }
       if (spec.enrich) out = out.map((r) => deriveFields(spec.enrich, r, env));
       if (spec.readEach) {
         const rd = spec.readEach;
@@ -383,6 +427,7 @@ export function buildReportRuntime(
         if (incomplete) INCOMPLETE.add(out);
         if (notRead.size) NOT_READ.set(out, notRead);
       }
+      if (joinFailed) INCOMPLETE.add(out);
       return out;
     },
     summarize(input): ReportSummary {
@@ -394,7 +439,10 @@ export function buildReportRuntime(
       if (spec.derive) rows = rows.map((r) => deriveFields(spec.derive, r, env));
       const matched = rows.filter((r) => matchesAll(r, spec.where, at));
       const variables = computeStats(spec.stats, { all: rows, matched, input }, [], at);
-      const count = spec.count === "matched" ? matched.length : spec.count === "all" ? rows.length : Number(variables[spec.count] ?? 0);
+      // A count variable holding a non-numeric marker (e.g. "unavailable" when no evidence
+      // arrived) counts as 0 rows rather than NaN; the variable itself stays honest.
+      const countRaw = Number(variables[spec.count] ?? 0);
+      const count = spec.count === "matched" ? matched.length : spec.count === "all" ? rows.length : Number.isFinite(countRaw) ? countRaw : 0;
       let shown = spec.display.from === "all" ? rows : matched;
       if (spec.display.prefer) {
         const preferred = shown.filter((r) => matchesAll(r, spec.display.prefer, at));
@@ -429,6 +477,7 @@ export function buildYamlReport(
     requiredPermissions: Object.freeze([...spec.permissions]) as string[],
     baselineSupport: spec.baselineSupport,
     ...(spec.maturity ? { maturity: spec.maturity } : {}),
+    ...(spec.hidden ? { hidden: true } : {}),
     ...(spec.tags ? { tags: Object.freeze([...spec.tags]) as string[] } : {}),
     recommendedSchedule: spec.schedule,
     ...(spec.group ? { recommendedGroup: spec.group } : {}),
@@ -481,9 +530,9 @@ export function loadYamlReports(dirOverride?: string, opts: { now?: () => Date }
         continue;
       }
       // Query options are emitted in the order written, so requests stay byte-identical.
-      const r = raw as { graph?: object; join?: { graph?: object }; lookups?: Record<string, { graph?: object }> };
+      const r = raw as { graph?: object; append?: { graph?: object }; join?: { graph?: object }; lookups?: Record<string, { graph?: object }> };
       const graphKeyOrder = Object.keys(r.graph ?? {});
-      const keyOrders: Record<string, string[]> = { join: Object.keys(r.join?.graph ?? {}) };
+      const keyOrders: Record<string, string[]> = { join: Object.keys(r.join?.graph ?? {}), append: Object.keys(r.append?.graph ?? {}) };
       for (const [n, l] of Object.entries(r.lookups ?? {})) keyOrders[`lookups.${n}`] = Object.keys(l?.graph ?? {});
       entries.push({ plugin: buildYamlReport(parsed.data, { graphKeyOrder, keyOrders, now: opts.now }), spec: parsed.data, file });
     } catch (err) {

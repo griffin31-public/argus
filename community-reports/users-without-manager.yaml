@@ -34,7 +34,7 @@ columns:
 rowKey: id
 
 rule:
-  when: count_changed
+  when: new_items
 
 fixture:
   value:

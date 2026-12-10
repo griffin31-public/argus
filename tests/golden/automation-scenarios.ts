@@ -312,6 +312,18 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
       { name: "approved-ga-present", params: { approvedPrincipalIds: [g(91).toUpperCase()] }, read },
       { name: "no-approved-list", params: { approvedPrincipalIds: [] }, read },
       { name: "no-approved-ga-left", params: { approvedPrincipalIds: [g(93)], monitoredRoleTemplateIds: [GA, PRA] }, read },
+      {
+        name: "all-approved",
+        params: { approvedPrincipalIds: [g(91), g(92), g(93)] },
+        read: (p: string) =>
+          bare(p) === "/roleManagement/directory/roleAssignments"
+            ? [
+                { id: "ra-1", principalId: g(91), roleDefinitionId: GA, directoryScopeId: "/", principal: { userPrincipalName: "approved-ga@contoso.example" } },
+                { id: "ra-2", principalId: g(92), roleDefinitionId: GA, principal: { displayName: "Second GA" } },
+                { id: "ra-5", principalId: g(91), roleDefinitionId: PRA },
+              ]
+            : undefined,
+      },
     ];
   })(),
 
@@ -334,13 +346,8 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
           : undefined,
   })),
 
-  "ownerless-m365-group-remediation": [
-    { name: "fallback-only", params: { fallbackOwnerUserId: g(110), promoteActiveMemberFirst: false, excludedGroupIds: ["GRP-EXCLUDED"] } },
-    { name: "promote-member", params: { fallbackOwnerUserId: g(110), promoteActiveMemberFirst: true } },
-    { name: "unconfigured", params: { fallbackOwnerUserId: "", promoteActiveMemberFirst: false } },
-  ].map((s) => ({
-    ...s,
-    read: (p: string) => {
+  "ownerless-m365-group-remediation": (() => {
+    const baseRead = (p: string) => {
       const b = bare(p);
       if (b === "/groups")
         return [
@@ -360,8 +367,41 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
         ];
       if (b.endsWith("/members")) return [];
       return undefined;
-    },
-  })),
+    };
+    const withGroups = (groups: unknown[], members: Record<string, unknown[]> = {}) => (p: string) => {
+      const b = bare(p);
+      if (b === "/groups") return groups;
+      if (b === `/users/${g(110)}`) return { id: g(110), userPrincipalName: "custodian@contoso.example", accountEnabled: true, userType: "Member" };
+      for (const [groupId, rows] of Object.entries(members)) if (b === `/groups/${groupId}/members`) return rows;
+      if (b.endsWith("/members")) return [];
+      return undefined;
+    };
+    return [
+      { name: "fallback-only", params: { fallbackOwnerUserId: g(110), promoteActiveMemberFirst: false, excludedGroupIds: ["GRP-EXCLUDED"] }, read: baseRead },
+      { name: "promote-member", params: { fallbackOwnerUserId: g(110), promoteActiveMemberFirst: true }, read: baseRead },
+      { name: "unconfigured", params: { fallbackOwnerUserId: "", promoteActiveMemberFirst: false }, read: baseRead },
+      {
+        // Verified ownerless, promotion on, but the only member is a guest: no candidate exists.
+        name: "promote-no-candidate",
+        params: { fallbackOwnerUserId: "", promoteActiveMemberFirst: true },
+        read: withGroups(
+          [
+            { id: "grp-orphan", displayName: "Orphan Team", owners: [] },
+            { id: "grp-owned", displayName: "Owned", owners: [{ id: g(112), accountEnabled: true }] },
+          ],
+          { "grp-orphan": [{ id: g(114), userPrincipalName: "guest#EXT#@contoso.example", accountEnabled: true, userType: "Guest" }] },
+        ),
+      },
+      {
+        name: "all-owned",
+        params: { fallbackOwnerUserId: g(110), promoteActiveMemberFirst: true },
+        read: withGroups([
+          { id: "grp-owned", displayName: "Owned", owners: [{ id: g(112), accountEnabled: true }] },
+          { id: "grp-also-owned", displayName: "Also Owned", owners: [{ id: g(113), accountEnabled: true }] },
+        ]),
+      },
+    ];
+  })(),
 
   "stale-device-hygiene": (() => {
     const managed = [

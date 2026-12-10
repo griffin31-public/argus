@@ -13,7 +13,7 @@
   "planError": null,
   "plan": {
     "evaluatedCount": 5,
-    "summary": "Found 3 ownerless M365 Group(s) ready for owner assignment.",
+    "summary": "Evaluated 5 M365 Group(s): 3 ownerless group(s) ready for owner assignment, and 1 group(s) whose owner state could not be verified (not auto-remediated).",
     "actions": [
       {
         "targetType": "unifiedGroup",
@@ -58,6 +58,22 @@
         "meta": {
           "newOwnerId": "00000000-0000-4000-8000-000000000110"
         }
+      },
+      {
+        "targetType": "unifiedGroup",
+        "targetId": "grp-unknown-owner-state",
+        "targetLabel": "Owner state unknown",
+        "actionType": "report_group_owner_state_unknown",
+        "reason": "M365 Group has owner(s) whose enabled state could not be verified, so Argus did not assign an owner. Verify the owners' account state manually.",
+        "beforeState": {
+          "groupId": "grp-unknown-owner-state",
+          "displayName": "Owner state unknown",
+          "previousOwnerIds": [
+            "00000000-0000-4000-8000-000000000113"
+          ]
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
       },
       {
         "targetType": "unifiedGroup",

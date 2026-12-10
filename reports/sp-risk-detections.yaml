@@ -1,5 +1,5 @@
 id: sp-risk-detections
-version: 1.0.0
+version: 1.1.0
 title: Service Principal Risk Detections
 summary: Microsoft Entra ID Protection risk events for application service principals detected in the last seven days. Current service principal risk is separate from event risk; managed identities are not covered.
 category: security
@@ -28,6 +28,8 @@ join:
     select: [id, riskState, riskLevel]
   on: [{ left: servicePrincipalId, right: id }]
   ignoreCase: true
+  # Current-risk context only: a failed read must not suppress the detection events.
+  optional: true
   as: current
   set:
     - { key: currentRiskState, field: current.riskState }

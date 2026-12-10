@@ -68,7 +68,7 @@ against a live tenant. Updated as we work through them.
 <!-- BEGIN GENERATED: report-catalog (bun run docs:catalog) -->
 <!-- Do not edit by hand: regenerate with `bun run docs:catalog`. -->
 
-**27 built-in reports** registered and contract-tested (`bun run plugin:validate`).
+**28 built-in reports** registered and contract-tested (`bun run plugin:validate`).
 
 ### Identity (6)
 
@@ -94,7 +94,7 @@ against a live tenant. Updated as we work through them.
 | Service Principal Risk Detections | `sp-risk-detections` | graph-v1 | stable | `IdentityRiskEvent.Read.All`, `IdentityRiskyServicePrincipal.Read.All` |
 | Service Principal Sign-Ins | `sp-sign-ins` | graph-beta | preview | `AuditLog.Read.All` |
 
-### Infrastructure (12)
+### Infrastructure (13)
 
 | Report | id | Data source | Maturity | Required Graph permissions |
 |---|---|---|---|---|
@@ -106,6 +106,7 @@ against a live tenant. Updated as we work through them.
 | Teams User Activity | `teams-user-activity` | usage-csv | stable | `Reports.Read.All` |
 | Mailbox Quota Status | `mailbox-quota` | usage-csv | stable | `Reports.Read.All` |
 | M365 Groups Activity | `m365-groups-activity` | usage-csv | stable | `Reports.Read.All` |
+| Microsoft 365 Groups and SharePoint Sites Activity | `groups-and-sites-activity` | usage-csv | stable | `Reports.Read.All` |
 | OneDrive Storage & Quota | `onedrive-usage` | usage-csv | stable | `Reports.Read.All` |
 | SharePoint Site Usage | `sharepoint-site-usage` | usage-csv | stable | `Reports.Read.All` |
 | Active Users per Service | `active-users-counts` | usage-csv | stable | `Reports.Read.All` |
@@ -123,7 +124,7 @@ Read-only YAML reports from `community-reports/` (see [write-a-report.md](write-
 
 | Report | id | Product | Severity | Author | Required Graph permissions |
 |---|---|---|---|---|---|
-| [Guests invited in the last 7 days](../../community-reports/guests-invited-last-7-days.md) | `guests-invited-last-7-days` | Entra ID | medium | @argus-maintainers | `User.Read.All` |
+| [Guest accounts created in the last 7 days](../../community-reports/guests-invited-last-7-days.md) | `guests-invited-last-7-days` | Entra ID | medium | @argus-maintainers | `User.Read.All` |
 | [Users without a manager](../../community-reports/users-without-manager.md) | `users-without-manager` | Entra ID | low | @argus-maintainers | `User.Read.All` |
 
 ### Application permissions (union)
@@ -141,7 +142,7 @@ Read-only Microsoft Graph **application** permissions needed to run every built-
 - `IdentityRiskyUser.Read.All` — `risky-users`, `risk-detections`
 - `LicenseAssignment.Read.All` — `dormant-licensed-users`, `license-utilization`
 - `Policy.Read.ConditionalAccess` — `conditional-access-failures`
-- `Reports.Read.All` — `teams-user-activity`, `mailbox-quota`, `m365-groups-activity`, `onedrive-usage`, `sharepoint-site-usage`, `active-users-counts`
+- `Reports.Read.All` — `teams-user-activity`, `mailbox-quota`, `m365-groups-activity`, `groups-and-sites-activity`, `onedrive-usage`, `sharepoint-site-usage`, `active-users-counts`
 - `SecurityAlert.Read.All` — `security-alerts-digest`, `dlp-alerts`
 - `SecurityEvents.Read.All` — `secure-score`
 - `User.Read.All` — `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`

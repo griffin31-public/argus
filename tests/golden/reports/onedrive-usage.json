@@ -6,7 +6,8 @@
   "variables": {
     "totalAccounts": 4,
     "nearQuota": 1,
-    "unknownUtilization": 2
+    "unknownUtilization": 2,
+    "knownAccounts": 2
   },
   "rows": [
     {

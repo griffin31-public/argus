@@ -1,5 +1,5 @@
 id: dormant-user-license-reclaim
-version: 1.0.0
+version: 1.1.0
 title: Dormant Premium & Add-On License Reclaim
 summary: "Reclaims expensive direct add-on SKUs (Copilot, Project, Visio, Power BI Pro) from enabled users with zero sign-in activity past N days without disabling their base account."
 category: licensing
@@ -68,7 +68,7 @@ plan:
         derive: [{ key: part, lookup: { table: skus, key: item.skuId, pick: skuPartNumber, ignoreCase: true } }]
         value: { fields: [part, item.skuId] }
         join: ", "
-    - { key: lastIso, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime, createdDateTime] }
+    - { key: lastIso, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime] }
     - { key: idleDays, ageDays: lastIso }
   evaluate:
     - { field: id, notEmpty: true }
@@ -101,7 +101,7 @@ plan:
       removeSkuIds: { $: { each: { items: matching, value: { field: item.skuId } } } }
   summary:
     some: "Found {{count}} dormant user(s) inactive ≥ {{input.inactivityDays}}d with reclaimable premium SKUs."
-    none: "All {{evaluated}} holder(s) of target premium SKUs signed in within {{input.inactivityDays}} days."
+    none: "No holder(s) of target premium SKUs with recorded sign-in inactivity ≥ {{input.inactivityDays}} days among {{evaluated}} evaluated."
 apply:
   writes:
     - method: POST
