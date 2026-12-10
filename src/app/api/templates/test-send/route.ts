@@ -51,6 +51,7 @@ export async function POST(req: Request) {
       organizationName: orgName,
       executionId: "template-test-0000",
       timezone: settings.timezone,
+      templateVariables: settings.templateVariables,
       dataSource: body.dataSource,
     });
 

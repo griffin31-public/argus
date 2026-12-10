@@ -11,6 +11,7 @@ const { render } = await import("../src/services/report-engine/template");
 const { renderReport, renderSubject, renderText, DEFAULT_SUBJECT, DEFAULT_TEMPLATE_HTML, LEGACY_TEMPLATE_HTML } =
   await import("../src/services/report-engine/default-template");
 const { seed } = await import("../src/db/seed");
+const { STARTER_MARKDOWN_TEMPLATE } = await import("../src/lib/markdown-template");
 const { templatesDao, templateVersionsDao } = await import("../src/db/dao/templates");
 const { jobsDao } = await import("../src/db/dao/jobs");
 const { runJob } = await import("../src/services/executor");
@@ -123,7 +124,7 @@ describe("seed", () => {
     const all = templatesDao.findAll();
     expect(all.filter((t) => t.isDefault).map((t) => t.reportType).sort()).toEqual(["*", "automation:*"]);
     expect(templatesDao.sharedDefault()?.reportType).toBe("*");
-    expect(templatesDao.sharedDefault()?.htmlBody).toBe(DEFAULT_TEMPLATE_HTML);
+    expect(templatesDao.sharedDefault()?.htmlBody).toBe(STARTER_MARKDOWN_TEMPLATE);
     // Untouched copy removed; its job falls back to the (identical) shared default.
     expect(templatesDao.findById(untouched.id)).toBeUndefined();
     expect(jobsDao.findById(pinned.id)?.templateId).toBeNull();

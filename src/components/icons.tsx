@@ -53,6 +53,13 @@ export const IconCatalog = (p: IconProps) => (
   </Svg>
 );
 
+export const IconMail = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+    <path d="M4.5 7l7.5 5.5L19.5 7" />
+  </Svg>
+);
+
 export const IconLogs = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3.5" y="4" width="17" height="16" rx="2" />

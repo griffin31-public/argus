@@ -1,4 +1,6 @@
+import { ARGUS_LOGO_PNG } from "./argus-logo";
 import { render, renderPlain, escapeHtml, type TemplateVars } from "./template";
+import { EMAIL_RULES, inlineTheme, markdownToEmailHtml, parseMarkdownTemplate } from "./markdown";
 
 /** Pre-0.5.0 HTML body preserved so idempotent seeding upgrades untouched defaults in place. */
 export const LEGACY_TEMPLATE_HTML = `
@@ -29,8 +31,7 @@ export const LEGACY_TEMPLATE_HTML = `
  * metrics, optional anomaly & diff banners, details table. Table-based + inline
  * CSS for Outlook Desktop, Gmail, Apple Mail, and WCAG AA light-canvas contrast.
  */
-/** reportType of templates that apply to every report (the shared default and its clones). */
-export const SHARED_TEMPLATE_TYPE = "*";
+export { SHARED_TEMPLATE_TYPE } from "./template";
 
 export const DEFAULT_TEMPLATE_HTML = `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1a202c">
   <tr>
@@ -109,6 +110,8 @@ export interface RenderInput {
   removedCount?: number;
   totalCount?: number;
   timezone?: string;
+  /** Organization-wide template variables from Settings (contact_email, a logo image, ...). */
+  templateVariables?: Record<string, string>;
 }
 
 const ARROWS = { up: "▲", down: "▼", flat: "■" } as const;
@@ -225,6 +228,19 @@ function detailsTable(rows?: Record<string, string | number>[], totalCount?: num
   return `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px"><table style="width:100%;border-collapse:collapse"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${truncatedNote}</div>`;
 }
 
+/** The details table with no colors of its own, styled by the Markdown email style. */
+function plainDetailsTable(rows?: Record<string, string | number>[], totalCount?: number): string {
+  if (!rows || rows.length === 0) return detailsTable(rows, totalCount);
+  const headers = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+  const head = headers.map((h) => `<th>${escapeHtml(humanizeHeader(h))}</th>`).join("");
+  const body = rows.map((r) => `<tr>${headers.map((h) => `<td>${escapeHtml(r[h] ?? "—")}</td>`).join("")}</tr>`).join("");
+  const more =
+    typeof totalCount === "number" && totalCount > rows.length
+      ? `<p>Showing ${escapeHtml(rows.length)} of ${escapeHtml(totalCount)} total items.</p>`
+      : "";
+  return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}`;
+}
+
 function detailsText(rows?: Record<string, string | number>[], totalCount?: number): string {
   if (!rows || rows.length === 0) return "\nDetails: No matching items recorded in this run.\n";
   const slice = rows.slice(0, 25);
@@ -258,6 +274,7 @@ export function buildVars(input: RenderInput): TemplateVars {
   const diffText = diffParts.length > 0 ? `[CHANGES] ${diffParts.join(", ")} vs. previous run.\n\n` : "";
 
   return {
+    ...textTemplateVariables(input.templateVariables),
     ...input.variables,
     reportName: input.reportName,
     organization_name: input.organizationName,
@@ -281,9 +298,30 @@ export function buildVars(input: RenderInput): TemplateVars {
   };
 }
 
+/** Template variables holding text; images are left out (they become <img> blocks below). */
+function textTemplateVariables(vars?: Record<string, string>): TemplateVars {
+  return Object.fromEntries(Object.entries(vars ?? {}).filter(([, v]) => !v.startsWith("data:")));
+}
+
+const TEMPLATE_IMAGE = /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+\/]+=*$/;
+
+/** Image template variables (a logo) as <img> blocks: {{logo}} shows the picture. */
+function imageTemplateVariables(vars?: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(vars ?? {})
+      .filter(([, v]) => TEMPLATE_IMAGE.test(v))
+      .map(([k, v]) => [k, `<img src="${v}" alt="${escapeHtml(k)}" style="display:block;max-height:48px;max-width:240px;height:auto;border:0">`]),
+  );
+}
+
+/** {{logo}} before an organization uploads its own: the Argus logo. */
+const DEFAULT_LOGO = `<img src="${ARGUS_LOGO_PNG}" alt="Argus" width="118" height="32" style="display:block;height:32px;width:118px;border:0;margin:0 0 16px">`;
+
 /** Raw (unescaped) HTML fragments available to every template. */
 export function buildRawFragments(input: RenderInput): Record<string, string> {
   return {
+    logo: DEFAULT_LOGO,
+    ...imageTemplateVariables(input.templateVariables),
     anomalyBanner: anomalyBanner(input.isAnomaly, input.baselineMean, input.count),
     diffBanner: diffBanner(input.addedCount, input.removedCount),
     detailsTable: detailsTable(input.rows, input.totalCount),
@@ -297,7 +335,17 @@ export const TAGLINE = "Powered by caffeine and questionable life choices.";
 export function renderReport(input: RenderInput, templateHtml?: string): string {
   const vars = buildVars(input);
   const raw = buildRawFragments(input);
-  const body = render(templateHtml ?? DEFAULT_TEMPLATE_HTML, vars, raw);
+  const source = templateHtml ?? DEFAULT_TEMPLATE_HTML;
+  // A Markdown template (front matter first) becomes themed HTML; {{tokens}} are filled in below.
+  const markdown = parseMarkdownTemplate(source);
+  let body: string;
+  if (markdown) {
+    // The email style covers the Markdown and the details table; the banners keep their own colors.
+    const styledRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), EMAIL_RULES) };
+    body = render(markdownToEmailHtml(markdown), vars, styledRaw);
+  } else {
+    body = render(source, vars, raw);
+  }
   const taglineHtml = `<p style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:680px;margin:12px auto 0;text-align:center;font-size:11px;font-style:italic;color:#64748b">${escapeHtml(TAGLINE)}</p>`;
 
   if (/<\/body>/i.test(body)) {

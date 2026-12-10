@@ -9,25 +9,12 @@ import {
   type EditorVariableOption,
   type TemplateCodeEditorHandle,
 } from "@/components/template-code-editor";
-import { TemplateVisualComposer } from "@/components/template-visual-composer";
-import { TemplateVariableInspector, type VariableItem } from "@/components/template-variable-inspector";
-import { formatHtmlSource } from "@/services/report-engine/template-builder";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Button,
-  Input,
-  Textarea,
-  Label,
-  Badge,
-  EmptyState,
-  Skeleton,
-  Select,
-} from "@/components/ui/primitives";
-import { extractVariables } from "@/services/report-engine/template";
-import { SHARED_TEMPLATE_TYPE } from "@/services/report-engine/default-template";
+import { Card, Button, Input, Label, EmptyState, Skeleton, Select } from "@/components/ui/primitives";
+import { SHARED_TEMPLATE_TYPE, extractVariables } from "@/services/report-engine/template";
+import { STARTER_MARKDOWN_TEMPLATE, isMarkdownTemplate } from "@/lib/markdown-template";
+import { markdownToEmailHtml, parseMarkdownTemplate } from "@/services/report-engine/markdown";
+import { REPORT_FIELDS, fieldLabel } from "@/lib/template-fields";
+import { cn } from "@/lib/utils";
 
 interface Template {
   id: string;
@@ -49,7 +36,7 @@ interface TemplateVersion {
   createdAt: string;
 }
 
-type Mode = "visual" | "html" | "text";
+type Tab = "write" | "html" | "preview";
 type PreviewDevice = "desktop" | "mobile";
 type PreviewDataSource = "fixture" | "live";
 
@@ -58,74 +45,28 @@ interface ReportOption {
   name: string;
 }
 
-// Mirrors buildVars() / buildRawFragments() in services/report-engine/default-template.ts.
-const CONTEXT_VARS = [
-  "reportName",
+/** Substituted in every field; the HTML body also gets the pre-rendered blocks. */
+const PLAIN_VARS: readonly string[] = [
+  ...REPORT_FIELDS.filter((v) => !["anomalyBanner", "diffBanner", "detailsTable"].includes(v)),
   "organization_name",
-  "categoryLabel",
-  "executiveSummary",
-  "count",
-  "timestamp",
-  "executionId",
-] as const;
-const TREND_VARS = [
-  "trendArrow",
-  "trendDisplay",
-  "trendCaption",
+  "tenantName",
   "trendPercent",
   "trendDirection",
-  "baselineAvg",
-  "addedCount",
-  "removedCount",
-] as const;
-const CORE_VARS = [...CONTEXT_VARS, ...TREND_VARS] as const;
-/** Pre-rendered HTML fragments — injected only into the HTML body (blank in subject / plain text). */
+  "anomalyText",
+  "diffText",
+  "detailsText",
+];
 const HTML_BLOCK_VARS = ["anomalyBanner", "diffBanner", "detailsTable"] as const;
-/** Plain-text blocks — substituted everywhere, intended for the text body. */
-const TEXT_BLOCK_VARS = ["anomalyText", "diffText", "detailsText"] as const;
-/** Substituted in every field (subject, HTML, text); tenantName is a legacy alias of organization_name. */
-const PLAIN_VARS: readonly string[] = [...CORE_VARS, ...TEXT_BLOCK_VARS, "tenantName"];
+/** Organization fields the default template uses; empty (not unknown) until set in Settings. */
+const ORG_FIELDS = ["logo", "contact_email"];
 
 const isSharedDefault = (t: Pick<Template, "reportType" | "isDefault">) =>
   t.isDefault && t.reportType === SHARED_TEMPLATE_TYPE;
-const scopeLabel = (reportType: string) => (reportType === SHARED_TEMPLATE_TYPE ? "all reports" : reportType);
-
-const VAR_DESCRIPTIONS: Record<string, string> = {
-  categoryLabel: "Friendly report category (Identity, Security, Infrastructure)",
-  reportName: "Report plugin display title",
-  organization_name: "Configured or Entra-detected tenant display name",
-  count: "Primary metric total from this execution",
-  executiveSummary: "One-line operational summary of count and trigger rule",
-  trendArrow: "Trend direction indicator (▲ / ▼ / ■)",
-  trendPercent: "Unsigned % change relative to prior run",
-  trendDisplay: "Trend % or First run when baseline is initializing",
-  trendCaption: "Trend subtitle (vs. previous run or baseline initialized)",
-  trendDirection: "Raw trend direction string (up, down, or flat)",
-  baselineAvg: "Rolling baseline mean across recent executions",
-  addedCount: "New item rows compared with previous snapshot",
-  removedCount: "Resolved item rows compared with previous snapshot",
-  timestamp: "Execution timestamp formatted in configured timezone",
-  executionId: "Unique audit ID for this report run",
-  anomalyBanner: "Red alert box rendered when anomaly detection triggers",
-  diffBanner: "Blue callout showing added and resolved item counts",
-  detailsTable: "Responsive HTML table of structured report rows",
-  anomalyText: "Plain-text anomaly warning prefix",
-  diffText: "Plain-text snapshot delta prefix",
-  detailsText: "Formatted numbered list of result rows",
-};
-
-function describePluginVar(name: string): string {
-  const words = name
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/_/g, " ")
-    .trim();
-  return `Report metric: ${words.charAt(0).toUpperCase() + words.slice(1)}`;
-}
+const templateLabel = (t: Template) =>
+  t.reportType === SHARED_TEMPLATE_TYPE ? `${t.name} (all reports)` : `${t.name} (${t.reportType})`;
 
 function hasUnclosedBraces(s: string): boolean {
-  const opens = (s.match(/\{\{/g) ?? []).length;
-  const closes = (s.match(/\}\}/g) ?? []).length;
-  return opens !== closes;
+  return (s.match(/\{\{/g) ?? []).length !== (s.match(/\}\}/g) ?? []).length;
 }
 
 interface LoadResult {
@@ -150,23 +91,116 @@ async function fetchTemplatesAndReports(): Promise<LoadResult> {
 }
 
 const DESKTOP_CANVAS_PX = 712;
-const DESKTOP_PREVIEW_HEIGHT = 540;
+const PREVIEW_HEIGHT = 640;
+
+/** Markdown buttons: wrap the selection, or start each selected line. */
+const TOOLBAR: { label: string; title: string; run: (e: TemplateCodeEditorHandle) => void; className?: string }[] = [
+  { label: "B", title: "Bold", run: (e) => e.wrapSelection("**", "**", "bold text"), className: "font-bold" },
+  { label: "I", title: "Italic", run: (e) => e.wrapSelection("_", "_", "italic text"), className: "italic" },
+  { label: "H", title: "Heading", run: (e) => e.prefixLines("## "), className: "font-semibold" },
+  { label: "•", title: "Bulleted list", run: (e) => e.prefixLines("- ") },
+  { label: "1.", title: "Numbered list", run: (e) => e.prefixLines("1. ") },
+  { label: "Link", title: "Link", run: (e) => e.wrapSelection("[", "](https://)", "link text") },
+];
+
+function InsertFieldMenu({
+  groups,
+  onPick,
+}: {
+  groups: { title: string; fields: { name: string; sample?: string }[] }[];
+  onPick: (name: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        aria-expanded={open}
+        // Keep the editor's cursor: the field goes where the person was typing.
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setOpen((v) => !v)}
+        data-testid="insert-field"
+      >
+        + Insert field
+      </Button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-20 mt-1 max-h-96 w-80 overflow-auto rounded-lg border border-border bg-surface-elevated p-1 shadow-lg"
+          data-testid="insert-field-menu"
+        >
+          {groups
+            .filter((g) => g.fields.length > 0)
+            .map((g) => (
+              <div key={g.title}>
+                <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-fg-muted">{g.title}</p>
+                {g.fields.map((f) => (
+                  <button
+                    key={f.name}
+                    type="button"
+                    role="menuitem"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      onPick(f.name);
+                      setOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left text-sm text-fg hover:bg-surface-2"
+                    data-testid={`insert-${f.name}`}
+                  >
+                    <span className="whitespace-nowrap">{fieldLabel(f.name)}</span>
+                    {f.sample && <span className="truncate text-xs text-fg-muted">{f.sample}</span>}
+                  </button>
+                ))}
+              </div>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FormatNotice({ text, action, onClick, testId }: { text: string; action: string; onClick: () => void; testId: string }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-[13px] text-fg-muted">
+      <span>{text}</span>
+      <Button type="button" size="sm" variant="outline" onClick={onClick} data-testid={testId}>
+        {action}
+      </Button>
+    </div>
+  );
+}
 
 function TemplatesEditor() {
   const reportParam = useSearchParams().get("report");
   const [templates, setTemplates] = useState<Template[]>([]);
   const [selected, setSelected] = useState<Template | null>(null);
-  const [mode, setMode] = useState<Mode>("html");
+  const [tab, setTab] = useState<Tab>("write");
 
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
   const [html, setHtml] = useState("");
-  const [text, setText] = useState("");
 
   const [previewHtml, setPreviewHtml] = useState("");
-  const [previewText, setPreviewText] = useState("");
   const [previewSubject, setPreviewSubject] = useState("");
   const [pluginVars, setPluginVars] = useState<string[]>([]);
+  const [organizationVars, setOrganizationVars] = useState<string[]>([]);
   const [sampleValues, setSampleValues] = useState<Record<string, string>>({});
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -197,6 +231,11 @@ function TemplatesEditor() {
   const [reports, setReports] = useState<ReportOption[]>([]);
   const [previewReportPick, setPreviewReportPick] = useState<string | null>(null);
 
+  // A Markdown template keeps its front matter out of sight: the editor shows the body only.
+  const md = useMemo(() => parseMarkdownTemplate(html), [html]);
+  const mdHeader = md ? html.slice(0, html.length - md.body.length) : "";
+  const generatedHtml = useMemo(() => (md ? markdownToEmailHtml(md) : ""), [md]);
+
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const previewSeq = useRef(0);
   const previewAbort = useRef<AbortController | null>(null);
@@ -205,101 +244,68 @@ function TemplatesEditor() {
   const focusedField = useRef<"subject" | "body">("body");
   const subjectRef = useRef<HTMLInputElement>(null);
   const codeEditorRef = useRef<TemplateCodeEditorHandle>(null);
-  const textRef = useRef<HTMLTextAreaElement>(null);
 
   const isDirty = useMemo(() => {
     if (!selected) return false;
-    return (
-      name !== selected.name ||
-      subject !== selected.subject ||
-      html !== selected.htmlBody ||
-      (text.trim() === "" ? "" : text) !== (selected.textBody ?? "")
-    );
-  }, [selected, name, subject, html, text]);
+    return name !== selected.name || subject !== selected.subject || html !== selected.htmlBody;
+  }, [selected, name, subject, html]);
 
   const isShared = selected?.reportType === SHARED_TEMPLATE_TYPE;
   // Shared templates have no report of their own: preview against the picked / deep-linked / first report.
   const previewReport = isShared ? previewReportPick ?? reportParam ?? reports[0]?.id : selected?.reportType;
-  const previewReportName = reports.find((r) => r.id === previewReport)?.name ?? previewReport;
 
-  const usedVarsSet = useMemo(() => {
-    const activeBody = mode === "text" ? text : html;
-    return new Set([...extractVariables(subject), ...extractVariables(activeBody)]);
-  }, [mode, subject, html, text]);
-
-  // Subject and text body are rendered without the HTML fragments; the HTML body gets them too.
   const unknownVars = useMemo(() => {
     const plain = new Set<string>([...PLAIN_VARS, ...pluginVars]);
-    const body = mode === "text" ? plain : new Set<string>([...plain, ...HTML_BLOCK_VARS]);
-    const unknown = new Set([
-      ...extractVariables(subject).filter((v) => !plain.has(v)),
-      ...extractVariables(mode === "text" ? text : html).filter((v) => !body.has(v)),
-    ]);
-    return [...unknown];
-  }, [mode, subject, html, text, pluginVars]);
-
-  const syntaxWarning = useMemo(() => {
-    const activeBody = mode === "text" ? text : html;
-    if (hasUnclosedBraces(subject) || hasUnclosedBraces(activeBody)) {
-      return "Unclosed {{variable}} braces detected.";
-    }
-    return null;
-  }, [mode, subject, html, text]);
-
-  const editorVariableOptions = useMemo<EditorVariableOption[]>(() => {
-    const out: EditorVariableOption[] = [];
-    for (const v of pluginVars) {
-      out.push({ name: v, group: "report", sample: sampleValues[v], description: describePluginVar(v) });
-    }
-    for (const v of HTML_BLOCK_VARS) {
-      out.push({ name: v, group: "fragment", sample: "HTML block", description: VAR_DESCRIPTIONS[v] });
-    }
-    for (const v of CORE_VARS) {
-      out.push({ name: v, group: "core", sample: sampleValues[v], description: VAR_DESCRIPTIONS[v] });
-    }
-    return out;
-  }, [pluginVars, sampleValues]);
-
-  const inspectorItems = useMemo<VariableItem[]>(() => {
-    const item = (name: string, group: VariableItem["group"], description: string, sample?: string): VariableItem => ({
-      name,
-      group,
-      description,
-      sample,
-      used: usedVarsSet.has(name),
-    });
-    const blockVars = mode === "text" ? TEXT_BLOCK_VARS : HTML_BLOCK_VARS;
-    const blockSample = mode === "text" ? "Plain-text block" : "Rendered HTML";
+    const body = new Set<string>([...plain, ...HTML_BLOCK_VARS, ...ORG_FIELDS]);
     return [
-      ...CONTEXT_VARS.map((v) => item(v, "context", VAR_DESCRIPTIONS[v], sampleValues[v])),
-      ...TREND_VARS.map((v) => item(v, "trend", VAR_DESCRIPTIONS[v], sampleValues[v])),
-      ...blockVars.map((v) => item(v, "block", VAR_DESCRIPTIONS[v], blockSample)),
-      // Core names win over same-named plugin variables in buildVars(), so skip duplicates.
-      ...pluginVars
-        .filter((v) => !PLAIN_VARS.includes(v))
-        .map((v) => item(v, "report", describePluginVar(v), sampleValues[v])),
+      ...new Set([
+        ...extractVariables(subject).filter((v) => !plain.has(v)),
+        ...extractVariables(html).filter((v) => !body.has(v)),
+      ]),
     ];
-  }, [pluginVars, sampleValues, usedVarsSet, mode]);
+  }, [subject, html, pluginVars]);
 
-  const insertTargetLabel = mode === "visual" ? "Copy to clipboard" : mode === "html" ? "HTML cursor" : "Text cursor";
+  const syntaxWarning = hasUnclosedBraces(subject) || hasUnclosedBraces(html) ? "A {{field}} is missing its closing braces." : null;
 
-  // Auto-scale desktop preview container cleanly via ResizeObserver.
+  const editorVariableOptions = useMemo<EditorVariableOption[]>(
+    () => [
+      ...pluginVars.map((v) => ({ name: v, group: "report" as const, sample: sampleValues[v], description: fieldLabel(v) })),
+      ...HTML_BLOCK_VARS.map((v) => ({ name: v, group: "fragment" as const, description: fieldLabel(v) })),
+      ...PLAIN_VARS.map((v) => ({ name: v, group: "core" as const, sample: sampleValues[v], description: fieldLabel(v) })),
+    ],
+    [pluginVars, sampleValues],
+  );
+
+  const fieldGroups = useMemo(() => {
+    const sample = (name: string) => (HTML_BLOCK_VARS.includes(name as never) ? "block" : sampleValues[name]);
+    const org = new Set(organizationVars);
+    const core = new Set<string>([...PLAIN_VARS, ...HTML_BLOCK_VARS]);
+    return [
+      { title: "Every report", fields: REPORT_FIELDS.map((name) => ({ name, sample: sample(name) })) },
+      {
+        title: "This report",
+        fields: pluginVars.filter((v) => !core.has(v) && !org.has(v)).map((name) => ({ name, sample: sample(name) })),
+      },
+      {
+        title: "Organization",
+        fields: ["organization_name", ...organizationVars].map((name) => ({ name, sample: sample(name) })),
+      },
+    ];
+  }, [pluginVars, organizationVars, sampleValues]);
+
   useEffect(() => {
     const el = previewWrapRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const updateWidth = () => {
-      const next = el.clientWidth;
-      if (next > 0) setPreviewContainerWidth(next);
-    };
-    const ro = new ResizeObserver(updateWidth);
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth > 0) setPreviewContainerWidth(el.clientWidth);
+    });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [loaded, previewDevice, mode]);
+  }, [loaded, previewDevice, tab]);
 
-  const desktopScale = useMemo(() => {
-    if (previewContainerWidth <= 0) return 1;
-    return Math.min(1, Math.max(0.45, (previewContainerWidth - 8) / DESKTOP_CANVAS_PX));
-  }, [previewContainerWidth]);
+  // Fill the box when it is wider than an email; shrink to fit when it is narrower.
+  const canvasWidth = Math.max(DESKTOP_CANVAS_PX, previewContainerWidth - 34);
+  const desktopScale = Math.min(1, Math.max(0.45, (previewContainerWidth - 34) / canvasWidth));
 
   const loadVersions = useCallback(async (templateId: string) => {
     const seq = ++versionsSeq.current;
@@ -319,7 +325,6 @@ function TemplatesEditor() {
       setName(t.name);
       setSubject(t.subject);
       setHtml(t.htmlBody);
-      setText(t.textBody ?? "");
       setMsg(null);
       setFieldErrors({});
       setConfirmReset(false);
@@ -342,7 +347,6 @@ function TemplatesEditor() {
     [applySelected],
   );
 
-  // State is only set in the promise callback, never synchronously in the effect body.
   useEffect(() => {
     let active = true;
     void fetchTemplatesAndReports().then((r) => {
@@ -355,9 +359,7 @@ function TemplatesEditor() {
 
   useEffect(() => {
     if (!isDirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [isDirty]);
@@ -368,7 +370,6 @@ function TemplatesEditor() {
     const ctrl = new AbortController();
     previewAbort.current = ctrl;
     const seq = ++previewSeq.current;
-    const apiMode = mode === "text" ? "text" : "html";
     setPreviewLoading(true);
     setPreviewError(null);
     try {
@@ -376,36 +377,28 @@ function TemplatesEditor() {
         method: "POST",
         headers: { "content-type": "application/json" },
         signal: ctrl.signal,
-        body: JSON.stringify(
-          apiMode === "html"
-            ? { mode: "html", dataSource: previewDataSource, htmlBody: html, subject, reportType: previewReport }
-            : { mode: "text", dataSource: previewDataSource, textBody: text, subject, reportType: previewReport },
-        ),
+        body: JSON.stringify({ mode: "html", dataSource: previewDataSource, htmlBody: html, subject, reportType: previewReport }),
       });
       const data = await res.json();
       if (seq !== previewSeq.current) return;
       if (!res.ok || !data.success) {
         setPreviewError(data.error?.message ?? `Preview failed (${res.status})`);
       } else {
-        if (apiMode === "html") setPreviewHtml(data.data.html ?? "");
-        else setPreviewText(data.data.text ?? "");
+        setPreviewHtml(data.data.html ?? "");
         setPreviewSubject(data.data.subject ?? "");
-        if (Array.isArray(data.data.availableVars)) {
-          setPluginVars(data.data.availableVars as string[]);
-        }
+        if (Array.isArray(data.data.availableVars)) setPluginVars(data.data.availableVars as string[]);
+        if (Array.isArray(data.data.organizationVars)) setOrganizationVars(data.data.organizationVars as string[]);
         if (data.data.sampleValues && typeof data.data.sampleValues === "object") {
           setSampleValues(data.data.sampleValues as Record<string, string>);
         }
       }
     } catch (err) {
       if ((err as { name?: string })?.name === "AbortError") return;
-      if (seq === previewSeq.current) {
-        setPreviewError(err instanceof Error ? err.message : "Preview request failed");
-      }
+      if (seq === previewSeq.current) setPreviewError(err instanceof Error ? err.message : "Preview request failed");
     } finally {
       if (seq === previewSeq.current) setPreviewLoading(false);
     }
-  }, [mode, previewDataSource, html, text, subject, selected, previewReport]);
+  }, [previewDataSource, html, subject, selected, previewReport]);
 
   useEffect(() => {
     if (!selected) return;
@@ -419,7 +412,7 @@ function TemplatesEditor() {
     if (!name.trim()) errs.name = "Template name is required";
     if (!subject.trim()) errs.subject = "Subject cannot be blank";
     else if (/[\r\n]/.test(subject)) errs.subject = "Subject must be a single line";
-    if (!html.trim()) errs.htmlBody = "HTML body cannot be blank";
+    if (!html.trim()) errs.htmlBody = "The email body cannot be blank";
     return errs;
   }, [name, subject, html]);
 
@@ -428,14 +421,13 @@ function TemplatesEditor() {
     const errs = validateFields();
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
-      setMsg("Error: Fix validation errors before saving.");
+      setMsg("Error: Fix the fields marked in red before saving.");
       return;
     }
     setSaving(true);
     setMsg(null);
     setFieldErrors({});
     try {
-      const normalizedText = text.trim() === "" ? null : text;
       const res = await fetch(`/api/templates/${selected.id}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
@@ -443,7 +435,7 @@ function TemplatesEditor() {
           name: name.trim(),
           subject: subject.trim(),
           htmlBody: html,
-          textBody: normalizedText,
+          textBody: selected.textBody,
           language: selected.language,
         }),
       });
@@ -454,7 +446,6 @@ function TemplatesEditor() {
         setName(updated.name);
         setSubject(updated.subject);
         setHtml(updated.htmlBody);
-        setText(updated.textBody ?? "");
         setTemplates((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
         setMsg("Saved.");
         void loadVersions(updated.id);
@@ -467,9 +458,8 @@ function TemplatesEditor() {
     } finally {
       setSaving(false);
     }
-  }, [selected, saving, validateFields, name, subject, html, text, loadVersions]);
+  }, [selected, saving, validateFields, name, subject, html, loadVersions]);
 
-  // Cmd/Ctrl+S keyboard shortcut to save.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
@@ -487,7 +477,6 @@ function TemplatesEditor() {
     setCloning(true);
     setMsg(null);
     try {
-      const normalizedText = text.trim() === "" ? null : text;
       const res = await fetch("/api/templates", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -496,7 +485,7 @@ function TemplatesEditor() {
           reportType: selected.reportType,
           subject: subject.trim() || selected.subject,
           htmlBody: html.trim() ? html : selected.htmlBody,
-          textBody: normalizedText,
+          textBody: selected.textBody,
           isDefault: false,
           language: selected.language,
         }),
@@ -506,9 +495,9 @@ function TemplatesEditor() {
         const created: Template = data.data;
         setTemplates((prev) => [...prev, created]);
         applySelected(created);
-        setMsg("Cloned template.");
+        setMsg("Made a copy.");
       } else {
-        setMsg(`Error: ${data.error?.message ?? "Clone failed"}`);
+        setMsg(`Error: ${data.error?.message ?? "Copy failed"}`);
       }
     } catch (err) {
       setMsg(`Error: ${err instanceof Error ? err.message : String(err)}`);
@@ -527,7 +516,7 @@ function TemplatesEditor() {
       if (data.success) {
         const remaining = templates.filter((t) => t.id !== selected.id);
         setTemplates(remaining);
-        if (remaining[0]) applySelected(remaining[0]);
+        if (remaining[0]) applySelected(remaining.find(isSharedDefault) ?? remaining[0]);
         else setSelected(null);
       } else {
         setMsg(`Error: ${data.error?.message ?? "Delete failed"}`);
@@ -550,7 +539,7 @@ function TemplatesEditor() {
         const updated: Template = data.data;
         setTemplates((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
         applySelected(updated);
-        setMsg("Reset to built-in default.");
+        setMsg("Reset to the built-in default.");
       } else {
         setMsg(`Error: ${data.error?.message ?? "Reset failed"}`);
       }
@@ -602,11 +591,11 @@ function TemplatesEditor() {
         }),
       });
       const data = await res.json();
-      if (data.success) {
-        setTestSendMsg({ ok: true, text: `Sent test email to ${data.data.to}.` });
-      } else {
-        setTestSendMsg({ ok: false, text: data.error?.message ?? "Could not send test email." });
-      }
+      setTestSendMsg(
+        data.success
+          ? { ok: true, text: `Sent a test email to ${data.data.to}.` }
+          : { ok: false, text: data.error?.message ?? "Could not send the test email." },
+      );
     } catch (err) {
       setTestSendMsg({ ok: false, text: err instanceof Error ? err.message : "Test send failed" });
     } finally {
@@ -614,50 +603,84 @@ function TemplatesEditor() {
     }
   }
 
-  function insertVar(variable: string) {
+  function insertField(variable: string) {
     const token = `{{${variable}}}`;
-    if (focusedField.current === "subject") {
-      const target = subjectRef.current;
-      if (target && typeof target.selectionStart === "number" && typeof target.selectionEnd === "number") {
-        const start = target.selectionStart;
-        const end = target.selectionEnd;
-        setSubject(`${subject.slice(0, start)}${token}${subject.slice(end)}`);
-        requestAnimationFrame(() => {
-          target.focus();
-          target.setSelectionRange(start + token.length, start + token.length);
-        });
-        return;
-      }
-      setSubject(`${subject}${token}`);
-      return;
-    }
-
-    if (mode === "html" && codeEditorRef.current) {
-      codeEditorRef.current.insertText(token);
-      return;
-    }
-
-    if (mode === "visual") {
-      void navigator.clipboard?.writeText(token).catch(() => {});
-      setMsg(`Copied ${token} — paste into Subject, Custom intro, or Footer.`);
-      return;
-    }
-
-    const target = textRef.current;
-    if (target && typeof target.selectionStart === "number" && typeof target.selectionEnd === "number") {
+    const target = subjectRef.current;
+    if (focusedField.current === "subject" && target && typeof target.selectionStart === "number") {
       const start = target.selectionStart;
-      const end = target.selectionEnd;
-      setText(`${text.slice(0, start)}${token}${text.slice(end)}`);
+      const end = target.selectionEnd ?? start;
+      setSubject(`${subject.slice(0, start)}${token}${subject.slice(end)}`);
       requestAnimationFrame(() => {
         target.focus();
         target.setSelectionRange(start + token.length, start + token.length);
       });
       return;
     }
-    setText(`${text}${token}`);
+    codeEditorRef.current?.insertText(token);
   }
 
+  // Markdown is the default. "Edit the HTML by hand" turns the Markdown into the same HTML the
+  // email gets, so nothing is lost; going back to Markdown starts from the saved Markdown or the default.
+  function toHtml() {
+    if (!md) return;
+    setHtml(markdownToEmailHtml(md));
+    setMsg("This template is now HTML. Nothing changes until you save.");
+  }
 
+  function toMarkdown() {
+    setHtml(selected && isMarkdownTemplate(selected.htmlBody) ? selected.htmlBody : STARTER_MARKDOWN_TEMPLATE);
+    setMsg("Back to Markdown. Nothing changes until you save.");
+    setTab("write");
+  }
+
+  function bodyEditor(kind: "markdown" | "html", value: string, onChange: (next: string) => void) {
+    return (
+      <div>
+        <div className="flex flex-wrap items-center gap-1 border-b border-border-subtle bg-surface-2/40 px-4 py-2">
+          {kind === "markdown" &&
+            TOOLBAR.map((b) => (
+              <button
+                key={b.title}
+                type="button"
+                title={b.title}
+                aria-label={b.title}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => codeEditorRef.current && b.run(codeEditorRef.current)}
+                className={cn("min-w-8 rounded-md px-2 py-1 text-sm text-fg-muted hover:bg-surface-2 hover:text-fg", b.className)}
+              >
+                {b.label}
+              </button>
+            ))}
+          <div className="ml-auto">
+            <InsertFieldMenu groups={fieldGroups} onPick={insertField} />
+          </div>
+        </div>
+        <div className="p-4">
+          <TemplateCodeEditor
+            key={kind}
+            ref={codeEditorRef}
+            value={value}
+            onChange={onChange}
+            variables={editorVariableOptions}
+            kind={kind}
+            fieldLabel={kind === "markdown" ? fieldLabel : undefined}
+            testId={kind === "markdown" ? "editor-markdown" : "editor-html"}
+            onFocus={() => {
+              focusedField.current = "body";
+            }}
+            onBlur={() => setFieldErrors(validateFields())}
+          />
+          <div className="mt-2 space-y-1 text-[13px]">
+            {fieldErrors.htmlBody && <p className="text-danger">{fieldErrors.htmlBody}</p>}
+            {syntaxWarning && <p className="text-warning">{syntaxWarning}</p>}
+            {unknownVars.length > 0 && (
+              <p className="text-warning">These fields are not known and will be empty: {unknownVars.map((v) => `{{${v}}}`).join(", ")}</p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const inspectedVersion = versions.find((v) => v.id === inspectVersionId) ?? null;
 
@@ -666,383 +689,223 @@ function TemplatesEditor() {
       <EmptyState
         title="Could not load templates"
         hint={loadError}
-        action={<Button variant="outline" size="sm" onClick={() => void fetchTemplatesAndReports().then(applyLoaded)}>Retry</Button>}
+        action={
+          <Button variant="outline" size="sm" onClick={() => void fetchTemplatesAndReports().then(applyLoaded)}>
+            Retry
+          </Button>
+        }
       />
     );
   }
   if (loaded && templates.length === 0) {
     return <EmptyState title="No templates" hint="The shared report template is created on first run." />;
   }
-  if (!loaded) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-96" /><Skeleton className="h-96" />
-      </div>
+  if (!loaded) return <Skeleton className="h-96" />;
+
+  const tabClass = (t: Tab) =>
+    cn(
+      "-mb-px border-b-2 px-3.5 py-2 text-sm font-medium transition-colors",
+      tab === t ? "border-primary text-fg" : "border-transparent text-fg-muted hover:text-fg",
     );
-  }
 
   return (
     <div className="space-y-3">
-      {/* Studio top bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs">
-        <div className="flex items-center gap-2.5">
-          {selected && (
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate font-semibold text-fg">{selected.name}</span>
-              <span className="hidden font-mono text-[12px] text-fg-muted sm:inline">{scopeLabel(selected.reportType)}</span>
-              {isSharedDefault(selected) && <Badge className="text-success/90">shared default</Badge>}
-              {isDirty && <Badge className="border-warning/40 bg-warning/10 text-warning">Unsaved</Badge>}
-            </div>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {selected && (confirmReset ? (
-            <>
-              <Button variant="danger" size="sm" onClick={() => void resetToDefault()} disabled={resetting} data-testid="confirm-reset-template">
-                {resetting ? "Resetting…" : "Confirm reset"}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setConfirmReset(false)}>Cancel</Button>
-            </>
-          ) : (
-            <Button variant="ghost" size="sm" onClick={() => setConfirmReset(true)} disabled={resetting} data-testid="reset-template">
-              Reset
-            </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Select
+          aria-label="Template"
+          value={selected?.id ?? ""}
+          onChange={(e) => {
+            const t = templates.find((x) => x.id === e.target.value);
+            if (t) applySelected(t);
+          }}
+          className="w-auto max-w-full"
+          data-testid="template-picker"
+        >
+          {templates.map((t) => (
+            <option key={t.id} value={t.id}>
+              {templateLabel(t)}
+            </option>
           ))}
-          <Button variant="outline" size="sm" onClick={() => void cloneSelected()} disabled={!selected || cloning} data-testid="clone-template">
-            {cloning ? "Cloning…" : "Clone"}
+        </Select>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setTestSendOpen((v) => !v);
+              setTestSendMsg(null);
+            }}
+            data-testid="template-test-send-toggle"
+          >
+            <IconSend className="h-3.5 w-3.5" /> Send test
           </Button>
-          {selected && !selected.isDefault && (
-            <Button variant="ghost" size="sm" onClick={() => void deleteSelected()} disabled={deleting} data-testid="delete-template">
-              Delete
-            </Button>
-          )}
+          <Button onClick={() => void save()} disabled={saving || !isDirty} data-testid="save-template">
+            <IconSave className="h-3.5 w-3.5" /> {saving ? "Saving…" : "Save"}
+          </Button>
         </div>
       </div>
 
-      <div className="space-y-4">
-        {/* Dual-Mode Studio Editor panel */}
-        <Card className="min-w-0">
-          <CardHeader>
-            <div className="min-w-0">
-              <CardTitle>Studio</CardTitle>
-              <p className="mt-0.5 text-[12px] text-fg-muted/75">
-                {mode === "visual"
-                  ? "Configure layout & branding visually"
-                  : mode === "html"
-                    ? "Syntax-highlighted HTML · Type {{ for variables"
-                    : "Plain-text preview & export body"}
-              </p>
-            </div>
-            <Select
-              aria-label="Edit as"
-              value={mode}
-              onChange={(e) => setMode(e.target.value as Mode)}
-              className="w-auto"
-              data-testid="template-mode"
-            >
-              <option value="visual">Visual</option>
-              <option value="html">HTML</option>
-              <option value="text">Text</option>
-            </Select>
-          </CardHeader>
-
-          <CardContent className="space-y-4">
-            <div className="grid gap-3">
-              <div>
-                <Label>Template name</Label>
-                <Input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  onBlur={() => setFieldErrors(validateFields())}
-                  className="text-xs"
-                  data-testid="template-name"
-                />
-                {fieldErrors.name && <p className="mt-1 text-[12px] text-danger">{fieldErrors.name}</p>}
-              </div>
-
-              <div>
-                <Label>Subject line</Label>
-                <Input
-                  ref={subjectRef}
-                  value={subject}
-                  onFocus={() => { focusedField.current = "subject"; }}
-                  onBlur={() => setFieldErrors(validateFields())}
-                  onChange={(e) => setSubject(e.target.value)}
-                  className="font-mono text-xs"
-                  data-testid="template-subject"
-                />
-                {fieldErrors.subject && <p className="mt-1 text-[12px] text-danger">{fieldErrors.subject}</p>}
-              </div>
-            </div>
-
-            {mode === "visual" ? (
-              <TemplateVisualComposer html={html} onApplyHtml={setHtml} />
-            ) : mode === "html" ? (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Label className="mb-0">HTML source</Label>
-                  <button
-                    type="button"
-                    onClick={() => setHtml((src) => formatHtmlSource(src))}
-                    data-testid="format-html"
-                    className="rounded border border-border-subtle bg-surface-2 px-2 py-0.5 text-[12px] font-medium text-fg-muted transition-colors hover:border-border hover:text-fg"
-                  >
-                    Format HTML
-                  </button>
-                </div>
-                <TemplateCodeEditor
-                  ref={codeEditorRef}
-                  value={html}
-                  onChange={setHtml}
-                  variables={editorVariableOptions}
-                  testId="editor-html"
-                  onFocus={() => { focusedField.current = "body"; }}
-                  onBlur={() => setFieldErrors(validateFields())}
-                />
-              </div>
-            ) : (
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <Label>Plain-text body</Label>
-                  <span className="text-[11px] text-fg-muted/70">Used for text preview &amp; export (live emails use HTML)</span>
-                </div>
-                <Textarea
-                  ref={textRef}
-                  value={text}
-                  onFocus={() => { focusedField.current = "body"; }}
-                  onChange={(e) => setText(e.target.value)}
-                  className="min-h-[380px]"
-                  data-testid="editor-text"
-                  placeholder="Plain-text alternative…"
-                />
-              </div>
-            )}
-
-            {fieldErrors.htmlBody && <p className="text-[12px] text-danger">{fieldErrors.htmlBody}</p>}
-            {syntaxWarning && <p className="text-[12px] text-warning">{syntaxWarning}</p>}
-            {unknownVars.length > 0 && (
-              <p className="text-[12px] text-warning/90">
-                Unrecognized tokens (will render blank unless emitted by report): {unknownVars.map((v) => `{{${v}}}`).join(", ")}
-              </p>
-            )}
-
-            {/* Tabbed, Searchable Variable Inspector */}
-            <TemplateVariableInspector
-              items={inspectorItems}
-              reportLabel={previewReportName}
-              shared={isShared}
-              insertTargetLabel={insertTargetLabel}
-              onInsert={insertVar}
-            />
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={() => void save()} disabled={saving} data-testid="save-template">
-                <IconSave className="h-3.5 w-3.5" /> {saving ? "Saving…" : "Save template"}
-              </Button>
-              <span className="text-[12px] text-fg-muted/60">⌘S / Ctrl+S</span>
-              {msg && (
-                <span className={`text-xs ${msg.startsWith("Error") ? "text-danger" : "text-fg-muted"}`} data-testid="template-save-msg">
-                  {msg}
-                </span>
-              )}
-            </div>
-
-            {/* Version history (progressive disclosure) */}
-            <div className="border-t border-border-subtle pt-3" data-testid="version-history">
-              <button
-                type="button"
-                onClick={() => setShowHistory((s) => !s)}
-                className="flex w-full items-center justify-between text-xs font-medium text-fg-muted hover:text-fg"
-              >
-                <span>Version history ({versions.length})</span>
-                <span>{showHistory ? "−" : "+"}</span>
-              </button>
-              {showHistory && (
-                <div className="mt-2.5 space-y-2">
-                  {versions.length === 0 ? (
-                    <p className="text-xs text-fg-muted/60">No previous versions yet — saving content changes creates a snapshot.</p>
-                  ) : (
-                    <ul className="max-h-56 divide-y divide-border-subtle overflow-auto rounded-lg border border-border-subtle">
-                      {versions.map((v) => (
-                        <li key={v.id} className="space-y-2 px-3 py-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <span className="font-mono text-[12px] text-fg">v{v.version}</span>
-                              <span className="ml-2 truncate text-[12px] text-fg-muted/80">{v.subject}</span>
-                              <span className="ml-2 text-[11px] text-fg-muted/50">{new Date(v.createdAt).toLocaleString()}</span>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setInspectVersionId((id) => (id === v.id ? null : v.id))}
-                              >
-                                {inspectVersionId === v.id ? "Hide" : "Inspect"}
-                              </Button>
-                              {confirmRevertId === v.id ? (
-                                <>
-                                  <Button
-                                    variant="danger"
-                                    size="sm"
-                                    disabled={reverting !== null}
-                                    data-testid={`revert-${v.version}`}
-                                    onClick={() => void revert(v.id)}
-                                  >
-                                    {reverting === v.id ? "Reverting…" : "Confirm"}
-                                  </Button>
-                                  <Button variant="ghost" size="sm" onClick={() => setConfirmRevertId(null)}>Cancel</Button>
-                                </>
-                              ) : (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={reverting !== null}
-                                  data-testid={`revert-${v.version}`}
-                                  onClick={() => setConfirmRevertId(v.id)}
-                                >
-                                  Revert
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                          {inspectedVersion?.id === v.id && (
-                            <pre className="max-h-36 overflow-auto rounded-md border border-border-subtle bg-surface-2/60 p-2 font-mono text-[12px] text-fg-muted">
-                              {mode === "text" ? v.textBody ?? "(empty plain-text body)" : v.htmlBody}
-                            </pre>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-            </div>
-          </CardContent>
+      {testSendOpen && (
+        <Card className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
+          <Input
+            type="email"
+            value={testTo}
+            onChange={(e) => setTestTo(e.target.value)}
+            placeholder="Send to (empty uses the admin contact)"
+            className="min-w-[220px] flex-1"
+            data-testid="template-test-to"
+          />
+          <Button type="button" disabled={sendingTest} onClick={() => void sendTestDraft()} data-testid="template-test-send-btn">
+            {sendingTest ? "Sending…" : "Send"}
+          </Button>
+          {testSendMsg && (
+            <span className={cn("w-full text-[13px]", testSendMsg.ok ? "text-success" : "text-danger")}>{testSendMsg.text}</span>
+          )}
         </Card>
+      )}
 
-        {/* Auto-scaled Desktop / Mobile & Live Tenant Preview panel */}
-        <Card className="min-w-0">
-          <CardHeader className="flex-wrap gap-2">
+      {msg && (
+        <p className={cn("text-[13px]", msg.startsWith("Error") ? "text-danger" : "text-fg-muted")} data-testid="template-save-msg">
+          {msg}
+        </p>
+      )}
+
+      <Card className="min-w-0 overflow-visible">
+        <div className="space-y-4 border-b border-border-subtle px-5 py-4">
+          {selected && !isSharedDefault(selected) && (
             <div>
-              <CardTitle>Live preview</CardTitle>
-              <span className="text-[11px] uppercase tracking-wider text-fg-muted/70">
-                {previewLoading
-                  ? "rendering…"
-                  : `${mode === "text" ? "text" : previewDevice} · ${previewDataSource === "live" ? "live tenant" : "fixture data"}`}
-              </span>
+              <Label htmlFor="template-name">Name</Label>
+              <Input
+                id="template-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onBlur={() => setFieldErrors(validateFields())}
+                data-testid="template-name"
+              />
+              {fieldErrors.name && <p className="mt-1 text-[13px] text-danger">{fieldErrors.name}</p>}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+          )}
+          <div>
+            <Label htmlFor="template-subject">Subject</Label>
+            <Input
+              id="template-subject"
+              ref={subjectRef}
+              value={subject}
+              onFocus={() => {
+                focusedField.current = "subject";
+              }}
+              onBlur={() => setFieldErrors(validateFields())}
+              onChange={(e) => setSubject(e.target.value)}
+              className="font-mono text-[13px]"
+              data-testid="template-subject"
+            />
+            {fieldErrors.subject && <p className="mt-1 text-[13px] text-danger">{fieldErrors.subject}</p>}
+          </div>
+        </div>
+
+        <div role="tablist" className="flex gap-1 border-b border-border-subtle px-4">
+          {(
+            [
+              ["write", "Write"],
+              ["html", "HTML"],
+              ["preview", "Preview"],
+            ] as const
+          ).map(([t, label]) => (
+            <button key={t} type="button" role="tab" aria-selected={tab === t} className={tabClass(t)} onClick={() => setTab(t)} data-testid={`tab-${t}`}>
+              {label}
+              {t === "write" && isDirty ? " •" : ""}
+            </button>
+          ))}
+        </div>
+
+        {tab === "write" &&
+          (md ? (
+            bodyEditor("markdown", md.body, (body) => setHtml(`${mdHeader}${body}`))
+          ) : (
+            <FormatNotice
+              text="This template is written in HTML. Edit it in the HTML tab, or start over in Markdown."
+              action="Write in Markdown instead"
+              onClick={toMarkdown}
+              testId="to-markdown"
+            />
+          ))}
+
+        {tab === "html" &&
+          (md ? (
+            <div>
+              <FormatNotice
+                text="This is the HTML Argus makes from what you wrote. To change the HTML by hand, switch this template to HTML."
+                action="Edit the HTML by hand"
+                onClick={toHtml}
+                testId="to-html"
+              />
+              <div className="px-4 pb-4">
+                <TemplateCodeEditor key="html-generated" value={generatedHtml} onChange={() => {}} variables={[]} readOnly testId="html-generated" />
+              </div>
+            </div>
+          ) : (
+            bodyEditor("html", html, setHtml)
+          ))}
+
+        {tab === "preview" && (
+          <div>
+            <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle px-5 py-2.5 text-[13px] text-fg-muted">
+              <span>Preview with</span>
               {isShared && reports.length > 0 && (
                 <Select
                   aria-label="Preview as report"
                   value={previewReport ?? ""}
                   onChange={(e) => setPreviewReportPick(e.target.value)}
-                  className="h-7 max-w-[180px] py-0 text-[12px]"
+                  className="h-8 w-auto max-w-[260px] py-0 text-[13px]"
                   data-testid="preview-report"
                 >
                   {reports.map((r) => (
-                    <option key={r.id} value={r.id}>{r.name}</option>
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
                   ))}
                 </Select>
               )}
-              {mode !== "text" && (
-                <Select
-                  aria-label="Preview size"
-                  value={previewDevice}
-                  onChange={(e) => setPreviewDevice(e.target.value as PreviewDevice)}
-                  className="h-7 w-auto py-0 text-[12px]"
-                  data-testid="preview-device"
-                >
-                  <option value="desktop">Desktop</option>
-                  <option value="mobile">Mobile</option>
-                </Select>
-              )}
-
               <Select
                 aria-label="Preview data"
                 value={previewDataSource}
                 onChange={(e) => setPreviewDataSource(e.target.value as PreviewDataSource)}
-                className="h-7 w-auto py-0 text-[12px]"
+                className="h-8 w-auto py-0 text-[13px]"
                 data-testid="preview-source"
               >
                 <option value="fixture">Sample data</option>
                 <option value="live">Live tenant data</option>
               </Select>
-
-              {mode !== "text" && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setTestSendOpen((v) => !v);
-                    setTestSendMsg(null);
-                  }}
-                  data-testid="template-test-send-toggle"
-                >
-                  <IconSend className="h-3 w-3" /> Test
-                </Button>
-              )}
+              <Select
+                aria-label="Preview size"
+                value={previewDevice}
+                onChange={(e) => setPreviewDevice(e.target.value as PreviewDevice)}
+                className="ml-auto h-8 w-auto py-0 text-[13px]"
+                data-testid="preview-device"
+              >
+                <option value="desktop">Desktop</option>
+                <option value="mobile">Mobile</option>
+              </Select>
             </div>
-          </CardHeader>
-
-          {testSendOpen && mode !== "text" && (
-            <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-surface-2/40 px-4 py-2.5 text-xs">
-              <Input
-                type="email"
-                value={testTo}
-                onChange={(e) => setTestTo(e.target.value)}
-                placeholder="Recipient email (defaults to Admin Contact)"
-                className="h-8 min-w-[200px] flex-1 text-xs"
-                data-testid="template-test-to"
-              />
-              <Button type="button" size="sm" disabled={sendingTest} onClick={() => void sendTestDraft()} data-testid="template-test-send-btn">
-                {sendingTest ? "Sending…" : "Send test email"}
-              </Button>
-              {testSendMsg && (
-                <span className={`w-full text-[12px] ${testSendMsg.ok ? "text-success" : "text-danger"}`}>
-                  {testSendMsg.ok ? "✓ " : "✕ "}
-                  {testSendMsg.text}
-                </span>
-              )}
+            <div className="border-b border-border-subtle px-5 py-2 text-[13px]">
+              <span className="text-fg-muted">Subject: </span>
+              <span className="text-fg" data-testid="preview-subject">
+                {previewSubject || "—"}
+              </span>
+              {previewLoading && <span className="ml-2 text-fg-muted">updating…</span>}
             </div>
-          )}
-
-          <div className="border-b border-border-subtle bg-surface-2/40 px-4 py-2 text-xs">
-            <span className="text-fg-muted">Subject: </span>
-            <span className="font-mono text-fg" data-testid="preview-subject">{previewSubject || "—"}</span>
-          </div>
-          {previewError && (
-            <div className="border-b border-danger/30 bg-danger/10 px-4 py-2 text-xs text-danger" data-testid="preview-error">
-              {previewError}
-            </div>
-          )}
-          <CardContent className="p-2">
-            <div ref={previewWrapRef} className="w-full">
-              {mode === "text" ? (
-                <pre
-                  className="h-[540px] overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2/50 p-4 font-mono text-xs leading-relaxed text-fg-muted"
-                  data-testid="preview-text"
-                >
-                  {previewText}
-                </pre>
-              ) : previewDevice === "mobile" ? (
-                <div className="flex justify-center overflow-auto rounded-lg bg-bg-subtle/60 p-3">
-                  <div className="w-[375px] max-w-full overflow-hidden rounded-xl border border-border bg-white shadow-sm">
-                    <iframe
-                      title="preview"
-                      sandbox=""
-                      srcDoc={previewHtml}
-                      className="h-[540px] w-full border-0 bg-white"
-                      data-testid="preview-html"
-                    />
-                  </div>
+            {previewError && (
+              <div className="border-b border-danger/30 bg-danger/10 px-5 py-2 text-[13px] text-danger" data-testid="preview-error">
+                {previewError}
+              </div>
+            )}
+            <div ref={previewWrapRef} className="bg-bg-subtle/60 p-4">
+              {previewDevice === "mobile" ? (
+                <div className="mx-auto w-[375px] max-w-full overflow-hidden rounded-xl border border-border bg-white shadow-sm">
+                  <iframe title="preview" sandbox="" srcDoc={previewHtml} className="w-full border-0 bg-white" style={{ height: PREVIEW_HEIGHT }} data-testid="preview-html" />
                 </div>
               ) : (
-                <div
-                  className="relative w-full overflow-hidden rounded-lg border border-border-subtle bg-white"
-                  style={{ height: `${DESKTOP_PREVIEW_HEIGHT}px` }}
-                >
+                <div className="relative w-full overflow-hidden rounded-lg border border-border-subtle bg-white" style={{ height: PREVIEW_HEIGHT }}>
                   <iframe
                     title="preview"
                     sandbox=""
@@ -1050,8 +913,8 @@ function TemplatesEditor() {
                     data-testid="preview-html"
                     className="border-0 bg-white"
                     style={{
-                      width: `${DESKTOP_CANVAS_PX}px`,
-                      height: `${Math.round(DESKTOP_PREVIEW_HEIGHT / desktopScale)}px`,
+                      width: `${canvasWidth}px`,
+                      height: `${Math.round(PREVIEW_HEIGHT / desktopScale)}px`,
                       transform: `scale(${desktopScale})`,
                       transformOrigin: "top left",
                     }}
@@ -1059,9 +922,84 @@ function TemplatesEditor() {
                 </div>
               )}
             </div>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle px-5 py-3 text-[13px] text-fg-muted">
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className="hover:text-fg" onClick={() => setShowHistory((s) => !s)} data-testid="version-history-toggle">
+              Version history ({versions.length})
+            </button>
+            <button type="button" className="hover:text-fg disabled:opacity-50" disabled={cloning} onClick={() => void cloneSelected()} data-testid="clone-template">
+              {cloning ? "Copying…" : "Make a copy"}
+            </button>
+            {confirmReset ? (
+              <span className="flex items-center gap-2">
+                <button type="button" className="text-danger" disabled={resetting} onClick={() => void resetToDefault()} data-testid="confirm-reset-template">
+                  {resetting ? "Resetting…" : "Confirm reset"}
+                </button>
+                <button type="button" className="hover:text-fg" onClick={() => setConfirmReset(false)}>
+                  Cancel
+                </button>
+              </span>
+            ) : (
+              <button type="button" className="hover:text-fg" onClick={() => setConfirmReset(true)} data-testid="reset-template">
+                Reset to default
+              </button>
+            )}
+            {selected && !selected.isDefault && (
+              <button type="button" className="hover:text-danger" disabled={deleting} onClick={() => void deleteSelected()} data-testid="delete-template">
+                Delete
+              </button>
+            )}
+          </div>
+        </div>
+
+        {showHistory && (
+          <div className="border-t border-border-subtle px-5 py-3" data-testid="version-history">
+            {versions.length === 0 ? (
+              <p className="text-[13px] text-fg-muted">No earlier versions yet. Each save keeps one.</p>
+            ) : (
+              <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
+                {versions.map((v) => (
+                  <li key={v.id} className="space-y-2 px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 text-[13px]">
+                        <span className="font-mono text-fg">v{v.version}</span>
+                        <span className="ml-2 text-fg-muted">{new Date(v.createdAt).toLocaleString()}</span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => setInspectVersionId((id) => (id === v.id ? null : v.id))}>
+                          {inspectVersionId === v.id ? "Hide" : "Show"}
+                        </Button>
+                        {confirmRevertId === v.id ? (
+                          <>
+                            <Button variant="danger" size="sm" disabled={reverting !== null} data-testid={`revert-${v.version}`} onClick={() => void revert(v.id)}>
+                              {reverting === v.id ? "Reverting…" : "Confirm"}
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => setConfirmRevertId(null)}>
+                              Cancel
+                            </Button>
+                          </>
+                        ) : (
+                          <Button variant="ghost" size="sm" disabled={reverting !== null} data-testid={`revert-${v.version}`} onClick={() => setConfirmRevertId(v.id)}>
+                            Revert
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    {inspectedVersion?.id === v.id && (
+                      <pre className="max-h-48 overflow-auto rounded-md border border-border-subtle bg-surface-2/60 p-2 font-mono text-[12px] text-fg-muted">
+                        {v.htmlBody}
+                      </pre>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

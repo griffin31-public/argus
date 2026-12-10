@@ -14,7 +14,7 @@ const { seed } = await import("../src/db/seed");
 const { classifyTemplateOwnership } = await import("../src/db/template-ownership");
 const { templatesDao, templateVersionsDao } = await import("../src/db/dao/templates");
 const defaults = await import("../src/services/report-engine/default-template");
-const { MANAGED_DEFAULT_HASH, templateContentHash, isKnownDefaultContent } = await import(
+const { MANAGED_DEFAULT_CONTENT, MANAGED_DEFAULT_HASH, templateContentHash, isKnownDefaultContent } = await import(
   "../src/services/report-engine/managed-template"
 );
 const templateDetailRoute = await import("../src/app/api/templates/[id]/route");
@@ -71,7 +71,6 @@ describe("migration 0016 backfill classification", () => {
       expect(t.managed).toBe(true);
       expect(t.sourceHash).toBe(templateContentHash(t));
     }
-    expect(getRow("current-default").sourceHash).toBe(MANAGED_DEFAULT_HASH);
   });
 
   test("edited defaults and custom clones become operator-owned", () => {
@@ -120,7 +119,7 @@ describe("ownership-aware seed (one shared template)", () => {
     expect(shared.reportType).toBe(defaults.SHARED_TEMPLATE_TYPE);
     expect(shared.managed).toBe(true);
     expect(shared.sourceHash).toBe(MANAGED_DEFAULT_HASH);
-    expect(shared.htmlBody).toBe(defaults.DEFAULT_TEMPLATE_HTML);
+    expect(shared.htmlBody).toBe(MANAGED_DEFAULT_CONTENT.htmlBody);
   });
 
   test("seeding twice is idempotent (no new rows, upgrades, or versions)", () => {
@@ -141,7 +140,7 @@ describe("ownership-aware seed (one shared template)", () => {
 
     expect(seed().upgraded).toBe(1);
     const upgraded = getRow(def.id);
-    expect(upgraded.htmlBody).toBe(defaults.DEFAULT_TEMPLATE_HTML);
+    expect(upgraded.htmlBody).toBe(MANAGED_DEFAULT_CONTENT.htmlBody);
     expect(upgraded.sourceHash).toBe(MANAGED_DEFAULT_HASH);
     expect(templateVersionsDao.list(def.id)[0].htmlBody).toBe(old.htmlBody);
   });
@@ -174,7 +173,7 @@ describe("ownership-aware seed (one shared template)", () => {
     const afterReset = getRow(def.id);
     expect(afterReset.managed).toBe(true);
     expect(afterReset.sourceHash).toBe(MANAGED_DEFAULT_HASH);
-    expect(afterReset.htmlBody).toBe(defaults.DEFAULT_TEMPLATE_HTML);
+    expect(afterReset.htmlBody).toBe(MANAGED_DEFAULT_CONTENT.htmlBody);
 
     const prior = templateVersionsDao.list(def.id).find((v) => v.htmlBody.startsWith("<p>ours"))!;
     const revert = await templateRevertRoute.POST(new Request("http://t", { method: "POST" }), {

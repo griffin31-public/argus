@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Activity — unified runs, logs and events", () => {
-  test("sidebar: Menu (Dashboard, Jobs, Catalog) then Tenant, Activity last (Investigations only once AI is on)", async ({ page }) => {
+  test("sidebar: Menu (Dashboard, Jobs, Catalog, Templates) then Tenant, Activity last (Investigations only once AI is on)", async ({ page }) => {
     await page.goto("/dashboard");
     const aside = page.locator("aside").first();
     const links = aside.locator("nav a");
@@ -9,6 +9,7 @@ test.describe("Activity — unified runs, logs and events", () => {
       "Dashboard",
       "Jobs",
       "Catalog",
+      "Templates",
       "Integrations",
       "Users & roles",
       "Groups",
