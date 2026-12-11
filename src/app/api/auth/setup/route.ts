@@ -1,7 +1,7 @@
 import { ok, fail } from "@/lib/api";
-import { usersDao } from "@/db/dao/users";
+import { usersDao, normalizeUsername } from "@/db/dao/users";
 import { getEnv } from "@/config/env";
-import { ensureFirstAdmin } from "@/services/auth/first-admin";
+import { ensureFirstAdminLogged } from "@/services/auth/first-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -13,13 +13,14 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   try {
-    await ensureFirstAdmin().catch((err) =>
-      console.error(`[argus] Could not create the admin account: ${err instanceof Error ? err.message : err}`),
-    );
+    await ensureFirstAdminLogged();
     const env = getEnv();
+    const firstRun = !usersDao.anyoneSignedIn();
     return ok({
-      firstRun: !usersDao.anyoneSignedIn(),
-      // For the host commands the page shows (docker logs / docker exec).
+      firstRun,
+      // Only until someone signs in, so the page can fill it in; it's in the host's settings anyway.
+      ...(firstRun ? { adminUsername: normalizeUsername(env.ARGUS_ADMIN_USERNAME) } : {}),
+      // For the docker logs command the page shows.
       containerName: env.ARGUS_CONTAINER_NAME,
     });
   } catch (err) {

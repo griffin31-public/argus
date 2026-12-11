@@ -132,10 +132,17 @@ describe("user management", () => {
 
     // The one-time password signs in once and forces a change.
     expect((await accounts.verifyLogin("dana", res.password)).mustChangePassword).toBe(true);
-    await expect(accounts.changePassword("dana", res.password, res.password)).rejects.toThrow(/different/);
-    await accounts.changePassword("dana", res.password, "dana's own password");
+    // The sign-in already proved the one-time password, so choosing a new one doesn't ask for it again.
+    await expect(accounts.changePassword("dana", undefined, res.password)).rejects.toThrow(/different/);
+    await accounts.changePassword("dana", undefined, "dana's own password");
     expect(usersDao.findByUsername("dana")!.mustChangePassword).toBe(false);
     await expect(accounts.verifyLogin("dana", res.password)).rejects.toThrow(/incorrect/);
+
+    // From then on, changing it needs the current password, and a wrong one says so.
+    await expect(accounts.changePassword("dana", undefined, "another password 1")).rejects.toThrow(/current password/i);
+    await expect(accounts.changePassword("dana", "wrong password!", "another password 1")).rejects.toThrow(/current password is incorrect/i);
+    await accounts.changePassword("dana", "dana's own password", "another password 1");
+    accounts.resetAuthState();
 
     // Reset gives a new one-time password, forces a change again and ends their sessions.
     const dana = usersDao.findByUsername("dana")!;

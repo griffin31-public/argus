@@ -1,6 +1,7 @@
 import { usersDao, normalizeUsername } from "@/db/dao/users";
 import type { User } from "@/db/schema";
 import { UnauthorizedError, ValidationError } from "@/lib/errors";
+import { MIN_PASSWORD_LENGTH } from "@/lib/auth/access";
 
 /**
  * User accounts: username + password (argon2id via Bun.password).
@@ -16,7 +17,6 @@ import { UnauthorizedError, ValidationError } from "@/lib/errors";
  *   A successful sign-in clears the first and third; counts expire after an hour
  *   without failures. The state is in memory, so a restart clears it.
  */
-export const MIN_PASSWORD_LENGTH = 10;
 const USERNAME_RE = /^[a-z0-9][a-z0-9._@-]{2,63}$/u;
 
 interface Limit {
@@ -118,6 +118,8 @@ function throttleKeys(username: string, ip: string | undefined): { all: string[]
   return { all: [pair, `ip|${addr}`, user], onSuccess: [pair, user] };
 }
 
+const WRONG_PASSWORD = "Username or password is incorrect";
+
 // A real argon2id hash so unknown usernames cost the same as wrong passwords.
 let dummyHash: Promise<string> | null = null;
 
@@ -139,23 +141,38 @@ export async function verifyLogin(
   const ok = await Bun.password.verify(password, user?.passwordHash || (await dummyHash));
   if (!user || !ok) {
     recordFailure(keys.all, now);
-    throw new UnauthorizedError("Username or password is incorrect");
+    throw new UnauthorizedError(WRONG_PASSWORD);
   }
   clearKeys(keys.onSuccess);
   usersDao.touchLogin(user.id);
   return user;
 }
 
-export async function changePassword(username: string, current: string, next: string, ip?: string): Promise<void> {
-  const user = await verifyLogin(username, current, { ip });
+export async function changePassword(username: string, current: string | undefined, next: string, ip?: string): Promise<void> {
   validatePassword(next, "newPassword");
-  if (next === current) {
+  // Right after a one-time password sign-in the session already proved it: don't ask again.
+  const found = current === undefined ? usersDao.findByUsername(username) : undefined;
+  const forced = found?.mustChangePassword === true && !found.disabledAt;
+  const user = forced ? found : await verifyCurrent(username, current, ip);
+  // A verified current password is the stored one, so a plain compare is enough then.
+  if (forced ? await Bun.password.verify(next, user.passwordHash) : next === current) {
     throw new ValidationError("Choose a different password", { newPassword: "Must differ from your current password" });
   }
   // Also clears a one-time password flag: from now on this is their own password.
   usersDao.setPassword(user.id, await hashPassword(next), false);
   // Sign out every other session; the route re-issues the caller's own cookie.
   usersDao.revokeSessions(user.id);
+}
+
+async function verifyCurrent(username: string, current: string | undefined, ip?: string): Promise<User> {
+  if (!current) throw new ValidationError("Enter your current password", { currentPassword: "Enter your current password" });
+  try {
+    return await verifyLogin(username, current, { ip });
+  } catch (err) {
+    // Keep other messages (too many attempts) as they are.
+    if (err instanceof UnauthorizedError && err.message === WRONG_PASSWORD) throw new UnauthorizedError("Your current password is incorrect");
+    throw err;
+  }
 }
 
 /**

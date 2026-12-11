@@ -95,7 +95,7 @@ export async function proxy(req: NextRequest) {
     identity = resolveIdentity(auth.name, auth.issuedAt);
   }
   if (identity) {
-    // One-time password: only the "set your password" page and its API until they choose one.
+    // One-time password: only the "choose a password" page and its API until they choose one.
     if (identity.mustChangePassword && !PASSWORD_CHANGE_PATHS.has(pathname)) {
       if (pathname.startsWith("/api/")) {
         return NextResponse.json(

@@ -12,12 +12,13 @@ async function signIn(browser: Browser, baseURL: string | undefined, username: s
 }
 
 /** First sign-in with a one-time password: choose your own, then land on the dashboard. */
-async function chooseOwnPassword(page: Page, otp: string, own: string) {
+async function chooseOwnPassword(page: Page, own: string) {
   await expect(page).toHaveURL(/\/change-password\?next=%2Fdashboard$/);
-  await page.getByLabel("One-time password").fill(otp);
+  // Signing in already proved the one-time password, so it isn't asked again.
+  await expect(page.getByLabel("Current password")).toHaveCount(0);
   await page.getByLabel("New password", { exact: true }).fill(own);
-  await page.getByLabel("Confirm new password").fill(own);
-  await page.getByRole("button", { name: "Set password and continue" }).click();
+  await page.getByLabel("Confirm password").fill(own);
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
@@ -48,7 +49,7 @@ test.describe("Users & roles", () => {
     // One-time password → must choose their own before anything else.
     await expect(viewer).toHaveURL(/\/change-password\?next=%2Fdashboard$/);
     expect((await viewer.request.get("/api/jobs")).status()).toBe(403);
-    await chooseOwnPassword(viewer, otp, "viewer own password");
+    await chooseOwnPassword(viewer, "viewer own password");
     await expect(viewer.getByTestId("view-only-badge")).toBeVisible();
     await expect(viewer.locator("[data-testid=account-role-label]:visible")).toHaveText("Viewer");
     await expect(viewer.locator("aside").first().getByTestId("nav-users")).toHaveCount(0);
@@ -76,7 +77,7 @@ test.describe("Users & roles", () => {
     expect(res.ok()).toBe(true);
     const first = (await res.json()).data.password as string;
     const user = await signIn(browser, baseURL, "e2e-reset", first);
-    await chooseOwnPassword(user, first, "a password they forgot");
+    await chooseOwnPassword(user, "a password they forgot");
 
     await page.goto("/users");
     await page.getByTestId("user-open-e2e-reset").click();
@@ -91,7 +92,7 @@ test.describe("Users & roles", () => {
     expect((await user.request.get("/api/jobs")).status()).toBe(401);
     await user.context().close();
     const again = await signIn(browser, baseURL, "e2e-reset", otp);
-    await chooseOwnPassword(again, otp, "a freshly reset password");
+    await chooseOwnPassword(again, "a freshly reset password");
     await again.context().close();
   });
 });

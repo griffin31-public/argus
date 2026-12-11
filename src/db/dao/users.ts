@@ -69,8 +69,7 @@ export const usersDao = {
 
   create(username: string, passwordHash: string, opts: NewUserOptions = {}): User {
     const name = normalizeUsername(username);
-    // A user named by an email address gets it as their email (report recipient).
-    const email = opts.email ?? (isEmailAddress(name) ? name : null);
+    const email = opts.email ?? null;
     return getDb()
       .insert(users)
       .values({

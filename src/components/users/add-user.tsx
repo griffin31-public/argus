@@ -40,7 +40,6 @@ export function AddUser({ onDone, onClose }: { onDone: () => Promise<void>; onCl
     return (
       <SidePanel
         title={`${created.username} added`}
-        subtitle="Pass on the one-time password"
         onClose={onClose}
         testId="user-add-panel"
         footer={
@@ -57,7 +56,6 @@ export function AddUser({ onDone, onClose }: { onDone: () => Promise<void>; onCl
   return (
     <SidePanel
       title="Add user"
-      subtitle="Who can sign in to Argus"
       onClose={onClose}
       testId="user-add-panel"
       footer={
@@ -79,9 +77,8 @@ export function AddUser({ onDone, onClose }: { onDone: () => Promise<void>; onCl
             spellCheck={false}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="dana"
+            placeholder="bob"
           />
-          <p className="mt-1.5 text-[12px] text-fg-muted">3–64 characters: letters, digits, dot, dash, underscore or @.</p>
         </div>
         <div>
           <Label htmlFor="new-name">Name</Label>
@@ -94,9 +91,9 @@ export function AddUser({ onDone, onClose }: { onDone: () => Promise<void>; onCl
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Optional, e.g. dana@contoso.com"
+            placeholder="Optional"
           />
-          <p className="mt-1.5 text-[12px] text-fg-muted">Only used to send them reports. Never used to sign in.</p>
+          <p className="mt-1.5 text-[12px] text-fg-muted">For reports only.</p>
         </div>
         <div>
           <Label htmlFor="new-role">Role</Label>
@@ -108,10 +105,9 @@ export function AddUser({ onDone, onClose }: { onDone: () => Promise<void>; onCl
             ))}
           </Select>
           <p className="mt-1.5 text-[12px] text-fg-muted" data-testid="user-add-role-hint">
-            {ROLE_LABEL[role]}: {ROLE_DESCRIPTION[role]}
+            {ROLE_DESCRIPTION[role]}
           </p>
         </div>
-        <p className="text-[12px] text-fg-muted">Argus shows a one-time password next. Nothing is emailed.</p>
         {error && (
           <p role="alert" className="text-xs text-danger">
             {error}

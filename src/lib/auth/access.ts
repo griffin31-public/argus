@@ -271,3 +271,6 @@ export function safeNextPath(next: string | null | undefined): string {
   if (next.startsWith("/login") || next.startsWith("/api/")) return "/dashboard";
   return next;
 }
+
+/** Shortest password Argus accepts (the server check and the password forms share it). */
+export const MIN_PASSWORD_LENGTH = 10;

@@ -133,9 +133,10 @@ export async function resetUserPassword(id: string, actor: string): Promise<{ pa
  */
 export function signOutEverywhere(id: string, actor: string): UserSummary {
   const user = mustFind(id);
-  usersDao.revokeSessions(id);
+  const at = new Date().toISOString();
+  usersDao.revokeSessions(id, at);
   record("user.sessions_revoked", actor, user.username);
-  return summary(usersDao.findById(id)!);
+  return summary({ ...user, sessionsRevokedAt: at });
 }
 
 export function deleteUser(id: string, actor: string): void {

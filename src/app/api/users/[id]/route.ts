@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ok, fail } from "@/lib/api";
-import { parseBody } from "@/lib/validation";
+import { parseBody, roleSchema } from "@/lib/validation";
 import { deleteUser, updateUser } from "@/services/auth/users";
 import { actorFrom } from "@/services/automations/safety";
 
@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const patchSchema = z
   .object({
-    role: z.enum(["admin", "viewer"]).optional(),
+    role: roleSchema.optional(),
     disabled: z.boolean().optional(),
     // Empty string clears the value.
     displayName: z.string().max(128).optional(),

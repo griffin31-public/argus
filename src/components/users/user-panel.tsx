@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { PanelSection, SidePanel } from "@/components/ui/side-panel";
-import { Button, Input, Label, Select } from "@/components/ui/primitives";
+import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
+import { Button, Input, Label, LinkButton, Select } from "@/components/ui/primitives";
 import { ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type Role } from "@/lib/auth/roles";
-import { cn } from "@/lib/utils";
 import { NoticeBanner } from "./notice-banner";
 import { OneTimePassword } from "./one-time-password";
 import { UserAvatar } from "./user-avatar";
@@ -49,35 +48,35 @@ export function UserPanel({ user: u, self, notice, setNotice, act, onClose }: Pa
         </>
       }
       subtitle={`${ROLE_LABEL[u.role]} · ${STATUS_META[status].label}`}
+      footer={
+        <PanelActions onCancel={onClose}>
+          <Button type="submit" form="user-edit-form" variant="solid" data-testid="user-details-save">
+            Save
+          </Button>
+        </PanelActions>
+      }
     >
           <NoticeBanner notice={notice} />
 
-          <PanelSection title="Details">
-            <DetailsForm key={`${u.displayName}|${u.email}`} user={u} onSave={(body) => patch(body, `${name} saved.`)} />
-          </PanelSection>
+          <EditForm
+            key={`${u.displayName}|${u.email}|${u.role}`}
+            user={u}
+            self={self}
+            onSave={(body) => patch(body, `${name} saved.`)}
+          />
 
-          <PanelSection title="Role">
-            <Select
-              aria-label={`Role for ${u.username}`}
-              data-testid={`user-role-${u.username}`}
-              value={u.role}
-              onChange={(e) => void patch({ role: e.target.value }, `${name} is now ${ROLE_LABEL[e.target.value as Role]}.`)}
-            >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABEL[r]}
-                </option>
-              ))}
-            </Select>
-            <p className="text-xs text-fg-muted">{ROLE_DESCRIPTION[u.role]}</p>
-          </PanelSection>
+          {u.email && (
+            <PanelSection title="Gets reports">
+              <UserGroups user={u} setNotice={setNotice} />
+            </PanelSection>
+          )}
 
-          <PanelSection title="Gets reports">
-            <UserGroups user={u} setNotice={setNotice} />
-          </PanelSection>
-
-          <PanelSection title="Access">
-            {newPassword ? (
+          <PanelSection title="Actions">
+            {self ? (
+              <LinkButton href="/change-password" variant="outline" size="sm" className="w-full" data-testid="user-change-password">
+                Change password
+              </LinkButton>
+            ) : newPassword ? (
               <OneTimePassword username={u.username} password={newPassword} />
             ) : confirmReset ? (
               <div className="flex gap-2">
@@ -91,7 +90,7 @@ export function UserPanel({ user: u, self, notice, setNotice, act, onClose }: Pa
             ) : (
               <Button
                 size="sm"
-                variant="secondary"
+                variant="outline"
                 className="w-full"
                 data-testid={`user-reset-${u.username}`}
                 title="Replace their password with a one-time password and sign them out everywhere"
@@ -103,7 +102,7 @@ export function UserPanel({ user: u, self, notice, setNotice, act, onClose }: Pa
             {!self && !u.disabledAt && (
               <Button
                 size="sm"
-                variant="secondary"
+                variant="outline"
                 className="w-full"
                 data-testid={`user-signout-${u.username}`}
                 title="End this user's sessions on every browser and device"
@@ -162,21 +161,24 @@ export function UserPanel({ user: u, self, notice, setNotice, act, onClose }: Pa
 }
 
 
-/** Name and email (where reports go), saved together. Only changed fields are sent. */
-function DetailsForm({ user: u, onSave }: { user: UserRow; onSave: (body: object) => Promise<CallResult> }) {
+/** Name, email (where reports go) and role, saved together by the panel's Save. Only changed fields are sent. */
+function EditForm({ user: u, self, onSave }: { user: UserRow; self: boolean; onSave: (body: object) => Promise<CallResult> }) {
   const [displayName, setDisplayName] = useState(u.displayName ?? "");
   const [email, setEmail] = useState(u.email ?? "");
+  const [role, setRole] = useState<Role>(u.role);
   const changes = {
     ...(displayName !== (u.displayName ?? "") ? { displayName } : {}),
     ...(email !== (u.email ?? "") ? { email } : {}),
+    ...(role !== u.role ? { role } : {}),
   };
 
   return (
     <form
-      className="space-y-3"
+      id="user-edit-form"
+      className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        void onSave(changes);
+        if (Object.keys(changes).length > 0) void onSave(changes);
       }}
     >
       <div>
@@ -186,12 +188,21 @@ function DetailsForm({ user: u, onSave }: { user: UserRow; onSave: (body: object
       <div>
         <Label htmlFor="panel-email">Email</Label>
         <Input id="panel-email" type="email" placeholder="Not set" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <p className="mt-1.5 text-[12px] text-fg-muted">Only used to send them reports. Never used to sign in.</p>
+        <p className="mt-1.5 text-[12px] text-fg-muted">For reports only.</p>
       </div>
-      {Object.keys(changes).length > 0 && (
-        <Button size="sm" type="submit" variant="solid" data-testid="user-details-save">
-          Save
-        </Button>
+      {/* Your own role stays as it is (the header shows it), so nobody demotes themselves by accident. */}
+      {!self && (
+        <div>
+          <Label htmlFor="panel-role">Role</Label>
+          <Select id="panel-role" data-testid={`user-role-${u.username}`} value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_LABEL[r]}
+              </option>
+            ))}
+          </Select>
+          <p className="mt-1.5 text-[12px] text-fg-muted">{ROLE_DESCRIPTION[role]}</p>
+        </div>
       )}
     </form>
   );

@@ -21,7 +21,7 @@ so tests inject fakes and production uses the live implementations (`live…`).
 | Scheduler | `scheduler.ts` | node-cron for jobs, automation policies and investigations; a fire only enqueues. Runs where `ARGUS_PROCESS_ROLE` is `worker` or `all` |
 | Graph | `graph/` | token and client per Entra app (`entra-app-client.ts`), one-click provisioners, permission grants, groups, mailboxes, Exchange setup |
 | Dispatch | `dispatch/` | email through Graph `sendMail` with retry, webhooks with retry and an outbound-URL guard, failure-alert incidents |
-| Auth | `auth/` | password accounts (argon2id), Microsoft sign-in, API tokens, password reset by email |
+| Auth | `auth/` | password accounts (argon2id), the first admin from the host, users and roles, API tokens |
 | Vault | `vault/` | AES-256-GCM encryption of every stored credential |
 | Backups | `maintenance.ts`, `db-backup.ts`, `backup-remote/`, `retention.ts`, `backup.ts` | daily snapshot, off-server copies, history pruning, and the settings export/import |
 | TLS | `tls/` | self-signed or provided certificate and the HTTPS front in the container |

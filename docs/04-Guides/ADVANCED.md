@@ -121,7 +121,7 @@ Reports are sent from the configured sender address (**Settings → General → 
 
 ## First admin, password recovery and outbound URLs
 
-- **First admin:** set `ARGUS_ADMIN_USERNAME` (default `admin`) and `ARGUS_ADMIN_PASSWORD` (or `ARGUS_ADMIN_PASSWORD_FILE` for a Compose secret) before the first start. Leave the password empty and Argus generates one and prints it to its log once (`docker logs argus | grep "Admin password"`); it asks for a new one at first sign-in. These only seed an empty database.
+- **First admin:** set `ARGUS_ADMIN_USERNAME` (default `admin`) and `ARGUS_ADMIN_PASSWORD` (or `ARGUS_ADMIN_PASSWORD_FILE` for a Compose secret) before the first start. Leave the password empty and Argus generates one and prints it to its log once (`docker logs argus 2>&1 | grep "Admin password"`); it asks for a new one at first sign-in. These only seed an empty database.
 - **Other users:** an admin adds them under **Users & roles** and passes on the one-time password Argus shows once. A user who forgot their password asks an admin to reset it (a new one-time password, shown once). Nothing is emailed.
 - **Reset a password from the host** (for an admin who forgot theirs; also creates the account if it does not exist, and makes it an enabled admin):
 
@@ -166,7 +166,7 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 |---------|-----|
 | `/api/health` 500 `no such table: vault` | Run `bun run db:migrate && bun run db:seed` (`install.sh` runs these for you). |
 | `docker compose down` errors about `ARGUS_MASTER_KEY` | Export the key first: `export ARGUS_MASTER_KEY=$(grep ^ARGUS_MASTER_KEY= .env \| cut -d= -f2)`. |
-| First admin password missing from the log | It is printed once, when Argus creates the admin. Run `docker exec argus bun run auth:reset-password admin` for a new one. |
+| First admin password missing from the log | Restart Argus (`docker restart argus`): until someone signs in, each start prints a new one. After that, run `docker exec argus bun run auth:reset-password admin`. |
 | Forgot the password | Ask an admin to reset it under **Users & roles**, or run `docker exec argus bun run auth:reset-password <username>`. |
 | "Too many failed attempts" | Wait the time shown or sign in from another device; an admin can also reset the password. |
 | Can't reach Argus from another machine | Use `https://` (plain HTTP is refused), set `ARGUS_BIND=0.0.0.0` in `.env` (the default `127.0.0.1` keeps Argus on the host), and add the hostname or IP to `ARGUS_TLS_HOSTNAMES`. |

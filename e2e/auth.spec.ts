@@ -26,11 +26,10 @@ test.describe("Operator sign-in", () => {
     await expect(page).toHaveURL(/\/login\?next=%2Fsettings$/);
 
     // Fresh E2E database: nobody has signed in yet → the page says where the admin password is.
-    await expect(page.getByTestId("first-run-hint")).toContainText("ARGUS_ADMIN_PASSWORD");
-    // No email reset and no Microsoft sign-in.
-    await expect(page.getByTestId("forgot-password-link")).toHaveCount(0);
-    await expect(page.getByTestId("sign-in-microsoft")).toHaveCount(0);
-    await page.getByLabel("Username").fill("e2e-admin");
+    await page.getByTestId("first-run-hint").click();
+    await expect(page.getByTestId("admin-password-hint")).toContainText("docker logs argus 2>&1 | grep Admin | tail -1");
+    // Only the admin exists, so its username is already filled in.
+    await expect(page.getByLabel("Username")).toHaveValue("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill("e2e password 123");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/settings$/);

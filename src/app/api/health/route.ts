@@ -6,7 +6,7 @@ import { ensureBackgroundStarted } from "@/services/worker";
 import { queueStatus } from "@/services/run-queue";
 import { ok, fail } from "@/lib/api";
 import { isAuthenticatedRequest } from "@/services/auth/api-tokens";
-import { ensureFirstAdmin } from "@/services/auth/first-admin";
+import { ensureFirstAdminLogged } from "@/services/auth/first-admin";
 import { aiConfigService } from "@/services/ai/config";
 import pkg from "../../../../package.json";
 
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     const env = getEnv();
     // Fresh install: create the first admin (Docker hits this on start, so a generated
     // password lands in the container log right away).
-    await ensureFirstAdmin().catch((err) => console.error(`[argus] Could not create the admin account: ${err instanceof Error ? err.message : err}`));
+    await ensureFirstAdminLogged();
     const raw = getRawDb();
     const journalMode = (raw.query("PRAGMA journal_mode;").get() as { journal_mode: string })
       .journal_mode;

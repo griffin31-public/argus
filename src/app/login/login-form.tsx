@@ -5,10 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { safeNextPath } from "@/lib/auth/access";
 import { AuthSplit } from "@/components/auth-split";
 import { Button, Input, Label } from "@/components/ui/primitives";
+import { IconCheck, IconCopy } from "@/components/icons";
 
 interface ApiBody {
   success: boolean;
-  data?: { firstRun?: boolean; containerName?: string };
+  data?: { firstRun?: boolean; containerName?: string; adminUsername?: string };
   error?: { message?: string; fields?: Record<string, string> };
 }
 
@@ -20,6 +21,7 @@ export function LoginForm() {
   const [busy, setBusy] = useState(false);
   const [firstRun, setFirstRun] = useState(false);
   const [containerName, setContainerName] = useState("argus");
+  const [showHint, setShowHint] = useState(false);
 
   useEffect(() => {
     // Also creates the first admin on a fresh install (from the host's settings).
@@ -27,6 +29,11 @@ export function LoginForm() {
       .then((r) => r.json() as Promise<ApiBody>)
       .then((b) => {
         setFirstRun(Boolean(b.data?.firstRun));
+        // First run: there is only the admin account, so only the password is left to type.
+        if (b.data?.firstRun && typeof b.data.adminUsername === "string") {
+          const admin = b.data.adminUsername;
+          setUsername((u) => u || admin);
+        }
         if (typeof b.data?.containerName === "string") setContainerName(b.data.containerName);
       })
       .catch(() => undefined);
@@ -57,18 +64,7 @@ export function LoginForm() {
   }
 
   return (
-    <AuthSplit title={firstRun ? "Sign in to Argus" : "Welcome back"} subtitle="Sign in with your Argus username and password.">
-      {firstRun && (
-        <div className="mb-5 rounded-lg border border-border-subtle bg-surface px-3 py-2.5 text-xs text-fg-muted" data-testid="first-run-hint">
-          <p className="font-medium text-fg">First time here?</p>
-          <p className="mt-1">
-            Sign in as the admin: the username is <code className="font-mono text-fg">ARGUS_ADMIN_USERNAME</code> (default{" "}
-            <code className="font-mono text-fg">admin</code>) and the password is <code className="font-mono text-fg">ARGUS_ADMIN_PASSWORD</code>. If you
-            didn&apos;t set one, Argus printed it in its log:
-          </p>
-          <code className="mt-1.5 block break-all font-mono text-fg">docker logs {containerName} | grep &quot;Admin password&quot;</code>
-        </div>
-      )}
+    <AuthSplit title={firstRun ? "Sign in to Argus" : "Welcome back"}>
       <form onSubmit={submit} className="flex flex-col gap-4" data-testid="login-form">
         <div>
           <Label htmlFor="username">Username</Label>
@@ -93,6 +89,17 @@ export function LoginForm() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
+          {firstRun && (
+            <button
+              type="button"
+              className="mt-1.5 text-[12px] text-fg-muted underline-offset-2 hover:text-fg hover:underline"
+              onClick={() => setShowHint((v) => !v)}
+              data-testid="first-run-hint"
+            >
+              {showHint ? "Hide" : "Where\u2019s the admin password?"}
+            </button>
+          )}
+          {firstRun && showHint && <AdminPasswordHint containerName={containerName} />}
         </div>
         {error && (
           <p id="login-error" role="alert" className="text-xs text-danger">
@@ -102,14 +109,32 @@ export function LoginForm() {
         <Button type="submit" variant="solid" size="lg" className="mt-1 text-[15px] font-medium" disabled={busy || !username || !password}>
           {busy ? "Signing in…" : "Sign in"}
         </Button>
-        <p className="text-[12px] text-fg-muted">
-          Forgot your password? Ask an Argus admin to reset it, or on the host run{" "}
-          <code className="font-mono" data-testid="reset-cli-hint">
-            docker exec {containerName} bun run auth:reset-password &lt;username&gt;
-          </code>
-          .
-        </p>
+        {!firstRun && <p className="text-[12px] text-fg-muted">Forgot your password? Ask an admin.</p>}
       </form>
     </AuthSplit>
+  );
+}
+
+/** First run: where the generated admin password is (the container log), under the password field. */
+function AdminPasswordHint({ containerName }: { containerName: string }) {
+  const [copied, setCopied] = useState(false);
+  const command = `docker logs ${containerName} 2>&1 | grep Admin | tail -1`;
+  return (
+    <div className="mt-2 rounded-lg border border-border-subtle bg-surface px-3 py-2.5 text-xs text-fg-muted" data-testid="admin-password-hint">
+      <p>Run on the host:</p>
+      <div className="mt-1.5 flex items-center gap-1.5">
+        <code className="flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11px] text-fg">{command}</code>
+        <button
+          type="button"
+          aria-label={copied ? "Copied" : "Copy command"}
+          title={copied ? "Copied" : "Copy command"}
+          className="shrink-0 rounded p-1 text-fg-muted hover:bg-surface-2 hover:text-fg"
+          onClick={() => void navigator.clipboard?.writeText(command).then(() => setCopied(true)).catch(() => undefined)}
+          data-testid="admin-password-hint-copy"
+        >
+          {copied ? <IconCheck className="h-3.5 w-3.5 text-success" /> : <IconCopy className="h-3.5 w-3.5" />}
+        </button>
+      </div>
+    </div>
   );
 }

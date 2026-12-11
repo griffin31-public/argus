@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ok, fail } from "@/lib/api";
-import { parseBody } from "@/lib/validation";
+import { parseBody, roleSchema } from "@/lib/validation";
 import { createUser, listUsers } from "@/services/auth/users";
 import { actorFrom } from "@/services/automations/safety";
 
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 const createSchema = z.object({
   username: z.string().min(1).max(64),
-  role: z.enum(["admin", "viewer"]),
+  role: roleSchema,
   displayName: z.string().max(128).optional(),
   // Optional: where this person gets reports. Never used to sign in.
   email: z.string().max(254).optional(),

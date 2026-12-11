@@ -138,8 +138,8 @@ tests/            bun test suites · e2e/ Playwright specs
 
 ## Security in one paragraph
 
-Every request passes `src/proxy.ts`: a session cookie (password or Microsoft sign-in), the access key
-for scripts, or an API token on `/api/v1`. Roles are admin, operator and viewer. Credentials are
+Every request passes `src/proxy.ts`: a session cookie (username and password), the access key
+for scripts, or an API token on `/api/v1`. Roles are admin and viewer. Credentials are
 encrypted in the vault with a key derived from `ARGUS_MASTER_KEY` (or `ARGUS_MASTER_KEY_FILE`), which
 is never stored in the database. The container runs non-root with a read-only root filesystem and no
 Linux capabilities. Details in [SECURITY.md](./SECURITY.md).

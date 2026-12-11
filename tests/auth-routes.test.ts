@@ -17,7 +17,7 @@ const { closeDb, getRawDb } = await import("../src/db/client");
 const { usersDao } = await import("../src/db/dao/users");
 const { auditDao } = await import("../src/db/dao/audit");
 const accounts = await import("../src/services/auth/accounts");
-const { ensureFirstAdmin } = await import("../src/services/auth/first-admin");
+const { ensureFirstAdmin, resetFirstAdminState } = await import("../src/services/auth/first-admin");
 const setupRoute = await import("../src/app/api/auth/setup/route");
 const loginRoute = await import("../src/app/api/auth/login/route");
 const logoutRoute = await import("../src/app/api/auth/logout/route");
@@ -59,13 +59,15 @@ describe("first admin from the host", () => {
     getRawDb().run("DELETE FROM users");
     for (const k of ADMIN_ENV) delete process.env[k];
     lines.length = 0;
+    // Each test starts like a new process.
+    resetFirstAdminState();
   };
 
   test("no password set: generates one, prints it once to the log, and asks for a new one at first sign-in", async () => {
     reset();
     const r = await ensureFirstAdmin({ log });
     expect(r).toMatchObject({ created: true, username: "admin" });
-    expect(r.generatedPassword).toHaveLength(24);
+    expect(r.generatedPassword).toHaveLength(14);
     expect(lines.join("\n")).toContain(`Admin password: ${r.generatedPassword}`);
     const u = usersDao.findByUsername("admin")!;
     expect(u).toMatchObject({ role: "admin", mustChangePassword: true });
@@ -76,6 +78,40 @@ describe("first admin from the host", () => {
     expect(await ensureFirstAdmin({ log })).toEqual({ created: false });
     expect(lines).toEqual([]);
     expect(usersDao.count()).toBe(1);
+    accounts.resetAuthState();
+  });
+
+  test("a restart before anyone signed in prints a new generated password (the old log may be gone)", async () => {
+    reset();
+    const first = await ensureFirstAdmin({ log });
+    // A new process (container recreated, so `docker logs` starts empty).
+    resetFirstAdminState();
+    lines.length = 0;
+    const again = await ensureFirstAdmin({ log });
+    expect(again).toMatchObject({ created: false, username: "admin" });
+    expect(again.generatedPassword).toHaveLength(14);
+    expect(again.generatedPassword).not.toBe(first.generatedPassword);
+    expect(lines.join("\n")).toContain(`Admin password: ${again.generatedPassword}`);
+    await expect(accounts.verifyLogin("admin", first.generatedPassword!)).rejects.toThrow(/incorrect/);
+    expect((await accounts.verifyLogin("admin", again.generatedPassword!)).mustChangePassword).toBe(true);
+
+    // Once someone has signed in, a restart prints nothing and changes nothing.
+    resetFirstAdminState();
+    lines.length = 0;
+    expect(await ensureFirstAdmin({ log })).toEqual({ created: false });
+    expect(lines).toEqual([]);
+    accounts.resetAuthState();
+  });
+
+  test("a restart never replaces a password set with ARGUS_ADMIN_PASSWORD", async () => {
+    reset();
+    process.env.ARGUS_ADMIN_PASSWORD = "correct horse battery";
+    await ensureFirstAdmin({ log });
+    resetFirstAdminState();
+    lines.length = 0;
+    expect(await ensureFirstAdmin({ log })).toEqual({ created: false });
+    expect(lines).toEqual([]);
+    expect((await accounts.verifyLogin("admin", "correct horse battery")).username).toBe("admin");
     accounts.resetAuthState();
   });
 
@@ -116,7 +152,8 @@ describe("first admin from the host", () => {
     process.env.ARGUS_ADMIN_USERNAME = "Admin";
     process.env.ARGUS_ADMIN_PASSWORD = "correct horse battery";
     const b = await (await setupRoute.GET()).json();
-    expect(b.data).toEqual({ firstRun: true, containerName: "argus" });
+    // Until someone signs in, the page also gets the admin username to fill in.
+    expect(b.data).toEqual({ firstRun: true, containerName: "argus", adminUsername: "admin" });
     const u = usersDao.findByUsername("admin")!;
     expect(u).toMatchObject({ role: "admin", mustChangePassword: false });
     expect(u.passwordHash).not.toContain("correct horse");
@@ -142,7 +179,9 @@ describe("sign-in", () => {
     expect(await cookieUser(res)).toBe("admin");
     expect(usersDao.findByUsername("admin")!.lastLoginAt).not.toBeNull();
     // Someone has signed in: the sign-in page stops showing the first-run hint.
-    expect((await (await setupRoute.GET()).json()).data.firstRun).toBe(false);
+    const after = (await (await setupRoute.GET()).json()).data;
+    expect(after.firstRun).toBe(false);
+    expect(after.adminUsername).toBeUndefined();
   });
 
   test("Secure cookie behind HTTPS", async () => {

@@ -85,13 +85,17 @@ always dropped); sign-ins, failures, setup and password changes are written to t
 - **First admin (pgAdmin style):** whoever controls the host controls Argus. While the
   database has no account, Argus creates one admin on start (first health probe, sign-in
   page or sign-in): `ARGUS_ADMIN_USERNAME` (default `admin`) with `ARGUS_ADMIN_PASSWORD` or
-  `ARGUS_ADMIN_PASSWORD_FILE` (a Compose secret). With no password set it generates 24
-  random characters, prints them once to the log (`docker logs argus`) and asks for a new
-  password at first sign-in. The variables only seed an empty database; changing them later
+  `ARGUS_ADMIN_PASSWORD_FILE` (a Compose secret). With no password set it generates a
+  one-time password (14 characters), prints it to the log (`docker logs argus`) and asks for a new
+  password at first sign-in. Until someone signs in, each start replaces it with a new one and
+  prints that (a recreated container starts with an empty log); a password from the variables
+  is never replaced. The variables only seed an empty database; changing them later
   does nothing (`src/services/auth/first-admin.ts`).
 - **More users:** an admin adds them on the Users page. Argus shows a one-time password
   (14 characters, ~80 bits) once, for the admin to pass on, and stores only its hash; the
-  user must choose their own password before anything else works. Nothing is emailed.
+  user must choose their own password before anything else works. That screen doesn't ask
+  for the one-time password again: the sign-in just proved it, and the session can do
+  nothing else. Changing a password later needs the current one. Nothing is emailed.
 - **Throttling, not lockout:** failures are counted per address + username (3 free, then
   1 s doubling to 15 min), per address (20 free across usernames, same delays) and per
   username from any address (10 free, at most 30 s). The client address is the right-most
