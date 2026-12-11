@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Logs moved into the unified Activity page. */
+/** Platform and tenant events live in the unified Activity timeline. */
 export default function LogsPage() {
-  redirect("/activity?tab=logs");
+  redirect("/activity?area=events");
 }

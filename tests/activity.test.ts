@@ -18,7 +18,7 @@ const { activityRunsDao } = await import("../src/db/dao/activity-runs");
 const { activityLogsDao, formatEvent } = await import("../src/db/dao/activity-logs");
 const runsRoute = await import("../src/app/api/runs/route");
 const logsRoute = await import("../src/app/api/logs/route");
-const { runPillStatus, runSummary, formatDuration } = await import("../src/lib/activity");
+const { runSummary, durationLabel } = await import("../src/lib/activity");
 
 const at = (sec: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, sec)).toISOString();
 
@@ -183,18 +183,12 @@ describe("GET /api/logs source=event", () => {
 });
 
 describe("activity formatters", () => {
-  test("runPillStatus maps drift and unknown statuses", () => {
-    expect(runPillStatus("drift_detected")).toBe("drift");
-    expect(runPillStatus("failed")).toBe("failed");
-    expect(runPillStatus("something-new")).toBe("warning");
-  });
-
-  test("runSummary and formatDuration", () => {
+  test("runSummary and durationLabel", () => {
     expect(runSummary({ source: "report", mode: null, records: 1, changes: null })).toBe("1 row");
     expect(runSummary({ source: "automation", mode: "audit", records: 40, changes: 3 })).toBe("40 checked · 3 planned");
     expect(runSummary({ source: "automation", mode: "enforce", records: 40, changes: null })).toBe("40 checked · 0 changed");
-    expect(formatDuration(null)).toBe("—");
-    expect(formatDuration(250)).toBe("250ms");
-    expect(formatDuration(65_000)).toBe("1m 5s");
+    expect(durationLabel(at(0), null)).toBe("—");
+    expect(durationLabel(at(0), new Date(Date.parse(at(0)) + 250).toISOString())).toBe("250 ms");
+    expect(durationLabel(at(0), at(65))).toBe("65.0 s");
   });
 });

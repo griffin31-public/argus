@@ -23,42 +23,50 @@ test.describe("Activity — unified runs, logs and events", () => {
     await expect(aside.getByTestId("nav-automations-runs")).toHaveCount(0);
   });
 
-  test("Runs tab is the default and filters by source and outcome", async ({ page }) => {
+  test("Activity renders one tabless timeline and filters by area and outcome", async ({ page }) => {
     await page.goto("/activity");
     await expect(page.getByTestId("activity-page")).toBeVisible();
-    await expect(page.getByTestId("activity-show")).toHaveValue("runs");
+    await expect(page.getByTestId("activity-area-filter")).toHaveValue("all");
 
-    const filtered = page.waitForResponse((r) => r.url().includes("/api/runs") && r.url().includes("source=automation"));
-    await page.getByTestId("run-source-filter").selectOption("automation");
+    const filtered = page.waitForResponse((r) => r.url().includes("/api/activity") && r.url().includes("area=automation"));
+    await page.getByTestId("activity-area-filter").selectOption("automation");
     expect((await filtered).status()).toBe(200);
-    await expect(page.locator('[data-testid="run-row"][data-source="report"]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/activity\?area=automation$/);
+    await expect(page.locator('[data-testid="activity-row"]:not([data-area="automation"])')).toHaveCount(0);
 
-    const byOutcome = page.waitForResponse((r) => r.url().includes("/api/runs") && r.url().includes("outcome=failed"));
-    await page.getByTestId("run-outcome-filter").selectOption("failed");
+    const byOutcome = page.waitForResponse((r) => r.url().includes("/api/activity") && r.url().includes("outcome=failed"));
+    await page.getByTestId("activity-outcome-filter").selectOption("failed");
     expect((await byOutcome).status()).toBe(200);
+    await expect(page).toHaveURL(/\/activity\?area=automation&outcome=failed$/);
   });
 
-  test("Logs tab shows events (a failed sign-in) and keeps the tab in the URL", async ({ page }) => {
-    // A rejected sign-in is recorded in the audit log, which the Logs tab shows as an event.
+  test("Events show plain-English rows and open the Event Details side panel on click", async ({ page }) => {
     const login = await page.request.post("/api/auth/login", {
       data: { username: "e2e-activity-probe", password: "wrong-password" },
     });
     expect(login.ok()).toBe(false);
 
-    await page.goto("/activity");
-    await page.getByTestId("activity-show").selectOption("logs");
-    await expect(page).toHaveURL(/\/activity\?tab=logs$/);
-    await page.getByTestId("log-source-filter").selectOption("event");
-    await expect(
-      page.locator('[data-testid="log-line"][data-source="event"]', { hasText: "Sign-in failed: e2e-activity-probe" }).first(),
-    ).toBeVisible();
-    await expect(page.locator('[data-testid="log-line"]:not([data-source="event"])')).toHaveCount(0);
+    await page.goto("/activity?area=events");
+    await expect(page.getByTestId("activity-area-filter")).toHaveValue("events");
+
+    const row = page
+      .locator('[data-testid="activity-row"][data-kind="event"]', { hasText: "Sign-in failed" })
+      .filter({ hasText: "e2e-activity-probe" })
+      .first();
+    await expect(row).toBeVisible();
+    await expect(page.locator('[data-testid="activity-row"]:not([data-kind="event"])')).toHaveCount(0);
+
+    await row.click();
+    await expect(page.getByTestId("activity-event-panel")).toBeVisible();
+    await expect(page.getByTestId("activity-event-panel")).toContainText("e2e-activity-probe");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("activity-event-panel")).toHaveCount(0);
   });
 
-  test("/logs redirects to the Activity logs tab", async ({ page }) => {
+  test("/logs redirects to Activity filtered to events", async ({ page }) => {
     await page.goto("/logs");
-    await expect(page).toHaveURL(/\/activity\?tab=logs$/);
-    await expect(page.getByTestId("activity-show")).toHaveValue("logs");
+    await expect(page).toHaveURL(/\/activity\?area=events$/);
+    await expect(page.getByTestId("activity-area-filter")).toHaveValue("events");
   });
 });
 

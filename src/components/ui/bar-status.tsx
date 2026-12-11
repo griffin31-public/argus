@@ -1,8 +1,7 @@
 import { cn } from "@/lib/utils";
-import type { LastOutcome } from "@/lib/job-filter";
-import { MODE_HINT, MODE_LABEL, type WorkItem } from "@/lib/work-items";
+import { MODE_HINT, MODE_LABEL, type BarTone, type WorkItem } from "@/lib/work-items";
 
-export type BarTone = "ok" | "warn" | "danger" | "info" | "muted";
+export { OUTCOME_BAR, type BarTone } from "@/lib/work-items";
 
 const BAR_CLS: Record<BarTone, string> = {
   ok: "bg-success",
@@ -83,14 +82,3 @@ export function WorkItemKindBar({ item }: { item: WorkItem }) {
     </span>
   );
 }
-
-export const OUTCOME_BAR: Record<LastOutcome, { tone: BarTone; label: string }> = {
-  success: { tone: "ok", label: "Fine" },
-  warning: { tone: "warn", label: "Needs a look" },
-  drift: { tone: "warn", label: "Drift" },
-  failed: { tone: "danger", label: "Failed" },
-  halted: { tone: "danger", label: "Halted" },
-  interrupted: { tone: "danger", label: "Interrupted" },
-  suppressed: { tone: "muted", label: "Quiet" },
-  never: { tone: "muted", label: "Never" },
-};

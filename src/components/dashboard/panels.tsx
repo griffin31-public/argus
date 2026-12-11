@@ -80,7 +80,7 @@ export function NeedsALook({ items, activeJobs }: { items: WorkItem[]; activeJob
         <AllClear
           detail={`${activeJobs} active ${activeJobs === 1 ? "job" : "jobs"} with no failures or drift`}
           action={
-            <Link href="/activity" className="text-sm font-medium text-primary-press hover:underline">
+            <Link href="/activity?area=runs" className="text-sm font-medium text-primary-press hover:underline">
               See recent runs
             </Link>
           }
