@@ -473,10 +473,22 @@ export function buildYamlAutomation(
       ]);
       const env: ValueEnv = { now: at, params, tables: {} };
       const cache = new Map<string, unknown>();
+      // A list Graph cut off at the page cap. Lookups, collections and per-row reads decide
+      // what is excluded or matched, so a partial one fails the plan; a partial main source
+      // only means fewer candidates, so it plans and says so.
+      let partialSource = false;
+      const readList = async (path: string, strict = true): Promise<Row[]> => {
+        const res = await transport.get<Row>(path);
+        if (res.truncated) {
+          if (strict) throw new Error(`Graph returned more items than Argus reads in one run for ${path.split("?")[0]}, so Argus did not plan from a partial list.`);
+          partialSource = true;
+        }
+        return res.value;
+      };
 
       /** Rows from a list read, one object, or a list field; `base` fields go on every row. */
-      const fetchRows = async (from: RowsFrom, base: Row): Promise<Row[]> => {
-        if (from.read) return (await transport.get<Row>(buildGraphPath(from.read, at, from.keyOrder))).value.map((r) => ({ ...r, ...base }));
+      const fetchRows = async (from: RowsFrom, base: Row, strict = true): Promise<Row[]> => {
+        if (from.read) return (await readList(buildGraphPath(from.read, at, from.keyOrder), strict)).map((r) => ({ ...r, ...base }));
         if (from.readOne) return [{ ...(await transport.getOne<Row>(renderTemplate(from.readOne, base))).data, ...base }];
         const items = getField(base, from.rows!);
         return (Array.isArray(items) ? items : []).map((value) => ({ value, ...base }));
@@ -501,7 +513,7 @@ export function buildYamlAutomation(
             if (rd.cache && cache.has(path)) got = cache.get(path);
             else {
               try {
-                got = rd.list ? (await transport.get<Row>(path)).value : (await transport.getOne<Row>(path)).data;
+                got = rd.list ? await readList(path) : (await transport.getOne<Row>(path)).data;
               } catch (err) {
                 if (!rd.onError) throw err;
                 got = rd.onError === "skip" ? SKIP : rd.list ? [] : {};
@@ -550,9 +562,8 @@ export function buildYamlAutomation(
       // Lookups: prior reads turned into tables.
       const sizes: Record<string, number> = {};
       for (const [name, l] of Object.entries(p.lookups ?? {})) {
-        const res = await transport.get<Row>(buildGraphPath(l.read, at, order(`lookups.${name}`)));
         const table: Record<string, unknown> = {};
-        for (const r of res.value) {
+        for (const r of await readList(buildGraphPath(l.read, at, order(`lookups.${name}`)))) {
           if (!matchesAll({ ...r, input }, l.where, at)) continue;
           const k = getField(r, l.key);
           if (k === null || k === undefined || k === "") continue;
@@ -600,7 +611,7 @@ export function buildYamlAutomation(
         if (!matchesAll(base, src.when, at)) continue;
         let fetched: Row[];
         try {
-          fetched = await fetchRows(src.from, base);
+          fetched = await fetchRows(src.from, base, false);
         } catch (err) {
           if (!src.optional) throw err;
           continue;
@@ -636,6 +647,7 @@ export function buildYamlAutomation(
       const vars = { count: actions.length, targets: new Set(actions.map((a) => a.targetId)).size, evaluated, byType, row: actionRows[0] ?? {}, counts, input };
       const hit = p.summary.cases?.find((c) => matchesAll(vars, c.when, at));
       let summary = renderTemplate(hit ? hit.text : actions.length ? p.summary.some : p.summary.none, vars);
+      if (partialSource) summary += " Graph returned more items than Argus reads in one run, so only the first part was checked.";
       if (protectedHits.length) {
         const n = new Set(protectedHits.map((a) => a.targetId)).size;
         summary += ` Skipped ${n} protected target${n === 1 ? "" : "s"} (Settings → Protected accounts).`;
