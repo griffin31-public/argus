@@ -9,12 +9,6 @@ import { runHref } from "@/lib/work-items";
 
 const LEVEL_COLOR: Record<string, string> = { info: "text-info", warning: "text-warning", error: "text-danger" };
 
-export function durationLabel(startedAt: string, endedAt: string | null): string {
-  if (!endedAt) return "—";
-  const ms = new Date(endedAt).getTime() - new Date(startedAt).getTime();
-  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
-}
-
 export function RunHeader({
   kind,
   status,

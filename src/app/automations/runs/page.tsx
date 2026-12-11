@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Automation runs are listed in Activity. */
+/** Automation runs are listed in the unified Activity timeline. */
 export default function Page() {
-  redirect("/activity?source=automation");
+  redirect("/activity?area=automation");
 }

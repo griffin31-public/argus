@@ -144,7 +144,7 @@ const EVENT_LABEL: Record<string, string> = {
 };
 
 /** "permission_grant" → "Permission grant" for actions without a label. */
-function humanize(action: string): string {
+export function humanize(action: string): string {
   const s = action.replace(/[._]+/g, " ").trim();
   return s ? s[0]!.toUpperCase() + s.slice(1) : action;
 }

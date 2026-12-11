@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ValidationError } from "./errors";
 import { isValidCron } from "./cron";
+import { ACTIVITY_AREAS, ACTIVITY_OUTCOMES } from "./activity";
 
 /**
  * Like `.partial()`, but unwraps `.default(...)` so omitted keys in PUT/PATCH
@@ -323,6 +324,17 @@ export const RUN_PAGE_MAX = 200;
 export const runsQuerySchema = z.object({
   source: z.enum(["all", "report", "automation"]).default("all"),
   outcome: z.enum(["all", "ok", "attention", "failed"]).default("all"),
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+  limit: z.coerce.number().int().min(1).max(RUN_PAGE_MAX).default(50),
+  cursor: z.string().min(1).optional(),
+});
+
+/** Query of GET /api/activity. */
+export const activityQuerySchema = z.object({
+  area: z.enum(ACTIVITY_AREAS).default("all"),
+  outcome: z.enum(ACTIVITY_OUTCOMES).default("all"),
+  q: z.string().trim().optional(),
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
   limit: z.coerce.number().int().min(1).max(RUN_PAGE_MAX).default(50),

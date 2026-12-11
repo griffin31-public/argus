@@ -18,7 +18,7 @@ on Settings.
 | Kind | Used for | Looks like |
 |---|---|---|
 | **Pulse page** | Dashboard | Morning check: what needs a look (or the `AllClear` card), tenant trend, and what runs next. Links into Jobs and Activity; clicking an item opens the side panel. |
-| **List page** | Many things of one kind: Jobs, Users & roles, Groups | One line saying what the page is for, `New …` / `+ Add …` button top right, one full-width table. Clicking a row opens the side panel. |
+| **List page** | Many things of one kind: Jobs, Users & roles, Groups, Activity | One line saying what the page is for, `New …` / `+ Add …` button top right (when items are created there), one full-width table. Clicking a row opens the side panel (or `/runs/:id` for a run row on Activity). |
 | **Detail page** | One investigation | A card with what it is and its actions (main action `solid`, last on the right), then the latest result, then a full-width table of runs. A run opens in the side panel. |
 | **Settings page** | One-off settings: Settings, Backups, Integrations | Titled groups of **rows**. Each row: name on the left, its current value in grey (a status is a `BarStatus`), `›` on the right. Clicking a row opens the side panel (Integrations rows open the integration's own page). |
 | **Catalog** | Everything Argus can run | `TabBar` for the kind (Everything / Reports / Automations), the search field on its own full-width line, one line of filter dropdowns, then the count, `Solution packs`, sort and view. Cards two to a row (the one exception to one column). A card opens its details in the side panel; Solution packs open in the side panel too, stacked. No filter sidebar. |
@@ -81,7 +81,8 @@ never in a form on the page and never on a separate edit page.
 - **One column, never two.** No side-by-side fields or list/detail split panes (see `CLAUDE.md`). One exception: the Catalog shows its cards in a grid of two.
 - Tabs are allowed only for switching what a list shows (Jobs and Catalog: All / Reports / Automations).
   Use `TabBar` (`src/components/ui/tabs.tsx`): one full-width bar, equal tabs, a 2px accent line
-  under the active one.
+  under the active one. Activity has no tabs: one timeline of runs and events, narrowed by the
+  area and status dropdowns.
 - Row actions in tables are `link` text buttons at the end of the row (`Run`, `Logs`, `Edit`),
   hidden until the row is hovered or focused.
 - Filters are a line of dropdowns above the list, each starting at "All …"; a `Reset filters`
