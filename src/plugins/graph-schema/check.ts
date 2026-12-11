@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { GRAPH_ROUTES, type GraphRoute } from "./routes";
+import { GRAPH_ROUTES } from "./routes";
 import GRAPH_FIELDS from "./graph-fields.generated.json";
 
 /**
@@ -10,6 +10,7 @@ import GRAPH_FIELDS from "./graph-fields.generated.json";
  */
 
 const FIELDS = GRAPH_FIELDS as Record<string, string[]>;
+const ROUTES = new Map(GRAPH_ROUTES.map((r) => [r.path, r]));
 
 export interface GraphRead {
   file: string;
@@ -60,43 +61,29 @@ export function collectGraphReads(doc: unknown, file: string): GraphRead[] {
   return reads;
 }
 
-export function findRoute(path: string): GraphRoute | undefined {
-  return GRAPH_ROUTES.find((r) => r.path === path);
-}
-
 /** Problems with one read: an unknown route, or fields its Graph type doesn't have. */
 export function checkGraphRead(read: GraphRead): string[] {
-  const route = findRoute(read.path);
+  const route = ROUTES.get(read.path);
   if (!route) {
     return [`${read.file}: Graph path ${read.path} is not in src/plugins/graph-schema/routes.ts (add it with its Graph type)`];
   }
-  if (route.csv || route.noSelect) {
-    const why = route.csv ? "returns a CSV, so select has no effect" : "rejects $select";
-    return read.select.length ? [`${read.file}: ${read.path} ${why}`] : [];
-  }
-  const known = new Set<string>([
-    ...route.types.flatMap((t) => FIELDS[t] ?? []),
-    ...(read.api === "beta" ? (route.betaFields ?? []) : []),
-  ]);
+  if (route.noSelect) return read.select.length ? [`${read.file}: ${read.path} ${route.noSelect}`] : [];
   const missingTypes = route.types.filter((t) => !FIELDS[t]);
   if (missingTypes.length) return [`${read.file}: Graph type ${missingTypes.join(", ")} has no field list (run bun run graph:fields)`];
+  const known = new Set(route.types.flatMap((t) => FIELDS[t]));
   return read.select
     .filter((f) => !known.has(f))
     .map((f) => `${read.file}: "${f}" is not a field of ${route.types.join(" / ") || read.path} (${read.api})`);
 }
 
-function parseYaml(raw: string): unknown {
-  return Bun.YAML.parse(raw);
-}
-
 /** The YAML folders that ship with Argus. */
-export const GRAPH_CHECKED_DIRS = ["reports", "automations", "community-reports"] as const;
+const GRAPH_CHECKED_DIRS = ["reports", "automations", "community-reports"];
 
-/** Check every YAML file in the given folders (relative to `root`). */
-export function checkGraphFieldsInDirs(root: string, dirs: readonly string[] = GRAPH_CHECKED_DIRS): { reads: number; errors: string[] } {
+/** Check every YAML file in those folders (relative to `root`). */
+export function checkGraphFieldsInDirs(root: string): { reads: number; errors: string[] } {
   const errors: string[] = [];
   let reads = 0;
-  for (const dir of dirs) {
+  for (const dir of GRAPH_CHECKED_DIRS) {
     const abs = join(root, dir);
     if (!existsSync(abs)) continue;
     for (const f of readdirSync(abs).sort()) {
@@ -104,7 +91,7 @@ export function checkGraphFieldsInDirs(root: string, dirs: readonly string[] = G
       const file = `${dir}/${f}`;
       let doc: unknown;
       try {
-        doc = parseYaml(readFileSync(join(abs, f), "utf8"));
+        doc = Bun.YAML.parse(readFileSync(join(abs, f), "utf8"));
       } catch {
         continue; // the loaders report YAML that does not parse
       }

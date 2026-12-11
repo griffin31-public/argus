@@ -18,14 +18,9 @@ const interfaces = new Map<string, { fields: string[]; bases: string[] }>();
 function visit(node: ts.Node, ns: string) {
   if (ts.isModuleDeclaration(node) && node.body) {
     const name = ns ? `${ns}.${node.name.getText(source)}` : node.name.getText(source);
-    let body: ts.Node | undefined = node.body;
-    let full = name;
-    // `namespace Partners.Billing` nests module declarations.
-    while (body && ts.isModuleDeclaration(body)) {
-      full = `${full}.${body.name.getText(source)}`;
-      body = body.body;
-    }
-    if (body && ts.isModuleBlock(body)) body.statements.forEach((s) => visit(s, full));
+    // `namespace Partners.Billing` nests module declarations: recurse with the longer name.
+    if (ts.isModuleDeclaration(node.body)) return visit(node.body, name);
+    if (ts.isModuleBlock(node.body)) node.body.statements.forEach((s) => visit(s, name));
     return;
   }
   if (ts.isInterfaceDeclaration(node)) {
@@ -50,7 +45,7 @@ function allFields(name: string, seen = new Set<string>()): string[] {
   seen.add(name);
   const it = interfaces.get(name) ?? interfaces.get(name.split(".").pop() ?? "");
   if (!it) throw new Error(`Graph type ${name} is not in microsoft-graph.d.ts`);
-  return [...it.fields, ...it.bases.flatMap((b) => allFields(interfaces.has(b) ? b : (b.split(".").pop() ?? b), seen))];
+  return [...it.fields, ...it.bases.flatMap((b) => allFields(b, seen))];
 }
 
 const out: Record<string, string[]> = {};

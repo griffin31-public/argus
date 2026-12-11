@@ -8,19 +8,14 @@
  * type, then run `bun run graph:fields` to refresh `graph-fields.generated.json`.
  *
  * `types` are names from `@microsoft/microsoft-graph-types` (v1.0). Several types
- * mean the read returns any of them (e.g. group members). `betaFields` lists fields
- * that only the beta endpoint returns, reviewed by hand; they are accepted only when
- * the YAML reads with `api: beta`.
+ * mean the read returns any of them (e.g. group members).
  */
 export interface GraphRoute {
   /** The path with every `{{…}}` placeholder written as `{id}`, without the query. */
   path: string;
   types: string[];
-  betaFields?: string[];
-  /** The endpoint rejects `$select`. */
-  noSelect?: true;
-  /** The usage reports return a CSV, not Graph objects: fields are not checked. */
-  csv?: true;
+  /** Why `select` cannot be used here (e.g. the endpoint rejects `$select`, or returns a CSV). Fields are not checked. */
+  noSelect?: string;
 }
 
 export const GRAPH_ROUTES: GraphRoute[] = [
@@ -29,7 +24,7 @@ export const GRAPH_ROUTES: GraphRoute[] = [
   { path: "/auditLogs/provisioning", types: ["ProvisioningObjectSummary"] },
   { path: "/auditLogs/signIns", types: ["SignIn"] },
   // Beta only, no v1.0 type, and the endpoint rejects $select.
-  { path: "/auditLogs/customSecurityAttributeAudits", types: [], noSelect: true },
+  { path: "/auditLogs/customSecurityAttributeAudits", types: [], noSelect: "rejects $select" },
   { path: "/deviceManagement/managedDevices", types: ["ManagedDevice"] },
   { path: "/devices", types: ["Device"] },
   { path: "/groups", types: ["Group"] },
@@ -72,10 +67,10 @@ export const GRAPH_ROUTES: GraphRoute[] = [
   },
   { path: "/users/{id}/mailFolders/inbox/messageRules", types: ["MessageRule"] },
   { path: "/users/{id}/memberOf/microsoft.graph.group", types: ["Group"] },
-  { path: "/reports/getMailboxUsageDetail(period='D7')", types: [], csv: true },
-  { path: "/reports/getOffice365GroupsActivityDetail(period='D7')", types: [], csv: true },
-  { path: "/reports/getOffice365ServicesUserCounts(period='D7')", types: [], csv: true },
-  { path: "/reports/getOneDriveUsageAccountDetail(period='D7')", types: [], csv: true },
-  { path: "/reports/getSharePointSiteUsageDetail(period='D7')", types: [], csv: true },
-  { path: "/reports/getTeamsUserActivityUserDetail(period='D7')", types: [], csv: true },
+  { path: "/reports/getMailboxUsageDetail(period='D7')", types: [], noSelect: "returns a CSV, so select has no effect" },
+  { path: "/reports/getOffice365GroupsActivityDetail(period='D7')", types: [], noSelect: "returns a CSV, so select has no effect" },
+  { path: "/reports/getOffice365ServicesUserCounts(period='D7')", types: [], noSelect: "returns a CSV, so select has no effect" },
+  { path: "/reports/getOneDriveUsageAccountDetail(period='D7')", types: [], noSelect: "returns a CSV, so select has no effect" },
+  { path: "/reports/getSharePointSiteUsageDetail(period='D7')", types: [], noSelect: "returns a CSV, so select has no effect" },
+  { path: "/reports/getTeamsUserActivityUserDetail(period='D7')", types: [], noSelect: "returns a CSV, so select has no effect" },
 ];
