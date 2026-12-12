@@ -10,12 +10,7 @@ import { CADENCE_LABEL } from "@/lib/schedule";
 import { ConnectStep } from "./connect-step";
 import { MailboxStep, postJson } from "./mailbox-step";
 import { SetupPillButton } from "./setup-pill";
-import { SETUP_STEP_LABELS as STEP_LABELS, setupProgress, type SetupState } from "@/lib/setup-progress";
-
-/** Set once the welcome screen's "Get started" is pressed in this browser. */
-const WELCOMED_KEY = "argus.setup-card.welcomed";
-
-const MINIMIZED_KEY = "argus.setup-card.minimized";
+import { SETUP_STEP_LABELS as STEP_LABELS, setupCardKey, setupProgress, type SetupState } from "@/lib/setup-progress";
 
 type Mode = "hidden" | "open" | "min";
 
@@ -66,11 +61,15 @@ function SetupCardView({ state, autoOpen, onChanged }: { state: SetupState; auto
   const [welcome, setWelcome] = useState(false);
   const [testSent, setTestSent] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
+  // Per user, so a fresh install at the same address starts with the wizard open.
+  // WELCOMED: set once the welcome screen's "Get started" is pressed.
+  const minimizedKey = setupCardKey("minimized", me?.id ?? null);
+  const welcomedKey = setupCardKey("welcomed", me?.id ?? null);
 
   // Read "Later" after mount (localStorage is browser-only), so the server render shows nothing.
   useEffect(() => {
-    setMode(autoOpen && window.localStorage.getItem(MINIMIZED_KEY) !== "1" ? "open" : "min");
-    setWelcome(window.localStorage.getItem(WELCOMED_KEY) !== "1");
+    setMode(autoOpen && window.localStorage.getItem(minimizedKey) !== "1" ? "open" : "min");
+    setWelcome(window.localStorage.getItem(welcomedKey) !== "1");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- first mount only: navigating remounts the shell
   }, []);
   useEffect(() => {
@@ -88,11 +87,11 @@ function SetupCardView({ state, autoOpen, onChanged }: { state: SetupState; auto
   if (mode === "hidden" || (complete && !finished)) return null;
 
   function minimize() {
-    window.localStorage.setItem(MINIMIZED_KEY, "1");
+    window.localStorage.setItem(minimizedKey, "1");
     setMode("min");
   }
   function reopen() {
-    window.localStorage.removeItem(MINIMIZED_KEY);
+    window.localStorage.removeItem(minimizedKey);
     setStep(firstOpen);
     setError(null);
     setMode("open");
@@ -182,7 +181,7 @@ function SetupCardView({ state, autoOpen, onChanged }: { state: SetupState; auto
               <Button
                 data-testid="setup-get-started"
                 onClick={() => {
-                  window.localStorage.setItem(WELCOMED_KEY, "1");
+                  window.localStorage.setItem(welcomedKey, "1");
                   setWelcome(false);
                 }}
               >

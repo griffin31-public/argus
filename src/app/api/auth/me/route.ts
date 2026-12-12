@@ -10,6 +10,7 @@ export async function GET(req: Request) {
     const username = req.headers.get(USER_HEADER);
     const user = username ? usersDao.findByUsername(username) : undefined;
     return ok({
+      id: user?.id ?? null,
       username,
       role: req.headers.get(ROLE_HEADER) ?? "admin",
       displayName: user?.displayName ?? null,
