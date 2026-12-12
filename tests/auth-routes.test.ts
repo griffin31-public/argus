@@ -6,7 +6,7 @@ import { join } from "node:path";
 const MASTER = "c".repeat(64);
 const dir = mkdtempSync(join(tmpdir(), "argus-auth-"));
 const prev = { key: process.env.ARGUS_MASTER_KEY, db: process.env.ARGUS_DB_PATH, mode: process.env.ARGUS_AUTH_MODE };
-const ADMIN_ENV = ["ARGUS_ADMIN_USERNAME", "ARGUS_ADMIN_PASSWORD", "ARGUS_ADMIN_PASSWORD_FILE"] as const;
+const ADMIN_ENV = ["ARGUS_ADMIN_USERNAME", "ARGUS_ADMIN_PASSWORD", "ARGUS_ADMIN_PASSWORD_FILE", "ARGUS_CONTAINER_NAME"] as const;
 for (const k of ADMIN_ENV) delete process.env[k];
 process.env.ARGUS_DB_PATH = join(dir, "test.db");
 process.env.ARGUS_MASTER_KEY = MASTER;
@@ -147,13 +147,22 @@ describe("first admin from the host", () => {
     expect(usersDao.count()).toBe(0);
   });
 
+  test("in a container, the host commands name it (log line and the sign-in page)", async () => {
+    reset();
+    process.env.ARGUS_CONTAINER_NAME = "argus-dev";
+    await ensureFirstAdmin({ log });
+    expect(lines.join("\n")).toContain("Lost it? Run: docker exec argus-dev bun run auth:reset-password admin");
+    const b = await (await setupRoute.GET()).json();
+    expect(b.data.containerName).toBe("argus-dev");
+  });
+
   test("the sign-in page's setup check creates the admin from ARGUS_ADMIN_PASSWORD and says it's a first run", async () => {
     reset();
     process.env.ARGUS_ADMIN_USERNAME = "Admin";
     process.env.ARGUS_ADMIN_PASSWORD = "correct horse battery";
     const b = await (await setupRoute.GET()).json();
     // Until someone signs in, the page also gets the admin username to fill in.
-    expect(b.data).toEqual({ firstRun: true, containerName: "argus", adminUsername: "admin" });
+    expect(b.data).toEqual({ firstRun: true, adminUsername: "admin" });
     const u = usersDao.findByUsername("admin")!;
     expect(u).toMatchObject({ role: "admin", mustChangePassword: false });
     expect(u.passwordHash).not.toContain("correct horse");

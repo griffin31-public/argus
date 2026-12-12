@@ -48,6 +48,13 @@ function adminPassword(env: ReturnType<typeof getEnv>, read: (path: string) => s
   return env.ARGUS_ADMIN_PASSWORD || undefined;
 }
 
+/** Where to reset a lost password: in the container when Argus runs in one. */
+function lostItLine(username: string): string {
+  const cmd = `bun run auth:reset-password ${username}`;
+  const container = getEnv().ARGUS_CONTAINER_NAME;
+  return `[argus] Sign in and choose your own password. Lost it? Run: ${container ? `docker exec ${container} ${cmd}` : cmd}`;
+}
+
 async function seed(
   read: (path: string) => string,
   log: (line: string) => void,
@@ -71,7 +78,7 @@ async function seed(
     return { created: true, username };
   }
   log(`[argus] Created the admin account "${username}". Admin password: ${password}`);
-  log("[argus] Sign in and choose your own password. Lost it? Run: bun run auth:reset-password " + username);
+  log(lostItLine(username));
   return { created: true, username, generatedPassword: password };
 }
 
@@ -88,7 +95,7 @@ async function reprint(userCount: number, log: (line: string) => void): Promise<
   if (!admin || admin.role !== "admin" || !admin.mustChangePassword || admin.disabledAt) return { created: false };
   const { password } = await resetUserPassword(admin.id, "argus");
   log(`[argus] Nobody has signed in yet. Admin password: ${password}`);
-  log("[argus] Sign in and choose your own password. Lost it? Run: bun run auth:reset-password " + username);
+  log(lostItLine(username));
   return { created: false, username, generatedPassword: password };
 }
 

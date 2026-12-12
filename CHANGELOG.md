@@ -44,6 +44,9 @@ All notable changes to Argus are documented here. Format follows
   signed in with Microsoft are disabled; an admin can enable one and give it a password.
 
 ### Fixed
+- The first-admin password hint on the sign-in page and the "Lost it?" log line give a command
+  that works where Argus runs: `docker logs` / `docker exec` with the right container name
+  (`argus-dev` in `docker-compose.dev.yml`), or the plain `bun run auth:reset-password` without Docker.
 - Catalog review fixes for all 19 automations and the built-in reports (see `docs/04-Guides/automations.md`):
   admins skipped by lifecycle automations, break-glass users verified, CA lockout and CIDR checks, two
   Global Admins kept, unread mailboxes and OAuth clients reported instead of treated as clean, valid

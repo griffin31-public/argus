@@ -37,6 +37,7 @@ ENV NODE_ENV=production \
     ARGUS_ENV=production \
     ARGUS_DB_PATH=/app/data/argus.db \
     ARGUS_OLLAMA_URL=http://host.docker.internal:11434/v1 \
+    ARGUS_CONTAINER_NAME=argus \
     NEXT_TELEMETRY_DISABLED=1
 
 COPY package.json bun.lock ./
