@@ -1,5 +1,6 @@
 // Docker HEALTHCHECK for the web container: exit 0 when /api/health answers.
 // Checks the loopback app port, so it works with HTTPS on or off.
+export {};
 const port =
   process.env.ARGUS_TLS === "off"
     ? (process.env.PORT ?? "8100")

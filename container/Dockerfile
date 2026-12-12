@@ -72,9 +72,10 @@ COPY container/healthcheck.ts /usr/local/lib/argus/healthcheck.ts
 # /app stays root-owned and read-only to the app. Writable: the data and backup
 # folders and Next's cache dir (a tmpfs under read_only in docker-compose.yml).
 RUN mkdir -p /app/data /app/backups /app/.next/cache \
-  && chown bun:bun /app/data /app/backups /app/.next/cache
+  && chown 1000:1000 /app/data /app/backups /app/.next/cache
 
-USER bun
+# bun user (uid/gid 1000 in the oven/bun image), numeric so the host can resolve it.
+USER 1000:1000
 # HTTPS (self-signed on first boot, or ARGUS_TLS_CERT_FILE/KEY_FILE). Next itself
 # listens on 127.0.0.1:8180 inside the container only.
 EXPOSE 8100
