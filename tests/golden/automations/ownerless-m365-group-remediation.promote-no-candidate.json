@@ -14,7 +14,7 @@
     "summary": "Evaluated 2 M365 Group(s): 0 ownerless group(s) ready for owner assignment, and 1 ownerless group(s) with no eligible candidate (configure a fallback custodian or enable member promotion).",
     "actions": [
       {
-        "targetType": "unifiedGroup",
+        "targetType": "group",
         "targetId": "grp-orphan",
         "targetLabel": "Orphan Team",
         "actionType": "report_ownerless_group_no_candidate",

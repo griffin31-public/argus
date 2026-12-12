@@ -21,6 +21,7 @@
     "db:seed": "bun run src/db/seed.ts",
     "db:backup": "bun run scripts/db-backup.ts",
     "plugin:validate": "bun run scripts/validate-plugins.ts",
+    "graph:fields": "bun run scripts/gen-graph-fields.ts",
     "plugin:new": "bun run scripts/new-plugin.ts",
     "report:new": "bun run scripts/report-new.ts",
     "report:test": "bun run scripts/report-test.ts",
@@ -62,6 +63,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@microsoft/microsoft-graph-types": "2.43.1",
     "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "4.3.5",
     "@types/bun": "1.4.5",

@@ -122,7 +122,7 @@ plan:
   where:
     - { field: staleReason, notEmpty: true }
   action:
-    targetType: guestUser
+    targetType: user
     targetId: "{{id}}"
     targetLabel: { $: { fields: [mail, userPrincipalName, displayName, id] } }
     actionType: { $if: [{ field: input.mode, equals: delete }], then: delete_stale_guest, else: disable_stale_guest }

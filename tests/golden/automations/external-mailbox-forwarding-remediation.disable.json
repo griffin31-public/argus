@@ -21,7 +21,7 @@
     "summary": "Detected 2 unauthorized external Inbox forwarding rule(s) across 3 mailbox(es).",
     "actions": [
       {
-        "targetType": "inboxMessageRule",
+        "targetType": "messageRule",
         "targetId": "00000000-0000-4000-8000-000000000051:r-ext",
         "targetLabel": "alice@contoso.example → \"Fwd to gmail\"",
         "actionType": "disable_forwarding_rule",
@@ -78,7 +78,7 @@
         }
       },
       {
-        "targetType": "inboxMessageRule",
+        "targetType": "messageRule",
         "targetId": "00000000-0000-4000-8000-000000000052:r-redirect",
         "targetLabel": "bob@contoso.example → \"r-redirect\"",
         "actionType": "disable_forwarding_rule",

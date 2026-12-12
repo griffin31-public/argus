@@ -155,7 +155,7 @@ plan:
             - when: [{ field: hasRanges, falsy: true }]
               message: "Named location {{label}} is not an IP named location (no ipRanges); Argus only manages IP ranges."
       action:
-        targetType: ipNamedLocation
+        targetType: namedLocation
         targetId: "{{id}}"
         targetLabel: "{{label}}"
         actionType: sync_named_location_cidrs

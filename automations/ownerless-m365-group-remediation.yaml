@@ -102,7 +102,7 @@ plan:
           each: { items: owners, where: [{ field: item.id, notEmpty: true }], value: { field: item.id } }
   actions:
     - when: [{ field: verifiedOwnerless, truthy: true }, { field: newOwner, notEmpty: true }]
-      targetType: unifiedGroup
+      targetType: group
       targetId: "{{id}}"
       targetLabel: "{{label}}"
       actionType: assign_group_owner
@@ -120,7 +120,7 @@ plan:
     # Verified ownerless but nobody eligible to assign: report, never a clean "none".
     - when: [{ field: verifiedOwnerless, truthy: true }, { field: newOwner, isEmpty: true }]
       reportOnly: true
-      targetType: unifiedGroup
+      targetType: group
       targetId: "{{id}}"
       targetLabel: "{{label}}"
       actionType: report_ownerless_group_no_candidate
@@ -133,7 +133,7 @@ plan:
     # Owner state unverifiable: never auto-remediated, always surfaced for manual verification.
     - when: [{ field: activeOwners, isEmpty: true }, { field: unknownOwners, notEmpty: true }]
       reportOnly: true
-      targetType: unifiedGroup
+      targetType: group
       targetId: "{{id}}"
       targetLabel: "{{label}}"
       actionType: report_group_owner_state_unknown

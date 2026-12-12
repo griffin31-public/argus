@@ -37,7 +37,7 @@
         }
       },
       {
-        "targetType": "entraDevice",
+        "targetType": "device",
         "targetId": "dev-stale",
         "targetLabel": "OLD-PC (Windows)",
         "actionType": "report_stale_entra_device",
