@@ -10,7 +10,6 @@ import { appVaultKeys } from "@/services/graph/entra-apps";
 import type { EntraAppClient } from "@/services/graph/entra-app-client";
 import { AUTHORIZE_CALLBACK_PATH } from "@/lib/graph-consent";
 import { authorizeOrigin } from "@/services/graph/authorize-attempts";
-import { SIGNIN_CALLBACK_PATH } from "@/lib/auth/paths";
 import { ok, fail } from "@/lib/api";
 import { NotFoundError, ValidationError, VaultError } from "@/lib/errors";
 
@@ -88,7 +87,7 @@ export async function GET(req: Request, { params }: Ctx) {
           appName: k.appName,
           certPem,
           scopes,
-          redirectUris: [`${origin}${AUTHORIZE_CALLBACK_PATH}`, `${origin}${SIGNIN_CALLBACK_PATH}`],
+          redirectUris: [`${origin}${AUTHORIZE_CALLBACK_PATH}`],
           existingClientId: vaultService.get(k.clientId) ?? undefined,
         })
       : null;
@@ -133,7 +132,7 @@ export async function POST(req: Request, { params }: Ctx) {
       appName: k.appName,
       certPem: cert.certPem,
       scopes,
-      redirectUris: [`${origin}${AUTHORIZE_CALLBACK_PATH}`, `${origin}${SIGNIN_CALLBACK_PATH}`],
+      redirectUris: [`${origin}${AUTHORIZE_CALLBACK_PATH}`],
       existingClientId: vaultService.get(k.clientId) ?? undefined,
     });
 

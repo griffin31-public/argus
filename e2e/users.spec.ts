@@ -1,53 +1,55 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Browser, type Page } from "@playwright/test";
 
-/** Newest account email sent to `to` (the test server writes them to ARGUS_MAIL_OUTBOX). */
-function lastMailTo(to: string): { subject: string; html: string } {
-  const dir = process.env.ARGUS_MAIL_OUTBOX ?? "";
-  const mails = readdirSync(dir)
-    .sort()
-    .map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as { to: string[]; subject: string; html: string })
-    .filter((m) => m.to.includes(to));
-  if (mails.length === 0) throw new Error(`no email to ${to}`);
-  return mails[mails.length - 1]!;
+/** Sign in from a clean browser context (no suite-wide bearer key), so this is a real sign-in. */
+async function signIn(browser: Browser, baseURL: string | undefined, username: string, password: string): Promise<Page> {
+  const ctx = await browser.newContext({ baseURL, extraHTTPHeaders: {} });
+  const page = await ctx.newPage();
+  await page.goto("/login");
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  return page;
 }
 
-const otpFrom = (html: string) => /One-time password<\/td><td[^>]*><strong>([^<]+)<\/strong>/.exec(html)?.[1] ?? "";
+/** First sign-in with a one-time password: choose your own, then land on the dashboard. */
+async function chooseOwnPassword(page: Page, own: string) {
+  await expect(page).toHaveURL(/\/change-password\?next=%2Fdashboard$/);
+  // Signing in already proved the one-time password, so it isn't asked again.
+  await expect(page.getByLabel("Current password")).toHaveCount(0);
+  await page.getByLabel("New password", { exact: true }).fill(own);
+  await page.getByLabel("Confirm password").fill(own);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+}
 
-// Runs after auth.spec (workers: 1, alphabetical), so the first-run admin already exists.
+// Runs after auth.spec (workers: 1, alphabetical), so the admin has signed in once.
 test.describe("Users & roles", () => {
-  test("admin adds a Viewer; the Viewer signs in read-only and writes get 403", async ({ page, browser, baseURL }) => {
+  test("admin adds a Viewer with a one-time password shown once; the Viewer signs in read-only", async ({ page, browser, baseURL }) => {
     await page.goto("/users");
     await expect(page.getByTestId("users-admin")).toBeVisible();
 
     await page.getByTestId("user-add-toggle").click();
-    await page.getByTestId("user-add-mode").selectOption("local");
+    await expect(page.getByTestId("user-add-panel")).toBeVisible();
+    // Two roles only.
+    await expect(page.locator("#new-role option")).toHaveText(["Admin", "Viewer"]);
+    await page.getByLabel("Username").fill("e2e-viewer");
     await page.getByLabel("Email").fill("e2e-viewer@example.com");
     await page.locator("#new-role").selectOption("viewer");
     await page.getByTestId("user-add-submit").click();
-    // The one-time password is emailed, never shown on the page.
-    await expect(page.getByTestId("users-notice")).toContainText("emailed them a one-time password");
-    await expect(page.getByTestId("users-notice")).not.toContainText(/[A-Za-z0-9]{14}/);
-    await expect(page.getByTestId("user-row-e2e-viewer@example.com")).toContainText("Viewer");
-    const otp = otpFrom(lastMailTo("e2e-viewer@example.com").html);
-    expect(otp).toHaveLength(14);
 
-    // A clean browser context: no suite-wide bearer key, so this is a real sign-in.
-    const ctx = await browser.newContext({ baseURL, extraHTTPHeaders: {} });
-    const viewer = await ctx.newPage();
-    await viewer.goto("/login");
-    await viewer.getByLabel("Username").fill("e2e-viewer@example.com");
-    await viewer.getByLabel("Password", { exact: true }).fill(otp);
-    await viewer.getByRole("button", { name: "Sign in" }).click();
+    // The one-time password is shown on screen once; nothing is emailed.
+    const otp = (await page.getByTestId("one-time-password-value").textContent())?.trim() ?? "";
+    expect(otp).toMatch(/^[A-Za-z0-9]{14}$/u);
+    await page.getByTestId("user-add-done").click();
+    await expect(page.getByTestId("user-add-panel")).toHaveCount(0);
+    await expect(page.getByTestId("user-row-e2e-viewer")).toContainText("Viewer");
+    await expect(page.getByTestId("user-status-e2e-viewer")).toContainText("New password pending");
+
+    const viewer = await signIn(browser, baseURL, "e2e-viewer", otp);
     // One-time password → must choose their own before anything else.
     await expect(viewer).toHaveURL(/\/change-password\?next=%2Fdashboard$/);
     expect((await viewer.request.get("/api/jobs")).status()).toBe(403);
-    await viewer.getByLabel("One-time password").fill(otp);
-    await viewer.getByLabel("New password", { exact: true }).fill("viewer own password");
-    await viewer.getByLabel("Confirm new password").fill("viewer own password");
-    await viewer.getByRole("button", { name: "Set password and continue" }).click();
-    await expect(viewer).toHaveURL(/\/dashboard$/);
+    await chooseOwnPassword(viewer, "viewer own password");
     await expect(viewer.getByTestId("view-only-badge")).toBeVisible();
     await expect(viewer.locator("[data-testid=account-role-label]:visible")).toHaveText("Viewer");
     await expect(viewer.locator("aside").first().getByTestId("nav-users")).toHaveCount(0);
@@ -62,100 +64,36 @@ test.describe("Users & roles", () => {
     await expect(viewer.getByTestId("users-not-admin")).toBeVisible();
 
     // Admin disables the viewer → their next request is signed out.
-    await page.getByTestId("user-open-e2e-viewer@example.com").click();
-    await expect(page.getByTestId("user-role-e2e-viewer@example.com")).toHaveValue("viewer");
-    await page.getByTestId("user-toggle-e2e-viewer@example.com").click();
+    await page.getByTestId("user-open-e2e-viewer").click();
+    await expect(page.getByTestId("user-role-e2e-viewer")).toHaveValue("viewer");
+    await page.getByTestId("user-toggle-e2e-viewer").click();
     await expect(page.getByTestId("users-notice")).toContainText("disabled");
     expect((await viewer.request.get("/api/jobs")).status()).toBe(401);
-    await ctx.close();
+    await viewer.context().close();
   });
 
-  test("every password user can reset a forgotten password by emailed code", async ({
-    page,
-    browser,
-    baseURL,
-  }) => {
-    const email = "e2e-reset@example.com";
-    expect((await page.request.post("/api/users", { data: { source: "local", email, role: "viewer" } })).ok()).toBe(true);
+  test("admin resets a forgotten password: new one-time password on screen, old sessions end", async ({ page, browser, baseURL }) => {
+    const res = await page.request.post("/api/users", { data: { username: "e2e-reset", role: "viewer" } });
+    expect(res.ok()).toBe(true);
+    const first = (await res.json()).data.password as string;
+    const user = await signIn(browser, baseURL, "e2e-reset", first);
+    await chooseOwnPassword(user, "a password they forgot");
+
     await page.goto("/users");
-    await page.getByTestId(`user-open-${email}`).click();
+    await page.getByTestId("user-open-e2e-reset").click();
     await expect(page.getByTestId("user-panel")).toBeVisible();
-    await expect(page.getByTestId(`user-reset-note-${email}`)).toContainText("Forgot password sends a code");
+    await page.getByTestId("user-reset-e2e-reset").click();
+    await page.getByTestId("user-reset-confirm-e2e-reset").click();
+    const otp = (await page.getByTestId("one-time-password-value").textContent())?.trim() ?? "";
+    expect(otp).toMatch(/^[A-Za-z0-9]{14}$/u);
+    expect(otp).not.toBe(first);
 
-    // A recovery email is shown on the page and receives the code instead of the main one.
-    const recovery = "e2e-recovery@example.net";
-    await page.getByLabel("Recovery email").fill(recovery);
-    await page.getByTestId("user-email-save").click();
-    await expect(page.getByTestId("users-notice")).toContainText("saved");
-    // Esc closes the panel; the table shows the new address in its Email column.
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("user-panel")).toHaveCount(0);
-    await expect(page.getByTestId(`user-recovery-${email}`)).toContainText(recovery);
-
-    const ctx = await browser.newContext({ baseURL, extraHTTPHeaders: {} });
-    const user = await ctx.newPage();
-    await user.goto("/login");
-    await user.getByTestId("forgot-password-link").click();
-    await user.getByLabel("Username").fill(email);
-    await user.getByRole("button", { name: "Email me a code" }).click();
-    // No password fields until the code is accepted.
-    await expect(user.getByLabel("Code from the email")).toBeVisible();
-    await expect(user.getByLabel("New password", { exact: true })).toHaveCount(0);
-    const codeFrom = () => /<strong>(\d{8})<\/strong>/.exec(lastMailTo(recovery).html)?.[1] ?? "";
-    await expect.poll(codeFrom).toMatch(/^\d{8}$/);
-    const code = codeFrom();
-    await user.getByLabel("Code from the email").fill(code === "00000000" ? "00000001" : "00000000");
-    await user.getByRole("button", { name: "Check code" }).click();
-    await expect(user.getByTestId("forgot-form").getByRole("alert")).toContainText("not right");
-    await user.getByLabel("Code from the email").fill(code);
-    await user.getByRole("button", { name: "Check code" }).click();
-    await user.getByLabel("New password", { exact: true }).fill("a freshly reset password");
-    await user.getByLabel("Confirm new password").fill("a freshly reset password");
-    await user.getByRole("button", { name: "Set new password" }).click();
-    await expect(user.getByText("Your password was changed.")).toBeVisible();
-    await user.getByLabel("Password", { exact: true }).fill("a freshly reset password");
-    await user.getByRole("button", { name: "Sign in" }).click();
-    // The one-time password flag is cleared: straight to the dashboard.
-    await expect(user).toHaveURL(/\/dashboard$/);
-    await expect.poll(() => lastMailTo(email).subject).toContain("password was changed");
-    await ctx.close();
-  });
-
-  test("Add user offers Entra ID (invite) first, with password as the fallback", async ({ page }) => {
-    await page.goto("/users");
-    await page.getByTestId("user-add-toggle").click();
-    await expect(page.getByTestId("user-add-mode")).toHaveValue("entra");
-    await expect(page.getByTestId("entra-person-search")).toBeVisible();
-    await expect(page.getByTestId("user-add-send-email")).toBeChecked();
-    // Nobody picked yet → the Invite button stays disabled.
-    await expect(page.getByTestId("user-add-submit")).toHaveText("Invite");
-    await expect(page.getByTestId("user-add-submit")).toBeDisabled();
-    // No group-mapping card any more: one table only.
-    await expect(page.getByTestId("entra-sign-in-card")).toHaveCount(0);
-    await expect(page.getByTestId("users-table")).toHaveCount(1);
-    // The sign-in page offers Microsoft only once someone is invited from Entra ID.
-    expect((await (await page.request.get("/api/auth/providers")).json()).data.microsoft).toBe(false);
-  });
-
-  test("searching Entra ID for a person lists the match instead of crashing the page", async ({ page }) => {
-    // The API answers { connected, items }; the picker once treated it as a bare list and crashed.
-    await page.route("**/api/directory?kind=users*", (r) =>
-      r.fulfill({ json: { success: true, data: { connected: true, items: [{ id: "u1", displayName: "Dana Lee", email: "dana@contoso.com" }] } } }),
-    );
-    await page.goto("/users");
-    await page.getByTestId("user-add-toggle").click();
-    await page.getByTestId("entra-person-search").fill("da");
-    await page.getByTestId("entra-person-results").getByText("Dana Lee").click();
-    await expect(page.getByTestId("entra-person-picked")).toContainText("dana@contoso.com");
-    await expect(page.getByTestId("user-add-submit")).toBeEnabled();
-  });
-
-  test("searching Entra ID before Microsoft 365 is connected says so", async ({ page }) => {
-    await page.route("**/api/directory?kind=users*", (r) => r.fulfill({ json: { success: true, data: { connected: false, items: [] } } }));
-    await page.goto("/users");
-    await page.getByTestId("user-add-toggle").click();
-    await page.getByTestId("entra-person-search").fill("da");
-    await expect(page.getByTestId("entra-person-results")).toContainText("Connect Microsoft 365 first");
+    // Their open session ended, and the forgotten password no longer works.
+    expect((await user.request.get("/api/jobs")).status()).toBe(401);
+    await user.context().close();
+    const again = await signIn(browser, baseURL, "e2e-reset", otp);
+    await chooseOwnPassword(again, "a freshly reset password");
+    await again.context().close();
   });
 });
 

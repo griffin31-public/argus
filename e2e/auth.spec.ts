@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 
 // Plan H1: anonymous traffic reaches only the sign-in flow and a minimal health probe.
-// Operators sign in with a username + password; the first account is created on first run.
+// People sign in with a username + password; the first admin comes from the host's
+// environment (ARGUS_ADMIN_USERNAME / ARGUS_ADMIN_PASSWORD in playwright.config.ts).
 test.describe("Operator sign-in", () => {
   // Drop the suite-wide bearer header so these run as an anonymous visitor.
   test.use({ extraHTTPHeaders: {} });
@@ -20,18 +21,17 @@ test.describe("Operator sign-in", () => {
     expect(Object.keys(body.data).sort()).toEqual(["status", "timestamp"]);
   });
 
-  test("first run creates the admin; then sign out, wrong password, and sign back in", async ({ page }) => {
+  test("first run: the admin from the environment signs in; then sign out, wrong password, and sign back in", async ({ page }) => {
     await page.goto("/settings");
     await expect(page).toHaveURL(/\/login\?next=%2Fsettings$/);
 
-    // Fresh E2E database: no account yet → create-admin form.
-    await expect(page.getByRole("heading", { name: "Set up Argus" })).toBeVisible();
-    await page.getByLabel("Setup code").fill(process.env.ARGUS_SETUP_CODE!);
-    await page.getByLabel("Username").fill("e2e-admin");
+    // Fresh E2E database: nobody has signed in yet → the page says where the admin password is.
+    await page.getByTestId("first-run-hint").click();
+    await expect(page.getByTestId("admin-password-hint")).toContainText("docker logs argus 2>&1 | grep Admin | tail -1");
+    // Only the admin exists, so its username is already filled in.
+    await expect(page.getByLabel("Username")).toHaveValue("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill("e2e password 123");
-    await page.getByLabel("Confirm password").fill("e2e password 123");
-    await page.getByLabel("Email").fill("e2e-admin@example.com");
-    await page.getByRole("button", { name: "Create account" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.locator("[data-testid=account-button]:visible")).toContainText("e2e-admin");
     await expect(page.locator("[data-testid=account-role-label]:visible")).toHaveText("Admin");
@@ -43,6 +43,7 @@ test.describe("Operator sign-in", () => {
     expect((await page.request.get("/api/jobs")).status()).toBe(401);
 
     await expect(page.getByRole("heading", { name: "Welcome back", exact: true })).toBeVisible();
+    await expect(page.getByTestId("first-run-hint")).toHaveCount(0);
     await page.getByLabel("Username").fill("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill("not the password");
     await page.getByRole("button", { name: "Sign in" }).click();

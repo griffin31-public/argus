@@ -1,17 +1,14 @@
-import { usersDao, normalizeUsername, isEmailAddress } from "@/db/dao/users";
+import { usersDao, normalizeUsername } from "@/db/dao/users";
 import type { User } from "@/db/schema";
-import { getEnv } from "@/config/env";
-import { ConflictError, UnauthorizedError, ValidationError } from "@/lib/errors";
-import { deriveSetupCode, verifySetupCode } from "@/lib/auth/access";
+import { UnauthorizedError, ValidationError } from "@/lib/errors";
+import { MIN_PASSWORD_LENGTH } from "@/lib/auth/access";
 
 /**
- * Operator accounts: username + password (argon2id via Bun.password).
+ * User accounts: username + password (argon2id via Bun.password).
  *
- * - First-run setup: while no account exists, the sign-in page offers "create
- *   the admin account". It asks for the one-time setup code (derived from the
- *   master key, see deriveSetupCode) that Argus prints in its log, so a stranger
- *   who reaches a fresh install first cannot claim it. `bun run auth:setup-code`
- *   prints it too, or create the account with `bun run auth:reset-password`.
+ * - The first admin comes from the host (ARGUS_ADMIN_PASSWORD or a generated
+ *   password in the log, see first-admin.ts). `bun run auth:reset-password`
+ *   recovers any account.
  * - Failed sign-ins slow down instead of locking the account, so nobody can lock
  *   the admin out on purpose. Each failure is counted three ways:
  *     address + username  3 free tries, then 1 s, 2 s, 4 s … up to 15 minutes
@@ -20,7 +17,6 @@ import { deriveSetupCode, verifySetupCode } from "@/lib/auth/access";
  *   A successful sign-in clears the first and third; counts expire after an hour
  *   without failures. The state is in memory, so a restart clears it.
  */
-export const MIN_PASSWORD_LENGTH = 10;
 const USERNAME_RE = /^[a-z0-9][a-z0-9._@-]{2,63}$/u;
 
 interface Limit {
@@ -43,10 +39,9 @@ interface Bucket {
 }
 interface AuthState {
   failures: Map<string, Bucket>;
-  setupCodeShown: boolean;
 }
 const g = globalThis as unknown as { __argusAuth?: AuthState };
-const state: AuthState = (g.__argusAuth ??= { failures: new Map(), setupCodeShown: false });
+const state: AuthState = (g.__argusAuth ??= { failures: new Map() });
 
 export function validateUsername(raw: string): string {
   const u = normalizeUsername(raw);
@@ -69,51 +64,8 @@ export function hashPassword(pw: string): Promise<string> {
   return Bun.password.hash(pw, { algorithm: "argon2id" });
 }
 
-export function setupStatus(): { needsSetup: boolean } {
-  return { needsSetup: usersDao.count() === 0 };
-}
-
-/**
- * Print the setup code once per process while no account exists, so the person
- * installing Argus finds it in `docker logs argus`.
- */
-export async function announceSetupCode(masterKeyHex: string | undefined): Promise<void> {
-  if (state.setupCodeShown || !masterKeyHex || !setupStatus().needsSetup) return;
-  state.setupCodeShown = true;
-  const code = await deriveSetupCode(masterKeyHex);
-  console.log(`[argus] First-time setup code: ${code} (enter it when you create the admin account)`);
-}
-
-/** Create the first admin account (only while none exists, and only with the setup code). */
-export async function createFirstUser(
-  username: string,
-  password: string,
-  setupCode: string,
-  opts: { masterKeyHex: string; email?: string; ip?: string; now?: number },
-): Promise<User> {
-  if (!setupStatus().needsSetup) throw new ConflictError("An account already exists — sign in instead");
-  const now = opts.now ?? Date.now();
-  const keys = [`setup|${opts.ip ?? "unknown"}`];
-  assertNotThrottled(keys, now);
-  if (!(await verifySetupCode(opts.masterKeyHex, setupCode))) {
-    recordFailure(keys, now);
-    throw new ValidationError(`That setup code is not right. Find it in the Argus log: docker logs ${getEnv().ARGUS_CONTAINER_NAME} | grep 'setup code'`, {
-      setupCode: "Wrong setup code",
-    });
-  }
-  const u = validateUsername(username);
-  validatePassword(password);
-  // Required: the first reports and password reset codes go to this address.
-  const email = opts.email?.trim().toLowerCase() ?? "";
-  if (!isEmailAddress(email)) {
-    throw new ValidationError("Enter your email address", { email: "Enter a valid email address" });
-  }
-  clearKeys(keys);
-  return usersDao.create(u, await hashPassword(password), { role: "admin", email });
-}
-
 function limitFor(key: string): Limit {
-  if (key.startsWith("pair|") || key.startsWith("setup|")) return LIMITS.pair;
+  if (key.startsWith("pair|")) return LIMITS.pair;
   return key.startsWith("ip|") ? LIMITS.ip : LIMITS.user;
 }
 
@@ -166,6 +118,8 @@ function throttleKeys(username: string, ip: string | undefined): { all: string[]
   return { all: [pair, `ip|${addr}`, user], onSuccess: [pair, user] };
 }
 
+const WRONG_PASSWORD = "Username or password is incorrect";
+
 // A real argon2id hash so unknown usernames cost the same as wrong passwords.
 let dummyHash: Promise<string> | null = null;
 
@@ -180,30 +134,45 @@ export async function verifyLogin(
   const keys = throttleKeys(key, opts.ip);
   assertNotThrottled(keys.all, now);
   const found = usersDao.findByUsername(key);
-  // Microsoft users have no password; disabled users cannot sign in. Both fail like a
-  // wrong password (same cost, same message) so usernames cannot be probed.
-  const user = found && found.authSource === "local" && !found.disabledAt ? found : undefined;
+  // Disabled users fail like a wrong password (same cost, same message) so usernames
+  // cannot be probed.
+  const user = found && !found.disabledAt ? found : undefined;
   dummyHash ??= hashPassword("argus-dummy-password");
   const ok = await Bun.password.verify(password, user?.passwordHash || (await dummyHash));
   if (!user || !ok) {
     recordFailure(keys.all, now);
-    throw new UnauthorizedError("Username or password is incorrect");
+    throw new UnauthorizedError(WRONG_PASSWORD);
   }
   clearKeys(keys.onSuccess);
   usersDao.touchLogin(user.id);
   return user;
 }
 
-export async function changePassword(username: string, current: string, next: string, ip?: string): Promise<void> {
-  const user = await verifyLogin(username, current, { ip });
+export async function changePassword(username: string, current: string | undefined, next: string, ip?: string): Promise<void> {
   validatePassword(next, "newPassword");
-  if (next === current) {
+  // Right after a one-time password sign-in the session already proved it: don't ask again.
+  const found = current === undefined ? usersDao.findByUsername(username) : undefined;
+  const forced = found?.mustChangePassword === true && !found.disabledAt;
+  const user = forced ? found : await verifyCurrent(username, current, ip);
+  // A verified current password is the stored one, so a plain compare is enough then.
+  if (forced ? await Bun.password.verify(next, user.passwordHash) : next === current) {
     throw new ValidationError("Choose a different password", { newPassword: "Must differ from your current password" });
   }
   // Also clears a one-time password flag: from now on this is their own password.
   usersDao.setPassword(user.id, await hashPassword(next), false);
   // Sign out every other session; the route re-issues the caller's own cookie.
   usersDao.revokeSessions(user.id);
+}
+
+async function verifyCurrent(username: string, current: string | undefined, ip?: string): Promise<User> {
+  if (!current) throw new ValidationError("Enter your current password", { currentPassword: "Enter your current password" });
+  try {
+    return await verifyLogin(username, current, { ip });
+  } catch (err) {
+    // Keep other messages (too many attempts) as they are.
+    if (err instanceof UnauthorizedError && err.message === WRONG_PASSWORD) throw new UnauthorizedError("Your current password is incorrect");
+    throw err;
+  }
 }
 
 /**
@@ -216,9 +185,6 @@ export async function resetPassword(username: string, password: string): Promise
   const hash = await hashPassword(password);
   const existing = usersDao.findByUsername(u);
   if (existing) {
-    if (existing.authSource === "entra") {
-      throw new ValidationError(`"${u}" signs in with Microsoft; recover with a local account name instead.`);
-    }
     usersDao.setPassword(existing.id, hash);
     usersDao.update(existing.id, { role: "admin", disabledAt: null });
     usersDao.revokeSessions(existing.id);
@@ -240,5 +206,4 @@ export function clearFailures(username: string): void {
 /** Tests only. */
 export function resetAuthState(): void {
   state.failures.clear();
-  state.setupCodeShown = false;
 }

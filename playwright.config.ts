@@ -1,6 +1,4 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 // The local webServer inherits this env, so the suite knows the master key and
@@ -13,19 +11,10 @@ const accessKey =
       .update("argus:access-key:v1")
       .digest("base64url");
 process.env.ARGUS_ACCESS_KEY = accessKey;
-// First-run setup code (same HMAC as deriveSetupCode in src/lib/auth/access.ts).
-process.env.ARGUS_SETUP_CODE ??= (
-  createHmac("sha256", Buffer.from(process.env.ARGUS_MASTER_KEY, "hex"))
-    .update("argus:setup-code:v1")
-    .digest("hex")
-    .slice(0, 16)
-    .toUpperCase()
-    .match(/.{4}/gu) ?? []
-).join("-");
-
-// Account emails (invitations, one-time passwords) are written here instead of sent, so
-// tests can read them. Only the local test server gets this; never set it in production.
-process.env.ARGUS_MAIL_OUTBOX ??= join(tmpdir(), `argus-e2e-outbox-${process.pid}`);
+// The first admin comes from the environment (src/services/auth/first-admin.ts): the
+// fresh E2E database gets it on the first request.
+process.env.ARGUS_ADMIN_USERNAME ??= "e2e-admin";
+process.env.ARGUS_ADMIN_PASSWORD ??= "e2e password 123";
 
 const PORT = 3993;
 // When E2E_BASE_URL is set (e.g. the Docker container), test against it and skip

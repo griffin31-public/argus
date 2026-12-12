@@ -8,8 +8,8 @@
 #   ./install.sh docker-dev   # isolated dev container      → https://localhost:8101
 #
 # Idempotent: safe to re-run. Generates an encrypted-vault master key into .env
-# on first run (never overwrites an existing one). Prints the one-time setup code
-# for the first admin account.
+# on first run (never overwrites an existing one). Prints how to sign in as the
+# first admin (ARGUS_ADMIN_PASSWORD, or the password Argus generated in its log).
 
 set -euo pipefail
 
@@ -83,17 +83,23 @@ if [ "$MODE" = "docker" ] || [ "$MODE" = "docker-dev" ]; then
   say "Waiting for Argus to start…"
   for _ in $(seq 1 90); do
     if curl -fsk "https://localhost:${TARGET_PORT}/api/health" 2>/dev/null | grep -q healthy; then
-      CODE=""
-      if curl -fsk "https://localhost:${TARGET_PORT}/api/auth/setup" 2>/dev/null | grep -q '"needsSetup":true'; then
-        CODE="$(docker exec "$CONTAINER" bun run --silent auth:setup-code 2>/dev/null || true)"
+      FIRST_RUN=""
+      if curl -fsk "https://localhost:${TARGET_PORT}/api/auth/setup" 2>/dev/null | grep -q '"firstRun":true'; then
+        FIRST_RUN=1
       fi
       say "Argus is running → https://localhost:${TARGET_PORT}"
       say "Your browser will warn about the self-signed certificate once; accept it to continue."
-      if [ -n "$CODE" ]; then
-        say "Create the admin account here (setup code already filled in):"
-        say "  https://localhost:${TARGET_PORT}/login#setup=${CODE}"
+      if [ -n "$FIRST_RUN" ]; then
+        PASSWORD_LINE="$(docker logs "$CONTAINER" 2>&1 | grep 'Admin password:' | tail -1 || true)"
+        if [ -n "$PASSWORD_LINE" ]; then
+          say "Sign in as the admin: ${PASSWORD_LINE#*Created the admin account }"
+          say "Argus asks you to choose your own password right after."
+        else
+          say "Sign in as the admin with ARGUS_ADMIN_USERNAME / ARGUS_ADMIN_PASSWORD from .env."
+        fi
       fi
-      say "Forgot a password later? docker exec ${CONTAINER} bun run auth:reset-password <username>"
+      say "Argus only listens on this machine. To open it to others set ARGUS_BIND=0.0.0.0 in .env."
+      say "Forgot a password later? An admin resets it on the Users page, or: docker exec ${CONTAINER} bun run auth:reset-password <username>"
       exit 0
     fi
     sleep 1
@@ -114,8 +120,7 @@ say "Applying migrations…"
 bun run db:migrate
 say "Seeding the default report template…"
 bun run db:seed
-CODE="$(bun run --silent auth:setup-code 2>/dev/null || true)"
-[ -n "$CODE" ] && say "Create the admin account at http://localhost:${PORT:-8100}/login#setup=${CODE}"
+say "First run: Argus creates the admin from ARGUS_ADMIN_USERNAME / ARGUS_ADMIN_PASSWORD, or prints a generated admin password in its output when it starts."
 if [ "$MODE" = "dev" ]; then
   say "Starting isolated dev server → http://localhost:${PORT} (DB: ${ARGUS_DB_PATH})  (Ctrl-C to stop)"
   exec bun run dev

@@ -35,7 +35,7 @@ export async function GET() {
   }
 }
 
-/** POST /api/agents — create an investigation, or `{ templateId }` to add a built-in one. Operator+. */
+/** POST /api/agents — create an investigation, or `{ templateId }` to add a built-in one. Admin only. */
 export async function POST(req: Request) {
   try {
     assertAiEnabled();

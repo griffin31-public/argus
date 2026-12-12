@@ -138,8 +138,8 @@ tests/            bun test suites · e2e/ Playwright specs
 
 ## Security in one paragraph
 
-Every request passes `src/proxy.ts`: a session cookie (password or Microsoft sign-in), the access key
-for scripts, or an API token on `/api/v1`. Roles are admin, operator and viewer. Credentials are
+Every request passes `src/proxy.ts`: a session cookie (username and password), the access key
+for scripts, or an API token on `/api/v1`. Roles are admin and viewer. Credentials are
 encrypted in the vault with a key derived from `ARGUS_MASTER_KEY` (or `ARGUS_MASTER_KEY_FILE`), which
 is never stored in the database. The container runs non-root with a read-only root filesystem and no
 Linux capabilities. Details in [SECURITY.md](./SECURITY.md).
@@ -150,8 +150,8 @@ Linux capabilities. Details in [SECURITY.md](./SECURITY.md).
   `linux/amd64` and `linux/arm64`.
 - Install and upgrade: [INSTALL.md](../../INSTALL.md). Backup and restore: [BACKUPS.md](../04-Guides/BACKUPS.md).
 - Scaling with a separate worker container: [ADVANCED.md](../04-Guides/ADVANCED.md#scaling-with-a-separate-worker-container).
-- First run: open `https://<host>:8100`, create the first admin with the setup code printed in the
-  container log, then connect Microsoft 365 on Settings → Integrations. See
+- First run: open `https://<host>:8100`, sign in as the admin from `ARGUS_ADMIN_PASSWORD` (or the
+  password printed in the container log), then connect Microsoft 365 on Settings → Integrations. See
   [SETUP.md](../04-Guides/SETUP.md).
 
 ## Diagrams

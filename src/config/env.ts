@@ -40,15 +40,19 @@ const envSchema = z.object({
   ARGUS_PROCESS_ROLE: z.enum(["all", "web", "worker"]).default("all"),
   ARGUS_ENV: z.enum(["production", "staging", "dev"]).default("production"),
   // Sign-in gate (src/proxy.ts). "password" (default) requires a signed-in user
-  // (username + password or Microsoft); "access-key" is the old name for the same
+  // (username + password); "access-key" is the old name for the same
   // thing. "off" is only for a host nobody else can reach (local dev, isolated CI).
   ARGUS_AUTH_MODE: z.enum(["password", "access-key", "off"]).default("password"),
   // The machine access key derived from ARGUS_MASTER_KEY (`bun run auth:access-key`).
   // "off" disables it once scripts use revocable API tokens (Settings → API).
   ARGUS_ACCESS_KEY_MODE: z.enum(["on", "off"]).default("on"),
-  // Forgot password without a sender mailbox: write the reset code to the Argus log
-  // (only someone with host access can read it). "off" leaves the host CLI as the only way.
-  ARGUS_RESET_CODE_LOG: z.enum(["on", "off"]).default("on"),
+  // First admin (src/services/auth/first-admin.ts). Used once, while no account exists:
+  // Argus creates this admin on start. Without a password it generates one and prints it
+  // to the log. Later changes here do nothing; use `bun run auth:reset-password`.
+  ARGUS_ADMIN_USERNAME: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().trim().default("admin")),
+  ARGUS_ADMIN_PASSWORD: z.string().optional(),
+  // Read the first admin's password from this file instead (Compose secret).
+  ARGUS_ADMIN_PASSWORD_FILE: z.string().optional(),
   // Container name shown in the sign-in page's host commands (docker exec / docker logs).
   ARGUS_CONTAINER_NAME: z.string().trim().regex(/^[\w.-]{1,128}$/u).default("argus"),
   // Container HTTPS front (scripts/container-start.ts). "on" serves HTTPS on PORT

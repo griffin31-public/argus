@@ -6,7 +6,7 @@ import type { Notice, UserRow } from "./types";
 
 /**
  * User panel, "Gets reports": which recipient groups this person is in. Ticking a
- * group adds them at once (as an Entra member when both sides are Entra, else by email).
+ * group adds their email to it at once.
  */
 export function UserGroups({ user: u, setNotice }: { user: UserRow; setNotice: (n: Notice) => void }) {
   const [groups, setGroups] = useState<RecipientGroupItem[] | null>(null);
@@ -17,16 +17,14 @@ export function UserGroups({ user: u, setNotice }: { user: UserRow; setNotice: (
     void api<RecipientGroupItem[]>("/api/recipient-groups").then((r) => setGroups(r.ok ? r.data : []));
   }, []);
 
-  if (!email) return <p className="text-xs text-fg-muted">Add an email above first.</p>;
+  if (!email) return <p className="text-xs text-fg-muted">Add an email under Details first.</p>;
   if (!groups) return <p className="text-xs text-fg-muted">Loading groups…</p>;
   if (groups.length === 0) return <p className="text-xs text-fg-muted">No groups yet.</p>;
 
   async function toggle(g: RecipientGroupItem, on: boolean) {
-    const entraMember = g.cachedEntraMembers.find((m) => m.email.toLowerCase() === email || (u.entraOid && m.id === u.entraOid));
+    const entraMember = g.cachedEntraMembers.find((m) => m.email.toLowerCase() === email);
     const change: MemberChange = on
-      ? g.entraGroupId && g.managedByArgus && u.entraOid
-        ? { addEntraUserIds: [u.entraOid] }
-        : { addStaticEmails: [u.email!] }
+      ? { addStaticEmails: [u.email!] }
       : entraMember?.id && g.managedByArgus
         ? { removeEntraUserIds: [entraMember.id] }
         : { removeStaticEmails: g.staticMembers.filter((e) => e.toLowerCase() === email) };

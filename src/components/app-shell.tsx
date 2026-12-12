@@ -387,7 +387,7 @@ export function AppShell({
             {me?.role === "viewer" && (
               <span
                 data-testid="view-only-badge"
-                title="Your role can look but not change anything. Ask an admin for Operator access."
+                title="Your role can look but not change anything. Ask an admin for access."
                 className="shrink-0 rounded-full border border-border-subtle px-2 py-0.5 text-[12px] font-medium text-fg-muted"
               >
                 View only

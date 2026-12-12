@@ -6,7 +6,7 @@ import { ensureBackgroundStarted } from "@/services/worker";
 import { queueStatus } from "@/services/run-queue";
 import { ok, fail } from "@/lib/api";
 import { isAuthenticatedRequest } from "@/services/auth/api-tokens";
-import { announceSetupCode } from "@/services/auth/accounts";
+import { ensureFirstAdminLogged } from "@/services/auth/first-admin";
 import { aiConfigService } from "@/services/ai/config";
 import pkg from "../../../../package.json";
 
@@ -23,8 +23,9 @@ export async function GET(req: Request) {
     // this on start). A web-only process (ARGUS_PROCESS_ROLE=web) starts neither.
     ensureBackgroundStarted();
     const env = getEnv();
-    // Fresh install: put the first-time setup code in the container log at boot.
-    await announceSetupCode(env.ARGUS_MASTER_KEY).catch(() => undefined);
+    // Fresh install: create the first admin (Docker hits this on start, so a generated
+    // password lands in the container log right away).
+    await ensureFirstAdminLogged();
     const raw = getRawDb();
     const journalMode = (raw.query("PRAGMA journal_mode;").get() as { journal_mode: string })
       .journal_mode;

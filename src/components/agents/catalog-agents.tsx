@@ -56,7 +56,7 @@ export function CatalogAgents({
   const toast = useToast();
   const me = useCurrentUser();
   const [busy, setBusy] = useState<string | null>(null);
-  const canAdd = aiEnabled && (me?.role === "admin" || me?.role === "operator");
+  const canAdd = aiEnabled && me?.role === "admin";
 
   async function add(t: CatalogAgentTemplate) {
     setBusy(t.id);

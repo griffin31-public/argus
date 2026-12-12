@@ -1,0 +1,132 @@
+import { readFileSync } from "node:fs";
+import { usersDao } from "@/db/dao/users";
+import { auditDao } from "@/db/dao/audit";
+import { getEnv } from "@/config/env";
+import { hashPassword, validatePassword, validateUsername } from "./accounts";
+import { oneTimePassword, resetUserPassword } from "./users";
+
+/**
+ * The first admin comes from the host, like pgAdmin: whoever controls the machine
+ * controls Argus.
+ *
+ * While no account exists, Argus creates one admin on start:
+ *   - ARGUS_ADMIN_USERNAME (default "admin")
+ *   - ARGUS_ADMIN_PASSWORD, or ARGUS_ADMIN_PASSWORD_FILE (a Compose secret)
+ *   - no password set: Argus generates one, prints it to the log, and asks the admin to
+ *     choose their own at first sign-in. Until someone signs in, each start prints a new
+ *     one (a recreated container has an empty log).
+ *
+ * The variables only seed an empty database. Changing them later does nothing, so a
+ * Compose file never overrides a password someone changed; use
+ * `bun run auth:reset-password <username>` on the host instead.
+ */
+
+export interface FirstAdminResult {
+  created: boolean;
+  username?: string;
+  /** Set only when Argus generated the password (it is printed to the log). */
+  generatedPassword?: string;
+}
+
+const g = globalThis as unknown as {
+  __argusFirstAdmin?: Promise<FirstAdminResult> | null;
+  /** This process already created or re-printed the admin password. */
+  __argusFirstAdminChecked?: boolean;
+};
+
+function adminPassword(env: ReturnType<typeof getEnv>, read: (path: string) => string): string | undefined {
+  const file = env.ARGUS_ADMIN_PASSWORD_FILE?.trim();
+  if (file) {
+    if (env.ARGUS_ADMIN_PASSWORD) throw new Error("Set ARGUS_ADMIN_PASSWORD or ARGUS_ADMIN_PASSWORD_FILE, not both");
+    try {
+      return read(file).trim();
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code ?? "read failed";
+      throw new Error(`ARGUS_ADMIN_PASSWORD_FILE could not be read (${file}: ${code})`);
+    }
+  }
+  return env.ARGUS_ADMIN_PASSWORD || undefined;
+}
+
+async function seed(
+  read: (path: string) => string,
+  log: (line: string) => void,
+): Promise<FirstAdminResult> {
+  const env = getEnv();
+  const username = validateUsername(env.ARGUS_ADMIN_USERNAME);
+  const configured = adminPassword(env, read);
+  if (configured) validatePassword(configured, "ARGUS_ADMIN_PASSWORD");
+  const password = configured ?? oneTimePassword();
+  const hash = await hashPassword(password);
+  // Another process may have won the race while we hashed.
+  if (usersDao.count() > 0) return { created: false };
+  try {
+    usersDao.create(username, hash, { role: "admin", mustChangePassword: !configured });
+  } catch {
+    return { created: false };
+  }
+  auditDao.record({ action: "auth.first_admin", outcome: "success", detail: { username, generated: !configured } });
+  if (configured) {
+    log(`[argus] Created the admin account "${username}" with the password from ARGUS_ADMIN_PASSWORD.`);
+    return { created: true, username };
+  }
+  log(`[argus] Created the admin account "${username}". Admin password: ${password}`);
+  log("[argus] Sign in and choose your own password. Lost it? Run: bun run auth:reset-password " + username);
+  return { created: true, username, generatedPassword: password };
+}
+
+/**
+ * A restart before anyone signed in: the log that held the generated password may be
+ * gone (a recreated container starts with an empty `docker logs`), and Argus keeps only
+ * its hash. So generate a new one and print it again. Never touches a password from
+ * ARGUS_ADMIN_PASSWORD (not "must change") or anything once someone has signed in.
+ */
+async function reprint(userCount: number, log: (line: string) => void): Promise<FirstAdminResult> {
+  if (userCount !== 1 || usersDao.anyoneSignedIn()) return { created: false };
+  const username = validateUsername(getEnv().ARGUS_ADMIN_USERNAME);
+  const admin = usersDao.findByUsername(username);
+  if (!admin || admin.role !== "admin" || !admin.mustChangePassword || admin.disabledAt) return { created: false };
+  const { password } = await resetUserPassword(admin.id, "argus");
+  log(`[argus] Nobody has signed in yet. Admin password: ${password}`);
+  log("[argus] Sign in and choose your own password. Lost it? Run: bun run auth:reset-password " + username);
+  return { created: false, username, generatedPassword: password };
+}
+
+/**
+ * Create the first admin if there is no account yet, or (once per process) print a new
+ * generated password if nobody has signed in yet. Called lazily (sign-in page, sign-in,
+ * health check); concurrent calls share one attempt.
+ */
+export async function ensureFirstAdmin(
+  opts: { read?: (path: string) => string; log?: (line: string) => void } = {},
+): Promise<FirstAdminResult> {
+  if (g.__argusFirstAdmin) return g.__argusFirstAdmin;
+  // Once per process: later calls (every health check) cost nothing.
+  if (g.__argusFirstAdminChecked) return { created: false };
+  g.__argusFirstAdminChecked = true;
+  const log = opts.log ?? ((l) => console.log(l));
+  const count = usersDao.count();
+  g.__argusFirstAdmin = (count > 0 ? reprint(count, log) : seed(opts.read ?? ((f) => readFileSync(f, "utf8")), log))
+    .catch((err: unknown) => {
+      // A bad setting (say, a too-short ARGUS_ADMIN_PASSWORD) is tried again on the next call.
+      g.__argusFirstAdminChecked = false;
+      throw err;
+    })
+    .finally(() => {
+      g.__argusFirstAdmin = null;
+    });
+  return g.__argusFirstAdmin;
+}
+
+/** For the public routes that trigger seeding: log a failure instead of failing the request. */
+export async function ensureFirstAdminLogged(): Promise<void> {
+  await ensureFirstAdmin().catch((err) =>
+    console.error(`[argus] Could not create the admin account: ${err instanceof Error ? err.message : err}`),
+  );
+}
+
+/** Tests only: act like a new process. */
+export function resetFirstAdminState(): void {
+  g.__argusFirstAdmin = null;
+  g.__argusFirstAdminChecked = false;
+}

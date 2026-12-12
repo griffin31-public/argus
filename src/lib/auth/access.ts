@@ -24,7 +24,6 @@ export const API_TOKEN_PREFIX = "argus_pat_";
 
 const ACCESS_LABEL = "argus:access-key:v1";
 const SESSION_LABEL = "argus:session:v1";
-const SETUP_LABEL = "argus:setup-code:v1";
 const TOKEN_VERSION = "v2";
 /** Identity reported for requests authenticated with the machine access key. */
 export const API_KEY_USER = "api-key";
@@ -79,28 +78,6 @@ function assertMasterKey(masterKeyHex: string): void {
 export async function deriveAccessKey(masterKeyHex: string): Promise<string> {
   assertMasterKey(masterKeyHex);
   return ACCESS_KEY_PREFIX + toBase64Url(await hmac(hexToBytes(masterKeyHex), ACCESS_LABEL));
-}
-
-/**
- * The one-time code that creating the first admin account requires (like Jupyter's
- * token). Printed in the container log and by `bun run auth:setup-code`, so only
- * someone with access to the host can claim a fresh install. Derived from the
- * master key, so every process agrees on it and nothing is stored.
- */
-export async function deriveSetupCode(masterKeyHex: string): Promise<string> {
-  assertMasterKey(masterKeyHex);
-  const hex = [...new Uint8Array(await hmac(hexToBytes(masterKeyHex), SETUP_LABEL))]
-    .slice(0, 8)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("")
-    .toUpperCase();
-  return hex.match(/.{4}/gu)!.join("-");
-}
-
-/** Compare a typed setup code, ignoring case, spaces and dashes. */
-export async function verifySetupCode(masterKeyHex: string, candidate: string): Promise<boolean> {
-  const norm = (s: string) => s.replace(/[\s-]/gu, "").toUpperCase();
-  return timingSafeEqual(norm(await deriveSetupCode(masterKeyHex)), norm(candidate));
 }
 
 async function sessionKey(masterKeyHex: string): Promise<Uint8Array<ArrayBuffer>> {
@@ -276,14 +253,8 @@ export function isPublicPath(pathname: string): boolean {
     pathname === "/api/health" ||
     pathname === "/api/auth/login" ||
     pathname === "/api/auth/logout" ||
+    // First-run hint for the sign-in page (and it creates the first admin from the host's settings).
     pathname === "/api/auth/setup" ||
-    // Forgot password: each step proves itself (emailed code, then a one-time ticket cookie).
-    pathname === "/api/auth/forgot" ||
-    pathname === "/api/auth/forgot/verify" ||
-    pathname === "/api/auth/forgot/reset" ||
-    pathname === "/api/auth/providers" ||
-    pathname === "/api/auth/microsoft/start" ||
-    pathname === "/api/auth/microsoft/callback" ||
     pathname === "/icon.svg" ||
     pathname === "/favicon.ico" ||
     // Static brand images shown on the login page.
@@ -300,3 +271,6 @@ export function safeNextPath(next: string | null | undefined): string {
   if (next.startsWith("/login") || next.startsWith("/api/")) return "/dashboard";
   return next;
 }
+
+/** Shortest password Argus accepts (the server check and the password forms share it). */
+export const MIN_PASSWORD_LENGTH = 10;

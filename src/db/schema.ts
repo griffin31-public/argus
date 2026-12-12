@@ -314,7 +314,7 @@ export const settings = sqliteTable("settings", {
   protectedMode: text("protected_mode", { enum: ["report", "skip"] }).notNull().default("report"),
 });
 
-/** Operator accounts (username + password). Passwords are argon2id hashes (Bun.password). */
+/** User accounts (username + password). Passwords are argon2id hashes (Bun.password). */
 export const users = sqliteTable("users", {
   id: text("id").primaryKey(),
   username: text("username").notNull().unique(),
@@ -322,25 +322,16 @@ export const users = sqliteTable("users", {
   createdAt: text("created_at").notNull().default(nowIso),
   updatedAt: text("updated_at").notNull().default(nowIso),
   lastLoginAt: text("last_login_at"),
-  // admin: everything · operator: jobs + automations in Audit only · viewer: read-only.
-  role: text("role", { enum: ["admin", "operator", "viewer"] }).notNull().default("admin"),
+  // admin: everything · viewer: read-only.
+  role: text("role", { enum: ["admin", "viewer"] }).notNull().default("admin"),
   // Set when an admin disables the account; disabled users are signed out on their next request.
   disabledAt: text("disabled_at"),
-  // "local" signs in with a password; "entra" with Microsoft (must be invited first).
-  authSource: text("auth_source", { enum: ["local", "entra"] }).notNull().default("local"),
-  entraOid: text("entra_oid").unique(),
   displayName: text("display_name"),
   email: text("email"),
-  // When an Entra user was invited; they are "Invited" until their first Microsoft sign-in.
-  invitedAt: text("invited_at"),
   // Set when the password is a one-time password from an admin; cleared when the user sets their own.
   mustChangePassword: integer("must_change_password", { mode: "boolean" }).notNull().default(false),
   // Sessions issued before this time are signed out (password change/reset, disable, "sign out everywhere").
   sessionsRevokedAt: text("sessions_revoked_at"),
-  // Optional second address (often outside the tenant). Reset codes go here first.
-  recoveryEmail: text("recovery_email"),
-  // Admin opt-in: this password user may reset a forgotten password with an emailed code.
-  selfResetEnabled: integer("self_reset_enabled", { mode: "boolean" }).notNull().default(false),
 });
 
 export type User = typeof users.$inferSelect;
@@ -357,7 +348,7 @@ export const apiTokens = sqliteTable("api_tokens", {
   // First characters of the token (e.g. "argus_pat_Ab12Cd34"), safe to show for identification.
   prefix: text("prefix").notNull(),
   tokenHash: text("token_hash").notNull().unique(),
-  role: text("role", { enum: ["admin", "operator", "viewer"] }).notNull().default("viewer"),
+  role: text("role", { enum: ["admin", "viewer"] }).notNull().default("viewer"),
   createdBy: text("created_by"),
   createdAt: text("created_at").notNull().default(nowIso),
   // Null = never expires.

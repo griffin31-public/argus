@@ -1,4 +1,3 @@
-import { SIGNIN_CALLBACK_PATH } from "@/services/auth/entra";
 import { NextResponse } from "next/server";
 import { exchangeCodeForToken, appendAndGrant, redactSecrets } from "@/services/graph/admin-authorize";
 import { authorizeOrigin, consumeAttempt, type AuthorizeAttempt } from "@/services/graph/authorize-attempts";
@@ -154,8 +153,7 @@ export async function GET(req: Request, { params }: Ctx) {
       redirectUri: attempt.redirectUri,
       codeVerifier: attempt.verifier,
     });
-    // Also registers the Microsoft sign-in callback, so "Sign in with Microsoft" works after Authorize.
-    const result = await appendAndGrant(token, attempt.clientId, requiredScopes(), {}, [`${attempt.origin}${SIGNIN_CALLBACK_PATH}`]);
+    const result = await appendAndGrant(token, attempt.clientId, requiredScopes(), {});
 
     auditDao.record({
       action: "admin_authorize",

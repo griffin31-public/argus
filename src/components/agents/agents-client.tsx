@@ -94,7 +94,7 @@ export function AgentsClient() {
     );
   }
 
-  const canEdit = me?.role === "admin" || me?.role === "operator";
+  const canEdit = me?.role === "admin";
 
   return (
     <div className="space-y-5" data-testid="agents-page">

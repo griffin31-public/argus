@@ -29,7 +29,7 @@ Sign out) and the light/dark toggle in the sidebar footer.
 
 | Path | What it is |
 |---|---|
-| `/login`, `/change-password` | sign-in (password, Microsoft, forgot password, first-run setup) and the forced change of a one-time password |
+| `/login`, `/change-password` | sign-in (first-run hint) and choosing a password after signing in with a one-time password |
 | `/dashboard` | the morning check: Needs a look (or All clear), Tenant trend, Coming up next; the setup card on a new install |
 | `/jobs` | every report and automation: tabs, search, Status / Last run filters, tags; a row opens the edit side panel |
 | `/executions/[id]`, `/executions/compare` | one report run (report preview, rows, logs, downloads) and a row-level diff of two runs |

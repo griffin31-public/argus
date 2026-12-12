@@ -2,6 +2,10 @@ import { z } from "zod";
 import { ValidationError } from "./errors";
 import { isValidCron } from "./cron";
 import { ACTIVITY_AREAS, ACTIVITY_OUTCOMES } from "./activity";
+import { ROLES } from "./auth/roles";
+
+/** A user or API token role (admin, viewer). */
+export const roleSchema = z.enum(ROLES);
 
 /**
  * Like `.partial()`, but unwraps `.default(...)` so omitted keys in PUT/PATCH
@@ -344,7 +348,7 @@ export const activityQuerySchema = z.object({
 /** Body of POST /api/api-tokens. */
 export const apiTokenCreateSchema = z.object({
   name: z.string().trim().min(1, "Give the token a name").max(80),
-  role: z.enum(["admin", "operator", "viewer"]).default("viewer"),
+  role: roleSchema.default("viewer"),
   expiresInDays: z.number().int().min(1).max(365).nullable().default(90).describe("Days until it expires; null = never"),
 });
 

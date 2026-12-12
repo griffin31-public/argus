@@ -1,7 +1,7 @@
 # Security
 
 > **Where:** `src/proxy.ts` (gate), `src/lib/auth/` (roles, sessions), `src/services/auth/` (accounts,
-> Microsoft sign-in, API tokens, password reset), `src/services/vault/` (encryption),
+> first admin, users, API tokens), `src/services/vault/` (encryption),
 > `src/lib/outbound-url.ts` (SSRF guard)
 
 ---
@@ -10,8 +10,9 @@
 
 1. **One secret outside the database:** `ARGUS_MASTER_KEY` (or a file via `ARGUS_MASTER_KEY_FILE`).
    Every other credential is encrypted in the vault.
-2. **Everyone signs in.** Password or Microsoft accounts with a role (admin, operator, viewer);
-   scripts use an API token on `/api/v1`.
+2. **Everyone signs in.** Password accounts with a role (admin or viewer). The first admin comes
+   from the host; scripts use an API token on `/api/v1`. Argus is meant to stay on the host or a
+   private network, not the open internet.
 3. **Three Entra apps with separate permissions:** reporting (read + `Mail.Send`), automation
    (read-write, used only by automations), AI agents (read-only).
 4. **Tenant changes are guarded.** Automations start in Audit, Enforce is admin-only, every change
@@ -27,7 +28,7 @@
   show in `docker inspect`. Setting both variables is an error. The file is not passed on to
   `next start`'s environment; that process reads the file itself.
 - It is never written to the database, logged or returned by the API.
-- It encrypts the vault and derives the session-signing key, the machine key, the setup code, the
+- It encrypts the vault and derives the session-signing key, the machine key, the
   TLS key encryption and the default backup encryption key. **If it is lost, stored credentials
   and encrypted backups cannot be recovered.** Rotating it ends every session.
 
@@ -64,11 +65,11 @@ certificate and grant the permissions. Argus does not keep that sign-in.
 
 ## Access gate
 
-`src/proxy.ts` runs before every request. Only the sign-in pages and their APIs (`/api/auth/login`, `/logout`, `/setup`, `/providers`,
-`/microsoft/*`, `/forgot*`), static assets and `/api/health` are public;
+`src/proxy.ts` runs before every request. Only the sign-in page and its APIs (`/api/auth/login`, `/logout`, `/setup`),
+static assets and `/api/health` are public;
 anonymous `/api/health` returns only `status` and `timestamp`. Everything else needs one of:
 
-- **Session cookie** `argus_session` from a password or Microsoft sign-in: `HttpOnly`,
+- **Session cookie** `argus_session` from a password sign-in: `HttpOnly`,
   `SameSite=Lax`, `Secure` behind HTTPS, 12-hour expiry, HMAC-signed and naming the user
   (`v2.<expiresAt>.<username>.<sig>`). The signature is checked with Web Crypto; the proxy
   then looks the user up on every request (role, disabled, revoked sessions).
@@ -81,11 +82,20 @@ always dropped); sign-ins, failures, setup and password changes are written to t
 ### Accounts and sign-in
 
 - `users` table: username (lowercased, unique) and an **argon2id** hash (`Bun.password`).
-- **First run:** while no account exists, `/login` offers "Create the admin account". It
-  needs a setup code, HMAC-SHA256(master key, `argus:setup-code:v1`) shown as 16 hex
-  digits, which Argus prints in its log (once per process, on the first health probe or
-  setup page load) and `bun run auth:setup-code` prints on the host. A stranger who reaches
-  a fresh install can't claim it without host access. Wrong codes are throttled per address.
+- **First admin (pgAdmin style):** whoever controls the host controls Argus. While the
+  database has no account, Argus creates one admin on start (first health probe, sign-in
+  page or sign-in): `ARGUS_ADMIN_USERNAME` (default `admin`) with `ARGUS_ADMIN_PASSWORD` or
+  `ARGUS_ADMIN_PASSWORD_FILE` (a Compose secret). With no password set it generates a
+  one-time password (14 characters), prints it to the log (`docker logs argus`) and asks for a new
+  password at first sign-in. Until someone signs in, each start replaces it with a new one and
+  prints that (a recreated container starts with an empty log); a password from the variables
+  is never replaced. The variables only seed an empty database; changing them later
+  does nothing (`src/services/auth/first-admin.ts`).
+- **More users:** an admin adds them on the Users page. Argus shows a one-time password
+  (14 characters, ~80 bits) once, for the admin to pass on, and stores only its hash; the
+  user must choose their own password before anything else works. That screen doesn't ask
+  for the one-time password again: the sign-in just proved it, and the session can do
+  nothing else. Changing a password later needs the current one. Nothing is emailed.
 - **Throttling, not lockout:** failures are counted per address + username (3 free, then
   1 s doubling to 15 min), per address (20 free across usernames, same delays) and per
   username from any address (10 free, at most 30 s). The client address is the right-most
@@ -102,8 +112,11 @@ always dropped); sign-ins, failures, setup and password changes are written to t
   ULA/link-local addresses are refused (also when a name resolves to one, or for IPv4-mapped
   IPv6), unless the host is in `ARGUS_ALLOWED_PRIVATE_HOSTS`; redirects are not followed.
   AI base URLs may be on the LAN (Ollama) but not link-local (cloud metadata).
-- **Recovery:** `bun run auth:reset-password <username>` on the host sets a random
-  password (creating the account if needed).
+- **Recovery:** an admin resets a user's password on the Users page (a new one-time
+  password, shown once; the user's sessions end). An admin who forgot their own runs
+  `bun run auth:reset-password <username>` on the host, which sets a random password
+  (creating the account if needed) and makes it an enabled admin. There is no
+  self-service "forgot password".
 - **Session revocation:** each user has a `sessions_revoked_at` time. A session issued
   before it (issue time = signed expiry − 12 h), or before the account was created, is
   rejected and its cookie cleared, so it ends on its next request. It is set when the user
@@ -139,7 +152,7 @@ machine key. A token looks like `argus_pat_<43 chars>` (256 random bits) and is 
 
 - **Stored hashed:** only the SHA-256 of the token is kept (`api_tokens.token_hash`), plus a
   visible prefix (`argus_pat_Ab12Cd34`) to recognise it. The token is shown once, at creation.
-- **Own role:** Viewer, Operator or Admin, checked by the same role table as users
+- **Own role:** Viewer or Admin, checked by the same role table as users
   (`src/lib/auth/roles.ts`). Body-dependent rules (Enforce) still apply.
 - **Expiry and revocation:** 30/90/180/365 days or no expiry; revoking takes effect on the
   next request. Creating and revoking are recorded in the audit log (`api_token_create`,
@@ -159,27 +172,17 @@ off once every script uses a token.
 | Role | Can |
 |---|---|
 | Viewer | read dashboards, activity, catalog and reports |
-| Operator | create, edit and run reports, automations (Audit only) and investigations |
-| Admin | everything: users, API tokens, integrations, secrets, backups, AI settings, switching automations to Enforce, rollbacks, approving AI proposals |
+| Admin | everything: reports, automations, investigations, users, API tokens, integrations, secrets, backups, AI settings, switching automations to Enforce, rollbacks, approving AI proposals |
 
 One table in `src/lib/auth/roles.ts` decides the minimum role per request. The role is read from the
 database on every request, so a role change, a disabled account or a revoked session applies at once.
 The last active admin can never be removed, disabled or demoted.
 
-### Microsoft sign-in and password reset
+### Network
 
-- **Sign in with Microsoft** uses OpenID Connect (authorization code + PKCE) against the reporting
-  app. Only people an admin invited from Entra ID on the Users page can sign in; their role is set in
-  Argus.
-- **Forgot password** works only for password accounts an admin opted in. It emails an 8-digit code
-  (to the recovery email if one is set; valid 10 minutes, 5 tries, one use; max 5 requests per hour
-  per username and 20 per address; a restart cancels pending resets), then the new password ends
-  every session and a "password changed" email follows. The reply is the same whether or not the
-  account exists.
-  With no sender mailbox, the code goes to the Argus log (stdout) for any active password
-  account instead: reading it needs host access, the same bar as `auth:reset-password`.
-  Ship logs elsewhere? A code is single-use and dies after 10 minutes or any account change,
-  but `ARGUS_RESET_CODE_LOG=off` removes the path entirely.
+Docker Compose publishes the port on `127.0.0.1` by default (`ARGUS_BIND`), so only the host
+reaches Argus. To reach it from other machines, set `ARGUS_BIND=0.0.0.0` (HTTPS and sign-in
+still apply), or keep it local behind a reverse proxy, VPN or SSH tunnel.
 
 ---
 

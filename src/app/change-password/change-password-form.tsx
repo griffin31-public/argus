@@ -3,12 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { safeNextPath } from "@/lib/auth/access";
+import { MIN_PASSWORD_LENGTH as MIN, safeNextPath } from "@/lib/auth/access";
 import { AuthSplit } from "@/components/auth-split";
 import { Button, Input, Label } from "@/components/ui/primitives";
 import { useCurrentUser } from "@/lib/use-current-user";
-
-const MIN = 10;
 
 /**
  * The one password form in Argus. After signing in with a one-time password the user
@@ -29,7 +27,7 @@ export function ChangePasswordForm() {
     e.preventDefault();
     setError(null);
     if (next !== confirm) {
-      setError("The new passwords don't match");
+      setError("The passwords don't match");
       return;
     }
     setBusy(true);
@@ -37,7 +35,7 @@ export function ChangePasswordForm() {
       const res = await fetch("/api/auth/password", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ currentPassword: current, newPassword: next }),
+        body: JSON.stringify({ currentPassword: forced ? undefined : current, newPassword: next }),
       });
       const b = await res.json();
       if (!b.success) {
@@ -55,28 +53,31 @@ export function ChangePasswordForm() {
 
   return (
     <AuthSplit
-      title={forced ? "Set your password" : "Change password"}
-      subtitle={forced ? "You signed in with a one-time password. Choose your own to continue." : `Signed in as ${me?.username ?? "…"}`}
+      title={forced ? "Choose a password" : "Change password"}
+      subtitle={forced ? undefined : `Signed in as ${me?.username ?? "…"}`}
     >
         <form onSubmit={submit} className="flex flex-col gap-4" data-testid="change-password-form">
-          <div>
-            <Label htmlFor="current-password">{forced ? "One-time password" : "Current password"}</Label>
-            <Input
-              id="current-password"
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              required
-              value={current}
-              onChange={(e) => setCurrent(e.target.value)}
-            />
-          </div>
+          {!forced && (
+            <div>
+              <Label htmlFor="current-password">Current password</Label>
+              <Input
+                id="current-password"
+                type="password"
+                autoComplete="current-password"
+                autoFocus
+                required
+                value={current}
+                onChange={(e) => setCurrent(e.target.value)}
+              />
+            </div>
+          )}
           <div>
             <Label htmlFor="new-password">New password</Label>
             <Input
               id="new-password"
               type="password"
               autoComplete="new-password"
+              autoFocus={forced}
               required
               minLength={MIN}
               value={next}
@@ -88,7 +89,7 @@ export function ChangePasswordForm() {
             </p>
           </div>
           <div>
-            <Label htmlFor="confirm-password">Confirm new password</Label>
+            <Label htmlFor="confirm-password">Confirm password</Label>
             <Input
               id="confirm-password"
               type="password"
@@ -103,8 +104,8 @@ export function ChangePasswordForm() {
               {error}
             </p>
           )}
-          <Button type="submit" variant="solid" size="lg" className="mt-1 text-[15px] font-medium" disabled={busy || !current || next.length < MIN || !confirm}>
-            {busy ? "Saving…" : forced ? "Set password and continue" : "Change password"}
+          <Button type="submit" variant="solid" size="lg" className="mt-1 text-[15px] font-medium" disabled={busy || (!forced && !current) || next.length < MIN || !confirm}>
+            {busy ? "Saving…" : forced ? "Continue" : "Change password"}
           </Button>
           <div className="flex justify-between text-sm text-fg-muted">
             {forced ? (

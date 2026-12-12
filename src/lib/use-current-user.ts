@@ -8,8 +8,6 @@ export interface CurrentUser {
   role: Role;
   displayName: string | null;
   email: string | null;
-  recoveryEmail: string | null;
-  authSource: "local" | "entra";
   mustChangePassword: boolean;
 }
 
@@ -19,19 +17,28 @@ export interface CurrentUser {
  */
 let lastMe: CurrentUser | null = null;
 
+/** One request at a time: the shell and the page both ask on mount. */
+let pending: Promise<CurrentUser | null> | null = null;
+
+function loadMe(): Promise<CurrentUser | null> {
+  pending ??= fetch("/api/auth/me")
+    .then((r) => r.json())
+    .then((b) => (b.success ? (lastMe = b.data as CurrentUser) : null))
+    .catch(() => null)
+    .finally(() => {
+      pending = null;
+    });
+  return pending;
+}
+
 /** The signed-in user (null only on the very first load). Machine/anonymous identities report as admin. */
 export function useCurrentUser(): CurrentUser | null {
   const [me, setMe] = useState<CurrentUser | null>(lastMe);
   useEffect(() => {
     let active = true;
-    void fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((b) => {
-        if (!b.success) return;
-        lastMe = b.data as CurrentUser;
-        if (active) setMe(lastMe);
-      })
-      .catch(() => undefined);
+    void loadMe().then((u) => {
+      if (u && active) setMe(u);
+    });
     return () => {
       active = false;
     };

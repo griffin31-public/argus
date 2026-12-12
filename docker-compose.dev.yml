@@ -22,13 +22,17 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      # HTTPS on all interfaces: the container makes its own certificate and every
-      # page/API needs the operator access key. Set ARGUS_BIND=127.0.0.1 to keep
-      # it on this machine only.
-      - "${ARGUS_BIND:-0.0.0.0}:${DEV_PORT:-8101}:8100"
+      # This machine only by default: Argus is a host-run admin tool. To reach it
+      # from other machines set ARGUS_BIND=0.0.0.0 in .env (HTTPS, sign-in required),
+      # or keep it local and put a reverse proxy, VPN or SSH tunnel in front.
+      - "${ARGUS_BIND:-127.0.0.1}:${DEV_PORT:-8101}:8100"
     environment:
       ARGUS_MASTER_KEY: ${ARGUS_DEV_MASTER_KEY:-${ARGUS_MASTER_KEY:?Set ARGUS_DEV_MASTER_KEY or ARGUS_MASTER_KEY}}
       ARGUS_ENV: dev
+      # The first admin, created once on an empty database (empty password: generated
+      # and printed to the log).
+      ARGUS_ADMIN_USERNAME: ${ARGUS_ADMIN_USERNAME:-admin}
+      ARGUS_ADMIN_PASSWORD: ${ARGUS_DEV_ADMIN_PASSWORD:-}
       ARGUS_DB_PATH: /app/data/argus-dev.db
       # One container: UI, scheduler and runs (docker-compose.worker.yml shows the split).
       ARGUS_PROCESS_ROLE: all

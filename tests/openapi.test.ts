@@ -76,7 +76,7 @@ describe("OpenAPI document", () => {
   test("path and query parameters, and the minimum role", () => {
     const run = spec.paths["/jobs/{id}/run"]!.post!;
     expect(run.parameters).toEqual([{ name: "id", in: "path", required: true, schema: { type: "string" } }] as never);
-    expect(run["x-argus-role"]).toBe("operator");
+    expect(run["x-argus-role"]).toBe("admin");
     expect(spec.paths["/jobs"]!.get!["x-argus-role"]).toBe("viewer");
     const runs = spec.paths["/runs"]!.get!.parameters!.map((p) => p.name);
     expect(runs).toEqual(["source", "outcome", "from", "to", "limit", "cursor"]);

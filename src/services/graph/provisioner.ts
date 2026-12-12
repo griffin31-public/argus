@@ -1,4 +1,3 @@
-import { SIGNIN_CALLBACK_PATH } from "@/lib/auth/paths";
 import { hasMasterKey } from "@/config/env";
 import { vaultService } from "@/services/vault/vault";
 import { clearTokenCache } from "./auth";
@@ -583,8 +582,8 @@ async function runProvisioningPipeline(
         body: JSON.stringify({
           displayName: session.appName,
           signInAudience: "AzureADMyOrg",
-          // Admin-consent callback + Microsoft sign-in callback (same origin).
-          web: { redirectUris: [session.redirectUri, session.redirectUri.replace(AUTHORIZE_CALLBACK_PATH, SIGNIN_CALLBACK_PATH)] },
+          // Admin-consent callback.
+          web: { redirectUris: [session.redirectUri] },
           keyCredentials: [keyCredential],
           requiredResourceAccess: buildRequiredResourceAccess([], GRAPH_APP_ID, roles.map((r) => r.id)),
         }),

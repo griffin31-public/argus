@@ -22,16 +22,23 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      # HTTPS on all interfaces: the container makes its own certificate and every
-      # page/API needs a signed-in user. Set ARGUS_BIND=127.0.0.1 to keep
-      # it on this machine only.
-      - "${ARGUS_BIND:-0.0.0.0}:${PORT:-8100}:8100"
+      # This machine only by default: Argus is a host-run admin tool. To reach it
+      # from other machines set ARGUS_BIND=0.0.0.0 in .env (HTTPS, sign-in required),
+      # or keep it local and put a reverse proxy, VPN or SSH tunnel in front.
+      - "${ARGUS_BIND:-127.0.0.1}:${PORT:-8100}:8100"
     environment:
       # The only required secret. Generate with: openssl rand -hex 32
       # To keep it out of `docker inspect`, use a Compose secret instead: delete this
       # line and uncomment ARGUS_MASTER_KEY_FILE plus the two `secrets:` blocks below.
       ARGUS_MASTER_KEY: ${ARGUS_MASTER_KEY:?ARGUS_MASTER_KEY must be set (openssl rand -hex 32)}
       # ARGUS_MASTER_KEY_FILE: /run/secrets/argus_master_key
+      # The first admin, created once on an empty database. Leave the password empty
+      # and Argus generates one and prints it to the log (docker logs argus).
+      # Later changes here do nothing: use `docker exec argus bun run auth:reset-password admin`.
+      ARGUS_ADMIN_USERNAME: ${ARGUS_ADMIN_USERNAME:-admin}
+      ARGUS_ADMIN_PASSWORD: ${ARGUS_ADMIN_PASSWORD:-}
+      # Or from a Compose secret (then leave ARGUS_ADMIN_PASSWORD empty):
+      # ARGUS_ADMIN_PASSWORD_FILE: /run/secrets/argus_admin_password
       ARGUS_ENV: ${ARGUS_ENV:-production}
       ARGUS_DB_PATH: /app/data/argus.db
       # One container runs the UI, the scheduler and the runs. To run them in a
