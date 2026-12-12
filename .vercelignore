@@ -4,3 +4,11 @@ assets/*-src.jpg
 tools
 README.md
 .env*
+node_modules
+dist
+.qa
+package.json
+bun.lock
+tsconfig.json
+eslint.config.js
+assets/shot-*.webp

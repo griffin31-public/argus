@@ -1,20 +1,19 @@
-<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:Inter;src:url(../fonts/inter-latin-700-normal.woff2);font-weight:700}
-@font-face{font-family:Inter;src:url(../fonts/inter-latin-400-normal.woff2);font-weight:400}
-html,body{margin:0;width:1200px;height:630px;overflow:hidden}
-body{background:#0a0e14 radial-gradient(55% 70% at 82% 45%,rgba(124,140,255,.22),transparent 70%);font-family:Inter;color:#fffdf9;position:relative}
-.art{position:absolute;right:30px;top:65px;width:500px;height:500px;-webkit-mask-image:radial-gradient(circle,#000 55%,transparent 71%)}
-.c{position:absolute;left:72px;top:70px;width:640px}
-.k{color:#7cc4ff;font-weight:700;letter-spacing:.14em;font-size:20px;text-transform:uppercase}
-h1{font-size:76px;line-height:1.02;letter-spacing:-.035em;margin:26px 0 0;font-weight:700}
-.g{background:linear-gradient(90deg,#7cc4ff,#a78bfa);-webkit-background-clip:text;color:transparent}
-p{color:#a9b6c6;font-size:26px;line-height:1.4;margin:28px 0 0;width:600px}
-.f{position:absolute;left:72px;bottom:56px;display:flex;gap:14px;font-size:20px;color:#fffdf9}
-.f span{border:1px solid #33435a;border-radius:8px;padding:8px 14px;background:rgba(255,255,255,.03)}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Argus social card</title>
+<style>
+@font-face { font-family:Plex; src:url(../fonts/plex-sans-600.woff2); font-weight:600 }
+@font-face { font-family:Mono; src:url(../fonts/plex-mono-400.woff2) }
+body { background:#101c3d; color:#fff; margin:0; display:flex; align-items:center; height:630px; font:600 32px Plex; }
+main { margin-left:68px; flex:0 0 565px; }
+header { display:flex; align-items:center; gap:12px; }
+header img { width:46px; }
+h1 { font-size:74px; line-height:1.04; letter-spacing:-.045em; margin:54px 0; }
+span { color:#a3c5ff; }
+.watch { width:540px; }
+footer { font:22px Mono; color:#cfdaff; }
 </style></head><body>
-<img class="art" src="../assets/hero.webp">
-<div class="c"><div class="k">Argus · open source</div>
-<h1>The all-seeing eye for your <span class="g">Microsoft 365</span> tenant.</h1>
-<p>Scheduled Graph reports, plus audit-first automations with rollback.</p></div>
-<div class="f"><span>26 reports</span><span>19 automations</span><span>Self-hosted · MIT</span><span>github.com/RohiRIK/argus</span></div>
+<main><header><svg width="42" height="42" viewBox="0 0 32 32" fill="white"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#73baff"/></svg>Argus</header>
+<h1>Self-hosted Microsoft 365 <span>reporting and automation.</span></h1>
+<footer>argus.griffin31.com</footer></main>
+<img class="watch" src="../assets/watch.svg" alt="" width="540" height="432">
 </body></html>

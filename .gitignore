@@ -7,3 +7,6 @@ assets/*-src.jpg
 .vercel
 .env*
 assets/raw2/
+node_modules/
+dist/
+.qa/

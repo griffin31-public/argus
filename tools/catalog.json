@@ -1,0 +1,736 @@
+{
+  "ref": "ee43860b2938ac1a62b606a11ef9a742ddb91897",
+  "docs": [
+    "INSTALL.md",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "docs/04-Guides/ADVANCED.md",
+    "docs/04-Guides/BACKUPS.md",
+    "docs/04-Guides/SETUP.md",
+    "docs/04-Guides/report-catalog.md",
+    "docs/04-Guides/automations.md",
+    "docs/04-Guides/ai-investigations.md",
+    "docs/04-Guides/email-templates.md",
+    "docs/04-Guides/write-a-report.md",
+    "docs/01-Architecture/API.md",
+    "docs/01-Architecture/SECURITY.md"
+  ],
+  "reports": [
+    {
+      "id": "guests-invited-last-7-days",
+      "title": "Guest accounts created in the last 7 days",
+      "summary": "Lists guest accounts created in the last 7 days, so someone confirms each new outside user is expected.",
+      "category": "identity",
+      "permissions": [
+        "User.Read.All"
+      ],
+      "license": "Microsoft Entra ID Free",
+      "path": "community-reports/guests-invited-last-7-days.yaml"
+    },
+    {
+      "id": "users-without-manager",
+      "title": "Users without a manager",
+      "summary": "Lists enabled member accounts that have no manager set, which breaks approvals, access reviews and offboarding flows.",
+      "category": "identity",
+      "permissions": [
+        "User.Read.All"
+      ],
+      "license": "Microsoft Entra ID Free",
+      "path": "community-reports/users-without-manager.yaml"
+    },
+    {
+      "id": "app-secrets-expiry",
+      "title": "App Secrets / Certificates Expiry",
+      "summary": "Expired credentials, credentials expiring in the next 30, 60 or 90 days, and credentials with no expiry date on Entra app registrations, not enterprise service principals.",
+      "category": "infrastructure",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "Application.Read.All"
+      ],
+      "path": "reports/app-secrets-expiry.yaml"
+    },
+    {
+      "id": "audit-log-summary",
+      "title": "Entra Directory Audit Summary",
+      "summary": "Microsoft Entra directory audit events from the last 24 hours (UTC), including user, role and policy changes. This is not the Purview Unified Audit Log.",
+      "category": "infrastructure",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "AuditLog.Read.All"
+      ],
+      "path": "reports/audit-log-summary.yaml"
+    },
+    {
+      "id": "conditional-access-failures",
+      "title": "Conditional Access Failures",
+      "summary": "Interactive user sign-ins that failed Conditional Access in the last seven days (UTC). Only failed policy evaluations are attributed to a policy.",
+      "category": "security",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "AuditLog.Read.All",
+        "Policy.Read.ConditionalAccess"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (sign-in logs and Conditional Access)"
+      ],
+      "path": "reports/conditional-access-failures.yaml"
+    },
+    {
+      "id": "custom-attr-audits",
+      "title": "Custom Security Attribute Audit",
+      "summary": "Custom security attribute definition and assignment changes from the last seven days (UTC).",
+      "category": "infrastructure",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "CustomSecAttributeAuditLogs.Read.All"
+      ],
+      "path": "reports/custom-attr-audits.yaml"
+    },
+    {
+      "id": "device-compliance",
+      "title": "Device Compliance (Intune)",
+      "summary": "Intune managed-device compliance by reported state, with OS version and last sync for noncompliant devices. Other states are not treated as noncompliant.",
+      "category": "infrastructure",
+      "service": "Microsoft Intune",
+      "permissions": [
+        "DeviceManagementManagedDevices.Read.All"
+      ],
+      "prerequisites": [
+        "An active Microsoft Intune licence"
+      ],
+      "path": "reports/device-compliance.yaml"
+    },
+    {
+      "id": "dormant-licensed-users",
+      "title": "Dormant and Disabled Licensed Users",
+      "summary": "Review licensed users with old or unknown successful sign-in activity and disabled users who still hold licenses. Sign-ins do not measure product usage or justify removing a license. The default inactivity threshold is 30 days and can be changed per job.",
+      "category": "identity",
+      "service": "Microsoft 365",
+      "permissions": [
+        "User.Read.All",
+        "AuditLog.Read.All",
+        "LicenseAssignment.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (signInActivity)"
+      ],
+      "path": "reports/dormant-licensed-users.yaml"
+    },
+    {
+      "id": "groups-and-sites-activity",
+      "title": "Microsoft 365 Groups and SharePoint Sites Activity",
+      "summary": "Non-deleted Microsoft 365 groups and SharePoint sites (each listed once, typed by kind) with no activity for more than seven days, groups with guests, and items whose activity is unknown. Consolidates the legacy M365 Groups Activity and SharePoint Site Usage reports; those IDs stay resolvable for saved jobs.",
+      "category": "infrastructure",
+      "service": "Microsoft 365",
+      "permissions": [
+        "Reports.Read.All"
+      ],
+      "path": "reports/groups-and-sites-activity.yaml"
+    },
+    {
+      "id": "inactive-guest-users",
+      "title": "Guest Sign-in Activity Review",
+      "summary": "Guests whose last successful sign-in to this tenant was 90 or more days ago. Missing activity is shown separately as unknown, not as evidence for deletion.",
+      "category": "identity",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "User.Read.All",
+        "AuditLog.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (signInActivity)"
+      ],
+      "path": "reports/inactive-guest-users.yaml"
+    },
+    {
+      "id": "license-utilization",
+      "title": "License Utilization",
+      "summary": "Enabled and consumed seats, overages and usable headroom by SKU. Headroom applies to enabled user SKUs only. Seats cannot offset shortages on another SKU.",
+      "category": "infrastructure",
+      "service": "Microsoft 365",
+      "permissions": [
+        "LicenseAssignment.Read.All"
+      ],
+      "path": "reports/license-utilization.yaml"
+    },
+    {
+      "id": "mailbox-quota",
+      "title": "Mailbox Quota Status",
+      "summary": "Non-deleted mailboxes using at least 90% of their prohibit-send quota. Missing or invalid storage and quota data are shown separately.",
+      "category": "infrastructure",
+      "service": "Exchange Online",
+      "permissions": [
+        "Reports.Read.All"
+      ],
+      "prerequisites": [
+        "Exchange Online"
+      ],
+      "path": "reports/mailbox-quota.yaml"
+    },
+    {
+      "id": "manual-graph-query",
+      "title": "Manual Graph Query",
+      "summary": "Run a read-only Microsoft Graph request (a relative path such as /users or /beta/auditLogs/signIns, plus optional $filter and $select) with the reporting app and email the results. Absolute URLs and other hosts are refused. This is an operator tool, not a finding: the first six fields of each record are shown and long result sets are truncated, so absence from the email does not prove absence in Graph.",
+      "category": "custom",
+      "service": "Microsoft Graph",
+      "permissions": [
+        "(depends on endpoint)"
+      ],
+      "path": "reports/manual-graph-query.yaml"
+    },
+    {
+      "id": "mfa-registration",
+      "title": "MFA Registration Status",
+      "summary": "MFA registration and capability for member users in the authentication methods registration report; guests are left out. Neither metric shows MFA enforcement or bypass.",
+      "category": "identity",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "AuditLog.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (authentication methods registration report)"
+      ],
+      "path": "reports/mfa-registration.yaml"
+    },
+    {
+      "id": "onedrive-usage",
+      "title": "OneDrive Storage & Quota",
+      "summary": "Non-deleted OneDrive accounts using at least 90% of allocated storage, ordered by utilization. Unknown utilization is counted separately.",
+      "category": "infrastructure",
+      "service": "OneDrive",
+      "permissions": [
+        "Reports.Read.All"
+      ],
+      "prerequisites": [
+        "OneDrive for Business"
+      ],
+      "path": "reports/onedrive-usage.yaml"
+    },
+    {
+      "id": "phone-mfa-reliance",
+      "title": "Users Relying on Phone (SMS/Voice) MFA",
+      "summary": "Enabled members who still depend on SMS or voice MFA, judged by when each method was last used, not only by what is registered: phone is their only method, phone is the only method seen in use in the window, or an admin still uses the phone. Microsoft records last use on a best-effort basis: a missing date counts as not used and the method is listed under undated methods, so review those users before acting. The window is 60 days by default and can be changed per job.",
+      "category": "identity",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "AuditLog.Read.All",
+        "UserAuthenticationMethod.Read.All",
+        "User.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (authentication methods registration report)"
+      ],
+      "path": "reports/phone-mfa-reliance.yaml"
+    },
+    {
+      "id": "provisioning-summary",
+      "title": "Provisioning Log Summary",
+      "summary": "Failed and skipped HR-to-Entra and SCIM provisioning events from the last 24 hours (UTC).",
+      "category": "infrastructure",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "AuditLog.Read.All",
+        "Directory.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (provisioning logs)"
+      ],
+      "path": "reports/provisioning-summary.yaml"
+    },
+    {
+      "id": "risk-detections",
+      "title": "User Risk Detections",
+      "summary": "Microsoft Entra ID Protection user risk events detected in the last seven days, with current user risk shown separately when available.",
+      "category": "security",
+      "service": "Microsoft Defender",
+      "permissions": [
+        "IdentityRiskEvent.Read.All",
+        "IdentityRiskyUser.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P2 (current risky-user context; the detection API alone supports P1 or P2)"
+      ],
+      "path": "reports/risk-detections.yaml"
+    },
+    {
+      "id": "risky-service-principals",
+      "title": "Risky Service Principals",
+      "summary": "Application service principals currently marked at risk or confirmed compromised in Microsoft Entra ID Protection. Managed identities are not covered.",
+      "category": "security",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "IdentityRiskyServicePrincipal.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra Workload ID Premium"
+      ],
+      "path": "reports/risky-service-principals.yaml"
+    },
+    {
+      "id": "risky-users",
+      "title": "Risky Users Report",
+      "summary": "Non-deleted users currently marked at risk or confirmed compromised in Microsoft Entra ID Protection.",
+      "category": "identity",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "IdentityRiskyUser.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P2"
+      ],
+      "path": "reports/risky-users.yaml"
+    },
+    {
+      "id": "secure-score",
+      "title": "Secure Score Snapshot and Change",
+      "summary": "Secure Score and achieved control points from the first snapshot returned by Graph, with change direction when a dated prior snapshot is available. Points do not establish implementation status.",
+      "category": "security",
+      "service": "Microsoft Defender",
+      "permissions": [
+        "SecurityEvents.Read.All"
+      ],
+      "path": "reports/secure-score.yaml"
+    },
+    {
+      "id": "security-alerts-digest",
+      "title": "Security Alerts Digest",
+      "summary": "Alerts created in the last seven days (UTC) from products connected to Microsoft Defender. By default only open alerts from all sources are listed, highest severity first (up to 50). The job's advanced settings can narrow to one source (for example dataLossPrevention for the Purview DLP view) and include resolved alerts.",
+      "category": "security",
+      "service": "Microsoft Defender",
+      "permissions": [
+        "SecurityAlert.Read.All"
+      ],
+      "prerequisites": [
+        "An entitled, onboarded source product that sends alerts to Microsoft Defender",
+        "Microsoft Sentinel onboarded to the Defender portal (for Sentinel alerts)"
+      ],
+      "path": "reports/security-alerts-digest.yaml"
+    },
+    {
+      "id": "sign-in-anomalies",
+      "title": "Daily Interactive Sign-in Failures and Legacy Clients",
+      "summary": "Interactive sign-ins over the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client activity is counted separately.",
+      "category": "identity",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "AuditLog.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (sign-in logs)"
+      ],
+      "path": "reports/sign-in-anomalies.yaml"
+    },
+    {
+      "id": "sp-risk-detections",
+      "title": "Service Principal Risk Detections",
+      "summary": "Microsoft Entra ID Protection risk events for application service principals detected in the last seven days. Current service principal risk is separate from event risk; managed identities are not covered.",
+      "category": "security",
+      "service": "Microsoft Defender",
+      "permissions": [
+        "IdentityRiskEvent.Read.All",
+        "IdentityRiskyServicePrincipal.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra Workload ID Premium"
+      ],
+      "path": "reports/sp-risk-detections.yaml"
+    },
+    {
+      "id": "sp-sign-ins",
+      "title": "Service Principal Sign-Ins",
+      "summary": "Service principal sign-ins in the last 24 hours (UTC), using Microsoft Graph beta. Managed identity sign-ins are not included.",
+      "category": "security",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "AuditLog.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (sign-in logs)"
+      ],
+      "path": "reports/sp-sign-ins.yaml"
+    },
+    {
+      "id": "teams-user-activity",
+      "title": "Teams User Activity",
+      "summary": "Teams activity for licensed, non-deleted users. Shows stale or unknown activity relative to the report snapshot, with message, call and meeting counts from the seven-day report.",
+      "category": "infrastructure",
+      "service": "Microsoft Teams",
+      "permissions": [
+        "Reports.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Teams"
+      ],
+      "path": "reports/teams-user-activity.yaml"
+    }
+  ],
+  "retired": [
+    "active-users-counts",
+    "dlp-alerts",
+    "m365-groups-activity",
+    "sharepoint-site-usage"
+  ],
+  "automations": [
+    {
+      "id": "break-glass-ca-exclusion-guardrail",
+      "title": "Break-Glass Conditional Access Exclusion Guardrail",
+      "summary": "Ensures designated emergency-access (break-glass) accounts and security groups stay excluded from every active or report-only Conditional Access policy to prevent tenant lockout.",
+      "category": "conditional-access",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "Policy.Read.All",
+        "Policy.ReadWrite.ConditionalAccess",
+        "User.Read.All",
+        "Group.Create",
+        "Group.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (Conditional Access)"
+      ],
+      "path": "automations/break-glass-ca-exclusion-guardrail.yaml",
+      "riskLevel": "high"
+    },
+    {
+      "id": "ca-baseline-and-named-location-guardrail",
+      "title": "Conditional Access Baseline & Trusted IP Guardrail",
+      "summary": "Prevents configuration drift on mandatory Conditional Access policies (re-enabling any baseline policy left disabled/report-only) and reconciles corporate CIDR ranges on Trusted IP Named Locations.",
+      "category": "conditional-access",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "Policy.Read.All",
+        "Policy.ReadWrite.ConditionalAccess",
+        "User.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (Conditional Access)"
+      ],
+      "path": "automations/ca-baseline-and-named-location-guardrail.yaml",
+      "riskLevel": "high"
+    },
+    {
+      "id": "disabled-user-cleanup",
+      "title": "Disabled Account Cleanup (Soft-Delete)",
+      "summary": "Soft-deletes cloud member accounts that are disabled and have had no sign-in for N days. Objects stay restorable from the Entra recycle bin for 30 days (one-click rollback).",
+      "category": "identity",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "User.DeleteRestore.All",
+        "User.Read.All",
+        "AuditLog.Read.All",
+        "RoleManagement.Read.Directory",
+        "GroupMember.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (signInActivity)"
+      ],
+      "path": "automations/disabled-user-cleanup.yaml",
+      "riskLevel": "high"
+    },
+    {
+      "id": "disabled-user-license-group-reclaim",
+      "title": "Disabled User License & Group Reclaim",
+      "summary": "Reclaims direct M365 SKUs and removes mutable cloud group memberships from sign-in-blocked accounts while preserving legal-hold/archiving SKUs and skipping group-inherited licenses or Dynamic/AD-synced groups.",
+      "category": "licensing",
+      "service": "Microsoft 365 Licensing",
+      "permissions": [
+        "LicenseAssignment.ReadWrite.All",
+        "GroupMember.ReadWrite.All",
+        "User.Read.All"
+      ],
+      "path": "automations/disabled-user-license-group-reclaim.yaml",
+      "riskLevel": "medium"
+    },
+    {
+      "id": "dormant-user-license-reclaim",
+      "title": "Dormant Premium & Add-On License Reclaim",
+      "summary": "Reclaims expensive direct add-on SKUs (Copilot, Project, Visio, Power BI Pro) from enabled users with zero sign-in activity past N days without disabling their base account.",
+      "category": "licensing",
+      "service": "Microsoft 365 Licensing",
+      "permissions": [
+        "LicenseAssignment.ReadWrite.All",
+        "User.Read.All",
+        "AuditLog.Read.All",
+        "GroupMember.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (signInActivity)"
+      ],
+      "path": "automations/dormant-user-license-reclaim.yaml",
+      "riskLevel": "medium"
+    },
+    {
+      "id": "expired-app-secret-hygiene",
+      "title": "Expired App Secret Cleanup & Owner Enforcement",
+      "summary": "Purges dead passwordCredentials expired past the grace window on Entra App Registrations and assigns a fallback governance custodian to orphaned apps with zero active owners.",
+      "category": "governance",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "Application.ReadWrite.All",
+        "User.Read.All"
+      ],
+      "path": "automations/expired-app-secret-hygiene.yaml",
+      "riskLevel": "medium"
+    },
+    {
+      "id": "external-mailbox-forwarding-remediation",
+      "title": "External Mailbox Forwarding Rule Remediation",
+      "summary": "Scans Exchange Online Inbox rules for Business Email Compromise (BEC) forwarding or redirect rules pointing outside verified tenant domains, and disables (or deletes) them. Inbox rules only: mailbox-level forwarding and transport rules are not covered. Mailboxes Argus could not read are listed. Limit which mailboxes the automation app can change with Exchange RBAC for Applications.",
+      "category": "security",
+      "service": "Exchange Online",
+      "permissions": [
+        "MailboxSettings.ReadWrite",
+        "User.Read.All",
+        "Organization.Read.All",
+        "GroupMember.Read.All"
+      ],
+      "prerequisites": [
+        "Exchange Online"
+      ],
+      "path": "automations/external-mailbox-forwarding-remediation.yaml",
+      "riskLevel": "medium"
+    },
+    {
+      "id": "high-risk-user-containment",
+      "title": "High-Risk User Auto-Containment",
+      "summary": "Contains users flagged at risk by Entra ID Protection: blocks sign-in first, revokes all refresh/session tokens, and confirms compromise while never touching protected/break-glass accounts or directory role holders, which are listed for a person to handle. Accounts that are already disabled are skipped.",
+      "category": "security",
+      "service": "Entra ID Protection",
+      "permissions": [
+        "IdentityRiskyUser.ReadWrite.All",
+        "User.EnableDisableAccount.All",
+        "User.Read.All",
+        "User.RevokeSessions.All",
+        "RoleManagement.Read.Directory",
+        "GroupMember.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P2"
+      ],
+      "path": "automations/high-risk-user-containment.yaml",
+      "riskLevel": "high"
+    },
+    {
+      "id": "inactive-user-disable",
+      "title": "Inactive Member Account Disable",
+      "summary": "Blocks sign-in for cloud member accounts with no interactive or non-interactive sign-in for N days. Skips AD-synced and excluded accounts. Rollback re-enables.",
+      "category": "identity",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "User.EnableDisableAccount.All",
+        "User.Read.All",
+        "AuditLog.Read.All",
+        "RoleManagement.Read.Directory",
+        "GroupMember.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (signInActivity)"
+      ],
+      "path": "automations/inactive-user-disable.yaml",
+      "riskLevel": "high"
+    },
+    {
+      "id": "joiner-mover-group-sync",
+      "title": "Joiner / Mover Group Sync",
+      "summary": "Keeps assigned cloud groups in sync with HR attributes (department, jobTitle, company, office, country, employeeType). Adds joiners/movers and, optionally, removes users who no longer match. No Entra P1 dynamic groups needed.",
+      "category": "governance",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "User.Read.All",
+        "GroupMember.ReadWrite.All"
+      ],
+      "path": "automations/joiner-mover-group-sync.yaml",
+      "riskLevel": "medium"
+    },
+    {
+      "id": "leaver-offboarding",
+      "title": "Leaver Offboarding (Leave Date)",
+      "summary": "Disables sign-in and revokes all refresh tokens for cloud members whose HR employeeLeaveDateTime has passed (plus optional grace days). Rollback re-enables the account.",
+      "category": "identity",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "User.EnableDisableAccount.All",
+        "User.RevokeSessions.All",
+        "User.Read.All",
+        "User-LifeCycleInfo.Read.All",
+        "RoleManagement.Read.Directory",
+        "GroupMember.Read.All"
+      ],
+      "path": "automations/leaver-offboarding.yaml",
+      "riskLevel": "high"
+    },
+    {
+      "id": "ownerless-m365-group-remediation",
+      "title": "Ownerless M365 Group & Team Custodian Assignment",
+      "summary": "Detects Microsoft 365 Unified Groups and Teams left with zero active owners after employee offboarding and assigns a governance custodian (or promotes an active member).",
+      "category": "governance",
+      "service": "Microsoft Teams & Groups",
+      "permissions": [
+        "Group.ReadWrite.All",
+        "User.Read.All"
+      ],
+      "path": "automations/ownerless-m365-group-remediation.yaml",
+      "riskLevel": "low"
+    },
+    {
+      "id": "privileged-role-drift-guard",
+      "title": "Privileged Tier-0 Role Drift Guard",
+      "summary": "Detects and removes standing direct assignments on Tier-0 Entra directory roles (Global Admin, Privileged Role Admin, Security Admin, Conditional Access Admin, Application Admin) held by principals outside your approved allowlist. Never removes a Global Admin unless at least two approved Global Admins remain, and leaves PIM activations alone.",
+      "category": "governance",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "RoleManagement.ReadWrite.Directory",
+        "Directory.Read.All"
+      ],
+      "path": "automations/privileged-role-drift-guard.yaml",
+      "riskLevel": "high"
+    },
+    {
+      "id": "risky-oauth-consent-revocation",
+      "title": "Unverified OAuth2 Phishing Consent Revocation",
+      "summary": "Neutralizes illicit consent-phishing grants by revoking delegated oauth2PermissionGrants from unverified external publishers holding high-impact mail, files, or directory scopes, read-only ones included.",
+      "category": "security",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "DelegatedPermissionGrant.ReadWrite.All",
+        "Application.Read.All",
+        "Organization.Read.All"
+      ],
+      "path": "automations/risky-oauth-consent-revocation.yaml",
+      "riskLevel": "medium"
+    },
+    {
+      "id": "risky-workload-identity-containment",
+      "title": "Compromised Workload Identity Auto-Containment",
+      "summary": "Disables Enterprise Service Principals flagged at high risk by Entra Workload ID Protection (leaked credentials, suspicious token replay) while protecting Microsoft first-party and allowlisted apps.",
+      "category": "security",
+      "service": "Entra Workload ID",
+      "permissions": [
+        "IdentityRiskyServicePrincipal.ReadWrite.All",
+        "Application.ReadWrite.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra Workload ID Premium"
+      ],
+      "path": "automations/risky-workload-identity-containment.yaml",
+      "riskLevel": "high"
+    },
+    {
+      "id": "stale-b2b-guest-cleanup",
+      "title": "Stale & Unredeemed B2B Guest Cleanup",
+      "summary": "Two-stage external guest hygiene: disables unredeemed B2B invitations or long-inactive guest accounts, or soft-deletes disabled guests to the 30-day Entra recycle bin.",
+      "category": "identity",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "User.EnableDisableAccount.All",
+        "User.DeleteRestore.All",
+        "User.Read.All",
+        "AuditLog.Read.All",
+        "RoleManagement.Read.Directory",
+        "GroupMember.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Entra ID P1 or P2 (signInActivity)"
+      ],
+      "path": "automations/stale-b2b-guest-cleanup.yaml",
+      "riskLevel": "medium"
+    },
+    {
+      "id": "stale-device-hygiene",
+      "title": "Stale Intune & Entra Device Lifecycle Hygiene",
+      "summary": "Optionally retires stale Intune managed devices (off by default) and reports stale cloud Entra device records without deleting them. Autopilot and on-premises-synced Entra devices are excluded from the Entra findings.",
+      "category": "devices",
+      "service": "Microsoft Intune & Entra",
+      "permissions": [
+        "DeviceManagementManagedDevices.Read.All",
+        "DeviceManagementManagedDevices.PrivilegedOperations.All",
+        "Device.Read.All"
+      ],
+      "prerequisites": [
+        "Microsoft Intune"
+      ],
+      "path": "automations/stale-device-hygiene.yaml",
+      "riskLevel": "medium"
+    },
+    {
+      "id": "tenant-authorization-policy-guardrail",
+      "title": "Entra Tenant Authorization Policy Guardrail",
+      "summary": "Keeps the Entra authorizationPolicy on CIS-aligned defaults: no app registrations or tenant creation by standard users, limited guest invitations, and MSOnline PowerShell blocked. It does not change user consent settings.",
+      "category": "identity",
+      "service": "Microsoft Entra ID",
+      "permissions": [
+        "Policy.ReadWrite.Authorization"
+      ],
+      "path": "automations/tenant-authorization-policy-guardrail.yaml",
+      "riskLevel": "high"
+    },
+    {
+      "id": "unsupported-os-lifecycle",
+      "title": "Minimum OS Version Device Group",
+      "summary": "OS-floor policy: finds Intune devices running an OS below your minimum per platform (e.g. Windows 10) and keeps them in an 'Unsupported OS' Entra group, removing devices once upgraded. A version floor is not the vendor's support status: exempt LTSC or ESU devices by name. Use the group for Intune targeting or reporting; for Conditional Access prefer device filters.",
+      "category": "devices",
+      "service": "Microsoft Intune & Entra",
+      "permissions": [
+        "DeviceManagementManagedDevices.Read.All",
+        "Device.ReadWrite.All",
+        "GroupMember.ReadWrite.All",
+        "Group.Create"
+      ],
+      "prerequisites": [
+        "Microsoft Intune"
+      ],
+      "path": "automations/unsupported-os-lifecycle.yaml",
+      "riskLevel": "low"
+    }
+  ],
+  "templates": [
+    {
+      "id": "sign-in-risk-triage",
+      "title": "Sign-in risk triage",
+      "summary": "Looks at risky users, risk detections and unusual sign-ins, and ranks what needs a human first."
+    },
+    {
+      "id": "privileged-access-review",
+      "title": "Privileged access review",
+      "summary": "Finds admins without MFA, stale admin accounts and too many Global Administrators."
+    },
+    {
+      "id": "license-waste-hunter",
+      "title": "License waste hunter",
+      "summary": "Finds licenses assigned to disabled, dormant or departed users and estimates what can be reclaimed."
+    },
+    {
+      "id": "app-credential-hygiene",
+      "title": "App credential hygiene",
+      "summary": "Checks app secrets and certificates about to expire and risky service principals."
+    },
+    {
+      "id": "guest-access-cleanup",
+      "title": "Guest access cleanup",
+      "summary": "Finds inactive guests and guests with access they no longer need."
+    },
+    {
+      "id": "weekly-security-digest",
+      "title": "Weekly security digest",
+      "summary": "A short weekly summary of security alerts, Secure Score, device compliance and notable changes."
+    }
+  ],
+  "readScopes": [
+    "Application.Read.All",
+    "AuditLog.Read.All",
+    "CustomSecAttributeAuditLogs.Read.All",
+    "DeviceManagementManagedDevices.Read.All",
+    "Directory.Read.All",
+    "IdentityRiskEvent.Read.All",
+    "IdentityRiskyServicePrincipal.Read.All",
+    "IdentityRiskyUser.Read.All",
+    "LicenseAssignment.Read.All",
+    "Policy.Read.ConditionalAccess",
+    "Reports.Read.All",
+    "SecurityAlert.Read.All",
+    "SecurityEvents.Read.All",
+    "User.Read.All",
+    "UserAuthenticationMethod.Read.All"
+  ]
+}
