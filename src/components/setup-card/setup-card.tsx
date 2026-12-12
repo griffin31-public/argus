@@ -62,9 +62,10 @@ function SetupCardView({ state, autoOpen, onChanged }: { state: SetupState; auto
   const [testSent, setTestSent] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
   // Per user, so a fresh install at the same address starts with the wizard open.
-  // WELCOMED: set once the welcome screen's "Get started" is pressed.
-  const minimizedKey = setupCardKey("minimized", me?.id ?? null);
-  const welcomedKey = setupCardKey("welcomed", me?.id ?? null);
+  // "welcomed" is set once the welcome screen's "Get started" is pressed.
+  const userId = me?.id ?? null;
+  const minimizedKey = setupCardKey("minimized", userId);
+  const welcomedKey = setupCardKey("welcomed", userId);
 
   // Read "Later" after mount (localStorage is browser-only), so the server render shows nothing.
   useEffect(() => {
