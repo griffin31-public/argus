@@ -16,7 +16,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
-    directory: /container
+    directory: /
     target-branch: dev
     schedule:
       interval: monthly
@@ -32,7 +32,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: bun
-    directory: /container
+    directory: /
     target-branch: dev
     schedule:
       interval: monthly

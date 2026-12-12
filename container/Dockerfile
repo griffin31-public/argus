@@ -20,7 +20,9 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 # We run `next start` under Bun (not standalone) because the SQLite driver is
 # loaded via createRequire and isn't captured by Next tracing.
-COPY . .
+# container/ only matters to the runtime stage: excluding it keeps this build
+# cached when the entrypoint or healthcheck changes.
+COPY --exclude=container . .
 RUN bun run build && rm -rf .next/cache
 
 FROM ${BUN_IMAGE} AS runtime

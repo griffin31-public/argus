@@ -10,11 +10,10 @@
  */
 import { dirname, resolve } from "node:path";
 import { getEnv } from "../src/config/env";
-import { childEnv, requireMasterKey } from "../src/config/master-key-file";
+import { childEnv } from "../src/config/master-key-file";
 import { ensureTlsCertificate } from "../src/services/tls/certificate";
 import { createHttpsProxy } from "../src/services/tls/https-proxy";
 
-requireMasterKey();
 const env = getEnv();
 const log = (msg: string) => console.log(`[argus] ${msg}`);
 

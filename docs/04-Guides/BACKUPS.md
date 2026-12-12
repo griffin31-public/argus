@@ -22,7 +22,7 @@ The snapshots are plain files in `./backups` on the host, so `docker compose dow
 
 ## Restore from a local snapshot
 
-Vault credentials inside a snapshot remain encrypted. You must restore with the **same `ARGUS_MASTER_KEY`** that was active when the snapshot was taken. Keep `.env` (or your key file) backed up separately from the server.
+Vault credentials inside a snapshot remain encrypted. You must restore with the **same `ARGUS_MASTER_KEY`** that was active when the snapshot was taken. Keep `secrets/argus_master_key` backed up separately from the server.
 
 1. Stop Argus (`docker compose down`).
 2. Replace the database file (`data/argus.db`) with the snapshot file.

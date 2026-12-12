@@ -167,7 +167,7 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 | Can't reach Argus from another machine | Use `https://` (plain HTTP is refused), set `ARGUS_BIND=0.0.0.0` in `.env` (or use an SSH tunnel), and add the hostname or IP to `ARGUS_TLS_HOSTNAMES`. |
 | Browser says the certificate is not trusted | Expected for the self-signed certificate. Compare its fingerprint in `docker compose logs argus`, or mount your own cert with `ARGUS_TLS_CERT_FILE`/`ARGUS_TLS_KEY_FILE`. |
 | Port 8100 in use | Set `PORT` in `.env`, or stop the other process. |
-| Credentials won't decrypt after a key change | Restore the original `ARGUS_MASTER_KEY` from your `.env` backup, or re-enter credentials in **Settings → Integrations**. |
+| Credentials won't decrypt after a key change | Restore the original key file (`secrets/argus_master_key`) from your backup, or re-enter credentials in **Settings → Integrations**. |
 | Webhook or AI URL "is not allowed" | The target is on a private or link-local address. For an internal webhook receiver, add its host to `ARGUS_ALLOWED_PRIVATE_HOSTS`. |
 | Device Login blocked by Conditional Access | Use [Manual Microsoft 365 setup](#manual-microsoft-365-setup) under **Advanced settings**. |
 | `AADSTS50011` redirect mismatch on Authorize | Register the exact `<origin>/api/integrations/microsoft365/authorize/callback` (scheme, host, and port) on the Entra app. |
