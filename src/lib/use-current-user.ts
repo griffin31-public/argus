@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import type { Role } from "@/lib/auth/roles";
 
 export interface CurrentUser {
+  /** The user's id; null for machine and anonymous identities. */
+  id: string | null;
   username: string | null;
   role: Role;
   displayName: string | null;

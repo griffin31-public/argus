@@ -228,6 +228,7 @@ describe("account management", () => {
   test("me returns the proxy-provided identity", async () => {
     const b = await (await meRoute.GET(new Request("http://x", { headers: { "x-argus-user": "admin" } }))).json();
     expect(b.data.username).toBe("admin");
+    expect(b.data.id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   test("change password needs the current one; then only the new one works", async () => {

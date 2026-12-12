@@ -30,3 +30,13 @@ export function setupProgress(state: SetupState) {
     complete: done.every(Boolean),
   };
 }
+
+/**
+ * Browser storage key for the setup card's "Later" and "welcomed" flags, per signed-in user.
+ * localStorage belongs to the address (https://localhost:8100), not the install, so a plain key
+ * let a "Later" from an earlier install at the same address hide a fresh install's wizard.
+ * Each install creates its own users, so the user id scopes it to this install.
+ */
+export function setupCardKey(flag: "minimized" | "welcomed", userId: string | null): string {
+  return userId ? `argus.setup-card.${flag}.${userId}` : `argus.setup-card.${flag}`;
+}
