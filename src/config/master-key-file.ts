@@ -17,6 +17,8 @@ export function loadMasterKeyFile(
   env: Record<string, string | undefined> = process.env,
   read: (path: string) => string = (p) => readFileSync(p, "utf8"),
 ): void {
+  // An empty value (`ARGUS_MASTER_KEY=` in .env / .env.schema) means unset.
+  if (env.ARGUS_MASTER_KEY === "") delete env.ARGUS_MASTER_KEY;
   const path = env.ARGUS_MASTER_KEY_FILE?.trim();
   if (!path) return;
   if (env.ARGUS_MASTER_KEY) {

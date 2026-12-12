@@ -22,6 +22,13 @@ All notable changes to Argus are documented here. Format follows
   page, and Argus shows a one-time password once instead of emailing it. Two roles: Admin and Viewer.
   Docker Compose now publishes the port on `127.0.0.1` by default; set `ARGUS_BIND=0.0.0.0` to reach
   Argus from other machines.
+- **Docker: built locally, no published image** — Argus no longer pushes images to GHCR; the
+  `ghcr.io/griffin31-public/argus` tags stay at their last version. One `docker-compose.yml` builds
+  `argus:local` from `container/Dockerfile` (the dev and worker Compose files are gone; the worker is
+  the optional `worker` profile) and keeps data and backups in the host folders `./data` and
+  `./backups`. The master key moves from `.env` to `secrets/argus_master_key`, a Compose secret, so it
+  no longer shows in `docker inspect`; `install.sh` moves it for you. Upgrading: move your data out of
+  the old `argus_argus-data` volume as `INSTALL.md` describes, then run `./install.sh`.
 - **Tier-0 automations are marked** — the catalog and the automation integration page warn when an automation
   needs a permission that lets the app grant itself more access (`Application.ReadWrite.All`,
   `RoleManagement.ReadWrite.Directory`), with steps to protect the app.

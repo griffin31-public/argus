@@ -22,7 +22,7 @@ One image, two processes, one SQLite file.
 │   src/proxy.ts: sign-in, roles, CSRF, /api/v1 mapping            │
 │   pages + /api/* handlers: enqueue runs, read history            │
 └──────────────────────────────────┬───────────────────────────────┘
-                                   │ shared volume /app/data
+                                   │ shared data folder /app/data
                        ┌───────────▼───────────┐
                        │ SQLite (WAL)          │  run_queue, history,
                        │ argus.db + backups/   │  vault (encrypted), …
@@ -36,9 +36,10 @@ One image, two processes, one SQLite file.
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-- `docker-compose.yml` runs both services from `ghcr.io/griffin31-public/argus`. The web container applies
-  migrations on start; the worker starts after the web container is healthy.
-- `ARGUS_PROCESS_ROLE=all` (the default outside Compose) runs the scheduler and worker inside the
+- `docker-compose.yml` builds one image (`argus:local`) from the checkout and runs both services from it
+  (`argus-worker` behind the `worker` profile). The web container applies migrations on start; the
+  worker starts after the web container is healthy.
+- `ARGUS_PROCESS_ROLE=all` (the default) runs the scheduler and worker inside the
   web process, for a single container.
 - A web-only process never runs cron or claims runs. If no worker is alive, a "Run now" call answers
   `503` after a short wait instead of hanging.
@@ -146,8 +147,8 @@ Linux capabilities. Details in [SECURITY.md](./SECURITY.md).
 
 ## Deployment
 
-- Images: `ghcr.io/griffin31-public/argus:<version>` and `:latest` from `main`, `:dev` from `dev`, for
-  `linux/amd64` and `linux/arm64`.
+- No prebuilt image: `docker compose up -d --build` builds from a checked-out release tag (`v*`) or
+  `main`. Data lives in host folders (`./data`, `./backups`), not Docker volumes.
 - Install and upgrade: [INSTALL.md](../../INSTALL.md). Backup and restore: [BACKUPS.md](../04-Guides/BACKUPS.md).
 - Scaling with a separate worker container: [ADVANCED.md](../04-Guides/ADVANCED.md#scaling-with-a-separate-worker-container).
 - First run: open `https://<host>:8100`, sign in as the admin from `ARGUS_ADMIN_PASSWORD` (or the

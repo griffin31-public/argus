@@ -1,70 +1,113 @@
 # Installing Argus
 
-Argus runs in a single Docker container (`argus`, `amd64` and `arm64`) or directly from source with Bun.
+Argus runs in Docker, built from this repository on your server, or directly from source with Bun. There is no prebuilt image to pull.
 
 ## Requirements
 
 | Mode | Needs |
 |------|-------|
-| Docker (recommended) | Docker with Compose, `openssl` |
+| Docker (recommended) | Docker with Compose v2, `git`, `openssl`, about 2 GB of free memory for the build |
 | Local (from source) | [Bun](https://bun.sh) 1.3+, `openssl` |
+
+Server too small to build? Build on another machine with the same CPU architecture, then copy the image over:
+
+```bash
+docker compose build && docker save argus:local | gzip > argus.tar.gz
+# on the server, from the same checkout:
+gunzip -c argus.tar.gz | docker load && docker compose up -d
+```
 
 ## Install
 
+Clone, check out a release tag (or stay on `main`), and run the installer:
+
 ```bash
 git clone https://github.com/griffin31-public/argus.git && cd argus
+git checkout vX.Y.Z   # optional: the latest release tag
 ./install.sh
 ```
 
-Running `./install.sh` with no argument uses Docker: it generates `ARGUS_MASTER_KEY` into `.env`, pulls `ghcr.io/griffin31-public/argus:latest`, starts the container, waits until Argus is healthy, and prints the admin password it generated and `https://localhost:8100`.
+`./install.sh` copies `.env.example` to `.env`, writes a new master key to `secrets/argus_master_key` (never a second one), creates the `data/` and `backups/` folders, builds the image and starts it (`docker compose up -d --build`), waits until Argus is healthy, and prints the admin password it generated and `https://localhost:8100`. Re-running it is safe. `./install.sh --no-start` only prepares the files; `./install.sh --help` lists the options.
 
-Other modes (safe to re-run anytime):
+Without the installer (e.g. on Windows):
 
 ```bash
-./install.sh local        # run from source with Bun       → http://localhost:8100
-./install.sh dev          # isolated dev from source       → http://localhost:8101
-./install.sh docker-dev   # isolated dev container         → https://localhost:8101
+cp .env.example .env
+mkdir -p secrets data backups
+openssl rand -hex 32 > secrets/argus_master_key && chmod 600 secrets/argus_master_key
+docker compose up -d --build
 ```
+
+On Linux, the container user (uid 1000) must own the data folders and the key file: `sudo chown 1000:1000 data backups secrets/argus_master_key`. The installer does this for you. After that, read the key on the host with `sudo cat secrets/argus_master_key`.
+
+To run from source with Bun instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Using an AI coding agent? Copy the prompt in [README.md](README.md#quick-start).
 
-> **Back up `.env`:** `ARGUS_MASTER_KEY` is the only secret outside the database. It encrypts every stored credential and off-server backup. If you lose it, stored credentials cannot be recovered.
+> **Keep the master key off the server:** `secrets/argus_master_key` encrypts every stored credential and every off-server backup. Copy it to a password manager. If it is lost along with the server, nothing can be decrypted.
 
 ## First sign-in
 
-1. Open **`https://localhost:8100`** (`http://localhost:8100` for local Bun installs). Your browser will warn about the self-signed certificate once — accept it to continue.
+1. Open **`https://localhost:8100`** (`http://localhost:8100` for local Bun installs). Your browser will warn about the self-signed certificate once; accept it to continue.
 2. Sign in as **`admin`** with the password `./install.sh` printed. Argus asks you to choose your own right away.
    - Prefer your own from the start? Set `ARGUS_ADMIN_USERNAME` / `ARGUS_ADMIN_PASSWORD` in `.env` before the first start (only used while the database has no account).
-   - Missed the password? `docker logs argus 2>&1 | grep "Admin password"` (local: the server output), or set a new one with `docker exec argus bun run auth:reset-password admin`.
+   - Missed the password? `docker compose logs argus 2>&1 | grep "Admin password"` (local: the server output), or set a new one with `docker compose exec argus bun run auth:reset-password admin`.
    - Add your email under **Users & roles** so your first reports reach you.
 3. Follow [SETUP.md](docs/04-Guides/SETUP.md) to connect Microsoft 365 and turn on your first reports.
 
-Every page and API route requires signing in with a username and password. Add more people under **Users & roles**: Argus shows each a one-time password to pass on (nothing is emailed). Forgot a password? An admin resets it there; an admin who forgot their own runs `docker exec argus bun run auth:reset-password <username>`.
+Every page and API route requires signing in with a username and password. Add more people under **Users & roles**: Argus shows each a one-time password to pass on (nothing is emailed). Forgot a password? An admin resets it there; an admin who forgot their own runs `docker compose exec argus bun run auth:reset-password <username>`.
 
-Argus listens on this machine only (`ARGUS_BIND=127.0.0.1`). To open it to other machines set `ARGUS_BIND=0.0.0.0` in `.env` and run `docker compose up -d`, or keep it local behind a reverse proxy, VPN or SSH tunnel.
+## Reaching Argus from other machines
+
+Argus listens on `127.0.0.1` only by default. Either:
+
+- set `ARGUS_BIND=0.0.0.0` in `.env` (and the server's name or IP in `ARGUS_TLS_HOSTNAMES`), then `docker compose up -d`, or
+- keep it local and use an SSH tunnel: `ssh -L 8100:127.0.0.1:8100 you@server`, then open `https://localhost:8100`.
 
 ## Updating
 
-Re-run the installer from the Argus folder, or pull and restart manually:
+Check out the new release tag and rebuild, from the Argus folder:
 
 ```bash
-./install.sh
-# or:
-docker compose pull && docker compose up -d --remove-orphans
+git fetch --tags && git checkout vX.Y.Z && docker compose up -d --build
 ```
 
-Before applying database changes on startup, Argus automatically takes a pre-migration snapshot.
+Before applying database changes on startup, Argus takes a pre-migration snapshot in `backups/`.
+
+## Where the data lives
+
+| Host folder | Holds |
+|-------------|-------|
+| `./data` | The database, the HTTPS certificate |
+| `./backups` | Daily and pre-migration database snapshots (`ARGUS_BACKUP_KEEP`, default 7) |
+
+Both are plain folders, so `docker compose down -v` does not delete them. They sit on the same disk as Argus, though: turn on an off-site copy in **Settings → Backups** (S3 or Azure Blob, write-only, encrypted), and keep the master key somewhere else too.
+
+> **Don't put these folders in OneDrive, Dropbox, iCloud or any other synced folder.** Syncing a SQLite database while Argus writes to it corrupts it.
+
+### Moving from an older install (Docker volume)
+
+Older versions kept the data in a Docker volume named `argus_argus-data`. Copy it into the new folder once, before the first start:
+
+```bash
+docker compose down
+mkdir -p data
+docker run --rm -v argus_argus-data:/from -v "$PWD/data":/to alpine cp -a /from/. /to/
+./install.sh
+```
+
+`install.sh` moves the old `ARGUS_MASTER_KEY` from `.env` to `secrets/argus_master_key`, so the data still decrypts. The old volume stays untouched; remove it (`docker volume rm argus_argus-data`) once everything works.
 
 ## Main settings
 
-Put any overrides in `.env` and run `docker compose up -d` to apply them.
+Put any overrides in `.env` and run `docker compose up -d` to apply them. `.env.example` lists the common ones; [.env.schema](.env.schema) lists all of them.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `ARGUS_MASTER_KEY` | *(required)* | 64-hex-character vault encryption key (`openssl rand -hex 32`), generated by `install.sh` |
-| `PORT` | `8100` | Port Argus listens on |
+| `ARGUS_MASTER_KEY_PATH` | `./secrets/argus_master_key` | Host file with the 64-hex-character vault key, created by `install.sh` and mounted as a Compose secret. Argus refuses to start without it |
+| `PORT` | `8100` | Host port Argus is published on |
 | `ARGUS_ADMIN_USERNAME` / `ARGUS_ADMIN_PASSWORD` | `admin` / generated | The first admin, created once on an empty database (an empty password is generated and printed to the log) |
-| `ARGUS_BIND` | `127.0.0.1` | Host interface published by Docker Compose (`0.0.0.0` opens Argus to other machines) |
+| `ARGUS_BIND` | `127.0.0.1` | Host interface the port is published on (`0.0.0.0` = reachable from the network) |
 | `ARGUS_TLS_HOSTNAMES` | — | Extra hostnames or IPs for the self-signed HTTPS certificate, comma-separated (e.g. `argus.lan,192.168.1.20`) |
 | `ARGUS_TLS_CERT_FILE` / `ARGUS_TLS_KEY_FILE` | — | Paths inside the container to your own PEM certificate and key (set both or neither) |
 

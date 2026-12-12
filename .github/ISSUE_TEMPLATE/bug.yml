@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: Argus version
-      description: Shown at the bottom of the sidebar, or `docker inspect` the image tag.
+      description: Shown at the bottom of the sidebar, or the release tag you built from.
       placeholder: "0.6.3"
     validations:
       required: true

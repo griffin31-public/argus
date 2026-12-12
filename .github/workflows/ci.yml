@@ -116,39 +116,60 @@ jobs:
           retention-days: 7
 
   docker:
-    name: Docker (build · smoke)
+    name: Docker (lint · build · scan · smoke)
     needs: quality
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Lint Dockerfile
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: container/Dockerfile
+
+      # Creates .env, the key file and the folders (owned by uid 1000), as a user would.
+      - name: Prepare with install.sh
+        run: ./install.sh --no-start
+
+      - name: Check docker-compose.yml
+        run: |
+          docker compose config --quiet
+          docker compose --profile worker config --quiet
+
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v4
 
+      # Same image name docker-compose.yml builds, with the GitHub Actions cache.
       - name: Build Docker image
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: container/Dockerfile
           push: false
           load: true
-          tags: argus:ci
+          tags: argus:local
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Boot container and run smoke checks
+      - name: Scan image (warning only)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: argus:local
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Boot with docker compose and run smoke checks
         run: |
-          docker run -d --name argus-smoke -p 8100:8100 \
-            -e ARGUS_MASTER_KEY="$ARGUS_MASTER_KEY" \
-            -e ARGUS_ENV=dev \
-            argus:ci
+          docker compose up -d --no-build
           for _ in $(seq 1 45); do
             if curl -fsSk https://localhost:8100/api/health | grep -q '"status":"healthy"'; then
               echo "Container healthy"
               # Verify against the certificate the container generated (localhost is in its SAN).
-              docker cp argus-smoke:/app/data/tls/cert.pem /tmp/argus-cert.pem
+              docker compose cp argus:/app/data/tls/cert.pem /tmp/argus-cert.pem
               ARGUS_SMOKE_CACERT=/tmp/argus-cert.pem \
-              ARGUS_ACCESS_KEY="$(docker exec argus-smoke bun run --silent auth:access-key)" \
+              ARGUS_ACCESS_KEY="$(docker compose exec -T argus bun run --silent auth:access-key)" \
                 bash scripts/smoke.sh https://localhost:8100
               exit 0
             fi
@@ -159,8 +180,8 @@ jobs:
 
       - name: Container logs on failure
         if: failure()
-        run: docker logs argus-smoke || true
+        run: docker compose logs || true
 
       - name: Cleanup container
         if: always()
-        run: docker rm -f argus-smoke || true
+        run: docker compose down || true
