@@ -10,7 +10,7 @@
  * `types` are names from `@microsoft/microsoft-graph-types` (v1.0). Several types
  * mean the read returns any of them (e.g. group members).
  */
-export interface GraphRoute {
+interface GraphRoute {
   /** The path with every `{{…}}` placeholder written as `{id}`, without the query. */
   path: string;
   types: string[];

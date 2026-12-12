@@ -20,7 +20,7 @@ export const AUTOMATION_TARGET_TYPES = {
   messageRule: "MessageRule",
 } as const;
 
-export type AutomationTargetType = keyof typeof AUTOMATION_TARGET_TYPES;
+type AutomationTargetType = keyof typeof AUTOMATION_TARGET_TYPES;
 
 export const AUTOMATION_TARGET_TYPE_NAMES = Object.keys(AUTOMATION_TARGET_TYPES) as [AutomationTargetType, ...AutomationTargetType[]];
 

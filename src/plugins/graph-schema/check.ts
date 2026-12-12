@@ -12,7 +12,7 @@ import GRAPH_FIELDS from "./graph-fields.generated.json";
 const FIELDS = GRAPH_FIELDS as Record<string, string[]>;
 const ROUTES = new Map(GRAPH_ROUTES.map((r) => [r.path, r]));
 
-export interface GraphRead {
+interface GraphRead {
   file: string;
   path: string;
   api: "v1.0" | "beta";
