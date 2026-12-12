@@ -19,8 +19,8 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(params.get("error"));
   const [busy, setBusy] = useState(false);
-  const [firstRun, setFirstRun] = useState(false);
-  const [containerName, setContainerName] = useState("argus");
+  const [setup, setSetup] = useState<ApiBody["data"]>();
+  const firstRun = Boolean(setup?.firstRun);
   const [showHint, setShowHint] = useState(false);
 
   useEffect(() => {
@@ -28,13 +28,12 @@ export function LoginForm() {
     void fetch("/api/auth/setup")
       .then((r) => r.json() as Promise<ApiBody>)
       .then((b) => {
-        setFirstRun(Boolean(b.data?.firstRun));
+        setSetup(b.data);
         // First run: there is only the admin account, so only the password is left to type.
         if (b.data?.firstRun && typeof b.data.adminUsername === "string") {
           const admin = b.data.adminUsername;
           setUsername((u) => u || admin);
         }
-        if (typeof b.data?.containerName === "string") setContainerName(b.data.containerName);
       })
       .catch(() => undefined);
   }, []);
@@ -99,7 +98,7 @@ export function LoginForm() {
               {showHint ? "Hide" : "Where\u2019s the admin password?"}
             </button>
           )}
-          {firstRun && showHint && <AdminPasswordHint containerName={containerName} />}
+          {firstRun && showHint && <AdminPasswordHint containerName={setup?.containerName} adminUsername={setup?.adminUsername ?? "admin"} />}
         </div>
         {error && (
           <p id="login-error" role="alert" className="text-xs text-danger">
@@ -115,13 +114,18 @@ export function LoginForm() {
   );
 }
 
-/** First run: where the generated admin password is (the container log), under the password field. */
-function AdminPasswordHint({ containerName }: { containerName: string }) {
+/** First run: where the generated admin password is (the container log, or the terminal running Argus). */
+function AdminPasswordHint({ containerName, adminUsername }: { containerName?: string; adminUsername: string }) {
   const [copied, setCopied] = useState(false);
-  const command = `docker logs ${containerName} 2>&1 | grep Admin | tail -1`;
+  const [intro, command] = containerName
+    ? ["Run on the host:", `docker logs ${containerName} 2>&1 | grep Admin | tail -1`]
+    : [
+        "It\u2019s in the terminal running Argus (\u201cAdmin password\u201d). Or set a new one in the Argus folder:",
+        `bun run auth:reset-password ${adminUsername}`,
+      ];
   return (
     <div className="mt-2 rounded-lg border border-border-subtle bg-surface px-3 py-2.5 text-xs text-fg-muted" data-testid="admin-password-hint">
-      <p>Run on the host:</p>
+      <p>{intro}</p>
       <div className="mt-1.5 flex items-center gap-1.5">
         <code className="flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11px] text-fg">{command}</code>
         <button

@@ -18,10 +18,11 @@ export async function GET() {
     const firstRun = !usersDao.anyoneSignedIn();
     return ok({
       firstRun,
-      // Only until someone signs in, so the page can fill it in; it's in the host's settings anyway.
-      ...(firstRun ? { adminUsername: normalizeUsername(env.ARGUS_ADMIN_USERNAME) } : {}),
-      // For the docker logs command the page shows.
-      containerName: env.ARGUS_CONTAINER_NAME,
+      // Only until someone signs in: the page fills in the username and says where the
+      // password is (`docker logs <container>`, or no container outside Docker).
+      ...(firstRun
+        ? { adminUsername: normalizeUsername(env.ARGUS_ADMIN_USERNAME), containerName: env.ARGUS_CONTAINER_NAME }
+        : {}),
     });
   } catch (err) {
     return fail(err);

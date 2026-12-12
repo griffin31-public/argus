@@ -2,7 +2,7 @@ services:
   argus-dev:
     image: ghcr.io/griffin31-public/argus:${ARGUS_IMAGE_TAG:-dev}
     build: .
-    container_name: argus-dev
+    container_name: &container argus-dev
     init: true
     # Hardening: read-only root filesystem (only the data volume and two tmpfs
     # mounts are writable), no Linux capabilities (the app listens on 8100, so it
@@ -33,6 +33,8 @@ services:
       # and printed to the log).
       ARGUS_ADMIN_USERNAME: ${ARGUS_ADMIN_USERNAME:-admin}
       ARGUS_ADMIN_PASSWORD: ${ARGUS_DEV_ADMIN_PASSWORD:-}
+      # For the host commands Argus shows (`docker logs` / `docker exec`): container_name above.
+      ARGUS_CONTAINER_NAME: *container
       ARGUS_DB_PATH: /app/data/argus-dev.db
       # One container: UI, scheduler and runs (docker-compose.worker.yml shows the split).
       ARGUS_PROCESS_ROLE: all

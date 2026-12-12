@@ -27,7 +27,8 @@ test.describe("Operator sign-in", () => {
 
     // Fresh E2E database: nobody has signed in yet → the page says where the admin password is.
     await page.getByTestId("first-run-hint").click();
-    await expect(page.getByTestId("admin-password-hint")).toContainText("docker logs argus 2>&1 | grep Admin | tail -1");
+    // Run with Bun, not in a container: the hint gives the host command that works there.
+    await expect(page.getByTestId("admin-password-hint")).toContainText("bun run auth:reset-password e2e-admin");
     // Only the admin exists, so its username is already filled in.
     await expect(page.getByLabel("Username")).toHaveValue("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill("e2e password 123");
