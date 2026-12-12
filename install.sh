@@ -39,12 +39,9 @@ KEY_FILE="${KEY_FILE:-./secrets/argus_master_key}"
 if [ -s "$KEY_FILE" ]; then
   say "Using the master key in $KEY_FILE."
 else
-  # An older install kept the key in .env or in the running container: move it.
+  # An older install kept the key in this checkout's .env: move it. Never take a
+  # key from a container, which may belong to another install.
   KEY="$(env_get ARGUS_MASTER_KEY)"
-  if [ -z "$KEY" ]; then
-    KEY="$(docker inspect argus --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
-      | sed -n 's/^ARGUS_MASTER_KEY=//p' | head -1 || true)"
-  fi
   if [ -n "$KEY" ]; then
     say "Moved the existing master key to $KEY_FILE."
   else

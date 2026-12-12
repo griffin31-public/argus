@@ -96,7 +96,7 @@ docker run --rm -v argus_argus-data:/from -v "$PWD/data":/to alpine cp -a /from/
 ./install.sh
 ```
 
-`install.sh` moves the old `ARGUS_MASTER_KEY` from `.env` (or the old container) to `secrets/argus_master_key`, so the data still decrypts. The old volume stays untouched; remove it (`docker volume rm argus_argus-data`) once everything works.
+`install.sh` moves the old `ARGUS_MASTER_KEY` from `.env` to `secrets/argus_master_key`, so the data still decrypts. The old volume stays untouched; remove it (`docker volume rm argus_argus-data`) once everything works.
 
 ## Main settings
 
