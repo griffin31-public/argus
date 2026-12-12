@@ -25,14 +25,17 @@ bun run dev:isolated    # isolated dev → http://localhost:8101 (./data/argus-d
 
 ### Docker (manual Compose)
 
-Prebuilt multi-arch images (`linux/amd64`, `linux/arm64`) are published to GHCR as `ghcr.io/griffin31-public/argus:latest` (`main`), `ghcr.io/griffin31-public/argus:dev` (`dev`), and version tags `v*`.
+There is no prebuilt image: `docker-compose.yml` builds `argus:local` from `container/Dockerfile` in the checkout. Data goes to the host folders `./data` and `./backups`, and the master key to `./secrets/argus_master_key` (a Compose secret). [container/README.md](../../container/README.md) explains each file and how to run the image without Compose.
 
 ```bash
-export ARGUS_MASTER_KEY=$(openssl rand -hex 32)
-docker compose pull && docker compose up -d         # prod (port 8100, argus-data)
-docker compose up --build -d                        # build image locally instead of pulling
-docker compose -f docker-compose.dev.yml up -d      # isolated dev (port 8101, argus-dev-data)
+cp .env.example .env
+mkdir -p data backups secrets
+(umask 077; openssl rand -hex 32 > secrets/argus_master_key)
+sudo chown 1000:1000 data backups secrets/argus_master_key   # Linux only
+docker compose up -d --build         # port 8100 on 127.0.0.1
 ```
+
+The container is always named `argus`, so one checkout runs one instance. For a second, isolated instance while developing, run from source with `bun run dev:isolated`.
 
 ---
 
@@ -40,17 +43,17 @@ docker compose -f docker-compose.dev.yml up -d      # isolated dev (port 8101, a
 
 The container serves **HTTPS only** without needing an external reverse proxy: Next.js listens on loopback inside the container behind a Bun HTTPS front on `PORT` (`8100`).
 
-- **Self-signed certificate (default):** on first boot Argus generates an RSA-2048 certificate (valid 397 days) for `localhost`, `127.0.0.1`, `::1`, and any names/IPs in `ARGUS_TLS_HOSTNAMES`. It lives in `/app/data/tls/` with the private key encrypted using `ARGUS_MASTER_KEY` (AES-256-GCM). The SHA-256 fingerprint is printed in `docker logs argus`.
+- **Self-signed certificate (default):** on first boot Argus generates an RSA-2048 certificate (valid 397 days) for `localhost`, `127.0.0.1`, `::1`, and any names/IPs in `ARGUS_TLS_HOSTNAMES`. It lives in `/app/data/tls/` with the private key encrypted using `ARGUS_MASTER_KEY` (AES-256-GCM). The SHA-256 fingerprint is printed in `docker compose logs argus`.
 - **Automatic renewal:** regenerated at boot when within 30 days of expiry, when `ARGUS_TLS_HOSTNAMES` changes, or when `ARGUS_MASTER_KEY` changes.
-- **Browser warning:** expected with the self-signed certificate. Verify the fingerprint against `docker logs argus` once, or import `/app/data/tls/cert.pem` into your trust store.
+- **Browser warning:** expected with the self-signed certificate. Verify the fingerprint against `docker compose logs argus` once, or import `/app/data/tls/cert.pem` into your trust store.
 - **Reach Argus by hostname or IP:** set `ARGUS_TLS_HOSTNAMES=argus.lan,192.168.1.20` and run `docker compose up -d` to regenerate the certificate.
-- **Your own certificate:** mount your PEM files and set `ARGUS_TLS_CERT_FILE` and `ARGUS_TLS_KEY_FILE` (see the commented example in `docker-compose.yml`). Argus then also sends HSTS.
-- **Plain HTTP (local experiments only):** set `ARGUS_TLS=off`.
+- **Your own certificate:** mount your PEM files and set `ARGUS_TLS_CERT_FILE` and `ARGUS_TLS_KEY_FILE` (see the commented example in the `argus` service of `docker-compose.yml`). Argus then also sends HSTS.
+- **Plain HTTP (local experiments only):** add `ARGUS_TLS: "off"` to the `argus` service's `environment` in `docker-compose.yml`.
 
 Check health using the container's certificate:
 
 ```bash
-docker cp argus:/app/data/tls/cert.pem ./argus-cert.pem
+docker compose cp argus:/app/data/tls/cert.pem ./argus-cert.pem
 curl -s --cacert ./argus-cert.pem https://localhost:8100/api/health
 # Anonymous response: {"success":true,"data":{"status":"healthy","timestamp":"..."}}
 ```
@@ -61,22 +64,15 @@ For scripts calling the API, use an API token from **Settings → API** on `/api
 
 ## Container hardening and Docker secrets
 
-`docker-compose.yml` runs Argus with a **read-only root filesystem** (only the data volume, `/tmp`, and Next's cache are writable), **no Linux capabilities** (`cap_drop: [ALL]`), `no-new-privileges`, a memory limit (`ARGUS_MEM_LIMIT`, default `2g`), and `pids_limit: 512`. The image includes production dependencies only, with Bun pinned to `.bun-version`.
+`docker-compose.yml` runs Argus as uid/gid `1000:1000` with a **read-only root filesystem** (only the data and backup folders, `/tmp` and Next's cache are writable; the last two are in memory and mounted `noexec,nosuid,nodev`), **no Linux capabilities** (`cap_drop: [ALL]`), `no-new-privileges`, Docker's default seccomp and AppArmor profiles, a memory limit (`ARGUS_MEM_LIMIT`, default `2g`), `pids_limit: 512`, an open-files cap (4096, up to 8192), log rotation (3 × 10 MB) and a 30-second stop grace period so runs in progress can finish. `tini` runs as PID 1. The image includes production dependencies only, with Bun pinned to `.bun-version` and the base image pinned by digest. For a further layer, run Docker itself rootless on the host ([rootless mode](https://docs.docker.com/engine/security/rootless/)).
 
-### Master key as a Docker secret
+### Master key file
 
-When `ARGUS_MASTER_KEY` is in the environment, anyone who can run `docker inspect` can read it. To store it in a file instead:
-
-```bash
-mkdir -p secrets && (umask 077; openssl rand -hex 32 > secrets/argus_master_key)
-sudo chown 1000:1000 secrets/argus_master_key   # container's bun user
-```
-
-In `docker-compose.yml`, remove the `ARGUS_MASTER_KEY:` line and uncomment `ARGUS_MASTER_KEY_FILE` plus the two `secrets:` blocks. When moving an existing install, put the **same** key in the file or the vault cannot be decrypted. Setting both variables is an error.
+The master key never sits in the environment or `docker inspect`: `install.sh` writes it to `secrets/argus_master_key` (owner-only, uid 1000 on Linux), and Compose mounts it at `/run/secrets/argus_master_key` (`ARGUS_MASTER_KEY_FILE`). To keep it elsewhere, such as a mounted secrets drive, set `ARGUS_MASTER_KEY_PATH` in `.env`. When moving an install, keep the **same** key, or the vault and encrypted backups cannot be decrypted.
 
 ### Ollama on the Docker host
 
-Inside a container, `localhost` refers to the container itself. The default Ollama URL in **Settings → AI** inside Docker is `http://host.docker.internal:11434/v1` (mapped by Compose). Ensure Ollama listens on an address the container can reach (for example `OLLAMA_HOST=0.0.0.0`).
+Inside a container, `localhost` refers to the container itself. The default Ollama URL in **Settings → AI** inside Docker is `http://host.docker.internal:11434/v1`. Docker Desktop and Colima resolve that name; on Linux, uncomment the `extra_hosts` line in `docker-compose.yml`. It is off by default. Ensure Ollama listens on an address the container can reach (for example `OLLAMA_HOST=0.0.0.0`).
 
 ---
 
@@ -84,13 +80,13 @@ Inside a container, `localhost` refers to the container itself. The default Olla
 
 By default, `docker-compose.yml` runs a **single container** (`argus`, `ARGUS_PROCESS_ROLE=all`) that handles the web UI, scheduler, and all runs. This is enough for most installs.
 
-To split scheduling and runs into a dedicated container — so UI restarts never interrupt long runs, or to isolate workload — add the optional worker overlay:
+To split scheduling and runs into a dedicated container — so UI restarts never interrupt long runs, or to isolate workload — set `ARGUS_PROCESS_ROLE=web` in `.env` and turn on the `worker` profile:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.worker.yml up -d
+docker compose --profile worker up -d --build
 ```
 
-Both services use the same image and `argus-data` volume:
+Both services use the same image and data folder:
 
 - **`argus`** (`ARGUS_PROCESS_ROLE=web`): HTTPS, UI, API, and database migrations at start.
 - **`argus-worker`** (`ARGUS_PROCESS_ROLE=worker`, `bun run worker`): cron scheduler, daily backup/retention, and every report, automation, and AI investigation run.
@@ -126,7 +122,7 @@ Reports are sent from the configured sender address (**Settings → General → 
 - **Reset a password from the host** (for an admin who forgot theirs; also creates the account if it does not exist, and makes it an enabled admin):
 
   ```bash
-  docker exec argus bun run auth:reset-password <username>
+  docker compose exec argus bun run auth:reset-password <username>
   # local install:
   bun run auth:reset-password <username>
   ```
@@ -149,7 +145,7 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 | `ARGUS_BACKUP_KEEP` | `7` | Number of daily snapshots to keep (pre-migration and manual keep 3 each) |
 | `ARGUS_ALLOWED_PRIVATE_HOSTS` | — | Comma-separated private hosts/IPs that webhooks may call (e.g. `n8n.lan,10.0.0.9`) |
 | `ARGUS_MAX_CONCURRENT_RUNS` | `4` | Max reports and automations running at the same time |
-| `ARGUS_PROCESS_ROLE` | `all` | `all` = single container (default); `web` = UI/API only; `worker` = scheduler + runs (`docker-compose.worker.yml`) |
+| `ARGUS_PROCESS_ROLE` | `all` | `all` = single container (default); `web` = UI/API only; `worker` = scheduler + runs (`--profile worker`, see above) |
 | `ARGUS_ADMIN_USERNAME` | `admin` | First admin's username (used once, on an empty database) |
 | `ARGUS_ADMIN_PASSWORD` | — | First admin's password; empty = generated and printed to the log |
 | `ARGUS_ADMIN_PASSWORD_FILE` | — | Read the first admin's password from a file (Compose secret); do not set both |
@@ -165,13 +161,12 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 | Symptom | Fix |
 |---------|-----|
 | `/api/health` 500 `no such table: vault` | Run `bun run db:migrate && bun run db:seed` (`install.sh` runs these for you). |
-| `docker compose down` errors about `ARGUS_MASTER_KEY` | Export the key first: `export ARGUS_MASTER_KEY=$(grep ^ARGUS_MASTER_KEY= .env \| cut -d= -f2)`. |
-| First admin password missing from the log | Restart Argus (`docker restart argus`): until someone signs in, each start prints a new one. After that, run `docker exec argus bun run auth:reset-password admin`. |
-| Forgot the password | Ask an admin to reset it under **Users & roles**, or run `docker exec argus bun run auth:reset-password <username>`. |
+| First admin password missing from the log | Restart Argus (`docker compose restart argus`): until someone signs in, each start prints a new one. After that, run `docker compose exec argus bun run auth:reset-password admin`. |
+| Forgot the password | Ask an admin to reset it under **Users & roles**, or run `docker compose exec argus bun run auth:reset-password <username>`. |
 | "Too many failed attempts" | Wait the time shown or sign in from another device; an admin can also reset the password. |
-| Can't reach Argus from another machine | Use `https://` (plain HTTP is refused), set `ARGUS_BIND=0.0.0.0` in `.env` (the default `127.0.0.1` keeps Argus on the host), and add the hostname or IP to `ARGUS_TLS_HOSTNAMES`. |
-| Browser says the certificate is not trusted | Expected for the self-signed certificate. Compare its fingerprint in `docker logs argus`, or mount your own cert with `ARGUS_TLS_CERT_FILE`/`ARGUS_TLS_KEY_FILE`. |
-| Port 8100 in use | Set `PORT`, run `./install.sh dev` (port `8101`), or stop the other process. |
+| Can't reach Argus from another machine | Use `https://` (plain HTTP is refused), set `ARGUS_BIND=0.0.0.0` in `.env` (or use an SSH tunnel), and add the hostname or IP to `ARGUS_TLS_HOSTNAMES`. |
+| Browser says the certificate is not trusted | Expected for the self-signed certificate. Compare its fingerprint in `docker compose logs argus`, or mount your own cert with `ARGUS_TLS_CERT_FILE`/`ARGUS_TLS_KEY_FILE`. |
+| Port 8100 in use | Set `PORT` in `.env`, or stop the other process. |
 | Credentials won't decrypt after a key change | Restore the original `ARGUS_MASTER_KEY` from your `.env` backup, or re-enter credentials in **Settings → Integrations**. |
 | Webhook or AI URL "is not allowed" | The target is on a private or link-local address. For an internal webhook receiver, add its host to `ARGUS_ALLOWED_PRIVATE_HOSTS`. |
 | Device Login blocked by Conditional Access | Use [Manual Microsoft 365 setup](#manual-microsoft-365-setup) under **Advanced settings**. |

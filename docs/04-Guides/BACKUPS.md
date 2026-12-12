@@ -6,25 +6,26 @@ Argus stores its state in a single SQLite database and takes automatic snapshots
 
 - **Daily at 03:17** (Argus timezone), Argus snapshots the entire database using SQLite `VACUUM INTO`. If the server was off at 03:17, the missed snapshot runs two minutes after the next start.
 - **Before upgrades:** Argus takes a pre-migration snapshot before applying database migrations. If the snapshot fails, the upgrade stops.
-- **Location and permissions:** snapshots are written to `backups/` next to the database (in Docker: `/app/data/backups/` inside the `argus-data` volume), named `argus-<UTC time>-<daily|pre-migrate|manual>.db`, readable only by the Argus user (mode `0600`).
+- **Location and permissions:** snapshots are written to `backups/` next to the database (in Docker: the host folder `./backups`, mounted at `/app/backups`), named `argus-<UTC time>-<daily|pre-migrate|manual>.db`, readable only by the Argus user (mode `0600`).
 - **Retention on disk:** keeps the newest 7 daily snapshots (`ARGUS_BACKUP_KEEP`), plus 3 pre-migration and 3 manual snapshots.
 
 Run backup commands manually from the host:
 
 ```bash
-docker exec argus bun run db:backup                 # take a snapshot now
-docker exec argus bun run db:backup --list          # list local snapshots
-docker cp argus:/app/data/backups ./argus-backups   # copy snapshots off the server
+docker compose exec argus bun run db:backup                 # take a snapshot now
+docker compose exec argus bun run db:backup --list          # list local snapshots
 ```
 
-> A snapshot in the same Docker volume will not survive losing that volume or disk. Turn on an off-server copy below, copy `backups/` elsewhere, or point `ARGUS_BACKUP_DIR` at a mounted backup drive.
+The snapshots are plain files in `./backups` on the host, so `docker compose down -v` leaves them alone.
+
+> A snapshot on the same disk will not survive losing that disk or server. Turn on an off-server copy below, copy `backups/` elsewhere, or mount a backup drive at `./backups`. Don't put it in a OneDrive, Dropbox or iCloud synced folder.
 
 ## Restore from a local snapshot
 
 Vault credentials inside a snapshot remain encrypted. You must restore with the **same `ARGUS_MASTER_KEY`** that was active when the snapshot was taken. Keep `.env` (or your key file) backed up separately from the server.
 
 1. Stop Argus (`docker compose down`).
-2. Replace the database file (`argus.db`) with the snapshot file.
+2. Replace the database file (`data/argus.db`) with the snapshot file.
 3. Delete any `argus.db-wal` and `argus.db-shm` files next to it.
 4. Start Argus (`docker compose up -d`) with the same `ARGUS_MASTER_KEY`.
 

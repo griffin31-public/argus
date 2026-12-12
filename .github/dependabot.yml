@@ -4,7 +4,7 @@
 version: 2
 updates:
   - package-ecosystem: docker
-    directory: /
+    directory: /container
     target-branch: dev
     schedule:
       interval: monthly
@@ -16,7 +16,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
-    directory: /
+    directory: /container
     target-branch: dev
     schedule:
       interval: monthly
@@ -32,7 +32,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: bun
-    directory: /
+    directory: /container
     target-branch: dev
     schedule:
       interval: monthly

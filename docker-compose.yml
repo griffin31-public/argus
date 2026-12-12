@@ -1,76 +1,94 @@
+# Argus with Docker Compose. Easiest start: ./install.sh
+# Or by hand, once .env and secrets/argus_master_key exist:
+#   docker compose up -d --build
+# The image is built locally from container/Dockerfile. Only the Bun base
+# image is pulled from a registry.
+
+x-argus: &argus
+  image: argus:local
+  # Always the non-root bun user, even if the image's USER line changes.
+  user: "1000:1000"
+  # Hardening: read-only root filesystem, no Linux capabilities, no privilege
+  # escalation, and limits so a runaway run can't take the host down.
+  read_only: true
+  cap_drop: [ALL]
+  # Docker's default seccomp and AppArmor profiles also apply.
+  # Never set either to unconfined.
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 512
+  ulimits:
+    nofile: { soft: 4096, hard: 8192 }
+  # Linux: off by default. Uncomment to reach a service on the Docker host, e.g.
+  # Ollama at http://host.docker.internal:11434/v1. Docker Desktop (Mac,
+  # Windows) always resolves host.docker.internal, with or without this line.
+  # extra_hosts: ["host.docker.internal:host-gateway"]
+  secrets: [argus_master_key]
+  volumes:
+    - ./data:/app/data
+    - ./backups:/app/backups
+  stop_grace_period: 30s
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+  restart: unless-stopped
+
 services:
   argus:
-    image: ghcr.io/griffin31-public/argus:${ARGUS_IMAGE_TAG:-latest}
-    build: .
+    <<: *argus
+    build:
+      context: .
+      dockerfile: container/Dockerfile
     container_name: argus
-    init: true
-    # Hardening: read-only root filesystem (only the data volume and two tmpfs
-    # mounts are writable), no Linux capabilities (the app listens on 8100, so it
-    # needs none), and limits so a runaway run can't take the host down.
-    read_only: true
-    tmpfs:
-      - /tmp:size=256m,mode=1777
-      - /app/.next/cache:size=256m,uid=1000,gid=1000
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
     mem_limit: ${ARGUS_MEM_LIMIT:-2g}
-    pids_limit: 512
-    # Lets Argus reach services on the Docker host, e.g. Ollama at
-    # http://host.docker.internal:11434/v1 (the default in Settings → AI).
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    # Writable in-memory folders; nothing written there can be run.
+    tmpfs:
+      - /tmp:size=256m,mode=1777,noexec,nosuid,nodev
+      - /app/.next/cache:size=256m,uid=1000,gid=1000,noexec,nosuid,nodev
     ports:
-      # This machine only by default: Argus is a host-run admin tool. To reach it
-      # from other machines set ARGUS_BIND=0.0.0.0 in .env (HTTPS, sign-in required),
-      # or keep it local and put a reverse proxy, VPN or SSH tunnel in front.
+      # This machine only by default. ARGUS_BIND=0.0.0.0 opens it to the network.
       - "${ARGUS_BIND:-127.0.0.1}:${PORT:-8100}:8100"
     environment:
-      # The only required secret. Generate with: openssl rand -hex 32
-      # To keep it out of `docker inspect`, use a Compose secret instead: delete this
-      # line and uncomment ARGUS_MASTER_KEY_FILE plus the two `secrets:` blocks below.
-      ARGUS_MASTER_KEY: ${ARGUS_MASTER_KEY:?ARGUS_MASTER_KEY must be set (openssl rand -hex 32)}
-      # ARGUS_MASTER_KEY_FILE: /run/secrets/argus_master_key
-      # The first admin, created once on an empty database. Leave the password empty
-      # and Argus generates one and prints it to the log (docker logs argus).
-      # Later changes here do nothing: use `docker exec argus bun run auth:reset-password admin`.
+      ARGUS_MASTER_KEY_FILE: /run/secrets/argus_master_key
+      # all = UI, scheduler and runs in one container. With the worker profile, set web.
+      ARGUS_PROCESS_ROLE: ${ARGUS_PROCESS_ROLE:-all}
+      # The first admin, created once on an empty database. Leave the password
+      # empty and Argus generates one and prints it to the log. Later changes
+      # here do nothing: use `docker compose exec argus bun run auth:reset-password admin`.
       ARGUS_ADMIN_USERNAME: ${ARGUS_ADMIN_USERNAME:-admin}
       ARGUS_ADMIN_PASSWORD: ${ARGUS_ADMIN_PASSWORD:-}
-      # Or from a Compose secret (then leave ARGUS_ADMIN_PASSWORD empty):
-      # ARGUS_ADMIN_PASSWORD_FILE: /run/secrets/argus_admin_password
-      ARGUS_ENV: ${ARGUS_ENV:-production}
-      ARGUS_DB_PATH: /app/data/argus.db
-      # One container runs the UI, the scheduler and the runs. To run them in a
-      # separate worker container: docker compose -f docker-compose.yml -f docker-compose.worker.yml up -d
-      ARGUS_PROCESS_ROLE: all
-      # Reports + automations at once, and AI investigations at once (separate limits).
-      ARGUS_MAX_CONCURRENT_RUNS: ${ARGUS_MAX_CONCURRENT_RUNS:-4}
-      ARGUS_MAX_CONCURRENT_AGENTS: ${ARGUS_MAX_CONCURRENT_AGENTS:-1}
-      PORT: "8100"
-      ARGUS_AUTH_MODE: ${ARGUS_AUTH_MODE:-password}
-      # Device-code bootstrap for the first Reporting app, then PKCE admin sign-in.
-      ARGUS_M365_SETUP_FLOW: ${ARGUS_M365_SETUP_FLOW:-auto}
       ARGUS_PUBLIC_ORIGIN: ${ARGUS_PUBLIC_ORIGIN:-}
-      ARGUS_TLS: ${ARGUS_TLS:-on}
-      # Extra names/IPs for the self-signed certificate, e.g. argus.lan,192.168.1.20
       ARGUS_TLS_HOSTNAMES: ${ARGUS_TLS_HOSTNAMES:-}
-      # Own certificate instead: mount the files and set both paths, e.g.
-      #   volumes: ["./certs:/certs:ro"]
-      #   ARGUS_TLS_CERT_FILE: /certs/fullchain.pem
-      #   ARGUS_TLS_KEY_FILE: /certs/privkey.pem
-    volumes:
-      - argus-data:/app/data
-    # secrets:
-    #   - argus_master_key
-    restart: unless-stopped
+      # Your own certificate instead of the self-signed one: mount the PEM files
+      # (add to volumes: - ./tls:/app/tls:ro) and set both paths.
+      # ARGUS_TLS_CERT_FILE: /app/tls/cert.pem
+      # ARGUS_TLS_KEY_FILE: /app/tls/key.pem
 
-volumes:
-  argus-data:
+  # Optional: scheduler and runs in their own container.
+  #   Set ARGUS_PROCESS_ROLE=web in .env, then: docker compose --profile worker up -d
+  argus-worker:
+    <<: *argus
+    profiles: [worker]
+    # Uses the image the argus service builds; never pulled.
+    pull_policy: never
+    container_name: argus-worker
+    command: ["bun", "run", "worker"]
+    mem_limit: ${ARGUS_WORKER_MEM_LIMIT:-2g}
+    # The worker writes its heartbeat file here.
+    tmpfs:
+      - /tmp:size=256m,mode=1777,noexec,nosuid,nodev
+    environment:
+      ARGUS_MASTER_KEY_FILE: /run/secrets/argus_master_key
+      ARGUS_PROCESS_ROLE: worker
+    depends_on:
+      argus:
+        condition: service_healthy   # the web container applies migrations
+    healthcheck:
+      test: ["CMD", "bun", "run", "scripts/worker.ts", "--check"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
 
-# Make the key file readable by the container's user (uid 1000) only:
-#   mkdir -p secrets && (umask 077; openssl rand -hex 32 > secrets/argus_master_key)
-#   sudo chown 1000:1000 secrets/argus_master_key
-# secrets:
-#   argus_master_key:
-#     file: ./secrets/argus_master_key
+secrets:
+  argus_master_key:
+    file: ${ARGUS_MASTER_KEY_PATH:-./secrets/argus_master_key}

@@ -1,131 +1,103 @@
 #!/usr/bin/env bash
-#
-# Argus one-command installer.
-#
-#   ./install.sh              # Docker (default)            → https://localhost:8100
-#   ./install.sh local        # from source with Bun        → http://localhost:8100
-#   ./install.sh dev          # isolated dev from source    → http://localhost:8101
-#   ./install.sh docker-dev   # isolated dev container      → https://localhost:8101
-#
-# Idempotent: safe to re-run. Generates an encrypted-vault master key into .env
-# on first run (never overwrites an existing one). Prints how to sign in as the
-# first admin (ARGUS_ADMIN_PASSWORD, or the password Argus generated in its log).
-
+# Argus installer: builds and starts Argus with Docker Compose.
+#   ./install.sh             set up and start      -> https://localhost:8100
+#   ./install.sh --no-start  only create .env, the master key and the folders
+#   ./install.sh --help
+# Safe to re-run. It never replaces or duplicates an existing master key.
 set -euo pipefail
 
-MODE="${1:-docker}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
 say() { printf '\033[1;36m[argus]\033[0m %s\n' "$1"; }
 die() { printf '\033[1;31m[argus] %s\033[0m\n' "$1" >&2; exit 1; }
+env_get() { sed -n "s/^$1=//p" .env | tail -1; }
 
-# 0. An existing Argus container already has a key: reuse it, or its stored
-#    credentials could never be decrypted again.
-if { [ ! -f .env ] || ! grep -q '^ARGUS_MASTER_KEY=..*' .env; } && command -v docker >/dev/null 2>&1; then
-  case "$MODE" in docker-dev|dev) name=argus-dev ;; *) name=argus ;; esac
-  EXISTING="$(docker inspect "$name" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^ARGUS_MASTER_KEY=//p' | head -1 || true)"
-  if [ "${#EXISTING}" -eq 64 ]; then
-    if [ -f .env ] && grep -q '^ARGUS_MASTER_KEY=' .env; then
-      sed -i.bak "s|^ARGUS_MASTER_KEY=.*|ARGUS_MASTER_KEY=$EXISTING|" .env && rm -f .env.bak
-    else
-      printf 'ARGUS_MASTER_KEY=%s\n' "$EXISTING" >> .env
-    fi
-    chmod 600 .env
-    say "Found an existing '$name' container: reusing its ARGUS_MASTER_KEY in .env."
-  fi
+START=1
+case "${1:-}" in
+  "") ;;
+  --no-start) START=0 ;;
+  -h|--help) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) die "Unknown option '$1'. See ./install.sh --help" ;;
+esac
+
+# 1. Docker and Compose v2
+command -v docker >/dev/null 2>&1 || die "Docker is not installed."
+docker info >/dev/null 2>&1 || die "Docker is not running. Start it and re-run ./install.sh."
+docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required (docker compose)."
+
+# 2. .env
+if [ ! -f .env ]; then
+  cp .env.example .env
+  say "Created .env from .env.example."
 fi
+chmod 600 .env
 
-# 1. Master key — the ONE required secret. 32 bytes as 64 hex chars.
-if [ ! -f .env ] || ! grep -q '^ARGUS_MASTER_KEY=..*' .env 2>/dev/null; then
-  command -v openssl >/dev/null 2>&1 || die "openssl is required to generate ARGUS_MASTER_KEY"
-  KEY="$(openssl rand -hex 32)"
-  if [ -f .env ]; then
-    # replace an empty key line or append
-    grep -q '^ARGUS_MASTER_KEY=' .env \
-      && sed -i.bak "s|^ARGUS_MASTER_KEY=.*|ARGUS_MASTER_KEY=$KEY|" .env && rm -f .env.bak \
-      || printf 'ARGUS_MASTER_KEY=%s\n' "$KEY" >> .env
-  else
-    printf 'ARGUS_MASTER_KEY=%s\n' "$KEY" > .env
-  fi
-  chmod 600 .env
-  say "Generated ARGUS_MASTER_KEY into .env (keep it safe — lost key = unrecoverable credentials)."
+# 3. Master key: one file, never a second key.
+KEY_FILE="$(env_get ARGUS_MASTER_KEY_PATH)"
+KEY_FILE="${KEY_FILE:-./secrets/argus_master_key}"
+if [ -s "$KEY_FILE" ]; then
+  say "Using the master key in $KEY_FILE."
 else
-  say "Reusing existing ARGUS_MASTER_KEY from .env."
+  # An older install kept the key in .env or in the running container: move it.
+  KEY="$(env_get ARGUS_MASTER_KEY)"
+  if [ -z "$KEY" ]; then
+    KEY="$(docker inspect argus --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
+      | sed -n 's/^ARGUS_MASTER_KEY=//p' | head -1 || true)"
+  fi
+  if [ -n "$KEY" ]; then
+    say "Moved the existing master key to $KEY_FILE."
+  else
+    command -v openssl >/dev/null 2>&1 || die "openssl is required to generate the master key."
+    KEY="$(openssl rand -hex 32)"
+    say "Generated a new master key in $KEY_FILE."
+    say "Keep a copy somewhere safe: without it, stored credentials can't be decrypted."
+  fi
+  mkdir -p "$(dirname "$KEY_FILE")"
+  (umask 077; printf '%s' "$KEY" > "$KEY_FILE")
+  sed -i.bak '/^ARGUS_MASTER_KEY=/d' .env && rm -f .env.bak
 fi
 
-case "$MODE" in docker|docker-dev|local|dev) ;; *) die "Unknown mode '$MODE' (docker | local | dev | docker-dev)" ;; esac
-
-if [ "$MODE" = "docker" ] || [ "$MODE" = "docker-dev" ]; then
-  command -v docker >/dev/null 2>&1 || die "Docker is not installed."
-  docker info >/dev/null 2>&1 || die "Docker is not running. Start Docker and re-run ./install.sh."
-  command -v curl >/dev/null 2>&1 || die "curl is required to check that Argus started."
-  ARGUS_MASTER_KEY="$(grep '^ARGUS_MASTER_KEY=' .env | cut -d= -f2)"
-  export ARGUS_MASTER_KEY
-  if [ "$MODE" = "docker-dev" ]; then
-    export ARGUS_DEV_MASTER_KEY="${ARGUS_DEV_MASTER_KEY:-$ARGUS_MASTER_KEY}"
-    COMPOSE=(docker compose -f docker-compose.dev.yml)
-    TARGET_PORT="${DEV_PORT:-8101}"
-    CONTAINER=argus-dev
-  else
-    COMPOSE=(docker compose)
-    TARGET_PORT="${PORT:-8100}"
-    CONTAINER=argus
-  fi
-  # The published image is ready to run; build from source only if it can't be pulled.
-  say "Pulling the Argus image…"
-  if "${COMPOSE[@]}" pull --quiet; then
-    "${COMPOSE[@]}" up -d --no-build --remove-orphans
-  else
-    say "Could not pull the image — building it from source instead (takes a few minutes)…"
-    "${COMPOSE[@]}" up -d --build --remove-orphans
-  fi
-  say "Waiting for Argus to start…"
-  for _ in $(seq 1 90); do
-    if curl -fsk "https://localhost:${TARGET_PORT}/api/health" 2>/dev/null | grep -q healthy; then
-      FIRST_RUN=""
-      if curl -fsk "https://localhost:${TARGET_PORT}/api/auth/setup" 2>/dev/null | grep -q '"firstRun":true'; then
-        FIRST_RUN=1
-      fi
-      say "Argus is running → https://localhost:${TARGET_PORT}"
-      say "Your browser will warn about the self-signed certificate once; accept it to continue."
-      if [ -n "$FIRST_RUN" ]; then
-        PASSWORD_LINE="$(docker logs "$CONTAINER" 2>&1 | grep 'Admin password:' | tail -1 || true)"
-        if [ -n "$PASSWORD_LINE" ]; then
-          say "Sign in as the admin: ${PASSWORD_LINE#*Created the admin account }"
-          say "Argus asks you to choose your own password right after."
-        else
-          say "Sign in as the admin with ARGUS_ADMIN_USERNAME / ARGUS_ADMIN_PASSWORD from .env."
-        fi
-      fi
-      say "Argus only listens on this machine. To open it to others set ARGUS_BIND=0.0.0.0 in .env."
-      say "Forgot a password later? An admin resets it on the Users page, or: docker exec ${CONTAINER} bun run auth:reset-password <username>"
-      exit 0
-    fi
-    sleep 1
+# 4. Folders. The container runs as uid 1000; on Linux the bind mounts and the
+#    key file must belong to it.
+mkdir -p data backups
+if [ "$(uname -s)" = "Linux" ]; then
+  for p in data backups "$KEY_FILE"; do
+    [ "$(stat -c %u "$p")" = "1000" ] && continue
+    if [ "$(id -u)" = "0" ]; then chown 1000:1000 "$p"; else sudo chown 1000:1000 "$p"; fi
   done
-  die "Argus did not start in time — check: ${COMPOSE[*]} logs"
 fi
 
-# Local path.
-command -v bun >/dev/null 2>&1 || die "Bun is not installed. See https://bun.sh"
-if [ "$MODE" = "dev" ]; then
-  export ARGUS_ENV=dev
-  export PORT="${PORT:-8101}"
-  export ARGUS_DB_PATH="${ARGUS_DB_PATH:-./data/argus-dev.db}"
+if [ "$START" = "0" ]; then
+  say "Ready. Start Argus with: docker compose up -d --build"
+  exit 0
 fi
-say "Installing dependencies…"
-bun install
-say "Applying migrations…"
-bun run db:migrate
-say "Seeding the default report template…"
-bun run db:seed
-say "First run: Argus creates the admin from ARGUS_ADMIN_USERNAME / ARGUS_ADMIN_PASSWORD, or prints a generated admin password in its output when it starts."
-if [ "$MODE" = "dev" ]; then
-  say "Starting isolated dev server → http://localhost:${PORT} (DB: ${ARGUS_DB_PATH})  (Ctrl-C to stop)"
-  exec bun run dev
+
+# 5. Build and start
+say "Building and starting Argus (the first build takes a few minutes)..."
+docker compose up -d --build --remove-orphans
+
+# 6. Wait for Docker's own health check
+say "Waiting for Argus to start..."
+status=starting
+for _ in $(seq 1 60); do
+  status="$(docker inspect -f '{{.State.Health.Status}}' argus 2>/dev/null || echo missing)"
+  case "$status" in
+    healthy) break ;;
+    unhealthy) die "Argus is unhealthy. Check: docker compose logs argus" ;;
+  esac
+  sleep 2
+done
+[ "$status" = "healthy" ] || die "Argus did not start in time. Check: docker compose logs argus"
+
+# 7. Next steps
+PORT="$(env_get PORT)"; PORT="${PORT:-8100}"
+say "Argus is running -> https://localhost:${PORT}"
+say "Your browser will warn about the self-signed certificate once; accept it to continue."
+# Until someone signs in, every start logs the first admin's password.
+PASSWORD_LINE="$(docker compose logs argus 2>&1 | grep 'Admin password:' | tail -1 || true)"
+if [ -n "$PASSWORD_LINE" ]; then
+  say "Sign in as the admin. Admin password: ${PASSWORD_LINE##*Admin password: }"
+  say "Argus asks you to choose your own password right after."
 fi
-say "Building…"
-bun run build
-say "Starting Argus → http://localhost:${PORT:-8100}  (Ctrl-C to stop)"
-exec bun run start
+say "Forgot a password later? docker compose exec argus bun run auth:reset-password <username>"

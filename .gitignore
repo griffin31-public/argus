@@ -73,3 +73,7 @@ docs/core-workflows.md
 docs/NIGHTLY-PROMPT.md
 docs/redesign-frontend.md
 .report-test/
+
+# Docker host folders (docker-compose.yml)
+backups/
+docker-compose.override.yml

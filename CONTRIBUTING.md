@@ -29,10 +29,13 @@ Use Bun 1.3 or later. Start from `dev` and create a short-lived branch. If you d
 ```bash
 git fetch https://github.com/griffin31-public/argus.git dev
 git switch -c your-topic FETCH_HEAD
-./install.sh dev
+printf 'ARGUS_MASTER_KEY=%s\n' "$(openssl rand -hex 32)" > .env   # skip if you already have one
+bun install
+ARGUS_DB_PATH=./data/argus-dev.db bun run db:migrate
+bun run dev:isolated
 ```
 
-Open `http://localhost:8101`. The development setup uses a separate SQLite database. See [INSTALL.md](INSTALL.md) for prerequisites and Docker options. Avoid connecting a production tenant for development or testing.
+Open `http://localhost:8101`. The development setup uses a separate SQLite database (`./data/argus-dev.db`). See [INSTALL.md](INSTALL.md) for prerequisites and Docker options. Avoid connecting a production tenant for development or testing.
 
 ## Check your changes
 

@@ -27,12 +27,15 @@ It runs in one Docker container on your own infrastructure, over HTTPS, behind i
 
 ```bash
 git clone https://github.com/griffin31-public/argus.git && cd argus
-./install.sh        # → https://localhost:8100
+git checkout vX.Y.Z   # optional: the latest release tag
+./install.sh          # → https://127.0.0.1:8100
 ```
 
-`install.sh` pulls the prebuilt Docker image (`ghcr.io/griffin31-public/argus:latest`, `amd64`/`arm64`), generates `ARGUS_MASTER_KEY` into `.env`, starts Argus, and prints the admin password it generated (or set your own with `ARGUS_ADMIN_PASSWORD` in `.env` before the first start). Open `https://localhost:8100` (accept the self-signed certificate warning once), sign in as `admin`, choose your own password, and follow the four-step checklist on the Dashboard. Argus listens on this machine only; set `ARGUS_BIND=0.0.0.0` in `.env` to reach it from others.
+`install.sh` creates `.env` and the master key in `secrets/argus_master_key`, builds the Docker image from this checkout (about 2 GB of free memory for the build), starts Argus with its data in `./data` and `./backups`, and prints the admin password it generated (or set your own with `ARGUS_ADMIN_PASSWORD` in `.env` before the first start). Open `https://localhost:8100` (accept the self-signed certificate warning once), sign in as `admin`, choose your own password, and follow the four-step checklist on the Dashboard. Keep a copy of `secrets/argus_master_key` in a password manager: it decrypts your stored credentials and backups. Argus listens on this machine only; set `ARGUS_BIND=0.0.0.0` in `.env` to reach it from others.
 
-Install options, updates, and settings: [INSTALL.md](INSTALL.md). First-time walkthrough: [SETUP.md](docs/04-Guides/SETUP.md).
+Argus listens on this machine only until you set `ARGUS_BIND=0.0.0.0` in `.env` (or use an SSH tunnel). Update with `git fetch --tags && git checkout vX.Y.Z && docker compose up -d --build`.
+
+Install options, updates, remote access, backups and moving from an older install: [INSTALL.md](INSTALL.md). First-time walkthrough: [SETUP.md](docs/04-Guides/SETUP.md).
 
 <details>
 <summary>Let an AI coding agent do it</summary>
@@ -41,12 +44,12 @@ Install options, updates, and settings: [INSTALL.md](INSTALL.md). First-time wal
 Install Argus, a self-hosted Microsoft 365 reporting app, on this machine with Docker.
 
 1. Check the prerequisites: `docker info` must succeed (Docker installed AND running), and `git`, `openssl` and `curl` must exist. If one is missing, stop and tell me what to install.
-2. Get the code: `git clone https://github.com/griffin31-public/argus.git && cd argus` (if an `argus` folder with install.sh already exists, cd into it and `git pull` instead).
-3. Run `./install.sh` (no argument = Docker). It is safe to re-run. It writes ARGUS_MASTER_KEY into .env, pulls ghcr.io/griffin31-public/argus:latest, starts the `argus` container, waits until it is healthy and prints the generated admin password. If port 8100 is taken, run `PORT=<free port> ./install.sh`.
+2. Get the code: `git clone https://github.com/griffin31-public/argus.git && cd argus`, then check out the newest `v*` tag (`git tag --sort=-v:refname | head -1`). If an `argus` folder with install.sh already exists, cd into it and `git fetch --tags` instead. Do not put it in a OneDrive, Dropbox or iCloud synced folder.
+3. Run `./install.sh`. It is safe to re-run. It writes the master key to secrets/argus_master_key, builds the image from the checkout (a few minutes), starts the `argus` service, waits until it is healthy and prints the generated admin password. If port 8100 is taken, set `PORT=<free port>` in `.env` and re-run it.
 4. Verify: `curl -fsk https://localhost:8100/api/health` (use your port if you changed it) must return `"status":"healthy"`. If it does not, read `docker compose logs --tail 100 argus` and fix what it shows.
-5. Report back to me: the address (https://localhost:8100, or your port), that the username is `admin` and the password is the one install.sh printed (if I missed it: `docker logs argus 2>&1 | grep "Admin password"`), and that my browser will warn about the self-signed certificate once.
+5. Report back to me: the address (https://localhost:8100, or your port), that the username is `admin` and the password is the one install.sh printed (if I missed it: `docker compose logs argus 2>&1 | grep "Admin password"`), and that my browser will warn about the self-signed certificate once.
 
-Rules: do NOT sign in or change the admin password yourself; I choose my own at first sign-in. Never print, commit or upload .env or ARGUS_MASTER_KEY; tell me to back up .env, because losing that key makes stored credentials unrecoverable. Do not use `./install.sh local` or `./install.sh dev`: they run in the foreground and never return.
+Rules: do NOT sign in or change the admin password yourself; I choose my own at first sign-in. Never print, commit or upload .env or secrets/argus_master_key; tell me to copy the key off this server, because losing it makes stored credentials and backups unrecoverable.
 ```
 </details>
 
