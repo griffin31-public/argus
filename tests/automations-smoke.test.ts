@@ -209,7 +209,7 @@ describe("stale Entra device deletion safety", () => {
     const audit = await runAutomationPolicy(p, { ...quietDeps, transport: g.transport, modeOverride: "audit" });
     expect(audit.status).toBe("drift_detected");
     expect(g.writes).toEqual([]);
-    const findings = automationActionsDao.forRun(audit.id).filter((a) => a.targetType === "entraDevice");
+    const findings = automationActionsDao.forRun(audit.id).filter((a) => a.targetType === "device");
     expect(findings.map((a) => a.targetId).sort()).toEqual(["stale-a", "stale-b"]);
     for (const row of findings) {
       expect(row).toMatchObject({ actionType: "report_stale_entra_device", status: "planned", afterState: null, rollbackPayload: null });
@@ -245,7 +245,7 @@ describe("stale Entra device deletion safety", () => {
     const def = getAutomation("stale-device-hygiene")!;
     const g = fakeGraph(FIXTURE);
     await expect(def.apply(g.transport, {
-      targetType: "entraDevice",
+      targetType: "device",
       targetId: "obj-1",
       targetLabel: "Old PC",
       actionType: "delete_stale_entra_device",
@@ -265,7 +265,7 @@ describe("stale Entra device deletion safety", () => {
     const id = crypto.randomUUID();
     const rollbackPayload = { method: "POST" as const, path: "/directory/deletedItems/obj-1/restore", description: "Old unverified restore" };
     automationRunsDao.finalize(run.id, { endedAt: timestamp }, [], [{
-      id, runId: run.id, policyId: p.id, targetType: "entraDevice", targetId: "obj-1", targetLabel: "Old PC",
+      id, runId: run.id, policyId: p.id, targetType: "device", targetId: "obj-1", targetLabel: "Old PC",
       actionType: "delete_stale_entra_device", status: "applied", reason: "Legacy run",
       beforeState: {}, afterState: { deletedToRecycleBin: true }, rollbackPayload, createdAt: timestamp,
     }]);

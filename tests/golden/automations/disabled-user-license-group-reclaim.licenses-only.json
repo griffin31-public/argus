@@ -18,7 +18,7 @@
     "summary": "Identified 1 license/group change(s) on 1 disabled user account(s).",
     "actions": [
       {
-        "targetType": "disabledUser",
+        "targetType": "user",
         "targetId": "00000000-0000-4000-8000-000000000071",
         "targetLabel": "leaver@contoso.example",
         "actionType": "reclaim_direct_licenses",

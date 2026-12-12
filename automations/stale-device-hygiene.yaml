@@ -84,7 +84,7 @@ plan:
       where:
         - { field: staleDays, atLeast: input.reportDays }
       action:
-        targetType: entraDevice
+        targetType: device
         targetId: "{{id}}"
         targetLabel: "{{label}} ({{operatingSystem|Entra}})"
         actionType: report_stale_entra_device

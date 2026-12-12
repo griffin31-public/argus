@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { AUTOMATION_TARGET_TYPE_NAMES } from "@/services/automations/target-types";
 import type { PluginIconKey } from "@/services/reports/types";
 import type { AutomationRollbackSpec } from "@/db/schema";
 import type {
@@ -147,7 +148,8 @@ const actionSchema = z
     derive: columns.optional(),
     /** Plan this action only when these tests pass. */
     when: conditions.optional(),
-    targetType: z.string().min(1),
+    /** One of AUTOMATION_TARGET_TYPES (src/services/automations/target-types.ts). */
+    targetType: z.enum(AUTOMATION_TARGET_TYPE_NAMES),
     targetId: tree,
     targetLabel: tree,
     /** A fixed action type, or a value tree (e.g. `$if` on a mode). */

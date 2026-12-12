@@ -99,7 +99,7 @@ plan:
     # A directory role holder is handled by a person, never disabled by Argus.
     - when: [{ field: privileged, truthy: true }]
       reportOnly: true
-      targetType: riskyUser
+      targetType: user
       targetId: "{{id}}"
       targetLabel: { $: { fields: [userPrincipalName, userDisplayName, id] } }
       actionType: contain_privileged_risky_user
@@ -109,7 +109,7 @@ plan:
     # A synced user re-enables at the next directory sync: contain it on-premises.
     - when: [{ field: privileged, falsy: true }, { field: user.onPremisesSyncEnabled, truthy: true }]
       reportOnly: true
-      targetType: riskyUser
+      targetType: user
       targetId: "{{id}}"
       targetLabel: { $: { fields: [userPrincipalName, userDisplayName, id] } }
       actionType: contain_synced_risky_user
@@ -117,7 +117,7 @@ plan:
       beforeState: { id: "{{id}}", riskLevel: "{{riskLevel}}", onPremisesSyncEnabled: true }
       rollback: null
     - when: [{ field: privileged, falsy: true }, { field: user.onPremisesSyncEnabled, falsy: true }]
-      targetType: riskyUser
+      targetType: user
       targetId: "{{id}}"
       targetLabel: { $: { fields: [userPrincipalName, userDisplayName, id] } }
       actionType: contain_risky_user

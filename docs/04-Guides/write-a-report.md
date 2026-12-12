@@ -201,6 +201,6 @@ Rules (follow exactly):
 
 **My Graph path isn't supported.** `report:test` says so. Open a **Report idea** issue with the path you need, and a maintainer will add it.
 
-**My report needs logic YAML can't express (joins, scoring, several calls).** Open a **Report idea** issue and describe it. TypeScript plugins and automations are built by the maintainers only, so pull requests from outside contributors that add them, or any write action, won't be accepted.
+**My report needs logic YAML can't express (joins, scoring, several calls).** Open a **Report idea** issue and describe it. Built-in reports and automations are built by the maintainers only, so pull requests from outside contributors that add automations, TypeScript code or any write action won't be accepted.
 
 **Where does my report show up?** In the Argus catalog with a *Community report* badge and your GitHub handle, and in [report-catalog.md](report-catalog.md) under *Community reports*.

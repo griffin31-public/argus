@@ -49,7 +49,7 @@ export interface ReportDefinition<Row = Record<string, unknown>> {
   hidden?: boolean;
   /** Licences or services the tenant needs (e.g. "Microsoft Entra ID P1"). */
   prerequisites?: string[];
-  /** Plugin contract metadata (populated by `defineReportPlugin` & declarative loader). */
+  /** Plugin contract metadata (set by the YAML report loaders). */
   apiVersion?: "argus.report/v1";
   version?: string;
   recommendedSchedule?: RecommendedSchedule;

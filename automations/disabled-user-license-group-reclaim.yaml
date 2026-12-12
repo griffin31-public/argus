@@ -93,7 +93,7 @@ plan:
   # and a failed group removal must not hide the others.
   actions:
     - when: [{ field: removable, notEmpty: true }]
-      targetType: disabledUser
+      targetType: user
       targetId: "{{id}}"
       targetLabel: "{{label}}"
       actionType: reclaim_direct_licenses
@@ -115,7 +115,7 @@ plan:
       meta:
         removeSkuIds: { $: { each: { items: removable, value: { field: item.skuId } } } }
     - forEach: groups
-      targetType: disabledUser
+      targetType: user
       targetId: "{{id}}"
       targetLabel: "{{label}} → {{item.displayName}}"
       actionType: remove_group_member

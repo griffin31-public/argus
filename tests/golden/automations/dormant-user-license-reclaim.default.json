@@ -19,7 +19,7 @@
     "summary": "Found 1 dormant user(s) inactive ≥ 60d with reclaimable premium SKUs.",
     "actions": [
       {
-        "targetType": "licensedUser",
+        "targetType": "user",
         "targetId": "00000000-0000-4000-8000-000000000081",
         "targetLabel": "dormant@contoso.example",
         "actionType": "reclaim_dormant_skus",

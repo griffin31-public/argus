@@ -11,6 +11,7 @@ import { COMMUNITY_REPORTS_DIR } from "@/plugins/community";
 import { loadYamlReports } from "@/plugins/yaml-reports";
 import { getQuarantinedAutomations, listAutomations } from "@/services/automations/registry";
 import { runAutomationContracts } from "@/services/automations/contract";
+import { checkGraphFieldsInDirs } from "@/plugins/graph-schema/check";
 
 /**
  * CI plugin gate (`bun run plugin:validate`). Every rule lives in the shared
@@ -20,7 +21,8 @@ import { runAutomationContracts } from "@/services/automations/contract";
  *  - the fixture contract for EVERY report the runtime registry exposes
  *    (built-ins + declarative plugins from ARGUS_PLUGINS_DIR / ./data/plugins),
  *  - community YAML reports in ./community-reports (schema, read list, .md doc, fixture),
- *  - the shipped declarative examples in ./examples/plugins.
+ *  - the shipped declarative examples in ./examples/plugins,
+ *  - every Graph read in those YAML folders against Microsoft's Graph types (src/plugins/graph-schema).
  */
 
 async function main() {
@@ -112,6 +114,11 @@ async function main() {
       "utf8",
     );
   }
+
+  // Graph fields: every select in reports/, automations/ and community-reports/ must exist on its Graph type.
+  const graphCheck = checkGraphFieldsInDirs(process.cwd());
+  console.log(`\n[plugins] ${graphCheck.reads} Graph read(s) checked against Microsoft Graph types.`);
+  errors.push(...graphCheck.errors);
 
   if (errors.length > 0) {
     console.error("\n[plugins] Validation FAILED:");

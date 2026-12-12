@@ -18,7 +18,7 @@
     "summary": "Evaluated 6 M365 Group(s): 4 ownerless group(s) ready for owner assignment, and 1 group(s) whose owner state could not be verified (not auto-remediated).",
     "actions": [
       {
-        "targetType": "unifiedGroup",
+        "targetType": "group",
         "targetId": "grp-orphan",
         "targetLabel": "Orphan Team",
         "actionType": "assign_group_owner",
@@ -39,7 +39,7 @@
         }
       },
       {
-        "targetType": "unifiedGroup",
+        "targetType": "group",
         "targetId": "grp-disabled-owner",
         "targetLabel": "dis@contoso.example",
         "actionType": "assign_group_owner",
@@ -62,7 +62,7 @@
         }
       },
       {
-        "targetType": "unifiedGroup",
+        "targetType": "group",
         "targetId": "grp-unknown-owner-state",
         "targetLabel": "Owner state unknown",
         "actionType": "report_group_owner_state_unknown",
@@ -78,7 +78,7 @@
         "rollbackPayload": null
       },
       {
-        "targetType": "unifiedGroup",
+        "targetType": "group",
         "targetId": "grp-excluded",
         "targetLabel": "Excluded",
         "actionType": "assign_group_owner",
@@ -99,7 +99,7 @@
         }
       },
       {
-        "targetType": "unifiedGroup",
+        "targetType": "group",
         "targetId": "grp-no-members",
         "targetLabel": "Nobody",
         "actionType": "assign_group_owner",

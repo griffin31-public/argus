@@ -23,7 +23,7 @@
     "summary": "Identified 1 stale/unredeemed B2B guest account(s) for delete.",
     "actions": [
       {
-        "targetType": "guestUser",
+        "targetType": "user",
         "targetId": "00000000-0000-4000-8000-000000000035",
         "targetLabel": "off@vendor.example",
         "actionType": "delete_stale_guest",

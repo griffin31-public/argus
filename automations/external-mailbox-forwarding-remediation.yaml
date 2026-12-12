@@ -65,7 +65,7 @@ plan:
   actions:
     - when: [{ field: rulesError, notEmpty: true }]
       reportOnly: true
-      targetType: mailbox
+      targetType: user
       targetId: "{{id}}"
       targetLabel: "{{mailbox}}"
       actionType: mailbox_not_checked
@@ -95,7 +95,7 @@ plan:
         - { field: item.id, notEmpty: true }
         - { field: item.isEnabled, notEquals: false }
         - { field: external, notEmpty: true }
-      targetType: inboxMessageRule
+      targetType: messageRule
       targetId: "{{id}}:{{item.id}}"
       principals: ["{{id}}", "{{mailbox}}"]
       targetLabel: '{{mailbox}} → "{{ruleName}}"'

@@ -53,7 +53,7 @@
         }
       },
       {
-        "targetType": "ipNamedLocation",
+        "targetType": "namedLocation",
         "targetId": "00000000-0000-4000-8000-000000000153",
         "targetLabel": "HQ",
         "actionType": "sync_named_location_cidrs",

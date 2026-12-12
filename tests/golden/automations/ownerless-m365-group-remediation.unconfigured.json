@@ -13,7 +13,7 @@
     "summary": "Evaluated 6 M365 Group(s): 0 ownerless group(s) ready for owner assignment, 4 ownerless group(s) with no eligible candidate (configure a fallback custodian or enable member promotion), and 1 group(s) whose owner state could not be verified (not auto-remediated).",
     "actions": [
       {
-        "targetType": "unifiedGroup",
+        "targetType": "group",
         "targetId": "grp-orphan",
         "targetLabel": "Orphan Team",
         "actionType": "report_ownerless_group_no_candidate",
@@ -27,7 +27,7 @@
         "rollbackPayload": null
       },
       {
-        "targetType": "unifiedGroup",
+        "targetType": "group",
         "targetId": "grp-disabled-owner",
         "targetLabel": "dis@contoso.example",
         "actionType": "report_ownerless_group_no_candidate",
@@ -43,7 +43,7 @@
         "rollbackPayload": null
       },
       {
-        "targetType": "unifiedGroup",
+        "targetType": "group",
         "targetId": "grp-unknown-owner-state",
         "targetLabel": "Owner state unknown",
         "actionType": "report_group_owner_state_unknown",
@@ -59,7 +59,7 @@
         "rollbackPayload": null
       },
       {
-        "targetType": "unifiedGroup",
+        "targetType": "group",
         "targetId": "grp-excluded",
         "targetLabel": "Excluded",
         "actionType": "report_ownerless_group_no_candidate",
@@ -73,7 +73,7 @@
         "rollbackPayload": null
       },
       {
-        "targetType": "unifiedGroup",
+        "targetType": "group",
         "targetId": "grp-no-members",
         "targetLabel": "Nobody",
         "actionType": "report_ownerless_group_no_candidate",

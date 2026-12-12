@@ -12,7 +12,7 @@ A community report is two files in `community-reports/` and nothing else:
 | `<id>.yaml` | Metadata, one Microsoft Graph GET, optional `where` checks, columns, a default alert rule and a fake Graph response (`fixture`). |
 | `<id>.md` | What it finds, why it matters, how to fix it, in plain words for an admin. |
 
-This is the only plugin path open to outside contributors. TypeScript plugins, automations and anything that changes a tenant are maintainer-only (see the end of this file).
+This is the only plugin path open to outside contributors. Built-in reports, automations and anything that changes a tenant are maintainer-only (see the end of this file).
 
 The full field reference is in `docs/04-Guides/write-a-report.md`. Read it, and the two examples (`community-reports/guests-invited-last-7-days.*`, `community-reports/users-without-manager.*`), before writing anything.
 
@@ -126,4 +126,4 @@ Both must pass. Show the user the `report:test` output.
 
 ## Not for contributors
 
-TypeScript reports, automations and templates (`bun run plugin:new`) are built by the maintainers only. Pull requests from outside contributors that add automations, write actions, new Graph write scopes or TypeScript plugins won't be accepted. If a contributor's idea needs any of that, suggest a **Report idea** issue describing it.
+Built-in reports and automations (YAML scaffolded with `bun run plugin:new`) and templates are built by the maintainers only. Pull requests from outside contributors that add automations, write actions, new Graph write scopes or TypeScript code won't be accepted. If a contributor's idea needs any of that, suggest a **Report idea** issue describing it.

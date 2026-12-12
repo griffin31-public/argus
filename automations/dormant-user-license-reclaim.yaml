@@ -77,7 +77,7 @@ plan:
   where:
     - { field: idleDays, atLeast: input.inactivityDays }
   action:
-    targetType: licensedUser
+    targetType: user
     targetId: "{{id}}"
     targetLabel: { $: { fields: [userPrincipalName, id] } }
     actionType: reclaim_dormant_skus

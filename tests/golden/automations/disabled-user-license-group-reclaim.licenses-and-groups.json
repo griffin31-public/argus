@@ -21,7 +21,7 @@
     "summary": "Identified 4 license/group change(s) on 2 disabled user account(s).",
     "actions": [
       {
-        "targetType": "disabledUser",
+        "targetType": "user",
         "targetId": "00000000-0000-4000-8000-000000000071",
         "targetLabel": "leaver@contoso.example",
         "actionType": "reclaim_direct_licenses",
@@ -67,7 +67,7 @@
         }
       },
       {
-        "targetType": "disabledUser",
+        "targetType": "user",
         "targetId": "00000000-0000-4000-8000-000000000071",
         "targetLabel": "leaver@contoso.example → Project A",
         "actionType": "remove_group_member",
@@ -99,7 +99,7 @@
         }
       },
       {
-        "targetType": "disabledUser",
+        "targetType": "user",
         "targetId": "00000000-0000-4000-8000-000000000071",
         "targetLabel": "leaver@contoso.example → grp-b",
         "actionType": "remove_group_member",
@@ -131,7 +131,7 @@
         }
       },
       {
-        "targetType": "disabledUser",
+        "targetType": "user",
         "targetId": "00000000-0000-4000-8000-000000000072",
         "targetLabel": "Groups Only → Old Team",
         "actionType": "remove_group_member",

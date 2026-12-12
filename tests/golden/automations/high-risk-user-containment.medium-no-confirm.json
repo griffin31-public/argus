@@ -20,7 +20,7 @@
     "summary": "Flagged 3 medium-risk user(s) for containment (automated block + session revoke where policy allows; privileged and synced users are reported for manual handling).",
     "actions": [
       {
-        "targetType": "riskyUser",
+        "targetType": "user",
         "targetId": "00000000-0000-4000-8000-000000000041",
         "targetLabel": "high@contoso.example",
         "actionType": "contain_risky_user",
@@ -52,7 +52,7 @@
         }
       },
       {
-        "targetType": "riskyUser",
+        "targetType": "user",
         "targetId": "00000000-0000-4000-8000-000000000043",
         "targetLabel": "bg@contoso.example",
         "actionType": "contain_risky_user",
@@ -84,7 +84,7 @@
         }
       },
       {
-        "targetType": "riskyUser",
+        "targetType": "user",
         "targetId": "00000000-0000-4000-8000-000000000044",
         "targetLabel": "protected-by-id@contoso.example",
         "actionType": "contain_risky_user",

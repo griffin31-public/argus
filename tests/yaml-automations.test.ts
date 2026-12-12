@@ -170,7 +170,7 @@ plan:
       actions:
         - forEach: members
           when: [{ field: item.id, notInList: input.keep }]
-          targetType: member
+          targetType: user
           targetId: "{{id}}"
           targetLabel: "{{name}} / {{item.id}}"
           actionType: remove_member
@@ -182,7 +182,7 @@ plan:
     - when: [{ field: input.skipSecond, falsy: true }]
       optional: true
       read: { path: /broken }
-      action: { targetType: x, targetId: x, targetLabel: x, actionType: x, reason: x, beforeState: {}, reportOnly: true }
+      action: { targetType: user, targetId: x, targetLabel: x, actionType: x, reason: x, beforeState: {}, reportOnly: true }
   summary:
     cases: [{ when: [{ field: byType.remove_member, atLeast: 2 }], text: "{{count}} removals on {{targets}} group(s)." }]
     some: "{{count}} removal."
@@ -266,7 +266,7 @@ plan:
         - read: { path: "/things/{{value}}", as: thing, onError: skip }
         - read: { path: "/owners/{{thing.owner}}", as: owner, onError: empty, cache: true }
       action:
-        targetType: thing
+        targetType: user
         targetId: "{{value}}"
         targetLabel: "{{owner.name|nobody}}"
         actionType: check
@@ -276,7 +276,7 @@ plan:
         derive: [{ key: domainsText, each: { items: lists.domains, join: "+" } }]
     - readOne: /policy
       where: [{ field: state, notEquals: on }]
-      action: { targetType: policy, targetId: "{{id}}", targetLabel: "{{id}}", actionType: enable, reason: "{{state}}", beforeState: {}, reportOnly: true }
+      action: { targetType: conditionalAccessPolicy, targetId: "{{id}}", targetLabel: "{{id}}", actionType: enable, reason: "{{state}}", beforeState: {}, reportOnly: true }
   summary: { some: "{{count}} for {{row.value}}", none: "none" }
 apply:
   writes: [{ method: PATCH, path: "/x/{{targetId}}", body: {} }]
@@ -337,7 +337,7 @@ plan:
   stop:
     - { when: [{ field: counts.names, equals: 0 }], summary: "No names." }
   rows: lists.unique
-  action: { targetType: name, targetId: "{{value}}", targetLabel: "{{value}}", actionType: note, reason: x, beforeState: {}, reportOnly: true }
+  action: { targetType: user, targetId: "{{value}}", targetLabel: "{{value}}", actionType: note, reason: x, beforeState: {}, reportOnly: true }
   evaluated: lists.people
   summary: { some: "{{count}} of {{counts.names}} names, {{evaluated}} people", none: none }
 apply:
