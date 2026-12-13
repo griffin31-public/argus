@@ -61,8 +61,8 @@ export async function pages() {
       'Learn how Argus got its name and how Griffin31 maintains the open-source Microsoft 365 reporting and automation project.', await read('why-argus')),
     'disclaimer.html': page('/disclaimer', 'Disclaimer, MIT license and data handling · Argus',
       'Argus is provided as is, without warranty. Read the licence, tenant responsibilities and data-handling considerations.', await read('disclaimer')),
-    'changelog.html': page('/changelog', 'Argus release notes and upcoming changes',
-      'What changed in the latest Argus releases, and what’s coming next.', await changelog()),
+    'changelog.html': page('/changelog', 'Argus release notes and upgrade guidance',
+      'What changed in Argus and what to check before upgrading.', await changelog()),
     // Azure Static Web Apps serves 404.html for unknown paths (staticwebapp.config.json); so does the local preview.
     '404.html': page('/404', 'Page not found · Argus', 'This page doesn’t exist, or it was moved or deleted.', notFound, {notFound: true}),
   };
