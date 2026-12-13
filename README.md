@@ -4,7 +4,7 @@ Static, product-facing pages for Microsoft 365 administrators. The product sourc
 
 Six main pages, plus three linked from the footer:
 
-- `/` — centered hero (open-source label, problem-first headline, one line, copyable install command, two buttons) above a real screenshot of the Argus catalog, then three setup steps and three change-control promises. Coffee appears once under the headline and in the footer catchphrase only. No invented sample data.
+- `/` — centered hero (open-source label, problem-first headline, one line, install tabs: Docker, Bun and the README coding-assistant prompt, two buttons) above a real screenshot of the Argus catalog, then three setup steps and three change-control promises. Coffee appears once under the headline and in the footer catchphrase only. No invented sample data.
 - `/reporting` (including email templates), `/automations`, `/security`, `/install` (Install & operate: setup, troubleshooting, backups, recovery, API) — practical pages with on-page navigation.
 - `/catalog` — secondary reference. Closed rows show a name and one line; licence requirements and permissions appear when opened. Direct links take the form `/catalog#item-<id>`; legacy home fragments still resolve with JavaScript.
 - Footer: `/changelog` (the three most recent releases), `/why-argus` (one paragraph), `/disclaimer` (data responsibilities and MIT text).

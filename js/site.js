@@ -51,6 +51,33 @@
   matchMedia('(max-width: 1000px)').addEventListener('change', () => menu(false));
   root.classList.add('enhanced');
 
+  // Install options: WAI-ARIA tabs. Without JavaScript every panel stays visible.
+  for (const list of document.querySelectorAll('.install-tabs [role=tablist]')) {
+    const tabs = /** @type {HTMLButtonElement[]} */ (Array.from(list.querySelectorAll('[role=tab]')));
+    /** @param {HTMLButtonElement} tab @param {boolean} focus */
+    const select = (tab, focus) => {
+      for (const t of tabs) {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        required(t.getAttribute('aria-controls') || '').hidden = !on;
+      }
+      if (focus) tab.focus();
+    };
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => select(tab, false));
+      tab.addEventListener('keydown', event => {
+        /** @type {Record<string, number>} */
+        const keys = {ArrowRight: i + 1, ArrowLeft: i - 1 + tabs.length, Home: 0, End: tabs.length - 1};
+        if (!(event.key in keys)) return;
+        event.preventDefault();
+        select(tabs[keys[event.key] % tabs.length], true);
+      });
+    });
+    select(tabs[0], false);
+    list.closest('.install-tabs')?.setAttribute('data-ready', '');
+  }
+
   for (const copy of /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-copy]'))) {
     copy.addEventListener('click', async () => {
       const id = copy.dataset.copy || '';
@@ -117,7 +144,7 @@
     const id = location.hash.slice(1);
     if (location.pathname === '/') {
       if (/^item-[a-z0-9-]+$/.test(id)) { location.replace('/catalog#' + id); return; }
-      if (/^qs[1-3]$/.test(id)) { location.replace('/install#' + id); return; }
+      if (/^qs[1-3]$/.test(id)) { location.replace('/install#' + (id === 'qs1' ? 'quick-start' : id)); return; }
     }
     if (id === 'automations' && query) {
       type = 'action'; query.value = ''; filter();

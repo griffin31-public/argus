@@ -5,6 +5,10 @@ import {routes, respond} from './site.js';
 import catalog from './catalog.json' with {type: 'json'};
 import {pages as render} from './pages.js';
 import {validate} from './validate.js';
+import {prompt} from './install-tabs.js';
+// The install tabs carry the README's coding-assistant prompt on request; nothing else may mention AI.
+/** @param {string} html */
+const allowInstallPrompt = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><');
 const paths = ['/','/reporting','/automations','/security','/install','/catalog','/disclaimer','/why-argus','/changelog'];
 
 test('the application wordmark, IBM Plex fonts and both color schemes ship locally', async () => {
@@ -28,7 +32,9 @@ test('reader-facing pages stand alone without repository referrals', async () =>
       expect(html.includes(token), `${path}: ${token}`).toBe(true);
     }
     expect(html.match(/href="https:\/\/github.com\//g)?.length || 0,path).toBe(0);
-    expect(/\b(?:AI|agents?|investigations?|dev|development|unreleased build)\b|ghcr\.io|--branch|shot-|RohiRIK\/argus|one-time setup code|argus\.rohi-lab\.org/i.test(html),path).toBe(false);
+    expect(/\b(?:AI|agents?|investigations?|dev|development|unreleased build)\b|ghcr\.io|--branch|shot-|RohiRIK\/argus|one-time setup code|argus\.rohi-lab\.org/i.test(allowInstallPrompt(html)),path).toBe(false);
+    // The trademark notice lives on /disclaimer, not in every footer.
+    expect(html.split('<footer')[1].includes('Not affiliated'),path).toBe(false);
   }
 });
 
@@ -37,11 +43,13 @@ test('the homepage is a centered hero with a real product shot, three steps and 
   const main=html.split('<main')[1].split('</main>')[0];
   for (const text of ['Open source <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> Self-hosted',
     'Microsoft 365 problems in your inbox — <em>before they become incidents.</em>',
-    'data-copy="hero-cmd"','./install.sh','/assets/argus-catalog-light.webp','/assets/argus-catalog-dark.webp',
+    'role="tablist"','data-copy="hero-docker"','data-copy="hero-bun"','data-copy="hero-prompt"','./install.sh','bun run db:migrate &amp;&amp; bun run db:seed','/assets/argus-catalog-light.webp','/assets/argus-catalog-dark.webp',
     'Install on your host','Connect Microsoft 365','Pick your checks',
     'Fix it in bulk: dry run first, undo after.','Email only when something actually changed.','Your tenant data stays on your server.',
     'href="/catalog#item-app-secrets-expiry"','href="/catalog#item-risky-users"']) expect(main.includes(text),text).toBe(true);
   expect(main.match(/coffee|kettle|caffeine/gi)).toHaveLength(1);
+  expect(main.includes(Bun.escapeHTML(prompt)),'README prompt verbatim').toBe(true);
+  expect(prompt.startsWith('Install Argus, a self-hosted Microsoft 365 reporting app, on this machine with Docker.')).toBe(true);
   expect(main).not.toMatch(/sample data|Example email|class="mail/);
   expect(html.includes('Powered by caffeine and questionable life choices.')).toBe(true);
   expect(main).not.toContain('class="item"');
@@ -52,7 +60,7 @@ test('the homepage is a centered hero with a real product shot, three steps and 
 
 test('self-contained onboarding, operations, automation and rights', async () => {
   for (const [file,strings] of Object.entries({
-    install: ['git clone https://github.com/griffin31-public/argus.git','Global Administrator','./install.sh','secrets/argus_master_key','https://localhost:8100','id="qs1"','db:backup','/api/v1/openapi.json','separate worker','auth:reset-password'],
+    install: ['git clone https://github.com/griffin31-public/argus.git','Global Administrator','./install.sh','secrets/argus_master_key','https://localhost:8100','id="qs-docker"','id="qs-bun"','id="qs-prompt"','db:backup','/api/v1/openapi.json','separate worker','auth:reset-password'],
     reporting: ['{{reportName}}','{{detailsTable}}','Preview','Risky Users · daily','New items'],
     automations:['Four solution packs','Ownerless M365 Group &amp; Team Custodian Assignment','Audit','Enforce','Roll back'],
     security:['29 catalog permissions','Mail.Send','Group.ReadWrite.All','Device.ReadWrite.All','AES-256-GCM'],

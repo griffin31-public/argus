@@ -1,7 +1,5 @@
 import {icon, partner} from './shell.js';
-
-// One line so it copies cleanly. The install page keeps the layout check for older checkouts.
-const command = 'git clone https://github.com/griffin31-public/argus.git && cd argus && ./install.sh';
+import {installTabs} from './install-tabs.js';
 
 /** @param {Parameters<typeof icon>[0]} name @param {string} title @param {string} body @param {string} href @param {string} label */
 const promise = (name, title, body, href, label) => `<article class="promise">
@@ -15,11 +13,7 @@ export const home = `<main id="main">
       <p class="kicker badge">Open source <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> Self-hosted</p>
       <h1>Microsoft 365 problems in your inbox — <em>before they become incidents.</em></h1>
       <p class="lede">Argus checks your tenant on a schedule and emails your team only when something needs attention. You get to finish your coffee.</p>
-      <div class="hero-cmd">
-        <code id="hero-cmd" tabindex="0" aria-label="Install command">${command.replaceAll('&', '&amp;')}</code>
-        <button class="js-only" type="button" data-copy="hero-cmd">${icon('copy')}<span>Copy</span></button>
-      </div>
-      <p class="copy-live" id="hero-cmd-live" role="status"></p>
+      ${installTabs('hero')}
       <div class="cta"><a class="btn primary" href="/install">Read the install guide ${icon('arrow')}</a><a class="btn ghost" href="/catalog">Browse the catalog</a></div>
       <p class="hero-note">Runs on your server <span aria-hidden="true">·</span> Emails only the groups you choose</p>
       ${partner()}

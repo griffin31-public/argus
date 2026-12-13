@@ -307,12 +307,43 @@ html:not(.enhanced) .items { margin-top: 30px; }
 .badge { display: inline-block; white-space: nowrap; padding: 5px 12px; border: 1px solid #ffffff33; border-radius: 999px; }
 @media (max-width: 400px) { .badge { letter-spacing: .05em; padding-inline: 10px; } }
 .hero .badge { margin-bottom: 26px; }
-.hero-cmd { display: flex; align-items: center; gap: 4px; max-width: min(100%, 860px); margin-bottom: 4px; padding: 4px 4px 4px 18px; background: #0a1330; border: 1px solid #ffffff2b; border-radius: var(--control); text-align: left; }
-.hero-cmd code { flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: nowrap; padding-block: 10px; font-size: 14px; color: #eef3ff; scrollbar-width: thin; }
-.hero-cmd code::before { content: '$ '; color: #91adfc; }
-.hero-cmd button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 5px; background: #ffffff14; color: #fff; font: 500 14px var(--sans); cursor: pointer; }
-.hero-cmd button:hover { background: #ffffff26; }
-.hero .copy-live { min-height: 26px; font-size: 14px; color: #c1d2ff; }
+/* Install options: tabs on a terminal-style card, used in the hero and the install guide. */
+.install-tabs { width: 100%; text-align: left; background: #0a1330; color: #eef3ff; border: 1px solid #ffffff2b; border-radius: var(--card); }
+.hero .install-tabs { width: min(100%, 780px); margin-bottom: 30px; }
+.guide-text .install-tabs { margin-top: 22px; }
+.tablist { display: flex; gap: 4px; padding: 4px 8px 0; border-bottom: 1px solid #ffffff24; }
+.tablist [role=tab] { min-height: 44px; padding: 8px 14px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: #b9c6ec; font: 500 14px var(--sans); cursor: pointer; }
+.tablist [role=tab]:hover { color: #fff; }
+.tablist [role=tab][aria-selected=true] { color: #fff; border-bottom-color: #91adfc; }
+.install-tabs :focus-visible { outline: 2px solid #acd4ff; outline-offset: -2px; }
+.tab-panel { padding: 14px 14px 12px 18px; }
+.tab-panel[hidden] { display: none; }
+.panel-label { display: none; font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #91adfc; margin-bottom: 8px; }
+/* Lay out the selected-tab state before the script runs, so nothing shifts; without scripting, show every option. */
+@media (scripting: enabled) {
+  .install-tabs .tablist { display: flex; }
+  .install-tabs .copy-btn { display: inline-flex; }
+  .install-tabs:not([data-ready]) .tab-panel ~ .tab-panel { display: none; }
+}
+@media (scripting: none) {
+  .panel-label { display: block; }
+  .tab-panel + .tab-panel { border-top: 1px solid #ffffff24; }
+}
+.panel-code { display: flex; align-items: flex-start; gap: 10px; }
+.panel-code pre { flex: 1 1 auto; min-width: 0; padding-top: 6px; overflow-x: auto; white-space: pre; font: 14px/1.8 var(--mono); color: #eef3ff; scrollbar-width: thin; }
+.panel-prompt pre { white-space: pre-wrap; max-height: 220px; overflow-y: auto; font-size: 13px; line-height: 1.6; padding-right: 6px; }
+.copy-btn { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 5px; background: #ffffff14; color: #fff; font: 500 14px var(--sans); cursor: pointer; }
+.copy-btn:hover { background: #ffffff26; }
+.panel-note { margin-top: 10px; font-size: 13.5px; line-height: 1.55; color: #c1cdee; }
+.install-tabs .copy-live { min-height: 0; margin-top: 4px; font-size: 13px; color: #c1d2ff; }
+@media (max-width: 640px) {
+  .tablist { padding-inline: 4px; }
+  .tablist [role=tab] { padding-inline: 11px; }
+  .tab-panel { padding: 12px 12px 10px 14px; }
+  .panel-code { flex-wrap: wrap; }
+  .panel-code pre { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.7; }
+  .copy-btn { margin-left: auto; }
+}
 .hero-note { margin-top: 18px; font-size: 14px; color: #c1d2ff; font-family: var(--mono); }
 .hero-center .partner { margin-top: 6px; }
 .hero-shot { width: 100%; margin-top: clamp(36px, 5vw, 60px); }
@@ -323,11 +354,6 @@ html:not(.enhanced) .items { margin-top: 30px; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode=light]) .for-light { display: none !important; }
   :root:not([data-mode=light]) .for-dark { display: block !important; }
-}
-@media (max-width: 640px) {
-  .hero-cmd { flex-wrap: wrap; gap: 6px; padding: 12px 10px 10px 14px; }
-  .hero-cmd code { white-space: normal; overflow-wrap: anywhere; padding-block: 0; font-size: 13px; line-height: 1.65; }
-  .hero-cmd button { margin-left: auto; min-height: 40px; }
 }
 .hero-shot figcaption { margin-top: 14px; font-size: 13px; color: hsl(var(--muted)); font-family: var(--mono); }
 .steps { list-style: none; padding: 0; margin-top: 34px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(22px, 3vw, 44px); counter-reset: step; }

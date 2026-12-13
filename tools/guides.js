@@ -1,5 +1,6 @@
 import {icon, esc} from './shell.js';
 import {readPermissions, allScopes, chips} from './catalog.js';
+import {installTabs} from './install-tabs.js';
 
 /** @param {string} title @param {string} anchor @param {string} content */
 function topic(title,anchor,content) { return {title,anchor,content}; }
@@ -63,11 +64,11 @@ export const guides = [
   {slug:'install', name:'Install & operate', heading:'Install Argus and keep it running',
     description:'Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.',
     sections:[
-      topic('What you need','requirements',`<p>A host with Git, OpenSSL, Docker Compose v2 and about 2 GB of free memory. A Microsoft 365 Global Administrator for the first connection, and a mailbox to send from.</p>`),
-      topic('Install','quick-start',`<p>Run these on the host. The installer creates the settings file and data folders, builds the image, starts Argus and waits until it’s healthy.</p>
-        ${snippet('qs1','Terminal', 'git clone https://github.com/griffin31-public/argus.git &&\ncd argus &&\ntest -f container/Dockerfile &&\n./install.sh')}
-        <aside><strong>Back up the key.</strong> Keep a copy of <code>secrets/argus_master_key</code> off the server. Without it, stored credentials and encrypted backups can’t be recovered.</aside>`),
-      topic('Sign in','qs2',`<p>Open <code>https://localhost:8100</code> on the host (the certificate is self-signed). Sign in as <code>admin</code> with the password the installer printed, then set a new one. On a remote server, use an SSH tunnel instead of exposing the port.</p>`),
+      topic('What you need','requirements',`<p>For Docker: Git, OpenSSL, Docker Compose v2 and about 2 GB of free memory for the build. For Bun: Bun 1.3+ and OpenSSL. Either way, a Microsoft 365 Global Administrator for the first connection and a mailbox to send from.</p>`),
+      topic('Install','quick-start',`<p>Pick one. Docker is the default: the installer creates the settings file and data folders, builds the image, starts Argus and waits until it’s healthy.</p>
+        ${installTabs('qs')}
+        <aside><strong>Back up the key.</strong> Keep a copy of <code>secrets/argus_master_key</code> (Docker) or <code>.env</code> (Bun) off the server. Without it, stored credentials and encrypted backups can’t be recovered.</aside>`),
+      topic('Sign in','qs2',`<p>Open <code>https://localhost:8100</code> on the host (the certificate is self-signed; Bun installs use <code>http://</code>). Sign in as <code>admin</code> with the password the installer printed, then set a new one. On a remote server, use an SSH tunnel instead of exposing the port.</p>`),
       topic('Connect Microsoft 365','connect',`<ol id="qs3"><li>Choose <strong>Connect Microsoft 365</strong> on the Dashboard and approve the device code sign-in. Check the tenant and permissions before accepting.</li>
         <li>Pick the sender mailbox and test the connection.</li>
         <li>Check the <strong>Argus - Report recipients</strong> group and send a test email.</li>
