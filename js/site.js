@@ -39,8 +39,16 @@
     if (open) firstLink.focus({preventScroll: true});
   }
   toggle.addEventListener('click', () => menu(!nav.classList.contains('open')));
-  nav.addEventListener('click', () => menu(false));
+  const jump = /** @type {HTMLDetailsElement} */ (nav.querySelector('.jump'));
+  nav.addEventListener('click', e => {
+    if (e.target instanceof Element && e.target.closest('a')) { jump.open = false; menu(false); }
+  });
   document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && jump.open) {
+      jump.open = false;
+      jump.querySelector('summary')?.focus();
+      return;
+    }
     if (event.key === 'Escape' && nav.classList.contains('open')) {
       menu(false);
       toggle.focus();
@@ -48,6 +56,7 @@
   });
   for (const event of ['click','focusin']) {
     document.addEventListener(event, e => {
+      if (e.target instanceof Node && !jump.contains(e.target)) jump.open = false;
       if (e.target instanceof Node && !nav.contains(e.target) && !toggle.contains(e.target)) menu(false);
     });
   }

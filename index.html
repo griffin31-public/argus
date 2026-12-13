@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Argus: self-hosted Microsoft 365 reporting</title>
+  <title>Argus: self-hosted Microsoft 365 reporting and automation</title>
   <meta name="description" content="Scheduled Microsoft 365 checks that email your team only when something needs attention, plus audit-first automations. Self-hosted and open source.">
   <link rel="canonical" href="https://argus.griffin31.com/">
   <meta name="author" content="Griffin31">
@@ -13,14 +13,14 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Argus">
   <meta property="og:url" content="https://argus.griffin31.com/">
-  <meta property="og:title" content="Argus: self-hosted Microsoft 365 reporting">
+  <meta property="og:title" content="Argus: self-hosted Microsoft 365 reporting and automation">
   <meta property="og:description" content="Scheduled Microsoft 365 checks that email your team only when something needs attention, plus audit-first automations. Self-hosted and open source.">
   <meta property="og:image" content="https://argus.griffin31.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Argus: self-hosted Microsoft 365 reporting">
+  <meta name="twitter:title" content="Argus: self-hosted Microsoft 365 reporting and automation">
   <meta name="twitter:description" content="Scheduled Microsoft 365 checks that email your team only when something needs attention, plus audit-first automations. Self-hosted and open source.">
   <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -42,6 +42,23 @@
       <a href="/automations">Automations</a>
       <a href="/security">Security</a>
       <a href="/catalog">Catalog</a>
+      <details class="jump">
+        <summary>Jump to</summary>
+        <div class="jump-list">
+          <div><strong>Set up</strong>
+            <a href="/install#quick-start">Docker or Bun install</a>
+            <a href="/install#connect">Connect Microsoft 365</a>
+            <a href="/security#permissions">Reporting permissions</a>
+            <a href="/security#automation">Automation permissions</a>
+          </div>
+          <div><strong>Run Argus</strong>
+            <a href="/reporting#rules">Email delivery rules</a>
+            <a href="/automations#enforce">Enforce and roll back</a>
+            <a href="/install#backups">Backups</a>
+            <a href="/install#recovery">Account recovery</a>
+          </div>
+        </div>
+      </details>
     </nav>
     <div class="nav-actions">
       <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>

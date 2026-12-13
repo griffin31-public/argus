@@ -250,6 +250,19 @@ html:not(.enhanced) .items { margin-top: 30px; }
 .rail a:hover, .rail a[aria-current] { color: hsl(var(--link)); border-color: hsl(var(--primary)); background: hsl(var(--bg)); }
 .rail a:focus-visible { outline-offset: -3px; }
 .guide-text { max-width: 735px; }
+.jump { position: relative; border: 0; }
+.jump summary { font-size: 15px; padding: 0; min-height: 44px; white-space: nowrap; color: hsl(var(--secondary)); }
+.jump-list { position: absolute; right: 0; top: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 18px; width: 460px; max-height: calc(100dvh - 96px); overflow: auto; background: hsl(var(--surface)); border: 1px solid hsl(var(--border)); border-radius: var(--control); box-shadow: 0 12px 24px #0001; }
+.jump-list strong { display: block; font-size: 14px; padding: 4px 8px; }
+.jump-list a { padding-inline: 8px; border-radius: var(--control); }
+.jump-list a:hover { background: hsl(var(--hover)); }
+@media (max-width: 1000px) {
+  .jump { width: 100%; }
+  .jump-list { position: static; width: 100%; grid-template-columns: 1fr; max-height: none; padding: 4px; box-shadow: none; }
+}
+.permalink { display: inline-block; min-width: 1.6em; text-align: center; font-weight: 400; text-decoration: none; color: hsl(var(--muted)); }
+.permalink:hover, :target > h2 .permalink { color: hsl(var(--link)); text-decoration: underline; }
+.item-link { margin-left: 16px; }
 .guide-text section + section { margin-top: 42px; padding-top: 40px; border-top: 1px solid hsl(var(--subtle)); }
 .guide-text h2 { font-size: clamp(26px, 2.3vw, 34px); margin-bottom: 20px; }
 .guide-text p, .guide-text li, .guide-text dd { line-height: 1.7; }

@@ -1,4 +1,7 @@
-import {pages} from './pages.js';
+import {pages, discovery} from './pages.js';
+for (const [path, text] of Object.entries(discovery())) {
+  if (await Bun.file(path).text() !== text) throw Error(`Outdated ${path}: run bun run generate`);
+}
 import {assets} from './site.js';
 import {validate} from './validate.js';
 

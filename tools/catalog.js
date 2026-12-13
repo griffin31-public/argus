@@ -29,6 +29,7 @@ function entry(item, kind, label) {
         ${needs ? `<p><strong>Requires:</strong> ${esc(needs)}</p>` : ''}
         ${item.permissions ? chips(item.permissions) : ''}
         <a href="${kind==='report' ? '/reporting#starter' : '/automations#audit'}">${kind==='report' ? 'Schedule a report' : 'Review a policy'} ${icon('arrow')}</a>
+        <a class="item-link" href="#item-${item.id}" aria-label="Direct link to ${esc(item.title)}">Direct link</a>
       </div>
     </details>`;
 }

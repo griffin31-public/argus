@@ -78,6 +78,23 @@ export function page(route, title, description, content, {notFound = false, sche
     ${brand}
     <nav id="nav-links" class="nav-links" aria-label="Primary">
       ${nav}
+      <details class="jump">
+        <summary>Jump to</summary>
+        <div class="jump-list">
+          <div><strong>Set up</strong>
+            <a href="/install#quick-start">Docker or Bun install</a>
+            <a href="/install#connect">Connect Microsoft 365</a>
+            <a href="/security#permissions">Reporting permissions</a>
+            <a href="/security#automation">Automation permissions</a>
+          </div>
+          <div><strong>Run Argus</strong>
+            <a href="/reporting#rules">Email delivery rules</a>
+            <a href="/automations#enforce">Enforce and roll back</a>
+            <a href="/install#backups">Backups</a>
+            <a href="/install#recovery">Account recovery</a>
+          </div>
+        </div>
+      </details>
     </nav>
     <div class="nav-actions">
       <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false">${icon('moon')}${icon('sun')}</button>

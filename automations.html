@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Automations · Argus</title>
+  <title>Audit and enforce Microsoft 365 automations · Argus</title>
   <meta name="description" content="Audit a fix without touching the tenant, protect the accounts that must stay untouched and review every action.">
   <link rel="canonical" href="https://argus.griffin31.com/automations">
   <meta name="author" content="Griffin31">
@@ -12,14 +12,14 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Argus">
   <meta property="og:url" content="https://argus.griffin31.com/automations">
-  <meta property="og:title" content="Automations · Argus">
+  <meta property="og:title" content="Audit and enforce Microsoft 365 automations · Argus">
   <meta property="og:description" content="Audit a fix without touching the tenant, protect the accounts that must stay untouched and review every action.">
   <meta property="og:image" content="https://argus.griffin31.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Automations · Argus">
+  <meta name="twitter:title" content="Audit and enforce Microsoft 365 automations · Argus">
   <meta name="twitter:description" content="Audit a fix without touching the tenant, protect the accounts that must stay untouched and review every action.">
   <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -41,6 +41,23 @@
       <a href="/automations" aria-current="page">Automations</a>
       <a href="/security">Security</a>
       <a href="/catalog">Catalog</a>
+      <details class="jump">
+        <summary>Jump to</summary>
+        <div class="jump-list">
+          <div><strong>Set up</strong>
+            <a href="/install#quick-start">Docker or Bun install</a>
+            <a href="/install#connect">Connect Microsoft 365</a>
+            <a href="/security#permissions">Reporting permissions</a>
+            <a href="/security#automation">Automation permissions</a>
+          </div>
+          <div><strong>Run Argus</strong>
+            <a href="/reporting#rules">Email delivery rules</a>
+            <a href="/automations#enforce">Enforce and roll back</a>
+            <a href="/install#backups">Backups</a>
+            <a href="/install#recovery">Account recovery</a>
+          </div>
+        </div>
+      </details>
     </nav>
     <div class="nav-actions">
       <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
@@ -53,12 +70,12 @@
     <section class="page-head"><div class="wrap"><p class="eyebrow">Automations</p><h1>See the change before you make it</h1><p class="lede">Audit a fix without touching the tenant, protect the accounts that must stay untouched and review every action.</p></div></section>
     <div class="wrap guide-layout">
       <nav class="rail" aria-label="On this page"><strong>On this page</strong><a href="#audit">Audit first</a><a href="#limits">Set the limits</a><a href="#enforce">Enforce and roll back</a><a href="#packs">Solution packs</a></nav>
-      <div class="guide-text"><section id="audit"><h2>Audit first</h2><p>Connect the separate <a href="/security#automation">Automation app</a>. In <strong>Catalog → Automations</strong>, choose a policy and run <strong>Audit</strong>. Audit reads the tenant and builds a plan. It writes nothing.</p>
+      <div class="guide-text"><section id="audit"><h2>Audit first<a class="permalink" href="#audit" aria-label="Link to Audit first">#</a></h2><p>Connect the separate <a href="/security#automation">Automation app</a>. In <strong>Catalog → Automations</strong>, choose a policy and run <strong>Audit</strong>. Audit reads the tenant and builds a plan. It writes nothing.</p>
         <p>Example: External Mailbox Forwarding Rule Remediation finds inbox rules that forward mail outside your verified domains. It doesn’t cover mailbox-level forwarding or transport rules.</p></section>
-<section id="limits"><h2>Set the limits</h2><p>Under <strong>Settings → Protected accounts</strong>, list emergency accounts and any users, groups or apps that must never change. Each policy also has exclusions and a maximum number of actions per run (25 by default). A plan over the limit stops before anything is applied.</p></section>
-<section id="enforce"><h2>Enforce and roll back</h2><p>When the plan looks right, confirm <strong>Enforce</strong>. Each action gets a before-and-after record, including skipped and failed ones. Use <strong>Roll back</strong> on the run to reverse what can be reversed.</p>
+<section id="limits"><h2>Set the limits<a class="permalink" href="#limits" aria-label="Link to Set the limits">#</a></h2><p>Under <strong>Settings → Protected accounts</strong>, list emergency accounts and any users, groups or apps that must never change. Each policy also has exclusions and a maximum number of actions per run (25 by default). A plan over the limit stops before anything is applied.</p></section>
+<section id="enforce"><h2>Enforce and roll back<a class="permalink" href="#enforce" aria-label="Link to Enforce and roll back">#</a></h2><p>When the plan looks right, confirm <strong>Enforce</strong>. Each action gets a before-and-after record, including skipped and failed ones. Use <strong>Roll back</strong> on the run to reverse what can be reversed.</p>
         <aside><strong>Not everything has an undo.</strong> Removing an expired app secret or retiring an Intune device is irreversible. Irreversible actions only run on targets found by the last completed audit.</aside></section>
-<section id="packs"><h2>Solution packs</h2><p>Four solution packs cover 18 of the 19 automations:</p><ul><li>Zero-Trust &amp; Lockout Guardrails</li><li>Active Threat Containment</li><li>Lifecycle Hygiene &amp; FinOps Reclaim</li><li>User &amp; Device Lifecycle</li></ul><p>Ownerless M365 Group &amp; Team Custodian Assignment is available on its own. <a href="/catalog#automations">Compare the policies</a> before adding a pack.</p></section>
+<section id="packs"><h2>Solution packs<a class="permalink" href="#packs" aria-label="Link to Solution packs">#</a></h2><p>Four solution packs cover 18 of the 19 automations:</p><ul><li>Zero-Trust &amp; Lockout Guardrails</li><li>Active Threat Containment</li><li>Lifecycle Hygiene &amp; FinOps Reclaim</li><li>User &amp; Device Lifecycle</li></ul><p>Ownerless M365 Group &amp; Team Custodian Assignment is available on its own. <a href="/catalog#automations">Compare the policies</a> before adding a pack.</p></section>
         <nav class="guide-next" aria-label="Next page"><a href="/">Home</a><a href="/security">Security <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></nav>
       </div>
     </div>

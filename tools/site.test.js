@@ -11,6 +11,31 @@ import {prompt} from './install-tabs.js';
 const allowInstallPrompt = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><');
 const paths = ['/','/reporting','/automations','/security','/install','/catalog','/disclaimer','/why-argus','/changelog'];
 
+test('search discovery lists canonical pages only; section shortcuts resolve', async () => {
+  /** @type {Record<string,string>} */
+  const html = await render();
+  const base = 'https://argus.griffin31.com';
+  const titles = new Set();
+  for (const file of routes.values()) {
+    const page = html[file];
+    const title = page.split('<title>')[1].split('</title>')[0];
+    expect(title.length).toBeGreaterThan(20);
+    titles.add(title);
+    expect(page).toContain('href="/security#automation"');
+    expect(page).toContain('href="/install#connect"');
+    for (const [,id] of page.matchAll(/<section id="([^"]+)"><h2>/g)) {
+      if (page.includes('class="guide-text"')) expect(page).toContain(`class="permalink" href="#${id}"`);
+    }
+  }
+  expect(titles.size).toBe(routes.size);
+  expect(html['security.html']).toContain('Review high-privilege permissions');
+  expect(html['security.html']).not.toContain('Tier-0');
+  expect(html['catalog.html'].match(/class="item-link"/g)?.length).toBe(html['catalog.html'].match(/class="item"/g)?.length);
+  expect(await read('robots.txt')).toContain(`Sitemap: ${base}/sitemap.xml`);
+  const urls = [...(await read('sitemap.xml')).matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
+  expect(urls.sort()).toEqual(paths.map(p=>base+p).sort());
+});
+
 test('the application wordmark, IBM Plex fonts and both color schemes ship locally', async () => {
   const css = await read('css/site.css');
   for (const value of ['IBM Plex Sans', 'IBM Plex Mono', 'prefers-color-scheme', 'prefers-reduced-motion', '228 12% 8.4%', '220 43% 97.3%']) {

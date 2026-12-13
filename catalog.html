@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Report and automation catalog · Argus</title>
+  <title>Microsoft 365 report and automation catalog · Argus</title>
   <meta name="description" content="Browse Microsoft 365 checks and automation policies. See permissions, prerequisites and risk before you start.">
   <link rel="canonical" href="https://argus.griffin31.com/catalog">
   <meta name="author" content="Griffin31">
@@ -12,14 +12,14 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Argus">
   <meta property="og:url" content="https://argus.griffin31.com/catalog">
-  <meta property="og:title" content="Report and automation catalog · Argus">
+  <meta property="og:title" content="Microsoft 365 report and automation catalog · Argus">
   <meta property="og:description" content="Browse Microsoft 365 checks and automation policies. See permissions, prerequisites and risk before you start.">
   <meta property="og:image" content="https://argus.griffin31.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Report and automation catalog · Argus">
+  <meta name="twitter:title" content="Microsoft 365 report and automation catalog · Argus">
   <meta name="twitter:description" content="Browse Microsoft 365 checks and automation policies. See permissions, prerequisites and risk before you start.">
   <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -41,6 +41,23 @@
       <a href="/automations">Automations</a>
       <a href="/security">Security</a>
       <a href="/catalog" aria-current="page">Catalog</a>
+      <details class="jump">
+        <summary>Jump to</summary>
+        <div class="jump-list">
+          <div><strong>Set up</strong>
+            <a href="/install#quick-start">Docker or Bun install</a>
+            <a href="/install#connect">Connect Microsoft 365</a>
+            <a href="/security#permissions">Reporting permissions</a>
+            <a href="/security#automation">Automation permissions</a>
+          </div>
+          <div><strong>Run Argus</strong>
+            <a href="/reporting#rules">Email delivery rules</a>
+            <a href="/automations#enforce">Enforce and roll back</a>
+            <a href="/install#backups">Backups</a>
+            <a href="/install#recovery">Account recovery</a>
+          </div>
+        </div>
+      </details>
     </nav>
     <div class="nav-actions">
       <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
@@ -68,6 +85,7 @@
 
         <ul class="scopes"><li><code>Application.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-app-secrets-expiry" aria-label="Direct link to App Secrets / Certificates Expiry">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-audit-log-summary" data-kind="report">
@@ -78,6 +96,7 @@
 
         <ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-audit-log-summary" aria-label="Direct link to Entra Directory Audit Summary">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-conditional-access-failures" data-kind="report">
@@ -88,6 +107,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (sign-in logs and Conditional Access)</p>
         <ul class="scopes"><li><code>AuditLog.Read.All</code></li><li><code>Policy.Read.ConditionalAccess</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-conditional-access-failures" aria-label="Direct link to Conditional Access Failures">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-custom-attr-audits" data-kind="report">
@@ -98,6 +118,7 @@
 
         <ul class="scopes"><li><code>CustomSecAttributeAuditLogs.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-custom-attr-audits" aria-label="Direct link to Custom Security Attribute Audit">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-device-compliance" data-kind="report">
@@ -108,6 +129,7 @@
         <p><strong>Requires:</strong> An active Microsoft Intune licence</p>
         <ul class="scopes"><li><code>DeviceManagementManagedDevices.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-device-compliance" aria-label="Direct link to Device Compliance (Intune)">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-dormant-licensed-users" data-kind="report">
@@ -118,6 +140,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
         <ul class="scopes"><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>LicenseAssignment.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-dormant-licensed-users" aria-label="Direct link to Dormant and Disabled Licensed Users">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-groups-and-sites-activity" data-kind="report">
@@ -128,6 +151,7 @@
 
         <ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-groups-and-sites-activity" aria-label="Direct link to Microsoft 365 Groups and SharePoint Sites Activity">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-inactive-guest-users" data-kind="report">
@@ -138,6 +162,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
         <ul class="scopes"><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-inactive-guest-users" aria-label="Direct link to Guest Sign-in Activity Review">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-license-utilization" data-kind="report">
@@ -148,6 +173,7 @@
 
         <ul class="scopes"><li><code>LicenseAssignment.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-license-utilization" aria-label="Direct link to License Utilization">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-mailbox-quota" data-kind="report">
@@ -158,6 +184,7 @@
         <p><strong>Requires:</strong> Exchange Online</p>
         <ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-mailbox-quota" aria-label="Direct link to Mailbox Quota Status">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-manual-graph-query" data-kind="report">
@@ -168,6 +195,7 @@
 
         <ul class="scopes"><li><code>(depends on endpoint)</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-manual-graph-query" aria-label="Direct link to Manual Graph Query">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-mfa-registration" data-kind="report">
@@ -178,6 +206,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (authentication methods registration report)</p>
         <ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-mfa-registration" aria-label="Direct link to MFA Registration Status">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-onedrive-usage" data-kind="report">
@@ -188,6 +217,7 @@
         <p><strong>Requires:</strong> OneDrive for Business</p>
         <ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-onedrive-usage" aria-label="Direct link to OneDrive Storage &amp; Quota">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-phone-mfa-reliance" data-kind="report">
@@ -198,6 +228,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (authentication methods registration report)</p>
         <ul class="scopes"><li><code>AuditLog.Read.All</code></li><li><code>UserAuthenticationMethod.Read.All</code></li><li><code>User.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-phone-mfa-reliance" aria-label="Direct link to Users Relying on Phone (SMS/Voice) MFA">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-provisioning-summary" data-kind="report">
@@ -208,6 +239,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (provisioning logs)</p>
         <ul class="scopes"><li><code>AuditLog.Read.All</code></li><li><code>Directory.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-provisioning-summary" aria-label="Direct link to Provisioning Log Summary">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-risk-detections" data-kind="report">
@@ -218,6 +250,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P2 (current risky-user context; the detection API alone supports P1 or P2)</p>
         <ul class="scopes"><li><code>IdentityRiskEvent.Read.All</code></li><li><code>IdentityRiskyUser.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-risk-detections" aria-label="Direct link to User Risk Detections">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-risky-service-principals" data-kind="report">
@@ -228,6 +261,7 @@
         <p><strong>Requires:</strong> Microsoft Entra Workload ID Premium</p>
         <ul class="scopes"><li><code>IdentityRiskyServicePrincipal.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-risky-service-principals" aria-label="Direct link to Risky Service Principals">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-risky-users" data-kind="report">
@@ -238,6 +272,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P2</p>
         <ul class="scopes"><li><code>IdentityRiskyUser.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-risky-users" aria-label="Direct link to Risky Users Report">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-secure-score" data-kind="report">
@@ -248,6 +283,7 @@
 
         <ul class="scopes"><li><code>SecurityEvents.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-secure-score" aria-label="Direct link to Secure Score Snapshot and Change">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-security-alerts-digest" data-kind="report">
@@ -258,6 +294,7 @@
         <p><strong>Requires:</strong> An entitled, onboarded source product that sends alerts to Microsoft Defender · Microsoft Sentinel onboarded to the Defender portal (for Sentinel alerts)</p>
         <ul class="scopes"><li><code>SecurityAlert.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-security-alerts-digest" aria-label="Direct link to Security Alerts Digest">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-sign-in-anomalies" data-kind="report">
@@ -268,6 +305,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (sign-in logs)</p>
         <ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-sign-in-anomalies" aria-label="Direct link to Daily Interactive Sign-in Failures and Legacy Clients">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-sp-risk-detections" data-kind="report">
@@ -278,6 +316,7 @@
         <p><strong>Requires:</strong> Microsoft Entra Workload ID Premium</p>
         <ul class="scopes"><li><code>IdentityRiskEvent.Read.All</code></li><li><code>IdentityRiskyServicePrincipal.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-sp-risk-detections" aria-label="Direct link to Service Principal Risk Detections">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-sp-sign-ins" data-kind="report">
@@ -288,6 +327,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (sign-in logs)</p>
         <ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-sp-sign-ins" aria-label="Direct link to Service Principal Sign-Ins">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-teams-user-activity" data-kind="report">
@@ -298,6 +338,7 @@
         <p><strong>Requires:</strong> Microsoft Teams</p>
         <ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-teams-user-activity" aria-label="Direct link to Teams User Activity">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-guests-invited-last-7-days" data-kind="report">
@@ -308,6 +349,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID Free</p>
         <ul class="scopes"><li><code>User.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-guests-invited-last-7-days" aria-label="Direct link to Guest accounts created in the last 7 days">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-users-without-manager" data-kind="report">
@@ -318,6 +360,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID Free</p>
         <ul class="scopes"><li><code>User.Read.All</code></li></ul>
         <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-users-without-manager" aria-label="Direct link to Users without a manager">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-break-glass-ca-exclusion-guardrail" data-kind="action">
@@ -328,6 +371,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (Conditional Access)</p>
         <ul class="scopes"><li><code>Policy.Read.All</code></li><li><code>Policy.ReadWrite.ConditionalAccess</code></li><li><code>User.Read.All</code></li><li><code>Group.Create</code></li><li><code>Group.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-break-glass-ca-exclusion-guardrail" aria-label="Direct link to Break-Glass Conditional Access Exclusion Guardrail">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-ca-baseline-and-named-location-guardrail" data-kind="action">
@@ -338,6 +382,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (Conditional Access)</p>
         <ul class="scopes"><li><code>Policy.Read.All</code></li><li><code>Policy.ReadWrite.ConditionalAccess</code></li><li><code>User.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-ca-baseline-and-named-location-guardrail" aria-label="Direct link to Conditional Access Baseline &amp; Trusted IP Guardrail">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-disabled-user-cleanup" data-kind="action">
@@ -348,6 +393,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
         <ul class="scopes"><li><code>User.DeleteRestore.All</code></li><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-disabled-user-cleanup" aria-label="Direct link to Disabled Account Cleanup (Soft-Delete)">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-disabled-user-license-group-reclaim" data-kind="action">
@@ -358,6 +404,7 @@
 
         <ul class="scopes"><li><code>LicenseAssignment.ReadWrite.All</code></li><li><code>GroupMember.ReadWrite.All</code></li><li><code>User.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-disabled-user-license-group-reclaim" aria-label="Direct link to Disabled User License &amp; Group Reclaim">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-dormant-user-license-reclaim" data-kind="action">
@@ -368,6 +415,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
         <ul class="scopes"><li><code>LicenseAssignment.ReadWrite.All</code></li><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>GroupMember.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-dormant-user-license-reclaim" aria-label="Direct link to Dormant Premium &amp; Add-On License Reclaim">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-expired-app-secret-hygiene" data-kind="action">
@@ -378,6 +426,7 @@
 
         <ul class="scopes"><li><code>Application.ReadWrite.All</code></li><li><code>User.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-expired-app-secret-hygiene" aria-label="Direct link to Expired App Secret Cleanup &amp; Owner Enforcement">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-external-mailbox-forwarding-remediation" data-kind="action">
@@ -388,6 +437,7 @@
         <p><strong>Requires:</strong> Exchange Online</p>
         <ul class="scopes"><li><code>MailboxSettings.ReadWrite</code></li><li><code>User.Read.All</code></li><li><code>Organization.Read.All</code></li><li><code>GroupMember.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-external-mailbox-forwarding-remediation" aria-label="Direct link to External Mailbox Forwarding Rule Remediation">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-high-risk-user-containment" data-kind="action">
@@ -398,6 +448,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P2</p>
         <ul class="scopes"><li><code>IdentityRiskyUser.ReadWrite.All</code></li><li><code>User.EnableDisableAccount.All</code></li><li><code>User.Read.All</code></li><li><code>User.RevokeSessions.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-high-risk-user-containment" aria-label="Direct link to High-Risk User Auto-Containment">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-inactive-user-disable" data-kind="action">
@@ -408,6 +459,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
         <ul class="scopes"><li><code>User.EnableDisableAccount.All</code></li><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-inactive-user-disable" aria-label="Direct link to Inactive Member Account Disable">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-joiner-mover-group-sync" data-kind="action">
@@ -418,6 +470,7 @@
 
         <ul class="scopes"><li><code>User.Read.All</code></li><li><code>GroupMember.ReadWrite.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-joiner-mover-group-sync" aria-label="Direct link to Joiner / Mover Group Sync">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-leaver-offboarding" data-kind="action">
@@ -428,6 +481,7 @@
 
         <ul class="scopes"><li><code>User.EnableDisableAccount.All</code></li><li><code>User.RevokeSessions.All</code></li><li><code>User.Read.All</code></li><li><code>User-LifeCycleInfo.Read.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-leaver-offboarding" aria-label="Direct link to Leaver Offboarding (Leave Date)">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-ownerless-m365-group-remediation" data-kind="action">
@@ -438,6 +492,7 @@
 
         <ul class="scopes"><li><code>Group.ReadWrite.All</code></li><li><code>User.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-ownerless-m365-group-remediation" aria-label="Direct link to Ownerless M365 Group &amp; Team Custodian Assignment">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-privileged-role-drift-guard" data-kind="action">
@@ -448,6 +503,7 @@
 
         <ul class="scopes"><li><code>RoleManagement.ReadWrite.Directory</code></li><li><code>Directory.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-privileged-role-drift-guard" aria-label="Direct link to Privileged Tier-0 Role Drift Guard">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-risky-oauth-consent-revocation" data-kind="action">
@@ -458,6 +514,7 @@
 
         <ul class="scopes"><li><code>DelegatedPermissionGrant.ReadWrite.All</code></li><li><code>Application.Read.All</code></li><li><code>Organization.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-risky-oauth-consent-revocation" aria-label="Direct link to Unverified OAuth2 Phishing Consent Revocation">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-risky-workload-identity-containment" data-kind="action">
@@ -468,6 +525,7 @@
         <p><strong>Requires:</strong> Microsoft Entra Workload ID Premium</p>
         <ul class="scopes"><li><code>IdentityRiskyServicePrincipal.ReadWrite.All</code></li><li><code>Application.ReadWrite.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-risky-workload-identity-containment" aria-label="Direct link to Compromised Workload Identity Auto-Containment">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-stale-b2b-guest-cleanup" data-kind="action">
@@ -478,6 +536,7 @@
         <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
         <ul class="scopes"><li><code>User.EnableDisableAccount.All</code></li><li><code>User.DeleteRestore.All</code></li><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-stale-b2b-guest-cleanup" aria-label="Direct link to Stale &amp; Unredeemed B2B Guest Cleanup">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-stale-device-hygiene" data-kind="action">
@@ -488,6 +547,7 @@
         <p><strong>Requires:</strong> Microsoft Intune</p>
         <ul class="scopes"><li><code>DeviceManagementManagedDevices.Read.All</code></li><li><code>DeviceManagementManagedDevices.PrivilegedOperations.All</code></li><li><code>Device.Read.All</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-stale-device-hygiene" aria-label="Direct link to Stale Intune &amp; Entra Device Lifecycle Hygiene">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-tenant-authorization-policy-guardrail" data-kind="action">
@@ -498,6 +558,7 @@
 
         <ul class="scopes"><li><code>Policy.ReadWrite.Authorization</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-tenant-authorization-policy-guardrail" aria-label="Direct link to Entra Tenant Authorization Policy Guardrail">Direct link</a>
       </div>
     </details>
     <details class="item" id="item-unsupported-os-lifecycle" data-kind="action">
@@ -508,6 +569,7 @@
         <p><strong>Requires:</strong> Microsoft Intune</p>
         <ul class="scopes"><li><code>DeviceManagementManagedDevices.Read.All</code></li><li><code>Device.ReadWrite.All</code></li><li><code>GroupMember.ReadWrite.All</code></li><li><code>Group.Create</code></li></ul>
         <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="item-link" href="#item-unsupported-os-lifecycle" aria-label="Direct link to Minimum OS Version Device Group">Direct link</a>
       </div>
     </details></div>
       <div class="catalog-foot"><button id="more" class="btn js-only" type="button" aria-controls="items">Show more</button><a href="/security#permissions">Understand permissions</a></div>
