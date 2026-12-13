@@ -58,7 +58,7 @@ export const guides = [
         <p>Sending email also uses <code>Mail.Send</code>. Restrict the app to its sender mailbox in Exchange. Managing Entra groups from Argus adds <code>Group.ReadWrite.All</code>.</p>`),
       topic('Automation permissions','automation',`<p>The Automation app is a separate registration because it can make changes. A new registration requests all ${allScopes.length} catalog permissions by default. Review the actual grants in Entra.</p>
         <div class="disclosures"><details><summary>All automation permissions</summary>${chips(allScopes)}</details></div>
-        <aside><strong>Watch for Tier-0 access.</strong> <code>RoleManagement.ReadWrite.Directory</code> and <code>Application.ReadWrite.All</code> deserve extra review. Limit who controls this registration.</aside>`),
+        <aside><strong>Review high-privilege permissions</strong><p><code>RoleManagement.ReadWrite.Directory</code> and <code>Application.ReadWrite.All</code> allow changes to directory roles and applications across your tenant. Review whether you need them and restrict who can manage the Automation app registration.</p></aside>`),
       topic('Where data goes','privacy',`<p>Run history stays in a SQLite database on your host. Stored credentials are encrypted with AES-256-GCM. Data leaves the host only through email, webhooks and off-site backups you configure. See the <a href="/disclaimer#privacy">data handling notice</a>.</p>`),
     ]},
   {slug:'install', name:'Install & operate', heading:'Install Argus and keep it running',
