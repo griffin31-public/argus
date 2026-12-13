@@ -26,6 +26,11 @@ Read this before you update.
 - **Email theme file** — put an `email-theme.css` next to the database (`data/` in Docker) to change how
   Markdown emails look, with no code change; it is read again when it changes. Without a theme file, emails
   are byte-for-byte the same as before, and new golden tests keep it that way.
+- **Graph check covers writes, rollbacks and beta** — `bun run plugin:validate` now also checks every Graph
+  write in the YAML automations (`apply.writes` and each action's rollback): the call must be a known route,
+  every body key a real field of its Graph type, and a literal value must fit the field (true/false, text,
+  an enum value, a list). Reads with `api: beta` are checked against Microsoft's beta Graph types. All 19
+  built-in automations pass.
 - **Licence prerequisites** — reports and automations declare the licences they need (Entra ID P1/P2,
   Workload ID Premium, Intune, Exchange Online…) in YAML; the catalog shows them under **Requires**.
 - **Protected accounts** — one list in Settings of users, groups and apps that no automation changes
