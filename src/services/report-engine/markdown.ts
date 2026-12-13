@@ -18,8 +18,9 @@ export { isMarkdownTemplate, STARTER_MARKDOWN_TEMPLATE } from "@/lib/markdown-te
  * tag, because Outlook and most mail apps ignore <style>. {{variables}} work as in HTML
  * templates and are filled in afterwards, so values are never read as Markdown.
  *
- * To change how Markdown emails look, edit EMAIL_CSS (plain tag selectors only, plus
- * `email` for the box around the message), or replace markdownToEmailHtml.
+ * To change how Markdown emails look, put an email-theme.css next to the database
+ * (see email-theme.ts; plain tag selectors only, plus `email` for the box around the
+ * message).
  */
 
 export const EMAIL_CSS = `
@@ -77,6 +78,16 @@ export function parseEmailTheme(css: string): Map<string, string> {
 }
 
 export const EMAIL_RULES = parseEmailTheme(EMAIL_CSS);
+
+/**
+ * Add a theme's rules to the defaults. A theme's declarations come after the
+ * defaults on the same tag, so they win once written inline.
+ */
+export function mergeEmailRules(base: Map<string, string>, theme: Map<string, string>): Map<string, string> {
+  const merged = new Map(base);
+  for (const [tag, decls] of theme) merged.set(tag, merged.has(tag) ? `${merged.get(tag)};${decls}` : decls);
+  return merged;
+}
 
 /** Write the styles onto each opening tag's style attribute; styles already on a tag win. */
 export function inlineTheme(html: string, rules: Map<string, string>): string {

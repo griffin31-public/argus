@@ -1,6 +1,7 @@
 import { ARGUS_LOGO_PNG } from "./argus-logo";
 import { render, renderPlain, escapeHtml, type TemplateVars } from "./template";
-import { EMAIL_RULES, inlineTheme, markdownToEmailHtml, parseMarkdownTemplate } from "./markdown";
+import { inlineTheme, markdownToEmailHtml, parseMarkdownTemplate } from "./markdown";
+import { loadEmailRules } from "./email-theme";
 
 /** Pre-0.5.0 HTML body preserved so idempotent seeding upgrades untouched defaults in place. */
 export const LEGACY_TEMPLATE_HTML = `
@@ -139,7 +140,9 @@ function formatReportTimestamp(timezone?: string): string {
   const now = new Date();
   const tz = timezone && timezone.trim() ? timezone.trim() : "UTC";
   try {
-    const formatted = new Intl.DateTimeFormat("en-US", {
+    // Built from parts: the joining words of `format()` change between ICU versions
+    // ("Jun 15, 2026, 12:00" vs "Jun 15, 2026 at 12:00").
+    const parts = new Intl.DateTimeFormat("en-US", {
       timeZone: tz,
       year: "numeric",
       month: "short",
@@ -148,8 +151,9 @@ function formatReportTimestamp(timezone?: string): string {
       minute: "2-digit",
       hour12: false,
       timeZoneName: "short",
-    }).format(now);
-    return formatted;
+    }).formatToParts(now);
+    const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));
+    return `${p.month} ${p.day}, ${p.year}, ${p.hour}:${p.minute} ${p.timeZoneName}`;
   } catch {
     return now.toISOString();
   }
@@ -340,9 +344,11 @@ export function renderReport(input: RenderInput, templateHtml?: string): string 
   const markdown = parseMarkdownTemplate(source);
   let body: string;
   if (markdown) {
-    // The email style covers the Markdown and the details table; the banners keep their own colors.
-    const styledRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), EMAIL_RULES) };
-    body = render(markdownToEmailHtml(markdown), vars, styledRaw);
+    // The email style (defaults plus any theme file) covers the Markdown and the details
+    // table; the banners keep their own colors.
+    const rules = loadEmailRules();
+    const styledRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), rules) };
+    body = render(markdownToEmailHtml(markdown, rules), vars, styledRaw);
   } else {
     body = render(source, vars, raw);
   }

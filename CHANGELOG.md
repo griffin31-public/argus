@@ -23,6 +23,9 @@ Read this before you update.
 - **Invitations and forgot-password emails are gone.** Links already sent no longer work.
 
 ### Added
+- **Email theme file** — put an `email-theme.css` next to the database (`data/` in Docker) to change how
+  Markdown emails look, with no code change; it is read again when it changes. Without a theme file, emails
+  are byte-for-byte the same as before, and new golden tests keep it that way.
 - **Licence prerequisites** — reports and automations declare the licences they need (Entra ID P1/P2,
   Workload ID Premium, Intune, Exchange Online…) in YAML; the catalog shows them under **Requires**.
 - **Protected accounts** — one list in Settings of users, groups and apps that no automation changes
