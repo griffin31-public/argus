@@ -3,10 +3,13 @@
  * portal shows under "API permissions", so the list in Argus reads the same as the portal.
  */
 const DESCRIPTIONS: Record<string, string> = {
+  "Agreement.Read.All": "Read all terms of use agreements",
   "Application.Read.All": "Read all applications",
   "Application.ReadWrite.All": "Read and write all applications",
   "AppRoleAssignment.ReadWrite.All": "Manage app permission grants and app role assignments",
   "AuditLog.Read.All": "Read all audit log data",
+  "ConfigurationMonitoring.Read.All": "Read all tenant configuration monitoring data",
+  "ConfigurationMonitoring.ReadWrite.All": "Read and write all tenant configuration monitoring data",
   "Contacts.Read": "Read contacts in all mailboxes",
   "CustomSecAttributeAuditLogs.Read.All": "Read custom security attribute audit logs",
   "DelegatedPermissionGrant.ReadWrite.All": "Manage all delegated permission grants",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GraphApiError } from "@/lib/errors";
+import { GraphApiError, ValidationError } from "@/lib/errors";
 import type { GraphTransport } from "./client";
 import { driftApp } from "./drift-client";
 
@@ -14,6 +14,14 @@ import { driftApp } from "./drift-client";
  */
 
 const BASE = "/admin/configurationManagement";
+const GRAPH_ORIGIN = "https://graph.microsoft.com/";
+
+/** TCM requires 8–32 letters, digits and spaces for monitor and snapshot display names. */
+export const TCM_DISPLAY_NAME_RE = /^[A-Za-z0-9 ]{8,32}$/;
+const tcmDisplayNameSchema = z
+  .string()
+  .trim()
+  .regex(TCM_DISPLAY_NAME_RE, "TCM displayName must be 8–32 letters, digits or spaces");
 
 const baselineResourceSchema = z.object({
   displayName: z.string(),
@@ -21,6 +29,16 @@ const baselineResourceSchema = z.object({
   properties: z.record(z.string(), z.unknown()),
 });
 export type TcmBaselineResource = z.infer<typeof baselineResourceSchema>;
+
+export const tcmBaselineSchema = z
+  .object({
+    id: z.string().nullish(),
+    displayName: z.string(),
+    description: z.string().nullish(),
+    resources: z.array(baselineResourceSchema),
+  })
+  .loose();
+export type TcmBaseline = z.infer<typeof tcmBaselineSchema>;
 
 export const tcmMonitorSchema = z
   .object({
@@ -129,18 +147,52 @@ export async function getSnapshotJob(id: string, deps: TcmDeps = {}): Promise<Tc
   return parseAll(tcmSnapshotJobSchema, [body], "snapshot job")[0];
 }
 
+/**
+ * Convert a `resourceLocation` returned on a succeeded snapshot job into a safe
+ * Graph-relative path (`/admin/...` or `/beta/admin/...`), refusing non-Graph URLs
+ * so the drift app's bearer token is never sent off-origin.
+ */
+function snapshotLocationToPath(resourceLocation: string): string {
+  const trimmed = resourceLocation.trim();
+  if (!trimmed.startsWith(GRAPH_ORIGIN)) {
+    throw new ValidationError("Snapshot resourceLocation must point to https://graph.microsoft.com/");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new ValidationError("Invalid snapshot resourceLocation URL");
+  }
+  if (parsed.origin !== "https://graph.microsoft.com") {
+    throw new ValidationError("Snapshot resourceLocation must point to https://graph.microsoft.com/");
+  }
+  const full = `${parsed.pathname}${parsed.search}`;
+  if (full.startsWith("/v1.0/")) return full.slice("/v1.0".length);
+  if (full.startsWith("/beta/")) return full;
+  throw new ValidationError("Unexpected Graph API version in snapshot resourceLocation");
+}
+
+/** Download and parse the extracted `configurationBaseline` of a completed snapshot job. */
+export async function fetchSnapshotBaseline(resourceLocation: string, deps: TcmDeps = {}): Promise<TcmBaseline> {
+  const path = snapshotLocationToPath(resourceLocation);
+  const body = await (deps.getOne ?? liveGetOne)(path);
+  return parseAll(tcmBaselineSchema, [body], "snapshot baseline")[0];
+}
+
 // ---- Writes: monitors and snapshots (TCM objects, not tenant settings). ----
 
 export interface TcmWriter {
   post(path: string, body: unknown): Promise<unknown>;
   patch(path: string, body: unknown): Promise<unknown>;
+  delete(path: string): Promise<void>;
 }
 
-// ponytail: withRetry may resend a POST after a 5xx/429, so a create can in rare cases
-// leave a duplicate monitor; list monitors by displayName before creating once this is scheduled.
 const liveWriter: TcmWriter = {
   post: async (path, body) => (await driftApp.transport.post(path, body)).data,
   patch: async (path, body) => (await driftApp.transport.patch(path, body)).data,
+  delete: async (path) => {
+    await driftApp.transport.delete(path);
+  },
 };
 
 export interface MonitorInput {
@@ -149,8 +201,12 @@ export interface MonitorInput {
   baseline: { displayName: string; description?: string; resources: TcmBaselineResource[] };
 }
 
+export interface MonitorUpdateInput extends Partial<MonitorInput> {
+  status?: "active" | "inactive";
+}
+
 const monitorInputSchema = z.object({
-  displayName: z.string().min(1),
+  displayName: tcmDisplayNameSchema,
   description: z.string().optional(),
   baseline: z.object({
     displayName: z.string().min(1),
@@ -159,18 +215,49 @@ const monitorInputSchema = z.object({
   }),
 });
 
+const monitorUpdateSchema = monitorInputSchema.partial().extend({
+  status: z.enum(["active", "inactive"]).optional(),
+});
+
 export async function createMonitor(input: MonitorInput, writer: TcmWriter = liveWriter): Promise<TcmMonitor> {
   const body = monitorInputSchema.parse(input);
   return parseAll(tcmMonitorSchema, [await writer.post(`${BASE}/configurationMonitors`, body)], "monitor")[0];
 }
 
 /** Graph answers 204: nothing to parse. */
-export async function updateMonitor(id: string, input: Partial<MonitorInput>, writer: TcmWriter = liveWriter): Promise<void> {
-  await writer.patch(`${BASE}/configurationMonitors/${encodeURIComponent(id)}`, monitorInputSchema.partial().parse(input));
+export async function updateMonitor(id: string, input: MonitorUpdateInput, writer: TcmWriter = liveWriter): Promise<void> {
+  await writer.patch(`${BASE}/configurationMonitors/${encodeURIComponent(id)}`, monitorUpdateSchema.parse(input));
+}
+
+export async function deleteMonitor(id: string, writer: TcmWriter = liveWriter): Promise<void> {
+  await writer.delete(`${BASE}/configurationMonitors/${encodeURIComponent(id)}`);
+}
+
+/**
+ * Idempotently create or update a pack's TCM monitor. Guards against duplicate
+ * monitors if an earlier POST succeeded after a transient 5xx/429 retry by
+ * checking `existingId` first, then matching `displayName` in `listMonitors()`.
+ */
+export async function ensureMonitor(
+  input: MonitorInput,
+  opts: { existingId?: string | null; writer?: TcmWriter; deps?: TcmDeps } = {},
+): Promise<{ id: string; created: boolean }> {
+  const body = monitorInputSchema.parse(input);
+  const writer = opts.writer ?? liveWriter;
+  const monitors = await listMonitors(opts.deps);
+  const match =
+    (opts.existingId ? monitors.find((m) => m.id === opts.existingId) : undefined) ??
+    monitors.find((m) => m.displayName.toLowerCase() === body.displayName.toLowerCase());
+  if (match) {
+    await updateMonitor(match.id, { ...body, status: "active" }, writer);
+    return { id: match.id, created: false };
+  }
+  const created = await createMonitor(body, writer);
+  return { id: created.id, created: true };
 }
 
 const snapshotInputSchema = z.object({
-  displayName: z.string().min(1),
+  displayName: tcmDisplayNameSchema,
   description: z.string().optional(),
   resources: z.array(z.string().regex(/^microsoft\.[a-z]+\.[a-z0-9]+$/)).min(1),
 });
@@ -178,4 +265,8 @@ const snapshotInputSchema = z.object({
 export async function createSnapshot(input: z.input<typeof snapshotInputSchema>, writer: TcmWriter = liveWriter): Promise<TcmSnapshotJob> {
   const res = await writer.post(`${BASE}/configurationSnapshots/createSnapshot`, snapshotInputSchema.parse(input));
   return parseAll(tcmSnapshotJobSchema, [res], "snapshot job")[0];
+}
+
+export async function deleteSnapshotJob(id: string, writer: TcmWriter = liveWriter): Promise<void> {
+  await writer.delete(`${BASE}/configurationSnapshotJobs/${encodeURIComponent(id)}`);
 }

@@ -32,7 +32,7 @@ const AUTH_CODE_LOGIN_MS = 10 * 60_000;
 
 const SESSION_TTL_MS = 15 * 60_000;
 
-export type AutomationDeployStepId = "login" | "tenant" | "cert" | "app" | "sp" | "grants" | "vault";
+export type AutomationDeployStepId = "login" | "tenant" | "cert" | "app" | "sp" | "grants" | "companion" | "vault";
 export type AutomationDeployStepStatus = "pending" | "running" | "done" | "error";
 
 export interface AutomationDeployStep {
@@ -53,6 +53,12 @@ export interface AutomationDeployResult {
   certExpiresAt: string;
   grantedCount: number;
   missingScopes: string[];
+  companionSp?: {
+    appId: string;
+    spId: string;
+    grantedCount: number;
+    missingScopes: string[];
+  };
 }
 
 export interface AutomationDeploySnapshot {
@@ -108,7 +114,7 @@ function store(): Map<string, InternalAutomationDeploySession> {
 
 function initialSteps(mode: "create" | "upgrade", app: EntraAppClient): AutomationDeployStep[] {
   const name = app.profile.label.replace(/^Microsoft 365 /u, "");
-  return [
+  const steps: AutomationDeployStep[] = [
     {
       id: "login",
       label: "Sign in to Microsoft 365",
@@ -133,8 +139,16 @@ function initialSteps(mode: "create" | "upgrade", app: EntraAppClient): Automati
         (app.profile.readOnly ? "Grant read-only Graph permissions" : "Grant scoped Graph remediation permissions"),
       status: "pending",
     },
-    { id: "vault", label: "Encrypt keys in isolated vault & verify auth", status: "pending" },
   ];
+  if (app.companionSp) {
+    steps.push({
+      id: "companion",
+      label: `Configure ${app.companionSp.label} service principal`,
+      status: "pending",
+    });
+  }
+  steps.push({ id: "vault", label: "Encrypt keys in isolated vault & verify auth", status: "pending" });
+  return steps;
 }
 
 function setStep(
@@ -550,6 +564,66 @@ async function runAutomationProvisioningPipeline(
       detail: `${granted.length}/${scopes.length} ${app.profile.label} scopes granted`,
     });
 
+    let companionResult: AutomationDeployResult["companionSp"];
+    if (app.companionSp) {
+      activeStep = "companion";
+      setStep(session, "companion", { status: "running" });
+      const companionScopes = await app.companionSp.requiredScopes();
+      let companionSpId: string | undefined;
+      const safeCompanionId = app.companionSp.appId.replace(/'/g, "''");
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const lookup = await must(`/servicePrincipals?$filter=appId eq '${safeCompanionId}'&$select=id`);
+        companionSpId = (lookup.json.value as Array<{ id: string }> | undefined)?.[0]?.id;
+        if (companionSpId) break;
+        const createCompanion = await graphReq(f, accessToken, "/servicePrincipals", {
+          method: "POST",
+          body: JSON.stringify({ appId: app.companionSp.appId }),
+        });
+        if (createCompanion.ok && typeof createCompanion.json.id === "string") {
+          companionSpId = createCompanion.json.id;
+          break;
+        }
+        await sleep(1000);
+      }
+      if (!companionSpId) {
+        throw new GraphStepError(
+          `Failed to provision Microsoft's ${app.companionSp.label} service principal (${app.companionSp.appId})`,
+        );
+      }
+      const companionRoles = mapScopesToRoleIds(graphSp.appRoles ?? [], companionScopes);
+      const companionGranted: string[] = [];
+      for (const role of companionRoles) {
+        const assign = await graphReq(f, accessToken, `/servicePrincipals/${companionSpId}/appRoleAssignments`, {
+          method: "POST",
+          body: JSON.stringify({
+            principalId: companionSpId,
+            resourceId: graphSp.id,
+            appRoleId: role.id,
+          }),
+        });
+        const errMsg = (assign.json.error as { message?: string } | undefined)?.message;
+        if (assign.ok || isAlreadyAssignedError(assign.status, errMsg)) {
+          companionGranted.push(role.value);
+        } else {
+          throw new GraphStepError(
+            `Failed to grant ${role.value} on ${app.companionSp.label}: ${errMsg ?? `HTTP ${assign.status}`}`,
+            assign.correlationId,
+          );
+        }
+      }
+      const companionMissing = companionScopes.filter((s) => !companionGranted.includes(s));
+      companionResult = {
+        appId: app.companionSp.appId,
+        spId: companionSpId,
+        grantedCount: companionGranted.length,
+        missingScopes: companionMissing,
+      };
+      setStep(session, "companion", {
+        status: "done",
+        detail: `${companionGranted.length}/${companionScopes.length} read scopes granted`,
+      });
+    }
+
     activeStep = "vault";
     setStep(session, "vault", { status: "running" });
     vaultService.set(keys.tenantId, org.id);
@@ -572,10 +646,11 @@ async function runAutomationProvisioningPipeline(
       if (attempt < 2) await sleep(2000);
     }
 
+    const allScopesGranted = missingScopes.length === 0 && (companionResult?.missingScopes.length ?? 0) === 0;
     auditDao.record({
       action: session.mode === "upgrade" ? "automation_cert_upgrade" : "automation_one_click_deploy",
       provider: app.profile.provider,
-      outcome: missingScopes.length === 0 ? "success" : "partial",
+      outcome: allScopesGranted ? "success" : "partial",
       detail: {
         tenantId: org.id,
         clientId: appId,
@@ -583,6 +658,7 @@ async function runAutomationProvisioningPipeline(
         grantedCount: granted.length,
         scopeMode: session.scopeMode,
         verifiedOk,
+        ...(companionResult ? { companionSp: companionResult } : {}),
       },
     });
 
@@ -603,6 +679,7 @@ async function runAutomationProvisioningPipeline(
       certExpiresAt: cert.notAfterIso,
       grantedCount: granted.length,
       missingScopes,
+      ...(companionResult ? { companionSp: companionResult } : {}),
     };
     session.phase = "succeeded";
   } catch (err) {

@@ -54,7 +54,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
     if (provider !== "microsoft365") {
       throw new ValidationError(
-        "One-click deployment is only supported for microsoft365 and microsoft365-automation",
+        "One-click deployment is only supported for microsoft365 and the dedicated Microsoft 365 apps",
       );
     }
 

@@ -105,7 +105,22 @@ export interface TestAppConnectionDeps {
 /** Scopes an app should hold; `activeOnly` narrows to what enabled features use. */
 export type RequiredScopesFn = (opts?: { activeOnly?: boolean }) => Promise<string[]>;
 
-export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: RequiredScopesFn) {
+/**
+ * First-party Microsoft service principal an app relies on in the tenant (for
+ * example, Unified Tenant Configuration Management `03b07b79-…`, which runs
+ * background configuration snapshots and drift monitors).
+ */
+export interface CompanionServicePrincipal {
+  appId: string;
+  label: string;
+  requiredScopes: () => Promise<string[]>;
+}
+
+export function createEntraAppClient(
+  profile: EntraAppProfile,
+  requiredScopes: RequiredScopesFn,
+  opts: { companionSp?: CompanionServicePrincipal } = {},
+) {
   const keys = appVaultKeys(profile);
   let tokenCache: CachedToken | null = null;
   let inFlight: Promise<string> | null = null;
@@ -346,11 +361,11 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
   async function fetchGrantedScopes(
     clientId: string,
     client: GraphClientProbeLike,
-  ): Promise<{ granted: string[]; appDisplayName?: string }> {
+  ): Promise<{ granted: string[]; appDisplayName?: string; spFound: boolean }> {
     const safeId = clientId.replace(/'/g, "''");
     const sp = await client.api("/servicePrincipals").filter(`appId eq '${safeId}'`).select("id,displayName").get();
     const spRow = sp?.value?.[0];
-    if (!spRow?.id) return { granted: [] };
+    if (!spRow?.id) return { granted: [], spFound: false };
 
     const assignmentsRes = await client
       .api(`/servicePrincipals/${spRow.id}/appRoleAssignments`)
@@ -370,7 +385,7 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
       const name = roles.get(a.appRoleId);
       if (name) granted.push(name);
     }
-    return { granted, appDisplayName: spRow.displayName };
+    return { granted, appDisplayName: spRow.displayName, spFound: true };
   }
 
   async function discoverTenant(client: GraphClientProbeLike): Promise<TenantInfo | undefined> {
@@ -450,20 +465,45 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
     let permissions: ConnectionTestResult["steps"]["permissions"];
     let appDisplayName: string | undefined;
     let activeMissing: string[] = [];
+    let companionError: string | null = null;
+    let companionConfig:
+      | { appId: string; label: string; present: boolean; grantedScopes: string[]; missingScopes: string[] }
+      | undefined;
 
     try {
       const scoped = await fetchGrantedScopes(clientId, client);
       appDisplayName = scoped.appDisplayName;
       const missing = computeMissing(required, scoped.granted);
       activeMissing = computeMissing(activeRequired, scoped.granted);
+      if (opts.companionSp) {
+        const companionReq = await opts.companionSp.requiredScopes();
+        if (companionReq.length > 0) {
+          const comp = await fetchGrantedScopes(opts.companionSp.appId, client);
+          const compMissing = computeMissing(companionReq, comp.granted);
+          companionConfig = {
+            appId: opts.companionSp.appId,
+            label: opts.companionSp.label,
+            present: comp.spFound,
+            grantedScopes: comp.granted,
+            missingScopes: compMissing,
+          };
+          if (!comp.spFound) {
+            companionError = `Microsoft's ${opts.companionSp.label} service principal (${opts.companionSp.appId}) is not provisioned in this tenant yet. Re-deploy via Settings → Integrations → ${profile.label} to set it up.`;
+          } else if (compMissing.length > 0) {
+            companionError = `Microsoft's ${opts.companionSp.label} service principal is missing ${compMissing.length} Graph read scope(s) (${compMissing.join(", ")}). Re-deploy via Settings → Integrations → ${profile.label} to grant them.`;
+          }
+        }
+      }
       permissions = {
-        ok: missing.length === 0,
+        ok: missing.length === 0 && !companionError,
         readable: true,
         granted: scoped.granted,
         missing,
-        ...(missing.length > 0 && activeMissing.length === 0
-          ? { note: "All active policies satisfied (optional catalog scopes ungranted)" }
-          : {}),
+        ...(companionError
+          ? { error: companionError }
+          : missing.length > 0 && activeMissing.length === 0
+            ? { note: "All active policies satisfied (optional catalog scopes ungranted)" }
+            : {}),
       };
     } catch (err) {
       const requestId = (err as { requestId?: string })?.requestId ?? requestIdFromError(err);
@@ -488,8 +528,8 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
         : "isolated Graph remediation app (no Mail.Send granted)",
     };
 
-    // Connected as soon as Entra auth works and active policies aren't missing scopes (or scopes are readable).
-    const ready = permissions.readable && activeMissing.length === 0;
+    // Connected as soon as Entra auth works and active policies + companion SP aren't missing scopes.
+    const ready = permissions.readable && activeMissing.length === 0 && !companionError;
     const integrationStatus = ready ? "connected" : "error";
     const statusError = permissions.ok
       ? null
@@ -514,6 +554,7 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
         grantedScopes: permissions.granted,
         missingScopes: permissions.missing,
         activeMissingScopes: activeMissing,
+        ...(companionConfig ? { companionSp: companionConfig } : {}),
         certExpiresAt: vaultService.get(keys.certExpiresAt) ?? existingConfig.certExpiresAt ?? null,
         certThumbprint: vaultService.get(keys.certThumbprint) ?? existingConfig.certThumbprint ?? null,
       },
@@ -626,6 +667,7 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
 
   return {
     profile,
+    companionSp: opts.companionSp,
     requiredScopes,
     credsFromVault,
     acquireToken,

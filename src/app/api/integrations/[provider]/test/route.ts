@@ -16,7 +16,7 @@ export async function POST(_req: Request, { params }: Ctx) {
     if (provider === "microsoft365") {
       return ok(await testConnection());
     }
-    throw new ValidationError("Connection test is only supported for microsoft365 and microsoft365-automation");
+    throw new ValidationError("Connection test is only supported for microsoft365 and the dedicated Microsoft 365 apps");
   } catch (err) {
     return fail(err);
   }

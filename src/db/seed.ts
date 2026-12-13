@@ -1,4 +1,5 @@
 import { integrationsDao } from "./dao/integrations";
+import { AUTOMATION_APP, AGENTS_APP, DRIFT_APP } from "@/services/graph/entra-apps";
 import { closeDb } from "./client";
 
 /**
@@ -7,16 +8,16 @@ import { closeDb } from "./client";
  */
 export function seed(): { integrations: number } {
   let integrations = 0;
-  if (!integrationsDao.findByProvider("microsoft365")) {
-    integrationsDao.upsert("microsoft365", { name: "Microsoft 365", status: "disconnected" });
-    integrations++;
-  }
-  if (!integrationsDao.findByProvider("microsoft365-automation")) {
-    integrationsDao.upsert("microsoft365-automation", {
-      name: "Microsoft 365 Automation",
-      status: "disconnected",
-    });
-    integrations++;
+  for (const row of [
+    { provider: "microsoft365", name: "Microsoft 365" },
+    { provider: AUTOMATION_APP.provider, name: AUTOMATION_APP.label },
+    { provider: AGENTS_APP.provider, name: AGENTS_APP.label },
+    { provider: DRIFT_APP.provider, name: DRIFT_APP.label },
+  ]) {
+    if (!integrationsDao.findByProvider(row.provider)) {
+      integrationsDao.upsert(row.provider, { name: row.name, status: "disconnected" });
+      integrations++;
+    }
   }
 
   return { integrations };

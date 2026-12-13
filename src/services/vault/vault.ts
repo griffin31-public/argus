@@ -7,15 +7,15 @@ import { encrypt, decrypt } from "./crypto";
 export const VAULT_KEYS = ["tenantId", "clientId", "clientSecret", "mailbox"] as const;
 export type VaultKey = (typeof VAULT_KEYS)[number] | (string & {});
 
-/** Keys whose values must never be revealed in listings. */
-const SECRET_KEYS = new Set<string>([
-  "clientSecret",
-  "clientPrivateKey",
-  "auto_clientSecret",
-  "auto_clientPrivateKey",
-  "agent_clientSecret",
-  "agent_clientPrivateKey",
-]);
+/**
+ * Secret vault keys whose values must never be decrypted or partially revealed
+ * in listings: any app's clientSecret / clientPrivateKey (reporting or dedicated
+ * `<prefix>_*`), AI provider API keys (`ai_key_*`), and remote backup credentials (`backup_*`).
+ */
+const isSecretKey = (key: string) =>
+  /(^|_)(clientSecret|clientPrivateKey)$/u.test(key) ||
+  key.startsWith("ai_key_") ||
+  key.startsWith("backup_");
 
 export interface MaskedEntry {
   key: string;
@@ -23,9 +23,6 @@ export interface MaskedEntry {
   hasValue: boolean;
   updatedAt: string;
 }
-
-/** AI provider API keys (`ai_key_<provider>`) and remote backup credentials (`backup_*`) are secrets too. */
-const isSecretKey = (key: string) => SECRET_KEYS.has(key) || key.startsWith("ai_key_") || key.startsWith("backup_");
 
 function mask(key: string, plaintext: string): string {
   if (isSecretKey(key)) return "••••••••";
@@ -102,7 +99,7 @@ export const vaultService = {
     );
   },
 
-  /** Authentication mode of a dedicated Entra app (`auto_`, `agent_` vault prefix). */
+  /** Authentication mode of a dedicated Entra app (`auto_`, `agent_`, `drift_` vault prefix). */
   appAuthMode(prefix: string): "certificate" | "secret" | "none" {
     if (this.has(`${prefix}clientPrivateKey`) && this.has(`${prefix}certThumbprintX5t`)) return "certificate";
     if (this.has(`${prefix}clientSecret`)) return "secret";

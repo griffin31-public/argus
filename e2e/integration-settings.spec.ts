@@ -7,12 +7,14 @@ test("integration rows separate configuration from health and open in the side p
     apps: {
       "microsoft365-automation": { configured: false, authMode: "none" },
       "microsoft365-agents": { configured: true, authMode: "certificate" },
+      "microsoft365-drift": { configured: false, authMode: "none" },
     },
   })));
   await page.route("**/api/integrations", (route) => route.fulfill(response([
     { provider: "microsoft365", status: "error", errorMessage: "Saved credentials have expired." },
     { provider: "microsoft365-automation", status: "disconnected" },
     { provider: "microsoft365-agents", status: "disconnected" },
+    { provider: "microsoft365-drift", status: "disconnected" },
   ])));
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -20,6 +22,7 @@ test("integration rows separate configuration from health and open in the side p
   await expect(page.getByTestId("reporting-integration-overview")).toContainText("Needs attention");
   await expect(page.getByTestId("automation-integration-overview")).toContainText("Not set up");
   await expect(page.getByTestId("ai-agents-integration-overview")).toContainText("Coming soon");
+  await expect(page.getByTestId("drift-integration-overview")).toContainText("Not set up");
   await expect(page.getByText("Saved credentials have expired.")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Microsoft 365 AI Agents/ })).toHaveCount(0);
   await expect(page.getByTestId("one-click-deploy")).toHaveCount(0);
@@ -56,6 +59,10 @@ test("old settings links still route to the right integration", async ({ page })
 
   await page.goto("/settings/integrations?admin_consent=True&state=microsoft365-automation");
   await expect(page).toHaveURL(/\/settings\/integrations\?open=automation/);
+  await expect(page.getByTestId("dedicated-consent-result")).toContainText("Test the connection");
+
+  await page.goto("/settings/integrations?admin_consent=True&state=microsoft365-drift");
+  await expect(page).toHaveURL(/\/settings\/integrations\?open=drift/);
   await expect(page.getByTestId("dedicated-consent-result")).toContainText("Test the connection");
 });
 

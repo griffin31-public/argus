@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   try {
     const { provider } = await params;
     if (provider !== "microsoft365" && !dedicatedApp(provider)) {
-      throw new ValidationError("Audit is only supported for microsoft365 and microsoft365-automation");
+      throw new ValidationError("Audit is only supported for microsoft365 and the dedicated Microsoft 365 apps");
     }
     return ok(auditDao.listForProvider(provider, 25));
   } catch (err) {

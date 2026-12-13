@@ -2,6 +2,10 @@ import { describe, test, expect } from "bun:test";
 import {
   createMonitor,
   createSnapshot,
+  deleteMonitor,
+  deleteSnapshotJob,
+  ensureMonitor,
+  fetchSnapshotBaseline,
   getSnapshotJob,
   listDrifts,
   listMonitoringResults,
@@ -24,7 +28,7 @@ function fakeTransport(value: unknown[]) {
 }
 
 function fakeWriter(response: unknown) {
-  const calls: Array<{ method: string; path: string; body: unknown }> = [];
+  const calls: Array<{ method: string; path: string; body?: unknown }> = [];
   const writer: TcmWriter = {
     async post(path, body) {
       calls.push({ method: "POST", path, body });
@@ -33,6 +37,9 @@ function fakeWriter(response: unknown) {
     async patch(path, body) {
       calls.push({ method: "PATCH", path, body });
       return undefined;
+    },
+    async delete(path) {
+      calls.push({ method: "DELETE", path });
     },
   };
   return { calls, writer };
@@ -80,11 +87,36 @@ describe("TCM reads", () => {
     const job = await getSnapshotJob("j 1", {
       getOne: async (p) => {
         paths.push(p);
-        return { id: "j 1", status: "succeeded", resourceLocation: "https://graph.microsoft.com/x" };
+        return { id: "j 1", status: "succeeded", resourceLocation: "https://graph.microsoft.com/v1.0/admin/configurationManagement/configurationSnapshots('s1')" };
       },
     });
     expect(job.status).toBe("succeeded");
     expect(paths[0]).toStartWith("/admin/configurationManagement/configurationSnapshotJobs/j%201?$select=");
+  });
+
+  test("fetches a snapshot baseline only from graph.microsoft.com", async () => {
+    const paths: string[] = [];
+    const snap = await fetchSnapshotBaseline(
+      "https://graph.microsoft.com/v1.0/admin/configurationManagement/configurationSnapshots('s1')",
+      {
+        getOne: async (p) => {
+          paths.push(p);
+          return {
+            id: "s1",
+            displayName: "Argus baseline",
+            resources: [{ displayName: "Security defaults", resourceType: "microsoft.entra.securitydefaults", properties: { IsEnabled: true } }],
+          };
+        },
+      },
+    );
+    expect(paths).toEqual(["/admin/configurationManagement/configurationSnapshots('s1')"]);
+    expect(snap.resources).toHaveLength(1);
+
+    await expect(
+      fetchSnapshotBaseline("https://evil.example.com/v1.0/admin/configurationManagement/configurationSnapshots('s1')", {
+        getOne: async () => ({}),
+      }),
+    ).rejects.toThrow("https://graph.microsoft.com/");
   });
 });
 
@@ -94,11 +126,15 @@ describe("TCM writes (fakes only)", () => {
     resources: [{ displayName: "Security defaults", resourceType: "microsoft.entra.securitydefaults", properties: { IsEnabled: true } }],
   };
 
-  test("create monitor posts the baseline", async () => {
+  test("create monitor posts the baseline and enforces TCM displayName rules", async () => {
     const f = fakeWriter({ id: "m1", displayName: "Argus identity core", mode: "monitorOnly", status: "active" });
     const m = await createMonitor({ displayName: "Argus identity core", baseline }, f.writer);
     expect(m.id).toBe("m1");
     expect(f.calls[0]).toMatchObject({ method: "POST", path: "/admin/configurationManagement/configurationMonitors" });
+
+    // Hyphens / punctuation or < 8 chars are rejected before hitting Graph.
+    await expect(createMonitor({ displayName: "bad-name!", baseline }, f.writer)).rejects.toThrow("displayName");
+    await expect(createMonitor({ displayName: "short", baseline }, f.writer)).rejects.toThrow("displayName");
   });
 
   test("create monitor refuses an empty baseline before calling Graph", async () => {
@@ -107,17 +143,38 @@ describe("TCM writes (fakes only)", () => {
     expect(f.calls).toEqual([]);
   });
 
-  test("update monitor patches by id", async () => {
+  test("update monitor patches description or status, and delete removes monitors and snapshot jobs", async () => {
     const f = fakeWriter(undefined);
-    await updateMonitor("m/1", { description: "new" }, f.writer);
-    expect(f.calls[0]).toEqual({ method: "PATCH", path: "/admin/configurationManagement/configurationMonitors/m%2F1", body: { description: "new" } });
+    await updateMonitor("m/1", { description: "new", status: "inactive" }, f.writer);
+    await deleteMonitor("m/1", f.writer);
+    await deleteSnapshotJob("j/1", f.writer);
+    expect(f.calls).toEqual([
+      { method: "PATCH", path: "/admin/configurationManagement/configurationMonitors/m%2F1", body: { description: "new", status: "inactive" } },
+      { method: "DELETE", path: "/admin/configurationManagement/configurationMonitors/m%2F1" },
+      { method: "DELETE", path: "/admin/configurationManagement/configurationSnapshotJobs/j%2F1" },
+    ]);
   });
 
-  test("create snapshot checks resource types", async () => {
+  test("ensureMonitor updates an existing monitor by id or displayName instead of creating a duplicate", async () => {
+    const existing = fakeTransport([{ id: "m-existing", displayName: "Argus identity core", mode: "monitorOnly", status: "inactive" }]);
+    const w1 = fakeWriter({});
+    const reused = await ensureMonitor({ displayName: "Argus identity core", baseline }, { writer: w1.writer, deps: existing });
+    expect(reused).toEqual({ id: "m-existing", created: false });
+    expect(w1.calls[0]).toMatchObject({ method: "PATCH", path: "/admin/configurationManagement/configurationMonitors/m-existing" });
+
+    const empty = fakeTransport([]);
+    const w2 = fakeWriter({ id: "m-new", displayName: "Argus identity core", mode: "monitorOnly", status: "active" });
+    const created = await ensureMonitor({ displayName: "Argus identity core", baseline }, { writer: w2.writer, deps: empty });
+    expect(created).toEqual({ id: "m-new", created: true });
+    expect(w2.calls[0]).toMatchObject({ method: "POST", path: "/admin/configurationManagement/configurationMonitors" });
+  });
+
+  test("create snapshot checks displayName and resource types", async () => {
     const f = fakeWriter({ id: "j1", status: "notStarted" });
     const job = await createSnapshot({ displayName: "Argus baseline", resources: ["microsoft.entra.securitydefaults"] }, f.writer);
     expect(job.status).toBe("notStarted");
     expect(f.calls[0].path).toBe("/admin/configurationManagement/configurationSnapshots/createSnapshot");
-    await expect(createSnapshot({ displayName: "x", resources: ["SecurityDefaults"] }, f.writer)).rejects.toThrow();
+    await expect(createSnapshot({ displayName: "Argus baseline", resources: ["SecurityDefaults"] }, f.writer)).rejects.toThrow();
+    await expect(createSnapshot({ displayName: "x", resources: ["microsoft.entra.securitydefaults"] }, f.writer)).rejects.toThrow("displayName");
   });
 });
