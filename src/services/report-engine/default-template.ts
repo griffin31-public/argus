@@ -1,6 +1,7 @@
 import { ARGUS_LOGO_PNG } from "./argus-logo";
 import { render, renderPlain, escapeHtml, type TemplateVars } from "./template";
-import { EMAIL_RULES, inlineTheme, markdownToEmailHtml, parseMarkdownTemplate } from "./markdown";
+import { getEmailRenderer, inlineTheme, parseMarkdownTemplate } from "./markdown";
+import { loadEmailRules } from "./email-theme";
 
 /** Pre-0.5.0 HTML body preserved so idempotent seeding upgrades untouched defaults in place. */
 export const LEGACY_TEMPLATE_HTML = `
@@ -340,9 +341,11 @@ export function renderReport(input: RenderInput, templateHtml?: string): string 
   const markdown = parseMarkdownTemplate(source);
   let body: string;
   if (markdown) {
-    // The email style covers the Markdown and the details table; the banners keep their own colors.
-    const styledRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), EMAIL_RULES) };
-    body = render(markdownToEmailHtml(markdown), vars, styledRaw);
+    // The email style (defaults plus any theme file) covers the Markdown and the details
+    // table; the banners keep their own colors.
+    const rules = loadEmailRules();
+    const styledRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), rules) };
+    body = render(getEmailRenderer().render(markdown, rules), vars, styledRaw);
   } else {
     body = render(source, vars, raw);
   }

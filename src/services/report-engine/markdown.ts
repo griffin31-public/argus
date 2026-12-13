@@ -18,8 +18,9 @@ export { isMarkdownTemplate, STARTER_MARKDOWN_TEMPLATE } from "@/lib/markdown-te
  * tag, because Outlook and most mail apps ignore <style>. {{variables}} work as in HTML
  * templates and are filled in afterwards, so values are never read as Markdown.
  *
- * To change how Markdown emails look, edit EMAIL_CSS (plain tag selectors only, plus
- * `email` for the box around the message), or replace markdownToEmailHtml.
+ * To change how Markdown emails look, put an email-theme.css next to the database
+ * (see email-theme.ts; plain tag selectors only, plus `email` for the box around the
+ * message), or plug in your own EmailRenderer with setEmailRenderer.
  */
 
 export const EMAIL_CSS = `
@@ -78,6 +79,16 @@ export function parseEmailTheme(css: string): Map<string, string> {
 
 export const EMAIL_RULES = parseEmailTheme(EMAIL_CSS);
 
+/**
+ * Add a theme's rules to the defaults. A theme's declarations come after the
+ * defaults on the same tag, so they win once written inline.
+ */
+export function mergeEmailRules(base: Map<string, string>, theme: Map<string, string>): Map<string, string> {
+  const merged = new Map(base);
+  for (const [tag, decls] of theme) merged.set(tag, merged.has(tag) ? `${merged.get(tag)};${decls}` : decls);
+  return merged;
+}
+
 /** Write the styles onto each opening tag's style attribute; styles already on a tag win. */
 export function inlineTheme(html: string, rules: Map<string, string>): string {
   return html.replace(/<([a-z][a-z0-9]*)(\s[^>]*?)?(\/?)>/gi, (whole, tag: string, attrs = "", slash: string) => {
@@ -109,4 +120,33 @@ export function markdownToEmailHtml(template: MarkdownTemplate, rules: Map<strin
     .replace(/<p[^>]*>\s*argustoken(\d+)x\s*<\/p>/g, (m, i: string) => (BLOCK_TOKENS.has(tokens[Number(i)]) ? `{{${tokens[Number(i)]}}}` : m))
     .replace(/argustoken(\d+)x/g, (_m, i: string) => `{{${tokens[Number(i)]}}}`);
   return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:680px;margin:0 auto"><tr><td style="${container}">\n${restored}</td></tr></table>`;
+}
+
+/**
+ * Turns a Markdown template into email HTML that still holds its {{tokens}}; Argus
+ * fills them in afterwards. `rules` is the email style (tag → declarations), already
+ * merged with any theme file. Plug in another renderer (MJML, a design system, ...)
+ * with setEmailRenderer, for example from a plugin or instrumentation hook.
+ */
+export interface EmailRenderer {
+  name: string;
+  render(template: MarkdownTemplate, rules: Map<string, string>): string;
+}
+
+/** The built-in renderer: marked, then the style written inline (Outlook-safe). */
+export const defaultEmailRenderer: EmailRenderer = {
+  name: "default",
+  render: (template, rules) => markdownToEmailHtml(template, rules),
+};
+
+let emailRenderer: EmailRenderer = defaultEmailRenderer;
+
+/** Use another email renderer for Markdown templates; null goes back to the built-in one. */
+export function setEmailRenderer(renderer: EmailRenderer | null): void {
+  emailRenderer = renderer ?? defaultEmailRenderer;
+}
+
+/** The email renderer in use. */
+export function getEmailRenderer(): EmailRenderer {
+  return emailRenderer;
 }

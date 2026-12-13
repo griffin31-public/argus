@@ -7,6 +7,10 @@ All notable changes to Argus are documented here. Format follows
 ## [Unreleased]
 
 ### Added
+- **Email theme and pluggable email renderer** — put an `email-theme.css` next to the database (`data/` in
+  Docker) to change how Markdown emails look, with no code change; it is read again when it changes. Code
+  can swap the whole Markdown-to-email step with `setEmailRenderer`. Without a theme file, emails are
+  byte-for-byte the same as before, and new golden tests keep it that way.
 - **Licence prerequisites** — reports and automations declare the licences they need (Entra ID P1/P2,
   Workload ID Premium, Intune, Exchange Online…) in YAML; the catalog shows them under **Requires**.
 - **Protected accounts** — one list in Settings of users, groups and apps that no automation changes
