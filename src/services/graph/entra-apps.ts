@@ -19,8 +19,10 @@ export interface EntraAppProfile {
   /** Default display name of the Entra app registration. */
   defaultAppName: string;
   certFileName: string;
-  /** Audit action for programmatic permission grants. */
+  /** Audit actions: programmatic permission grants, one-click deploy, certificate upgrade. */
   grantAuditAction: string;
+  deployAuditAction: string;
+  upgradeAuditAction: string;
   /** Read-only apps never get write scopes and their transport only exposes GETs. */
   readOnly: boolean;
   /** Label of the deploy step that grants Graph permissions, when the default doesn't fit. */
@@ -34,6 +36,8 @@ export const AUTOMATION_APP: EntraAppProfile = {
   defaultAppName: "Argus M365 Automation",
   certFileName: "argus-m365-automation.cer",
   grantAuditAction: "automation_permission_grant",
+  deployAuditAction: "automation_one_click_deploy",
+  upgradeAuditAction: "automation_cert_upgrade",
   readOnly: false,
 };
 
@@ -44,6 +48,8 @@ export const AGENTS_APP: EntraAppProfile = {
   defaultAppName: "Argus M365 AI Agents",
   certFileName: "argus-m365-agents.cer",
   grantAuditAction: "agents_permission_grant",
+  deployAuditAction: "agents_one_click_deploy",
+  upgradeAuditAction: "agents_cert_upgrade",
   readOnly: true,
 };
 
@@ -54,6 +60,8 @@ export const DRIFT_APP: EntraAppProfile = {
   defaultAppName: "Argus M365 Drift Monitoring",
   certFileName: "argus-m365-drift.cer",
   grantAuditAction: "drift_permission_grant",
+  deployAuditAction: "drift_one_click_deploy",
+  upgradeAuditAction: "drift_cert_upgrade",
   // It writes TCM monitors and snapshots, never tenant settings.
   readOnly: false,
   grantStepLabel: "Grant configuration monitoring and read permissions",

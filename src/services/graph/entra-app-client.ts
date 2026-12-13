@@ -491,9 +491,9 @@ export function createEntraAppClient(
             missingScopes: compMissing,
           };
           if (!comp.spFound) {
-            companionError = `Microsoft's ${opts.companionSp.label} service principal (${opts.companionSp.appId}) is not provisioned in this tenant yet. Re-deploy via Settings → Integrations → ${profile.label} to set it up.`;
+            companionError = `Microsoft's ${opts.companionSp.label} service principal (${opts.companionSp.appId}) is not provisioned in this tenant yet. Re-deploy via Settings → Integrations → ${profile.label}, or run the setup script under Permissions, to set it up.`;
           } else if (compMissing.length > 0) {
-            companionError = `Microsoft's ${opts.companionSp.label} service principal is missing ${compMissing.length} Graph read scope(s) (${compMissing.join(", ")}). Re-deploy via Settings → Integrations → ${profile.label} to grant them.`;
+            companionError = `Microsoft's ${opts.companionSp.label} service principal is missing ${compMissing.length} Graph read scope(s) (${compMissing.join(", ")}). Re-deploy via Settings → Integrations → ${profile.label}, or run the setup script under Permissions, to grant them.`;
           }
         }
       }

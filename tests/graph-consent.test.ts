@@ -65,6 +65,21 @@ describe("buildConsentSetupSnippet", () => {
     expect(s).toContain('"Mail.Send"'); // default scope so the snippet is still runnable
   });
 
+  test("with a companion, creates its service principal if missing and grants its read scopes", () => {
+    const companion = { appId: "03b07b79-c5bc-4b5e-9bfa-13acf4a99998", scopes: ["Policy.Read.All", "User.Read.All"] };
+    const s = buildConsentSetupSnippet("client-abc", scopes, companion);
+    expect(s).toContain(`$companionAppId = "${companion.appId}"`);
+    expect(s).toContain('$companionScopes = @("Policy.Read.All", "User.Read.All")');
+    expect(s).toContain("New-MgServicePrincipal -AppId $companionAppId");
+    expect(s).toContain("-ServicePrincipalId $companion.Id -PrincipalId $companion.Id");
+    // The companion block runs before the final "Done" line.
+    expect(s.indexOf("$companionAppId")).toBeLessThan(s.indexOf("Write-Host"));
+  });
+
+  test("without a companion, has no companion block", () => {
+    expect(buildConsentSetupSnippet("client-abc", scopes)).not.toContain("companion");
+  });
+
   test("is multi-line PowerShell (no unresolved template artifacts)", () => {
     const s = buildConsentSetupSnippet("c", scopes);
     expect(s.split("\n").length).toBeGreaterThan(8);

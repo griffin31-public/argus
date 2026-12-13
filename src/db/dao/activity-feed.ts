@@ -325,6 +325,8 @@ function mapRun(r: RawFeedRow): ActivityFeedItem {
 const PROVIDER_DISPLAY: Record<string, string> = {
   microsoft365: "Microsoft 365",
   "microsoft365-automation": "Microsoft 365 Automation",
+  "microsoft365-agents": "Microsoft 365 AI Agents",
+  "microsoft365-drift": "Microsoft 365 Drift Monitoring",
   ai: "AI investigations",
   "remote-backup": "Remote backup",
 };
@@ -362,6 +364,10 @@ const PLAIN_ACTION_LABEL: Record<string, string> = {
   admin_authorize: "Microsoft 365 admin consent granted",
   azure_one_click_deploy: "Reporting app deployed",
   automation_one_click_deploy: "Automation app deployed",
+  agents_permission_grant: "AI Agents permissions granted",
+  agents_one_click_deploy: "AI Agents app deployed",
+  drift_permission_grant: "Drift Monitoring permissions granted",
+  drift_one_click_deploy: "Drift Monitoring app deployed",
   automation_enforce_run: "Automation enforce run finished",
   automation_action_rollback: "Automation change rolled back",
   mailbox_select: "Sender mailbox selected",

@@ -618,7 +618,7 @@ async function runAutomationProvisioningPipeline(
 
     const allScopesGranted = missingScopes.length === 0 && (companionResult?.missingScopes.length ?? 0) === 0;
     auditDao.record({
-      action: session.mode === "upgrade" ? "automation_cert_upgrade" : "automation_one_click_deploy",
+      action: session.mode === "upgrade" ? app.profile.upgradeAuditAction : app.profile.deployAuditAction,
       provider: app.profile.provider,
       outcome: allScopesGranted ? "success" : "partial",
       detail: {
@@ -664,7 +664,7 @@ async function runAutomationProvisioningPipeline(
     session.error = message;
     session.correlationId = cid;
     auditDao.record({
-      action: session.mode === "upgrade" ? "automation_cert_upgrade" : "automation_one_click_deploy",
+      action: session.mode === "upgrade" ? app.profile.upgradeAuditAction : app.profile.deployAuditAction,
       provider: app.profile.provider,
       outcome: "error",
       detail: { step: activeStep, error: message, ...(cid ? { correlationId: cid } : {}) },

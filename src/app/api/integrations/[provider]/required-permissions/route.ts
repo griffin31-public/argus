@@ -26,10 +26,13 @@ export async function GET(req: Request, { params }: Ctx) {
       const all = new URL(req.url).searchParams.get("all") === "1";
       const scopes = await app.requiredScopes({ activeOnly: !all });
       const clientId = vaultService.get(appVaultKeys(app.profile).clientId) ?? "";
+      const companion = app.companionSp
+        ? { appId: app.companionSp.appId, scopes: await app.companionSp.requiredScopes() }
+        : undefined;
       return ok({
         scopes,
         activeOnly: !all,
-        snippet: buildConsentSetupSnippet(clientId, scopes),
+        snippet: buildConsentSetupSnippet(clientId, scopes, companion),
         clientId,
         clientIdPresent: Boolean(clientId),
       });
