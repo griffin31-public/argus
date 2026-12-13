@@ -13,7 +13,7 @@ function snippet(id,label,code) {
 /** @type {Guide[]} */
 export const guides = [
   {slug:'reporting', title:'Schedule Microsoft 365 reports and email alerts',name:'Reporting',heading:'Get the right email, not every email',
-    description:'Schedule a Microsoft 365 check, decide when it should email and write a message people can act on.',
+    description:'Schedule Microsoft 365 checks, choose when to send alerts, select recipients and compare results across runs.',
     sections:[
       topic('Start with four checks','starter',`<p>The setup wizard offers a starter pack. Pick only the ones your team will act on.</p>
         <dl class="pairs">
@@ -32,9 +32,6 @@ export const guides = [
         <dt>Every run</dt><dd>Use for a regular digest, such as a weekly licence review.</dd>
       </dl><p>Empty reports are skipped by default, even with “Every run”. Maintenance windows mute email without stopping checks.</p>`),
       topic('Choose recipients','groups',`<p>Use <strong>Groups</strong> to keep identity alerts and routine reports in different inboxes. A group can hold addresses or follow a linked Entra group. Send a test before widening the audience.</p>`),
-      topic('Write the email','templates',`<p>Open <strong>Templates → Write</strong>. Write in Markdown and use <strong>Insert field</strong> to add values from the report. Lead with the decision you need, then the details.</p>
-        ${snippet('template-md','Markdown', '---\nformat: markdown\n---\n{{logo}}\n\n# {{reportName}}\n\n{{executiveSummary}}\n\n{{detailsTable}}')}
-        <p>Use <strong>Preview</strong> to check desktop and phone layouts with sample data. Version history lets you return to an earlier template.</p>`),
       topic('Compare runs','history',`<p>Open a run in <strong>Activity</strong> to see the result and delivery status. Compare two runs of a job to see added, changed or removed rows.</p>
         <aside><strong>Unknown is not inactive.</strong> A missing sign-in date is a reason to check the source, not to remove an account.</aside>`),
     ]},

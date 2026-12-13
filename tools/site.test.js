@@ -100,7 +100,7 @@ test('the homepage asks for one install action and ends on the app’s brand pan
 test('self-contained onboarding, operations, automation and rights', async () => {
   for (const [file,strings] of Object.entries({
     install: ['git clone https://github.com/griffin31-public/argus.git','Global Administrator','./install.sh','secrets/argus_master_key','https://localhost:8100','id="qs-docker"','id="qs-bun"','id="qs-prompt"','db:backup','/api/v1/openapi.json','separate worker','auth:reset-password'],
-    reporting: ['{{reportName}}','{{detailsTable}}','Preview','Risky Users · daily','New items'],
+    reporting: ['Choose recipients','Compare runs','Risky Users · daily','New items'],
     automations:['Four solution packs','Ownerless M365 Group &amp; Team Custodian Assignment','Audit','Enforce','Roll back'],
     security:['31 catalog permissions','Mail.Send','Group.ReadWrite.All','Device.ReadWrite.All','AES-256-GCM'],
     disclaimer:['id="privacy"','MIT License','Copyright (c) 2026 Rohi Rikman'],
@@ -108,6 +108,10 @@ test('self-contained onboarding, operations, automation and rights', async () =>
     const html=await read(`${file}.html`);
     for (const text of strings) expect(html.includes(text),`${file}: ${text}`).toBe(true);
   }
+});
+
+test('reporting omits the email editor section and navigation link', async () => {
+  expect(await read('reporting.html')).not.toMatch(/Write the email|#templates|id="templates"|template-md|detailsTable/);
 });
 
 test('changelog shows upcoming changes and only the three most recent releases', async () => {

@@ -5,7 +5,7 @@ Static, product-facing pages for Microsoft 365 administrators. The product sourc
 Six main pages, plus three linked from the footer:
 
 - `/` — centered hero (open-source label, problem-first headline, one line, install tabs: Docker, Bun and a one-line coding-assistant prompt that points at `/llms.txt`) above a real screenshot of the Argus catalog, then the setup wizard’s three steps, three change-control promises and the app’s sign-in brand panel. The page body links to install only through the tabs; the header button and footer column cover the guide. No invented sample data.
-- `/reporting` (including email templates), `/automations`, `/security`, `/install` (Install & operate: setup, troubleshooting, backups, recovery, API) — practical pages with on-page navigation.
+- `/reporting` (including run comparisons), `/automations`, `/security`, `/install` (Install & operate: setup, troubleshooting, backups, recovery, API) — practical pages with on-page navigation.
 - `/catalog` — secondary reference. Closed rows show a name and one line; licence requirements and permissions appear when opened. Direct links take the form `/catalog#item-<id>`; legacy home fragments still resolve with JavaScript.
 - `404.html` — the app’s closed-eye 404 (“Even Argus can’t see this one.”), served by Vercel and the local preview for unknown paths. Not indexed, no canonical URL.
 - Footer: “Brought to you by Griffin31” (32 px wordmark) under the brand and tagline; the bottom row is only “Powered by ☕ caffeine and questionable life choices.”, so “Powered by” appears once. Links to `/changelog` (the three most recent releases), `/why-argus` (one paragraph), `/disclaimer` (data responsibilities and MIT text).
@@ -38,7 +38,7 @@ Edit `tools/home.js`, `tools/guides.js`, `tools/catalog.js`, `tools/shell.js` an
 Current factual reference: `ee43860b2938ac1a62b606a11ef9a742ddb91897`. Check the default release checkout has `container/Dockerfile`, `install.sh` and the account and group setup described in the guides before publication. Do not copy a branch name into public installation commands. Verify release history against `CHANGELOG.md`; `tools/changelog.js` uses dated headings and curated highlights rather than reproducing retired instructions. Label undated changes separately until the release. Keep deferred capabilities out of all public content and metadata.
 
 - Setup and onboarding: `INSTALL.md`, `install.sh`, `docker-compose.yml`, `src/components/setup-card/`, `src/lib/starter-pack.ts` and `src/app/api/onboarding/starter-pack/route.ts`.
-- Reporting: `src/services/executor.ts`, `src/services/report-engine/conditions.ts`, `src/services/dispatch/`, `src/services/graph/groups.ts`, `src/services/bounce/`, `docs/04-Guides/email-templates.md`. Starter-pack schedules (daily and Monday 8:00 AM) come from `src/lib/starter-pack.ts` and `src/lib/schedule.ts`.
+- Reporting: `src/services/executor.ts`, `src/services/report-engine/conditions.ts`, `src/services/dispatch/`, `src/services/graph/groups.ts`, `src/services/bounce/`. Starter-pack schedules (daily and Monday 8:00 AM) come from `src/lib/starter-pack.ts` and `src/lib/schedule.ts`.
 - Changes and consent: `src/services/automations/engine.ts`, `src/services/automations/registry.ts`, `src/services/graph/capabilities.ts`, `src/services/graph/automation-client.ts` and `src/lib/auth/roles.ts`.
 - Operations: `src/db/dao/activity-feed.ts`, `src/services/retention.ts`, `src/lib/openapi/operations.ts`, `docs/04-Guides/BACKUPS.md` and `docs/04-Guides/ADVANCED.md`.
 - Catalog: filter the built-in report YAML as `listCatalogReports()` does. The 28 official definitions include four hidden legacy reports, leaving 24 selectable built-ins including Manual Graph Query. Add two bundled community reports and 19 automation policies. Keep the scope union separate from the new-job count. Refresh `tools/catalog.json` and tests together when the evidence changes.
@@ -59,6 +59,5 @@ The old captures from `5a35a11` are historical. They are intentionally excluded 
 - [ ] `assets/shot-catalog.webp`: recapture the current catalog, origins and filters.
 - [ ] `assets/shot-automations.webp`: recapture the automation overview and Audit state.
 - [ ] `assets/shot-automation-detail.webp`: recapture the matching detail and permission view.
-- [ ] `assets/shot-templates.webp`: recapture Markdown Write, HTML and Preview using a sample report.
 
 `assets/shot-login.webp` is unused and obsolete; leave it out. `assets/hero.webp` and the old Inter files are not part of the current presentation. There is no product recording in this branch.

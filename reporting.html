@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Schedule Microsoft 365 reports and email alerts · Argus</title>
-  <meta name="description" content="Schedule a Microsoft 365 check, decide when it should email and write a message people can act on.">
+  <meta name="description" content="Schedule Microsoft 365 checks, choose when to send alerts, select recipients and compare results across runs.">
   <link rel="canonical" href="https://argus.griffin31.com/reporting">
   <meta name="author" content="Griffin31">
   <meta name="theme-color" content="#101c3d">
@@ -13,14 +13,14 @@
   <meta property="og:site_name" content="Argus">
   <meta property="og:url" content="https://argus.griffin31.com/reporting">
   <meta property="og:title" content="Schedule Microsoft 365 reports and email alerts · Argus">
-  <meta property="og:description" content="Schedule a Microsoft 365 check, decide when it should email and write a message people can act on.">
+  <meta property="og:description" content="Schedule Microsoft 365 checks, choose when to send alerts, select recipients and compare results across runs.">
   <meta property="og:image" content="https://argus.griffin31.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Schedule Microsoft 365 reports and email alerts · Argus">
-  <meta name="twitter:description" content="Schedule a Microsoft 365 check, decide when it should email and write a message people can act on.">
+  <meta name="twitter:description" content="Schedule Microsoft 365 checks, choose when to send alerts, select recipients and compare results across runs.">
   <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -67,9 +67,9 @@
   </div>
 </header>
 <main id="main">
-    <section class="page-head"><div class="wrap"><p class="eyebrow">Reporting</p><h1>Get the right email, not every email</h1><p class="lede">Schedule a Microsoft 365 check, decide when it should email and write a message people can act on.</p></div></section>
+    <section class="page-head"><div class="wrap"><p class="eyebrow">Reporting</p><h1>Get the right email, not every email</h1><p class="lede">Schedule Microsoft 365 checks, choose when to send alerts, select recipients and compare results across runs.</p></div></section>
     <div class="wrap guide-layout">
-      <nav class="rail" aria-label="On this page"><strong>On this page</strong><a href="#starter">Start with four checks</a><a href="#rules">Choose when to send</a><a href="#groups">Choose recipients</a><a href="#templates">Write the email</a><a href="#history">Compare runs</a></nav>
+      <nav class="rail" aria-label="On this page"><strong>On this page</strong><a href="#starter">Start with four checks</a><a href="#rules">Choose when to send</a><a href="#groups">Choose recipients</a><a href="#history">Compare runs</a></nav>
       <div class="guide-text"><section id="starter"><h2><a class="permalink" href="#starter" aria-label="Link to Start with four checks" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Start with four checks</h2><p>The setup wizard offers a starter pack. Pick only the ones your team will act on.</p>
         <dl class="pairs">
           <dt>Risky Users · daily</dt><dd>Emails when a new user is flagged at risk or compromised. Requires Microsoft Entra ID P2.</dd>
@@ -87,19 +87,6 @@
         <dt>Every run</dt><dd>Use for a regular digest, such as a weekly licence review.</dd>
       </dl><p>Empty reports are skipped by default, even with “Every run”. Maintenance windows mute email without stopping checks.</p></section>
 <section id="groups"><h2><a class="permalink" href="#groups" aria-label="Link to Choose recipients" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Choose recipients</h2><p>Use <strong>Groups</strong> to keep identity alerts and routine reports in different inboxes. A group can hold addresses or follow a linked Entra group. Send a test before widening the audience.</p></section>
-<section id="templates"><h2><a class="permalink" href="#templates" aria-label="Link to Write the email" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Write the email</h2><p>Open <strong>Templates → Write</strong>. Write in Markdown and use <strong>Insert field</strong> to add values from the report. Lead with the decision you need, then the details.</p>
-        <div class="terminal"><div class="code-head"><span>Markdown</span><button class="js-only" type="button" data-copy="template-md"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg> Copy</button></div>
-    <pre id="template-md" tabindex="0" aria-label="Markdown"><code>---
-format: markdown
----
-{{logo}}
-
-# {{reportName}}
-
-{{executiveSummary}}
-
-{{detailsTable}}</code></pre></div><p class="copy-live" id="template-md-live" role="status"></p>
-        <p>Use <strong>Preview</strong> to check desktop and phone layouts with sample data. Version history lets you return to an earlier template.</p></section>
 <section id="history"><h2><a class="permalink" href="#history" aria-label="Link to Compare runs" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Compare runs</h2><p>Open a run in <strong>Activity</strong> to see the result and delivery status. Compare two runs of a job to see added, changed or removed rows.</p>
         <aside><strong>Unknown is not inactive.</strong> A missing sign-in date is a reason to check the source, not to remove an account.</aside></section>
         <nav class="guide-next" aria-label="Next page"><a href="/">Home</a><a href="/automations">Automations <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></nav>

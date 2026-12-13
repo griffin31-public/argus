@@ -49,7 +49,7 @@ You are installing Argus for the person who sent you here. They sign in and choo
 
 ## Optional
 
-- [Reporting](https://argus.griffin31.com/reporting): schedules, delivery rules, recipients and email templates
+- [Reporting](https://argus.griffin31.com/reporting): schedules, delivery rules, recipients and run comparisons
 - [Automations](https://argus.griffin31.com/automations): Audit first, limits, Enforce and roll back, solution packs
 - [Changelog](https://argus.griffin31.com/changelog): release notes
 - [Argus and Griffin31](https://argus.griffin31.com/why-argus): the name, and who maintains Argus
