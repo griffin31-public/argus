@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/primitives";
 import { GraphPermissionsTable, type PermissionStatus } from "@/components/graph-permissions-table";
 import { parseAdminConsentReturn, hasBootstrapScopes, AUTHORIZE_CALLBACK_PATH } from "@/lib/graph-consent";
@@ -320,9 +321,9 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
           <Button type="button" variant="outline" size="sm" disabled={testing} onClick={() => void revalidate()} data-testid="recheck-permissions">
             {testing ? "Checking…" : "Re-check"}
           </Button>
-          <a href="/settings/integrations/reporting" className="text-[12px] text-fg-muted underline-offset-2 hover:text-fg hover:underline">
+          <Link href="/settings/integrations?open=reporting" className="text-[12px] text-fg-muted underline-offset-2 hover:text-fg hover:underline">
             Full setup in Settings →
-          </a>
+          </Link>
         </div>
         {Result}
       </div>
