@@ -33,7 +33,7 @@ git checkout vX.Y.Z   # optional: the latest release tag
 
 You need Docker with Compose v2, `git` and `openssl`, and about 2 GB of free memory for the build. There is no image to pull: `install.sh` builds it from this checkout.
 
-`install.sh` creates `.env`, writes the master key to `secrets/argus_master_key`, builds the image, starts Argus with its data in `./data` and `./backups`, and prints the admin password it generated (or set your own with `ARGUS_ADMIN_PASSWORD` in `.env` before the first start; `./install.sh --no-start` creates `.env` without starting). Open `https://localhost:8100` (accept the self-signed certificate warning once), sign in as `admin`, choose your own password, and follow the four-step checklist on the Dashboard.
+`install.sh` creates `.env`, writes the master key to `secrets/argus_master_key`, builds the image, starts Argus with its data in `./data` and `./backups`, and prints the admin password it generated (or set your own with `ARGUS_ADMIN_PASSWORD` in `.env` before the first start, which `install.sh` moves into `secrets/argus_admin_password`; `./install.sh --no-start` creates `.env` without starting). Open `https://localhost:8100` (accept the self-signed certificate warning once), sign in as `admin`, choose your own password, and follow the four-step checklist on the Dashboard.
 
 Keep a copy of `secrets/argus_master_key` in a password manager: it decrypts your stored credentials and backups. Argus listens on this machine only until you set `ARGUS_BIND=0.0.0.0` in `.env` (or use an SSH tunnel). Update with `git fetch --tags && git checkout vX.Y.Z && ./install.sh`.
 

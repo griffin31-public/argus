@@ -140,6 +140,19 @@ describe("first admin from the host", () => {
     accounts.resetAuthState();
   });
 
+  test("an empty ARGUS_ADMIN_PASSWORD_FILE (install.sh always creates one) generates and prints a password", async () => {
+    reset();
+    process.env.ARGUS_ADMIN_PASSWORD_FILE = "/run/secrets/argus_admin_password";
+    const r = await ensureFirstAdmin({ log, read: () => " \n" });
+    expect(r).toMatchObject({ created: true, username: "admin" });
+    expect(r.generatedPassword).toHaveLength(14);
+    expect(lines.join("\n")).toContain(`Admin password: ${r.generatedPassword}`);
+    expect(usersDao.findByUsername("admin")!.mustChangePassword).toBe(true);
+    expect((await accounts.verifyLogin("admin", r.generatedPassword!)).username).toBe("admin");
+    await expect(accounts.verifyLogin("admin", "")).rejects.toThrow();
+    accounts.resetAuthState();
+  });
+
   test("a too-short ARGUS_ADMIN_PASSWORD creates nothing", async () => {
     reset();
     process.env.ARGUS_ADMIN_PASSWORD = "short";
