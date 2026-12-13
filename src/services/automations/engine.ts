@@ -35,8 +35,6 @@ import { getAutomation } from "./registry";
 import { resolveProtectedAccounts } from "./protected-accounts";
 import { lastAuditSinceChange } from "./safety";
 import { renderAutomationRunHtml } from "./helpers";
-import { templatesDao } from "@/db/dao/templates";
-import { AUTOMATION_TEMPLATE_TYPE } from "@/services/report-engine/automation-template";
 import { effectiveSender } from "@/services/graph/capabilities";
 import { deliveryPreflight } from "@/services/job-readiness";
 import { LEGACY_ENTRA_DEVICE_DELETE_ACTION, PartialApplyError, isPartiallyApplied, type AutomationGraphTransport, type PlannedAutomationAction } from "./types";
@@ -391,8 +389,6 @@ export async function runAutomationPolicy(
         primaryDomain: m365Config.primaryDomain,
       });
 
-      // Same template system as reports: the operator-editable automation template (H9 ownership rules).
-      const template = templatesDao.sharedDefault("en", AUTOMATION_TEMPLATE_TYPE);
       const rendered = renderAutomationRunHtml({
         organizationName: orgName,
         policyName: policy.name,
@@ -416,7 +412,7 @@ export async function runAutomationPolicy(
           reason: a.reason,
           errorMessage: a.errorMessage ?? null,
         })),
-      }, template);
+      });
       outputHtml = rendered.html;
 
       // 4. Optional Notification Dispatch (respects notifyOn + maintenance windows).

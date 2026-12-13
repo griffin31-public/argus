@@ -70,7 +70,7 @@ export async function buildSampleRenderInput(opts: {
   jobName?: string;
   executionId?: string;
   timezone?: string;
-  templateVariables?: Record<string, string>;
+  organizationLogo?: string | null;
   dataSource?: "fixture" | "live";
 }): Promise<{ input: RenderInput; pluginVars: string[]; dataMode: "fixture" | "live" }> {
   const executionId = opts.executionId ?? "preview-0000";
@@ -95,7 +95,7 @@ export async function buildSampleRenderInput(opts: {
         addedCount: 2,
         totalCount: 14,
         timezone: opts.timezone,
-        templateVariables: opts.templateVariables,
+        organizationLogo: opts.organizationLogo,
         variables: {
           totalSignIns: 1280,
           failedSignIns: 14,
@@ -173,7 +173,7 @@ export async function buildSampleRenderInput(opts: {
       isFirstRun: dataMode === "live",
       totalCount: count,
       timezone: opts.timezone,
-      templateVariables: opts.templateVariables,
+      organizationLogo: opts.organizationLogo,
       variables: summary.variables,
       rows: summary.rows,
     },

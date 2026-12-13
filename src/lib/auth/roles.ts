@@ -36,8 +36,6 @@ const ANY_ID = "[^/]+";
 const RULES: readonly Rule[] = [
   // Every role manages its own session and password.
   { test: /^\/api\/auth\//, role: "viewer" },
-  // Read-only rendering used by the Template Studio preview.
-  { test: /^\/api\/templates\/preview$/, methods: ["POST"], role: "viewer" },
 
   // Secrets, users, tenant connection and tenant writes: admin only, whatever the method.
   { test: /^\/api\/users(\/|$)/, role: "admin" },

@@ -45,7 +45,6 @@ const jobBaseSchema = z.object({
   scheduleType: z.enum(["preset", "cron"]),
   schedulePreset: z.string().nullable().optional(),
   cronExpression: z.string().nullable().optional(),
-  templateId: z.string().nullable().optional(),
   recipients: z.array(z.string().email()).default([]),
   recipientGroupIds: z.array(z.string().min(1)).default([]),
   conditionalRules: conditionalRulesSchema.default({ mode: "always" }),
@@ -127,22 +126,23 @@ export const protectedPrincipalsSchema = z
   .refine((list) => new Set(list.map((p) => `${p.kind}:${p.value.toLowerCase()}`)).size === list.length, "each entry may appear only once");
 
 /** 200 KB of image, base64-encoded (4/3), plus the data URL prefix. */
-export const TEMPLATE_IMAGE_MAX_CHARS = Math.ceil((200 * 1024 * 4) / 3) + 32;
-const TEMPLATE_IMAGE = /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+\/]+=*$/;
+export const ORG_LOGO_MAX_BYTES = 200 * 1024;
+export const ORG_LOGO_MAX_CHARS = Math.ceil((ORG_LOGO_MAX_BYTES * 4) / 3) + 32;
+const ORG_LOGO_PATTERN = /^data:image\/(png|jpeg|gif);base64,([A-Za-z0-9+/]+=*)$/;
 
-/**
- * Template variables: lower-case names, short text values, and images as PNG/JPEG/GIF
- * data URLs up to 200 KB (used as {{logo}} and the like).
- */
-export const templateVariablesSchema = z
-  .record(
-    z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, "Use lower-case letters, digits and _ (start with a letter)"),
-    z.string().max(TEMPLATE_IMAGE_MAX_CHARS).refine(
-      (v) => !v.startsWith("data:") || TEMPLATE_IMAGE.test(v),
-      "Images must be PNG, JPEG or GIF, 200 KB or smaller",
-    ).refine((v) => v.startsWith("data:") || v.length <= 500, "Text values must be 500 characters or fewer"),
-  )
-  .refine((r) => Object.keys(r).length <= 30, "At most 30 variables");
+function decodedBase64Bytes(b64: string): number {
+  const padding = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
+  return Math.floor((b64.length * 3) / 4) - padding;
+}
+
+/** Optional organization logo: PNG, JPEG or GIF data URL up to 200 KB. */
+export const organizationLogoSchema = z
+  .string()
+  .max(ORG_LOGO_MAX_CHARS, "Logo image must be 200 KB or smaller")
+  .refine((v) => {
+    const m = ORG_LOGO_PATTERN.exec(v);
+    return Boolean(m && decodedBase64Bytes(m[2]) <= ORG_LOGO_MAX_BYTES);
+  }, "Logo must be a PNG, JPEG or GIF image, 200 KB or smaller");
 
 export const settingsInputSchema = z.object({
   globalRecipients: z.array(z.string().email()).optional(),
@@ -155,7 +155,7 @@ export const settingsInputSchema = z.object({
   fromAddress: z.string().email().nullable().optional(),
   replyTo: z.string().email().nullable().optional(),
   organizationDisplayName: z.string().trim().max(120).nullable().optional(),
-  templateVariables: templateVariablesSchema.optional(),
+  organizationLogo: organizationLogoSchema.nullable().optional(),
   // Failure alerts: notify admins after N consecutive failures (0 = disabled).
   alertThreshold: z.number().int().min(0).max(50).optional(),
   suppressEmptyReports: z.boolean().optional(),
@@ -233,25 +233,6 @@ export const webhookInputSchema = z.object({
   enabled: z.boolean().default(true),
 });
 export const webhookUpdateSchema = partialPatch(webhookInputSchema);
-
-export const templateInputSchema = z.object({
-  name: z.string().trim().min(1, "Template name is required").max(120),
-  reportType: z.string().trim().min(1).max(80).default("generic"),
-  subject: z
-    .string()
-    .trim()
-    .min(1, "Subject cannot be blank")
-    .max(300)
-    .refine((s) => !/[\r\n]/.test(s), "Subject must be a single line"),
-  htmlBody: z.string().trim().min(1, "HTML body cannot be blank").max(200_000),
-  textBody: z.string().max(100_000).nullable().optional(),
-  isDefault: z.boolean().default(false),
-  language: z.enum(["en", "he"]).default("en"),
-});
-
-export const templateUpdateSchema = partialPatch(
-  templateInputSchema.omit({ isDefault: true, reportType: true }),
-);
 
 export const recipientGroupCreateSchema = z
   .object({

@@ -8,8 +8,7 @@ process.env.ARGUS_DB_PATH = join(dir, "test.db");
 process.env.ARGUS_MASTER_KEY = "0".repeat(64);
 
 const logsRoute = await import("../src/app/api/logs/route");
-const templatesRoute = await import("../src/app/api/templates/route");
-const templateItemRoute = await import("../src/app/api/templates/[id]/route");
+const settingsRoute = await import("../src/app/api/settings/route");
 const starterPackRoute = await import("../src/app/api/onboarding/starter-pack/route");
 const certRoute = await import("../src/app/api/integrations/[provider]/cert/route");
 const auditRoute = await import("../src/app/api/integrations/[provider]/audit/route");
@@ -19,7 +18,6 @@ const execPreview = await import("../src/app/api/executions/[id]/preview/route")
 const webhooksRoute = await import("../src/app/api/integrations/[provider]/webhooks/route");
 const healthRoute = await import("../src/app/api/health/route");
 const { jobsDao } = await import("../src/db/dao/jobs");
-const { templatesDao } = await import("../src/db/dao/templates");
 const { auditDao } = await import("../src/db/dao/audit");
 const { executionsDao, logsDao } = await import("../src/db/dao/executions");
 const { baselinesDao } = await import("../src/db/dao/baselines");
@@ -52,15 +50,49 @@ test("GET /api/logs filters by execution", async () => {
   expect(body.data.length).toBeGreaterThan(0);
 });
 
-test("templates POST then GET", async () => {
-  const created = await (
-    await templatesRoute.POST(post("http://t/api/templates", { name: "T", subject: "S", htmlBody: "<p>{{count}}</p>" }))
-  ).json();
-  expect(created.success).toBe(true);
-  const list = await (await templatesRoute.GET()).json();
-  // The created custom template + the shared report and automation defaults ensured on GET.
-  expect(list.data.length).toBe(3);
-  expect(list.data.some((t: { reportType: string; isDefault: boolean }) => t.reportType === "*" && t.isDefault)).toBe(true);
+test("PUT /api/settings saves, clears, and validates organizationLogo", async () => {
+  const png = "data:image/png;base64,iVBORw0KGgo=";
+  const saveRes = await settingsRoute.PUT(
+    new Request("http://t/api/settings", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ organizationLogo: png }),
+    }),
+  );
+  expect(saveRes.status).toBe(200);
+  const saveBody = await saveRes.json();
+  expect(saveBody.data.organizationLogo).toBe(png);
+
+  const getBody = await (await settingsRoute.GET()).json();
+  expect(getBody.data.organizationLogo).toBe(png);
+
+  const badMime = await settingsRoute.PUT(
+    new Request("http://t/api/settings", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ organizationLogo: "data:image/svg+xml;base64,PHN2Zz4=" }),
+    }),
+  );
+  expect(badMime.status).toBe(400);
+
+  const tooBig = await settingsRoute.PUT(
+    new Request("http://t/api/settings", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ organizationLogo: `data:image/png;base64,${"A".repeat(280_000)}` }),
+    }),
+  );
+  expect(tooBig.status).toBe(400);
+
+  const clearRes = await settingsRoute.PUT(
+    new Request("http://t/api/settings", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ organizationLogo: null }),
+    }),
+  );
+  expect(clearRes.status).toBe(200);
+  expect((await clearRes.json()).data.organizationLogo).toBeNull();
 });
 
 test("schedule-preview returns next runs", async () => {
@@ -88,31 +120,6 @@ test("webhooks route create + list", async () => {
   expect(created.success).toBe(true);
   const list = await (await webhooksRoute.GET(new Request("http://t"), { params: Promise.resolve({ provider: "m365" }) })).json();
   expect(list.data.length).toBe(1);
-});
-
-test("DELETE /api/templates/:id deletes custom and blocks default", async () => {
-  const def = templatesDao.create({
-    name: "Def",
-    reportType: "risky-users",
-    subject: "S",
-    htmlBody: "<p>D</p>",
-    isDefault: true,
-    language: "en",
-  });
-  const custom = templatesDao.create({
-    name: "Custom",
-    reportType: "risky-users",
-    subject: "S",
-    htmlBody: "<p>C</p>",
-    isDefault: false,
-    language: "en",
-  });
-  const blockRes = await templateItemRoute.DELETE(new Request("http://t"), { params: Promise.resolve({ id: def.id }) });
-  expect(blockRes.status).toBe(400);
-
-  const delRes = await templateItemRoute.DELETE(new Request("http://t"), { params: Promise.resolve({ id: custom.id }) });
-  expect(delRes.status).toBe(200);
-  expect(templatesDao.findById(custom.id)).toBeUndefined();
 });
 
 test("POST /api/onboarding/starter-pack is idempotent", async () => {

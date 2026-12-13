@@ -7,7 +7,6 @@ import {
   IconDashboard,
   IconJobs,
   IconCatalog,
-  IconMail,
   IconSpark,
   IconLogs,
   IconSettings,
@@ -62,7 +61,6 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/jobs", label: "Jobs", icon: IconJobs, also: ["/automations"] },
       // One catalog for read-only reports and tenant-changing automations.
       { href: "/catalog", label: "Catalog", icon: IconCatalog },
-      { href: "/templates", label: "Templates", icon: IconMail, testId: "templates" },
       // AI investigations: agents that read the tenant and report findings.
       { href: "/agents", label: "Investigations", icon: IconSpark, needsAi: true },
     ],

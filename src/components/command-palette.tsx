@@ -61,7 +61,6 @@ export function CommandPalette() {
       { id: "nav-automations-settings", label: "Automation integration", hint: "Settings → Integrations", group: "Navigate", run: go("/settings/integrations/automation") },
       { id: "nav-activity", label: "Activity", hint: "Runs, mail delivery & audit events", group: "Navigate", run: go("/activity") },
       { id: "nav-events", label: "Audit events", hint: "Activity → Events", group: "Navigate", run: go("/activity?area=events") },
-      { id: "nav-templates", label: "Templates", group: "Navigate", run: go("/templates") },
       { id: "nav-settings", label: "Settings", group: "Navigate", run: go("/settings") },
       { id: "act-new-job", label: "New job", hint: "Browse catalog", group: "Actions", run: go("/catalog") },
       { id: "act-new-automation", label: "New automation policy", hint: "Catalog → Automations", group: "Actions", run: go("/catalog?type=automation") },

@@ -67,55 +67,38 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page).toHaveURL(/\/catalog$/);
   });
 
-  test("templates: deep-link previews the shared template as that report (UX-T)", async ({ page }) => {
-    await page.goto("/templates?report=risky-users");
-    // The page opens on Write; Preview shows the one shared template with the deep-linked report data.
-    await expect(page.getByTestId("template-picker")).toContainText("Shared report template");
-    await expect(page.getByTestId("tab-write")).toHaveAttribute("aria-selected", "true");
-    await page.getByTestId("tab-preview").click();
-    await expect(page.getByTestId("preview-report")).toHaveValue("risky-users");
-    const frame = page.frameLocator('iframe[title="preview"]');
-    await expect(frame.locator("body")).toContainText("Risky Users Report", { timeout: 10_000 });
-  });
+  test("settings: Organization logo uploads, previews next to Argus, persists and removes", async ({ page }) => {
+    const pngBytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    );
+    await page.goto("/settings");
+    await expect(page.getByTestId("nav-templates")).toHaveCount(0);
+    await expect(page.getByTestId("row-vars")).toHaveCount(0);
 
-  test("template editor: Templates in the sidebar, Write in Markdown, insert a field, HTML tab", async ({ page }) => {
-    // An organization template variable shows up under Insert field.
-    const put = await page.request.put("/api/settings", { data: { templateVariables: { contact_email: "it@contoso.com" } } });
-    expect(put.ok()).toBeTruthy();
-    try {
-      await page.goto("/dashboard");
-      await page.getByTestId("nav-templates").click();
-      await expect(page).toHaveURL(/\/templates$/);
+    await page.getByTestId("row-org").click();
+    await expect(page.getByTestId("org-panel")).toBeVisible();
+    await page.getByTestId("org-logo-upload").setInputFiles({
+      name: "acme-logo.png",
+      mimeType: "image/png",
+      buffer: pngBytes,
+    });
+    const preview = page.getByTestId("org-logo-preview");
+    await expect(preview).toBeVisible();
+    await expect(preview.getByAltText("Argus")).toBeVisible();
+    await expect(preview.getByAltText("Organization logo")).toBeVisible();
 
-      const frame = page.frameLocator('iframe[title="preview"]');
-      await page.getByTestId("tab-preview").click();
-      await expect(frame.locator("h1").first()).toHaveAttribute("style", /font-size: 20px/, { timeout: 10_000 });
+    await page.getByTestId("save-general").click();
+    await expect(page.getByTestId("org-panel")).toHaveCount(0);
+    await expect(page.getByTestId("row-org")).toContainText("Logo set");
 
-      await page.getByTestId("tab-write").click();
-      const editor = page.getByTestId("editor-markdown");
-      await expect(editor).toBeVisible();
-      // Fields show as labeled pills, not {{code}}.
-      await expect(editor.locator(".cm-field-pill", { hasText: "Report name" }).first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("row-org")).toContainText("Logo set");
 
-      await editor.locator(".cm-content").click();
-      await page.keyboard.press("ControlOrMeta+End");
-      await page.getByTestId("insert-field").click();
-      await page.getByTestId("insert-contact_email").click();
-      await expect(editor.locator(".cm-field-pill", { hasText: "Contact email" })).toBeVisible();
-
-      await page.getByTestId("tab-preview").click();
-      await expect(frame.locator("body")).toContainText("it@contoso.com", { timeout: 10_000 });
-
-      // HTML is a tab: first the HTML made from the Markdown, then by hand if asked.
-      await page.getByTestId("tab-html").click();
-      await expect(page.getByTestId("html-generated")).toContainText("{{reportName}}");
-      await page.getByTestId("to-html").click();
-      await expect(page.getByTestId("editor-html")).toBeVisible();
-      await page.getByTestId("tab-write").click();
-      await expect(page.getByTestId("to-markdown")).toBeVisible();
-    } finally {
-      await page.request.put("/api/settings", { data: { templateVariables: {} } });
-    }
+    await page.getByTestId("row-org").click();
+    await page.getByTestId("org-logo-remove").click();
+    await page.getByTestId("save-general").click();
+    await expect(page.getByTestId("row-org")).not.toContainText("Logo set");
   });
 
   test("settings: General default, Integrations in the sidebar, permissions folded into M365 (UX-S)", async ({ page }) => {
@@ -321,24 +304,6 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page).toHaveURL(/\/jobs\?edit=job(:|%3A).+&paused=no_recipients$/);
     await expect(page.getByTestId("report-panel")).toBeVisible();
     await expect(page.getByTestId("job-error")).toContainText("Saved as paused");
-  });
-
-  test("templates: clone, dirty indicator, and delete custom template", async ({ page }) => {
-    await page.goto("/templates?report=risky-users");
-    await expect(page.getByTestId("editor-markdown")).toBeVisible();
-
-    await page.getByTestId("clone-template").click();
-    await expect(page.getByTestId("template-name")).toHaveValue(/\(copy\)$/);
-    await expect(page.getByTestId("delete-template")).toBeVisible();
-
-    await expect(page.getByTestId("save-template")).toBeDisabled();
-    await page.getByTestId("template-subject").fill("[Custom] {{reportName}}");
-    await expect(page.getByTestId("tab-write")).toHaveText("Write •");
-    await page.getByTestId("save-template").click();
-    await expect(page.getByTestId("template-save-msg")).toContainText("Saved.");
-
-    await page.getByTestId("delete-template").click();
-    await expect(page.getByTestId("delete-template")).toHaveCount(0);
   });
 
   test("setup card: opens from the corner button, walks the steps, and shrinks back on Later / Esc", async ({ page }) => {

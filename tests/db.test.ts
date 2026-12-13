@@ -57,8 +57,6 @@ describe("database", () => {
         "recipient_groups",
         "run_queue",
         "settings",
-        "template_versions",
-        "templates",
         "users",
         "vault",
         "webhooks",

@@ -59,7 +59,6 @@ describe("role policy table", () => {
     expect(requiredRole("POST", "/api/automations/actions/a1/rollback")).toBe("admin");
     expect(requiredRole("POST", "/api/recipient-groups")).toBe("admin");
     expect(requiredRole("POST", "/api/auth/password")).toBe("viewer");
-    expect(requiredRole("POST", "/api/templates/preview")).toBe("viewer");
   });
 
   test("rank helpers", () => {

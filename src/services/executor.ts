@@ -12,7 +12,6 @@ import { maintenanceWindowsDao } from "@/db/dao/maintenance-windows";
 import { toKeyedRows, diffRows } from "@/services/report-engine/diff";
 import { isIncomplete, notReadByReason } from "@/plugins/yaml-reports";
 import { renderReport, renderSubject, type RenderInput } from "@/services/report-engine/default-template";
-import { templatesDao } from "@/db/dao/templates";
 import { executionsDao } from "@/db/dao/executions";
 import { executionRowsDao, INCOMPLETE_RUN_MARK } from "@/db/dao/execution-rows";
 import { baselinesDao } from "@/db/dao/baselines";
@@ -270,12 +269,10 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       removedCount: diffRemoved,
       totalCount: summary.count,
       timezone: settings.timezone,
-      templateVariables: settings.templateVariables,
+      organizationLogo: settings.organizationLogo,
     };
-    const template = templatesDao.resolve(job.templateId);
-    if (template) log("info", `Using template "${template.name}"`);
-    const html = renderReport(renderInput, template?.htmlBody);
-    const subject = renderSubject(renderInput, template?.subject);
+    const html = renderReport(renderInput);
+    const subject = renderSubject(renderInput);
 
     // 6. Record baseline metric for future runs; prune old data at most once/day
     // (a full scan every execution was wasteful — AC-S4).

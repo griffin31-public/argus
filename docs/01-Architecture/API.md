@@ -185,21 +185,6 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `POST` | `/api/ai/notice` | Accept the experimental-feature notice, which unlocks provider setup. |
 | `POST` | `/api/ai/test` | Send one tiny prompt to the saved model. |
 
-### Templates
-
-| Method | Path | What it does |
-|---|---|---|
-| `GET` | `/api/templates` | All email templates. |
-| `POST` | `/api/templates` | Create a template. |
-| `POST` | `/api/templates/preview` | Render a template body (html\|text) with fixture or live M365 data. |
-| `POST` | `/api/templates/test-send` | Email current template draft with sample/live telemetry. |
-| `GET` | `/api/templates/{id}` | One template. |
-| `PUT` | `/api/templates/{id}` | Save a template (the previous version is kept). |
-| `DELETE` | `/api/templates/{id}` | Delete a custom template. |
-| `POST` | `/api/templates/{id}/reset` | Restore built-in defaults (snapshots prior version). |
-| `GET` | `/api/templates/{id}/versions` | Prior snapshots, newest first. |
-| `POST` | `/api/templates/{id}/versions/{versionId}/revert` | Restore a previous snapshot's content. |
-
 ### Recipients & directory
 
 | Method | Path | What it does |

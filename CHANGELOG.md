@@ -6,6 +6,8 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+**Upgrading: Templates removed & Organization logo moved.** Migration 0037 removes the `/templates` studio, custom email templates, and Template variables. Any `logo` image previously saved in Template variables is migrated automatically to **Settings → Organization** and shown alongside the Argus logo in report emails. All report and automation emails now use Argus's built-in layout.
+
 **Upgrading: sign-in changes.** Migration 0035 runs on the first start and changes who can sign in.
 Read this before you update.
 

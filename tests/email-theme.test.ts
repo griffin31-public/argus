@@ -82,9 +82,10 @@ describe("email theme file", () => {
     expect(loadEmailRules().get("h1")).toEndWith(";color: blue");
   });
 
-  test("HTML templates are not themed", () => {
+  test("built-in report emails are themed; plain HTML is not", () => {
     theme("h1 { color: #b91c1c }");
-    expect(renderReport(input)).not.toContain("#b91c1c");
+    expect(renderReport(input)).toContain("#b91c1c");
+    expect(renderReport(input, "<h1>{{reportName}}</h1>")).not.toContain("#b91c1c");
   });
 });
 

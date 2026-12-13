@@ -48,7 +48,18 @@ describe("backup (P5)", () => {
 
   test("rejects a malformed payload without writing", () => {
     expect(() => importBackup({ version: 2 })).toThrow();
-    expect(() => importBackup({ version: 1, jobs: "nope", templates: [] })).toThrow();
+    expect(() => importBackup({ version: 1, jobs: "nope" })).toThrow();
+  });
+
+  test("round-trips organizationLogo", () => {
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    settingsDao.update({ organizationLogo: png });
+    const snapshot = exportBackup();
+    expect(snapshot.settings.organizationLogo).toBe(png);
+
+    settingsDao.update({ organizationLogo: null });
+    importBackup(snapshot);
+    expect(settingsDao.get().organizationLogo).toBe(png);
   });
 
   test("round-trips maintenance windows and alerting settings", () => {
@@ -163,7 +174,6 @@ describe("backup import safety (H6)", () => {
           scheduleType: "preset" as const,
           schedulePreset: "daily",
           cronExpression: null,
-          templateId: null as string | null,
           recipients: [] as string[],
           recipientGroupIds: [] as string[],
           conditionalRules: { mode: "always" as const },
@@ -179,7 +189,7 @@ describe("backup import safety (H6)", () => {
   }
 
   test("preview writes nothing and reports plan + integration context", () => {
-    const bundle = bundleWithActiveJob("h6-preview-job", { templateId: "tpl-does-not-exist", recipientGroupIds: ["grp-missing"] });
+    const bundle = bundleWithActiveJob("h6-preview-job", { recipientGroupIds: ["grp-missing"] });
     bundle.settings = { ...bundle.settings, timezone: "Asia/Jerusalem" };
     const jobsBefore = jobsDao.findAll().length;
     const settingsBefore = JSON.stringify(settingsDao.get());
@@ -197,12 +207,6 @@ describe("backup import safety (H6)", () => {
     expect(item?.importedStatus).toBe("disabled");
     expect(p.jobs.scheduled).toBeGreaterThanOrEqual(1);
     expect(p.settingsChanges).toContain("timezone");
-    expect(p.missingReferences).toContainEqual({
-      ownerId: "h6-preview-job",
-      ownerName: "Imported h6-preview-job",
-      kind: "template",
-      refId: "tpl-does-not-exist",
-    });
     expect(p.missingReferences.some((m) => m.kind === "recipientGroup" && m.refId === "grp-missing")).toBe(true);
     expect(p.integration.provider).toBe("microsoft365");
     expect(p.integration.connected).toBe(false);
@@ -282,10 +286,19 @@ describe("backup import safety (H6)", () => {
     expect(settingsDao.get().masterKeyHash).toBe(before);
   });
 
-  test("import with a missing template is rejected without writing", () => {
-    const bundle = bundleWithActiveJob("h6-missing-tpl", { templateId: "nope-template" });
-    expect(() => importBackup(bundle, {}, spyDeps().deps)).toThrow(/missing template/);
-    expect(jobsDao.findById("h6-missing-tpl")).toBeUndefined();
+  test("legacy backup ignores templates/templateId and migrates templateVariables.logo", () => {
+    settingsDao.update({ organizationLogo: null });
+    const legacyLogo = "data:image/png;base64,iVBORw0KGgo=";
+    const bundle = bundleWithActiveJob("h6-legacy-tpl", { templateId: "old-tpl-id" });
+    (bundle as unknown as Record<string, unknown>).templates = [{ id: "old-tpl-id", name: "Old" }];
+    (bundle.settings as unknown as Record<string, unknown>).templateVariables = {
+      logo: legacyLogo,
+      contact_email: "ops@acme.com",
+    };
+    const res = importBackup(bundle, {}, spyDeps().deps);
+    expect(res.jobs).toBe(1);
+    expect(jobsDao.findById("h6-legacy-tpl")?.name).toBe("Imported h6-legacy-tpl");
+    expect(settingsDao.get().organizationLogo).toBe(legacyLogo);
   });
 
   test("POST /api/backup?mode=preview returns a preview and writes nothing", async () => {

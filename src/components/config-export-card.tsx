@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/primitives";
 import { BackupImportPreview, type ImportPreviewData } from "@/components/backup-import-preview";
 
-/** Settings → Backups: export / import the configuration (jobs, templates, non-secret settings) as JSON. */
+/** Settings → Backups: export / import the configuration (jobs, non-secret settings) as JSON. */
 export function ConfigExportCard() {
   const [importMsg, setImportMsg] = useState<string | null>(null);
   const [pendingImport, setPendingImport] = useState<{ text: string; preview: ImportPreviewData } | null>(null);
@@ -45,7 +45,7 @@ export function ConfigExportCard() {
     setPendingImport(null);
     setImportMsg(
       body.success
-        ? `Imported ${body.data.imported.jobs} job(s) (paused), ${body.data.imported.templates} template(s)${body.data.imported.maintenanceWindows ? `, ${body.data.imported.maintenanceWindows} window(s)` : ""}. Enable jobs from the dashboard when ready.`
+        ? `Imported ${body.data.imported.jobs} job(s) (paused)${body.data.imported.maintenanceWindows ? `, ${body.data.imported.maintenanceWindows} window(s)` : ""}. Enable jobs from the dashboard when ready.`
         : `Import error: ${body.error?.message ?? "failed"}`,
     );
   }
@@ -53,7 +53,7 @@ export function ConfigExportCard() {
   return (
     <div className="space-y-3" data-testid="config-export-card">
         <p className="text-xs text-fg-muted/80 leading-relaxed">
-          Export jobs, templates, and non-secret settings as JSON. Credentials and the master key are never included. Import shows a preview first, upserts by id, keeps settings the file doesn&apos;t carry, and lands every job paused.
+          Export jobs and non-secret settings as JSON. Credentials and the master key are never included. Import shows a preview first, upserts by id, keeps settings the file doesn&apos;t carry, and lands every job paused.
         </p>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={doExport} data-testid="export-backup">Export</Button>

@@ -1,6 +1,5 @@
 import { getDb } from "@/db/client";
 import { jobsDao } from "@/db/dao/jobs";
-import { templatesDao } from "@/db/dao/templates";
 import { settingsDao } from "@/db/dao/settings";
 import { maintenanceWindowsDao } from "@/db/dao/maintenance-windows";
 import { recipientGroupsDao } from "@/db/dao/recipient-groups";
@@ -8,15 +7,16 @@ import { integrationsDao } from "@/db/dao/integrations";
 import { automationPoliciesDao } from "@/db/dao/automations";
 import { addOrReplaceJob, removeAutomationPolicy, removeJob, rescheduleAll } from "@/services/scheduler";
 import { ValidationError } from "@/lib/errors";
-import type { AutomationPolicy, Job, MaintenanceWindow, ProtectedPrincipal, RecipientGroup, Settings, Template } from "@/db/schema";
-import { protectedPrincipalsSchema } from "@/lib/validation";
+import type { AutomationPolicy, Job, MaintenanceWindow, ProtectedPrincipal, RecipientGroup, Settings } from "@/db/schema";
+import { organizationLogoSchema, protectedPrincipalsSchema } from "@/lib/validation";
 
-/** Portable config snapshot — jobs + templates + maintenance windows + recipient groups + automation policies + non-secret settings. NEVER includes vault credentials or the master key (BK-1). */
+/** Portable config snapshot — jobs + maintenance windows + recipient groups + automation policies + non-secret settings. NEVER includes vault credentials or the master key (BK-1). */
 export interface BackupPayload {
   version: 1;
   exportedAt: string;
   jobs: Job[];
-  templates: Template[];
+  /** Legacy field accepted (and ignored) when importing bundles from older versions. */
+  templates?: unknown[];
   maintenanceWindows?: MaintenanceWindow[];
   recipientGroups?: RecipientGroup[];
   automationPolicies?: AutomationPolicy[];
@@ -30,6 +30,7 @@ export interface BackupPayload {
     fromAddress: string | null;
     replyTo: string | null;
     organizationDisplayName?: string | null;
+    organizationLogo?: string | null;
     alertThreshold?: number;
     suppressEmptyReports?: boolean;
     protectedPrincipals?: ProtectedPrincipal[];
@@ -43,7 +44,6 @@ export function exportBackup(): BackupPayload {
     version: 1,
     exportedAt: new Date().toISOString(),
     jobs: jobsDao.findAll(),
-    templates: templatesDao.findAll(),
     maintenanceWindows: maintenanceWindowsDao.list(),
     recipientGroups: recipientGroupsDao.findAll(),
     automationPolicies: automationPoliciesDao.findAll(),
@@ -57,6 +57,7 @@ export function exportBackup(): BackupPayload {
       fromAddress: s.fromAddress,
       replyTo: s.replyTo,
       organizationDisplayName: s.organizationDisplayName ?? null,
+      organizationLogo: s.organizationLogo ?? null,
       alertThreshold: s.alertThreshold,
       suppressEmptyReports: s.suppressEmptyReports,
       protectedPrincipals: s.protectedPrincipals,
@@ -69,8 +70,8 @@ export function exportBackup(): BackupPayload {
 function assertValid(p: unknown): asserts p is BackupPayload {
   const b = p as Partial<BackupPayload>;
   if (!b || b.version !== 1) throw new ValidationError("Unsupported or missing backup version");
-  if (!Array.isArray(b.jobs) || !Array.isArray(b.templates)) throw new ValidationError("Backup must include jobs[] and templates[]");
-  if (b.jobs.some((j) => !j?.id) || b.templates.some((t) => !t?.id)) throw new ValidationError("Every job and template needs an id");
+  if (!Array.isArray(b.jobs)) throw new ValidationError("Backup must include jobs[]");
+  if (b.jobs.some((j) => !j?.id)) throw new ValidationError("Every job needs an id");
   if (b.maintenanceWindows !== undefined) {
     if (!Array.isArray(b.maintenanceWindows)) throw new ValidationError("maintenanceWindows must be an array");
     if (b.maintenanceWindows.some((w) => !w?.id)) throw new ValidationError("Every maintenance window needs an id");
@@ -99,6 +100,7 @@ const IMPORTABLE_SETTINGS = [
   "fromAddress",
   "replyTo",
   "organizationDisplayName",
+  "organizationLogo",
   "alertThreshold",
   "suppressEmptyReports",
   "protectedPrincipals",
@@ -121,10 +123,22 @@ function isEmptyValue(v: unknown): boolean {
 export function settingsPatchFor(bundle: Partial<BackupPayload["settings"]> | undefined, current: Settings): SettingsPatch {
   const patch: Record<string, unknown> = {};
   if (!bundle || typeof bundle !== "object") return patch;
+
+  const legacyVars = (bundle as { templateVariables?: unknown }).templateVariables;
+  const legacyLogo =
+    legacyVars && typeof legacyVars === "object" && !Array.isArray(legacyVars)
+      ? (legacyVars as Record<string, unknown>).logo
+      : undefined;
+  const effectiveBundle: Partial<BackupPayload["settings"]> =
+    isEmptyValue(bundle.organizationLogo) && typeof legacyLogo === "string" && organizationLogoSchema.safeParse(legacyLogo).success
+      ? { ...bundle, organizationLogo: legacyLogo }
+      : bundle;
+
   for (const key of IMPORTABLE_SETTINGS) {
-    if (!Object.prototype.hasOwnProperty.call(bundle, key)) continue;
-    const next = bundle[key];
+    if (!Object.prototype.hasOwnProperty.call(effectiveBundle, key)) continue;
+    const next = effectiveBundle[key];
     if (next === undefined) continue;
+    if (key === "organizationLogo" && next !== null && !organizationLogoSchema.safeParse(next).success) continue;
     if (key === "protectedPrincipals" && !protectedPrincipalsSchema.safeParse(next).success) continue;
     if (key === "protectedMode" && next !== "report" && next !== "skip") continue;
     const cur = current[key];
@@ -155,19 +169,18 @@ export interface ImportMissingReference {
   /** Job id (or "settings" for global recipient groups) that holds the dangling reference. */
   ownerId: string;
   ownerName: string;
-  kind: "template" | "recipientGroup";
+  kind: "recipientGroup";
   refId: string;
 }
 
 export interface ImportPreview {
   exportedAt: string | null;
   jobs: { create: number; update: number; scheduled: number; items: ImportPreviewJob[] };
-  templates: { create: number; update: number; items: ImportPreviewItem[] };
   recipientGroups: { create: number; update: number; items: ImportPreviewItem[] };
   maintenanceWindows: { create: number; update: number; items: ImportPreviewItem[] };
   /** Settings keys the import would change on the target (values stay out of the preview). */
   settingsChanges: string[];
-  /** References satisfied by neither the bundle nor the target DB. Missing templates block the import. */
+  /** References satisfied by neither the bundle nor the target DB. */
   missingReferences: ImportMissingReference[];
   /** Read-only target context — never includes credentials. */
   integration: { provider: "microsoft365"; status: "connected" | "disconnected" | "error"; connected: boolean };
@@ -193,15 +206,10 @@ function importedStatus(j: Job, activate: boolean): Job["status"] {
 }
 
 function findMissingReferences(p: BackupPayload): ImportMissingReference[] {
-  const bundleTemplates = new Set(p.templates.map((t) => t.id));
   const bundleGroups = new Set((p.recipientGroups ?? []).map((g) => g.id));
-  const templateExists = (id: string) => bundleTemplates.has(id) || !!templatesDao.findById(id);
   const groupExists = (id: string) => bundleGroups.has(id) || !!recipientGroupsDao.findById(id);
   const missing: ImportMissingReference[] = [];
   for (const j of p.jobs) {
-    if (j.templateId && !templateExists(j.templateId)) {
-      missing.push({ ownerId: j.id, ownerName: j.name, kind: "template", refId: j.templateId });
-    }
     for (const g of Array.isArray(j.recipientGroupIds) ? j.recipientGroupIds : []) {
       if (!groupExists(g)) missing.push({ ownerId: j.id, ownerName: j.name, kind: "recipientGroup", refId: g });
     }
@@ -229,7 +237,6 @@ export function previewImport(payload: unknown, opts: { activate?: boolean } = {
   return {
     exportedAt: typeof payload.exportedAt === "string" ? payload.exportedAt : null,
     jobs: { create: jobs.create, update: jobs.update, scheduled: jobItems.filter((j) => j.scheduled).length, items: jobItems },
-    templates: summarize(payload.templates, (id) => !!templatesDao.findById(id)),
     recipientGroups: summarize(payload.recipientGroups ?? [], (id) => !!recipientGroupsDao.findById(id)),
     maintenanceWindows: summarize(payload.maintenanceWindows ?? [], (id) => !!maintenanceWindowsDao.findById(id)),
     settingsChanges: Object.keys(settingsPatchFor(payload.settings, settingsDao.get())),
@@ -250,7 +257,6 @@ const defaultDeps: BackupDeps = { addOrReplaceJob, removeJob, rescheduleAll };
 
 export interface ImportCounts {
   jobs: number;
-  templates: number;
   maintenanceWindows: number;
   recipientGroups: number;
   /** Jobs the import left paused (all of them unless `activate` was requested). */
@@ -275,25 +281,10 @@ export function importBackup(
   assertValid(payload);
   const activate = opts.activate === true;
 
-  // A dangling templateId would fail the FK mid-transaction; reject up front with a clear message.
-  const missingTemplates = findMissingReferences(payload).filter((m) => m.kind === "template");
-  if (missingTemplates.length) {
-    throw new ValidationError(
-      `Backup references missing template(s): ${[...new Set(missingTemplates.map((m) => m.refId))].join(", ")}`,
-    );
-  }
-
   const before = settingsDao.get();
   const settingsPatch = settingsPatchFor(payload.settings, before);
 
   const counts = getDb().transaction(() => {
-    // Templates first — jobs reference templateId.
-    let templates = 0;
-    for (const t of payload.templates) {
-      if (templatesDao.findById(t.id)) templatesDao.update(t.id, t);
-      else templatesDao.create(t);
-      templates++;
-    }
     let recipientGroups = 0;
     for (const g of payload.recipientGroups ?? []) {
       if (recipientGroupsDao.findById(g.id)) recipientGroupsDao.update(g.id, g);
@@ -303,7 +294,9 @@ export function importBackup(
     let jobs = 0;
     let pausedJobs = 0;
     for (const j of payload.jobs) {
-      const row = { ...j, status: importedStatus(j, activate) };
+      const { templateId: _legacyTemplateId, ...rest } = j as Job & { templateId?: unknown };
+      void _legacyTemplateId;
+      const row = { ...rest, status: importedStatus(j, activate) };
       if (row.status === "disabled") pausedJobs++;
       if (jobsDao.findById(j.id)) jobsDao.update(j.id, row);
       else jobsDao.create(row);
@@ -323,7 +316,7 @@ export function importBackup(
       automationPolicies++;
     }
     if (Object.keys(settingsPatch).length) settingsDao.update(settingsPatch);
-    return { jobs, templates, maintenanceWindows: windows, recipientGroups, pausedJobs, automationPolicies };
+    return { jobs, maintenanceWindows: windows, recipientGroups, pausedJobs, automationPolicies };
   });
 
   // Scheduler sync after commit so failed imports never mutate live timers.

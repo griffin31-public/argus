@@ -8,11 +8,9 @@ import {
   parseEmailTheme,
   parseMarkdownTemplate,
 } from "@/services/report-engine/markdown";
-import { renderReport, type RenderInput } from "@/services/report-engine/default-template";
+import { buildLogoHtml, renderReport, type RenderInput } from "@/services/report-engine/default-template";
 import { inlineDataImages } from "@/services/dispatch/email";
-import { templateVariablesSchema } from "@/lib/validation";
-import { MANAGED_DEFAULT_CONTENT } from "@/services/report-engine/managed-template";
-import { fieldLabel } from "@/lib/template-fields";
+import { organizationLogoSchema } from "@/lib/validation";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -30,15 +28,12 @@ const input: RenderInput = {
   rows: [{ user: "a@contoso.com" }],
 };
 
-describe("Markdown templates", () => {
-  test("front matter marks a Markdown template; HTML templates have none", () => {
+describe("Markdown report emails & co-branded logo", () => {
+  test("front matter marks a Markdown layout; HTML strings have none", () => {
     expect(parseMarkdownTemplate("---\nformat: markdown\n---\n# Hi")).toEqual({ body: "# Hi" });
     expect(parseMarkdownTemplate("---\n---\nbody")).toEqual({ body: "body" });
     expect(isMarkdownTemplate("<table></table>")).toBe(false);
-  });
-
-  test("the shipped default template is Markdown", () => {
-    expect(isMarkdownTemplate(MANAGED_DEFAULT_CONTENT.htmlBody)).toBe(true);
+    expect(isMarkdownTemplate(STARTER_MARKDOWN_TEMPLATE)).toBe(true);
   });
 
   test("the one email style covers the email box, headings and table cells", () => {
@@ -61,65 +56,60 @@ describe("Markdown templates", () => {
   });
 
   test("tokens survive Markdown untouched, and a block token is not wrapped in <p>", () => {
-    const html = markdownToEmailHtml({ body: "# {{report_name}}\n\n{{detailsTable}}\n\n![x]({{logo_url}})" }, parseEmailTheme("h1 { color: red }"));
+    const html = markdownToEmailHtml({ body: "# {{report_name}}\n\n{{detailsTable}}" }, parseEmailTheme("h1 { color: red }"));
     expect(html).toContain('<h1 style="color: red">{{report_name}}</h1>');
     expect(html).toContain("\n{{detailsTable}}\n");
-    expect(html).toContain('src="{{logo_url}}"');
   });
 
-  test("a Markdown report email is styled, filled in, and escapes values", () => {
-    const html = renderReport(
-      { ...input, templateVariables: { contact_email: "it@contoso.com", logo: PNG } },
-      STARTER_MARKDOWN_TEMPLATE,
-    );
+  test("without an org logo, report emails render the Argus logo alone (1 inline CID)", () => {
+    const html = renderReport(input);
     expect(html).toContain(">Risky users</h1>");
     expect(html).toContain("3 users &lt;need&gt; a look");
-    expect(html).toContain(`<img src="${PNG}" alt="logo"`);
     expect(html).toContain("a@contoso.com");
-    expect(html).toMatch(/<h1 style="font-size: 20px/);
+    expect(html).toContain('alt="Argus"');
+    expect(html).not.toContain('alt="Organization logo"');
     expect(html).not.toContain("{{");
+
+    const inlined = inlineDataImages(html);
+    expect(inlined.attachments).toHaveLength(1);
+    expect(inlined.html).toContain('src="cid:argus-img-1"');
   });
 
-  test("HTML templates render as before, and template variables work there too", () => {
-    const html = renderReport({ ...input, templateVariables: { contact_email: "it@contoso.com" } }, "<p>{{reportName}} {{contact_email}}</p>");
-    expect(html).toContain("<p>Risky users it@contoso.com</p>");
+  test("with an org logo, report emails co-brand Argus + divider + org logo (2 inline CIDs)", () => {
+    const html = renderReport({ ...input, organizationLogo: PNG });
+    expect(html).toContain('alt="Argus"');
+    expect(html).toContain("width:1px;height:28px;background:#e2e8f0");
+    expect(html).toContain(`<img src="${PNG}" alt="Organization logo"`);
+
+    const inlined = inlineDataImages(html);
+    expect(inlined.attachments).toHaveLength(2);
+    expect(inlined.html).toContain('src="cid:argus-img-1"');
+    expect(inlined.html).toContain('src="cid:argus-img-2"');
   });
 
-  test("data images become inline attachments for Outlook", () => {
-    const { html, attachments } = inlineDataImages(`<img src="${PNG}" alt="Logo">`);
-    expect(html).toBe('<img src="cid:argus-img-1" alt="Logo">');
-    expect(attachments).toHaveLength(1);
-    expect(attachments[0]).toMatchObject({ contentType: "image/png", contentId: "argus-img-1", isInline: true });
+  test("invalid org logo falls back to the Argus logo alone", () => {
+    const logoHtml = buildLogoHtml("data:image/svg+xml;base64,PHN2Zz4=");
+    expect(logoHtml).toContain('alt="Argus"');
+    expect(logoHtml).not.toContain("Organization logo");
   });
 
-  test("template variables: names, text length and image types are checked", () => {
-    expect(templateVariablesSchema.safeParse({ contact_email: "a@b.c", logo: PNG }).success).toBe(true);
-    expect(templateVariablesSchema.safeParse({ "Bad-Name": "x" }).success).toBe(false);
-    expect(templateVariablesSchema.safeParse({ logo: "data:image/svg+xml;base64,PHN2Zz4=" }).success).toBe(false);
-    expect(templateVariablesSchema.safeParse({ note: "x".repeat(501) }).success).toBe(false);
+  test("organizationLogoSchema validates MIME types and 200 KB limit", () => {
+    expect(organizationLogoSchema.safeParse(PNG).success).toBe(true);
+    expect(organizationLogoSchema.safeParse("data:image/jpeg;base64,/9j/").success).toBe(true);
+    expect(organizationLogoSchema.safeParse("data:image/gif;base64,R0lGODlh").success).toBe(true);
+    expect(organizationLogoSchema.safeParse("data:image/svg+xml;base64,PHN2Zz4=").success).toBe(false);
+    expect(organizationLogoSchema.safeParse("https://example.com/logo.png").success).toBe(false);
+    expect(organizationLogoSchema.safeParse(`data:image/png;base64,${"A".repeat(280_000)}`).success).toBe(false);
   });
-});
 
-test("a text token alone on a line stays a styled paragraph", () => {
-  const html = markdownToEmailHtml({ body: "{{executiveSummary}}\n\n{{detailsTable}}" }, parseEmailTheme("p { color: red }"));
-  expect(html).toContain('<p style="color: red">{{executiveSummary}}</p>');
-  expect(html).toContain("\n{{detailsTable}}\n");
-});
+  test("a text token alone on a line stays a styled paragraph", () => {
+    const html = markdownToEmailHtml({ body: "{{executiveSummary}}\n\n{{detailsTable}}" }, parseEmailTheme("p { color: red }"));
+    expect(html).toContain('<p style="color: red">{{executiveSummary}}</p>');
+    expect(html).toContain("\n{{detailsTable}}\n");
+  });
 
-test("the default template leaves no empty paragraph", () => {
-  const html = renderReport(input, STARTER_MARKDOWN_TEMPLATE);
-  expect(html).not.toMatch(/<p[^>]*>\s*<\/p>/);
-});
-
-test("fields get friendly names in the editor", () => {
-  expect(fieldLabel("reportName")).toBe("Report name");
-  expect(fieldLabel("failedSignIns")).toBe("Failed sign ins");
-  expect(fieldLabel("contact_email")).toBe("Contact email");
-});
-
-test("without an uploaded logo, {{logo}} shows the Argus logo; an uploaded one wins", () => {
-  expect(renderReport(input, STARTER_MARKDOWN_TEMPLATE)).toContain('alt="Argus"');
-  const own = renderReport({ ...input, templateVariables: { logo: PNG } }, STARTER_MARKDOWN_TEMPLATE);
-  expect(own).toContain(`<img src="${PNG}" alt="logo"`);
-  expect(own).not.toContain('alt="Argus"');
+  test("the built-in layout leaves no empty paragraph", () => {
+    const html = renderReport(input);
+    expect(html).not.toMatch(/<p[^>]*>\s*<\/p>/);
+  });
 });
