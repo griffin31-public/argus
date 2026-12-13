@@ -82,6 +82,16 @@ USER 1000:1000
 # listens on 127.0.0.1:8180 inside the container only.
 EXPOSE 8100
 
+# What this image runs, passed in by install.sh (git commit, its date, the branch).
+# Last on purpose: a new commit doesn't throw away the cached layers above. Empty
+# when built some other way; the portal then says "Version unknown".
+ARG ARGUS_COMMIT=""
+ARG ARGUS_COMMIT_DATE=""
+ARG ARGUS_BRANCH=""
+ENV ARGUS_COMMIT=${ARGUS_COMMIT} \
+    ARGUS_COMMIT_DATE=${ARGUS_COMMIT_DATE} \
+    ARGUS_BRANCH=${ARGUS_BRANCH}
+
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
   CMD ["bun", "/usr/local/lib/argus/healthcheck.ts"]
 

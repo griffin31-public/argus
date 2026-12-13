@@ -22,6 +22,33 @@ export interface ProtectedPrincipal {
   /** Break-glass account or group: the default for the Conditional Access guardrails. */
   breakGlass?: boolean;
 }
+/** The last answer of the update check against GitHub's main (src/services/update/check.ts). */
+export interface UpdateCheckResult {
+  /** When Argus last asked GitHub (ISO). */
+  checkedAt: string;
+  /** The running commit that was compared with main. */
+  commit: string;
+  /**
+   * up-to-date: main has nothing newer · available: main has newer changes ·
+   * custom: the commit isn't on main (a fork or local changes) · unreachable: GitHub didn't answer.
+   */
+  state: "up-to-date" | "available" | "custom" | "unreachable";
+  /** available: how many changes main has that this install doesn't. */
+  behindBy?: number;
+  /** available: the newest commit on main and its date (ISO). */
+  latestCommit?: string;
+  latestDate?: string;
+  /** available: the newest change titles, newest first (at most 10). */
+  changes?: { sha: string; title: string; date: string }[];
+  /** available: database migrations among the changes. */
+  migrations?: number;
+  /** available: the "Upgrading" notes added to CHANGELOG.md, as Markdown. */
+  upgradeNotes?: string;
+  /** available: GitHub truncated the compare commits or files list, so notes/migrations may be incomplete. */
+  truncated?: boolean;
+  /** unreachable: a short reason. */
+  error?: string;
+}
 export type Tags = string[];
 export interface CachedGroupMember {
   id?: string;
@@ -312,6 +339,10 @@ export const settings = sqliteTable("settings", {
   // Accounts and apps no automation may change, and how runs show them ("report": a skipped line, "skip": only a count).
   protectedPrincipals: text("protected_principals", { mode: "json" }).$type<ProtectedPrincipal[]>().notNull().default([]),
   protectedMode: text("protected_mode", { enum: ["report", "skip"] }).notNull().default("report"),
+  // Twice a day, ask GitHub whether main has newer changes (Settings switch; ARGUS_UPDATE_CHECK=off wins).
+  updateCheckEnabled: integer("update_check_enabled", { mode: "boolean" }).notNull().default(true),
+  // The last answer of that check (src/services/update/check.ts), read by every page instead of GitHub.
+  updateCheck: text("update_check", { mode: "json" }).$type<UpdateCheckResult>(),
 });
 
 /** User accounts (username + password). Passwords are argon2id hashes (Bun.password). */

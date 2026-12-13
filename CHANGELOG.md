@@ -24,6 +24,12 @@ Read this before you update.
 - **Invitations and forgot-password emails are gone.** Links already sent no longer work.
 
 ### Added
+- **Updates from the terminal and the portal** — `./install.sh update` updates to the newest `main`: it
+  checks `.env` against the new settings, builds while Argus runs, copies the database during a short stop,
+  starts the new version and goes back to the old one and the copy if it doesn't come up. `./install.sh
+  rollback` goes back by hand. The sidebar shows **Updated &lt;date&gt;** and opens an update panel with
+  what's new on GitHub (checked twice a day, `ARGUS_UPDATE_CHECK=off` to stop) and, for admins on a Linux
+  server where `./install.sh updater on` was run, an **Update now** button.
 - **Email theme file** — put an `email-theme.css` next to the database (`data/` in Docker) to change how
   Markdown emails look, with no code change; it is read again when it changes. Without a theme file, emails
   are byte-for-byte the same as before, and new golden tests keep it that way.

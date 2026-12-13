@@ -27,7 +27,7 @@ jobs:
             echo "### Install or update"
             echo ""
             echo "\`\`\`bash"
-            echo "git fetch --tags && git checkout ${TAG} && docker compose up -d --build"
+            echo "./install.sh update"
             echo "\`\`\`"
             echo ""
             echo "Read the upgrade notes for ${TAG} in [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md) before you update."

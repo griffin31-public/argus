@@ -16,6 +16,7 @@ import type { Agent, AutomationPolicy, Job } from "@/db/schema";
 import { MAINTENANCE_CRON, dailyBackupDue, runMaintenance } from "@/services/maintenance";
 import { pollBounces } from "@/services/bounce/watcher";
 import { vaultService } from "@/services/vault/vault";
+import { UPDATE_CHECK_CRON, runUpdateCheck, updateCheckDue } from "@/services/update/check";
 
 /** Resolve a job's effective cron expression, or null if invalid/missing. */
 export function resolveCron(
@@ -310,11 +311,35 @@ function safeBouncePoll(): void {
     });
 }
 
-/** Daily database snapshot + history cleanup (src/services/maintenance.ts), plus the bounce poll. */
+const UPDATE_CHECK_KEY = "system:update-check";
+/** Delay before a missed update check at boot, so it never competes with startup. */
+const UPDATE_CHECK_CATCHUP_MS = 60_000;
+
+/** Ask GitHub whether main has newer changes (src/services/update/check.ts). Never throws. */
+function safeUpdateCheck(): void {
+  runUpdateCheck().catch((err) => console.error("[argus] update check failed:", err));
+}
+
+/** Daily database snapshot + history cleanup (src/services/maintenance.ts), plus the bounce poll and the update check. */
 function scheduleMaintenanceTask(): void {
   const tz = timezone();
   setTask(MAINTENANCE_KEY, MAINTENANCE_CRON, tz, cron.schedule(MAINTENANCE_CRON, safeMaintenance, { timezone: tz }));
   if (!state.tasks.has(BOUNCE_KEY)) setTask(BOUNCE_KEY, BOUNCE_CRON, "UTC", cron.schedule(BOUNCE_CRON, safeBouncePoll, { timezone: "UTC" }));
+  if (!state.tasks.has(UPDATE_CHECK_KEY)) {
+    setTask(UPDATE_CHECK_KEY, UPDATE_CHECK_CRON, "UTC", cron.schedule(UPDATE_CHECK_CRON, safeUpdateCheck, { timezone: "UTC" }));
+  }
+}
+
+/** At boot: check for updates soon when the last answer is missing, old or for another commit. */
+function scheduleUpdateCheckCatchUp(): void {
+  if (process.env.NODE_ENV === "test") return;
+  try {
+    if (!updateCheckDue()) return;
+  } catch {
+    return;
+  }
+  const timer = setTimeout(safeUpdateCheck, UPDATE_CHECK_CATCHUP_MS);
+  (timer as { unref?: () => void }).unref?.();
 }
 
 /** At boot: if the host was off at the daily time, take the missed snapshot shortly after start. */
@@ -352,6 +377,7 @@ export function startScheduler(): { scheduled: number; skipped: number } {
   }
   scheduleMaintenanceTask();
   scheduleMaintenanceCatchUp();
+  scheduleUpdateCheckCatchUp();
   startSyncLoop();
   if (process.env.NODE_ENV !== "test") {
     const caught = catchUpMissedFires();
