@@ -1,8 +1,8 @@
 import {esc, icon} from './shell.js';
 
-// Sources at ee43860b: README.md (Quick start and the "Let an AI coding agent do it" prompt,
-// copied verbatim into install-prompt.txt), INSTALL.md and docs/04-Guides/ADVANCED.md
-// ("Local (from source with Bun)"; the .env line follows CONTRIBUTING.md).
+// Sources at ee43860b: README.md (Quick start), INSTALL.md and docs/04-Guides/ADVANCED.md
+// ("Local (from source with Bun)"; the .env line follows CONTRIBUTING.md). The prompt tab is one line
+// that points at /llms.txt, which carries the README's "Let an AI coding agent do it" steps.
 const clone = 'git clone https://github.com/griffin31-public/argus.git && cd argus';
 export const prompt = (await Bun.file('tools/install-prompt.txt').text()).trimEnd();
 
@@ -18,7 +18,8 @@ const options = [
   ].join('\n'),
   note: 'Runs from source with Bun 1.3+ and openssl, on plain HTTP at http://localhost:8100. The admin password appears in the server output. .env holds the master key: keep a copy off the server.'},
   {key: 'prompt', label: 'AI prompt', code: prompt,
-    note: 'Paste into a coding assistant that can run commands on the host. It installs with Docker, checks health and never prints the master key.'},
+    note: 'Paste into a coding assistant that can run commands on this host. It installs with Docker, checks health and reports back; the admin password and master key stay with you.',
+    link: {href: '/llms.txt', label: 'Read the steps it follows'}},
 ];
 
 /** Install options as tabs. Without JavaScript every option is shown in turn. @param {string} prefix */
@@ -31,7 +32,7 @@ export function installTabs(prefix) {
           <p class="panel-label">${o.label}</p>
           <div class="panel-code"><pre id="${id(o.key)}" tabindex="0" aria-label="${o.label} install"><code>${esc(o.code)}</code></pre>
           <button class="js-only copy-btn" type="button" data-copy="${id(o.key)}">${icon('copy')}<span>Copy</span></button></div>
-          <p class="panel-note">${esc(o.note)}</p>
+          <p class="panel-note">${esc(o.note)}${o.link ? ` <a href="${o.link.href}">${o.link.label}</a>` : ''}</p>
           <p class="copy-live" id="${id(o.key)}-live" role="status"></p>
         </div>`).join('\n        ')}
       </div>`;

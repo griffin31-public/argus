@@ -132,6 +132,9 @@ try {
       assert(await page.locator('#hero-prompt-panel').isVisible());
       await page.keyboard.press('Home');
       assert.equal(await page.locator('#hero-docker-tab').getAttribute('aria-selected'),'true');
+      const llms = await page.request.get(origin+'/llms.txt');
+      assert.equal(llms.status(),200);
+      assert((await llms.text()).startsWith('# Argus\n'));
       await page.goto(origin+'/install');
       await page.locator('[data-copy="qs-docker"]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#qs-docker-live')?.textContent));
@@ -156,5 +159,5 @@ try {
   assert(await page.locator('#qs-docker').isVisible());
   await context.close();
   assert.deepEqual(errors,[]);
-  console.log(`PASS: ${checks.length} route/theme/viewport checks; keyboard, menu, theme persistence, catalog, hero shot per theme, install tabs (click, keys, copy), steps, copy buttons, release links, no-JS; zero console or request errors.`);
+  console.log(`PASS: ${checks.length} route/theme/viewport checks; keyboard, menu, theme persistence, catalog, hero shot per theme, install tabs (click, keys, copy, llms.txt), steps, copy buttons, release links, no-JS; zero console or request errors.`);
 } finally { await browser.close(); }

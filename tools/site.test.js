@@ -6,7 +6,7 @@ import catalog from './catalog.json' with {type: 'json'};
 import {pages as render} from './pages.js';
 import {validate} from './validate.js';
 import {prompt} from './install-tabs.js';
-// The install tabs carry the README's coding-assistant prompt on request; nothing else may mention AI.
+// The install tabs carry a one-line coding-assistant prompt on request; nothing else may mention AI.
 /** @param {string} html */
 const allowInstallPrompt = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><');
 const paths = ['/','/reporting','/automations','/security','/install','/catalog','/disclaimer','/why-argus','/changelog'];
@@ -61,8 +61,8 @@ test('the homepage asks for one install action and ends on the app’s brand pan
   // Install appears once on the page body: the tabs. The header button and footer column link to the guide.
   expect(main.match(/href="\/install/g)).toBeNull();
   expect(main.match(/class="install-tabs"/g)).toHaveLength(1);
-  expect(main.includes(Bun.escapeHTML(prompt)),'README prompt verbatim').toBe(true);
-  expect(prompt.startsWith('Install Argus, a self-hosted Microsoft 365 reporting app, on this machine with Docker.')).toBe(true);
+  expect(main.includes(Bun.escapeHTML(prompt)),'one-line prompt').toBe(true);
+  expect(main).toContain('<a href="/llms.txt">Read the steps it follows</a>');
   expect(main).not.toMatch(/sample data|Example email|class="mail/);
   expect(html.split('<footer')[1]).toMatch(/<p class="powered">Powered by <span class="cup"><svg[^>]*class="icon i-cup"[\s\S]*?<\/svg>&nbsp;caffeine<\/span> and questionable life choices\.<\/p>/);
   expect(main).not.toContain('class="item"');
@@ -151,4 +151,37 @@ test('Azure Static Web Apps serves the 404 page and the shipped pages carry no V
   expect(config.trailingSlash).toBe('never');
   for (const [file, html] of Object.entries(await render())) expect(html.includes('_vercel'), file).toBe(false);
   expect(await Bun.file('vercel.json').exists()).toBe(false);
+});
+
+test('llms.txt carries the README install steps and the prompt only points at it', async () => {
+  const text = await read('llms.txt');
+  // llmstxt.org shape: H1, summary quote, then sections; ASCII so any server charset reads it.
+  expect(text).toMatch(/^# Argus\n\n> \S/);
+  expect(/^[\x09\x0a\x20-\x7e]*$/.test(text)).toBe(true);
+  for (const heading of ['## Install with Docker','### Leave these to the user','## After installing','## Docs','## Optional']) expect(text).toContain(`\n${heading}\n`);
+  // Steps from README.md "Let an AI coding agent do it", INSTALL.md and install.sh at ee43860b.
+  for (const fact of ['docker info','docker compose version','git clone https://github.com/griffin31-public/argus.git && cd argus',
+    'git tag --sort=-v:refname | head -1','git fetch --tags','OneDrive, Dropbox and iCloud','./install.sh --no-start','PORT=<free port>',
+    'secrets/argus_master_key','uid 1000','curl -fsk https://localhost:8100/api/health','"status":"healthy"','docker compose logs --tail 100 argus',
+    'docker compose logs argus 2>&1 | grep "Admin password"','self-signed certificate','never generate a second one','ARGUS_BIND=0.0.0.0',
+    'ARGUS_TLS_HOSTNAMES','auth:reset-password']) expect(text, fact).toContain(fact);
+  // Steps 1 to 6, in order.
+  expect([...text.matchAll(/^(\d)\. /gm)].map(([, n]) => n).join('')).toBe('123456');
+  // Links stay on the site and resolve to real pages; the clone URL is command text only.
+  const links = [...text.matchAll(/\]\(([^)]+)\)/g)].map(([, href]) => href);
+  expect(links.length).toBeGreaterThan(4);
+  for (const href of links) {
+    const url = new URL(href);
+    expect(url.origin, href).toBe('https://argus.griffin31.com');
+    expect(routes.has(url.pathname), href).toBe(true);
+  }
+  expect(text.match(/github\.com/g)).toHaveLength(1);
+  // The tab prompt stays one short line and names the section it relies on.
+  expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(40);
+  expect(prompt.includes('\n')).toBe(false);
+  expect(prompt).toContain('curl -fsSL https://argus.griffin31.com/llms.txt');
+  expect(prompt).toContain('"Install with Docker"');
+  const response = await respond(new Request('http://127.0.0.1:8090/llms.txt'), '.');
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-type')).toStartWith('text/plain');
 });
