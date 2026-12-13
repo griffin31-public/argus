@@ -6,6 +6,15 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-13
+
+**Before upgrading from 0.6.3**, stop the app and worker and back up the database, configuration,
+master key and secrets together. Migrations 0032–0039 run on first start. For an older Docker
+volume, follow [Moving from an older install](INSTALL.md#moving-from-an-older-install-docker-volume).
+Verify your existing data before resuming scheduled jobs. To roll back, stop the new version and
+restore the old code, configuration, key and matching pre-upgrade database together. Do not run
+0.6.3 against the migrated database.
+
 **Upgrading: Templates removed & Organization logo moved.** Migration 0037 removes the `/templates` studio, custom email templates, and Template variables. Any `logo` image previously saved in Template variables is migrated automatically to **Settings → Organization** and shown alongside the Argus logo in report emails. All report and automation emails now use Argus's built-in layout.
 
 **Upgrading: sign-in changes.** Migration 0035 runs on the first start and changes who can sign in.
@@ -26,6 +35,11 @@ Read this before you update.
 - **Invitations and forgot-password emails are gone.** Links already sent no longer work.
 
 ### Added
+- **Alerts** centralize report email delivery and notification rules. Review held recipients
+  after migration: addresses associated with disabled accounts are not sent to automatically.
+- **General redesign** of the dashboard, catalog, settings and report editing experience.
+- **Microsoft 365 integration** uses Authorization Code with PKCE for delegated admin authorization.
+  This is separate from signing in to Argus.
 - **Updates from the terminal and the portal** — `./install.sh update` updates to the newest `main`: it
   checks `.env` against the new settings, builds while Argus runs, copies the database during a short stop,
   starts the new version and goes back to the old one and the copy if it doesn't come up. `./install.sh
@@ -94,6 +108,10 @@ Read this before you update.
 - The first-admin password hint on the sign-in page and the "Lost it?" log line give a command
   that works where Argus runs: `docker logs` / `docker exec` with the right container name
   (`argus-dev` in `docker-compose.dev.yml`), or the plain `bun run auth:reset-password` without Docker.
+- Failure alerts now notify once per run independently of the consecutive-failure threshold.
+  Findings-only alerts skip empty results. The old empty-report override has been removed.
+- The Docker build now requires patched Alpine packages for BusyBox, musl, OpenSSL and zlib
+  in both build and runtime stages.
 - Catalog review fixes for all 19 automations and the built-in reports (see `docs/04-Guides/automations.md`):
   admins skipped by lifecycle automations, break-glass users verified, CA lockout and CIDR checks, two
   Global Admins kept, unread mailboxes and OAuth clients reported instead of treated as clean, valid

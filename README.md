@@ -23,6 +23,8 @@ Argus runs scheduled Microsoft 365 reports and emails your team only when someth
 
 It runs in one Docker container on your own infrastructure, over HTTPS, behind its own sign-in.
 
+Upgrading from 0.6.x? Read the [0.7.0 upgrade notes](CHANGELOG.md#070--2026-12-13) before starting the new version, especially if you use Microsoft sign-in or a Docker volume.
+
 ## Quick start
 
 ```bash
