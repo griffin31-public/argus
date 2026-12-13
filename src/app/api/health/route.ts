@@ -8,6 +8,7 @@ import { ok, fail } from "@/lib/api";
 import { isAuthenticatedRequest } from "@/services/auth/api-tokens";
 import { ensureFirstAdminLogged } from "@/services/auth/first-admin";
 import { aiConfigService } from "@/services/ai/config";
+import { buildInfo } from "@/services/update/build-info";
 import pkg from "../../../../package.json";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +53,8 @@ export async function GET(req: Request) {
       auth: { mode: env.ARGUS_AUTH_MODE },
       ai: { enabled: aiConfigService.get().enabled },
       version: pkg.version,
+      // What this install runs (install.sh build args): commit, date and branch.
+      build: buildInfo(),
       timestamp: new Date().toISOString(),
     });
   } catch (err) {

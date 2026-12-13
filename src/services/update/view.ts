@@ -1,0 +1,84 @@
+import type { UpdateCheckResult } from "@/db/schema";
+import { buildInfo, type BuildInfo } from "./build-info";
+import { lastUpdateCheck, updateCheckAllowed, updateCheckEnabled } from "./check";
+import { readUpdateStatus, readUpdater, updateRequested, type UpdateRunStatus } from "./host";
+
+/** Why the panel shows the command instead of Update now. */
+export type UpdateBlock =
+  | "unknown-version"
+  | "check-off"
+  | "not-checked"
+  | "up-to-date"
+  | "custom"
+  | "unreachable"
+  | "branch"
+  | "no-updater"
+  | "running";
+
+export interface UpdateView {
+  build: BuildInfo;
+  /** Admins only from here on; viewers see what's running and nothing else. */
+  admin: boolean;
+  check?: {
+    /** ARGUS_UPDATE_CHECK isn't off. */
+    allowed: boolean;
+    /** Allowed and the Settings switch is on. */
+    enabled: boolean;
+    /** The cached answer, only when it is for the running commit. */
+    last: UpdateCheckResult | null;
+  };
+  updater?: { installed: boolean };
+  status?: UpdateRunStatus | null;
+  /** A request waits for the updater. */
+  requested?: boolean;
+  canUpdate?: boolean;
+  block?: UpdateBlock;
+}
+
+/** Branches that update from main: main itself, or a detached checkout of a release on main. */
+function followsMain(branch: string | null): boolean {
+  return branch === null || branch === "main" || branch === "HEAD";
+}
+
+export function updateView(isAdmin: boolean): UpdateView {
+  const build = buildInfo();
+  if (!isAdmin) return { build, admin: false };
+  const allowed = updateCheckAllowed();
+  const enabled = updateCheckEnabled();
+  const cached = lastUpdateCheck();
+  const last = cached && cached.commit === build.commit ? cached : null;
+  const updater = { installed: readUpdater().installed };
+  const status = readUpdateStatus();
+  const requested = updateRequested();
+  const block = blockReason({ build, enabled, last, updater, status, requested });
+  return {
+    build,
+    admin: true,
+    check: { allowed, enabled, last },
+    updater,
+    status,
+    requested,
+    canUpdate: block === undefined,
+    block,
+  };
+}
+
+export function blockReason(v: {
+  build: BuildInfo;
+  enabled: boolean;
+  last: UpdateCheckResult | null;
+  updater: { installed: boolean };
+  status: UpdateRunStatus | null;
+  requested: boolean;
+}): UpdateBlock | undefined {
+  if (v.status?.state === "running" || v.requested) return "running";
+  if (!v.build.commit) return "unknown-version";
+  if (!v.enabled) return "check-off";
+  if (!v.last) return "not-checked";
+  if (v.last.state === "up-to-date") return "up-to-date";
+  if (v.last.state === "custom") return "custom";
+  if (v.last.state === "unreachable") return "unreachable";
+  if (!followsMain(v.build.branch)) return "branch";
+  if (!v.updater.installed) return "no-updater";
+  return undefined;
+}

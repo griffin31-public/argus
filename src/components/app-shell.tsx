@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -27,6 +27,8 @@ import { EditPanelHost } from "@/components/edit-panel-host";
 import { SetupCard } from "@/components/setup-card/setup-card";
 import { useCurrentUser, type CurrentUser } from "@/lib/use-current-user";
 import { ROLE_LABEL } from "@/lib/auth/roles";
+import { UpdatePanel, updateLineLabel } from "@/components/update-panel";
+import type { UpdateView } from "@/services/update/view";
 
 type IconCmp = (props: React.SVGProps<SVGSVGElement>) => React.ReactElement;
 
@@ -131,6 +133,42 @@ interface ShellHealth {
 /** Last health answer, kept across page changes so the sidebar footer does not flash "Checking…". */
 let lastHealth: ShellHealth = { label: "Checking…", dotClass: "bg-sidebar-fg-muted/40", version: "" };
 
+/** Last update view, kept across page changes like `lastHealth`. */
+let lastUpdate: UpdateView | null = null;
+
+/**
+ * "Updated 12 Dec 2026": what this install runs. Admins see when an update waits and
+ * open the update panel from here; everyone else sees the date only.
+ */
+function UpdateLine({ view, onOpen }: { view: UpdateView | null; onOpen: () => void }) {
+  if (!view) return null;
+  const { text, badge } = updateLineLabel(view);
+  if (!view.admin) {
+    return (
+      <p className="text-[12px] text-sidebar-fg-muted/70" data-testid="update-line">
+        {text}
+      </p>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      data-testid="update-line"
+      aria-haspopup="dialog"
+      className="-mx-2 flex h-8 w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-md border border-sidebar-border/60 px-2 text-[12px] text-sidebar-fg-muted transition-colors hover:bg-white/[0.05] hover:text-sidebar-fg"
+    >
+      <span className="truncate">{text}</span>
+      {badge && (
+        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-sidebar-fg" data-testid="update-badge">
+          <span aria-hidden className="h-[7px] w-[7px] rounded-full bg-sidebar-accent" />
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
 async function signOut() {
   try {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -198,11 +236,15 @@ function SidebarBody({
   pathname,
   health,
   me,
+  update,
+  onOpenUpdate,
   onNavigate,
 }: {
   pathname: string;
   health: ShellHealth;
   me: CurrentUser | null;
+  update: UpdateView | null;
+  onOpenUpdate: () => void;
   onNavigate?: () => void;
 }) {
   return (
@@ -261,8 +303,11 @@ function SidebarBody({
           <span className={cn("status-dot", health.dotClass)} />
           <span className="text-[12px] font-medium text-sidebar-fg-muted">{health.label}</span>
         </div>
+        <div className="mt-2">
+          <UpdateLine view={update} onOpen={onOpenUpdate} />
+        </div>
         <div className="mt-1 flex items-center gap-2">
-          {health.version && <p className="font-mono text-[11px] text-sidebar-fg-muted/50">v{health.version}</p>}
+          {!update && health.version && <p className="font-mono text-[11px] text-sidebar-fg-muted/50">v{health.version}</p>}
           {health.env && health.env !== "production" && (
             <span
               data-testid="env-badge"
@@ -295,6 +340,25 @@ export function AppShell({
   const [health, setHealthState] = useState<ShellHealth>(lastHealth);
   const setHealth = (next: ShellHealth | ((h: ShellHealth) => ShellHealth)) =>
     setHealthState((h) => (lastHealth = typeof next === "function" ? next(h) : next));
+  const [update, setUpdateState] = useState<UpdateView | null>(lastUpdate);
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const setUpdate = useCallback((v: UpdateView) => {
+    lastUpdate = v;
+    setUpdateState(v);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/system/update", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((b) => {
+        if (active && b.success) setUpdate(b.data as UpdateView);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname, setUpdate]);
 
   useEffect(() => {
     let active = true;
@@ -351,7 +415,7 @@ export function AppShell({
     <div className="flex min-h-screen bg-bg">
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar-bg md:flex">
-        <SidebarBody pathname={pathname} health={health} me={me} />
+        <SidebarBody pathname={pathname} health={health} me={me} update={update} onOpenUpdate={() => setUpdateOpen(true)} />
       </aside>
 
       {/* Mobile drawer + backdrop */}
@@ -363,7 +427,7 @@ export function AppShell({
             className="absolute inset-0 bg-black/50"
           />
           <div className="absolute inset-y-0 left-0 flex w-64 flex-col border-r border-sidebar-border bg-sidebar-bg shadow-elevated animate-slide-in-right">
-            <SidebarBody pathname={pathname} health={health} me={me} onNavigate={() => setNavOpen(false)} />
+            <SidebarBody pathname={pathname} health={health} me={me} update={update} onOpenUpdate={() => { setNavOpen(false); setUpdateOpen(true); }} onNavigate={() => setNavOpen(false)} />
           </div>
         </div>
       )}
@@ -429,6 +493,9 @@ export function AppShell({
       <Suspense fallback={null}>
         <EditPanelHost />
       </Suspense>
+      {updateOpen && update?.admin && (
+        <UpdatePanel initial={update} onClose={() => setUpdateOpen(false)} onChange={setUpdate} />
+      )}
     </div>
   );
 }

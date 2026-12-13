@@ -81,6 +81,16 @@ const envSchema = z.object({
   // Default Ollama server URL in Settings → AI. The image sets
   // http://host.docker.internal:11434/v1 (localhost is the container itself).
   ARGUS_OLLAMA_URL: z.string().optional(),
+  // Twice a day, ask GitHub's public API whether main has newer changes
+  // (src/services/update/check.ts). "off" for servers that must never call out.
+  ARGUS_UPDATE_CHECK: z.enum(["on", "off"]).default("on"),
+  // Build info, set by install.sh as Docker build args (container/Dockerfile).
+  // Empty when the image was built some other way.
+  ARGUS_COMMIT: z.string().optional(),
+  ARGUS_COMMIT_DATE: z.string().optional(),
+  ARGUS_BRANCH: z.string().optional(),
+  // Proxy for the update check's call to GitHub (docker-compose.yml passes the host's HTTPS_PROXY).
+  ARGUS_HTTPS_PROXY: z.string().optional(),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
 });
 

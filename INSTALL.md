@@ -67,13 +67,37 @@ Argus listens on `127.0.0.1` only by default. Either:
 
 ## Updating
 
-Check out the new release tag and rebuild, from the Argus folder:
+From the Argus folder:
 
 ```bash
-git fetch --tags && git checkout vX.Y.Z && docker compose up -d --build
+./install.sh update
 ```
 
-Before applying database changes on startup, Argus takes a pre-migration snapshot in `backups/`.
+It shows what's new on `main` and any upgrade notes, then:
+
+1. checks `.env` against the new version's settings and stops if a new setting is required,
+2. pulls `main` and builds the new version while Argus keeps running,
+3. stops Argus and copies the database to `backups/pre-update-<time>/`,
+4. starts the new version, which applies its database changes on the first start,
+5. waits until the new version answers.
+
+Argus is offline from step 3 to step 5, usually under a minute. Secrets, the master key and `.env` stay as they are. If the new version doesn't start, the update puts back the old version and the database copy. To go back later yourself:
+
+```bash
+./install.sh rollback
+```
+
+Rollback puts back the version from before the last update. When that update changed the database, it also puts back the copy from step 3, and asks first, because anything saved since then is lost.
+
+**Update from the portal.** On a Linux server with systemd, `./install.sh updater on` lets admins press **Update now** in the update panel (the **Updated &lt;date&gt;** line in the sidebar). It adds a small systemd service that runs the same `./install.sh update` as the user who owns the Argus folder; the portal can only ask it to update to the newest `main`, and the web container gets no access to Docker. `./install.sh updater off` removes it. Without it, the panel shows the command to run.
+
+Argus checks GitHub twice a day for changes on `main` and shows them in the panel. Turn the check off with the switch in the panel, or for good with `ARGUS_UPDATE_CHECK=off` in `.env`.
+
+Installs from before `./install.sh update` existed update once by hand:
+
+```bash
+git checkout main && git pull --ff-only && ./install.sh
+```
 
 ## Where the data lives
 
@@ -112,6 +136,7 @@ Put any overrides in `.env` and run `docker compose up -d` to apply them. `.env.
 | `PORT` | `8100` | Host port Argus is published on |
 | `ARGUS_ADMIN_USERNAME` / `secrets/argus_admin_password` | `admin` / generated | The first admin, created once on an empty database (an empty password file means a generated password, printed to the log) |
 | `ARGUS_BIND` | `127.0.0.1` | Host interface the port is published on (`0.0.0.0` = reachable from the network) |
+| `ARGUS_UPDATE_CHECK` | `on` | Check GitHub twice a day for a newer Argus on `main` (`off` turns the check and its switch off) |
 | `ARGUS_TLS_HOSTNAMES` | — | Extra hostnames or IPs for the self-signed HTTPS certificate, comma-separated (e.g. `argus.lan,192.168.1.20`) |
 | `ARGUS_TLS_CERT_FILE` / `ARGUS_TLS_KEY_FILE` | — | Paths inside the container to your own PEM certificate and key (set both or neither) |
 
