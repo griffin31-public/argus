@@ -31,10 +31,9 @@ echo "→ catalog (expect >=26)"
 n=$(curlA -fsS "$BASE/api/catalog" | grep -o '"id"' | wc -l | tr -d ' ')
 [ "$n" -ge 26 ] && echo "  ✓ $n reports" || { echo "  ✗ got $n"; exit 1; }
 
-echo "→ shared templates seeded (report + automation defaults)"
-tpl=$(curlA -fsS "$BASE/api/templates")
-echo "$tpl" | grep -q '"reportType":"\*"' && echo "$tpl" | grep -q '"reportType":"automation:\*"' \
-  && echo "  ✓ shared report and automation templates" || { echo "  ✗ missing shared default template(s)"; exit 1; }
+echo "→ settings (organization logo field present)"
+curlA -fsS "$BASE/api/settings" | grep -q '"organizationLogo"' \
+  && echo "  ✓ settings ready" || { echo "  ✗ settings missing organizationLogo"; exit 1; }
 
 echo "→ create + run + cleanup job"
 jid=$(curlA -fsS -X POST "$BASE/api/jobs" -H 'content-type: application/json' \
