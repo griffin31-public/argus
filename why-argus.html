@@ -34,27 +34,28 @@
   <div class="wrap nav-inner">
     <a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a>
     <nav id="nav-links" class="nav-links" aria-label="Primary">
-      <a href="/#reports">Catalog</a>
-      <a href="/#how">How it works</a>
-      <a href="/#security">Security</a>
-      <a href="/changelog">Changelog</a>
+      <a href="/reporting">Reporting</a>
+      <a href="/automations">Automations</a>
+      <a href="/security">Security</a>
+      <a href="/guides">Guides</a>
       <a href="/why-argus" aria-current="page">Why Argus</a>
     </nav>
     <div class="nav-actions">
       <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
-      <a class="btn primary" href="/#quick-start"><span>Install<span class="wide-label"> Argus</span></span> <svg aria-hidden="true" class="icon i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></a>
+      <a class="btn primary" href="/install"><span>Install<span class="wide-label"> Argus</span></span> <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
       <button class="nav-toggle square" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><svg aria-hidden="true" class="icon i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
     </div>
   </div>
 </header>
 <main id="main">
 <section class="page-head">
-  <div class="wrap prose">
+  <div class="wrap story-head">
     <div>
       <p class="kicker">About the name</p>
       <h1>Why <span class="grad">Argus</span>?</h1>
       <p class="lede">Argus Panoptes, "Argus the all-seeing", was the watchman of Greek myth: a giant with eyes all over his body who never stopped keeping guard. That is the job I wanted this tool to do for a Microsoft 365 tenant.</p>
     </div>
+    <img src="/assets/watch.svg" width="600" height="480" alt="">
   </div>
 </section>
 
@@ -88,26 +89,26 @@
     <h2 id="why-h" class="h2">Why I chose him</h2>
     <p>Most of the trouble I have seen in Microsoft 365 tenants was never hidden. The failed sign-ins, the guest nobody remembered inviting and the app secret that expired over a weekend were all sitting in Microsoft Graph, waiting for someone to ask. Nobody asked, because asking meant another script, another schedule and another inbox full of reports nobody read.</p>
     <p>I wanted a watchman instead: something that keeps looking when I'm not, stays quiet when nothing has changed, and speaks up when something has. Argus Panoptes was the obvious name. His is the oldest story we have about vigilance, and his ending is a reminder of how a watchman fails: not because he can't see, but because he is lulled into not looking.</p>
+    <p>There’s a more selfish reason, too. I’d rather spend the first five minutes of my morning making coffee than opening the same tabs I checked yesterday.</p>
     <p class="sig">Rohi Rikman</p>
   </div>
 </section>
 
 <section class="closing wrap" aria-labelledby="final-h">
   <h2 id="final-h">Choose what to watch.</h2>
-  <a class="btn primary" href="/#reports">Explore the catalog</a>
+  <a class="btn primary" href="/reporting">Set up a report</a>
 </section>
 </main>
 <footer class="footer">
   <div class="wrap">
     <div class="foot-grid">
-      <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted Microsoft 365 reporting and automation.</p></div>
-      <nav aria-label="Product"><strong>Product</strong><a href="/#reports">Catalog</a><a href="/#automations">Automations</a><a href="/#investigations">Investigations</a><a href="/#security">Security</a></nav>
-      <nav aria-label="Learn"><strong>Resources</strong><a href="/#quick-start">Quick start</a><a href="/changelog">Changelog</a><a href="/why-argus">Why Argus?</a><a href="/disclaimer">Disclaimer</a></nav>
-      <nav aria-label="Community"><strong>Community</strong><a href="https://github.com/griffin31-public/argus">GitHub</a><a href="https://github.com/griffin31-public/argus/discussions">Discussions</a><a href="https://github.com/griffin31-public/argus/issues">Report an issue</a><a href="https://github.com/griffin31-public/argus/graphs/contributors">Contributors</a></nav>
+      <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/templates">Email templates</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Documentation"><strong>Guides</strong><a href="/install">Installation</a><a href="/security">Permissions</a><a href="/operations">Operations &amp; API</a><a href="/guides">All guides</a></nav>
+      <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>
-    <p>Built by Rohi Rikman and contributors · Sponsored by <a href="https://www.griffin31.com/">Griffin31</a> · <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/LICENSE">MIT License</a></p>
-    <p>Powered by caffeine and questionable life choices.</p>
-    <p>Not affiliated with Microsoft. Microsoft 365, Entra ID and Intune are trademarks of Microsoft.</p>
+    <div class="credits"><p>Built by Rohi Rikman and contributors.</p><p>Powered by caffeine and questionable life choices.</p></div>
+    <p>Independent software. Not affiliated with Microsoft.</p>
   </div>
 </footer>
 </body>

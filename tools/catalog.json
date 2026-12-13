@@ -1,22 +1,5 @@
 {
   "ref": "ee43860b2938ac1a62b606a11ef9a742ddb91897",
-  "docs": [
-    "INSTALL.md",
-    "README.md",
-    "LICENSE",
-    "CHANGELOG.md",
-    "CONTRIBUTING.md",
-    "docs/04-Guides/ADVANCED.md",
-    "docs/04-Guides/BACKUPS.md",
-    "docs/04-Guides/SETUP.md",
-    "docs/04-Guides/report-catalog.md",
-    "docs/04-Guides/automations.md",
-    "docs/04-Guides/ai-investigations.md",
-    "docs/04-Guides/email-templates.md",
-    "docs/04-Guides/write-a-report.md",
-    "docs/01-Architecture/API.md",
-    "docs/01-Architecture/SECURITY.md"
-  ],
   "reports": [
     {
       "id": "guests-invited-last-7-days",
@@ -682,38 +665,6 @@
       ],
       "path": "automations/unsupported-os-lifecycle.yaml",
       "riskLevel": "low"
-    }
-  ],
-  "templates": [
-    {
-      "id": "sign-in-risk-triage",
-      "title": "Sign-in risk triage",
-      "summary": "Looks at risky users, risk detections and unusual sign-ins, and ranks what needs a human first."
-    },
-    {
-      "id": "privileged-access-review",
-      "title": "Privileged access review",
-      "summary": "Finds admins without MFA, stale admin accounts and too many Global Administrators."
-    },
-    {
-      "id": "license-waste-hunter",
-      "title": "License waste hunter",
-      "summary": "Finds licenses assigned to disabled, dormant or departed users and estimates what can be reclaimed."
-    },
-    {
-      "id": "app-credential-hygiene",
-      "title": "App credential hygiene",
-      "summary": "Checks app secrets and certificates about to expire and risky service principals."
-    },
-    {
-      "id": "guest-access-cleanup",
-      "title": "Guest access cleanup",
-      "summary": "Finds inactive guests and guests with access they no longer need."
-    },
-    {
-      "id": "weekly-security-digest",
-      "title": "Weekly security digest",
-      "summary": "A short weekly summary of security alerts, Secure Score, device compliance and notable changes."
     }
   ],
   "readScopes": [

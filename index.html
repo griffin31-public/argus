@@ -34,15 +34,15 @@
   <div class="wrap nav-inner">
     <a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a>
     <nav id="nav-links" class="nav-links" aria-label="Primary">
-      <a href="/#reports">Catalog</a>
-      <a href="/#how">How it works</a>
-      <a href="/#security">Security</a>
-      <a href="/changelog">Changelog</a>
+      <a href="/reporting">Reporting</a>
+      <a href="/automations">Automations</a>
+      <a href="/security">Security</a>
+      <a href="/guides">Guides</a>
       <a href="/why-argus">Why Argus</a>
     </nav>
     <div class="nav-actions">
       <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
-      <a class="btn primary" href="/#quick-start"><span>Install<span class="wide-label"> Argus</span></span> <svg aria-hidden="true" class="icon i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></a>
+      <a class="btn primary" href="/install"><span>Install<span class="wide-label"> Argus</span></span> <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
       <button class="nav-toggle square" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><svg aria-hidden="true" class="icon i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
     </div>
   </div>
@@ -51,632 +51,84 @@
   <section class="hero" id="top">
     <div class="wrap hero-grid">
       <div class="intro">
-        <p class="kicker">Self-hosted <span aria-hidden="true">/</span> Open source</p>
-        <h1>Microsoft 365 reports <em>worth opening.</em></h1>
-        <p class="lede">Argus checks your tenant on a schedule, emails your team when a rule matches and lets you preview changes before applying them.</p>
-        <div class="cta"><a class="btn primary" href="#quick-start">Install Argus <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a><a class="btn ghost" href="https://github.com/griffin31-public/argus">View on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div>
-        <a class="latest" href="/changelog#unreleased">What’s new in dev <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <p class="kicker">Self-hosted <span aria-hidden="true">/</span> Microsoft 365</p>
+        <h1>Fewer tabs.<br><em>More time for coffee.</em></h1>
+        <p class="lede">Argus schedules Microsoft 365 reports, emails your team when a rule matches and lets you review fixes before applying them.</p>
+        <div class="cta"><a class="btn primary" href="/install">Install Argus <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a><a class="btn ghost" href="#how">Try an email rule <svg aria-hidden="true" class="icon i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></a></div>
+        <a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a>
       </div>
-      <img class="watch" src="/assets/watch.svg" width="600" height="480" alt="" fetchpriority="high">
-    </div>
-  </section>
-  <section class="section" aria-labelledby="problem-h">
-    <div class="wrap split">
-      <div><p class="eyebrow">Report examples</p><h2 id="problem-h">What needs your attention?</h2><p class="lede">Start with a question your team asks every week. Choose a report once, then set its schedule and delivery rule.</p></div>
-      <div class="examples"><details name="example" class="example" open>
-        <summary><span class="meta">01</span>Which app secrets expire soon?</summary>
-        <div class="answer"><h3>Check certificate and secret expiry before a service breaks.</h3><p>Review the 30, 60 and 90-day windows with the application owner. Credentials with no expiry date appear separately.</p>
-        <a class="text-link" href="#item-app-secrets-expiry">App Secrets / Certificates Expiry <svg aria-hidden="true" class="icon i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></a></div>
-      </details>
-<details name="example" class="example">
-        <summary><span class="meta">02</span>Who still relies on SMS for MFA?</summary>
-        <div class="answer"><h3>Separate phone registration from actual use.</h3><p>Review admins who still use SMS or voice, people with no alternative, and people who only used their phone. Check undated methods before acting.</p>
-        <a class="text-link" href="#item-phone-mfa-reliance">Users Relying on Phone (SMS/Voice) MFA <svg aria-hidden="true" class="icon i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></a></div>
-      </details>
-<details name="example" class="example">
-        <summary><span class="meta">03</span>Which guests have gone quiet?</summary>
-        <div class="answer"><h3>Review guests with no recent successful sign-in.</h3><p>The report flags sign-ins from 90 or more days ago. Missing activity is unknown, not proof of inactivity. Ask the sponsor before removing access.</p>
-        <a class="text-link" href="#item-inactive-guest-users">Guest Sign-in Activity Review <svg aria-hidden="true" class="icon i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></a></div>
-      </details></div>
-    </div>
-  </section>
-  <section class="section alt" id="reports" aria-labelledby="reports-h">
-    <div class="wrap">
-      <p class="eyebrow" id="features-h">Catalog / development branch</p>
-      <h2 id="reports-h">Explore the catalog</h2>
-      <p class="lede">24 built-in reports including Manual Graph Query, 2 community reports, 19 automations and 6 investigation templates. Open an entry for requirements and permissions.</p>
-      <div class="catalog-controls js-only">
-        <div class="filters" role="group" aria-label="Catalog type"><button class="filter" type="button" data-type="all" aria-pressed="true">All</button><button class="filter" type="button" data-type="report" aria-pressed="false">Reports</button><button class="filter" type="button" data-type="action" aria-pressed="false">Automations</button><button class="filter" type="button" data-type="ai" aria-pressed="false">Investigations</button></div>
-        <label class="search"><svg aria-hidden="true" class="icon i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><span class="sr-only">Search catalog</span><input type="search" id="query" placeholder="Search catalog" autocomplete="off"></label>
-      </div>
-      <div class="results js-only"><span id="result-count" role="status"></span><button type="button" id="reset" hidden>Clear filters</button></div>
-      <div class="items" id="items"><details class="item" id="item-app-secrets-expiry" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>App Secrets / Certificates Expiry</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · infrastructure</p>
-        <p>Expired credentials, credentials expiring in the next 30, 60 or 90 days, and credentials with no expiry date on Entra app registrations, not enterprise service principals.</p>
-
-        <ul class="scopes"><li><code>Application.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/app-secrets-expiry.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-audit-log-summary" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Entra Directory Audit Summary</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · infrastructure</p>
-        <p>Microsoft Entra directory audit events from the last 24 hours (UTC), including user, role and policy changes. This is not the Purview Unified Audit Log.</p>
-
-        <ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/audit-log-summary.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-conditional-access-failures" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Conditional Access Failures</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · security</p>
-        <p>Interactive user sign-ins that failed Conditional Access in the last seven days (UTC). Only failed policy evaluations are attributed to a policy.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (sign-in logs and Conditional Access)</p>
-        <ul class="scopes"><li><code>AuditLog.Read.All</code></li><li><code>Policy.Read.ConditionalAccess</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/conditional-access-failures.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-custom-attr-audits" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Custom Security Attribute Audit</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · infrastructure</p>
-        <p>Custom security attribute definition and assignment changes from the last seven days (UTC).</p>
-
-        <ul class="scopes"><li><code>CustomSecAttributeAuditLogs.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/custom-attr-audits.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-device-compliance" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Device Compliance (Intune)</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Intune · infrastructure</p>
-        <p>Intune managed-device compliance by reported state, with OS version and last sync for noncompliant devices. Other states are not treated as noncompliant.</p>
-        <p><strong>Requires:</strong> An active Microsoft Intune licence</p>
-        <ul class="scopes"><li><code>DeviceManagementManagedDevices.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/device-compliance.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-dormant-licensed-users" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Dormant and Disabled Licensed Users</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft 365 · identity</p>
-        <p>Review licensed users with old or unknown successful sign-in activity and disabled users who still hold licenses. Sign-ins do not measure product usage or justify removing a license. The default inactivity threshold is 30 days and can be changed per job.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
-        <ul class="scopes"><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>LicenseAssignment.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/dormant-licensed-users.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-groups-and-sites-activity" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Microsoft 365 Groups and SharePoint Sites Activity</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft 365 · infrastructure</p>
-        <p>Non-deleted Microsoft 365 groups and SharePoint sites (each listed once, typed by kind) with no activity for more than seven days, groups with guests, and items whose activity is unknown. Consolidates the legacy M365 Groups Activity and SharePoint Site Usage reports; those IDs stay resolvable for saved jobs.</p>
-
-        <ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/groups-and-sites-activity.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-inactive-guest-users" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Guest Sign-in Activity Review</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · identity</p>
-        <p>Guests whose last successful sign-in to this tenant was 90 or more days ago. Missing activity is shown separately as unknown, not as evidence for deletion.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
-        <ul class="scopes"><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/inactive-guest-users.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-license-utilization" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>License Utilization</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft 365 · infrastructure</p>
-        <p>Enabled and consumed seats, overages and usable headroom by SKU. Headroom applies to enabled user SKUs only. Seats cannot offset shortages on another SKU.</p>
-
-        <ul class="scopes"><li><code>LicenseAssignment.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/license-utilization.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-mailbox-quota" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Mailbox Quota Status</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Exchange Online · infrastructure</p>
-        <p>Non-deleted mailboxes using at least 90% of their prohibit-send quota. Missing or invalid storage and quota data are shown separately.</p>
-        <p><strong>Requires:</strong> Exchange Online</p>
-        <ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/mailbox-quota.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-manual-graph-query" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Manual Graph Query</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Graph · custom</p>
-        <p>Run a read-only Microsoft Graph request (a relative path such as /users or /beta/auditLogs/signIns, plus optional $filter and $select) with the reporting app and email the results. Absolute URLs and other hosts are refused. This is an operator tool, not a finding: the first six fields of each record are shown and long result sets are truncated, so absence from the email does not prove absence in Graph.</p>
-
-        <ul class="scopes"><li><code>(depends on endpoint)</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/manual-graph-query.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-mfa-registration" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>MFA Registration Status</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · identity</p>
-        <p>MFA registration and capability for member users in the authentication methods registration report; guests are left out. Neither metric shows MFA enforcement or bypass.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (authentication methods registration report)</p>
-        <ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/mfa-registration.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-onedrive-usage" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>OneDrive Storage &amp; Quota</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">OneDrive · infrastructure</p>
-        <p>Non-deleted OneDrive accounts using at least 90% of allocated storage, ordered by utilization. Unknown utilization is counted separately.</p>
-        <p><strong>Requires:</strong> OneDrive for Business</p>
-        <ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/onedrive-usage.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-phone-mfa-reliance" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Users Relying on Phone (SMS/Voice) MFA</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · identity</p>
-        <p>Enabled members who still depend on SMS or voice MFA, judged by when each method was last used, not only by what is registered: phone is their only method, phone is the only method seen in use in the window, or an admin still uses the phone. Microsoft records last use on a best-effort basis: a missing date counts as not used and the method is listed under undated methods, so review those users before acting. The window is 60 days by default and can be changed per job.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (authentication methods registration report)</p>
-        <ul class="scopes"><li><code>AuditLog.Read.All</code></li><li><code>UserAuthenticationMethod.Read.All</code></li><li><code>User.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/phone-mfa-reliance.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-provisioning-summary" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Provisioning Log Summary</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · infrastructure</p>
-        <p>Failed and skipped HR-to-Entra and SCIM provisioning events from the last 24 hours (UTC).</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (provisioning logs)</p>
-        <ul class="scopes"><li><code>AuditLog.Read.All</code></li><li><code>Directory.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/provisioning-summary.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-risk-detections" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>User Risk Detections</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Defender · security</p>
-        <p>Microsoft Entra ID Protection user risk events detected in the last seven days, with current user risk shown separately when available.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P2 (current risky-user context; the detection API alone supports P1 or P2)</p>
-        <ul class="scopes"><li><code>IdentityRiskEvent.Read.All</code></li><li><code>IdentityRiskyUser.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/risk-detections.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-risky-service-principals" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Risky Service Principals</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · security</p>
-        <p>Application service principals currently marked at risk or confirmed compromised in Microsoft Entra ID Protection. Managed identities are not covered.</p>
-        <p><strong>Requires:</strong> Microsoft Entra Workload ID Premium</p>
-        <ul class="scopes"><li><code>IdentityRiskyServicePrincipal.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/risky-service-principals.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-risky-users" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Risky Users Report</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · identity</p>
-        <p>Non-deleted users currently marked at risk or confirmed compromised in Microsoft Entra ID Protection.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P2</p>
-        <ul class="scopes"><li><code>IdentityRiskyUser.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/risky-users.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-secure-score" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Secure Score Snapshot and Change</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Defender · security</p>
-        <p>Secure Score and achieved control points from the first snapshot returned by Graph, with change direction when a dated prior snapshot is available. Points do not establish implementation status.</p>
-
-        <ul class="scopes"><li><code>SecurityEvents.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/secure-score.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-security-alerts-digest" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Security Alerts Digest</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Defender · security</p>
-        <p>Alerts created in the last seven days (UTC) from products connected to Microsoft Defender. By default only open alerts from all sources are listed, highest severity first (up to 50). The job&#x27;s advanced settings can narrow to one source (for example dataLossPrevention for the Purview DLP view) and include resolved alerts.</p>
-        <p><strong>Requires:</strong> An entitled, onboarded source product that sends alerts to Microsoft Defender · Microsoft Sentinel onboarded to the Defender portal (for Sentinel alerts)</p>
-        <ul class="scopes"><li><code>SecurityAlert.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/security-alerts-digest.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-sign-in-anomalies" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Daily Interactive Sign-in Failures and Legacy Clients</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · identity</p>
-        <p>Interactive sign-ins over the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client activity is counted separately.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (sign-in logs)</p>
-        <ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/sign-in-anomalies.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-sp-risk-detections" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Service Principal Risk Detections</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Defender · security</p>
-        <p>Microsoft Entra ID Protection risk events for application service principals detected in the last seven days. Current service principal risk is separate from event risk; managed identities are not covered.</p>
-        <p><strong>Requires:</strong> Microsoft Entra Workload ID Premium</p>
-        <ul class="scopes"><li><code>IdentityRiskEvent.Read.All</code></li><li><code>IdentityRiskyServicePrincipal.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/sp-risk-detections.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-sp-sign-ins" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Service Principal Sign-Ins</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · security</p>
-        <p>Service principal sign-ins in the last 24 hours (UTC), using Microsoft Graph beta. Managed identity sign-ins are not included.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (sign-in logs)</p>
-        <ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/sp-sign-ins.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-teams-user-activity" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Teams User Activity</span><small>Built-in report</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Teams · infrastructure</p>
-        <p>Teams activity for licensed, non-deleted users. Shows stale or unknown activity relative to the report snapshot, with message, call and meeting counts from the seven-day report.</p>
-        <p><strong>Requires:</strong> Microsoft Teams</p>
-        <ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/reports/teams-user-activity.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-guests-invited-last-7-days" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Guest accounts created in the last 7 days</span><small>Community report</small></summary>
-      <div class="item-info">
-        <p class="meta">identity</p>
-        <p>Lists guest accounts created in the last 7 days, so someone confirms each new outside user is expected.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID Free</p>
-        <ul class="scopes"><li><code>User.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/community-reports/guests-invited-last-7-days.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-users-without-manager" data-kind="report">
-      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span>Users without a manager</span><small>Community report</small></summary>
-      <div class="item-info">
-        <p class="meta">identity</p>
-        <p>Lists enabled member accounts that have no manager set, which breaks approvals, access reviews and offboarding flows.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID Free</p>
-        <ul class="scopes"><li><code>User.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/community-reports/users-without-manager.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-break-glass-ca-exclusion-guardrail" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Break-Glass Conditional Access Exclusion Guardrail</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · conditional-access · high risk</p>
-        <p>Ensures designated emergency-access (break-glass) accounts and security groups stay excluded from every active or report-only Conditional Access policy to prevent tenant lockout.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (Conditional Access)</p>
-        <ul class="scopes"><li><code>Policy.Read.All</code></li><li><code>Policy.ReadWrite.ConditionalAccess</code></li><li><code>User.Read.All</code></li><li><code>Group.Create</code></li><li><code>Group.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/break-glass-ca-exclusion-guardrail.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-ca-baseline-and-named-location-guardrail" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Conditional Access Baseline &amp; Trusted IP Guardrail</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · conditional-access · high risk</p>
-        <p>Prevents configuration drift on mandatory Conditional Access policies (re-enabling any baseline policy left disabled/report-only) and reconciles corporate CIDR ranges on Trusted IP Named Locations.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (Conditional Access)</p>
-        <ul class="scopes"><li><code>Policy.Read.All</code></li><li><code>Policy.ReadWrite.ConditionalAccess</code></li><li><code>User.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/ca-baseline-and-named-location-guardrail.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-disabled-user-cleanup" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Disabled Account Cleanup (Soft-Delete)</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · identity · high risk</p>
-        <p>Soft-deletes cloud member accounts that are disabled and have had no sign-in for N days. Objects stay restorable from the Entra recycle bin for 30 days (one-click rollback).</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
-        <ul class="scopes"><li><code>User.DeleteRestore.All</code></li><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/disabled-user-cleanup.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-disabled-user-license-group-reclaim" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Disabled User License &amp; Group Reclaim</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft 365 Licensing · licensing · medium risk</p>
-        <p>Reclaims direct M365 SKUs and removes mutable cloud group memberships from sign-in-blocked accounts while preserving legal-hold/archiving SKUs and skipping group-inherited licenses or Dynamic/AD-synced groups.</p>
-
-        <ul class="scopes"><li><code>LicenseAssignment.ReadWrite.All</code></li><li><code>GroupMember.ReadWrite.All</code></li><li><code>User.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/disabled-user-license-group-reclaim.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-dormant-user-license-reclaim" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Dormant Premium &amp; Add-On License Reclaim</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft 365 Licensing · licensing · medium risk</p>
-        <p>Reclaims expensive direct add-on SKUs (Copilot, Project, Visio, Power BI Pro) from enabled users with zero sign-in activity past N days without disabling their base account.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
-        <ul class="scopes"><li><code>LicenseAssignment.ReadWrite.All</code></li><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>GroupMember.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/dormant-user-license-reclaim.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-expired-app-secret-hygiene" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Expired App Secret Cleanup &amp; Owner Enforcement</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · governance · medium risk</p>
-        <p>Purges dead passwordCredentials expired past the grace window on Entra App Registrations and assigns a fallback governance custodian to orphaned apps with zero active owners.</p>
-
-        <ul class="scopes"><li><code>Application.ReadWrite.All</code></li><li><code>User.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/expired-app-secret-hygiene.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-external-mailbox-forwarding-remediation" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>External Mailbox Forwarding Rule Remediation</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Exchange Online · security · medium risk</p>
-        <p>Scans Exchange Online Inbox rules for Business Email Compromise (BEC) forwarding or redirect rules pointing outside verified tenant domains, and disables (or deletes) them. Inbox rules only: mailbox-level forwarding and transport rules are not covered. Mailboxes Argus could not read are listed. Limit which mailboxes the automation app can change with Exchange RBAC for Applications.</p>
-        <p><strong>Requires:</strong> Exchange Online</p>
-        <ul class="scopes"><li><code>MailboxSettings.ReadWrite</code></li><li><code>User.Read.All</code></li><li><code>Organization.Read.All</code></li><li><code>GroupMember.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/external-mailbox-forwarding-remediation.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-high-risk-user-containment" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>High-Risk User Auto-Containment</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Entra ID Protection · security · high risk</p>
-        <p>Contains users flagged at risk by Entra ID Protection: blocks sign-in first, revokes all refresh/session tokens, and confirms compromise while never touching protected/break-glass accounts or directory role holders, which are listed for a person to handle. Accounts that are already disabled are skipped.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P2</p>
-        <ul class="scopes"><li><code>IdentityRiskyUser.ReadWrite.All</code></li><li><code>User.EnableDisableAccount.All</code></li><li><code>User.Read.All</code></li><li><code>User.RevokeSessions.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/high-risk-user-containment.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-inactive-user-disable" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Inactive Member Account Disable</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · identity · high risk</p>
-        <p>Blocks sign-in for cloud member accounts with no interactive or non-interactive sign-in for N days. Skips AD-synced and excluded accounts. Rollback re-enables.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
-        <ul class="scopes"><li><code>User.EnableDisableAccount.All</code></li><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/inactive-user-disable.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-joiner-mover-group-sync" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Joiner / Mover Group Sync</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · governance · medium risk</p>
-        <p>Keeps assigned cloud groups in sync with HR attributes (department, jobTitle, company, office, country, employeeType). Adds joiners/movers and, optionally, removes users who no longer match. No Entra P1 dynamic groups needed.</p>
-
-        <ul class="scopes"><li><code>User.Read.All</code></li><li><code>GroupMember.ReadWrite.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/joiner-mover-group-sync.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-leaver-offboarding" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Leaver Offboarding (Leave Date)</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · identity · high risk</p>
-        <p>Disables sign-in and revokes all refresh tokens for cloud members whose HR employeeLeaveDateTime has passed (plus optional grace days). Rollback re-enables the account.</p>
-
-        <ul class="scopes"><li><code>User.EnableDisableAccount.All</code></li><li><code>User.RevokeSessions.All</code></li><li><code>User.Read.All</code></li><li><code>User-LifeCycleInfo.Read.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/leaver-offboarding.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-ownerless-m365-group-remediation" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Ownerless M365 Group &amp; Team Custodian Assignment</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Teams &amp; Groups · governance · low risk</p>
-        <p>Detects Microsoft 365 Unified Groups and Teams left with zero active owners after employee offboarding and assigns a governance custodian (or promotes an active member).</p>
-
-        <ul class="scopes"><li><code>Group.ReadWrite.All</code></li><li><code>User.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/ownerless-m365-group-remediation.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-privileged-role-drift-guard" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Privileged Tier-0 Role Drift Guard</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · governance · high risk</p>
-        <p>Detects and removes standing direct assignments on Tier-0 Entra directory roles (Global Admin, Privileged Role Admin, Security Admin, Conditional Access Admin, Application Admin) held by principals outside your approved allowlist. Never removes a Global Admin unless at least two approved Global Admins remain, and leaves PIM activations alone.</p>
-
-        <ul class="scopes"><li><code>RoleManagement.ReadWrite.Directory</code></li><li><code>Directory.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/privileged-role-drift-guard.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-risky-oauth-consent-revocation" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Unverified OAuth2 Phishing Consent Revocation</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · security · medium risk</p>
-        <p>Neutralizes illicit consent-phishing grants by revoking delegated oauth2PermissionGrants from unverified external publishers holding high-impact mail, files, or directory scopes, read-only ones included.</p>
-
-        <ul class="scopes"><li><code>DelegatedPermissionGrant.ReadWrite.All</code></li><li><code>Application.Read.All</code></li><li><code>Organization.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/risky-oauth-consent-revocation.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-risky-workload-identity-containment" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Compromised Workload Identity Auto-Containment</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Entra Workload ID · security · high risk</p>
-        <p>Disables Enterprise Service Principals flagged at high risk by Entra Workload ID Protection (leaked credentials, suspicious token replay) while protecting Microsoft first-party and allowlisted apps.</p>
-        <p><strong>Requires:</strong> Microsoft Entra Workload ID Premium</p>
-        <ul class="scopes"><li><code>IdentityRiskyServicePrincipal.ReadWrite.All</code></li><li><code>Application.ReadWrite.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/risky-workload-identity-containment.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-stale-b2b-guest-cleanup" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Stale &amp; Unredeemed B2B Guest Cleanup</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · identity · medium risk</p>
-        <p>Two-stage external guest hygiene: disables unredeemed B2B invitations or long-inactive guest accounts, or soft-deletes disabled guests to the 30-day Entra recycle bin.</p>
-        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
-        <ul class="scopes"><li><code>User.EnableDisableAccount.All</code></li><li><code>User.DeleteRestore.All</code></li><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/stale-b2b-guest-cleanup.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-stale-device-hygiene" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Stale Intune &amp; Entra Device Lifecycle Hygiene</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Intune &amp; Entra · devices · medium risk</p>
-        <p>Optionally retires stale Intune managed devices (off by default) and reports stale cloud Entra device records without deleting them. Autopilot and on-premises-synced Entra devices are excluded from the Entra findings.</p>
-        <p><strong>Requires:</strong> Microsoft Intune</p>
-        <ul class="scopes"><li><code>DeviceManagementManagedDevices.Read.All</code></li><li><code>DeviceManagementManagedDevices.PrivilegedOperations.All</code></li><li><code>Device.Read.All</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/stale-device-hygiene.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-tenant-authorization-policy-guardrail" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Entra Tenant Authorization Policy Guardrail</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Entra ID · identity · high risk</p>
-        <p>Keeps the Entra authorizationPolicy on CIS-aligned defaults: no app registrations or tenant creation by standard users, limited guest invitations, and MSOnline PowerShell blocked. It does not change user consent settings.</p>
-
-        <ul class="scopes"><li><code>Policy.ReadWrite.Authorization</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/tenant-authorization-policy-guardrail.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-unsupported-os-lifecycle" data-kind="action">
-      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span>Minimum OS Version Device Group</span><small>Automation</small></summary>
-      <div class="item-info">
-        <p class="meta">Microsoft Intune &amp; Entra · devices · low risk</p>
-        <p>OS-floor policy: finds Intune devices running an OS below your minimum per platform (e.g. Windows 10) and keeps them in an &#x27;Unsupported OS&#x27; Entra group, removing devices once upgraded. A version floor is not the vendor&#x27;s support status: exempt LTSC or ESU devices by name. Use the group for Intune targeting or reporting; for Conditional Access prefer device filters.</p>
-        <p><strong>Requires:</strong> Microsoft Intune</p>
-        <ul class="scopes"><li><code>DeviceManagementManagedDevices.Read.All</code></li><li><code>Device.ReadWrite.All</code></li><li><code>GroupMember.ReadWrite.All</code></li><li><code>Group.Create</code></li></ul>
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/automations/unsupported-os-lifecycle.yaml">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-sign-in-risk-triage" data-kind="ai">
-      <summary><svg aria-hidden="true" class="icon i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c0 6 2 9 8 9-6 0-8 3-8 9 0-6-2-9-8-9 6 0 8-3 8-9ZM19 2v6m-3-3h6"/></svg><span>Sign-in risk triage</span><small>AI investigation</small></summary>
-      <div class="item-info">
-
-        <p>Looks at risky users, risk detections and unusual sign-ins, and ranks what needs a human first.</p>
-
-
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/src/services/agents/templates.ts">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-privileged-access-review" data-kind="ai">
-      <summary><svg aria-hidden="true" class="icon i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c0 6 2 9 8 9-6 0-8 3-8 9 0-6-2-9-8-9 6 0 8-3 8-9ZM19 2v6m-3-3h6"/></svg><span>Privileged access review</span><small>AI investigation</small></summary>
-      <div class="item-info">
-
-        <p>Finds admins without MFA, stale admin accounts and too many Global Administrators.</p>
-
-
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/src/services/agents/templates.ts">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-license-waste-hunter" data-kind="ai">
-      <summary><svg aria-hidden="true" class="icon i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c0 6 2 9 8 9-6 0-8 3-8 9 0-6-2-9-8-9 6 0 8-3 8-9ZM19 2v6m-3-3h6"/></svg><span>License waste hunter</span><small>AI investigation</small></summary>
-      <div class="item-info">
-
-        <p>Finds licenses assigned to disabled, dormant or departed users and estimates what can be reclaimed.</p>
-
-
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/src/services/agents/templates.ts">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-app-credential-hygiene" data-kind="ai">
-      <summary><svg aria-hidden="true" class="icon i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c0 6 2 9 8 9-6 0-8 3-8 9 0-6-2-9-8-9 6 0 8-3 8-9ZM19 2v6m-3-3h6"/></svg><span>App credential hygiene</span><small>AI investigation</small></summary>
-      <div class="item-info">
-
-        <p>Checks app secrets and certificates about to expire and risky service principals.</p>
-
-
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/src/services/agents/templates.ts">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-guest-access-cleanup" data-kind="ai">
-      <summary><svg aria-hidden="true" class="icon i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c0 6 2 9 8 9-6 0-8 3-8 9 0-6-2-9-8-9 6 0 8-3 8-9ZM19 2v6m-3-3h6"/></svg><span>Guest access cleanup</span><small>AI investigation</small></summary>
-      <div class="item-info">
-
-        <p>Finds inactive guests and guests with access they no longer need.</p>
-
-
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/src/services/agents/templates.ts">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details>
-    <details class="item" id="item-weekly-security-digest" data-kind="ai">
-      <summary><svg aria-hidden="true" class="icon i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c0 6 2 9 8 9-6 0-8 3-8 9 0-6-2-9-8-9 6 0 8-3 8-9ZM19 2v6m-3-3h6"/></svg><span>Weekly security digest</span><small>AI investigation</small></summary>
-      <div class="item-info">
-
-        <p>A short weekly summary of security alerts, Secure Score, device compliance and notable changes.</p>
-
-
-        <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/src/services/agents/templates.ts">View definition on GitHub <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-      </div>
-    </details></div>
-      <div class="catalog-foot"><button id="more" class="btn js-only" type="button" aria-controls="items">Show more</button><a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/docs/04-Guides/write-a-report.md">Contribute a community report</a></div>
+      <img class="watch" src="/assets/coffee.svg" width="580" height="470" alt="" fetchpriority="high">
     </div>
   </section>
   <section class="section" id="how" aria-labelledby="how-h">
-    <div class="wrap">
-      <p class="eyebrow">How it works</p><h2 id="how-h">From Microsoft Graph to your inbox</h2>
-      <ol class="flow">
-        <li><h3>Schedule</h3><p>Choose a report in Catalog. Set a schedule, a recipient group and a rule in Jobs. Run it on demand or let the worker pick it up from the SQLite queue.</p></li>
-        <li><h3>Compare</h3><p>Argus reads Graph and evaluates your rule: every run, a threshold, changed counts, an anomaly, new items or a metric delta.</p></li>
-        <li><h3>Deliver</h3><p>Write a Markdown or HTML template and preview it on desktop or mobile. Maintenance windows mute email without stopping the check.</p></li>
-        <li><h3>Review</h3><p>Search runs and admin events in Activity. Check delivery and bounces, compare results or export the filtered feed to CSV.</p></li>
-      </ol>
-      <div class="reading-links"><a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/docs/04-Guides/email-templates.md">Email templates</a><a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/docs/01-Architecture/API.md">API tokens &amp; OpenAPI 3.1</a></div>
-      <div class="duo">
-        <article id="automations"><p class="eyebrow"><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg> Automations</p><h3 id="auto-h">Review the plan before Enforce</h3><p>Audit shows proposed changes without writing to the tenant. An admin can confirm Enforce after review. Change limits and protected accounts constrain what can run.</p><p>Roll back reversible actions individually. Intune retirement is off by default and cannot be undone. Stale Entra device records are reported, not deleted.</p><a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/docs/04-Guides/automations.md">Automation guide</a></article>
-        <article id="investigations"><p class="eyebrow"><svg aria-hidden="true" class="icon i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4c0 6 2 9 8 9-6 0-8 3-8 9 0-6-2-9-8-9 6 0 8-3 8-9ZM19 2v6m-3-3h6"/></svg> Optional AI investigations</p><h3>Investigate with read-only tools</h3><p>After accepting the experimental AI notice, connect a model and the AI Agents app. Run an investigation on a schedule or on demand. Inspect findings and the tool trace.</p><p>Approving a suggestion creates an Audit policy and starts a read-only run. It does not authorize changes.</p><a href="/disclaimer#ai">How providers handle data</a></article>
-      </div>
-    </div>
-  </section>
-  <section class="section alt" id="security" aria-labelledby="security-h">
     <div class="wrap split">
-      <div><p class="eyebrow"><svg aria-hidden="true" class="icon i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg> Security</p><h2 id="security-h">Know what you grant</h2><p class="lede">Reporting, Automation and AI Agents use separate Entra applications. Connect only the capabilities you need.</p><a class="text-link" href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/docs/01-Architecture/SECURITY.md">Read the security guide <svg aria-hidden="true" class="icon i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div>
-      <div class="disclosures" id="consent-h">
-        <details><summary>Reporting and email</summary><p>15 read permissions for the bundled catalog, plus <code>Mail.Send</code> for delivery. Scope mail access to the sender mailbox. Managing Entra groups adds <code>Group.ReadWrite.All</code> only if enabled. Manual queries depend on the endpoint.</p><ul class="scopes"><li><code>Application.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>CustomSecAttributeAuditLogs.Read.All</code></li><li><code>DeviceManagementManagedDevices.Read.All</code></li><li><code>Directory.Read.All</code></li><li><code>IdentityRiskEvent.Read.All</code></li><li><code>IdentityRiskyServicePrincipal.Read.All</code></li><li><code>IdentityRiskyUser.Read.All</code></li><li><code>LicenseAssignment.Read.All</code></li><li><code>Policy.Read.ConditionalAccess</code></li><li><code>Reports.Read.All</code></li><li><code>SecurityAlert.Read.All</code></li><li><code>SecurityEvents.Read.All</code></li><li><code>User.Read.All</code></li><li><code>UserAuthenticationMethod.Read.All</code></li></ul></details>
-        <details><summary>Automation and tenant changes</summary><p>A new app defaults to all 29 catalog permissions. Upgrades default to active policies and do not revoke earlier grants. Review Tier-0 permissions such as <code>RoleManagement.ReadWrite.Directory</code> carefully.</p><ul class="scopes"><li><code>Application.Read.All</code></li><li><code>Application.ReadWrite.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>DelegatedPermissionGrant.ReadWrite.All</code></li><li><code>Device.Read.All</code></li><li><code>Device.ReadWrite.All</code></li><li><code>DeviceManagementManagedDevices.PrivilegedOperations.All</code></li><li><code>DeviceManagementManagedDevices.Read.All</code></li><li><code>Directory.Read.All</code></li><li><code>Group.Create</code></li><li><code>Group.Read.All</code></li><li><code>Group.ReadWrite.All</code></li><li><code>GroupMember.Read.All</code></li><li><code>GroupMember.ReadWrite.All</code></li><li><code>IdentityRiskyServicePrincipal.ReadWrite.All</code></li><li><code>IdentityRiskyUser.ReadWrite.All</code></li><li><code>LicenseAssignment.ReadWrite.All</code></li><li><code>MailboxSettings.ReadWrite</code></li><li><code>Organization.Read.All</code></li><li><code>Policy.Read.All</code></li><li><code>Policy.ReadWrite.Authorization</code></li><li><code>Policy.ReadWrite.ConditionalAccess</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>RoleManagement.ReadWrite.Directory</code></li><li><code>User-LifeCycleInfo.Read.All</code></li><li><code>User.DeleteRestore.All</code></li><li><code>User.EnableDisableAccount.All</code></li><li><code>User.Read.All</code></li><li><code>User.RevokeSessions.All</code></li></ul></details>
-        <details><summary>AI Agents and data sharing</summary><p>AI is off by default. Its Graph client is read-only. Selected data can go to the configured model provider. Choose a controlled endpoint if that data must remain on your infrastructure.</p><p><a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/docs/04-Guides/ai-investigations.md">Investigation setup</a></p></details>
-        <details><summary>Storage, retention and backups</summary><p>SQLite holds history on your host. Vault credentials use AES-256-GCM. Daily and pre-migration snapshots go to <code>./backups</code>. You can enable encrypted off-site copies to S3-compatible storage or Azure Blob.</p><p>History defaults to 90 days with exceptions for protected records. Audit logs are kept for at least 365 days. <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/docs/04-Guides/BACKUPS.md">Backup guide</a></p></details>
+      <div id="problem-h"><p class="eyebrow"><svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg> How it works</p>
+        <h2 id="how-h">Should this be an email?</h2>
+        <p class="lede">Say you check for expiring app credentials every Monday. You only want an email if the count goes above two. <span class="rule-hint">Change the number to see what happens.</span></p>
+        <a class="text-link" href="/reporting#rules">See all delivery rules <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      </div>
+      <div class="rule-demo" id="rule-example">
+        <div class="demo-top"><span class="meta">Example rule</span><span class="demo-when"><svg aria-hidden="true" class="icon i-time" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2"/></svg> Weekly</span></div>
+        <h3>Expiring app credentials</h3>
+        <p>Send when the count is <strong>greater than 2</strong>.</p>
+        <fieldset class="js-only"><legend>Credentials found</legend><div class="choices"><label><input type="radio" name="found" value="0"><span>0</span></label><label><input type="radio" name="found" value="1"><span>1</span></label><label><input type="radio" name="found" value="2"><span>2</span></label><label><input type="radio" name="found" value="3" checked><span>3</span></label><label><input type="radio" name="found" value="4"><span>4</span></label><label><input type="radio" name="found" value="5"><span>5</span></label></div></fieldset>
+        <label class="muted-toggle js-only"><input type="checkbox" id="maintenance"> In a maintenance window</label>
+        <div class="decision" role="status" aria-atomic="true"><strong id="verdict">Send the report</strong><p id="reason">3 is above 2. The recipient group gets the report.</p></div>
+        <p class="meta">Local example. No connection to your tenant. No email sent.</p>
       </div>
     </div>
   </section>
-  <section class="section" id="quick-start" aria-labelledby="qs-h">
+  <section id="reports" class="section alt" aria-labelledby="reports-h">
     <div class="wrap">
-      <p class="eyebrow">Quick start / dev</p><h2 id="qs-h">Install Argus from source</h2>
-      <p class="lede" id="need-h">This walkthrough follows the development branch, not a tagged release. You’ll need Docker Compose v2, Git, OpenSSL and about 2 GB of free memory for the build.</p>
-      <div class="install-grid">
-        <div>
-          <div class="terminal"><div class="code-head"><span>Terminal</span><button class="js-only" type="button" data-copy="qs1"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg> <span>Copy commands</span></button></div>
-          <pre id="qs1" tabindex="0" aria-label="Install commands"><code>git clone --branch dev https://github.com/griffin31-public/argus.git
-cd argus
-./install.sh</code></pre></div>
-          <p id="copy-live" role="status"></p>
-          <p class="key-note">The installer builds on your host. Keep a separate backup of <code>secrets/argus_master_key</code>. You need it to recover credentials and encrypted backups.</p>
-        </div>
-        <ol class="setup">
-          <li id="qs2"><strong>Sign in on the host</strong><p>Open <code>https://localhost:8100</code> after the health check. Expect a self-signed certificate. Sign in as <code>admin</code> with the printed password, then choose your own.</p></li>
-          <li id="qs3"><strong>Connect Microsoft 365</strong><p>Follow the Dashboard checklist. A Microsoft 365 Global Administrator uses Device Code to create the first Reporting app. Later authorization uses a browser with PKCE.</p></li>
-          <li><strong>Verify delivery</strong><p>Configure the sender mailbox and recipient group, send a test email, then enable your first reports.</p></li>
-        </ol>
+      <div class="story-intro"><p class="eyebrow" id="features-h"><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg> Reporting</p>
+        <h2 id="reports-h">What changed since yesterday?</h2>
+        <p class="lede">Go from a scheduled check to a useful email and a record of what happened.</p>
       </div>
-      <div class="reading-links"><a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/INSTALL.md">Installation and upgrades</a><a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/docs/04-Guides/SETUP.md">First-run checklist</a></div>
-    </div>
-  </section>
-  <section class="section alt" id="faq" aria-labelledby="faq-h">
-    <div class="wrap split"><div><p class="eyebrow">FAQ</p><h2 id="faq-h">Questions admins ask</h2></div>
-      <div class="disclosures">
-        <details><summary>What does Argus cost?</summary><p>The software is MIT licensed. You provide the host and Microsoft licences required by each data source. Optional AI and storage providers may charge separately.</p></details>
-        <details><summary>Can I add automations together?</summary><p>The four solution packs cover 18 automations: Zero-Trust &amp; Lockout Guardrails, Active Threat Containment, Lifecycle Hygiene &amp; FinOps Reclaim, and User &amp; Device Lifecycle. Ownerless M365 Group &amp; Team Custodian Assignment is available separately.</p></details>
-        <details><summary>Do I need a separate worker?</summary><p>No. The default container runs the UI, API, scheduler and worker. A separate worker is an optional Compose profile. <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/docs/04-Guides/ADVANCED.md">Advanced deployment</a></p></details>
-        <details><summary>How do other admins sign in?</summary><p>Add an Admin or Viewer in Users &amp; roles and share their one-time password securely. Argus sign-in uses a username and password, separate from Microsoft authorization. An admin or the host operator can reset a password.</p></details>
-        <details><summary>Why can’t I find an older report?</summary><p>Saved jobs can still use retired definitions. New jobs use Security Alerts Digest for DLP and one combined report for Microsoft 365 groups and SharePoint sites. Active Users per Service is no longer offered.</p></details>
-        <details><summary>Can I integrate Argus with another tool?</summary><p>Use role-scoped API tokens for the documented <code>/api/v1</code> endpoints. The OpenAPI description is available at <code>/api/v1/openapi.json</code>.</p></details>
+      <div class="story-links">
+        <a href="/reporting"><span class="eyebrow">01 / Watch</span><h3>Schedule a check <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></h3><p>Find sign-in failures, guests who haven’t signed in lately or licences still assigned to disabled accounts. Compare runs before you act.</p></a>
+        <a href="/templates"><span class="eyebrow">02 / Deliver</span><h3>Make email useful <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></h3><p>Write a short summary in Markdown, add the details your team needs and preview it on a phone. Spare everyone the spreadsheet hunt.</p></a>
+        <a href="/operations#activity"><span class="eyebrow">03 / Follow up</span><h3>Trace a delivery <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></h3><p>See what ran, what stayed quiet and what bounced. Search the Activity feed or take a filtered CSV into your next review.</p></a>
       </div>
     </div>
   </section>
-  <section class="closing wrap" aria-labelledby="final-h"><h2 id="final-h">Start with one report.</h2><a class="btn primary" href="#quick-start">Install Argus <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></section>
+  <section class="section" id="automations" aria-labelledby="auto-h">
+    <div class="wrap split">
+      <div><p class="eyebrow"><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg> Automations</p><h2 id="auto-h">A dry run before the real one.</h2>
+        <p class="lede">Take a mailbox rule that forwards messages outside your organization. See what would change before you let Argus touch it.</p>
+        <a class="text-link" href="/automations">Walk through an automation <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      </div>
+      <ol class="setup timeline">
+        <li><strong>Audit the rules</strong><p>Review external forwarding and redirect rules, including mailboxes Argus couldn’t read. Audit makes no changes.</p></li>
+        <li><strong>Set boundaries</strong><p>Check protected accounts and the action limit. Choose whether to disable a rule or delete it.</p></li>
+        <li><strong>Enforce, then verify</strong><p>Review each result and its before-and-after record. Roll back reversible actions. An irreversible change needs a reviewed audit.</p></li>
+      </ol>
+    </div>
+  </section>
+  <section id="security" class="section alt" aria-labelledby="security-h">
+    <div class="wrap split"><div><p class="eyebrow"><svg aria-hidden="true" class="icon i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg> Your infrastructure</p>
+      <h2 id="security-h">Your server. Your call.</h2><p class="lede">Run Argus on your own host. Start with reporting and add the separate Automation app only when you need it.</p>
+      <a class="text-link" id="consent-h" href="/security">Review permissions <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></div>
+      <div class="disclosures" id="faq">
+        <h3 id="faq-h">Before you install</h3>
+        <details><summary>Where does the data go?</summary><p>Argus stores its database on your host. Email, enabled webhooks and optional off-site backups can send data elsewhere. <a href="/operations#backups">Plan your backups</a>.</p></details>
+        <details><summary>What does it cost?</summary><p>Argus is open source under the <a href="/disclaimer#license">MIT License</a>. You supply hosting and any Microsoft licences the checks need. Optional backup storage may cost extra.</p></details>
+        <details><summary>Which checks are available?</summary><p>Browse identity, security and infrastructure checks in the <a href="/catalog">catalog</a>. Each entry lists its permissions and any declared prerequisites.</p></details>
+        <details><summary>Can I start with just one report?</summary><p>Yes. Choose a starter report in the setup wizard or create a single job. <a href="/install#connect">Follow the setup steps</a>.</p></details>
+      </div>
+    </div>
+  </section>
+  <section class="closing wrap" id="quick-start" aria-labelledby="final-h"><div id="qs-h"><p class="eyebrow" id="need-h"><svg aria-hidden="true" class="icon i-cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M8 6c2-2-2-2 0-4m5 4c2-2-2-2 0-4"/></svg> Quick start</p><h2 id="final-h">Put the kettle on.</h2><p>You’ll need Docker Compose and a Microsoft 365 Global Administrator.</p></div><div class="cta"><a class="btn primary" href="/install">Install Argus <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a><a class="btn" href="/guides">Read the guides</a></div></section>
 </main>
 <footer class="footer">
   <div class="wrap">
     <div class="foot-grid">
-      <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted Microsoft 365 reporting and automation.</p></div>
-      <nav aria-label="Product"><strong>Product</strong><a href="/#reports">Catalog</a><a href="/#automations">Automations</a><a href="/#investigations">Investigations</a><a href="/#security">Security</a></nav>
-      <nav aria-label="Learn"><strong>Resources</strong><a href="/#quick-start">Quick start</a><a href="/changelog">Changelog</a><a href="/why-argus">Why Argus?</a><a href="/disclaimer">Disclaimer</a></nav>
-      <nav aria-label="Community"><strong>Community</strong><a href="https://github.com/griffin31-public/argus">GitHub</a><a href="https://github.com/griffin31-public/argus/discussions">Discussions</a><a href="https://github.com/griffin31-public/argus/issues">Report an issue</a><a href="https://github.com/griffin31-public/argus/graphs/contributors">Contributors</a></nav>
+      <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/templates">Email templates</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Documentation"><strong>Guides</strong><a href="/install">Installation</a><a href="/security">Permissions</a><a href="/operations">Operations &amp; API</a><a href="/guides">All guides</a></nav>
+      <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>
-    <p>Built by Rohi Rikman and contributors · Sponsored by <a href="https://www.griffin31.com/">Griffin31</a> · <a href="https://github.com/griffin31-public/argus/blob/ee43860b2938ac1a62b606a11ef9a742ddb91897/LICENSE">MIT License</a></p>
-    <p>Powered by caffeine and questionable life choices.</p>
-    <p>Not affiliated with Microsoft. Microsoft 365, Entra ID and Intune are trademarks of Microsoft.</p>
+    <div class="credits"><p>Built by Rohi Rikman and contributors.</p><p>Powered by caffeine and questionable life choices.</p></div>
+    <p>Independent software. Not affiliated with Microsoft.</p>
   </div>
 </footer>
 </body>

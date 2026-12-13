@@ -1,9 +1,13 @@
+import {networkInterfaces} from 'node:os';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { routes, respond } from './site.js';
 const live = process.argv[2];
 const origin = live || 'http://127.0.0.1:8090';
-if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) throw Error('Loopback only');
+const local = new URL(origin);
+const ownAddresses = Object.values(networkInterfaces()).flat().map(n=>n?.address);
+if (local.protocol!=='http:' || local.origin!==origin || !local.port ||
+    !(local.hostname==='localhost' || ownAddresses.includes(local.hostname))) throw Error('Use a local preview address');
 const browser = await chromium.launch({executablePath: process.env.CHROMIUM || Bun.which('chromium') || undefined});
 /** @type {string[]} */
 const errors = [];
@@ -34,8 +38,14 @@ try {
       const response = await page.goto(origin+path);
       assert(response);
       assert.equal(response.status(),200);
+      const source = await response.text();
+      assert(!/\b(?:ai|agents?|investigations?|dev|development)\b|--branch|ghcr\.io/i.test(source),`stale content ${path}`);
+      assert.equal(await page.locator('a[href*="github.com"]').count(),0);
+      assert(await page.locator('footer .partner').isVisible());
       const heading = await page.locator('h1').innerText();
-      const pattern = ({'/':/Microsoft 365/, '/why-argus':/Why Argus/, '/disclaimer':/Disclaimer/, '/changelog':/Changelog/})[path];
+      const pattern = ({'/':/Fewer tabs/, '/why-argus':/Why Argus/, '/disclaimer':/Disclaimer/, '/changelog':/Changelog/,
+        '/install':/first report/, '/guides':/here to do/, '/reporting':/right email/, '/operations':/Keep Argus/,
+        '/catalog':/Reports & automations/, '/templates':/Write an email/, '/automations':/See the change/, '/security':/granting/})[path];
       assert(pattern);
       assert.match(heading, pattern);
       assert.equal(await page.locator('#mode').getAttribute('aria-pressed'),String(scheme==='dark'), 'theme sync');
@@ -54,7 +64,7 @@ try {
         if(width<=1000){
           const header = await page.locator('.nav').boundingBox();
           assert(header && header.height <= 66, `wrapped header ${width}`);
-          if (path==='/') {
+          if (path==='/catalog') {
             const box = await page.locator('#query').boundingBox();
             assert(box && box.width>=160, `collapsed search ${width}`);
           }
@@ -78,8 +88,19 @@ try {
     for(const width of [390,1440]) {
       await page.setViewportSize({width,height:900});
       await page.goto(origin+'/');
+      const demo=page.locator('#rule-example');
+      await demo.locator('label:has(input[value="2"])').click();
+      assert.equal(await demo.locator('#verdict').innerText(),'Keep the inbox quiet');
+      await demo.locator('label:has(input[value="4"])').click();
+      assert.equal(await demo.locator('#verdict').innerText(),'Send the report');
+      await demo.locator('#maintenance').check();
+      assert.equal(await demo.locator('#verdict').innerText(),'Email muted');
+      await page.locator('.story-links a').first().click();
+      await page.locator('.example .text-link:visible').first().click();
+      await page.locator('#item-app-secrets-expiry[open] .item-info').waitFor({state:'visible'});
+      await page.goto(origin+'/catalog');
       const count=()=>page.locator('.item:visible').count();
-      for(const [kind,total] of [['report',26],['action',19],['ai',6],['all',51]]) {
+      for(const [kind,total] of [['report',26],['action',19],['all',45]]) {
         await page.locator(`[data-type="${kind}"]`).click();
         const more=page.locator('#more');
         for(let i=0;i<10&&await more.isVisible();i++) await more.click();
@@ -93,14 +114,18 @@ try {
       assert.equal(await count(),0);
       await page.locator('#reset').click();
       assert(await count()>0);
-      await page.locator('.example .text-link:visible').first().click();
-      await page.locator('#item-app-secrets-expiry[open] .item-info').waitFor({state:'visible'});
+      await page.goto(origin+'/catalog#automations');
+      assert.equal(await page.locator('[data-type=action]').getAttribute('aria-pressed'),'true');
+      await page.goto(origin+'/#item-phone-mfa-reliance');
+      await page.locator('#item-phone-mfa-reliance[open] .item-info').waitFor({state:'visible'});
+      await page.goto(origin+'/guides');
+      await page.locator('.guides-index a[href="/install"]').click();
       await page.locator('[data-copy]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#copy-live')?.textContent));
       await page.goto(origin+'/changelog#v0-5-0');
       await page.locator('#v0-5-0[open] .cl-body').waitFor({state:'visible'});
-      await page.goto(origin+'/disclaimer#ai');
-      await page.waitForFunction(()=>{const ai=document.getElementById('ai');const header=document.querySelector('header');return ai && header && ai.getBoundingClientRect().top>=header.offsetHeight && ai.getBoundingClientRect().top<innerHeight;});
+      await page.goto(origin+'/disclaimer#privacy');
+      await page.waitForFunction(()=>{const notice=document.getElementById('privacy');const header=document.querySelector('header');return notice && header && notice.getBoundingClientRect().top>=header.offsetHeight && notice.getBoundingClientRect().top<innerHeight;});
     }
     await context.close();
   }
@@ -108,9 +133,12 @@ try {
   await page.setViewportSize({width:390,height:844});
   await page.goto(origin+'/');
   assert(await page.locator('#nav-links').isVisible());
-  assert.equal(await page.locator('.item:visible').count(),51);
+  assert(await page.locator('#verdict').isVisible());
+  await page.goto(origin+'/catalog');
+  assert.equal(await page.locator('.item:visible').count(),45);
+  await page.goto(origin+'/install');
   assert(await page.locator('#qs1').isVisible());
   await context.close();
   assert.deepEqual(errors,[]);
-  console.log(`PASS: ${checks.length} route/theme/viewport checks; keyboard, menu, theme persistence, catalog, copy, release links, no-JS; zero console or request errors.`);
+  console.log(`PASS: ${checks.length} route/theme/viewport checks; keyboard, menu, theme persistence, catalog, rule demo, guides, copy, release links, no-JS; zero console or request errors.`);
 } finally { await browser.close(); }

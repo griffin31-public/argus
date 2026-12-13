@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="580" height="470" viewBox="0 0 580 470" fill="none">
+  <defs>
+    <linearGradient id="ceramic" x1=".08" x2=".95" y1=".7" y2=".5"><stop stop-color="#8faafa"/><stop offset=".25" stop-color="#eaf2ff"/><stop offset=".56" stop-color="#fffbef"/><stop offset=".88" stop-color="#d6e4ff"/><stop offset="1" stop-color="#89a6fe"/></linearGradient>
+    <linearGradient id="edge" x2=".9" y2=".55"><stop stop-color="#fff8eb"/><stop offset="1" stop-color="#95bbff"/></linearGradient>
+    <linearGradient id="steam" x1=".2" y1="1" x2=".8" y2="0"><stop stop-color="#ffcf93"/><stop offset=".64" stop-color="#ffe9bf"/><stop offset="1" stop-color="#fff1d4" stop-opacity=".15"/></linearGradient>
+    <linearGradient id="bean" x2=".3" y2="1"><stop stop-color="#fcbd74"/><stop offset="1" stop-color="#94441c"/></linearGradient>
+    <radialGradient id="roast"><stop stop-color="#3b1e22"/><stop offset=".78" stop-color="#693622"/><stop offset="1" stop-color="#dc8846"/></radialGradient>
+    <radialGradient id="sky"><stop stop-color="#4975ef" stop-opacity=".5"/><stop offset="1" stop-color="#3568fa" stop-opacity="0"/></radialGradient>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#89b5ff" opacity=".44"/></pattern>
+    <g id="spark"><path d="M0-9Q0 0 9 0Q0 0 0 9Q0 0-9 0Q0 0 0-9Z" fill="#fff5d4" stroke="#fff0c9" stroke-width="1.5"/></g>
+    <g id="coffee-bean"><ellipse rx="16" ry="10" fill="#0b1838" transform="translate(1 4)"/><ellipse rx="16" ry="10" fill="url(#bean)"/><path d="M-15 0Q-8-4 0 0T15 0" stroke="#613222" stroke-width="2.2"/><path d="M-11-5Q-6-9 1-8" stroke="#ffdaa6" stroke-linecap="round"/></g>
+  </defs>
+  <ellipse cx="278" cy="234" rx="279" ry="233" fill="url(#sky)"/>
+  <circle cx="284" cy="225" r="212" fill="url(#dots)"/>
+  <g stroke="#88adff" stroke-width="1" opacity=".6">
+    <circle cx="284" cy="225" r="205" stroke-dasharray="2 7"/><circle cx="284" cy="225" r="170" stroke-dasharray="1 4"/>
+    <ellipse cx="283" cy="231" rx="272" ry="90" transform="rotate(-22 283 231)"/>
+    <path d="M53 247Q38 132 175 75M391 50Q500 87 513 211" stroke-dasharray="4 5"/>
+  </g>
+  <g fill="#96c0ff"><circle cx="80" cy="249" r="4"/><circle cx="440" cy="92" r="3"/><circle cx="515" cy="165" r="5"/></g>
+  <use href="#spark" x="119" y="114"/><use href="#spark" x="389" y="112"/><use href="#spark" x="509" y="315"/>
+  <g transform="translate(435 107) rotate(9)">
+    <rect x="-41" y="-28" width="82" height="56" rx="10" fill="#4265da" stroke="#c0d7ff" stroke-width="2"/>
+    <path d="M-38-23 0 5 38-23M-38 24-10-2M38 24 10-2" stroke="#dbe8ff" stroke-width="2"/>
+    <circle cx="37" cy="-24" r="14" fill="#ffcb8b" stroke="#172755" stroke-width="3"/><path d="m31-24 4 4 8-9" stroke="#152750" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <ellipse cx="285" cy="394" rx="208" ry="36" fill="#070f26" opacity=".64"/>
+  <path d="M67 354C70 449 484 449 489 354" fill="#768fea"/><ellipse cx="278" cy="354" rx="211" ry="58" fill="url(#ceramic)" stroke="#f5f5ff" stroke-width="2"/>
+  <ellipse cx="278" cy="353" rx="172" ry="42" stroke="#839deb" stroke-width="2"/><ellipse cx="274" cy="351" rx="120" ry="33" fill="#6783d3"/>
+  <path d="M387 222C480 160 495 287 380 300" stroke="#819be9" stroke-width="31"/>
+  <path d="M389 219C480 157 495 283 380 296" stroke="url(#edge)" stroke-width="24"/>
+  <path d="M137 185C141 292 169 366 269 366S397 292 401 185Z" fill="url(#ceramic)" stroke="#ebf3ff" stroke-width="2"/>
+  <ellipse cx="269" cy="185" rx="132" ry="38" fill="#fff8eb"/>
+  <ellipse cx="269" cy="185" rx="122" ry="30" fill="#826250"/>
+  <ellipse cx="269" cy="189" rx="120" ry="27" fill="url(#roast)"/>
+  <path d="M157 189c9-23 132-36 206-11-51-11-147-8-159 10-5 10 28 19 81 17-73 10-128-3-128-16Z" fill="#f4b262"/>
+  <path d="M339 175c77 20-42 31-74 22 42-5 64-4 74-22Z" fill="#e79d56"/>
+  <g fill="#ffe0ad"><circle cx="173" cy="190" r="2.4"/><circle cx="185" cy="194" r="1.6"/><circle cx="350" cy="190" r="2.2"/><circle cx="319" cy="199" r="1.5"/></g>
+  <g stroke="url(#steam)" stroke-linecap="round"><path d="M239 164C189 116 295 111 234 56" stroke-width="6"/><path d="M277 153C230 110 344 74 268 18" stroke-width="8"/><path d="M307 168C280 134 362 122 319 76" stroke-width="4"/></g>
+  <g transform="translate(235 246) scale(2.1)" fill="#132654"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#3964da"/></g>
+  <use href="#coffee-bean" transform="translate(401 365) rotate(-33)"/><use href="#coffee-bean" transform="translate(427 350) rotate(18) scale(.84)"/><use href="#coffee-bean" transform="translate(455 411) rotate(23)"/>
+</svg>

@@ -69,6 +69,27 @@
     }
   });
 
+  const demo = document.getElementById('rule-example');
+  if (demo) {
+    const maintenance = /** @type {HTMLInputElement} */ (required('maintenance'));
+    const verdict = required('verdict');
+    const reason = required('reason');
+    // A local illustration of count_gt and the maintenance override. No tenant access.
+    const decide = () => {
+      const selected = /** @type {HTMLInputElement} */ (demo.querySelector('input[name=found]:checked'));
+      const count = Number(selected.value);
+      const muted = maintenance.checked;
+      const send = count > 2 && !muted;
+      verdict.textContent = muted ? 'Email muted' : send ? 'Send the report' : 'Keep the inbox quiet';
+      reason.textContent = muted ? 'The check still runs. The maintenance window takes priority.' : send
+        ? `${count} is above 2. The recipient group gets the report.`
+        : `${count} is not above 2. The run is recorded in Activity.`;
+      demo.dataset.outcome = send ? 'send' : 'quiet';
+    };
+    demo.addEventListener('change', decide);
+    decide();
+  }
+
   const query = /** @type {HTMLInputElement} */ (document.getElementById('query'));
   const buttons = /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-type]'));
   const rows = /** @type {HTMLDetailsElement[]} */ (Array.from(document.querySelectorAll('.item')));
@@ -112,7 +133,19 @@
   }
   // Reveal deep-linked disclosures even when a previous filter excluded the item.
   function reveal() {
-    const target = document.getElementById(location.hash.slice(1));
+    const id = location.hash.slice(1);
+    if (location.pathname === '/') {
+      if (/^item-[a-z0-9-]+$/.test(id)) { location.replace('/catalog#' + id); return; }
+      if (/^qs[1-3]$/.test(id)) { location.replace('/install#' + id); return; }
+    }
+    if (id === 'automations' && query) {
+      type = 'action'; query.value = ''; filter();
+    }
+    document.querySelectorAll('.rail a').forEach(link => {
+      if (link.getAttribute('href') === location.hash) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    const target = document.getElementById(id);
     if (!(target instanceof HTMLDetailsElement)) return;
     if (target.classList.contains('item')) {
       query.value = ''; type = 'all'; limit = Math.max(chunk, rows.indexOf(target)+1); filter(false);
@@ -122,8 +155,10 @@
     target.scrollIntoView({block:'start'});
   }
   window.addEventListener('hashchange', reveal);
-  document.querySelectorAll('.example a').forEach(a => a.addEventListener('click', () => {
-    if (a instanceof HTMLAnchorElement && a.hash === location.hash) reveal();
-  }));
+  document.addEventListener('click', event => {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest('a');
+    if (link && link.pathname === location.pathname && link.hash && link.hash === location.hash) reveal();
+  });
   reveal();
 })();

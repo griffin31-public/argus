@@ -1,8 +1,4 @@
-import source from './catalog.json' with { type: 'json' };
-export const repo = 'https://github.com/griffin31-public/argus';
 export const origin = 'https://argus.griffin31.com';
-/** @param {string} path */
-export const doc = path => `${repo}/blob/${source.ref}/${path}`;
 /** @param {unknown} value */
 export const esc = value => Bun.escapeHTML(String(value));
 const paths = {
@@ -13,7 +9,10 @@ const paths = {
   copy: 'M8 8h12v13H8zM4 16V3h11', search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
   report: 'M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5',
   action: 'M14 2 4 14h7l-1 8 10-13h-7z',
-  ai: 'M10 4c0 6 2 9 8 9-6 0-8 3-8 9 0-6-2-9-8-9 6 0 8-3 8-9ZM19 2v6m-3-3h6',
+  mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
+  time: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2',
+  history: 'M3 5v5h5M4 10a8.5 8.5 0 1 1 1 7m7-10v5l3 2',
+  cup: 'M3 9h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M8 6c2-2-2-2 0-4m5 4c2-2-2-2 0-4',
   check: 'm4 12 5 5L20 6', lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
 };
 /** @param {keyof typeof paths} name */
@@ -23,9 +22,12 @@ export function icon(name) {
 }
 // Adapted from the static ArgusMark in src/components/icons.tsx, not the app shell.
 const brand = `<a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a>`;
+export function partner() {
+  return `<a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a>`;
+}
 /** @param {string} route @param {string} title @param {string} description @param {string} content */
 export function page(route, title, description, content) {
-  const links = [['/#reports','Catalog'],['/#how','How it works'],['/#security','Security'],['/changelog','Changelog'],['/why-argus','Why Argus']];
+  const links = [['/reporting','Reporting'],['/automations','Automations'],['/security','Security'],['/guides','Guides'],['/why-argus','Why Argus']];
   const nav = links.map(([href, label]) => `<a href="${href}"${href === route ? ' aria-current="page"' : ''}>${label}</a>`).join('\n      ');
   return `<!doctype html>
 <html lang="en">
@@ -67,7 +69,7 @@ export function page(route, title, description, content) {
     </nav>
     <div class="nav-actions">
       <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false">${icon('moon')}${icon('sun')}</button>
-      <a class="btn primary" href="/#quick-start"><span>Install<span class="wide-label"> Argus</span></span> ${icon('down')}</a>
+      <a class="btn primary" href="/install"><span>Install<span class="wide-label"> Argus</span></span> ${icon('arrow')}</a>
       <button class="nav-toggle square" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu">${icon('menu')}</button>
     </div>
   </div>
@@ -76,14 +78,13 @@ ${content.trim()}
 <footer class="footer">
   <div class="wrap">
     <div class="foot-grid">
-      <div>${brand}<p>Self-hosted Microsoft 365 reporting and automation.</p></div>
-      <nav aria-label="Product"><strong>Product</strong><a href="/#reports">Catalog</a><a href="/#automations">Automations</a><a href="/#investigations">Investigations</a><a href="/#security">Security</a></nav>
-      <nav aria-label="Learn"><strong>Resources</strong><a href="/#quick-start">Quick start</a><a href="/changelog">Changelog</a><a href="/why-argus">Why Argus?</a><a href="/disclaimer">Disclaimer</a></nav>
-      <nav aria-label="Community"><strong>Community</strong><a href="${repo}">GitHub</a><a href="${repo}/discussions">Discussions</a><a href="${repo}/issues">Report an issue</a><a href="${repo}/graphs/contributors">Contributors</a></nav>
+      <div>${brand}<p>Self-hosted reporting and automation for Microsoft 365.</p>${partner()}</div>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/templates">Email templates</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Documentation"><strong>Guides</strong><a href="/install">Installation</a><a href="/security">Permissions</a><a href="/operations">Operations &amp; API</a><a href="/guides">All guides</a></nav>
+      <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>
-    <p>Built by Rohi Rikman and contributors · Sponsored by <a href="https://www.griffin31.com/">Griffin31</a> · <a href="${doc('LICENSE')}">MIT License</a></p>
-    <p>Powered by caffeine and questionable life choices.</p>
-    <p>Not affiliated with Microsoft. Microsoft 365, Entra ID and Intune are trademarks of Microsoft.</p>
+    <div class="credits"><p>Built by Rohi Rikman and contributors.</p><p>Powered by caffeine and questionable life choices.</p></div>
+    <p>Independent software. Not affiliated with Microsoft.</p>
   </div>
 </footer>
 </body>

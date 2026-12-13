@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Automations · Argus</title>
+  <meta name="description" content="Audit a proposed fix, protect the accounts that must stay untouched and review the result of each action.">
+  <link rel="canonical" href="https://argus.griffin31.com/automations">
+  <meta name="theme-color" content="#101c3d">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Argus">
+  <meta property="og:url" content="https://argus.griffin31.com/automations">
+  <meta property="og:title" content="Automations · Argus">
+  <meta property="og:description" content="Audit a proposed fix, protect the accounts that must stay untouched and review the result of each action.">
+  <meta property="og:image" content="https://argus.griffin31.com/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Automations · Argus">
+  <meta name="twitter:description" content="Audit a proposed fix, protect the accounts that must stay untouched and review the result of each action.">
+  <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/site.js" defer></script>
+  <script src="/_vercel/insights/script.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a>
+    <nav id="nav-links" class="nav-links" aria-label="Primary">
+      <a href="/reporting">Reporting</a>
+      <a href="/automations" aria-current="page">Automations</a>
+      <a href="/security">Security</a>
+      <a href="/guides">Guides</a>
+      <a href="/why-argus">Why Argus</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
+      <a class="btn primary" href="/install"><span>Install<span class="wide-label"> Argus</span></span> <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      <button class="nav-toggle square" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><svg aria-hidden="true" class="icon i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div>
+</header>
+<main id="main">
+    <section class="page-head"><div class="wrap"><p class="eyebrow"><a href="/guides">Guides</a> / Automations</p><h1>See the change before you make it</h1><p class="lede">Audit a proposed fix, protect the accounts that must stay untouched and review the result of each action.</p></div></section>
+    <div class="wrap guide-layout">
+      <nav class="rail" aria-label="On this page"><strong>On this page</strong><a href="#audit">Start with a policy</a><a href="#limits">Set the limits</a><a href="#enforce">Enforce and verify</a><a href="#rollback">Roll back what you can</a><a href="#packs">Start small or use a pack</a></nav>
+      <div class="guide-text"><section id="audit"><h2>Start with a policy</h2><p>Connect the separate <a href="/security#automation">Microsoft 365 Automation app</a>. In <strong>Catalog → Automations</strong>, choose a policy and start in <strong>Audit</strong>. Audit reads the tenant and builds a plan without applying it.</p>
+      <p>For example, External Mailbox Forwarding Rule Remediation identifies inbox rules that forward or redirect mail outside verified domains. It does not cover mailbox-level forwarding or transport rules. Look for unreadable mailboxes before treating a quiet result as an all-clear.</p></section>
+<section id="limits"><h2>Set the limits</h2><p>Under <strong>Settings → Protected accounts</strong>, identify emergency accounts and other protected users, groups or apps. Check the policy’s exclusions and maximum actions per run. Where protection applies, an unresolved protected entry stops planning.</p>
+        <p>If a plan exceeds the action limit (25 by default), Argus stops before applying it. Find out why the plan grew rather than simply raising the limit.</p></section>
+<section id="enforce"><h2>Enforce and verify</h2><p>Review the targets with their owners. When you’re ready, confirm <strong>Enforce</strong>. Actions are applied sequentially. Check each before-and-after record in the run, including skipped and failed actions. Report-only findings do not count as completed changes.</p>
+        <aside><strong>Not every change has an undo button.</strong> An irreversible action requires the target to have appeared in the last completed audit with the current settings. Review newly found targets in another audit first.</aside></section>
+<section id="rollback"><h2>Roll back what you can</h2><p>Open the automation run and use <strong>Roll back</strong> for a reversible action. If a change only partly succeeded, inspect which writes landed. A failed notification does not mean the tenant was unchanged.</p><p>Retiring an Intune device is irreversible and off by default. The stale-device policy reports cloud Entra records without deleting them. Removing an expired app secret is also irreversible.</p></section>
+<section id="packs"><h2>Start small or use a pack</h2><p>There are four solution packs covering 18 automations:</p><ul><li>Zero-Trust &amp; Lockout Guardrails</li><li>Active Threat Containment</li><li>Lifecycle Hygiene &amp; FinOps Reclaim</li><li>User &amp; Device Lifecycle</li></ul><p>Ownerless M365 Group &amp; Team Custodian Assignment is available separately. <a href="/catalog#automations">Compare the policies</a> and check individual permission and licence requirements before adding a pack.</p></section>
+        <nav class="guide-next" aria-label="More guides"><a href="/guides">All guides</a><a href="/security">Security <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></nav>
+      </div>
+    </div>
+  </main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/templates">Email templates</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Documentation"><strong>Guides</strong><a href="/install">Installation</a><a href="/security">Permissions</a><a href="/operations">Operations &amp; API</a><a href="/guides">All guides</a></nav>
+      <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
+    </div>
+    <div class="credits"><p>Built by Rohi Rikman and contributors.</p><p>Powered by caffeine and questionable life choices.</p></div>
+    <p>Independent software. Not affiliated with Microsoft.</p>
+  </div>
+</footer>
+</body>
+</html>

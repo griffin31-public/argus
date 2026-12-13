@@ -1,9 +1,17 @@
 export const routes = new Map([
+  ['/reporting', 'reporting.html'],
+  ['/automations', 'automations.html'],
+  ['/security', 'security.html'],
+  ['/guides', 'guides.html'],
+  ['/install', 'install.html'],
+  ['/templates', 'templates.html'],
+  ['/operations', 'operations.html'],
+  ['/catalog', 'catalog.html'],
   ['/', 'index.html'], ['/changelog', 'changelog.html'],
   ['/disclaimer', 'disclaimer.html'], ['/why-argus', 'why-argus.html'],
 ]);
 export const assets = [
-  'favicon.svg', 'og.png', 'assets/watch.svg', 'css/site.css', 'js/site.js',
+  'favicon.svg', 'og.png', 'assets/watch.svg', 'assets/coffee.svg', 'assets/griffin31-light.png', 'assets/griffin31-dark.png', 'css/site.css', 'js/site.js',
   'fonts/plex-sans-400.woff2', 'fonts/plex-sans-500.woff2', 'fonts/plex-sans-600.woff2',
   'fonts/plex-mono-400.woff2', 'fonts/plex-mono-500.woff2',
   'fonts/plex-sans-OFL.txt', 'fonts/plex-mono-OFL.txt',

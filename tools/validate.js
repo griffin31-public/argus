@@ -1,14 +1,11 @@
 import {assets, routes} from './site.js';
-import {origin, repo} from './shell.js';
-import catalog from './catalog.json' with {type:'json'};
+import {origin} from './shell.js';
 
 /** @param {Record<string, string>} output */
 export function validate(output) {
   let internal = 0;
   const external = new Set();
   const ids = new Map();
-  const sources = new Set([...catalog.docs, 'src/services/agents/templates.ts',
-    ...catalog.reports.map(r=>r.path), ...catalog.automations.map(a=>a.path)]);
   for (const [path,file] of routes) {
     const html = output[file];
     if (!html || !html.includes(`rel="canonical" href="${origin}${path}"`)) throw Error(`Bad canonical: ${path}`);
@@ -24,8 +21,9 @@ export function validate(output) {
       const url = new URL(['href','src'].includes(kind) ? value : `#${value}`, origin+path);
       if (url.origin !== origin) {
         if (url.protocol !== 'https:' || kind !== 'href') throw Error(`Unexpected remote dependency: ${value}`);
-        const prefix = `${repo}/blob/${catalog.ref}/`;
-        if (value.startsWith(prefix) && !sources.has(value.slice(prefix.length))) throw Error(`Unknown document: ${value}`);
+        if (url.hostname==='github.com') {
+          throw Error(`Keep guidance on the site: ${path} → ${value}`);
+        }
         external.add(value);
         continue;
       }
@@ -34,7 +32,7 @@ export function validate(output) {
       if (!ids.has(url.pathname) || (url.hash && !ids.get(url.pathname).has(url.hash.slice(1)))) {
         throw Error(`Missing target ${value} in ${file}`);
       }
-      if (kind==='href') internal++;
+      if (kind==='href' && !value.startsWith(origin)) internal++;
     }
   }
   return {internal, external:external.size};

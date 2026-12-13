@@ -1,10 +1,15 @@
 # Argus website
 
-Static HTML, CSS and browser JavaScript for the [Argus project](https://github.com/griffin31-public/argus). The site presents the **development branch**. It does not equate the current development snapshot with a tagged release. The four public routes are `/`, `/changelog`, `/why-argus` and `/disclaimer`; keep `/disclaimer#ai` intact.
+Static, product-facing pages for Microsoft 365 administrators. The product source is an evidence reference, not a release channel to advertise. All setup instructions, guides, permissions, backup notes, licence text and the searchable reference live on this site. The source URL is used only in the copyable installation command. All guide links stay on the site.
+
+- `/` — interactive threshold and maintenance example, workflows and installation entry point.
+- `/guides`, `/install`, `/reporting`, `/automations`, `/templates`, `/security`, `/operations` — practical guides with page-level navigation.
+- `/catalog` — secondary reference for reports and policies. Direct links take the form `/catalog#item-<id>`; legacy home fragments still resolve with JavaScript.
+- `/changelog`, `/why-argus`, `/disclaimer` — dated highlights, the project story, data responsibilities and MIT text.
 
 ## Local workflow
 
-Use Bun 1.4+ (including `Bun.markdown`), with Chromium in PATH or set `CHROMIUM` to the executable. The tooling and fonts are dev dependencies, not client libraries. No application checkout, tenant credentials, Docker service or network calls are needed to build or test after installing dependencies.
+Use Bun 1.4+, with Chromium in PATH or set `CHROMIUM` to the executable. The tooling and fonts are dev dependencies, not client libraries. No application checkout, tenant credentials, Docker service or network calls are needed to build or test after installing dependencies.
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -19,13 +24,18 @@ bun run preview
 
 Open http://localhost:8090 (override with `PORT`). In a second terminal, `bun run qa http://localhost:8090` tests the running preview. Without a URL, QA routes requests directly to the local response handler in Chromium without starting a server. The preview binds to IPv4 loopback, serves only known routes and assets in `dist/`, and omits the existing Vercel-only analytics script. The production HTML keeps the existing provider integration. Local HTTP does not apply HSTS or force TLS. `vercel.json` remains the deployment header and clean URL configuration.
 
-## Sources and updates
+## Source and editorial policy
 
-- Edit `tools/home.js`, `tools/shell.js`, `tools/why-argus-body.html`, `tools/disclaimer-body.html` and `tools/changelog-*.html` rather than hand-editing the four generated pages. `bun run generate` refreshes those pages. `bun run build` fails on stale output, missing files, unsupported Markdown markup or unresolved internal references. `tools/site.js` is the public file allowlist. `css/site.css` and `js/site.js` ship directly.
-- Content reference: [dev at ee43860b](https://github.com/griffin31-public/argus/tree/ee43860b2938ac1a62b606a11ef9a742ddb91897). Check `INSTALL.md`, `install.sh`, `docker-compose.yml`, `container/Dockerfile`, `src/lib/auth/roles.ts`, `src/services/graph/`, `src/app/catalog/page.tsx`, `src/services/reports/registry.ts`, `tests/catalog-hidden.test.ts` and the product guides together at the same revision. Do not use distribution instructions from older release notes for current setup.
-- `tools/catalog.json` is a public metadata snapshot: 28 official report definitions minus four hidden legacy IDs, plus two bundled community entries. Manual Graph Query counts as one selectable built-in. Extract names, summaries, prerequisites and permissions from `reports/`, `community-reports/`, `automations/` and investigation templates from `src/services/agents/templates.ts`. Compute read scopes across registered reports, omitting endpoint placeholders. The Automation scope union includes self-inspection scopes already present in the catalog. The site never queries Microsoft Graph.
-- When changing the pin, refresh that metadata, the document path allowlist and `tools/releases.md` from the same source. `tools/changelog.js` uses Bun to render historical notes verbatim apart from site-local navigation. Keep retired instructions in dated history only. Reconcile catalog IDs, counts, install steps, branding and visual tokens against the new pin before updating tests.
-- `assets/watch.svg` is original decorative artwork, not a screenshot. The mark follows `src/components/icons.tsx`; typography and semantic tokens follow `src/app/layout.tsx` and `src/app/globals.css`. IBM Plex Sans and Mono Latin WOFF2 files come from the pinned Fontsource packages; both SIL OFL notices ship alongside the fonts. `tools/og.html` is rendered locally at 1200 × 630 by `bun run og`.
+Edit `tools/home.js`, `tools/guides.js`, `tools/catalog.js`, `tools/shell.js` and the corresponding body/template sources under `tools/`. Run `bun run generate` to regenerate the public HTML. The pinned metadata and history are build inputs, not public pages. Keep the `tools/site.js` route/asset allowlist in sync with `tools/pages.js`. The build checks internal links, local imports and byte parity with generated pages.
+
+Current factual reference: `ee43860b2938ac1a62b606a11ef9a742ddb91897`. Check the default release checkout has `container/Dockerfile`, `install.sh` and the account and group setup described in the guides before publication. Do not copy a branch name into public installation commands. Verify release history against `CHANGELOG.md`; `tools/changelog.js` uses dated headings and curated highlights rather than reproducing retired instructions. Label undated changes separately until the release. Keep deferred capabilities out of all public content and metadata.
+
+- Setup and onboarding: `INSTALL.md`, `install.sh`, `docker-compose.yml`, `src/components/setup-card/`, `src/lib/starter-pack.ts` and `src/app/api/onboarding/starter-pack/route.ts`.
+- Reporting: `src/services/executor.ts`, `src/services/report-engine/conditions.ts`, `src/services/dispatch/`, `src/services/graph/groups.ts`, `src/services/bounce/`, `docs/04-Guides/email-templates.md`. The homepage example computes count above threshold with a maintenance override. It reads no tenant data.
+- Changes and consent: `src/services/automations/engine.ts`, `src/services/automations/registry.ts`, `src/services/graph/capabilities.ts`, `src/services/graph/automation-client.ts` and `src/lib/auth/roles.ts`.
+- Operations: `src/db/dao/activity-feed.ts`, `src/services/retention.ts`, `src/lib/openapi/operations.ts`, `docs/04-Guides/BACKUPS.md` and `docs/04-Guides/ADVANCED.md`.
+- Catalog: filter the built-in report YAML as `listCatalogReports()` does. The 28 official definitions include four hidden legacy reports, leaving 24 selectable built-ins including Manual Graph Query. Add two bundled community reports and 19 automation policies. Keep the scope union separate from the new-job count. Refresh `tools/catalog.json` and tests together when the evidence changes.
+- Design: use the app’s `src/app/layout.tsx`, `src/app/globals.css`, `src/components/icons.tsx` and `public/brand/griffin31-wordmark-{dark,light}.png`. The two Griffin31 wordmarks are copied byte-for-byte. `assets/coffee.svg` and `assets/watch.svg` are decorative illustrations, not application screenshots. IBM Plex Sans and Mono Latin WOFF2 files come from the locked Fontsource packages. Ship their SIL OFL notices with them.
 
 ## Manual capture checklist
 
