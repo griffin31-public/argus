@@ -1,7 +1,7 @@
 export default [{
   files: ['js/**/*.js','tools/**/*.{js,mjs}'],
   languageOptions: {ecmaVersion: 'latest', sourceType: 'module', globals: Object.fromEntries(
-    'Bun Response Request URL Buffer process document window location localStorage matchMedia navigator Node Element HTMLElement HTMLDetailsElement HTMLAnchorElement console innerWidth innerHeight getComputedStyle CSS'.split(' ').map(key => [key,'readonly'])
+    'Bun Response Request URL Buffer process document window location localStorage matchMedia navigator Node Element HTMLElement HTMLDetailsElement HTMLAnchorElement console innerWidth innerHeight getComputedStyle CSS IntersectionObserver requestAnimationFrame scrollTo'.split(' ').map(key => [key,'readonly'])
   )},
   rules: {
     'no-undef':'error', 'no-unused-vars':['error',{args:'after-used',caughtErrors:'none'}],

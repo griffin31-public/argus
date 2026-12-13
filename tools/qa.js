@@ -16,9 +16,9 @@ const errors = [];
 const checks = [];
 const sizes = [[320,660],[390,844],[768,1024],[844,390],[861,768],[920,768],[1024,768],[1440,960]];
 const focusMenu = '.nav-toggle';
-/** @param {'dark'|'light'} scheme */
-async function contextFor(scheme, js = true) {
-  const context = await browser.newContext({colorScheme:scheme, javaScriptEnabled:js, reducedMotion:'reduce'});
+/** @param {'dark'|'light'} scheme @param {boolean} [js] @param {'reduce'|'no-preference'} [motion] */
+async function contextFor(scheme, js = true, motion = 'reduce') {
+  const context = await browser.newContext({colorScheme:scheme, javaScriptEnabled:js, reducedMotion:motion});
   await context.route('**/*',async route => {
     const req = route.request();
     if (new URL(req.url()).origin !== origin) { errors.push(`Unexpected request: ${req.url()}`); return route.abort(); }
@@ -147,6 +147,37 @@ try {
     }
     await context.close();
   }
+  // Motion: the reveal arms only below the fold and always ends fully visible; reduced motion runs nothing.
+  for (const motion of /** @type {const} */ (['no-preference','reduce'])) {
+    const {page,context} = await contextFor('light', true, motion);
+    for (const width of [390,1440]) {
+      await page.setViewportSize({width,height:900});
+      await page.goto(origin+'/');
+      const start = await page.evaluate(() => {
+        const waiting = [...document.querySelectorAll('.wait')];
+        const h1 = document.querySelector('.hero h1');
+        return {waiting: waiting.length, aboveFold: waiting.some(n => n.getBoundingClientRect().top <= innerHeight), hero: h1 ? getComputedStyle(h1).opacity : ''};
+      });
+      assert(!start.aboveFold && start.hero === '1', `${motion} ${width}: first screen hidden`);
+      assert(motion === 'reduce' ? start.waiting === 0 : start.waiting > 0, `${motion} ${width}: ${start.waiting} waiting`);
+      await page.evaluate(async () => {
+        for (let y = 0; y <= document.documentElement.scrollHeight; y += 300) {
+          scrollTo(0, y);
+          await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+        }
+        await Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished));
+      });
+      const end = await page.evaluate(() => ({
+        hidden: [...document.querySelectorAll('[data-reveal] > *')].filter(n => getComputedStyle(n).opacity !== '1').length,
+        running: document.getAnimations().length,
+        steam: Boolean(document.querySelector('.powered .cup.live')),
+      }));
+      assert.equal(end.hidden, 0, `${motion} ${width}: content left hidden`);
+      if (motion === 'reduce') assert(end.running === 0 && !end.steam, `reduced motion still animates at ${width}`);
+      else assert(end.steam, `cup not steaming at ${width}`);
+    }
+    await context.close();
+  }
   const {page,context}=await contextFor('light',false);
   await page.setViewportSize({width:390,height:844});
   await page.goto(origin+'/');
@@ -159,5 +190,5 @@ try {
   assert(await page.locator('#qs-docker').isVisible());
   await context.close();
   assert.deepEqual(errors,[]);
-  console.log(`PASS: ${checks.length} route/theme/viewport checks; keyboard, menu, theme persistence, catalog, hero shot per theme, install tabs (click, keys, copy, llms.txt), steps, copy buttons, release links, no-JS; zero console or request errors.`);
+  console.log(`PASS: ${checks.length} route/theme/viewport checks; keyboard, menu, theme persistence, catalog, hero shot per theme, install tabs (click, keys, copy, llms.txt), steps, copy buttons, release links, motion (reveal, steam, reduced motion), no-JS; zero console or request errors.`);
 } finally { await browser.close(); }

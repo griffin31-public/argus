@@ -390,3 +390,30 @@ html:not(.enhanced) .items { margin-top: 30px; }
 .not-found p { margin-top: 8px; }
 .not-found .aside { margin-top: 4px; font-size: 14px; font-style: italic; color: hsl(var(--muted)); }
 .not-found .cta { justify-content: center; margin-top: 28px; }
+
+/* Motion: the app's keyframes and easing (src/app/globals.css at ee43860b), a little slower for a page.
+   Transform and opacity only. js/site.js arms the reveal for blocks that start below the fold, so nothing
+   on first paint waits on it. Every animation stops under reduced motion (rule near the top). */
+:root { --ease: cubic-bezier(.16, 1, .3, 1); }
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes bar-in { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: none; } }
+@keyframes lift { from { transform: translateY(24px); } to { transform: none; } }
+@keyframes sweep { 0% { opacity: 1; transform: scaleX(0); } 55% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes steam { 0% { opacity: 0; transform: translateY(2px); } 45% { opacity: 1; } 100% { opacity: 0; transform: translateY(-3px); } }
+@keyframes doze { 50% { transform: translateY(4px); } }
+.hero-shot img { animation: lift .9s var(--ease) both; }
+.wait:not(.in) { opacity: 0; }
+.wait.in { animation: rise .7s var(--ease) var(--d, 0s) both; }
+svg .wait.in { animation-name: bar-in; }
+.steps > li { position: relative; }
+.steps > li::after { content: ""; position: absolute; top: -1px; left: 0; right: 0; height: 2px; background: hsl(var(--link)); opacity: 0; transform-origin: left; pointer-events: none; }
+.steps > .in::after { animation: sweep 1.2s var(--ease) calc(var(--d, 0s) + .2s) both; }
+.cup.live .steam { animation: steam 2.8s ease-in-out infinite; }
+.cup.live .steam + .steam { animation-delay: 1.4s; }
+.closed-eye { animation: doze 4.5s ease-in-out infinite; }
+.nav-links.open, .install-tabs.switched .tab-panel:not([hidden]), .copy-live:not(:empty) { animation: fade-in .2s ease-out; }
+.nav { view-transition-name: nav; }
+::view-transition-group(*) { animation-duration: .25s; }
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+@media print { .wait { opacity: 1 !important; animation: none !important; } }

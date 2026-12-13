@@ -29,7 +29,7 @@ export const home = `<main id="main">
       <p class="eyebrow">${icon('time')} After you install</p>
       <h2 id="how-h">The setup wizard takes three steps.</h2>
       <p class="steps-meta">About 5 minutes. You can stop at any step and pick up later.</p>
-      <ol class="steps">
+      <ol class="steps" data-reveal>
         <li><h3>Connect Microsoft 365</h3><p>Sign in once as a Global Administrator. Argus creates its app and certificate, then continues on its own.</p></li>
         <li><h3>Send a test email</h3><p>Pick the mailbox reports come from and check one arrives.</p></li>
         <li><h3>Turn on reports</h3><p>Start with four reports most admins want: <a href="/catalog#item-risky-users">Risky Users</a> daily, then <a href="/catalog#item-app-secrets-expiry">expiring app secrets</a>, MFA coverage and licence use weekly. The first one runs right away.</p></li>
@@ -40,7 +40,7 @@ export const home = `<main id="main">
     <div class="wrap">
       <p class="eyebrow">${icon('lock')} Why trust it</p>
       <h2 id="trust-h">Quiet by default. Careful when it acts.</h2>
-      <div class="promises">
+      <div class="promises" data-reveal>
       ${promise('mail', 'Email only when something actually changed.',
     'Send on new items, a changed count or a threshold you set. Empty reports are skipped by default. Maintenance windows mute email without stopping checks.',
     '/reporting#rules', 'See the delivery rules')}
@@ -54,8 +54,8 @@ export const home = `<main id="main">
     </div>
   </section>
   <section class="brand-panel" id="closing" aria-labelledby="final-h">
-    ${mark('panel-mark', true)}
-    <div class="wrap">
+    ${mark('panel-mark', true, 'data-reveal')}
+    <div class="wrap" data-reveal>
       <h2 id="final-h">Keep an eye on Microsoft 365. Not on another cloud vendor.</h2>
       <p>Get notified only when it counts, and verify every automated fix in Audit before it runs.</p>
       <p class="panel-tags"><span>Open source</span><span aria-hidden="true">·</span><span>One Docker container</span><span aria-hidden="true">·</span><span>Less clicking, more coffee</span></p>

@@ -185,3 +185,26 @@ test('llms.txt carries the README install steps and the prompt only points at it
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toStartWith('text/plain');
 });
+
+test('motion reuses the app keyframes, animates only transform and opacity, and stays off under reduced motion', async () => {
+  const css = await Bun.file('css/site.css').text();
+  const js = await Bun.file('js/site.js').text();
+  const frames = [...css.matchAll(/^@keyframes ([\w-]+) (\{.*\})$/gm)];
+  expect(frames.map(([, name]) => name)).toContain('fade-in');
+  for (const [, name, body] of frames) {
+    const props = new Set([...body.matchAll(/([a-z-]+)\s*:/g)].map(([, prop]) => prop));
+    expect([...props].filter(prop => prop !== 'opacity' && prop !== 'transform'), name).toEqual([]);
+  }
+  expect(css).toContain('--ease: cubic-bezier(.16, 1, .3, 1)');
+  expect(css).toContain('@media (prefers-reduced-motion: reduce) { *, *::after, *::before { transition: none !important; animation: none !important; } }');
+  expect(css.match(/@view-transition/g)).toHaveLength(1);
+  expect(css).toContain('@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }');
+  expect(css).toContain('@media print { .wait { opacity: 1 !important;');
+  expect(js).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
+  expect(js).toContain("if (!still.matches && 'IntersectionObserver' in window)");
+  const html = (await render())['index.html'];
+  expect(html.match(/data-reveal/g)).toHaveLength(4);
+  expect(html.split('id="how"')[0].includes('data-reveal')).toBe(false);
+  // Light: no libraries, and the shared stylesheet and script stay small.
+  expect(css.length + js.length).toBeLessThan(40_000);
+});

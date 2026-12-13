@@ -13,7 +13,6 @@ const paths = {
   time: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2',
   history: 'M3 5v5h5M4 10a8.5 8.5 0 1 1 1 7m7-10v5l3 2',
   // IconCoffee from src/components/icons.tsx.
-  cup: 'M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9ZM17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3.5c-.6.8-.6 1.7 0 2.5M11.5 3.5c-.6.8-.6 1.7 0 2.5',
   check: 'm4 12 5 5L20 6', lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
 };
 /** @param {keyof typeof paths} name */
@@ -22,12 +21,14 @@ export function icon(name) {
   return `<svg aria-hidden="true" class="icon i-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 }
 // Adapted from the static ArgusMark in src/components/icons.tsx, not the app shell.
-/** @param {string} className @param {boolean} [mono] */
-export const mark = (className, mono = false) => `<svg class="${className}" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30"${mono ? '' : ' fill="#5279ef"'}/></svg>`;
+/** @param {string} className @param {boolean} [mono] @param {string} [attrs] */
+export const mark = (className, mono = false, attrs = '') => `<svg class="${className}"${attrs && ` ${attrs}`} viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30"${mono ? '' : ' fill="#5279ef"'}/></svg>`;
 const brand = `<a href="/" aria-label="Argus home" class="brand">${mark('mark')}Argus</a>`;
 // Griffin31 credit under the footer brand; the catchphrase closes the page (wording from src/components/auth-split.tsx).
 const partner = `<a href="https://www.griffin31.com/" class="partner">Brought to you by <img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a>`;
-const powered = `<p class="powered">Powered by <span class="cup">${icon('cup')}&nbsp;caffeine</span> and questionable life choices.</p>`;
+// IconCoffee from src/components/icons.tsx, with the steam as its own paths so it can drift.
+const cup = '<svg aria-hidden="true" class="icon i-cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9ZM17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path class="steam" d="M8 3.5c-.6.8-.6 1.7 0 2.5"/><path class="steam" d="M11.5 3.5c-.6.8-.6 1.7 0 2.5"/></svg>';
+const powered = `<p class="powered">Powered by <span class="cup">${cup}&nbsp;caffeine</span> and questionable life choices.</p>`;
 /**
  * @param {string} route @param {string} title @param {string} description @param {string} content
  * @param {{notFound?: boolean}} [options] notFound: no canonical URL, not indexed, served for unknown paths.

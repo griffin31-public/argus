@@ -20,9 +20,12 @@
   try { preference = localStorage.getItem('argus-site-mode'); } catch { /* Storage is optional. */ }
   setMode(preference);
   system.addEventListener('change', () => setMode(null));
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
   mode.addEventListener('click', () => {
     const next = mode.getAttribute('aria-pressed') === 'true' ? 'light' : 'dark';
-    setMode(next);
+    // Cross-fade the theme where the browser supports view transitions.
+    if (document.startViewTransition && !still.matches) document.startViewTransition(() => setMode(next));
+    else setMode(next);
     try { localStorage.setItem('argus-site-mode', next); } catch { /* Session-only toggle. */ }
   });
 
@@ -54,6 +57,7 @@
   // Install options: WAI-ARIA tabs. Without JavaScript every panel stays visible.
   for (const list of document.querySelectorAll('.install-tabs [role=tablist]')) {
     const tabs = /** @type {HTMLButtonElement[]} */ (Array.from(list.querySelectorAll('[role=tab]')));
+    const box = list.closest('.install-tabs');
     /** @param {HTMLButtonElement} tab @param {boolean} focus */
     const select = (tab, focus) => {
       for (const t of tabs) {
@@ -65,17 +69,19 @@
       if (focus) tab.focus();
     };
     tabs.forEach((tab, i) => {
-      tab.addEventListener('click', () => select(tab, false));
+      // Fade only panels a reader switches to, not the first one on load.
+      tab.addEventListener('click', () => { box?.classList.add('switched'); select(tab, false); });
       tab.addEventListener('keydown', event => {
         /** @type {Record<string, number>} */
         const keys = {ArrowRight: i + 1, ArrowLeft: i - 1 + tabs.length, Home: 0, End: tabs.length - 1};
         if (!(event.key in keys)) return;
         event.preventDefault();
+        box?.classList.add('switched');
         select(tabs[keys[event.key] % tabs.length], true);
       });
     });
     select(tabs[0], false);
-    list.closest('.install-tabs')?.setAttribute('data-ready', '');
+    box?.setAttribute('data-ready', '');
   }
 
   for (const copy of /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-copy]'))) {
@@ -96,6 +102,29 @@
         status.textContent = 'Selected. Use your device’s Copy action.';
       }
     });
+  }
+
+  // Motion (css/site.css): children of [data-reveal] that start below the fold fade up as they enter,
+  // and the footer cup steams only while it is on screen. Nothing is hidden without JavaScript.
+  if (!still.matches && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver(entries => {
+      // Stagger siblings that enter together; each group starts at once.
+      const order = new Map();
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const node = /** @type {HTMLElement|SVGElement} */ (entry.target);
+        const i = order.get(node.parentNode) || 0;
+        order.set(node.parentNode, i + 1);
+        node.style.setProperty('--d', `${i * 90}ms`);
+        node.classList.add('in');
+        io.unobserve(node);
+      }
+    }, {rootMargin: '0px 0px -8% 0px'});
+    for (const node of document.querySelectorAll('[data-reveal] > *')) {
+      if (node.getBoundingClientRect().top > innerHeight) { node.classList.add('wait'); io.observe(node); }
+    }
+    const cup = document.querySelector('.powered .cup');
+    if (cup) new IntersectionObserver(entries => cup.classList.toggle('live', entries.some(e => e.isIntersecting))).observe(cup);
   }
 
   const query = /** @type {HTMLInputElement} */ (document.getElementById('query'));
