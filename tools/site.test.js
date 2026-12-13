@@ -114,9 +114,12 @@ test('reporting omits the email editor section and navigation link', async () =>
   expect(await read('reporting.html')).not.toMatch(/Write the email|#templates|id="templates"|template-md|detailsTable/);
 });
 
-test('changelog shows upcoming changes and only the three most recent releases', async () => {
+test('changelog shows current highlights and only the three most recent releases', async () => {
   const html = await read('changelog.html');
-  for (const id of ['unreleased','v0-6-3','v0-6-2','v0-6-1']) expect(html.includes(`id="${id}"`), id).toBe(true);
+  expect(await read('index.html')).toContain('/changelog#v0-7-0');
+  expect(html).toContain('<details id="v0-7-0" open>');
+  expect(html).not.toContain('Coming next');
+  for (const id of ['highlights','v0-7-0','v0-6-3','v0-6-2']) expect(html.includes(`id="${id}"`), id).toBe(true);
   expect(html.match(/<details id="v/g)).toHaveLength(3);
 });
 

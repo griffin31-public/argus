@@ -3,6 +3,7 @@ import {esc} from './shell.js';
 // Summarize the three most recent releases for administrators. Do not republish obsolete setup instructions.
 const shown = 3;
 const highlightsByVersion = new Map([
+  ['0.7.0', 'Argus now has a redesigned interface, centralized alerts and locally built Docker images. Before upgrading, back up your database and master key. Microsoft-only accounts need local access restored, Operators become Viewers, and custom email templates are removed.'],
   ['0.6.3', 'Updated the application framework, styling and validation dependencies, including a fix for excessive memory use in the validation library.'],
   ['0.6.2', 'The project moved to Griffin31. The sign-in screen gained clearer host commands and the database library was updated.'],
   ['0.6.1', 'Updated the web framework and React, and changed account recovery. For current password resets, use Users & roles or the host command.'],
