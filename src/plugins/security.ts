@@ -19,7 +19,6 @@ export const pluginManifestSchema = z.object({
   maturity: z.enum(["stable", "preview"]).optional(),
   tags: z.array(z.string().min(1).max(32)).optional(),
   recommendedSchedule: z.enum(["hourly", "daily", "weekly"]).optional(),
-  recommendedGroup: z.string().min(1).max(80).optional(),
   usageConcealmentNote: z.boolean().optional(),
   service: z.string().min(2).max(48).optional(),
   icon: z

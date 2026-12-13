@@ -16,7 +16,7 @@ Requires [Bun](https://bun.sh) 1.3+ and `openssl`. Local runs serve plain HTTP o
 bun install
 export ARGUS_MASTER_KEY=$(openssl rand -hex 32)
 bun run db:migrate      # apply schema and indexes to ./data/argus.db
-bun run db:seed         # seed the one shared default report template + M365 integration records
+bun run db:seed         # seed default M365 integration records
 bun run build && bun run start   # prod → http://localhost:8100
 # or development:
 bun run dev             # dev on port 8100
@@ -120,7 +120,7 @@ Reports are sent from the configured sender address (**Settings → General → 
 ## First admin, password recovery and outbound URLs
 
 - **First admin:** set `ARGUS_ADMIN_USERNAME` (default `admin`) and `ARGUS_ADMIN_PASSWORD` (or `ARGUS_ADMIN_PASSWORD_FILE`; Docker Compose uses the `secrets/argus_admin_password` file) before the first start. Leave the password empty and Argus generates one and prints it to its log once (`docker logs argus 2>&1 | grep "Admin password"`). Either way Argus asks for a new one at first sign-in. These only seed an empty database.
-- **Other users:** an admin adds them under **Users & roles** and passes on the one-time password Argus shows once. A user who forgot their password asks an admin to reset it (a new one-time password, shown once). Nothing is emailed.
+- **Other users:** an admin adds them under **Users** and passes on the one-time password Argus shows once. A user who forgot their password asks an admin to reset it (a new one-time password, shown once). Nothing is emailed.
 - **Reset a password from the host** (for an admin who forgot theirs; also creates the account if it does not exist, and makes it an enabled admin):
 
   ```bash
@@ -164,7 +164,7 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 |---------|-----|
 | `/api/health` 500 `no such table: vault` | Run `bun run db:migrate && bun run db:seed` (`install.sh` runs these for you). |
 | First admin password missing from the log | Restart Argus (`docker compose restart argus`): until someone signs in, each start prints a new one. After that, run `docker compose exec argus bun run auth:reset-password admin`. |
-| Forgot the password | Ask an admin to reset it under **Users & roles**, or run `docker compose exec argus bun run auth:reset-password <username>`. |
+| Forgot the password | Ask an admin to reset it under **Users**, or run `docker compose exec argus bun run auth:reset-password <username>`. |
 | "Too many failed attempts" | Wait the time shown or sign in from another device; an admin can also reset the password. |
 | Can't reach Argus from another machine | Use `https://` (plain HTTP is refused), set `ARGUS_BIND=0.0.0.0` in `.env` (or use an SSH tunnel), and add the hostname or IP to `ARGUS_TLS_HOSTNAMES`. |
 | Browser says the certificate is not trusted | Expected for the self-signed certificate. Compare its fingerprint in `docker compose logs argus`, or mount your own cert with `ARGUS_TLS_CERT_FILE`/`ARGUS_TLS_KEY_FILE`. |
@@ -178,7 +178,6 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 | Auth fails (not permissions) | Check Tenant ID, Client ID, and Client Secret **Value** (not the secret ID) and expiry. |
 | Email not sending | Confirm the sender mailbox exists in Microsoft 365 and `Mail.Send` is granted. **Test Connection** shows the active sender address. |
 | Security or Conditional Access report returns 403 | `SecurityAlert.Read.All`, `Policy.Read.ConditionalAccess`, or `CustomSecAttributeAuditLogs.Read.All` is not granted yet. Click **Authorize** once and **Re-validate**. |
-| "Directory writes are off" when creating an Entra group | Entra group writes are opt-in on the Reporting integration page; turn them on and grant consent again. |
 
 ---
 

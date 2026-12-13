@@ -11,12 +11,13 @@ const { agentsService, decideProposal } = await import("../src/services/agents/s
 const { AGENT_TEMPLATES } = await import("../src/services/agents/templates");
 const { agentRunnableReports } = await import("../src/services/agents/tools");
 const { agentsDao, agentRunsDao, agentProposalsDao } = await import("../src/db/dao/agents");
-const { shouldEmail, deliverAgentRun } = await import("../src/services/agents/deliver");
+const { deliverAgentRun } = await import("../src/services/agents/deliver");
 const { renderAgentRunEmail } = await import("../src/services/agents/email");
 const { aiConfigService } = await import("../src/services/ai/config");
 const { automationPoliciesDao } = await import("../src/db/dao/automations");
 const { listAutomations } = await import("../src/services/automations/registry");
 const { settingsDao } = await import("../src/db/dao/settings");
+const { alertsDao } = await import("../src/db/dao/alerts");
 const { scheduledAgentIds } = await import("../src/services/scheduler");
 const agentsRoute = await import("../src/app/api/agents/route");
 const proposalRoute = await import("../src/app/api/agents/proposals/[id]/route");
@@ -42,9 +43,6 @@ const baseInput = {
   scheduleType: "manual" as const,
   schedulePreset: null,
   cronExpression: null,
-  recipients: [],
-  recipientGroupIds: [],
-  notifyOn: "findings_only" as const,
   status: "active" as const,
 };
 
@@ -149,14 +147,6 @@ describe("proposals", () => {
 describe("email", () => {
   const finding = { severity: "high" as const, title: "Admin without MFA", detail: "d", evidence: ["e"], affected: ["a@x"], recommendation: "r" };
 
-  test("shouldEmail follows notifyOn", () => {
-    expect(shouldEmail({ notifyOn: "never" }, { status: "failed", findings: [] })).toBe(false);
-    expect(shouldEmail({ notifyOn: "always" }, { status: "success", findings: [] })).toBe(true);
-    expect(shouldEmail({ notifyOn: "findings_only" }, { status: "success", findings: [] })).toBe(false);
-    expect(shouldEmail({ notifyOn: "findings_only" }, { status: "success", findings: [finding] })).toBe(true);
-    expect(shouldEmail({ notifyOn: "findings_only" }, { status: "failed", findings: [] })).toBe(true);
-  });
-
   test("renders findings and escapes HTML", () => {
     const { subject, html } = renderAgentRunEmail({
       organizationName: "Contoso",
@@ -169,15 +159,21 @@ describe("email", () => {
     expect(html).not.toContain("<b>");
   });
 
-  test("deliverAgentRun sends to resolved recipients and marks the run", async () => {
+  test("deliverAgentRun emails the alerts covering the investigation and marks the run", async () => {
     settingsDao.update({ fromAddress: "argus@contoso.com" });
-    const agent = agentsService.create({ ...baseInput, name: "Mailer", recipients: ["sec@contoso.com"] }, "alice");
+    const agent = agentsService.create({ ...baseInput, name: "Mailer" }, "alice");
+    alertsDao.create({
+      name: "Mailer findings",
+      covers: { all: false, kinds: [], ids: { report: [], automation: [], investigation: [agent.id] } },
+      userIds: [],
+      emails: ["sec@contoso.com"],
+      when: "found",
+    });
     const started = agentRunsDao.start({ agentId: agent.id, trigger: "manual", triggeredBy: "alice", provider: "ollama", model: "llama3" });
     const run = agentRunsDao.finish(started.id, { status: "success", summary: "s", findings: [finding] })!;
     const sent: { to: string[]; subject: string }[] = [];
     const ok = await deliverAgentRun(agent, run, {
       canSendEmail: true,
-      resolveRecipients: async (o) => ({ emails: o.directRecipients, warnings: [] }) as never,
       email: { send: async (m) => void sent.push({ to: m.to as string[], subject: m.subject }) },
     });
     expect(ok).toBe(true);

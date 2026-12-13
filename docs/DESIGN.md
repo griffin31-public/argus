@@ -7,8 +7,8 @@ decided with the owner, and a screen that breaks one looks out of place next to 
 
 Two groups, nothing else:
 
-- **Menu** (the work): Dashboard, Jobs, Catalog, Investigations (only once AI is on).
-- **Tenant** (setup and history): Integrations, Users & roles, Groups, Backups, Settings, Activity (always last).
+- **Menu** (the work): Dashboard, Jobs, Alerts, Catalog, Investigations (only once AI is on).
+- **Tenant** (setup and history): Integrations, Users, Backups, Settings, Activity (always last).
 
 A new area gets a sidebar entry only if people visit it on its own. Everything else is a row
 on Settings.
@@ -18,9 +18,9 @@ on Settings.
 | Kind | Used for | Looks like |
 |---|---|---|
 | **Pulse page** | Dashboard | Morning check: what needs a look (or the `AllClear` card), tenant trend, and what runs next. Links into Jobs and Activity; clicking an item opens the side panel. |
-| **List page** | Many things of one kind: Jobs, Users & roles, Groups, Activity | One line saying what the page is for, `New …` / `+ Add …` button top right (when items are created there), one full-width table. Clicking a row opens the side panel (or `/runs/:id` for a run row on Activity). |
+| **List page** | Many things of one kind: Jobs, Alerts, Users, Activity | One line saying what the page is for, `New …` / `+ Add …` button top right (when items are created there), one full-width table. Clicking a row opens the side panel (or `/runs/:id` for a run row on Activity). |
 | **Detail page** | One investigation | A card with what it is and its actions (main action `solid`, last on the right), then the latest result, then a full-width table of runs. A run opens in the side panel. |
-| **Settings page** | One-off settings: Settings, Backups, Integrations | Titled groups of **rows**. Each row: name on the left, its current value in grey (a status is a `BarStatus`), `›` on the right. Clicking a row opens the side panel (Integrations rows open the integration's own page). |
+| **Settings page** | One-off settings: Settings, Backups, Integrations | Titled groups of **rows**. Each row: name on the left, its current value in grey (a status is a `BarStatus`), `›` on the right. Clicking a row opens the side panel, Integrations too. |
 | **Catalog** | Everything Argus can run | `TabBar` for the kind (Everything / Reports / Automations), the search field on its own full-width line, one line of filter dropdowns, then the count, `Solution packs`, sort and view. Cards two to a row (the one exception to one column). A card opens its details in the side panel; Solution packs open in the side panel too, stacked. No filter sidebar. |
 
 Pages are full width. No tabs inside a page; split into rows or sidebar entries instead.
@@ -42,9 +42,13 @@ Every page can carry one plain line under its title that says what it is for
 Every add and every edit happens in the side panel (`SidePanel` in `src/components/ui/side-panel.tsx`),
 never in a form on the page and never on a separate edit page.
 
+Owner decision, fixed: an integration opens in the side panel from its row on Integrations
+(`/settings/integrations?open=<id>`), never on a page of its own. The old
+`/settings/integrations/<id>` addresses (and Microsoft's consent returns) only redirect there.
+
 - Opens from the right over the page on the panel colour (`bg-surface-2`); Esc, backdrop click
   and ✕ close it.
-- Title = the thing's name ("New group" when creating); subtitle = its kind and one fact.
+- Title = the thing's name ("New alert" when creating); subtitle = its kind and one fact.
 - Fields stacked top to bottom (`PanelSection` for titled blocks). One column only.
 - Buttons in the bottom bar (`footer={<PanelActions …>}`): `Cancel` first, then the main
   action (`Save`, `Create …`) last, on the right, as the `solid` button. A second action
@@ -75,8 +79,7 @@ never in a form on the page and never on a separate edit page.
 - **No toggles.** No switches, no segmented on/off controls, no "More options" box full of them.
   - A choice → `<Select>` (dropdown).
   - Several of a known set → checkbox list.
-  - Several from a long or searchable set → lookup field + tags with ×
-    (`GroupLookup`, the people lookup in `GroupPanel`).
+  - Several from a long or searchable set → lookup/checkbox list with search (`CoversList` in `AlertPanel`, tags with ×).
   - An on/off state → an action button (`Pause` / `Resume`, `Disable` / `Activate`).
 - **One column, never two.** No side-by-side fields or list/detail split panes (see `CLAUDE.md`). One exception: the Catalog shows its cards in a grid of two.
 - Tabs are allowed only for switching what a list shows (Jobs and Catalog: All / Reports / Automations).
@@ -91,9 +94,9 @@ never in a form on the page and never on a separate edit page.
 
 ## Words
 
-- Report, automation, run, group. Not job, policy, execution, recipient group. In the
+- Report, automation, alert, run. Not job, policy, execution, recipient group. In the
   Catalog the button that sets a report up is `Add report`, not "Create job".
-- Say what happens in plain words: "Send the email: Only when something is found",
+- Say what happens in plain words: "Counts as found when: New items appear",
   not "Send condition: count_gt 0".
 - Things not in this release say **Coming soon** and are not clickable (AI).
 
@@ -178,6 +181,39 @@ Owner decision, fixed: don't change it without asking.
   logo is shown.
 - The app UI itself (sidebar, sign-in) keeps only the Argus mark and wordmark; the organization
   logo is for report emails only.
+
+## Alerts
+
+Owner decisions (2026-12-13), fixed: don't change them without asking.
+
+- **Alerts decide who gets email, and when.** There are no recipient groups, no per-job
+  recipients, no Settings-wide recipients and no admin contacts. No Entra group sync and no
+  `Group.ReadWrite.All`: Argus doesn't create or read Entra groups for email.
+- **One alert** = a name, what it covers, its people, and when.
+  - **Covers:** every job, every job of a kind (reports, automations, investigations), and/or
+    picked jobs, automations and investigations. A job can be in several alerts.
+  - **People:** Argus users (from Users, by their email) and/or any email address.
+  - **When:** *Every run*, *Only when something is found* (a report's send condition passes and
+    it isn't empty; an automation made changes; an investigation has findings), or *Only on
+    failure* (failed actions or runs, and the failure email after the number of failures in a
+    row set in Settings).
+- **Sidebar:** Alerts sits under Jobs, above Catalog. It's a list page; adding and editing an
+  alert happens in the side panel.
+- **Covers is one checklist**, always visible, never a dropdown: "Every job, including new
+  ones" on top, then Reports, Automations and Investigations, each with "All …, including new
+  ones" and its items underneath, a search field, and one line saying what it covers.
+- A job, automation or investigation panel has no recipient fields. Its order is Name, How
+  often, **Counts as found when** (the job's own rule for what "found" means; it never decides
+  whether to email), then **Email**: a checklist of every alert with its "when". Ticking one
+  adds the item to that alert at once; an alert covering every job (or the whole kind) shows
+  ticked and locked. "+ New alert" ends the list. The Jobs list says who it emails by alert name, or **No alert**.
+- **No alert covering a job is fine:** it still runs and keeps history; it just emails nobody.
+- **Fresh install:** setup creates one alert, **Everything** (every job, only when something is
+  found, the admin who set it up), so new jobs from the Catalog are covered.
+- **Upgrade:** existing recipients, groups (expanded to their members' emails), Settings
+  fallback recipients and admin contacts become alerts in one migration, so nobody stops
+  getting email; the old columns and the groups table are then dropped. Old backups still
+  import: their recipients become alerts too.
 
 ## Before you ship a screen
 

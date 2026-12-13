@@ -17,7 +17,7 @@ import { integrationsDao } from "@/db/dao/integrations";
 import { webhooksDao } from "@/db/dao/webhooks";
 import { maintenanceWindowsDao } from "@/db/dao/maintenance-windows";
 import { isMuted } from "@/services/report-engine/maintenance";
-import { resolveJobRecipients, type ResolvedRecipientsResult } from "@/services/graph/groups";
+import { alertRecipients } from "@/services/alerts/recipients";
 import { type EmailTransport, liveEmailTransport } from "@/services/dispatch/email";
 import {
   dispatchWebhooks,
@@ -52,13 +52,8 @@ export interface AutomationEngineDeps {
   canSendEmail?: boolean;
   modeOverride?: "audit" | "enforce";
   trigger?: "manual" | "schedule";
-  resolveRecipients?: (opts: {
-    directRecipients: string[];
-    groupIds: string[];
-    globalRecipients: string[];
-    globalGroupIds: string[];
-    syncLive?: boolean;
-  }) => Promise<ResolvedRecipientsResult>;
+  /** Override who gets the run email (tests); defaults to the alerts covering the policy. */
+  resolveRecipients?: typeof alertRecipients;
   dispatchWebhooks?: (
     targets: WebhookTarget[],
     payload: WebhookPayload,
@@ -415,50 +410,40 @@ export async function runAutomationPolicy(
       });
       outputHtml = rendered.html;
 
-      // 4. Optional Notification Dispatch (respects notifyOn + maintenance windows).
-      const shouldNotify =
-        policy.notifyOn === "always" ||
-        (policy.notifyOn === "changes_only" && (planResult.actions.length > 0 || failedCount > 0)) ||
-        (policy.notifyOn === "failures_only" && failedCount > 0);
-
+      // 4. Notification: alerts covering the policy decide who gets it (DESIGN.md → Alerts);
+      // webhooks fire when the run changed something or failed. Maintenance windows mute both.
+      const found = planResult.actions.length > 0;
+      const failed = failedCount > 0;
       // isMuted returns { muted, reason }; testing the object itself muted every notification.
       const mute = isMuted(maintenanceWindowsDao.list(), now(), s.timezone || "UTC");
-      if (shouldNotify && mute.muted) log("info", `Notification muted by maintenance window "${mute.reason}"`);
-      if (shouldNotify && !mute.muted) {
-        const resolver = deps.resolveRecipients ?? resolveJobRecipients;
-        const resolved = await resolver({
-          directRecipients: policy.recipients,
-          groupIds: policy.recipientGroupIds,
-          globalRecipients: s.globalRecipients,
-          globalGroupIds: s.globalRecipientGroupIds,
-          syncLive: false,
-        });
+      const recipients = mute.muted ? [] : (deps.resolveRecipients ?? alertRecipients)({ kind: "automation", id: policy.id, found, failed });
+      if ((found || failed) && mute.muted) log("info", `Notification muted by maintenance window "${mute.reason}"`);
+      if (!mute.muted) {
         // Same sender and send check as report jobs (H2/H3): one identity, one preflight.
         const senderMailbox = effectiveSender(s).address ?? "";
         const preflight = deliveryPreflight(s);
         const canSend = deps.canSendEmail ?? preflight.canDeliver;
-        if (!canSend) log("warning", `Notification blocked: ${preflight.reason ?? "delivery is not ready"}`);
-        else if (resolved.emails.length === 0) log("warning", "Notification skipped: no recipients (policy and global lists are empty)");
+        if (recipients.length > 0 && !canSend) log("warning", `Notification blocked: ${preflight.reason ?? "delivery is not ready"}`);
 
-        if (canSend && resolved.emails.length > 0 && senderMailbox) {
+        if (canSend && recipients.length > 0 && senderMailbox) {
           try {
             await email.send({
               context: { kind: "alert" },
               from: senderMailbox,
               replyTo: s.replyTo ?? undefined,
-              to: resolved.emails,
+              to: recipients,
               subject: rendered.subject,
               html: rendered.html,
             });
             emailSent = true;
-            emailRecipients = resolved.emails;
-            log("info", `Dispatched notification email to ${resolved.emails.length} recipient(s)`);
+            emailRecipients = recipients;
+            log("info", `Dispatched notification email to ${recipients.length} recipient(s)`);
           } catch (err) {
             log("warning", `Notification email failed: ${err instanceof Error ? err.message : String(err)}`);
           }
         }
 
-        const hooks = webhooksDao.enabledTargets();
+        const hooks = found || failed ? webhooksDao.enabledTargets() : [];
         if (hooks.length > 0) {
           try {
             const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;

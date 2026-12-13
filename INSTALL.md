@@ -53,10 +53,10 @@ Using an AI coding agent? Copy the prompt in [README.md](README.md#quick-start).
 2. Sign in as **`admin`** with the password `./install.sh` printed. Argus asks you to choose your own right away.
    - Prefer to pick the first password? Before the first start, set `ARGUS_ADMIN_USERNAME` in `.env` and put the password in `secrets/argus_admin_password` (only used while the database has no account; you still choose your own at first sign-in). `ARGUS_ADMIN_PASSWORD` in `.env` works too: `./install.sh` moves it into that file, so it never shows in `docker inspect`.
    - Missed the password? `docker compose logs argus 2>&1 | grep "Admin password"` (local: the server output), or set a new one with `docker compose exec argus bun run auth:reset-password admin`.
-   - Add your email under **Users & roles** so your first reports reach you.
+   - Add your email under **Users** so your first reports reach you.
 3. Follow [SETUP.md](docs/04-Guides/SETUP.md) to connect Microsoft 365 and turn on your first reports.
 
-Every page and API route requires signing in with a username and password. Add more people under **Users & roles**: Argus shows each a one-time password to pass on (nothing is emailed). Forgot a password? An admin resets it there; an admin who forgot their own runs `docker compose exec argus bun run auth:reset-password <username>`.
+Every page and API route requires signing in with a username and password. Add more people under **Users**: Argus shows each a one-time password to pass on (nothing is emailed). Forgot a password? An admin resets it there; an admin who forgot their own runs `docker compose exec argus bun run auth:reset-password <username>`.
 
 ## Reaching Argus from other machines
 

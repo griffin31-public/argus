@@ -5,6 +5,7 @@ import { getEnv } from "@/config/env";
 import { readSecretFile } from "@/config/master-key-file";
 import { hashPassword, validatePassword, validateUsername } from "./accounts";
 import { oneTimePassword, resetUserPassword } from "./users";
+import { createEverythingAlertFor } from "@/services/alerts/everything";
 
 /**
  * The first admin comes from the host, like pgAdmin: whoever controls the machine
@@ -67,7 +68,9 @@ async function seed(
   // Another process may have won the race while we hashed.
   if (usersDao.count() > 0) return { created: false };
   try {
-    usersDao.create(username, hash, { role: "admin", mustChangePassword: true });
+    const admin = usersDao.create(username, hash, { role: "admin", mustChangePassword: true });
+    // Fresh install: new jobs are covered by one alert to the admin (DESIGN.md → Alerts).
+    createEverythingAlertFor(admin.id);
   } catch {
     return { created: false };
   }

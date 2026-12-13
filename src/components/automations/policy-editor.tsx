@@ -21,7 +21,6 @@ export interface PolicyEditorProps {
   };
   initial: PolicyDraft;
   paramSchema: AutomationParamField[];
-  recipientGroups: { id: string; name: string }[];
   /** An audit of the current settings finished, so Enforce may be turned on. */
   auditedSinceChange: boolean;
   lastRun: { href: string; label: string } | null;
@@ -45,7 +44,6 @@ export function PolicyEditor({
   policy,
   initial,
   paramSchema,
-  recipientGroups,
   auditedSinceChange,
   lastRun,
   onDeleted,
@@ -170,7 +168,7 @@ export function PolicyEditor({
         <PolicyFields
           automationType={policy.automationType}
           paramSchema={paramSchema}
-          recipientGroups={recipientGroups}
+          policyId={policy.id}
           draft={draft}
           onChange={setDraft}
           hasCron={policy.cronExpression !== null}

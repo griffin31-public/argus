@@ -130,7 +130,7 @@ export function MailboxStep({
           <Input id="setup-send-to" type="email" value={sendTo} onChange={(e) => setSendTo(e.target.value)} />
         </div>
       </div>
-      <p className="text-xs text-fg-muted">Filled in from your admin account. Your reports go here too.</p>
+      <p className="text-xs text-fg-muted">Filled in from your admin account. The Everything alert sends your reports here too.</p>
       {ready && from && !hasMailSend && (
         <p className="text-xs text-warning">Argus can&apos;t send mail yet: grant Mail.Send on the <a href={REPORTING} className="underline">Microsoft 365 page</a>.</p>
       )}

@@ -57,13 +57,14 @@ export function CommandPalette() {
     return [
       { id: "nav-dashboard", label: "Dashboard", hint: "Tenant pulse & exceptions", group: "Navigate", run: go("/dashboard") },
       { id: "nav-jobs", label: "Jobs", hint: "Configured reports & automations", group: "Navigate", run: go("/jobs") },
+      { id: "nav-alerts", label: "Alerts", hint: "Who gets email, and when", group: "Navigate", run: go("/alerts") },
       { id: "nav-catalog", label: "Catalog", hint: "Reports & automations", group: "Navigate", run: go("/catalog") },
-      { id: "nav-automations-settings", label: "Automation integration", hint: "Settings → Integrations", group: "Navigate", run: go("/settings/integrations/automation") },
+      { id: "nav-automations-settings", label: "Automation integration", hint: "Settings → Integrations", group: "Navigate", run: go("/settings/integrations?open=automation") },
       { id: "nav-activity", label: "Activity", hint: "Runs, mail delivery & audit events", group: "Navigate", run: go("/activity") },
       { id: "nav-events", label: "Audit events", hint: "Activity → Events", group: "Navigate", run: go("/activity?area=events") },
       { id: "nav-settings", label: "Settings", group: "Navigate", run: go("/settings") },
       { id: "act-new-job", label: "New job", hint: "Browse catalog", group: "Actions", run: go("/catalog") },
-      { id: "act-new-automation", label: "New automation policy", hint: "Catalog → Automations", group: "Actions", run: go("/catalog?type=automation") },
+      { id: "act-new-automation", label: "New automation", hint: "Catalog → Automations", group: "Actions", run: go("/catalog?type=automation") },
       { id: "act-theme", label: "Toggle dark / light", group: "Actions", run: toggleTheme },
     ];
   }, [router]);

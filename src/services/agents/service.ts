@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { getDb } from "@/db/client";
 import { agentRunsDao, agentsDao } from "@/db/dao/agents";
+import { alertsDao } from "@/db/dao/alerts";
 import { auditDao } from "@/db/dao/audit";
 import type { Agent } from "@/db/schema";
 import { isValidCron } from "@/lib/cron";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { partialPatch } from "@/lib/validation";
+import { alertIdsSchema, partialPatch } from "@/lib/validation";
 import { addOrReplaceAgent, removeAgent } from "@/services/scheduler";
 import { modelConnections } from "@/services/ai/connections";
 import { getAgentTemplate } from "./templates";
@@ -22,9 +24,6 @@ const baseSchema = z.object({
   scheduleType: z.enum(["manual", "preset", "cron"]).default("manual"),
   schedulePreset: z.string().nullable().optional(),
   cronExpression: z.string().nullable().optional(),
-  recipients: z.array(z.string().email()).default([]),
-  recipientGroupIds: z.array(z.string().min(1)).default([]),
-  notifyOn: z.enum(["always", "findings_only", "never"]).default("findings_only"),
   status: z.enum(["active", "disabled"]).default("active"),
 });
 
@@ -43,19 +42,31 @@ function checkReports(ids: readonly string[]) {
   if (bad.length) throw new ValidationError(`Unknown report(s): ${bad.join(", ")}`, { reportIds: "Unknown report" });
 }
 
+const createSchema = baseSchema.extend({ alertIds: alertIdsSchema.optional() });
+
 // Typed by their parsed output (defaults applied), which is what parseBody returns.
-export const agentInputSchema = baseSchema as unknown as z.ZodType<z.output<typeof baseSchema>>;
+export const agentInputSchema = createSchema as unknown as z.ZodType<z.output<typeof createSchema>>;
 export const agentUpdateSchema = partialPatch(baseSchema) as unknown as z.ZodType<Partial<z.output<typeof baseSchema>>>;
 export const agentFromTemplateSchema = z.object({ templateId: z.string().min(1), manual: z.boolean().optional() });
 
-export type AgentInput = z.output<typeof baseSchema>;
+export type AgentInput = z.output<typeof createSchema>;
 
 export const agentsService = {
   create(input: AgentInput, actor: string): Agent {
-    modelConnections.assertExists(input.modelConnectionId);
-    checkSchedule(input);
-    checkReports(input.reportIds);
-    const agent = agentsDao.create({ ...input, schedulePreset: input.schedulePreset ?? null, cronExpression: input.cronExpression ?? null, createdBy: actor });
+    const { alertIds, ...data } = input;
+    modelConnections.assertExists(data.modelConnectionId);
+    checkSchedule(data);
+    checkReports(data.reportIds);
+    const agent = getDb().transaction(() => {
+      const created = agentsDao.create({
+        ...data,
+        schedulePreset: data.schedulePreset ?? null,
+        cronExpression: data.cronExpression ?? null,
+        createdBy: actor,
+      });
+      if (alertIds?.length) alertsDao.addItem("investigation", created.id, alertIds);
+      return created;
+    });
     addOrReplaceAgent(agent.id);
     auditDao.record({ action: "agent.created", provider: "ai", outcome: "success", detail: { agentId: agent.id, name: agent.name, actor } });
     return agent;
@@ -75,7 +86,6 @@ export const agentsService = {
       scheduleType: manual ? "manual" : "preset",
       schedulePreset: manual ? null : t.schedulePreset,
       cronExpression: null,
-      notifyOn: "findings_only",
       status: "active",
       createdBy: actor,
     });
@@ -150,9 +160,6 @@ export async function decideProposal(
     scheduleType: "manual",
     schedulePreset: null,
     cronExpression: null,
-    recipients: [],
-    recipientGroupIds: [],
-    notifyOn: "changes_only",
     maxActionsPerRun: 25,
     tags: ["ai-suggested"],
     status: "active",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/primitives";
 import { GraphPermissionsTable, type PermissionStatus } from "@/components/graph-permissions-table";
 import { parseAdminConsentReturn, hasBootstrapScopes, AUTHORIZE_CALLBACK_PATH } from "@/lib/graph-consent";
@@ -184,7 +185,8 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
       } else {
         setBanner({ ok: false, text: `Authorize failed: ${sp.get("reason") ?? "unknown error"}` });
       }
-      window.history.replaceState(null, "", window.location.pathname);
+      const open = sp.get("open");
+      window.history.replaceState(null, "", open ? `${window.location.pathname}?open=${encodeURIComponent(open)}` : window.location.pathname);
       return;
     }
     const ret = parseAdminConsentReturn(sp);
@@ -196,7 +198,8 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
     } else {
       setBanner({ ok: false, text: `Admin consent failed: ${ret.errorDescription ?? ret.error}` });
     }
-    window.history.replaceState(null, "", window.location.pathname);
+    const open = sp.get("open");
+    window.history.replaceState(null, "", open ? `${window.location.pathname}?open=${encodeURIComponent(open)}` : window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [full]);
 
@@ -318,9 +321,9 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
           <Button type="button" variant="outline" size="sm" disabled={testing} onClick={() => void revalidate()} data-testid="recheck-permissions">
             {testing ? "Checking…" : "Re-check"}
           </Button>
-          <a href="/settings/integrations/reporting" className="text-[12px] text-fg-muted underline-offset-2 hover:text-fg hover:underline">
+          <Link href="/settings/integrations?open=reporting" className="text-[12px] text-fg-muted underline-offset-2 hover:text-fg hover:underline">
             Full setup in Settings →
-          </a>
+          </Link>
         </div>
         {Result}
       </div>

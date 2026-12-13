@@ -6,6 +6,16 @@ export const M365_INTEGRATIONS = [
   { id: "ai-agents", provider: "microsoft365-agents", title: "Microsoft 365 AI Agents", href: `${INTEGRATIONS_SETTINGS}/ai-agents` },
 ] as const;
 
+export type IntegrationId = (typeof M365_INTEGRATIONS)[number]["id"];
+
+export function integrationPanelHref(id: IntegrationId): string {
+  return `${INTEGRATIONS_SETTINGS}?open=${id}`;
+}
+
+export function isIntegrationId(value: string): value is IntegrationId {
+  return M365_INTEGRATIONS.some((i) => i.id === value);
+}
+
 export const REPORTING_SETTINGS = M365_INTEGRATIONS[0].href;
 export const AUTOMATION_SETTINGS = M365_INTEGRATIONS[1].href;
 export const AI_AGENTS_SETTINGS = M365_INTEGRATIONS[2].href;
@@ -24,6 +34,12 @@ export const DEDICATED_CONSENT_PATHS = {
   "microsoft365-automation": AUTOMATION_SETTINGS,
   "microsoft365-agents": AI_AGENTS_SETTINGS,
 } as const;
+
+export function dedicatedConsentId(state: string | string[] | undefined): IntegrationId | null {
+  if (state === "microsoft365-automation") return "automation";
+  if (state === "microsoft365-agents") return "ai-agents";
+  return null;
+}
 
 export function dedicatedConsentPath(state: string | string[] | undefined) {
   if (state === "microsoft365-automation" || state === "microsoft365-agents") return DEDICATED_CONSENT_PATHS[state];

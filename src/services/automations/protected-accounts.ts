@@ -1,4 +1,5 @@
 import type { ProtectedPrincipal } from "@/db/schema";
+import { GUID_RE } from "@/lib/validation";
 import type { AutomationGraphTransport, ProtectedAccounts, ProtectsKind } from "./types";
 
 /**
@@ -6,8 +7,6 @@ import type { AutomationGraphTransport, ProtectedAccounts, ProtectsKind } from "
  * with read-only Graph calls before a plan. An entry that can't be resolved throws: a typo
  * must never leave an account unprotected without anyone noticing.
  */
-
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class ProtectedAccountError extends Error {}
 
@@ -42,7 +41,7 @@ async function resolveEntry(transport: AutomationGraphTransport, entry: Protecte
       return { ids: [data.id, data.userPrincipalName ?? "", value].filter(Boolean), label: data.userPrincipalName ?? data.id };
     }
     if (entry.kind === "group") {
-      if (!GUID.test(value)) throw missing("group");
+      if (!GUID_RE.test(value)) throw missing("group");
       const { data } = await transport.getOne<{ id?: string; displayName?: string }>(`/groups/${value}?$select=id,displayName`);
       if (!data?.id) throw missing("group");
       const members = await transport.get<{ id?: string; userPrincipalName?: string }>(
@@ -54,7 +53,7 @@ async function resolveEntry(transport: AutomationGraphTransport, entry: Protecte
       const ids = members.value.flatMap((m) => [m.id ?? "", m.userPrincipalName ?? ""]).filter(Boolean);
       return { ids: [data.id, ...ids], label: `${data.displayName ?? data.id} (${members.value.length} members)` };
     }
-    if (!GUID.test(value)) throw missing("app");
+    if (!GUID_RE.test(value)) throw missing("app");
     const { data } = await transport.getOne<{ id?: string; appId?: string; displayName?: string }>(
       `/servicePrincipals(appId='${value}')?$select=id,appId,displayName`,
     );
@@ -98,7 +97,7 @@ export async function resolveProtectedAccounts(
     if (!forUsers && !forBreakGlass && !(wantApps && entry.kind === "app")) continue;
     if (forBreakGlass && entry.kind === "group") {
       // The guardrails exclude the group itself; its members are checked by the guardrail.
-      if (!GUID.test(entry.value)) throw new ProtectedAccountError(`Break-glass group "${entry.value}" is not a group object ID.`);
+      if (!GUID_RE.test(entry.value)) throw new ProtectedAccountError(`Break-glass group "${entry.value}" is not a group object ID.`);
       out.breakGlassGroupIds.push(entry.value.toLowerCase());
       if (!forUsers) continue;
     }

@@ -12,6 +12,7 @@ const { closeDb } = await import("../src/db/client");
 const { automationPoliciesDao } = await import("../src/db/dao/automations");
 const { maintenanceWindowsDao } = await import("../src/db/dao/maintenance-windows");
 const { settingsDao } = await import("../src/db/dao/settings");
+const { alertsDao } = await import("../src/db/dao/alerts");
 const { listAutomations, defaultParamsForAutomation } = await import("../src/services/automations/registry");
 const { runAutomationPolicy } = await import("../src/services/automations/engine");
 import type { AutomationGraphTransport } from "../src/services/automations/types";
@@ -43,14 +44,18 @@ async function runOnce() {
     params: { ...defaultParamsForAutomation(def), fallbackOwnerUserId: "44444444-4444-4444-4444-444444444444" },
     scheduleType: "manual",
     maxActionsPerRun: 50,
-    recipients: ["sec@contoso.com"],
-    notifyOn: "always",
+  });
+  alertsDao.create({
+    name: `alert ${policy.id}`,
+    covers: { all: false, kinds: [], ids: { report: [], automation: [policy.id], investigation: [] } },
+    userIds: [],
+    emails: ["sec@contoso.com"],
+    when: "every_run",
   });
   const sent: string[][] = [];
   await runAutomationPolicy(policy, {
     transport,
     canSendEmail: true,
-    resolveRecipients: async (o) => ({ emails: o.directRecipients, groups: [], warnings: [] }) as never,
     dispatchWebhooks: async () => [],
     email: { send: async (m) => void sent.push(m.to as string[]) },
   });

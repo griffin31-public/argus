@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CapabilityPanel } from "@/components/capability-panel";
+import { isEmailAddress } from "@/lib/email";
+import { GUID_RE } from "@/lib/validation";
 import {
   IconTrash,
   IconSend,
@@ -104,7 +106,6 @@ interface DeploySession {
     dedicatedMailboxExists?: boolean;
     sharedMailboxScript?: string;
     candidateMailboxes?: Array<{ displayName: string; address: string }>;
-    provisionedGroups?: Array<{ id: string; name: string; entraLinked: boolean }>;
     grantedCount: number;
     missingScopes: string[];
   };
@@ -141,8 +142,6 @@ interface CertInfo {
 type ConnStatus = "connected" | "disconnected" | "error";
 
 const PROVIDER = "microsoft365";
-const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const PERM_TONE: Record<string, string> = {
   ok: "bg-success/10 text-success border-success/20",
@@ -389,13 +388,13 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
     const res = await fetch("/api/onboarding/starter-pack", { method: "POST" });
     const body = await res.json();
     if (body.success) {
-      setStarterMsg(`Deployed ${body.data.createdCount} starter job(s) (${body.data.skippedCount} already existed).` + (body.data.pausedCount ? ` ${body.data.pausedCount} paused until they have recipients — see Settings → Recipients.` : ""));
+      setStarterMsg(`Deployed ${body.data.createdCount} starter job(s) (${body.data.skippedCount} already existed).`);
     }
   }
 
   async function saveSelectedMailbox(address: string) {
     const target = address.trim();
-    if (!EMAIL_RE.test(target)) {
+    if (!isEmailAddress(target)) {
       setMailboxMsg({ ok: false, text: "Enter a valid sender email address." });
       return;
     }
@@ -436,7 +435,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
 
   async function verifyDedicatedMailbox() {
     const target = dedicatedAddress.trim();
-    if (!EMAIL_RE.test(target)) {
+    if (!isEmailAddress(target)) {
       setMailboxMsg({ ok: false, text: "Enter a valid email address for the dedicated mailbox." });
       return;
     }
@@ -472,7 +471,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
 
   async function sendTestEmail() {
     const to = testEmailTo.trim();
-    if (!EMAIL_RE.test(to)) {
+    if (!isEmailAddress(to)) {
       setTestEmailMsg({ ok: false, text: "Enter a valid recipient email for the test send." });
       return;
     }
@@ -504,7 +503,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
     const v = raw.trim();
     if (!v) return null;
     if ((key === "tenantId" || key === "clientId") && !GUID_RE.test(v)) return "Must be a valid UUID/GUID";
-    if (key === "mailbox" && !EMAIL_RE.test(v)) return "Must be a valid email address";
+    if (key === "mailbox" && !isEmailAddress(v)) return "Must be a valid email address";
     return null;
   }
 
@@ -744,9 +743,6 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       <Button type="button" variant="outline" size="sm" onClick={() => void deployStarterPack()} data-testid="deploy-starter-pack">
                         Deploy 4 Starter Reports
                       </Button>
-                      <LinkButton href="/settings/recipients" variant="outline" size="sm">
-                        Manage Recipient Groups
-                      </LinkButton>
                     </div>
                     {starterMsg && <p className="text-xs text-fg-muted">{starterMsg}</p>}
                   </>
@@ -846,27 +842,6 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               ✓ Connected to {deploySession.result.tenantDisplayName} ({deploySession.result.grantedCount} scopes granted)
                             </p>
 
-                            {deploySession.result.provisionedGroups && deploySession.result.provisionedGroups.length > 0 && (
-                              <div className="space-y-1.5 rounded-lg border border-border-subtle bg-surface p-3">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="text-xs font-medium text-fg">
-                                    Entra ID recipient groups provisioned ({deploySession.result.provisionedGroups.filter((g) => g.entraLinked).length}/{deploySession.result.provisionedGroups.length})
-                                  </span>
-                                  <Link href="/settings/recipients" className="text-[12px] font-medium text-primary hover:underline">
-                                    Manage members →
-                                  </Link>
-                                </div>
-                                <div className="flex flex-wrap gap-1.5">
-                                  {deploySession.result.provisionedGroups.map((g) => (
-                                    <Badge key={g.id}>
-                                      {g.entraLinked ? "Entra · " : "Local · "}
-                                      {g.name}
-                                    </Badge>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-
                             <div className="space-y-3 rounded-lg border border-border-subtle bg-surface p-3.5" data-testid="deploy-mailbox-setup">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
@@ -932,9 +907,6 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               <Button type="button" variant="solid" size="sm" onClick={() => void deployStarterPack()} data-testid="deploy-starter-pack">
                                 Deploy 4 Starter Reports
                               </Button>
-                              <LinkButton href="/settings/recipients" variant="outline" size="sm">
-                                Manage Recipient Groups
-                              </LinkButton>
                               <LinkButton href="/dashboard" variant="outline" size="sm">
                                 Open Dashboard →
                               </LinkButton>

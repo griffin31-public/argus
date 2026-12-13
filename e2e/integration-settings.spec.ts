@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("integration cards separate configuration from health and open dedicated pages", async ({ page }) => {
+test("integration rows separate configuration from health and open in the side panel", async ({ page }) => {
   const response = (data: unknown) => ({ json: { success: true, data } });
   await page.route("**/api/vault", (route) => route.fulfill(response({
     masterKeyPresent: true, configured: true, authMode: "secret", entries: [],
@@ -26,7 +26,8 @@ test("integration cards separate configuration from health and open dedicated pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   await page.getByRole("link", { name: "Manage Microsoft 365 Reporting" }).click();
-  await expect(page).toHaveURL(/\/settings\/integrations\/reporting$/);
+  await expect(page).toHaveURL(/\/settings\/integrations\?open=reporting$/);
+  await expect(page.getByTestId("reporting-integration-detail")).toBeVisible();
   await expect(page.getByText("Saved credentials have expired.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Test Connection" })).toBeVisible();
   await expect(page.getByTestId("deploy-azure-btn")).toHaveCount(0);
@@ -36,9 +37,10 @@ test("integration cards separate configuration from health and open dedicated pa
   // Advanced settings opens in the side panel; close it to use the page again.
   await page.getByTestId("seg-advanced-panel-close").click();
   await expect(page.getByTestId("sender-mailbox-panel")).toHaveCount(0);
-  await page.getByRole("link", { name: "All integrations" }).click();
+  await page.getByTestId("reporting-integration-detail-close").click();
+  await expect(page).toHaveURL(/\/settings\/integrations$/);
   await page.getByRole("link", { name: "Set up Microsoft 365 Automation" }).click();
-  await expect(page).toHaveURL(/\/settings\/integrations\/automation$/);
+  await expect(page).toHaveURL(/\/settings\/integrations\?open=automation$/);
   await expect(page.getByTestId("deploy-automation-azure-btn")).toBeVisible();
   await expect(page.getByTestId("automation-scope-all")).toBeChecked();
 });
@@ -46,14 +48,14 @@ test("integration cards separate configuration from health and open dedicated pa
 test("old settings links still route to the right integration", async ({ page }) => {
   await page.goto("/settings/integrations#integrations-section-agents");
   await expect(page.getByRole("heading", { name: "Microsoft 365 AI Agents" })).toBeVisible();
-  await expect(page).toHaveURL(/\/settings\/integrations\/ai-agents$/);
+  await expect(page).toHaveURL(/\/settings\/integrations\?open=ai-agents$/);
 
   await page.goto("/settings/integrations?authorized=err&reason=Consent+declined");
-  await expect(page).toHaveURL(/\/settings\/integrations\/reporting/);
+  await expect(page).toHaveURL(/\/settings\/integrations\?open=reporting/);
   await expect(page.getByTestId("consent-banner")).toContainText("Consent declined");
 
   await page.goto("/settings/integrations?admin_consent=True&state=microsoft365-automation");
-  await expect(page).toHaveURL(/\/settings\/integrations\/automation/);
+  await expect(page).toHaveURL(/\/settings\/integrations\?open=automation/);
   await expect(page.getByTestId("dedicated-consent-result")).toContainText("Test the connection");
 });
 

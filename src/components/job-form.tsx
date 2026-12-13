@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Input, Select, Label, Skeleton } from "@/components/ui/primitives";
 import { GraphConsent } from "@/components/graph-consent";
-import { GroupLookup } from "@/components/recipients/group-lookup";
+import { CoveringAlerts } from "@/components/alerts/covering-alerts";
 import { PRESET_KEYS, resolveScheduleCron, describeSchedule } from "@/lib/schedule";
 import { nextRuns, formatInZone } from "@/lib/cron";
 
@@ -18,8 +17,6 @@ export interface JobFormValues {
   name: string;
   description: string;
   reportType: string;
-  recipients: string; // comma-separated in the UI
-  recipientGroupIds: string[];
   scheduleType: ScheduleType;
   schedulePreset: string;
   cronExpression: string;
@@ -38,8 +35,6 @@ const DEFAULTS: JobFormValues = {
   name: "",
   description: "",
   reportType: "",
-  recipients: "",
-  recipientGroupIds: [],
   scheduleType: "preset",
   schedulePreset: "daily",
   cronExpression: "0 8 * * *",
@@ -63,8 +58,6 @@ interface JobFormProps {
   reportType?: string;
   /** Display name for the report (placeholder and fallback name). */
   reportName?: string;
-  /** Message shown on load (e.g. why a just-created job was saved paused). */
-  notice?: string;
   /** Append " (copy)" to the prefilled name (clone flow). */
   cloneName?: boolean;
   /**
@@ -87,7 +80,7 @@ function safeNextRuns(cron: string | null, tz: string): Date[] {
   }
 }
 
-export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName, notice, formId, onBusyChange, onDone }: JobFormProps) {
+export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName, formId, onBusyChange, onDone }: JobFormProps) {
   const router = useRouter();
   const [v, setV] = useState<JobFormValues>({
     ...DEFAULTS,
@@ -96,14 +89,13 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
   });
   const [permsByReport, setPermsByReport] = useState<Record<string, string[]>>({});
   const [permStatus, setPermStatus] = useState<string>("unknown");
-  const [globalRecipients, setGlobalRecipients] = useState<string[]>([]);
-  const [globalGroupIds, setGlobalGroupIds] = useState<string[]>([]);
-  const [recipientGroups, setRecipientGroups] = useState<Array<{ id: string; name: string; memberCount: number; entraGroupId: string | null }>>([]);
   const [showPerms, setShowPerms] = useState(false);
   const [tz, setTz] = useState("UTC");
   const [loading, setLoading] = useState(Boolean(sourceJobId));
   const [busy, setBusyState] = useState(false);
-  const [err, setErr] = useState<string | null>(notice ?? null);
+  const [err, setErr] = useState<string | null>(null);
+  // Alerts ticked before the report exists; sent in POST /api/jobs on create.
+  const [alertIds, setAlertIds] = useState<string[]>([]);
   const setBusy = useCallback(
     (b: boolean) => {
       setBusyState(b);
@@ -137,31 +129,12 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
       });
   }, []);
 
-  // Where a report with no group of its own goes (the executor's fallback), by name.
-  const defaultTargets = [
-    ...globalGroupIds.map((id) => recipientGroups.find((g) => g.id === id)?.name).filter((n): n is string => Boolean(n)),
-    ...globalRecipients,
-  ];
-
-  // Configured timezone, global recipients, and recipient groups.
+  // Configured timezone.
   useEffect(() => {
     void fetch("/api/settings")
       .then((r) => r.json())
-      .then((b) => {
-        if (!b.success) return;
-        setTz(b.data.timezone ?? "UTC");
-        setGlobalRecipients(Array.isArray(b.data.globalRecipients) ? b.data.globalRecipients : []);
-        const groupIds: string[] = Array.isArray(b.data.globalRecipientGroupIds) ? b.data.globalRecipientGroupIds : [];
-        setGlobalGroupIds(groupIds);
-        // A new report starts with the default group picked, so who gets it is visible here.
-        if (!sourceJobId && groupIds.length > 0) {
-          setV((prev) => (prev.recipientGroupIds.length > 0 ? prev : { ...prev, recipientGroupIds: groupIds }));
-        }
-      });
-    void fetch("/api/recipient-groups")
-      .then((r) => r.json())
-      .then((b) => b.success && setRecipientGroups(b.data));
-  }, [sourceJobId]);
+      .then((b) => b.success && setTz(b.data.timezone ?? "UTC"));
+  }, []);
 
   // Prefill from a source job (edit or clone).
   useEffect(() => {
@@ -176,8 +149,6 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
           name: cloneName ? `${j.name} (copy)` : j.name,
           description: j.description ?? "",
           reportType: j.reportType,
-          recipients: (j.recipients ?? []).join(", "),
-          recipientGroupIds: Array.isArray(j.recipientGroupIds) ? j.recipientGroupIds : [],
           scheduleType: j.scheduleType,
           schedulePreset: j.schedulePreset ?? "daily",
           cronExpression: j.cronExpression ?? "0 8 * * *",
@@ -212,7 +183,6 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
     if (busy) return;
     setBusy(true);
     setErr(null);
-    const recipients = v.recipients.split(",").map((s) => s.trim()).filter(Boolean);
     const body = {
       name: v.name.trim() || reportName || v.reportType,
       description: v.description.trim(),
@@ -220,8 +190,6 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
       scheduleType: v.scheduleType,
       schedulePreset: v.scheduleType === "preset" ? v.schedulePreset : null,
       cronExpression: v.scheduleType === "cron" ? v.cronExpression.trim() : null,
-      recipients,
-      recipientGroupIds: v.recipientGroupIds,
       conditionalRules:
         v.conditionMode === "count_gt"
           ? { mode: v.conditionMode, threshold: Number(v.threshold) || 0 }
@@ -241,6 +209,7 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
       tags: v.tags.split(",").map((s) => s.trim()).filter(Boolean),
       status: v.status,
       deliveryMode: v.deliveryMode,
+      ...(!jobId && alertIds.length > 0 ? { alertIds } : {}),
     };
     try {
       const res = await fetch(jobId ? `/api/jobs/${jobId}` : "/api/jobs", {
@@ -249,23 +218,7 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
         body: JSON.stringify(body),
       });
       const json = await res.json();
-      const blockers = (json.data?.blockers ?? []) as Array<{ code: string; message: string }>;
-      if (json.success && blockers.length > 0) {
-        // H4: saved, but paused until it can deliver. Stay on the job so it can be fixed.
-        set("status", "disabled");
-        setErr(`Saved as paused — ${blockers[0].message}`);
-        setBusy(false);
-        if (!jobId && json.data?.id) {
-          // Created inside the side panel: reopen it on the saved job, so the next Save edits it instead of creating another.
-          const url = new URL(window.location.href);
-          url.searchParams.delete("new");
-          url.searchParams.set("edit", `job:${json.data.id}`);
-          // The panel remounts on the new id, so carry the reason along by code (not free text).
-          url.searchParams.set("paused", blockers[0].code);
-          router.replace(`${url.pathname}?${url.searchParams.toString()}`, { scroll: false });
-        }
-        router.refresh();
-      } else if (json.success) {
+      if (json.success) {
         setBusy(false);
         onDone();
         router.refresh();
@@ -279,7 +232,7 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
     }
   }
 
-  // "Send the email" is one dropdown: every send rule, plus "Never" (compute-only delivery).
+  // "Counts as found when" is one dropdown: every send rule, plus "Never" (compute-only delivery).
   const sendValue =
     v.deliveryMode === "none"
       ? "never"
@@ -295,7 +248,6 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
           : { ...prev, deliveryMode: "email", conditionMode: value as ConditionMode, ...(value === "count_gt" && prev.threshold === "0" ? { threshold: "5" } : {}) },
     );
   }
-  const legacyEmails = v.recipients.split(",").map((x) => x.trim()).filter(Boolean);
 
   if (loading) return <Skeleton className="h-[640px]" />;
 
@@ -331,35 +283,6 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
           )
         )}
 
-        {/* Send to: pick from your groups */}
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <Label className="mb-0">Send to</Label>
-            <Link href="/settings/recipients" className="text-[12px] font-medium text-primary hover:underline">Groups →</Link>
-          </div>
-          <div className="mt-1.5">
-            <GroupLookup groups={recipientGroups} value={v.recipientGroupIds} onChange={(ids) => set("recipientGroupIds", ids)} />
-          </div>
-          {legacyEmails.length > 0 && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-fg-muted" data-testid="job-legacy-emails">
-              Also sends to:
-              {legacyEmails.map((e) => (
-                <span key={e} className="inline-flex items-center gap-1 rounded-md border border-border-subtle px-2 py-0.5 text-fg">
-                  {e}
-                  <button type="button" aria-label={`Remove ${e}`} className="hover:text-danger" onClick={() => set("recipients", legacyEmails.filter((x) => x !== e).join(", "))}>×</button>
-                </span>
-              ))}
-            </div>
-          )}
-          {v.recipientGroupIds.length === 0 && legacyEmails.length === 0 && (
-            <p className="mt-1 text-[12px] text-fg-muted/70">
-              {defaultTargets.length > 0
-                ? `No group picked: goes to ${defaultTargets.join(", ")}.`
-                : "Pick a group, or the report goes to no one."}
-            </p>
-          )}
-        </div>
-
         {/* How often */}
         <div>
           <Label>How often</Label>
@@ -390,19 +313,20 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
           </p>
         </div>
 
-        {/* Send the email */}
+        {/* Counts as found when: the job's own rule; alerts decide who gets email (DESIGN.md → Alerts). */}
         <div>
-          <Label>Send the email</Label>
+          <Label>Counts as found when</Label>
           <Select value={sendValue} onChange={(e) => setSend(e.target.value)} data-testid="job-condition">
-            <option value="always">Every time</option>
-            <option value="found">Only when something is found</option>
-            <option value="count_gt">When more than a number is found</option>
-            <option value="count_changed">When the count changed since last run</option>
-            <option value="new_items">When new items appear</option>
-            <option value="anomaly">When something unusual is detected</option>
-            <option value="metric_delta">When a number rises or drops</option>
+            <option value="always">Always (every run counts)</option>
+            <option value="found">Something is found</option>
+            <option value="count_gt">More than a number is found</option>
+            <option value="count_changed">The count changed since last run</option>
+            <option value="new_items">New items appear</option>
+            <option value="anomaly">Something unusual is detected</option>
+            <option value="metric_delta">A number rises or drops</option>
             <option value="never">Never (keep history only)</option>
           </Select>
+          <p className="mt-1 text-[12px] text-fg-muted">Alerts set to &apos;Only when something is found&apos; email when this is true.</p>
           {sendValue === "count_gt" && (
             <div className="mt-2 w-40">
               <Label>More than</Label>
@@ -437,6 +361,8 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
             <Input type="number" min={1} value={v.dormantDays} onChange={(e) => set("dormantDays", e.target.value)} data-testid="job-dormant-days" className="w-32" />
           </div>
         )}
+
+        <CoveringAlerts key={jobId ?? "new"} kind="report" id={jobId} picked={alertIds} onPickedChange={setAlertIds} />
 
     </>
   );

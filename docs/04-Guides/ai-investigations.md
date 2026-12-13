@@ -44,7 +44,7 @@ Open **/agents**, pick an investigation, and run it (manual, preset daily/weekly
 
 A run produces:
 
-- **Findings** with severity, evidence and recommendations — emailed with the same sender, recipient groups and maintenance windows as report jobs (`src/services/agents/deliver.ts`, `src/services/agents/email.ts`). Nothing sends during a maintenance window, and no sender mailbox means no email.
+- **Findings** with severity, evidence and recommendations — emailed using the same sender, Alerts, and maintenance windows as report jobs (`src/services/agents/deliver.ts`, `src/services/agents/email.ts`). Nothing sends during a maintenance window, and no sender mailbox means no email.
 - **Tool trace** — every tool call and its output is logged to the run.
 - **Proposals** — suggested automations wait in **/agents/proposals**. Approving one creates an automation policy in **Audit** mode, on a manual schedule, and starts an audit run so you can review the exact planned changes before anything can be enforced (`src/services/agents/service.ts`, `decideProposal`).
 

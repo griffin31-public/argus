@@ -27,12 +27,6 @@ const TOOL_LABEL: Record<string, string> = {
   propose_automation: "Suggest automations",
 };
 
-const EMAIL_LABEL: Record<Agent["notifyOn"], string> = {
-  findings_only: "when something is found",
-  always: "after every run",
-  never: "never",
-};
-
 interface DetailData {
   agent: Agent;
   running: boolean;
@@ -134,7 +128,7 @@ export function AgentDetail({ id }: { id: string }) {
             </div>
             {agent.description && <p className="text-sm text-fg-2">{agent.description}</p>}
             <p className="text-xs text-fg-muted">
-              {scheduleLabel(agent)} · Tools: {agent.tools.map((t) => TOOL_LABEL[t] ?? t).join(", ")} · Email: {EMAIL_LABEL[agent.notifyOn] ?? agent.notifyOn}
+              {scheduleLabel(agent)} · Tools: {agent.tools.map((t) => TOOL_LABEL[t] ?? t).join(", ")}
             </p>
           </div>
           {canEdit && (

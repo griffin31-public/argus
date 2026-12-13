@@ -5,6 +5,7 @@ import { settingsDao } from "@/db/dao/settings";
 import { auditDao } from "@/db/dao/audit";
 import { effectiveSender } from "@/services/graph/capabilities";
 import { deliveryPreflight } from "@/services/job-readiness";
+import { failureRecipients } from "@/services/alerts/recipients";
 import { buildFailureAlertEmail, consecutiveFailures } from "./alerts";
 import type { EmailTransport } from "./email";
 
@@ -42,7 +43,9 @@ export type IncidentOutcome =
 export async function onRunFailed(job: Job, failed: Execution, deps: IncidentDeps): Promise<IncidentOutcome> {
   const settings = settingsDao.get();
   const threshold = settings.alertThreshold;
-  if (threshold <= 0 || settings.adminContacts.length === 0) return { action: "none" };
+  if (threshold <= 0) return { action: "none" };
+  const recipients = failureRecipients("report", job.id);
+  if (recipients.length === 0) return { action: "none" };
 
   const now = (deps.now ?? (() => new Date()))();
   const streak = consecutiveFailures(executionsDao.recentStatusesForJob(job.id, 50));
@@ -61,13 +64,13 @@ export async function onRunFailed(job: Job, failed: Execution, deps: IncidentDep
       alertIncidentsDao.update(incident.id, { notifyStatus: "suppressed", suppressionReason: "cooldown: alerted for this job within the last hour" });
       return { action: "opened", notify: "suppressed" };
     }
-    return { action: "opened", notify: await attempt(job, incident.id, streak, failed, deps, now, 0) };
+    return { action: "opened", notify: await attempt(job, incident.id, streak, failed, deps, now, 0, settings, recipients) };
   }
 
   alertIncidentsDao.update(incident.id, { failureCount: streak, lastExecutionId: failed.id });
   const due = incident.nextAttemptAt ? now.getTime() >= new Date(incident.nextAttemptAt).getTime() : true;
   if ((incident.notifyStatus === "failed" || incident.notifyStatus === "pending") && due) {
-    return { action: "retried", notify: await attempt(job, incident.id, streak, failed, deps, now, incident.notifyAttempts) };
+    return { action: "retried", notify: await attempt(job, incident.id, streak, failed, deps, now, incident.notifyAttempts, settings, recipients) };
   }
   return { action: "none" };
 }
@@ -93,8 +96,9 @@ async function attempt(
   deps: IncidentDeps,
   now: Date,
   priorAttempts: number,
+  settings: ReturnType<typeof settingsDao.get>,
+  recipients: string[],
 ): Promise<"accepted" | "failed" | "pending"> {
-  const settings = settingsDao.get();
   const canSend = deps.canSendEmail ?? deliveryPreflight(settings).canDeliver;
   if (!canSend) {
     alertIncidentsDao.update(incidentId, {
@@ -110,7 +114,7 @@ async function attempt(
         jobName: job.name,
         consecutiveFailures: streak,
         errorMessage: failed.errorMessage,
-        recipients: settings.adminContacts,
+        recipients,
         from: effectiveSender(settings).address ?? "",
         replyTo: settings.replyTo ?? undefined,
       }),

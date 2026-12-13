@@ -28,7 +28,7 @@ const STATUS_BAR: Record<ReturnType<typeof statusOf>, string> = {
   disabled: "bg-fg-muted/50",
 };
 
-/** Users & roles (admin): who can sign in. Click a person to manage them in the side panel. */
+/** Users (admin): who can sign in. Click a person to manage them in the side panel. */
 export function UsersAdmin() {
   const me = useCurrentUser();
   const [users, setUsers] = useState<UserRow[] | null>(null);
@@ -172,7 +172,6 @@ export function UsersAdmin() {
           user={open}
           self={open.username === me.username}
           notice={notice}
-          setNotice={setNotice}
           act={act}
           onClose={() => setSelected(null)}
         />

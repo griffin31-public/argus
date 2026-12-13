@@ -6,7 +6,6 @@ import {
 } from "@/services/automations/registry";
 import { jobsDao } from "@/db/dao/jobs";
 import { automationPoliciesDao } from "@/db/dao/automations";
-import { recipientGroupsDao } from "@/db/dao/recipient-groups";
 import { describeSchedule } from "@/lib/schedule";
 import { AppShell } from "@/components/app-shell";
 import { CatalogPermissionsBanner } from "@/components/catalog-permissions-banner";
@@ -39,7 +38,6 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     tags: r.tags,
     maturity: r.maturity,
     recommendedSchedule: r.recommendedSchedule,
-    recommendedGroup: r.recommendedGroup,
     usageConcealmentNote: r.usageConcealmentNote,
     prerequisites: r.prerequisites,
     source: r.source,
@@ -96,7 +94,6 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     });
   }
 
-  const recipientGroups = recipientGroupsDao.names();
   const quarantinedCount = getQuarantinedPlugins().length;
 
   // Built-in AI investigations: mixed into "Everything" once AI is on; the Investigations type explains how to turn it on.
@@ -129,7 +126,6 @@ export default async function CatalogPage({ searchParams }: PageProps) {
         policiesByAutomation={policiesByAutomation}
         automationPacks={AUTOMATION_SOLUTION_PACKS.map((p) => ({ ...p, automationIds: [...p.automationIds] }))}
         automationIntegration={automationIntegrationInfo()}
-        recipientGroups={recipientGroups}
         initialType={initialType}
         firstInvestigation={params.firstRun === "1"}
         quarantinedCount={quarantinedCount}

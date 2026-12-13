@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { getDb } from "@/db/client";
+import { alertsDao } from "@/db/dao/alerts";
 import { automationPoliciesDao, automationRunsDao } from "@/db/dao/automations";
 import {
   AUTOMATION_SOLUTION_PACKS,
@@ -78,7 +80,6 @@ export async function POST(req: Request) {
           params: defaultParamsForAutomation(def),
           scheduleType: "preset",
           schedulePreset: def.recommendedSchedule,
-          notifyOn: "changes_only",
           maxActionsPerRun: 25,
           tags: def.tags.slice(0, 5),
           status: "active",
@@ -89,7 +90,7 @@ export async function POST(req: Request) {
       return ok({ created, createdCount: created.length, skippedCount: skipped });
     }
 
-    const input = await parseBody(req, automationPolicyInputSchema);
+    const { alertIds, ...input } = await parseBody(req, automationPolicyInputSchema);
     if (input.mode === "enforce") {
       throw new ValidationError(
         "New automations start in audit mode. Run it, review the planned changes, then enable enforce.",
@@ -105,9 +106,13 @@ export async function POST(req: Request) {
       ...input.params,
     };
 
-    const policy = automationPoliciesDao.create({
-      ...input,
-      params: mergedParams,
+    const policy = getDb().transaction(() => {
+      const created = automationPoliciesDao.create({
+        ...input,
+        params: mergedParams,
+      });
+      if (alertIds?.length) alertsDao.addItem("automation", created.id, alertIds);
+      return created;
     });
     addOrReplaceAutomationPolicy(policy.id);
     return ok(policy);

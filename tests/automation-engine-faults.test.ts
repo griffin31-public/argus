@@ -51,14 +51,12 @@ function leaverPolicy() {
     params: { graceDays: 0, excludedUserUpns: [] },
     scheduleType: "manual",
     maxActionsPerRun: 50,
-    recipients: ["sec@contoso.com"],
-    notifyOn: "always",
   });
 }
 
 const quiet = {
   canSendEmail: false,
-  resolveRecipients: async () => ({ emails: [], groups: [], warnings: [] }) as never,
+  resolveRecipients: () => [],
   dispatchWebhooks: async () => [],
 };
 
@@ -89,9 +87,8 @@ describe("a notification failure after Enforce applied changes", () => {
       transport: t.transport,
       modeOverride: "enforce",
       enforceLease: { arm: () => true, isOwned: () => true },
-      resolveRecipients: async () => {
-        throw new Error("recipient group lookup failed");
-      },
+      resolveRecipients: () => { throw new Error("alert lookup failed"); },
+      email: { send: async () => { throw new Error("sendMail failed (503)"); } },
     });
     expect(run.appliedCount).toBe(1);
     expect(run.status).toBe("success");

@@ -4,7 +4,7 @@ const SESSION_ID = "setup-auth-code-test";
 const SESSION_KEY = "argus.setup-card.deploy";
 const disconnected = {
   integrationStatus: "disconnected", deployed: false, hasMailSend: false,
-  defaultRecipients: [], jobsCount: 0,
+  hasAlert: false, jobsCount: 0,
 };
 
 // Exercise initial device-code setup and later PKCE sign-in without contacting Microsoft or changing a tenant.

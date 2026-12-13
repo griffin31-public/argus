@@ -31,7 +31,7 @@ describe("database backups", () => {
   });
 
   test("a snapshot is a complete, readable copy with owner-only permissions", () => {
-    jobsDao.create({ name: "in-backup", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", recipients: [] });
+    jobsDao.create({ name: "in-backup", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" });
     const r = createDbBackup("manual", new Date("2026-01-01T00:00:00Z"));
     expect(r).not.toBeNull();
     expect(r!.path).toBe(join(dir, "backups", "argus-20260101T000000Z-manual.db"));

@@ -43,7 +43,6 @@ describe("POST /api/jobs", () => {
         reportType: "sign-in-anomalies",
         scheduleType: "preset",
         schedulePreset: "daily",
-        recipients: ["admin@contoso.com"],
       }),
     );
     const body = await res.json();

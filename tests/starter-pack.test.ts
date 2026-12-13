@@ -11,7 +11,8 @@ process.env.ARGUS_MASTER_KEY = "a".repeat(64);
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
 const { usersDao } = await import("../src/db/dao/users");
-const { settingsDao } = await import("../src/db/dao/settings");
+const { alertsDao } = await import("../src/db/dao/alerts");
+const { EVERYTHING_ALERT_NAME } = await import("../src/services/alerts/everything");
 const { jobsDao } = await import("../src/db/dao/jobs");
 const { USER_HEADER } = await import("../src/lib/auth/access");
 const route = await import("../src/app/api/onboarding/starter-pack/route");
@@ -44,11 +45,12 @@ describe("POST /api/onboarding/starter-pack", () => {
     expect(body.data.pausedCount).toBe(0);
     expect(body.data.defaultRecipient).toBe("ops@contoso.com");
     expect(jobsDao.findAll().map((j) => j.reportType).sort()).toEqual(["license-utilization", "risky-users"]);
+    const everything = alertsDao.findByName(EVERYTHING_ALERT_NAME);
+    expect(everything).toMatchObject({ emails: ["ops@contoso.com"], userIds: [], when: "found" });
+    expect(everything?.covers.all).toBe(true);
     // Reset for the next tests.
     for (const j of jobsDao.findAll()) jobsDao.delete(j.id);
-    settingsDao.update({ globalRecipients: [], globalRecipientGroupIds: [] });
-    const { recipientGroupsDao } = await import("../src/db/dao/recipient-groups");
-    for (const g of recipientGroupsDao.findAll()) recipientGroupsDao.delete(g.id);
+    for (const a of alertsDao.list()) alertsDao.delete(a.id);
   });
 
   test("sends to the signed-in admin when nobody else is set up, so no job lands paused", async () => {
@@ -57,19 +59,20 @@ describe("POST /api/onboarding/starter-pack", () => {
     expect(body.data.createdCount).toBe(4);
     expect(body.data.pausedCount).toBe(0);
     expect(body.data.defaultRecipient).toBe("admin@contoso.com");
-    // Groups only: the admin joins the Argus group and every starter job names it; no hidden defaults.
-    expect(settingsDao.get().globalRecipients).toEqual([]);
-    const { recipientGroupsDao } = await import("../src/db/dao/recipient-groups");
-    const group = recipientGroupsDao.findByName("Argus - Report recipients");
-    expect(group?.staticMembers).toEqual(["admin@contoso.com"]);
-    expect(jobsDao.findAll().every((j) => j.status === "active" && j.recipientGroupIds.includes(group!.id))).toBe(true);
+    // The admin joins the "Everything" alert as a user, which covers every starter job.
+    const admin = usersDao.findByUsername("admin")!;
+    const everything = alertsDao.findByName(EVERYTHING_ALERT_NAME);
+    expect(everything?.userIds).toEqual([admin.id]);
+    expect(everything?.emails).toEqual([]);
+    expect(jobsDao.findAll().every((j) => j.status === "active" && alertsDao.covering("report", j.id).length === 1)).toBe(true);
   });
 
-  test("is idempotent and never overwrites default recipients already set", async () => {
-    settingsDao.update({ globalRecipients: ["ops@contoso.com"] });
+  test("is idempotent and never changes an alert that already emails someone", async () => {
+    const before = alertsDao.findByName(EVERYTHING_ALERT_NAME)!;
     const body = await (await post("admin")).json();
     expect(body.data.createdCount).toBe(0);
     expect(body.data.defaultRecipient).toBeNull();
-    expect(settingsDao.get().globalRecipients).toEqual(["ops@contoso.com"]);
+    expect(alertsDao.list()).toHaveLength(1);
+    expect(alertsDao.findById(before.id)).toMatchObject({ userIds: before.userIds, emails: before.emails });
   });
 });

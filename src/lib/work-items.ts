@@ -22,8 +22,8 @@ export interface WorkItem {
   reportType: string;
   /** Plain-English catalog template name (for display under the item's title). */
   typeLabel?: string;
-  /** Human summary of recipient groups or recipients (e.g. "SecOps Oncall"). */
-  groupsLabel?: string;
+  /** Who it emails, by the alerts covering it ("emails Everything, Security team") or "No alert". */
+  alertsLabel?: string;
   status: "active" | "disabled";
   tags: string[];
   scheduleSummary: string;
@@ -98,7 +98,7 @@ export function reportWorkItem(
   job: ReportJobInput,
   history: Array<{ id: string; status: string; startedAt: string }>,
   schedule: ScheduleInfo,
-  extras?: { typeLabel?: string; groupsLabel?: string },
+  extras?: { typeLabel?: string; alertsLabel?: string },
 ): WorkItem {
   const last = history[0];
   return {
@@ -109,7 +109,7 @@ export function reportWorkItem(
     description: job.description,
     reportType: job.reportType,
     typeLabel: extras?.typeLabel,
-    groupsLabel: extras?.groupsLabel,
+    alertsLabel: extras?.alertsLabel,
     status: job.status,
     tags: job.tags ?? [],
     ...schedule,
@@ -141,7 +141,7 @@ export function automationWorkItem(
   runs: Array<{ id: string; status: string; startedAt: string }>,
   schedule: ScheduleInfo,
   typeLabel?: string,
-  groupsLabel?: string,
+  alertsLabel?: string,
 ): WorkItem {
   const last = runs[0];
   return {
@@ -152,7 +152,7 @@ export function automationWorkItem(
     description: policy.description,
     reportType: typeLabel ?? policy.automationType,
     typeLabel: typeLabel ?? policy.automationType,
-    groupsLabel,
+    alertsLabel,
     status: policy.status,
     tags: policy.tags ?? [],
     ...schedule,

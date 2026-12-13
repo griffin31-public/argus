@@ -1,10 +1,9 @@
 import { jobsDao } from "@/db/dao/jobs";
-import { recipientGroupsDao } from "@/db/dao/recipient-groups";
-import { DEFAULT_RECIPIENT_GROUP_NAME, ensureArgusGroup, groupEffectiveEmails } from "@/services/graph/groups";
+import { alertsDao } from "@/db/dao/alerts";
+import { ensureEverythingAlert, EVERYTHING_ALERT_NAME } from "@/services/alerts/everything";
 import { usersDao } from "@/db/dao/users";
 import { vaultService } from "@/services/vault/vault";
 import { USER_HEADER } from "@/lib/auth/access";
-import { activationDecision } from "@/services/job-readiness";
 import { addOrReplaceJob } from "@/services/scheduler";
 import { ok, fail } from "@/lib/api";
 import { STARTER_REPORTS } from "@/lib/starter-pack";
@@ -16,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Who gets reports when nobody is set up yet: the signed-in admin's email,
- * else the sender mailbox. Without this the starter jobs would land paused.
+ * else the sender mailbox. Without this the starter jobs would email nobody.
  */
 function fallbackRecipient(req: Request): string | undefined {
   const username = req.headers.get(USER_HEADER);
@@ -55,24 +54,18 @@ export async function POST(req: Request) {
     const wanted = body.reportTypes ? new Set(body.reportTypes) : null;
     const starters = STARTER_REPORTS.filter((s) => !wanted || wanted.has(s.reportType));
     const existingTypes = new Set(jobsDao.findAll().map((j) => j.reportType));
-    // Starter reports always go to the Argus group; whoever they are for joins it if it is empty.
+    // Starter reports are covered by the "Everything" alert; whoever they are for joins it if it emails nobody.
     const willCreate = starters.some((s) => !existingTypes.has(s.reportType));
-    const before = recipientGroupsDao.findByName(DEFAULT_RECIPIENT_GROUP_NAME);
-    const wasEmpty = !before || groupEffectiveEmails(before).length === 0;
+    const before = alertsDao.findByName(EVERYTHING_ALERT_NAME);
+    const wasEmpty = !before || (before.userIds.length === 0 && before.emails.length === 0);
     const recipient = body.recipient || fallbackRecipient(req);
-    const ensured = willCreate ? ensureArgusGroup(recipient) : before;
-    // An address typed on the setup card joins the group even when it already has people.
-    const typed = body.recipient?.trim();
-    const group =
-      ensured && typed && !groupEffectiveEmails(ensured).some((e) => e.toLowerCase() === typed.toLowerCase())
-        ? (recipientGroupsDao.update(ensured.id, { staticMembers: [...ensured.staticMembers, typed] }) ?? ensured)
-        : ensured;
+    // An address typed on the setup card joins the alert even when it already has people.
+    const who = body.recipient?.trim() || (willCreate && wasEmpty ? recipient : undefined);
+    if (who) ensureEverythingAlert(who);
     const defaultRecipient = willCreate && wasEmpty && recipient ? recipient : null;
     const created = [];
     for (const spec of starters) {
       if (existingTypes.has(spec.reportType)) continue;
-      const recipientGroupIds = group ? [group.id] : [];
-      const decision = activationDecision("active", { recipients: [], recipientGroupIds, deliveryMode: "email" });
       const job = jobsDao.create({
         name: spec.name,
         description: spec.description,
@@ -82,12 +75,10 @@ export async function POST(req: Request) {
         conditionalRules: spec.conditionalRules,
         tags: spec.tags,
         params: {},
-        recipients: [],
-        recipientGroupIds,
-        status: decision.status,
+        status: "active",
       });
       addOrReplaceJob(job.id);
-      created.push({ ...job, blockers: decision.blockers.map((b) => ({ ...b, repairHref: `/jobs/${job.id}/edit` })) });
+      created.push(job);
     }
     return ok({
       createdCount: created.length,

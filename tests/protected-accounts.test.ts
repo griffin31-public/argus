@@ -233,7 +233,7 @@ describe("the settings list", () => {
 describe("the engine resolves the list before each plan", () => {
   const quietDeps = {
     canSendEmail: false,
-    resolveRecipients: async () => ({ emails: [], groups: [], warnings: [] }) as never,
+    resolveRecipients: () => [],
     dispatchWebhooks: async () => [],
   };
   const tenant = () => {

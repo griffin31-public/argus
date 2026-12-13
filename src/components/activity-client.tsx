@@ -25,7 +25,7 @@ const AREA_OPTIONS: ReadonlyArray<{ value: ActivityAreaFilter; label: string }> 
   { value: "report", label: "Report runs" },
   { value: "automation", label: "Automation runs" },
   { value: "events", label: "All events" },
-  { value: "users", label: "Users & roles" },
+  { value: "users", label: "Users" },
   { value: "mail", label: "Mail" },
   { value: "integrations", label: "Integrations" },
   { value: "system", label: "System" },

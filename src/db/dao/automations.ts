@@ -1,5 +1,6 @@
 import { eq, desc, inArray, and, isNull, lt, sql } from "drizzle-orm";
 import { getDb, getRawDb } from "../client";
+import { alertsDao } from "./alerts";
 import {
   automationPolicies,
   automationRuns,
@@ -93,6 +94,7 @@ export const automationPoliciesDao = {
 
   delete(id: string): void {
     getDb().delete(automationPolicies).where(eq(automationPolicies.id, id)).run();
+    alertsDao.forget("automation", id);
   },
 
   active(): AutomationPolicy[] {

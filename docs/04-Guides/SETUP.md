@@ -28,9 +28,9 @@ Reports are emailed through Microsoft 365 from a mailbox in your tenant.
 
 ## 3. Who gets reports?
 
-1. Click **Add recipients →** on the checklist (or open **Settings → Recipients**).
-   - **Easiest start:** add an email address under **Settings → General → Default recipients** so every report goes there.
-   - **Recipient groups:** on **Settings → Recipients**, click **Create standard groups (3)** for Security Alerts, Identity & Access, and M365 Operations, or create your own Entra or local groups when different reports should go to different teams.
+1. Click **Set up alerts →** on the checklist (or open **Alerts** in the sidebar).
+   - Fresh installs create an **Everything** alert covering every job (*Only when something is found*); add your address on **My account** or add recipients directly on the alert.
+   - Create separate alerts for specific reports, automations, investigations, or failure notifications (*Only on failure*).
 2. Return to the Dashboard and click **Send a test email now** to confirm delivery to your inbox.
 
 ## 4. Turn on starter reports
@@ -42,7 +42,7 @@ On the Dashboard checklist, click **Turn on starter reports**. Argus schedules f
 - **App Secrets & Certs Expiring** (weekly, emails when any are found)
 - **License Utilization** (weekly)
 
-If you have not configured recipients yet, Argus automatically sends these reports to your signed-in admin email (or the sender mailbox) so they start active instead of paused. You can change recipients anytime in **Settings → Recipients** or on each report.
+Each new report is automatically covered by any alert set to **Every job** or **All reports**, and you can manage which alerts email it from its side panel.
 
 ---
 

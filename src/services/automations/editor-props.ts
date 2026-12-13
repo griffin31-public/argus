@@ -1,5 +1,4 @@
 import { automationPoliciesDao, automationRunsDao } from "@/db/dao/automations";
-import { recipientGroupsDao } from "@/db/dao/recipient-groups";
 import { getAutomation } from "@/services/automations/registry";
 import { lastAuditSinceChange } from "@/services/automations/safety";
 import { runHref } from "@/lib/work-items";
@@ -34,13 +33,10 @@ export function policyEditorProps(id: string): (PolicyEditorProps & { title: str
     initial: {
       name: policy.name,
       schedule,
-      notifyOn: policy.notifyOn,
       maxActions: policy.maxActionsPerRun,
-      groupId: policy.recipientGroupIds[0] ?? "",
       params: policy.params,
     },
     paramSchema: def?.paramSchema ?? [],
-    recipientGroups: recipientGroupsDao.names(),
     auditedSinceChange: Boolean(lastAuditSinceChange(policy)),
     lastRun: latest ? { href: runHref(latest.id), label: latest.status.replace("_", " ") } : null,
   };

@@ -57,9 +57,9 @@ async function findOrCreate(spec: { displayName: string; description: string }, 
   if (ours) return ours;
 
   // This write runs on the separate automation app (its own write grants), triggered by an
-  // explicit operator click — not the reporting app, whose group writes are opt-in (H2).
+  // explicit operator click — never the reporting app, which doesn't write to the directory.
   const groupDeps = deps.groupDeps ?? { client: getAutomationGraphClient() as unknown as GroupGraphDeps["client"] };
-  const group = await createEntraSecurityGroup({ displayName, description }, { ...groupDeps, directoryWrites: true });
+  const group = await createEntraSecurityGroup({ displayName, description }, groupDeps);
   auditDao.record({
     action: PROVISIONED_ACTION,
     provider: automationApp.profile.provider,

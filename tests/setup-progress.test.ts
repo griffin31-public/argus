@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { setupCardKey, setupProgress, type SetupState } from "@/lib/setup-progress";
 
-const base: SetupState = { integrationStatus: "disconnected", deployed: false, hasMailSend: false, defaultRecipients: [], jobsCount: 0 };
+const base: SetupState = { integrationStatus: "disconnected", deployed: false, hasMailSend: false, hasAlert: false, jobsCount: 0 };
 
 describe("setupProgress", () => {
   test("nothing done: 0 of 3, next is Connect", () => {

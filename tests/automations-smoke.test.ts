@@ -64,7 +64,7 @@ const PARAM_OVERRIDES: Record<string, Record<string, unknown>> = {
 
 const quietDeps = {
   canSendEmail: false,
-  resolveRecipients: async () => ({ emails: [], groups: [], warnings: [] }) as never,
+  resolveRecipients: () => [],
   dispatchWebhooks: async () => [],
 };
 

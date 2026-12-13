@@ -1,22 +1,23 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Activity — unified runs, logs and events", () => {
-  test("sidebar: Menu (Dashboard, Jobs, Catalog) then Tenant, Activity last (Investigations only once AI is on)", async ({ page }) => {
+  test("sidebar: Menu (Dashboard, Jobs, Alerts, Catalog) then Tenant, Activity last (Investigations only once AI is on)", async ({ page }) => {
     await page.goto("/dashboard");
     const aside = page.locator("aside").first();
     const links = aside.locator("nav a");
     await expect(links).toHaveText([
       "Dashboard",
       "Jobs",
+      "Alerts",
       "Catalog",
       "Integrations",
-      "Users & roles",
-      "Groups",
+      "Users",
       "Backups",
       "Settings",
       "Activity",
     ]);
     await expect(aside.getByTestId("nav-automations")).toHaveCount(0);
+    await expect(aside.getByTestId("nav-groups")).toHaveCount(0);
     await expect(aside.getByTestId("nav-activity")).toBeVisible();
     await expect(aside.getByTestId("nav-logs")).toHaveCount(0);
     await expect(aside.getByTestId("nav-automations-runs")).toHaveCount(0);
@@ -150,13 +151,4 @@ test("Settings rows open side panels; AI says Coming soon; Backups lives in the 
   await page.getByTestId("row-snapshots").click();
   await expect(page.getByTestId("snapshots-panel")).toBeVisible();
   await expect(page.getByTestId("backup-now")).toBeVisible();
-});
-
-test("Groups is its own page in the sidebar: just the list of groups", async ({ page }) => {
-  await page.goto("/dashboard");
-  await page.getByTestId("nav-groups").click();
-  await expect(page).toHaveURL(/\/settings\/recipients$/);
-  await expect(page.getByTestId("toggle-create-group")).toBeVisible();
-  await expect(page.getByTestId("global-recipients")).toHaveCount(0);
-  await expect(page.getByTestId("settings-tab-recipients")).toHaveCount(0);
 });

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { GUID_RE } from "@/lib/validation";
 import { ConnectionPanel } from "./integration-layout";
 import { useToast } from "@/components/ui/toast";
 import { tier0Permissions } from "@/lib/tier0-permissions";
@@ -47,7 +48,6 @@ const VARIANTS = {
 } as const;
 
 export type DedicatedAppVariant = keyof typeof VARIANTS;
-const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type ConnStatus = "connected" | "disconnected" | "error";
 
@@ -412,13 +412,13 @@ export function DedicatedIntegration({
           {variant === "automation" && (
           <p className="px-5 py-3 text-xs text-fg-muted" data-testid="automation-shared-delivery">
             Automation emails use the same sender as reports (Settings &ldquo;From address&rdquo;, else the reporting
-            integration mailbox) and the same recipient groups.{" "}
+            integration mailbox). Who gets them is set on the Alerts page.{" "}
             <Link href="/settings" className="font-medium text-primary hover:underline">
               Sender settings
             </Link>
             {" · "}
-            <Link href="/settings/recipients" className="font-medium text-primary hover:underline">
-              Recipient groups
+            <Link href="/alerts" className="font-medium text-primary hover:underline">
+              Alerts
             </Link>
           </p>
           )}

@@ -17,7 +17,6 @@ export async function GET() {
       tags: r.tags ?? [],
       maturity: r.maturity ?? "stable",
       recommendedSchedule: r.recommendedSchedule ?? "weekly",
-      recommendedGroup: r.recommendedGroup ?? null,
       usageConcealmentNote: Boolean(r.usageConcealmentNote),
       prerequisites: r.prerequisites ?? [],
       source: r.source ?? "builtin",

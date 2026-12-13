@@ -23,7 +23,7 @@ async function chooseOwnPassword(page: Page, own: string) {
 }
 
 // Runs after auth.spec (workers: 1, alphabetical), so the admin has signed in once.
-test.describe("Users & roles", () => {
+test.describe("Users", () => {
   test("admin adds a Viewer with a one-time password shown once; the Viewer signs in read-only", async ({ page, browser, baseURL }) => {
     await page.goto("/users");
     await expect(page.getByTestId("users-admin")).toBeVisible();
