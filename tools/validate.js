@@ -32,7 +32,6 @@ export function validate(output) {
         external.add(value);
         continue;
       }
-      if (url.pathname === '/_vercel/insights/script.js' && kind==='src') continue;
       if (assets.includes(url.pathname.slice(1)) && !url.hash) continue;
       if (!ids.has(url.pathname) || (url.hash && !ids.get(url.pathname).has(url.hash.slice(1)))) {
         throw Error(`Missing target ${value} in ${file}`);

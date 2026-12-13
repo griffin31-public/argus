@@ -25,7 +25,11 @@ bun run qa
 bun run preview
 ```
 
-Open http://localhost:8090 (override with `PORT`). In a second terminal, `bun run qa http://localhost:8090` tests the running preview. Without a URL, QA routes requests directly to the local response handler in Chromium without starting a server. The preview binds to IPv4 loopback, serves only known routes and assets in `dist/`, and omits the existing Vercel-only analytics script. The production HTML keeps the existing provider integration. Local HTTP does not apply HSTS or force TLS. `vercel.json` remains the deployment header and clean URL configuration.
+Open http://localhost:8090 (override with `PORT`). In a second terminal, `bun run qa http://localhost:8090` tests the running preview. Without a URL, QA routes requests directly to the local response handler in Chromium without starting a server. The preview binds to IPv4 loopback, serves only known routes and assets in `dist/`, and answers unknown paths with `404.html`. It applies the security headers from `staticwebapp.config.json`, except that local HTTP does not apply HSTS or force TLS.
+
+## Hosting
+
+The site is hosted on Azure Static Web Apps at https://argus.griffin31.com. `staticwebapp.config.json` holds the security headers, clean URLs (`trailingSlash: never`) and the 404 rewrite. `.github/workflows/website-checks.yml` runs `tools/check-site.py` (required status check “Website checks”), and `.github/workflows/website-deploy.yml` publishes the committed root HTML and assets, with a preview environment per pull request. The generated HTML is committed, so the deploy needs no build step: run `bun run generate` before committing.
 
 ## Source and editorial policy
 

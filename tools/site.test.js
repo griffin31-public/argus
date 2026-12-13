@@ -144,3 +144,11 @@ test('unknown paths get the closed-eye 404 page, which is not indexed', async ()
     expect(body.includes('/_vercel/'), path).toBe(false);
   }
 });
+
+test('Azure Static Web Apps serves the 404 page and the shipped pages carry no Vercel scripts', async () => {
+  const config = await Bun.file('staticwebapp.config.json').json();
+  expect(config.responseOverrides['404']).toEqual({rewrite: '/404.html', statusCode: 404});
+  expect(config.trailingSlash).toBe('never');
+  for (const [file, html] of Object.entries(await render())) expect(html.includes('_vercel'), file).toBe(false);
+  expect(await Bun.file('vercel.json').exists()).toBe(false);
+});
