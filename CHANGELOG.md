@@ -27,8 +27,14 @@ All notable changes to Argus are documented here. Format follows
   `argus:local` from `container/Dockerfile` (the dev and worker Compose files are gone; the worker is
   the optional `worker` profile) and keeps data and backups in the host folders `./data` and
   `./backups`. The master key moves from `.env` to `secrets/argus_master_key`, a Compose secret, so it
-  no longer shows in `docker inspect`; `install.sh` moves it for you. Upgrading: move your data out of
-  the old `argus_argus-data` volume as `INSTALL.md` describes, then run `./install.sh`.
+  no longer shows in `docker inspect`; `install.sh` moves it for you. Upgrading: run `./install.sh`. While
+  `./data` has no database, it copies your data out of the old `argus_argus-data` volume (never over an
+  existing database), and Argus warns at start when it creates a new, empty database.
+- **First admin password as a Compose secret** — Docker Compose reads it from `secrets/argus_admin_password`
+  (`ARGUS_ADMIN_PASSWORD_FILE`) instead of the environment, so it no longer shows in `docker inspect`.
+  `install.sh` creates the file empty (Argus then generates a password) or moves `ARGUS_ADMIN_PASSWORD` from
+  `.env` into it. An empty password file now means a generated password (before, it stopped Argus from
+  creating the first admin).
 - **Tier-0 automations are marked** — the catalog and the automation integration page warn when an automation
   needs a permission that lets the app grant itself more access (`Application.ReadWrite.All`,
   `RoleManagement.ReadWrite.Directory`), with steps to protect the app.

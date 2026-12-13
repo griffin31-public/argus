@@ -11,7 +11,8 @@ import { oneTimePassword, resetUserPassword } from "./users";
  *
  * While no account exists, Argus creates one admin on start:
  *   - ARGUS_ADMIN_USERNAME (default "admin")
- *   - ARGUS_ADMIN_PASSWORD, or ARGUS_ADMIN_PASSWORD_FILE (a Compose secret)
+ *   - ARGUS_ADMIN_PASSWORD, or ARGUS_ADMIN_PASSWORD_FILE (the argus_admin_password Compose
+ *     secret, which Docker Compose always mounts; an empty file counts as no password)
  *   - no password set: Argus generates one, prints it to the log, and asks the admin to
  *     choose their own at first sign-in. Until someone signs in, each start prints a new
  *     one (a recreated container has an empty log).
@@ -38,12 +39,16 @@ function adminPassword(env: ReturnType<typeof getEnv>, read: (path: string) => s
   const file = env.ARGUS_ADMIN_PASSWORD_FILE?.trim();
   if (file) {
     if (env.ARGUS_ADMIN_PASSWORD) throw new Error("Set ARGUS_ADMIN_PASSWORD or ARGUS_ADMIN_PASSWORD_FILE, not both");
+    let value: string;
     try {
-      return read(file).trim();
+      value = read(file).trim();
     } catch (err) {
       const code = (err as NodeJS.ErrnoException)?.code ?? "read failed";
       throw new Error(`ARGUS_ADMIN_PASSWORD_FILE could not be read (${file}: ${code})`);
     }
+    // An empty file (install.sh always creates one) means "generate and print", like an
+    // empty ARGUS_ADMIN_PASSWORD.
+    return value || undefined;
   }
   return env.ARGUS_ADMIN_PASSWORD || undefined;
 }

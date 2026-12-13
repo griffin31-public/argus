@@ -30,8 +30,8 @@ There is no prebuilt image: `docker-compose.yml` builds `argus:local` from `cont
 ```bash
 cp .env.example .env
 mkdir -p data backups secrets
-(umask 077; openssl rand -hex 32 > secrets/argus_master_key)
-sudo chown 1000:1000 data backups secrets/argus_master_key   # Linux only
+(umask 077; openssl rand -hex 32 > secrets/argus_master_key; : > secrets/argus_admin_password)
+sudo chown 1000:1000 data backups secrets/argus_master_key secrets/argus_admin_password   # Linux only
 docker compose up -d --build         # port 8100 on 127.0.0.1
 ```
 
@@ -69,6 +69,8 @@ For scripts calling the API, use an API token from **Settings → API** on `/api
 ### Master key file
 
 The master key never sits in the environment or `docker inspect`: `install.sh` writes it to `secrets/argus_master_key` (owner-only, uid 1000 on Linux), and Compose mounts it at `/run/secrets/argus_master_key` (`ARGUS_MASTER_KEY_FILE`). To keep it elsewhere, such as a mounted secrets drive, set `ARGUS_MASTER_KEY_PATH` in `.env`. When moving an install, keep the **same** key, or the vault and encrypted backups cannot be decrypted.
+
+The first admin's password works the same way: Compose mounts `secrets/argus_admin_password` at `/run/secrets/argus_admin_password` (`ARGUS_ADMIN_PASSWORD_FILE`). `install.sh` creates the file empty, so Argus generates a password, or moves `ARGUS_ADMIN_PASSWORD` from `.env` into it.
 
 ### Ollama on the Docker host
 
@@ -117,7 +119,7 @@ Reports are sent from the configured sender address (**Settings → General → 
 
 ## First admin, password recovery and outbound URLs
 
-- **First admin:** set `ARGUS_ADMIN_USERNAME` (default `admin`) and `ARGUS_ADMIN_PASSWORD` (or `ARGUS_ADMIN_PASSWORD_FILE` for a Compose secret) before the first start. Leave the password empty and Argus generates one and prints it to its log once (`docker logs argus 2>&1 | grep "Admin password"`); it asks for a new one at first sign-in. These only seed an empty database.
+- **First admin:** set `ARGUS_ADMIN_USERNAME` (default `admin`) and `ARGUS_ADMIN_PASSWORD` (or `ARGUS_ADMIN_PASSWORD_FILE`; Docker Compose uses the `secrets/argus_admin_password` file) before the first start. Leave the password empty and Argus generates one and prints it to its log once (`docker logs argus 2>&1 | grep "Admin password"`); it asks for a new one at first sign-in. These only seed an empty database.
 - **Other users:** an admin adds them under **Users & roles** and passes on the one-time password Argus shows once. A user who forgot their password asks an admin to reset it (a new one-time password, shown once). Nothing is emailed.
 - **Reset a password from the host** (for an admin who forgot theirs; also creates the account if it does not exist, and makes it an enabled admin):
 
