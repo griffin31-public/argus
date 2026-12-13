@@ -1,0 +1,265 @@
+import {test, expect} from 'bun:test';
+/** @param {string} path */
+const read = path => Bun.file(path).text();
+import {routes, respond} from './site.js';
+import catalog from './catalog.json' with {type: 'json'};
+import {pages as render} from './pages.js';
+import {validate} from './validate.js';
+import {prompt} from './install-tabs.js';
+// The install tabs carry a one-line coding-assistant prompt on request; nothing else may mention AI.
+/** @param {string} html */
+const allowInstallPrompt = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><');
+import {topics} from './topics.js';
+const paths = [...topics.map(t=>t.path),'/','/reporting','/automations','/security','/install','/catalog','/disclaimer','/why-argus','/changelog'];
+
+test('search discovery lists canonical pages only; section shortcuts resolve', async () => {
+  /** @type {Record<string,string>} */
+  const html = await render();
+  const base = 'https://argus.griffin31.com';
+  const titles = new Set();
+  for (const file of routes.values()) {
+    const page = html[file];
+    const title = page.split('<title>')[1].split('</title>')[0];
+    expect(title.length).toBeGreaterThan(20);
+    titles.add(title);
+    expect(page).toContain('href="/security#automation"');
+    expect(page).toContain('href="/install#connect"');
+    for (const [,id] of page.matchAll(/<section id="([^"]+)"><h2>/g)) {
+      if (page.includes('class="guide-text"')) expect(page).toContain(`<section id="${id}"><h2><a class="permalink" href="#${id}"`);
+    }
+  }
+  expect(titles.size).toBe(routes.size);
+  expect(html['security.html']).toContain('Review high-privilege permissions');
+  expect(html['security.html']).not.toContain('Tier-0');
+  expect(html['catalog.html'].match(/class="item-link"/g)?.length).toBe(html['catalog.html'].match(/class="item"/g)?.length);
+  expect(await read('robots.txt')).toContain(`Sitemap: ${base}/sitemap.xml`);
+  const urls = [...(await read('sitemap.xml')).matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
+  expect(urls.sort()).toEqual(paths.map(p=>base+p).sort());
+});
+
+test('the application wordmark, IBM Plex fonts and both color schemes ship locally', async () => {
+  const css = await read('css/site.css');
+  for (const value of ['IBM Plex Sans', 'IBM Plex Mono', 'prefers-color-scheme', 'prefers-reduced-motion', '228 12% 8.4%', '220 43% 97.3%']) {
+    expect(css.includes(value), value).toBe(true);
+  }
+  expect((await read('favicon.svg')).includes('9,4 27,4 25,9 7,9')).toBe(true);
+  for (const [, path] of css.matchAll(/url\(["']?\/(fonts\/[^"')]+)["']?\)/g)) {
+    expect((await Bun.file(path).slice(0, 4).text()), path).toBe('wOF2');
+  }
+});
+
+test('reader-facing pages stand alone without repository referrals', async () => {
+  expect([...routes.keys()].sort()).toEqual([...paths].sort());
+  for (const [path,file] of routes) {
+    const html = await read(file);
+    expect(html.includes(`<link rel="canonical" href="https://argus.griffin31.com${path}">`), path).toBe(true);
+    expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+    for (const token of ['id="mode"', 'aria-controls="nav-links"','href="/install"','href="/catalog"','/fonts/plex-sans-400.woff2','alt="Griffin31"']) {
+      expect(html.includes(token), `${path}: ${token}`).toBe(true);
+    }
+    expect(html.replace(/<[^>]+>/g,'').replaceAll('&nbsp;',' ').includes('caffeine and questionable life choices.'), path).toBe(true);
+    // Griffin31 once, under the footer brand; the catchphrase once, on the bottom row; no other credits.
+    const footer = html.split('<footer')[1];
+    expect(html.match(/alt="Griffin31"/g), path).toHaveLength(1);
+    expect(footer.split('<nav')[0].includes('class="partner">Brought to you by <img alt="Griffin31"'), path).toBe(true);
+    const credits = footer.split('<div class="credits">')[1].split('</div>')[0];
+    expect(credits.replace(/<[^>]+>/g,'').replaceAll('&nbsp;',' ').replace(/\s+/g,' ').trim(), path).toBe('Powered by caffeine and questionable life choices.');
+    expect(html.match(/Powered by/g), path).toHaveLength(1);
+    expect(html.includes('Built by'), path).toBe(false);
+    expect(html.match(/href="https:\/\/github.com\//g)?.length || 0,path).toBe(0);
+    expect(/\b(?:AI|agents?|investigations?|dev|development|unreleased build)\b|ghcr\.io|--branch|shot-|RohiRIK\/argus|one-time setup code|argus\.rohi-lab\.org/i.test(allowInstallPrompt(html)),path).toBe(false);
+    // The trademark notice lives on /disclaimer, not in every footer.
+    expect(html.split('<footer')[1].includes('Not affiliated'),path).toBe(false);
+  }
+});
+
+test('the homepage asks for one install action and ends on the app’s brand panel', async () => {
+  const html=await read('index.html');
+  const main=html.split('<main')[1].split('</main>')[0];
+  for (const text of ['Open source <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> Self-hosted',
+    'Microsoft 365 problems in your inbox — <em>before they become incidents.</em>',
+    'role="tablist"','data-copy="hero-docker"','data-copy="hero-bun"','data-copy="hero-prompt"','./install.sh','bun run db:migrate &amp;&amp; bun run db:seed','/assets/argus-catalog-light.webp','/assets/argus-catalog-dark.webp',
+    'Connect Microsoft 365','Send a test email','Turn on reports','About 5 minutes. You can stop at any step and pick up later.',
+    'Nothing needs a look? Go get coffee.','Keep an eye on Microsoft 365. Not on another cloud vendor.','Less clicking, more coffee',
+    'Fix it in bulk: dry run first, undo after.','Email only when something actually changed.','Your tenant data stays on your server.',
+    'href="/catalog#item-app-secrets-expiry"','href="/catalog#item-risky-users"']) expect(main.includes(text),text).toBe(true);
+  expect(main.match(/coffee|kettle|caffeine/gi)).toHaveLength(2);
+  // Install appears once on the page body: the tabs. The header button and footer column link to the guide.
+  expect(main.match(/href="\/install/g)).toBeNull();
+  expect(main.match(/class="install-tabs"/g)).toHaveLength(1);
+  expect(main.includes(Bun.escapeHTML(prompt)),'one-line prompt').toBe(true);
+  expect(main).toContain('<a href="/llms.txt">Read the steps it follows</a>');
+  expect(main).not.toMatch(/sample data|Example email|class="mail/);
+  expect(html.split('<footer')[1]).toMatch(/<p class="powered">Powered by <span class="cup"><svg[^>]*class="icon i-cup"[\s\S]*?<\/svg>&nbsp;caffeine<\/span> and questionable life choices\.<\/p>/);
+  expect(main).not.toContain('class="item"');
+  for (const name of ['argus-catalog-light','argus-catalog-dark']) {
+    expect((await Bun.file(`assets/${name}.webp`).slice(8, 12).text())).toBe('WEBP');
+  }
+});
+
+test('self-contained onboarding, operations, automation and rights', async () => {
+  for (const [file,strings] of Object.entries({
+    install: ['git clone https://github.com/griffin31-public/argus.git','Global Administrator','./install.sh','secrets/argus_master_key','https://localhost:8100','id="qs-docker"','id="qs-bun"','id="qs-prompt"','db:backup','/api/v1/openapi.json','separate worker','auth:reset-password'],
+    reporting: ['Choose recipients','Compare runs','Risky Users · daily','New items'],
+    automations:['Four solution packs','Ownerless M365 Group &amp; Team Custodian Assignment','Audit','Enforce','Roll back'],
+    security:['31 catalog permissions','Mail.Send','Group.ReadWrite.All','Device.ReadWrite.All','AES-256-GCM'],
+    disclaimer:['id="privacy"','MIT License','Copyright (c) 2026 Rohi Rikman'],
+  })) {
+    const html=await read(`${file}.html`);
+    for (const text of strings) expect(html.includes(text),`${file}: ${text}`).toBe(true);
+  }
+});
+
+test('reporting omits the email editor section and navigation link', async () => {
+  expect(await read('reporting.html')).not.toMatch(/Write the email|#templates|id="templates"|template-md|detailsTable/);
+});
+
+test('changelog shows upcoming changes and only the three most recent releases', async () => {
+  const html = await read('changelog.html');
+  for (const id of ['unreleased','v0-6-3','v0-6-2','v0-6-1']) expect(html.includes(`id="${id}"`), id).toBe(true);
+  expect(html.match(/<details id="v/g)).toHaveLength(3);
+});
+
+test('generated files match their sources', async () => {
+  for (const [path, html] of Object.entries(await render())) expect(await read(path) === html,path).toBe(true);
+});
+test('all shipped IDs are present once; retired reports do not enter the explorer', async () => {
+  const html = await read('catalog.html');
+  const ids = [...html.matchAll(/<details class="item" id="item-([^"]+)"/g)].map(m => m[1]);
+  const expected = [...catalog.reports,...catalog.automations].map(i=>i.id);
+  expect(ids.sort()).toEqual(expected.sort());
+  expect(new Set(ids).size).toBe(45);
+  expect(html.match(/<small class="line">/g)).toHaveLength(45);
+  expect(catalog.reports.filter(i=>i.path.startsWith('community-reports/'))).toHaveLength(2);
+  expect(catalog.retired.filter(id=>ids.includes(id))).toEqual([]);
+  expect(new Set(catalog.automations.flatMap(i=>i.permissions)).size).toBe(29);
+});
+
+test('loopback preview refuses non-public paths, no analytics requests', async () => {
+  for (const route of ['/guides','/templates','/operations','/assets/coffee.svg','/tools/site.js','/node_modules/','/assets/shot-login.webp','/.git','/../README.md','/%2e%2e%2ftools/qa.js','/unknown']) {
+    expect((await respond(new Request(`http://localhost${route}`), '.')).status).toBe(404);
+  }
+  for (const path of routes.keys()) {
+    const r=await respond(new Request(`http://localhost${path}`), '.');
+    expect(r.status).toBe(200);
+    expect((await r.text()).includes('/_vercel/')).toBe(false);
+  }
+});
+
+test('published share artwork does not advertise the old repository', async () => {
+  const source = await read('tools/og.html');
+  expect(source.includes('RohiRIK/argus')).toBe(false);
+  expect(source.includes('argus.griffin31.com')).toBe(true);
+});
+
+
+test('an invalid internal destination, missing asset or dead fragment fails the build', async () => {
+  for (const bad of ['/not-found','/assets/missing.svg','/disclaimer#missing']) {
+    const output = await render();
+    output['index.html'] = output['index.html'].replace('href="/install"',`href="${bad}"`);
+    expect(() => validate(output)).toThrow(/Missing target/);
+  }
+});
+
+test('unknown paths get the closed-eye 404 page, which is not indexed', async () => {
+  const html = (await render())['404.html'];
+  expect(html).toBe(await read('404.html'));
+  for (const text of ['Page not found','Even Argus can’t see this one.','class="closed-eye"','<meta name="robots" content="noindex">','href="/"']) expect(html.includes(text), text).toBe(true);
+  expect(html.includes('rel="canonical"')).toBe(false);
+  for (const path of ['/no-such-page','/guides','/a/b/c']) {
+    const r = await respond(new Request(`http://localhost${path}`), '.');
+    expect(r.status, path).toBe(404);
+    const body = await r.text();
+    expect(body.includes('Even Argus can’t see this one.'), path).toBe(true);
+    expect(body.includes('/_vercel/'), path).toBe(false);
+  }
+});
+
+test('Azure Static Web Apps serves the 404 page and the shipped pages carry no Vercel scripts', async () => {
+  const config = await Bun.file('staticwebapp.config.json').json();
+  expect(config.responseOverrides['404']).toEqual({rewrite: '/404.html', statusCode: 404});
+  expect(config.trailingSlash).toBe('never');
+  for (const [file, html] of Object.entries(await render())) expect(html.includes('_vercel'), file).toBe(false);
+  expect(await Bun.file('vercel.json').exists()).toBe(false);
+});
+
+test('llms.txt carries the README install steps and the prompt only points at it', async () => {
+  const text = await read('llms.txt');
+  // llmstxt.org shape: H1, summary quote, then sections; ASCII so any server charset reads it.
+  expect(text).toMatch(/^# Argus\n\n> \S/);
+  expect(/^[\x09\x0a\x20-\x7e]*$/.test(text)).toBe(true);
+  for (const heading of ['## Install with Docker','### Leave these to the user','## After installing','## Docs','## Optional']) expect(text).toContain(`\n${heading}\n`);
+  // Steps from README.md "Let an AI coding agent do it", INSTALL.md and install.sh at ee43860b.
+  for (const fact of ['docker info','docker compose version','git clone https://github.com/griffin31-public/argus.git && cd argus',
+    'git tag --sort=-v:refname | head -1','git fetch --tags','OneDrive, Dropbox and iCloud','./install.sh --no-start','PORT=<free port>',
+    'secrets/argus_master_key','uid 1000','curl -fsk https://localhost:8100/api/health','"status":"healthy"','docker compose logs --tail 100 argus',
+    'docker compose logs argus 2>&1 | grep "Admin password"','self-signed certificate','never generate a second one','ARGUS_BIND=0.0.0.0',
+    'ARGUS_TLS_HOSTNAMES','auth:reset-password']) expect(text, fact).toContain(fact);
+  // Steps 1 to 6, in order.
+  expect([...text.matchAll(/^(\d)\. /gm)].map(([, n]) => n).join('')).toBe('123456');
+  // Links stay on the site and resolve to real pages; the clone URL is command text only.
+  const links = [...text.matchAll(/\]\(([^)]+)\)/g)].map(([, href]) => href);
+  expect(links.length).toBeGreaterThan(4);
+  for (const href of links) {
+    const url = new URL(href);
+    expect(url.origin, href).toBe('https://argus.griffin31.com');
+    expect(routes.has(url.pathname), href).toBe(true);
+  }
+  expect(text.match(/github\.com/g)).toHaveLength(1);
+  // The tab prompt stays one short line and names the section it relies on.
+  expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(40);
+  expect(prompt.includes('\n')).toBe(false);
+  expect(prompt).toContain('curl -fsSL https://argus.griffin31.com/llms.txt');
+  expect(prompt).toContain('"Install with Docker"');
+  const response = await respond(new Request('http://127.0.0.1:8090/llms.txt'), '.');
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-type')).toStartWith('text/plain');
+});
+
+test('motion reuses the app keyframes, animates only transform and opacity, and stays off under reduced motion', async () => {
+  const css = await Bun.file('css/site.css').text();
+  const js = await Bun.file('js/site.js').text();
+  const frames = [...css.matchAll(/^@keyframes ([\w-]+) (\{.*\})$/gm)];
+  expect(frames.map(([, name]) => name)).toContain('fade-in');
+  for (const [, name, body] of frames) {
+    const props = new Set([...body.matchAll(/([a-z-]+)\s*:/g)].map(([, prop]) => prop));
+    expect([...props].filter(prop => prop !== 'opacity' && prop !== 'transform'), name).toEqual([]);
+  }
+  expect(css).toContain('--ease: cubic-bezier(.16, 1, .3, 1)');
+  expect(css).toContain('@media (prefers-reduced-motion: reduce) { *, *::after, *::before { transition: none !important; animation: none !important; } }');
+  expect(css.match(/@view-transition/g)).toHaveLength(1);
+  expect(css).toContain('@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }');
+  expect(css).toContain('@media print { .wait { opacity: 1 !important;');
+  expect(js).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
+  expect(js).toContain("if (!still.matches && 'IntersectionObserver' in window)");
+  const html = (await render())['index.html'];
+  expect(html.match(/data-reveal/g)).toHaveLength(4);
+  expect(html.split('id="how"')[0].includes('data-reveal')).toBe(false);
+  // Light: no libraries, and the shared stylesheet and script stay small.
+  expect(css.length + js.length).toBeLessThan(40_000);
+});
+
+test('Griffin31 is credited on why-argus, in llms.txt and in page metadata, never in the hero', async () => {
+  const html = await render();
+  for (const [file, page] of Object.entries(html)) expect(page, file).toContain('<meta name="author" content="Griffin31">');
+  const why = html['why-argus.html'];
+  expect(why).toContain('<h2 id="griffin31-h">Argus and Griffin31</h2>');
+  expect(why).toContain('<a href="https://www.griffin31.com/">Visit griffin31.com</a>');
+  expect(why.split('id="griffin31"')[1].split('</section>')[0]).not.toMatch(/\bAI\b/);
+  const home = html['index.html'];
+  const [, json] = home.match(/<script type="application\/ld\+json">(.*?)<\/script>/) || [];
+  const schema = JSON.parse(json);
+  expect(schema['@type']).toBe('SoftwareApplication');
+  expect(schema.publisher).toEqual({'@type': 'Organization', name: 'Griffin31', url: 'https://www.griffin31.com/'});
+  expect(Object.values(html).filter(page => page.includes('application/ld+json'))).toHaveLength(1+topics.length);
+  for (const t of topics) {
+    const article = await read(t.path.slice(1)+'.html');
+    expect(article).toContain('TechArticle');
+    expect(article).toContain('BreadcrumbList');
+    expect(html['catalog.html']).toContain(`href="${t.path}"`);
+  }
+  // The hero and closing panel stay about Argus.
+  expect(home.split('id="how"')[0].split('<main')[1].includes('Griffin31')).toBe(false);
+  expect(home.split('id="closing"')[1].split('</section>')[0].includes('Griffin31')).toBe(false);
+  expect(await read('llms.txt')).toContain('Maintained by Griffin31 (www.griffin31.com)');
+});

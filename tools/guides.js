@@ -1,0 +1,98 @@
+import {icon, esc} from './shell.js';
+import {readPermissions, allScopes, chips} from './catalog.js';
+import {installTabs} from './install-tabs.js';
+
+/** @param {string} title @param {string} anchor @param {string} content */
+function topic(title,anchor,content) { return {title,anchor,content}; }
+/** @param {string} id @param {string} label @param {string} code */
+function snippet(id,label,code) {
+  return `<div class="terminal"><div class="code-head"><span>${label}</span><button class="js-only" type="button" data-copy="${id}">${icon('copy')} Copy</button></div>
+    <pre id="${id}" tabindex="0" aria-label="${label}"><code>${esc(code)}</code></pre></div><p class="copy-live" id="${id}-live" role="status"></p>`;
+}
+/** @typedef {{slug:string, title:string, name:string, heading:string, description:string, sections:ReturnType<typeof topic>[]}} Guide */
+/** @type {Guide[]} */
+export const guides = [
+  {slug:'reporting', title:'Schedule Microsoft 365 reports and email alerts',name:'Reporting',heading:'Get the right email, not every email',
+    description:'Schedule Microsoft 365 checks, choose when to send alerts, select recipients and compare results across runs.',
+    sections:[
+      topic('Start with four checks','starter',`<p>The setup wizard offers a starter pack. Pick only the ones your team will act on.</p>
+        <dl class="pairs">
+          <dt>Risky Users · daily</dt><dd>Emails when a new user is flagged at risk or compromised. Requires Microsoft Entra ID P2.</dd>
+          <dt>App Secrets &amp; Certificates Expiring · weekly</dt><dd>Emails when any credential has expired or is about to.</dd>
+          <dt>MFA Registration Coverage · weekly</dt><dd>Lists users without a strong sign-in method.</dd>
+          <dt>License Utilization · weekly</dt><dd>Shows paid licences nobody uses.</dd>
+        </dl>
+        <p>For anything else, <a href="/catalog">browse the catalog</a>, create a job and choose a schedule and recipient group.</p>`),
+      topic('Choose when to send','rules',`<dl class="pairs">
+        <dt>New items</dt><dd>Email when rows appear that weren’t in the previous run. A new risky user matters even when the total stays the same.</dd>
+        <dt>Count changed</dt><dd>Email when the count differs from the previous run.</dd>
+        <dt>Above a threshold</dt><dd>Email when the count exceeds your limit. A limit of 2 sends on 3, not on 2.</dd>
+        <dt>Metric delta</dt><dd>Email when a chosen metric moves by at least the amount you set. The first run records a baseline.</dd>
+        <dt>Anomaly</dt><dd>Email when a result is unusual against the report’s baseline.</dd>
+        <dt>Every run</dt><dd>Use for a regular digest, such as a weekly licence review.</dd>
+      </dl><p>Empty reports are skipped by default, even with “Every run”. Maintenance windows mute email without stopping checks.</p>`),
+      topic('Choose recipients','groups',`<p>Use <strong>Groups</strong> to keep identity alerts and routine reports in different inboxes. A group can hold addresses or follow a linked Entra group. Send a test before widening the audience.</p>`),
+      topic('Compare runs','history',`<p>Open a run in <strong>Activity</strong> to see the result and delivery status. Compare two runs of a job to see added, changed or removed rows.</p>
+        <aside><strong>Unknown is not inactive.</strong> A missing sign-in date is a reason to check the source, not to remove an account.</aside>`),
+    ]},
+  {slug:'automations', title:'Audit and enforce Microsoft 365 automations', name:'Automations',heading:'See the change before you make it',
+    description:'Audit a fix without touching the tenant, protect the accounts that must stay untouched and review every action.',
+    sections:[
+      topic('Audit first','audit',`<p>Connect the separate <a href="/security#automation">Automation app</a>. In <strong>Catalog → Automations</strong>, choose a policy and run <strong>Audit</strong>. Audit reads the tenant and builds a plan. It writes nothing.</p>
+        <p>Example: External Mailbox Forwarding Rule Remediation finds inbox rules that forward mail outside your verified domains. It doesn’t cover mailbox-level forwarding or transport rules.</p>`),
+      topic('Set the limits','limits',`<p>Under <strong>Settings → Protected accounts</strong>, list emergency accounts and any users, groups or apps that must never change. Each policy also has exclusions and a maximum number of actions per run (25 by default). A plan over the limit stops before anything is applied.</p>`),
+      topic('Enforce and roll back','enforce',`<p>When the plan looks right, confirm <strong>Enforce</strong>. Each action gets a before-and-after record, including skipped and failed ones. Use <strong>Roll back</strong> on the run to reverse what can be reversed.</p>
+        <aside><strong>Not everything has an undo.</strong> Removing an expired app secret or retiring an Intune device is irreversible. Irreversible actions only run on targets found by the last completed audit.</aside>`),
+      topic('Solution packs','packs',`<p>Four solution packs cover 18 of the 19 automations:</p><ul><li>Zero-Trust &amp; Lockout Guardrails</li><li>Active Threat Containment</li><li>Lifecycle Hygiene &amp; FinOps Reclaim</li><li>User &amp; Device Lifecycle</li></ul><p>Ownerless M365 Group &amp; Team Custodian Assignment is available on its own. <a href="/catalog#automations">Compare the policies</a> before adding a pack.</p>`),
+    ]},
+  {slug:'security', title:'Microsoft 365 permissions, consent and data security',name:'Security',heading:'Know what you’re granting',
+    description:'Who can sign in, what Microsoft 365 permissions Argus uses and where your data goes.',
+    sections:[
+      topic('Who can sign in','accounts',`<p>Argus has its own accounts. Add people under <strong>Users &amp; roles</strong> as Admins or Viewers. Viewers can inspect results but can’t administer the installation. New users set their own password at first sign-in.</p>`),
+      topic('Microsoft 365 consent','consent',`<p>The first connection uses a device code to create the Reporting app. Later consent steps use Authorization Code with PKCE. Scheduled checks run with application credentials, not an administrator’s session.</p>`),
+      topic('Reporting permissions','permissions',`<p>The catalog declares ${readPermissions.length} read permissions across all reports. A single job needs only its report’s permissions.</p>
+        <div class="disclosures"><details><summary>All reporting read permissions</summary>${chips(readPermissions)}</details></div>
+        <p>Sending email also uses <code>Mail.Send</code>. Restrict the app to its sender mailbox in Exchange. Managing Entra groups from Argus adds <code>Group.ReadWrite.All</code>.</p>`),
+      topic('Automation permissions','automation',`<p>The Automation app is a separate registration because it can make changes. A new registration requests all ${allScopes.length} catalog permissions by default. Review the actual grants in Entra.</p>
+        <div class="disclosures"><details><summary>All automation permissions</summary>${chips(allScopes)}</details></div>
+        <aside><strong>Review high-privilege permissions</strong><p><code>RoleManagement.ReadWrite.Directory</code> and <code>Application.ReadWrite.All</code> allow changes to directory roles and applications across your tenant. Review whether you need them and restrict who can manage the Automation app registration.</p></aside>`),
+      topic('Where data goes','privacy',`<p>Run history stays in a SQLite database on your host. Stored credentials are encrypted with AES-256-GCM. Data leaves the host only through email, webhooks and off-site backups you configure. See the <a href="/disclaimer#privacy">data handling notice</a>.</p>`),
+    ]},
+  {slug:'install', title:'Install Argus with Docker or Bun and connect Microsoft 365', name:'Install & operate', heading:'Install Argus and keep it running',
+    description:'Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.',
+    sections:[
+      topic('What you need','requirements',`<p>For Docker: Git, OpenSSL, Docker Compose v2 and about 2 GB of free memory for the build. For Bun: Bun 1.3+ and OpenSSL. Either way, a Microsoft 365 Global Administrator for the first connection and a mailbox to send from.</p>`),
+      topic('Install','quick-start',`<p>Pick one. Docker is the default: the installer creates the settings file and data folders, builds the image, starts Argus and waits until it’s healthy.</p>
+        ${installTabs('qs')}
+        <aside><strong>Back up the key.</strong> Keep a copy of <code>secrets/argus_master_key</code> (Docker) or <code>.env</code> (Bun) off the server. Without it, stored credentials and encrypted backups can’t be recovered.</aside>`),
+      topic('Sign in','qs2',`<p>Open <code>https://localhost:8100</code> on the host (the certificate is self-signed; Bun installs use <code>http://</code>). Sign in as <code>admin</code> with the password the installer printed, then set a new one. On a remote server, use an SSH tunnel instead of exposing the port.</p>`),
+      topic('Connect Microsoft 365','connect',`<ol id="qs3"><li>Choose <strong>Connect Microsoft 365</strong> on the Dashboard and approve the device code sign-in. Check the tenant and permissions before accepting.</li>
+        <li>Pick the sender mailbox and test the connection.</li>
+        <li>Check the <strong>Argus - Report recipients</strong> group and send a test email.</li>
+        <li>Choose your <a href="/reporting#starter">starter checks</a>.</li></ol>
+        <p>Open <strong>Jobs</strong> to confirm the schedule. A run that sends no email may be correct: check the delivery rule first.</p>`),
+      topic('When mail goes quiet','mail',`<p>Open <strong>Activity</strong> to see report runs, automation runs and admin events. Filter, search or export to CSV.</p>
+        <ol><li>Check the job is active and the run finished. A muted run or an unmatched rule isn’t an error.</li><li>Check the sender, recipient group and any bounce on the delivery record.</li><li>Set admin contacts to get alerted when a job keeps failing.</li></ol>
+        <p>Is Argus up? Run <code>docker compose ps</code>, or open <code>https://localhost:8100/api/health</code> on the host.</p>`),
+      topic('Back up','backups',`<p>Data lives in <code>./data</code>. Argus keeps seven daily snapshots in <code>./backups</code> and takes one before every migration. Run history is kept for 90 days by default.</p>
+        ${snippet('backup-cmd','Docker Compose', 'docker compose exec argus bun run db:backup\ndocker compose exec argus bun run db:backup --list')}
+        <p>A copy on the same disk isn’t disaster recovery. Under <strong>Backups</strong>, add encrypted off-site copies to S3-compatible storage or Azure Blob.</p>`),
+      topic('Recover the admin account','recovery',`<p>Admins can reset other users under <strong>Users &amp; roles</strong>. If you’re locked out, run <code>docker compose exec argus bun run auth:reset-password admin</code> in the installation folder.</p>`),
+      topic('Scale and connect','api',`<p>Create a role-scoped API token under <strong>Settings → API</strong>. <code>GET /api/v1/openapi.json</code> describes every operation; <code>GET /api/v1/jobs</code> lists jobs with their latest run.</p>
+        <p>Need a separate worker? Set <code>ARGUS_PROCESS_ROLE=web</code> on the web service and start the Compose <code>worker</code> profile. Both share the database and key.</p>`),
+    ]},
+];
+
+/** @param {Guide} guide @param {number} index */
+export function guidePage(guide,index) {
+  const next = guides[(index+1)%guides.length];
+  return `<main id="main">
+    <section class="page-head"><div class="wrap"><p class="eyebrow">${esc(guide.name)}</p><h1>${esc(guide.heading)}</h1><p class="lede">${esc(guide.description)}</p></div></section>
+    <div class="wrap guide-layout">
+      <nav class="rail" aria-label="On this page"><strong>On this page</strong>${guide.sections.map(s=>`<a href="#${s.anchor}">${esc(s.title)}</a>`).join('')}</nav>
+      <div class="guide-text">${guide.sections.map(s=>`<section id="${s.anchor}"><h2><a class="permalink" href="#${s.anchor}" aria-label="Link to ${esc(s.title)}" title="Link to this section">${icon('link')}${icon('check')}</a>${esc(s.title)}</h2>${s.content}</section>`).join('\n')}
+        <nav class="guide-next" aria-label="Next page"><a href="/">Home</a><a href="/${next.slug}">${esc(next.name)} ${icon('arrow')}</a></nav>
+      </div>
+    </div>
+  </main>`;
+}

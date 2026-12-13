@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Microsoft 365 report and automation catalog · Argus</title>
+  <meta name="description" content="Browse Microsoft 365 checks and automation policies. See permissions, prerequisites and risk before you start.">
+  <link rel="canonical" href="https://argus.griffin31.com/catalog">
+  <meta name="author" content="Griffin31">
+  <meta name="theme-color" content="#101c3d">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Argus">
+  <meta property="og:url" content="https://argus.griffin31.com/catalog">
+  <meta property="og:title" content="Microsoft 365 report and automation catalog · Argus">
+  <meta property="og:description" content="Browse Microsoft 365 checks and automation policies. See permissions, prerequisites and risk before you start.">
+  <meta property="og:image" content="https://argus.griffin31.com/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Microsoft 365 report and automation catalog · Argus">
+  <meta name="twitter:description" content="Browse Microsoft 365 checks and automation policies. See permissions, prerequisites and risk before you start.">
+  <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-sans-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a>
+    <nav id="nav-links" class="nav-links" aria-label="Primary">
+      <a href="/reporting">Reporting</a>
+      <a href="/automations">Automations</a>
+      <a href="/security">Security</a>
+      <a href="/catalog" aria-current="page">Catalog</a>
+      <details class="jump">
+        <summary>Jump to</summary>
+        <div class="jump-list">
+          <div><strong>Set up</strong>
+            <a href="/install#quick-start">Docker or Bun install</a>
+            <a href="/install#connect">Connect Microsoft 365</a>
+            <a href="/security#permissions">Reporting permissions</a>
+            <a href="/security#automation">Automation permissions</a>
+          </div>
+          <div><strong>Run Argus</strong>
+            <a href="/reporting#rules">Email delivery rules</a>
+            <a href="/automations#enforce">Enforce and roll back</a>
+            <a href="/install#backups">Backups</a>
+            <a href="/install#recovery">Account recovery</a>
+          </div>
+        </div>
+      </details>
+    </nav>
+    <div class="nav-actions">
+      <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
+      <a class="btn primary" href="/install"><span>Install<span class="wide-label"> Argus</span></span> <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      <button class="nav-toggle square" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><svg aria-hidden="true" class="icon i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <section class="page-head"><div class="wrap">
+    <p class="eyebrow">Reference</p><h1>Reports &amp; automations</h1>
+    <p class="lede">24 built-in reports, 2 community reports and 19 automations. Open an entry for licence requirements and Graph permissions.</p>
+  </div></section>
+  <section class="section catalog-list" id="reports" aria-label="Catalog entries"><div class="wrap" id="automations">
+      <div class="catalog-controls js-only">
+        <div class="filters" role="group" aria-label="Catalog type"><button class="filter" type="button" data-type="all" aria-pressed="true">All</button><button class="filter" type="button" data-type="report" aria-pressed="false">Reports</button><button class="filter" type="button" data-type="action" aria-pressed="false">Automations</button></div>
+        <label class="search"><svg aria-hidden="true" class="icon i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><span class="sr-only">Search catalog</span><input type="search" id="query" placeholder="Search catalog" autocomplete="off"></label>
+      </div>
+      <div class="results js-only"><span id="result-count" role="status"></span><button type="button" id="reset" hidden>Clear filters</button></div>
+      <div class="items" id="items"><details class="item" id="item-app-secrets-expiry" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">App Secrets / Certificates Expiry<small class="line">Find expired credentials and upcoming expiry dates on Microsoft Entra app registrations using the 30, 60 and 90 day windows.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · infrastructure</p>
+
+
+        <ul class="scopes"><li><code>Application.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <p><a href="/catalog/reports/app-secrets-expiry">Entra app secret and certificate expiry report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></p>
+        <a class="item-link" href="#item-app-secrets-expiry" aria-label="Direct link to App Secrets / Certificates Expiry">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-audit-log-summary" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Entra Directory Audit Summary<small class="line">Microsoft Entra directory audit events from the last 24 hours (UTC), including user, role and policy changes.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · infrastructure</p>
+        <p>This is not the Purview Unified Audit Log.</p>
+
+        <ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-audit-log-summary" aria-label="Direct link to Entra Directory Audit Summary">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-conditional-access-failures" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Conditional Access Failures<small class="line">Interactive user sign-ins that failed Conditional Access in the last seven days (UTC).</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · security</p>
+        <p>Only failed policy evaluations are attributed to a policy.</p>
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (sign-in logs and Conditional Access)</p>
+        <ul class="scopes"><li><code>AuditLog.Read.All</code></li><li><code>Policy.Read.ConditionalAccess</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-conditional-access-failures" aria-label="Direct link to Conditional Access Failures">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-custom-attr-audits" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Custom Security Attribute Audit<small class="line">Custom security attribute definition and assignment changes from the last seven days (UTC).</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · infrastructure</p>
+
+
+        <ul class="scopes"><li><code>CustomSecAttributeAuditLogs.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-custom-attr-audits" aria-label="Direct link to Custom Security Attribute Audit">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-device-compliance" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Device Compliance (Intune)<small class="line">See which managed devices Intune marks noncompliant, with operating system versions and a breakdown of the managed fleet.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Intune · infrastructure</p>
+
+        <p><strong>Requires:</strong> An active Microsoft Intune licence</p>
+        <ul class="scopes"><li><code>DeviceManagementManagedDevices.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <p><a href="/catalog/reports/device-compliance">Intune device compliance report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></p>
+        <a class="item-link" href="#item-device-compliance" aria-label="Direct link to Device Compliance (Intune)">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-dormant-licensed-users" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Dormant and Disabled Licensed Users<small class="line">Review licensed users with old or unknown successful sign-in activity and disabled users who still hold licenses.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft 365 · identity</p>
+        <p>Sign-ins do not measure product usage or justify removing a license. The default inactivity threshold is 30 days and can be changed per job.</p>
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
+        <ul class="scopes"><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>LicenseAssignment.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-dormant-licensed-users" aria-label="Direct link to Dormant and Disabled Licensed Users">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-groups-and-sites-activity" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Microsoft 365 Groups and SharePoint Sites Activity<small class="line">Non-deleted Microsoft 365 groups and SharePoint sites (each listed once, typed by kind) with no activity for more than seven days, groups with guests, and items whose activity is unknown.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft 365 · infrastructure</p>
+        <p>Consolidates the legacy M365 Groups Activity and SharePoint Site Usage reports; those IDs stay resolvable for saved jobs.</p>
+
+        <ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-groups-and-sites-activity" aria-label="Direct link to Microsoft 365 Groups and SharePoint Sites Activity">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-inactive-guest-users" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Guest Sign-in Activity Review<small class="line">Find guests with no recent sign-in and understand how Argus handles missing dates before you review external access.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · identity</p>
+
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
+        <ul class="scopes"><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <p><a href="/catalog/reports/inactive-guest-users">Inactive guest users in Microsoft Entra ID <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></p>
+        <a class="item-link" href="#item-inactive-guest-users" aria-label="Direct link to Guest Sign-in Activity Review">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-license-utilization" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">License Utilization<small class="line">Compare enabled and consumed Microsoft 365 seats by SKU. Find overallocated plans and unused capacity before renewal.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft 365 · infrastructure</p>
+
+
+        <ul class="scopes"><li><code>Organization.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <p><a href="/catalog/reports/license-utilization">Microsoft 365 license utilization by SKU <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></p>
+        <a class="item-link" href="#item-license-utilization" aria-label="Direct link to License Utilization">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-mailbox-quota" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Mailbox Quota Status<small class="line">Non-deleted mailboxes using at least 90% of their prohibit-send quota.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Exchange Online · infrastructure</p>
+        <p>Missing or invalid storage and quota data are shown separately.</p>
+        <p><strong>Requires:</strong> Exchange Online</p>
+        <ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-mailbox-quota" aria-label="Direct link to Mailbox Quota Status">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-manual-graph-query" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Manual Graph Query<small class="line">Run a read-only Microsoft Graph request (a relative path such as /users or /beta/auditLogs/signIns, plus optional $filter and $select) with the reporting app and email the results.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Graph · custom</p>
+        <p>Absolute URLs and other hosts are refused. This is an operator tool, not a finding: the first six fields of each record are shown and long result sets are truncated, so absence from the email does not prove absence in Graph.</p>
+
+        <ul class="scopes"><li><code>(depends on endpoint)</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-manual-graph-query" aria-label="Direct link to Manual Graph Query">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-mfa-registration" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">MFA Registration Status<small class="line">MFA registration and capability for member users in the authentication methods registration report; guests are left out.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · identity</p>
+        <p>Neither metric shows MFA enforcement or bypass.</p>
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (authentication methods registration report)</p>
+        <ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-mfa-registration" aria-label="Direct link to MFA Registration Status">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-onedrive-usage" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">OneDrive Storage &amp; Quota<small class="line">Non-deleted OneDrive accounts using at least 90% of allocated storage, ordered by utilization.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">OneDrive · infrastructure</p>
+        <p>Unknown utilization is counted separately.</p>
+        <p><strong>Requires:</strong> OneDrive for Business</p>
+        <ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-onedrive-usage" aria-label="Direct link to OneDrive Storage &amp; Quota">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-phone-mfa-reliance" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Users Relying on Phone (SMS/Voice) MFA<small class="line">Enabled members who still depend on SMS or voice MFA, judged by when each method was last used, not only by what is registered: phone is their only method, phone is the only method seen in use in the window, or an admin still uses the phone.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · identity</p>
+        <p>Microsoft records last use on a best-effort basis: a missing date counts as not used and the method is listed under undated methods, so review those users before acting. The window is 60 days by default and can be changed per job.</p>
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (authentication methods registration report)</p>
+        <ul class="scopes"><li><code>AuditLog.Read.All</code></li><li><code>UserAuthenticationMethod.Read.All</code></li><li><code>User.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-phone-mfa-reliance" aria-label="Direct link to Users Relying on Phone (SMS/Voice) MFA">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-provisioning-summary" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Provisioning Log Summary<small class="line">Failed and skipped HR-to-Entra and SCIM provisioning events from the last 24 hours (UTC).</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · infrastructure</p>
+
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (provisioning logs)</p>
+        <ul class="scopes"><li><code>AuditLog.Read.All</code></li><li><code>Directory.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-provisioning-summary" aria-label="Direct link to Provisioning Log Summary">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-risk-detections" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">User Risk Detections<small class="line">Microsoft Entra ID Protection user risk events detected in the last seven days, with current user risk shown separately when available.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Defender · security</p>
+
+        <p><strong>Requires:</strong> Microsoft Entra ID P2 (current risky-user context; the detection API alone supports P1 or P2)</p>
+        <ul class="scopes"><li><code>IdentityRiskEvent.Read.All</code></li><li><code>IdentityRiskyUser.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-risk-detections" aria-label="Direct link to User Risk Detections">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-risky-service-principals" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Risky Service Principals<small class="line">Application service principals currently marked at risk or confirmed compromised in Microsoft Entra ID Protection.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · security</p>
+        <p>Managed identities are not covered.</p>
+        <p><strong>Requires:</strong> Microsoft Entra Workload ID Premium</p>
+        <ul class="scopes"><li><code>IdentityRiskyServicePrincipal.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-risky-service-principals" aria-label="Direct link to Risky Service Principals">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-risky-users" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Risky Users Report<small class="line">Non-deleted users currently marked at risk or confirmed compromised in Microsoft Entra ID Protection.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · identity</p>
+
+        <p><strong>Requires:</strong> Microsoft Entra ID P2</p>
+        <ul class="scopes"><li><code>IdentityRiskyUser.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-risky-users" aria-label="Direct link to Risky Users Report">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-secure-score" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Secure Score Snapshot and Change<small class="line">Secure Score and achieved control points from the first snapshot returned by Graph, with change direction when a dated prior snapshot is available.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Defender · security</p>
+        <p>Points do not establish implementation status.</p>
+
+        <ul class="scopes"><li><code>SecurityEvents.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-secure-score" aria-label="Direct link to Secure Score Snapshot and Change">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-security-alerts-digest" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Security Alerts Digest<small class="line">Alerts created in the last seven days (UTC) from products connected to Microsoft Defender.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Defender · security</p>
+        <p>By default only open alerts from all sources are listed, highest severity first (up to 50). The job&#x27;s advanced settings can narrow to one source (for example dataLossPrevention for the Purview DLP view) and include resolved alerts.</p>
+        <p><strong>Requires:</strong> An entitled, onboarded source product that sends alerts to Microsoft Defender · Microsoft Sentinel onboarded to the Defender portal (for Sentinel alerts)</p>
+        <ul class="scopes"><li><code>SecurityAlert.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-security-alerts-digest" aria-label="Direct link to Security Alerts Digest">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-sign-in-anomalies" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Daily Interactive Sign-in Failures and Legacy Clients<small class="line">Interactive sign-ins over the last 24 hours (UTC).</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · identity</p>
+        <p>The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client activity is counted separately.</p>
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (sign-in logs)</p>
+        <ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-sign-in-anomalies" aria-label="Direct link to Daily Interactive Sign-in Failures and Legacy Clients">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-sp-risk-detections" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Service Principal Risk Detections<small class="line">Microsoft Entra ID Protection risk events for application service principals detected in the last seven days.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Defender · security</p>
+        <p>Current service principal risk is separate from event risk; managed identities are not covered.</p>
+        <p><strong>Requires:</strong> Microsoft Entra Workload ID Premium</p>
+        <ul class="scopes"><li><code>IdentityRiskEvent.Read.All</code></li><li><code>IdentityRiskyServicePrincipal.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-sp-risk-detections" aria-label="Direct link to Service Principal Risk Detections">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-sp-sign-ins" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Service Principal Sign-Ins<small class="line">Service principal sign-ins in the last 24 hours (UTC), using Microsoft Graph beta.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · security</p>
+        <p>Managed identity sign-ins are not included.</p>
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (sign-in logs)</p>
+        <ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-sp-sign-ins" aria-label="Direct link to Service Principal Sign-Ins">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-teams-user-activity" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Teams User Activity<small class="line">Teams activity for licensed, non-deleted users.</small></span><small>Built-in report</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Teams · infrastructure</p>
+        <p>Shows stale or unknown activity relative to the report snapshot, with message, call and meeting counts from the seven-day report.</p>
+        <p><strong>Requires:</strong> Microsoft Teams</p>
+        <ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-teams-user-activity" aria-label="Direct link to Teams User Activity">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-guests-invited-last-7-days" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Guest accounts created in the last 7 days<small class="line">Lists guest accounts created in the last 7 days, so someone confirms each new outside user is expected.</small></span><small>Community report</small></summary>
+      <div class="item-info">
+        <p class="meta">identity</p>
+
+        <p><strong>Requires:</strong> Microsoft Entra ID Free</p>
+        <ul class="scopes"><li><code>User.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-guests-invited-last-7-days" aria-label="Direct link to Guest accounts created in the last 7 days">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-users-without-manager" data-kind="report">
+      <summary><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg><span class="item-name">Users without a manager<small class="line">Lists enabled member accounts that have no manager set, which breaks approvals, access reviews and offboarding flows.</small></span><small>Community report</small></summary>
+      <div class="item-info">
+        <p class="meta">identity</p>
+
+        <p><strong>Requires:</strong> Microsoft Entra ID Free</p>
+        <ul class="scopes"><li><code>User.Read.All</code></li></ul>
+        <a href="/reporting#starter">Schedule a report <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-users-without-manager" aria-label="Direct link to Users without a manager">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-break-glass-ca-exclusion-guardrail" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Break-Glass Conditional Access Exclusion Guardrail<small class="line">Ensures designated emergency-access (break-glass) accounts and security groups stay excluded from every active or report-only Conditional Access policy to prevent tenant lockout.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · conditional-access · high risk</p>
+
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (Conditional Access)</p>
+        <ul class="scopes"><li><code>Policy.Read.All</code></li><li><code>Policy.ReadWrite.ConditionalAccess</code></li><li><code>User.Read.All</code></li><li><code>Group.Create</code></li><li><code>Group.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-break-glass-ca-exclusion-guardrail" aria-label="Direct link to Break-Glass Conditional Access Exclusion Guardrail">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-ca-baseline-and-named-location-guardrail" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Conditional Access Baseline &amp; Trusted IP Guardrail<small class="line">Prevents configuration drift on mandatory Conditional Access policies (re-enabling any baseline policy left disabled/report-only) and reconciles corporate CIDR ranges on Trusted IP Named Locations.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · conditional-access · high risk</p>
+
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (Conditional Access)</p>
+        <ul class="scopes"><li><code>Policy.Read.All</code></li><li><code>Policy.ReadWrite.ConditionalAccess</code></li><li><code>User.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-ca-baseline-and-named-location-guardrail" aria-label="Direct link to Conditional Access Baseline &amp; Trusted IP Guardrail">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-disabled-user-cleanup" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Disabled Account Cleanup (Soft-Delete)<small class="line">Soft-deletes cloud member accounts that are disabled and have had no sign-in for N days.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · identity · high risk</p>
+        <p>Objects stay restorable from the Entra recycle bin for 30 days (one-click rollback).</p>
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
+        <ul class="scopes"><li><code>User.DeleteRestore.All</code></li><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-disabled-user-cleanup" aria-label="Direct link to Disabled Account Cleanup (Soft-Delete)">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-disabled-user-license-group-reclaim" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Disabled User License &amp; Group Reclaim<small class="line">Reclaims direct M365 SKUs and removes mutable cloud group memberships from sign-in-blocked accounts while preserving legal-hold/archiving SKUs and skipping group-inherited licenses or Dynamic/AD-synced groups.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft 365 Licensing · licensing · medium risk</p>
+
+
+        <ul class="scopes"><li><code>LicenseAssignment.ReadWrite.All</code></li><li><code>GroupMember.ReadWrite.All</code></li><li><code>User.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-disabled-user-license-group-reclaim" aria-label="Direct link to Disabled User License &amp; Group Reclaim">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-dormant-user-license-reclaim" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Dormant Premium &amp; Add-On License Reclaim<small class="line">Reclaims expensive direct add-on SKUs (Copilot, Project, Visio, Power BI Pro) from enabled users with zero sign-in activity past N days without disabling their base account.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft 365 Licensing · licensing · medium risk</p>
+
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
+        <ul class="scopes"><li><code>LicenseAssignment.ReadWrite.All</code></li><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>GroupMember.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-dormant-user-license-reclaim" aria-label="Direct link to Dormant Premium &amp; Add-On License Reclaim">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-expired-app-secret-hygiene" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Expired App Secret Cleanup &amp; Owner Enforcement<small class="line">Purges dead passwordCredentials expired past the grace window on Entra App Registrations and assigns a fallback governance custodian to orphaned apps with zero active owners.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · governance · medium risk</p>
+
+
+        <ul class="scopes"><li><code>Application.ReadWrite.All</code></li><li><code>User.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-expired-app-secret-hygiene" aria-label="Direct link to Expired App Secret Cleanup &amp; Owner Enforcement">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-external-mailbox-forwarding-remediation" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">External Mailbox Forwarding Rule Remediation<small class="line">Scans Exchange Online Inbox rules for Business Email Compromise (BEC) forwarding or redirect rules pointing outside verified tenant domains, and disables (or deletes) them.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Exchange Online · security · medium risk</p>
+        <p>Inbox rules only: mailbox-level forwarding and transport rules are not covered. Mailboxes Argus could not read are listed. Limit which mailboxes the automation app can change with Exchange RBAC for Applications.</p>
+        <p><strong>Requires:</strong> Exchange Online</p>
+        <ul class="scopes"><li><code>MailboxSettings.ReadWrite</code></li><li><code>User.Read.All</code></li><li><code>Organization.Read.All</code></li><li><code>GroupMember.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-external-mailbox-forwarding-remediation" aria-label="Direct link to External Mailbox Forwarding Rule Remediation">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-high-risk-user-containment" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">High-Risk User Auto-Containment<small class="line">Contains users flagged at risk by Entra ID Protection: blocks sign-in first, revokes all refresh/session tokens, and confirms compromise while never touching protected/break-glass accounts or directory role holders, which are listed for a person to handle.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Entra ID Protection · security · high risk</p>
+        <p>Accounts that are already disabled are skipped.</p>
+        <p><strong>Requires:</strong> Microsoft Entra ID P2</p>
+        <ul class="scopes"><li><code>IdentityRiskyUser.ReadWrite.All</code></li><li><code>User.EnableDisableAccount.All</code></li><li><code>User.Read.All</code></li><li><code>User.RevokeSessions.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-high-risk-user-containment" aria-label="Direct link to High-Risk User Auto-Containment">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-inactive-user-disable" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Inactive Member Account Disable<small class="line">Blocks sign-in for cloud member accounts with no interactive or non-interactive sign-in for N days.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · identity · high risk</p>
+        <p>Skips AD-synced and excluded accounts. Rollback re-enables.</p>
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
+        <ul class="scopes"><li><code>User.EnableDisableAccount.All</code></li><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-inactive-user-disable" aria-label="Direct link to Inactive Member Account Disable">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-joiner-mover-group-sync" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Joiner / Mover Group Sync<small class="line">Keeps assigned cloud groups in sync with HR attributes (department, jobTitle, company, office, country, employeeType).</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · governance · medium risk</p>
+        <p>Adds joiners/movers and, optionally, removes users who no longer match. No Entra P1 dynamic groups needed.</p>
+
+        <ul class="scopes"><li><code>User.Read.All</code></li><li><code>GroupMember.ReadWrite.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-joiner-mover-group-sync" aria-label="Direct link to Joiner / Mover Group Sync">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-leaver-offboarding" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Leaver Offboarding (Leave Date)<small class="line">Disables sign-in and revokes all refresh tokens for cloud members whose HR employeeLeaveDateTime has passed (plus optional grace days).</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · identity · high risk</p>
+        <p>Rollback re-enables the account.</p>
+
+        <ul class="scopes"><li><code>User.EnableDisableAccount.All</code></li><li><code>User.RevokeSessions.All</code></li><li><code>User.Read.All</code></li><li><code>User-LifeCycleInfo.Read.All</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>GroupMember.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-leaver-offboarding" aria-label="Direct link to Leaver Offboarding (Leave Date)">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-ownerless-m365-group-remediation" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Ownerless M365 Group &amp; Team Custodian Assignment<small class="line">Detects Microsoft 365 Unified Groups and Teams left with zero active owners after employee offboarding and assigns a governance custodian (or promotes an active member).</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Teams &amp; Groups · governance · low risk</p>
+
+
+        <ul class="scopes"><li><code>Group.ReadWrite.All</code></li><li><code>User.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-ownerless-m365-group-remediation" aria-label="Direct link to Ownerless M365 Group &amp; Team Custodian Assignment">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-privileged-role-drift-guard" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Privileged Tier-0 Role Drift Guard<small class="line">Detects and removes standing direct assignments on Tier-0 Entra directory roles (Global Admin, Privileged Role Admin, Security Admin, Conditional Access Admin, Application Admin) held by principals outside your approved allowlist.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · governance · high risk</p>
+        <p>Never removes a Global Admin unless at least two approved Global Admins remain, and leaves PIM activations alone.</p>
+
+        <ul class="scopes"><li><code>RoleManagement.ReadWrite.Directory</code></li><li><code>Directory.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-privileged-role-drift-guard" aria-label="Direct link to Privileged Tier-0 Role Drift Guard">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-risky-oauth-consent-revocation" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Unverified OAuth2 Phishing Consent Revocation<small class="line">Neutralizes illicit consent-phishing grants by revoking delegated oauth2PermissionGrants from unverified external publishers holding high-impact mail, files, or directory scopes, read-only ones included.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · security · medium risk</p>
+
+
+        <ul class="scopes"><li><code>DelegatedPermissionGrant.ReadWrite.All</code></li><li><code>Application.Read.All</code></li><li><code>Organization.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-risky-oauth-consent-revocation" aria-label="Direct link to Unverified OAuth2 Phishing Consent Revocation">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-risky-workload-identity-containment" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Compromised Workload Identity Auto-Containment<small class="line">Disables Enterprise Service Principals flagged at high risk by Entra Workload ID Protection (leaked credentials, suspicious token replay) while protecting Microsoft first-party and allowlisted apps.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Entra Workload ID · security · high risk</p>
+
+        <p><strong>Requires:</strong> Microsoft Entra Workload ID Premium</p>
+        <ul class="scopes"><li><code>IdentityRiskyServicePrincipal.ReadWrite.All</code></li><li><code>Application.ReadWrite.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-risky-workload-identity-containment" aria-label="Direct link to Compromised Workload Identity Auto-Containment">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-stale-b2b-guest-cleanup" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Stale &amp; Unredeemed B2B Guest Cleanup<small class="line">Audit unredeemed B2B invitations and inactive guest accounts before deciding whether to block sign-in or soft-delete a guest.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · identity · medium risk</p>
+
+        <p><strong>Requires:</strong> Microsoft Entra ID P1 or P2 (signInActivity)</p>
+        <ul class="scopes"><li><code>User.ReadWrite.All</code></li><li><code>AuditLog.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <p><a href="/catalog/automations/stale-b2b-guest-cleanup">Review stale Entra B2B guests and invitations <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></p>
+        <a class="item-link" href="#item-stale-b2b-guest-cleanup" aria-label="Direct link to Stale &amp; Unredeemed B2B Guest Cleanup">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-stale-device-hygiene" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Stale Intune &amp; Entra Device Lifecycle Hygiene<small class="line">Separate Intune retirement candidates from inactive Microsoft Entra device records.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Intune &amp; Entra · devices · medium risk</p>
+        <p>Review the two inactivity thresholds before enforcement.</p>
+        <p><strong>Requires:</strong> Microsoft Intune</p>
+        <ul class="scopes"><li><code>DeviceManagementManagedDevices.ReadWrite.All</code></li><li><code>DeviceManagementManagedDevices.PrivilegedOperations.All</code></li><li><code>Device.Read.All</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <p><a href="/catalog/automations/stale-device-hygiene">Audit stale Intune and Entra devices <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></p>
+        <a class="item-link" href="#item-stale-device-hygiene" aria-label="Direct link to Stale Intune &amp; Entra Device Lifecycle Hygiene">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-tenant-authorization-policy-guardrail" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Entra Tenant Authorization Policy Guardrail<small class="line">Keeps the Entra authorizationPolicy on CIS-aligned defaults: no app registrations or tenant creation by standard users, limited guest invitations, and MSOnline PowerShell blocked.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Entra ID · identity · high risk</p>
+        <p>It does not change user consent settings.</p>
+
+        <ul class="scopes"><li><code>Policy.ReadWrite.Authorization</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-tenant-authorization-policy-guardrail" aria-label="Direct link to Entra Tenant Authorization Policy Guardrail">Direct link</a>
+      </div>
+    </details>
+    <details class="item" id="item-unsupported-os-lifecycle" data-kind="action">
+      <summary><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><span class="item-name">Minimum OS Version Device Group<small class="line">OS-floor policy: finds Intune devices running an OS below your minimum per platform (e.g.</small></span><small>Automation</small></summary>
+      <div class="item-info">
+        <p class="meta">Microsoft Intune &amp; Entra · devices · low risk</p>
+        <p>Windows 10) and keeps them in an &#x27;Unsupported OS&#x27; Entra group, removing devices once upgraded. A version floor is not the vendor&#x27;s support status: exempt LTSC or ESU devices by name. Use the group for Intune targeting or reporting; for Conditional Access prefer device filters.</p>
+        <p><strong>Requires:</strong> Microsoft Intune</p>
+        <ul class="scopes"><li><code>DeviceManagementManagedDevices.Read.All</code></li><li><code>Device.ReadWrite.All</code></li><li><code>GroupMember.ReadWrite.All</code></li><li><code>Group.Create</code></li></ul>
+        <a href="/automations#audit">Review a policy <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+
+        <a class="item-link" href="#item-unsupported-os-lifecycle" aria-label="Direct link to Minimum OS Version Device Group">Direct link</a>
+      </div>
+    </details></div>
+      <div class="catalog-foot"><button id="more" class="btn js-only" type="button" aria-controls="items">Show more</button><a href="/security#permissions">Understand permissions</a></div>
+    </div>
+  </section>
+  <div class="wrap archive-note"><details><summary>Can’t find a report you used before?</summary><p>Existing jobs keep their old definitions. For new jobs, use Security Alerts Digest for DLP and the combined Microsoft 365 Groups and SharePoint Sites Activity report. Active Users Counts is no longer offered for new jobs.</p></details></div>
+</main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner">Brought to you by <img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
+      <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
+    </div>
+    <div class="credits"><p class="powered">Powered by <span class="cup"><svg aria-hidden="true" class="icon i-cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9ZM17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path class="steam" d="M8 3.5c-.6.8-.6 1.7 0 2.5"/><path class="steam" d="M11.5 3.5c-.6.8-.6 1.7 0 2.5"/></svg>&nbsp;caffeine</span> and questionable life choices.</p></div>
+  </div>
+</footer>
+</body>
+</html>

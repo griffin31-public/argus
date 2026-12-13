@@ -57,10 +57,11 @@ def local_reference(source, ref, pages, clean_urls):
     target = (ROOT / path.lstrip("/")).resolve()
     if not target.is_relative_to(ROOT):
         return f"local reference escapes site: {ref!r}"
-    if target.is_dir():
-        target = target / "index.html"
-    elif clean_urls and not target.suffix and not target.is_file():
+    # /catalog maps to catalog.html even with nested /catalog/reports/... guides.
+    if clean_urls and target != ROOT and not target.suffix and target.with_suffix(".html").is_file():
         target = target.with_suffix(".html")
+    elif target.is_dir():
+        target = target / "index.html"
     if not target.is_file():
         return f"missing local target {ref!r}"
 
@@ -75,7 +76,8 @@ def local_reference(source, ref, pages, clean_urls):
 
 def main():
     config = json.loads((ROOT / "staticwebapp.config.json").read_text(encoding="utf-8"))
-    pages = {source: Page(source) for source in sorted(ROOT.glob("*.html"))}
+    sources = [*ROOT.glob("*.html"), *(ROOT / "catalog").rglob("*.html")]
+    pages = {source: Page(source) for source in sorted(sources)}
     if ROOT / "index.html" not in pages:
         raise SystemExit("Missing homepage: index.html")
     errors = [error for page in pages.values() for error in page.errors]

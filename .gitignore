@@ -5,3 +5,6 @@ assets/*-src.jpg
 *.log
 .env*
 assets/raw2/
+node_modules/
+dist/
+.qa/

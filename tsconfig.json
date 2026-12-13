@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ESNext", "module": "ESNext", "moduleResolution": "bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"], "types": ["bun"],
+    "skipLibCheck": true, "allowJs": true, "checkJs": true, "noEmit": true,
+    "resolveJsonModule": true, "noFallthroughCasesInSwitch": true
+  },
+  "include": ["js/*.js", "tools/*.js", "tools/*.mjs"]
+}

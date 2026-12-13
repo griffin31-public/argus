@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://argus.griffin31.com/sitemap.xml

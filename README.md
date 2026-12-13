@@ -1,31 +1,63 @@
-# Argus website (`website` branch)
+# Argus website
 
-Static product page for [Argus](https://github.com/griffin31-public/argus), the self-hosted Microsoft 365 reporting app.
-This orphan branch contains only the site, no application code.
+Static, product-facing pages for Microsoft 365 administrators. The product source is an evidence reference, not a release channel to advertise. All setup instructions, guides, permissions, backup notes, licence text and the searchable reference live on this site. The source URL is used only in the copyable installation command. All guide links stay on the site.
 
-- Plain HTML, CSS and a small JS file. No build step, no framework, no third-party requests.
-- Deployed to Azure Static Web Apps at https://argus.griffin31.com by `.github/workflows/website-deploy.yml`: a push to `website` goes live, and each pull request gets a preview address. Security headers, caching and extensionless URLs live in `staticwebapp.config.json`.
-- Screenshots in `assets/` come from a local run of argus 085ea2b (`dev`, the v0.6.0 release state) with seed data and a throwaway local admin (no tenant data). Page claims track the v0.6.0 release. Rebuild the changelog page with `python3 tools/build-changelog.py <argus>/CHANGELOG.md` (needs python-markdown).
-- `disclaimer.html` is the legal disclaimer. The app's Settings → AI notice links to `/disclaimer#ai`, so keep that anchor.
-- Fonts: Inter (SIL OFL 1.1, see `fonts/OFL-LICENSE.txt`), self-hosted.
+Six main pages, plus three linked from the footer:
 
-## Preview locally
+- `/` — centered hero (open-source label, problem-first headline, one line, install tabs: Docker, Bun and a one-line coding-assistant prompt that points at `/llms.txt`) above a real screenshot of the Argus catalog, then the setup wizard’s three steps, three change-control promises and the app’s sign-in brand panel. The page body links to install only through the tabs; the header button and footer column cover the guide. No invented sample data.
+- `/reporting` (including run comparisons), `/automations`, `/security`, `/install` (Install & operate: setup, troubleshooting, backups, recovery, API) — practical pages with on-page navigation.
+- `/catalog` — secondary reference. Closed rows show a name and one line; licence requirements and permissions appear when opened. Direct links take the form `/catalog#item-<id>`; legacy home fragments still resolve with JavaScript.
+- `404.html` — the app’s closed-eye 404 (“Even Argus can’t see this one.”), served by Vercel and the local preview for unknown paths. Not indexed, no canonical URL.
+- Footer: “Brought to you by Griffin31” (32 px wordmark) under the brand and tagline; the bottom row is only “Powered by ☕ caffeine and questionable life choices.”, so “Powered by” appears once. Links to `/changelog` (the three most recent releases), `/why-argus` (one paragraph), `/disclaimer` (data responsibilities and MIT text).
 
-```bash
-python3 -m http.server -b 127.0.0.1 -d . 8090
-# open http://127.0.0.1:8090
+## Local workflow
+
+Use Bun 1.4+, with Chromium in PATH or set `CHROMIUM` to the executable. The tooling and fonts are dev dependencies, not client libraries. No application checkout, tenant credentials, Docker service or network calls are needed to build or test after installing dependencies.
+
+```sh
+bun install --frozen-lockfile --ignore-scripts
+bun run generate
+bun run og
+bun run lint
+bun run typecheck
+bun run build
+bun run qa
+bun run preview
 ```
 
-## Regenerate the Open Graph image
+Open http://localhost:8090 (override with `PORT`). In a second terminal, `bun run qa http://localhost:8090` tests the running preview. Without a URL, QA routes requests directly to the local response handler in Chromium without starting a server. The preview binds to IPv4 loopback, serves only known routes and assets in `dist/`, and answers unknown paths with `404.html`. It applies the security headers from `staticwebapp.config.json`, except that local HTTP does not apply HSTS or force TLS.
 
-`tools/og.html` is the source for `og.png` (1200x630). Render it with any headless Chromium at 1200x630, for example with Playwright (`tools/og.mjs <abs path to tools/>`).
+## Hosting
 
-## Editing rules
+The site is hosted on Azure Static Web Apps at https://argus.griffin31.com. `staticwebapp.config.json` holds the security headers, clean URLs (`trailingSlash: never`) and the 404 rewrite. `.github/workflows/website-checks.yml` runs `tools/check-site.py` (required status check “Website checks”), and `.github/workflows/website-deploy.yml` publishes the committed root HTML and assets, with a preview environment per pull request. The generated HTML is committed, so the deploy needs no build step: run `bun run generate` before committing.
 
-Every claim on the page must be traceable to the Argus repository (README, INSTALL, docs, source). No invented metrics, customers or testimonials.
+## Source and editorial policy
 
-## Website changes and branch protection
+Edit `tools/home.js`, `tools/guides.js`, `tools/catalog.js`, `tools/shell.js` and the corresponding body/template sources under `tools/`. Run `bun run generate` to regenerate the public HTML. The pinned metadata and history are build inputs, not public pages. Keep the `tools/site.js` route/asset allowlist in sync with `tools/pages.js`. The build checks internal links, local imports and byte parity with generated pages.
 
-Open website changes from a short-lived branch into `website`, not into the application's `dev` branch. Run `python3 tools/check-site.py` to check the shipped pages for duplicate IDs, broken local links and anchors, and missing assets. It runs offline and does not check third-party URLs. Review the pull request's preview address for visual changes.
+Current factual reference: `ee43860b2938ac1a62b606a11ef9a742ddb91897`. Check the default release checkout has `container/Dockerfile`, `install.sh` and the account and group setup described in the guides before publication. Do not copy a branch name into public installation commands. Verify release history against `CHANGELOG.md`; `tools/changelog.js` uses dated headings and curated highlights rather than reproducing retired instructions. Label undated changes separately until the release. Keep deferred capabilities out of all public content and metadata.
 
-After a PR targeting `website` reports **Website checks** successfully, a repository admin can import `tools/protect-website.json` from **Settings → Rulesets → New ruleset → Import a ruleset**. Review the target (`website` only), the required check, and the repository-admin bypass (**For pull requests only**) before creating it. A file in Git does not activate the ruleset. If configuring it before the first successful CI run, require a PR and block deletion and force pushes first, then add **Website checks** separately once GitHub lists it as available.
+- Setup and onboarding: `INSTALL.md`, `install.sh`, `docker-compose.yml`, `src/components/setup-card/`, `src/lib/starter-pack.ts` and `src/app/api/onboarding/starter-pack/route.ts`.
+- Reporting: `src/services/executor.ts`, `src/services/report-engine/conditions.ts`, `src/services/dispatch/`, `src/services/graph/groups.ts`, `src/services/bounce/`. Starter-pack schedules (daily and Monday 8:00 AM) come from `src/lib/starter-pack.ts` and `src/lib/schedule.ts`.
+- Changes and consent: `src/services/automations/engine.ts`, `src/services/automations/registry.ts`, `src/services/graph/capabilities.ts`, `src/services/graph/automation-client.ts` and `src/lib/auth/roles.ts`.
+- Operations: `src/db/dao/activity-feed.ts`, `src/services/retention.ts`, `src/lib/openapi/operations.ts`, `docs/04-Guides/BACKUPS.md` and `docs/04-Guides/ADVANCED.md`.
+- Catalog: filter the built-in report YAML as `listCatalogReports()` does. The 28 official definitions include four hidden legacy reports, leaving 24 selectable built-ins including Manual Graph Query. Add two bundled community reports and 19 automation policies. Keep the scope union separate from the new-job count. Refresh `tools/catalog.json` and tests together when the evidence changes.
+- `llms.txt` — the site summary for coding assistants ([llmstxt.org](https://llmstxt.org) format), served at https://argus.griffin31.com/llms.txt. Its “Install with Docker” section is the README’s “Let an AI coding agent do it” prompt at `ee43860b`, restructured into steps, a report and the three things left to the user, plus INSTALL.md facts (Compose v2 check, remote access, updates). Plain ASCII. The install tab’s prompt is one line that fetches this file, so when the install changes, update `llms.txt` and the prompt stays as it is. `bun run lint` checks the steps, the links and the prompt length.
+- Motion (end of `css/site.css`, reveal in `js/site.js`): the app’s `fade-in` keyframe and `cubic-bezier(.16, 1, .3, 1)` curve from `src/app/globals.css`, slower for a page. The homepage screenshot settles on load; the steps, promises and closing panel fade up as they scroll in (only blocks that start below the fold, so the first screen never waits), and each step’s top line sweeps once. Pages cross-fade on navigation (CSS view transitions) and on the theme switch; the menu and install tabs fade in; the footer cup steams while on screen; the 404 eye dozes. Transform and opacity only, no libraries, about 3 KB in total. Reduced motion turns all of it off, and nothing is hidden without JavaScript or in print. `bun run qa` checks both motion settings.
+- Griffin31: “Brought to you by Griffin31” under the footer brand on every page; an “Argus and Griffin31” section on `/why-argus` (Argus keeps watch, Griffin31’s posture platform does the full check-up, facts from griffin31.com); one line in `llms.txt`; `<meta name="author">` on every page and schema.org `SoftwareApplication` JSON-LD with Griffin31 as publisher on the homepage. Kept out of the hero and the closing panel on purpose: the panel says “Not on another cloud vendor.”
+- App copy reused verbatim: `src/components/auth-split.tsx` (closing panel and credit line), `src/components/setup-card/setup-card.tsx` (steps), `src/components/ui/all-clear.tsx` (“Nothing needs a look? Go get coffee.”) and `src/app/not-found.tsx` (404). The coffee icon path is `IconCoffee` from `src/components/icons.tsx`.
+- Design: use the app’s `src/app/layout.tsx`, `src/app/globals.css`, `src/components/icons.tsx` and `public/brand/griffin31-wordmark-{dark,light}.png`. The two Griffin31 wordmarks are copied byte-for-byte. IBM Plex Sans and Mono Latin WOFF2 files come from the locked Fontsource packages. Ship their SIL OFL notices with them.
+
+## Product screenshots
+
+`assets/argus-catalog-{light,dark}.webp` are real captures of `/catalog` from `ee43860b` (v0.6.3), built locally with `bun run build` and served with the `scripts/e2e-server.sh` steps (fresh database, `db:migrate` + `db:seed`, no tenant connected). Captured at 1440 × 828 CSS pixels, 2× scale, signed in as the first `admin` through the login form. Only first-run onboarding notices were hidden before capture: the "Microsoft 365 not connected" banner, the setup checklist pill and the sidebar "Setup required" dot. No data was added or edited. The homepage shows the variant that matches the site theme; the social card uses the light one. Recapture both when the catalog UI changes.
+
+## Manual capture checklist
+
+The old captures from `5a35a11` are historical. They are intentionally excluded from all public pages, the preview and the production asset set. Do not restore these images as current UI. Use a matching local dev build with synthetic data and no private names, secrets, tenant IDs or login details. Record the revision, dimensions and theme, use versioned filenames (immutable caching), and provide meaningful alt text. Do not present mockups as product screens.
+
+- [ ] `assets/shot-catalog.webp`: recapture the current catalog, origins and filters.
+- [ ] `assets/shot-automations.webp`: recapture the automation overview and Audit state.
+- [ ] `assets/shot-automation-detail.webp`: recapture the matching detail and permission view.
+
+`assets/shot-login.webp` is unused and obsolete; leave it out. `assets/hero.webp` and the old Inter files are not part of the current presentation. There is no product recording in this branch.

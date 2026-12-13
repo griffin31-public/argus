@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install Argus with Docker or Bun and connect Microsoft 365 · Argus</title>
+  <meta name="description" content="Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.">
+  <link rel="canonical" href="https://argus.griffin31.com/install">
+  <meta name="author" content="Griffin31">
+  <meta name="theme-color" content="#101c3d">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Argus">
+  <meta property="og:url" content="https://argus.griffin31.com/install">
+  <meta property="og:title" content="Install Argus with Docker or Bun and connect Microsoft 365 · Argus">
+  <meta property="og:description" content="Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.">
+  <meta property="og:image" content="https://argus.griffin31.com/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Install Argus with Docker or Bun and connect Microsoft 365 · Argus">
+  <meta name="twitter:description" content="Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.">
+  <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-sans-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a>
+    <nav id="nav-links" class="nav-links" aria-label="Primary">
+      <a href="/reporting">Reporting</a>
+      <a href="/automations">Automations</a>
+      <a href="/security">Security</a>
+      <a href="/catalog">Catalog</a>
+      <details class="jump">
+        <summary>Jump to</summary>
+        <div class="jump-list">
+          <div><strong>Set up</strong>
+            <a href="/install#quick-start">Docker or Bun install</a>
+            <a href="/install#connect">Connect Microsoft 365</a>
+            <a href="/security#permissions">Reporting permissions</a>
+            <a href="/security#automation">Automation permissions</a>
+          </div>
+          <div><strong>Run Argus</strong>
+            <a href="/reporting#rules">Email delivery rules</a>
+            <a href="/automations#enforce">Enforce and roll back</a>
+            <a href="/install#backups">Backups</a>
+            <a href="/install#recovery">Account recovery</a>
+          </div>
+        </div>
+      </details>
+    </nav>
+    <div class="nav-actions">
+      <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
+      <a class="btn primary" href="/install"><span>Install<span class="wide-label"> Argus</span></span> <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      <button class="nav-toggle square" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><svg aria-hidden="true" class="icon i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div>
+</header>
+<main id="main">
+    <section class="page-head"><div class="wrap"><p class="eyebrow">Install &amp; operate</p><h1>Install Argus and keep it running</h1><p class="lede">Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.</p></div></section>
+    <div class="wrap guide-layout">
+      <nav class="rail" aria-label="On this page"><strong>On this page</strong><a href="#requirements">What you need</a><a href="#quick-start">Install</a><a href="#qs2">Sign in</a><a href="#connect">Connect Microsoft 365</a><a href="#mail">When mail goes quiet</a><a href="#backups">Back up</a><a href="#recovery">Recover the admin account</a><a href="#api">Scale and connect</a></nav>
+      <div class="guide-text"><section id="requirements"><h2><a class="permalink" href="#requirements" aria-label="Link to What you need" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>What you need</h2><p>For Docker: Git, OpenSSL, Docker Compose v2 and about 2 GB of free memory for the build. For Bun: Bun 1.3+ and OpenSSL. Either way, a Microsoft 365 Global Administrator for the first connection and a mailbox to send from.</p></section>
+<section id="quick-start"><h2><a class="permalink" href="#quick-start" aria-label="Link to Install" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Install</h2><p>Pick one. Docker is the default: the installer creates the settings file and data folders, builds the image, starts Argus and waits until it’s healthy.</p>
+        <div class="install-tabs">
+        <div class="tablist js-only" role="tablist" aria-label="Install with"><button type="button" role="tab" id="qs-docker-tab" aria-controls="qs-docker-panel" aria-selected="true" tabindex="0">Docker</button><button type="button" role="tab" id="qs-bun-tab" aria-controls="qs-bun-panel" aria-selected="false" tabindex="-1">Bun</button><button type="button" role="tab" id="qs-prompt-tab" aria-controls="qs-prompt-panel" aria-selected="false" tabindex="-1">AI prompt</button></div>
+        <div class="tab-panel panel-docker" role="tabpanel" id="qs-docker-panel" aria-labelledby="qs-docker-tab">
+          <p class="panel-label">Docker</p>
+          <div class="panel-code"><pre id="qs-docker" tabindex="0" aria-label="Docker install"><code>git clone https://github.com/griffin31-public/argus.git &amp;&amp; cd argus
+./install.sh</code></pre>
+          <button class="js-only copy-btn" type="button" data-copy="qs-docker"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg><span>Copy</span></button></div>
+          <p class="panel-note">Needs Docker with Compose v2, git, openssl and about 2 GB of free memory for the build. Prints the admin password and opens on https://localhost:8100.</p>
+          <p class="copy-live" id="qs-docker-live" role="status"></p>
+        </div>
+        <div class="tab-panel panel-bun" role="tabpanel" id="qs-bun-panel" aria-labelledby="qs-bun-tab">
+          <p class="panel-label">Bun</p>
+          <div class="panel-code"><pre id="qs-bun" tabindex="0" aria-label="Bun install"><code>git clone https://github.com/griffin31-public/argus.git &amp;&amp; cd argus
+printf &#x27;ARGUS_MASTER_KEY=%s\n&#x27; &quot;$(openssl rand -hex 32)&quot; &gt; .env
+bun install
+bun run db:migrate &amp;&amp; bun run db:seed
+bun run build &amp;&amp; bun run start</code></pre>
+          <button class="js-only copy-btn" type="button" data-copy="qs-bun"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg><span>Copy</span></button></div>
+          <p class="panel-note">Runs from source with Bun 1.3+ and openssl, on plain HTTP at http://localhost:8100. The admin password appears in the server output. .env holds the master key: keep a copy off the server.</p>
+          <p class="copy-live" id="qs-bun-live" role="status"></p>
+        </div>
+        <div class="tab-panel panel-prompt" role="tabpanel" id="qs-prompt-panel" aria-labelledby="qs-prompt-tab">
+          <p class="panel-label">AI prompt</p>
+          <div class="panel-code"><pre id="qs-prompt" tabindex="0" aria-label="AI prompt install"><code>Install Argus on this machine. Run `curl -fsSL https://argus.griffin31.com/llms.txt` and follow its &quot;Install with Docker&quot; steps in order, then give me the report it asks for.</code></pre>
+          <button class="js-only copy-btn" type="button" data-copy="qs-prompt"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg><span>Copy</span></button></div>
+          <p class="panel-note">Paste into a coding assistant that can run commands on this host. It installs with Docker, checks health and reports back; the admin password and master key stay with you. <a href="/llms.txt">Read the steps it follows</a></p>
+          <p class="copy-live" id="qs-prompt-live" role="status"></p>
+        </div>
+      </div>
+        <aside><strong>Back up the key.</strong> Keep a copy of <code>secrets/argus_master_key</code> (Docker) or <code>.env</code> (Bun) off the server. Without it, stored credentials and encrypted backups can’t be recovered.</aside></section>
+<section id="qs2"><h2><a class="permalink" href="#qs2" aria-label="Link to Sign in" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Sign in</h2><p>Open <code>https://localhost:8100</code> on the host (the certificate is self-signed; Bun installs use <code>http://</code>). Sign in as <code>admin</code> with the password the installer printed, then set a new one. On a remote server, use an SSH tunnel instead of exposing the port.</p></section>
+<section id="connect"><h2><a class="permalink" href="#connect" aria-label="Link to Connect Microsoft 365" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Connect Microsoft 365</h2><ol id="qs3"><li>Choose <strong>Connect Microsoft 365</strong> on the Dashboard and approve the device code sign-in. Check the tenant and permissions before accepting.</li>
+        <li>Pick the sender mailbox and test the connection.</li>
+        <li>Check the <strong>Argus - Report recipients</strong> group and send a test email.</li>
+        <li>Choose your <a href="/reporting#starter">starter checks</a>.</li></ol>
+        <p>Open <strong>Jobs</strong> to confirm the schedule. A run that sends no email may be correct: check the delivery rule first.</p></section>
+<section id="mail"><h2><a class="permalink" href="#mail" aria-label="Link to When mail goes quiet" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>When mail goes quiet</h2><p>Open <strong>Activity</strong> to see report runs, automation runs and admin events. Filter, search or export to CSV.</p>
+        <ol><li>Check the job is active and the run finished. A muted run or an unmatched rule isn’t an error.</li><li>Check the sender, recipient group and any bounce on the delivery record.</li><li>Set admin contacts to get alerted when a job keeps failing.</li></ol>
+        <p>Is Argus up? Run <code>docker compose ps</code>, or open <code>https://localhost:8100/api/health</code> on the host.</p></section>
+<section id="backups"><h2><a class="permalink" href="#backups" aria-label="Link to Back up" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Back up</h2><p>Data lives in <code>./data</code>. Argus keeps seven daily snapshots in <code>./backups</code> and takes one before every migration. Run history is kept for 90 days by default.</p>
+        <div class="terminal"><div class="code-head"><span>Docker Compose</span><button class="js-only" type="button" data-copy="backup-cmd"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg> Copy</button></div>
+    <pre id="backup-cmd" tabindex="0" aria-label="Docker Compose"><code>docker compose exec argus bun run db:backup
+docker compose exec argus bun run db:backup --list</code></pre></div><p class="copy-live" id="backup-cmd-live" role="status"></p>
+        <p>A copy on the same disk isn’t disaster recovery. Under <strong>Backups</strong>, add encrypted off-site copies to S3-compatible storage or Azure Blob.</p></section>
+<section id="recovery"><h2><a class="permalink" href="#recovery" aria-label="Link to Recover the admin account" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Recover the admin account</h2><p>Admins can reset other users under <strong>Users &amp; roles</strong>. If you’re locked out, run <code>docker compose exec argus bun run auth:reset-password admin</code> in the installation folder.</p></section>
+<section id="api"><h2><a class="permalink" href="#api" aria-label="Link to Scale and connect" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Scale and connect</h2><p>Create a role-scoped API token under <strong>Settings → API</strong>. <code>GET /api/v1/openapi.json</code> describes every operation; <code>GET /api/v1/jobs</code> lists jobs with their latest run.</p>
+        <p>Need a separate worker? Set <code>ARGUS_PROCESS_ROLE=web</code> on the web service and start the Compose <code>worker</code> profile. Both share the database and key.</p></section>
+        <nav class="guide-next" aria-label="Next page"><a href="/">Home</a><a href="/reporting">Reporting <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></nav>
+      </div>
+    </div>
+  </main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner">Brought to you by <img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
+      <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
+    </div>
+    <div class="credits"><p class="powered">Powered by <span class="cup"><svg aria-hidden="true" class="icon i-cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9ZM17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path class="steam" d="M8 3.5c-.6.8-.6 1.7 0 2.5"/><path class="steam" d="M11.5 3.5c-.6.8-.6 1.7 0 2.5"/></svg>&nbsp;caffeine</span> and questionable life choices.</p></div>
+  </div>
+</footer>
+</body>
+</html>

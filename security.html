@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Microsoft 365 permissions, consent and data security · Argus</title>
+  <meta name="description" content="Who can sign in, what Microsoft 365 permissions Argus uses and where your data goes.">
+  <link rel="canonical" href="https://argus.griffin31.com/security">
+  <meta name="author" content="Griffin31">
+  <meta name="theme-color" content="#101c3d">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Argus">
+  <meta property="og:url" content="https://argus.griffin31.com/security">
+  <meta property="og:title" content="Microsoft 365 permissions, consent and data security · Argus">
+  <meta property="og:description" content="Who can sign in, what Microsoft 365 permissions Argus uses and where your data goes.">
+  <meta property="og:image" content="https://argus.griffin31.com/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Microsoft 365 permissions, consent and data security · Argus">
+  <meta name="twitter:description" content="Who can sign in, what Microsoft 365 permissions Argus uses and where your data goes.">
+  <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-sans-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a>
+    <nav id="nav-links" class="nav-links" aria-label="Primary">
+      <a href="/reporting">Reporting</a>
+      <a href="/automations">Automations</a>
+      <a href="/security" aria-current="page">Security</a>
+      <a href="/catalog">Catalog</a>
+      <details class="jump">
+        <summary>Jump to</summary>
+        <div class="jump-list">
+          <div><strong>Set up</strong>
+            <a href="/install#quick-start">Docker or Bun install</a>
+            <a href="/install#connect">Connect Microsoft 365</a>
+            <a href="/security#permissions">Reporting permissions</a>
+            <a href="/security#automation">Automation permissions</a>
+          </div>
+          <div><strong>Run Argus</strong>
+            <a href="/reporting#rules">Email delivery rules</a>
+            <a href="/automations#enforce">Enforce and roll back</a>
+            <a href="/install#backups">Backups</a>
+            <a href="/install#recovery">Account recovery</a>
+          </div>
+        </div>
+      </details>
+    </nav>
+    <div class="nav-actions">
+      <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
+      <a class="btn primary" href="/install"><span>Install<span class="wide-label"> Argus</span></span> <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      <button class="nav-toggle square" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><svg aria-hidden="true" class="icon i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div>
+</header>
+<main id="main">
+    <section class="page-head"><div class="wrap"><p class="eyebrow">Security</p><h1>Know what you’re granting</h1><p class="lede">Who can sign in, what Microsoft 365 permissions Argus uses and where your data goes.</p></div></section>
+    <div class="wrap guide-layout">
+      <nav class="rail" aria-label="On this page"><strong>On this page</strong><a href="#accounts">Who can sign in</a><a href="#consent">Microsoft 365 consent</a><a href="#permissions">Reporting permissions</a><a href="#automation">Automation permissions</a><a href="#privacy">Where data goes</a></nav>
+      <div class="guide-text"><section id="accounts"><h2><a class="permalink" href="#accounts" aria-label="Link to Who can sign in" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Who can sign in</h2><p>Argus has its own accounts. Add people under <strong>Users &amp; roles</strong> as Admins or Viewers. Viewers can inspect results but can’t administer the installation. New users set their own password at first sign-in.</p></section>
+<section id="consent"><h2><a class="permalink" href="#consent" aria-label="Link to Microsoft 365 consent" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Microsoft 365 consent</h2><p>The first connection uses a device code to create the Reporting app. Later consent steps use Authorization Code with PKCE. Scheduled checks run with application credentials, not an administrator’s session.</p></section>
+<section id="permissions"><h2><a class="permalink" href="#permissions" aria-label="Link to Reporting permissions" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Reporting permissions</h2><p>The catalog declares 17 read permissions across all reports. A single job needs only its report’s permissions.</p>
+        <div class="disclosures"><details><summary>All reporting read permissions</summary><ul class="scopes"><li><code>(depends on endpoint)</code></li><li><code>Application.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>CustomSecAttributeAuditLogs.Read.All</code></li><li><code>DeviceManagementManagedDevices.Read.All</code></li><li><code>Directory.Read.All</code></li><li><code>IdentityRiskEvent.Read.All</code></li><li><code>IdentityRiskyServicePrincipal.Read.All</code></li><li><code>IdentityRiskyUser.Read.All</code></li><li><code>LicenseAssignment.Read.All</code></li><li><code>Organization.Read.All</code></li><li><code>Policy.Read.ConditionalAccess</code></li><li><code>Reports.Read.All</code></li><li><code>SecurityAlert.Read.All</code></li><li><code>SecurityEvents.Read.All</code></li><li><code>User.Read.All</code></li><li><code>UserAuthenticationMethod.Read.All</code></li></ul></details></div>
+        <p>Sending email also uses <code>Mail.Send</code>. Restrict the app to its sender mailbox in Exchange. Managing Entra groups from Argus adds <code>Group.ReadWrite.All</code>.</p></section>
+<section id="automation"><h2><a class="permalink" href="#automation" aria-label="Link to Automation permissions" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Automation permissions</h2><p>The Automation app is a separate registration because it can make changes. A new registration requests all 31 catalog permissions by default. Review the actual grants in Entra.</p>
+        <div class="disclosures"><details><summary>All automation permissions</summary><ul class="scopes"><li><code>Application.Read.All</code></li><li><code>Application.ReadWrite.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>DelegatedPermissionGrant.ReadWrite.All</code></li><li><code>Device.Read.All</code></li><li><code>Device.ReadWrite.All</code></li><li><code>DeviceManagementManagedDevices.PrivilegedOperations.All</code></li><li><code>DeviceManagementManagedDevices.Read.All</code></li><li><code>DeviceManagementManagedDevices.ReadWrite.All</code></li><li><code>Directory.Read.All</code></li><li><code>Group.Create</code></li><li><code>Group.Read.All</code></li><li><code>Group.ReadWrite.All</code></li><li><code>GroupMember.Read.All</code></li><li><code>GroupMember.ReadWrite.All</code></li><li><code>IdentityRiskyServicePrincipal.ReadWrite.All</code></li><li><code>IdentityRiskyUser.ReadWrite.All</code></li><li><code>LicenseAssignment.ReadWrite.All</code></li><li><code>MailboxSettings.ReadWrite</code></li><li><code>Organization.Read.All</code></li><li><code>Policy.Read.All</code></li><li><code>Policy.ReadWrite.Authorization</code></li><li><code>Policy.ReadWrite.ConditionalAccess</code></li><li><code>RoleManagement.Read.Directory</code></li><li><code>RoleManagement.ReadWrite.Directory</code></li><li><code>User-LifeCycleInfo.Read.All</code></li><li><code>User.DeleteRestore.All</code></li><li><code>User.EnableDisableAccount.All</code></li><li><code>User.Read.All</code></li><li><code>User.ReadWrite.All</code></li><li><code>User.RevokeSessions.All</code></li></ul></details></div>
+        <aside><strong>Review high-privilege permissions</strong><p><code>RoleManagement.ReadWrite.Directory</code> and <code>Application.ReadWrite.All</code> allow changes to directory roles and applications across your tenant. Review whether you need them and restrict who can manage the Automation app registration.</p></aside></section>
+<section id="privacy"><h2><a class="permalink" href="#privacy" aria-label="Link to Where data goes" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Where data goes</h2><p>Run history stays in a SQLite database on your host. Stored credentials are encrypted with AES-256-GCM. Data leaves the host only through email, webhooks and off-site backups you configure. See the <a href="/disclaimer#privacy">data handling notice</a>.</p></section>
+        <nav class="guide-next" aria-label="Next page"><a href="/">Home</a><a href="/install">Install &amp; operate <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></nav>
+      </div>
+    </div>
+  </main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner">Brought to you by <img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
+      <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
+    </div>
+    <div class="credits"><p class="powered">Powered by <span class="cup"><svg aria-hidden="true" class="icon i-cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9ZM17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path class="steam" d="M8 3.5c-.6.8-.6 1.7 0 2.5"/><path class="steam" d="M11.5 3.5c-.6.8-.6 1.7 0 2.5"/></svg>&nbsp;caffeine</span> and questionable life choices.</p></div>
+  </div>
+</footer>
+</body>
+</html>
