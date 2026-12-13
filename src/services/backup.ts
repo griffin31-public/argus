@@ -56,7 +56,6 @@ export interface BackupPayload {
     organizationDisplayName?: string | null;
     organizationLogo?: string | null;
     alertThreshold?: number;
-    suppressEmptyReports?: boolean;
     protectedPrincipals?: ProtectedPrincipal[];
     protectedMode?: "report" | "skip";
   };
@@ -80,7 +79,6 @@ export function exportBackup(): BackupPayload {
       organizationDisplayName: s.organizationDisplayName ?? null,
       organizationLogo: s.organizationLogo ?? null,
       alertThreshold: s.alertThreshold,
-      suppressEmptyReports: s.suppressEmptyReports,
       protectedPrincipals: s.protectedPrincipals,
       protectedMode: s.protectedMode,
     },
@@ -99,6 +97,7 @@ function assertValid(p: unknown): asserts p is BackupPayload {
   }
   if (b.alerts !== undefined) {
     if (!Array.isArray(b.alerts)) throw new ValidationError("alerts must be an array");
+    if (b.alerts.some((a) => a?.pendingEmails !== undefined && (!Array.isArray(a.pendingEmails) || a.pendingEmails.some((e) => typeof e !== "string")))) throw new ValidationError("Invalid held addresses");
     if (b.alerts.some((a) => !a?.id || !a.name || !a.covers || !a.when)) throw new ValidationError("Every alert needs an id, name, covers and when");
   }
   if (b.recipientGroups !== undefined) {
@@ -124,7 +123,6 @@ const IMPORTABLE_SETTINGS = [
   "organizationDisplayName",
   "organizationLogo",
   "alertThreshold",
-  "suppressEmptyReports",
   "protectedPrincipals",
   "protectedMode",
 ] as const satisfies readonly (keyof BackupPayload["settings"])[];
@@ -240,7 +238,7 @@ function bundleAlerts(p: BackupPayload): Alert[] {
     ...(p.automationPolicies ?? []).map((a) => item("automation", a, POLICY_WHEN[a.notifyOn ?? ""] ?? "found")),
   ];
   const fallback = { recipients: p.settings?.globalRecipients ?? [], groupIds: p.settings?.globalRecipientGroupIds ?? [] };
-  const users = usersDao.list().flatMap((u) => (u.email ? [{ id: u.id, email: u.email }] : []));
+  const users = usersDao.list().flatMap((u) => (u.email ? [{ id: u.id, email: u.email, disabled: Boolean(u.disabledAt) }] : []));
   const now = new Date().toISOString();
   return convertLegacyRecipients(items, groups, fallback, p.settings?.adminContacts ?? [], users, alertsDao.list().map((a) => a.name)).map(
     (a) => ({ ...a, createdAt: now, updatedAt: now }),
@@ -351,7 +349,7 @@ export function importBackup(
     }
     // Alerts last: they name the jobs and policies above. A name already used by another alert gets " (imported)".
     for (const a of importedAlerts) {
-      const input = { name: a.name, covers: a.covers, userIds: a.userIds, emails: a.emails, when: a.when };
+      const input = { name: a.name, covers: a.covers, userIds: a.userIds, emails: a.emails, pendingEmails: a.pendingEmails ?? alertById.get(a.id)?.pendingEmails ?? [], when: a.when };
       const clash = alertByName.get(a.name.trim().toLowerCase());
       const name = clash && clash.id !== a.id ? `${a.name.slice(0, 109)} (imported)` : a.name;
       const saved = alertById.has(a.id)

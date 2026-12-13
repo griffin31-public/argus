@@ -5,7 +5,7 @@ import { settingsDao } from "@/db/dao/settings";
 import { auditDao } from "@/db/dao/audit";
 import { effectiveSender } from "@/services/graph/capabilities";
 import { deliveryPreflight } from "@/services/job-readiness";
-import { failureRecipients } from "@/services/alerts/recipients";
+import { alertRecipients, failureRecipients } from "@/services/alerts/recipients";
 import { buildFailureAlertEmail, consecutiveFailures } from "./alerts";
 import type { EmailTransport } from "./email";
 
@@ -40,11 +40,25 @@ export type IncidentOutcome =
   | { action: "opened" | "retried"; notify: "accepted" | "failed" | "suppressed" | "pending" };
 
 /** Call after a run finalizes as failed. */
-export async function onRunFailed(job: Job, failed: Execution, deps: IncidentDeps): Promise<IncidentOutcome> {
+export async function notifyReportFailure(job: Job, failed: Execution, deps: IncidentDeps): Promise<void> {
+  const recipients = alertRecipients({ kind: "report", id: job.id, found: false, failed: true });
+  if (!recipients.length) return;
+  // Escalation replaces this run's notice, never sends a second copy.
+  const outcome = await onRunFailed(job, failed, deps, recipients);
+  if (outcome.action !== "none" && outcome.notify !== "suppressed") return;
+  const settings = settingsDao.get();
+  if (!(deps.canSendEmail ?? deliveryPreflight(settings).canDeliver)) return;
+  await deps.email.send(buildFailureAlertEmail({
+    jobName: job.name, recipients, from: effectiveSender(settings).address ?? "",
+    consecutiveFailures: outcome.action === "opened" ? settings.alertThreshold : undefined,
+    replyTo: settings.replyTo ?? undefined,
+  }));
+}
+
+export async function onRunFailed(job: Job, failed: Execution, deps: IncidentDeps, recipients = failureRecipients("report", job.id)): Promise<IncidentOutcome> {
   const settings = settingsDao.get();
   const threshold = settings.alertThreshold;
   if (threshold <= 0) return { action: "none" };
-  const recipients = failureRecipients("report", job.id);
   if (recipients.length === 0) return { action: "none" };
 
   const now = (deps.now ?? (() => new Date()))();
@@ -113,7 +127,7 @@ async function attempt(
       buildFailureAlertEmail({
         jobName: job.name,
         consecutiveFailures: streak,
-        errorMessage: failed.errorMessage,
+        // Report subscribers are not necessarily administrators; keep diagnostics in Argus.
         recipients,
         from: effectiveSender(settings).address ?? "",
         replyTo: settings.replyTo ?? undefined,

@@ -64,7 +64,7 @@ describe("backup (P5)", () => {
   });
 
   test("round-trips maintenance windows and alerting settings", () => {
-    settingsDao.update({ alertThreshold: 3, suppressEmptyReports: false });
+    settingsDao.update({ alertThreshold: 3 });
     const win = maintenanceWindowsDao.create({
       name: "Weekly Patch",
       kind: "recurring",
@@ -77,16 +77,16 @@ describe("backup (P5)", () => {
     const snapshot = exportBackup();
     expect(snapshot.maintenanceWindows?.some((w) => w.id === win.id)).toBe(true);
     expect(snapshot.settings.alertThreshold).toBe(3);
-    expect(snapshot.settings.suppressEmptyReports).toBe(false);
+    expect(snapshot.settings).not.toHaveProperty("suppressEmptyReports");
 
     maintenanceWindowsDao.delete(win.id);
-    settingsDao.update({ alertThreshold: 0, suppressEmptyReports: true });
+    settingsDao.update({ alertThreshold: 0 });
 
     const res = importBackup(snapshot);
     expect(res.maintenanceWindows).toBeGreaterThanOrEqual(1);
     expect(maintenanceWindowsDao.findById(win.id)?.name).toBe("Weekly Patch");
     expect(settingsDao.get().alertThreshold).toBe(3);
-    expect(settingsDao.get().suppressEmptyReports).toBe(false);
+    expect(settingsDao.get()).not.toHaveProperty("suppressEmptyReports");
   });
 
   test("rolls back atomically if an imported maintenance window is invalid", () => {

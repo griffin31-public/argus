@@ -128,7 +128,6 @@ describe("runJob", () => {
   });
 
   test("empty report (0 items) is suppressed, not emailed (default)", async () => {
-    settingsDao.update({ suppressEmptyReports: true });
     const job = makeJob({ conditionalRules: { mode: "always" } });
     const email = capturingEmail();
     const exec = await runJob(job, { transport: transportWith([]), email: email.transport, canSendEmail: true });
@@ -138,14 +137,12 @@ describe("runJob", () => {
     expect(email.sent).toHaveLength(0);
   });
 
-  test("empty report IS emailed when suppression is off", async () => {
-    settingsDao.update({ suppressEmptyReports: false });
+  test("Found never sends empty results for an always condition", async () => {
     const job = makeJob({ conditionalRules: { mode: "always" } });
     const email = capturingEmail();
     const exec = await runJob(job, { transport: transportWith([]), email: email.transport, canSendEmail: true });
-    expect(exec.status).toBe("success");
-    expect(exec.emailSent).toBe(true);
-    settingsDao.update({ suppressEmptyReports: true }); // restore default
+    expect(email.sent).toHaveLength(0);
+    expect(exec.emailSent).toBe(false);
   });
 
   test("no alert covers the job: suppressed, no send", async () => {
@@ -173,7 +170,6 @@ describe("runJob", () => {
   });
 
   test("an every-run alert emails an empty report too", async () => {
-    settingsDao.update({ suppressEmptyReports: true });
     const job = makeJob({}, "every_run");
     const email = capturingEmail();
     const exec = await runJob(job, { transport: transportWith([]), email: email.transport, canSendEmail: true });
@@ -182,7 +178,6 @@ describe("runJob", () => {
   });
 
   test("a found alert emails only when the condition passes and the report isn't empty", async () => {
-    settingsDao.update({ suppressEmptyReports: true });
     const deps = (rows: unknown[], email: EmailTransport) => ({ transport: transportWith(rows), email, canSendEmail: true });
 
     const passing = capturingEmail();
@@ -445,3 +440,18 @@ describe("runJob", () => {
     maintenanceWindowsDao.delete(win.id); // isolation
   });
 });
+for (const threshold of [0, 3]) {
+  test(`report failures reach overlapping alerts once per run, threshold ${threshold}`, async () => {
+    settingsDao.update({ alertThreshold: threshold });
+    const job = makeJob({}, "failed", ["ops@example.org", "fail@example.org"]);
+    alertsDao.create({ name: `all ${job.id}`, covers: { all:false, kinds:[], ids:{report:[job.id],automation:[],investigation:[]} }, userIds:[], emails:["OPS@example.org", "all@example.org"], when:"every_run" });
+    const email = capturingEmail();
+    for (let i = 1; i <= 4; i++) {
+      const exec = await runJob(job, {transport:{get:async()=>{throw new Error("test failure")}},email:email.transport,canSendEmail:true});
+      expect(exec.status).toBe("failed");
+      expect(email.sent).toHaveLength(i);
+      expect([...email.sent[i-1].to].sort()).toEqual(["all@example.org","fail@example.org","ops@example.org"]);
+      expect(email.sent[i-1].subject.includes("×")).toBe(i === threshold);
+    }
+  });
+}

@@ -35,6 +35,7 @@ export function AlertPanel({
   const [emails, setEmails] = useState<string[]>(alert?.emails ?? []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState<Map<string, string>>(new Map());
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function save(e: React.FormEvent) {
@@ -42,7 +43,9 @@ export function AlertPanel({
     if (!name.trim()) return setError("Give the alert a name.");
     setBusy(true);
     setError(null);
-    const body = { name: name.trim(), when, covers: cov, userIds, emails };
+    const approved = [...review].filter(([, choice]) => choice === "approve").map(([address]) => address);
+    const body = { name: name.trim(), when, covers: cov, userIds,
+      emails: [...new Set([...emails, ...approved])], reviewedEmails: [...review.keys()] };
     const r = alert
       ? await call(`/api/alerts/${alert.id}`, { method: "PUT", body: JSON.stringify(body) })
       : await call("/api/alerts", { method: "POST", body: JSON.stringify(body) });
@@ -100,6 +103,26 @@ export function AlertPanel({
           <CoversList covers={cov} items={targets} onChange={setCov} />
         </PanelSection>
 
+        {alert && alert.pendingEmails?.length > 0 && (
+          <PanelSection title="Review recipients">
+            <p className="text-sm text-fg-muted">These addresses matched disabled accounts during upgrade. Mail is on hold. Approving an address does not enable the account.</p>
+            {alert.pendingEmails.map((address) => (
+              <label key={address} className="block break-all text-sm">
+                {address}
+                <Select aria-label={`Review ${address}`} value={review.get(address) ?? "hold"} onChange={(e) => {
+                  const next = new Map(review);
+                  if (e.target.value === "hold") next.delete(address);
+                  else next.set(address, e.target.value);
+                  setReview(next);
+                }}>
+                  <option value="hold">Keep on hold</option>
+                  <option value="approve">Approve as an email address</option>
+                  <option value="remove">Remove from this alert</option>
+                </Select>
+              </label>
+            ))}
+          </PanelSection>
+        )}
         <PanelSection title="People">
           <UserPicker users={users} selected={userIds} onChange={setUserIds} />
           <EmailList emails={emails} onChange={setEmails} />

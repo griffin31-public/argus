@@ -99,6 +99,7 @@ export const alerts = sqliteTable("alerts", {
     .$type<AlertCovers>()
     .notNull()
     .default({ all: false, kinds: [], ids: { report: [], automation: [], investigation: [] } }),
+  pendingEmails: text("pending_emails", { mode: "json" }).$type<string[]>().notNull().default([]),
   userIds: text("user_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
   emails: text("emails", { mode: "json" }).$type<Recipients>().notNull().default([]),
   when: text("when", { enum: ["every_run", "found", "failed"] }).$type<AlertWhen>().notNull().default("found"),
@@ -298,10 +299,8 @@ export const settings = sqliteTable("settings", {
   // Optional PNG/JPEG/GIF data URL shown alongside the Argus logo in report emails.
   organizationLogo: text("organization_logo"),
   missingPermissions: text("missing_permissions", { mode: "json" }).$type<string[]>().notNull().default([]),
-  // Failure email: sent to "only on failure" alerts after this many failures in a row (0 = off).
+  // Escalation details after consecutive failures (0 disables escalation only).
   alertThreshold: integer("alert_threshold").notNull().default(0),
-  // When true (default), a report run with 0 items is suppressed instead of emailed.
-  suppressEmptyReports: integer("suppress_empty_reports", { mode: "boolean" }).notNull().default(true),
   // Accounts and apps no automation may change, and how runs show them ("report": a skipped line, "skip": only a count).
   protectedPrincipals: text("protected_principals", { mode: "json" }).$type<ProtectedPrincipal[]>().notNull().default([]),
   protectedMode: text("protected_mode", { enum: ["report", "skip"] }).notNull().default("report"),

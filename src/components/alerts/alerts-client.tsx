@@ -132,6 +132,7 @@ export function AlertsClient() {
                     {isAdmin ? (
                       <button type="button" className="text-left text-fg hover:underline">
                         {a.name}
+                        {a.pendingEmails?.length > 0 && <span className="ml-2 text-xs text-fg-muted">Review recipients ({a.pendingEmails.length})</span>}
                       </button>
                     ) : (
                       <span className="text-fg">{a.name}</span>

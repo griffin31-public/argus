@@ -43,6 +43,8 @@ beforeAll(() => {
   db.run("INSERT INTO recipient_groups (id, name, static_members, cached_entra_members) VALUES ('g1', 'Security team', ?, ?)", [j(["ada@contoso.com"]), j([{ displayName: "Bo", email: "bo@contoso.com", source: "entra" }])]);
   const job = (id: string, name: string, recipients: string[], groups: string[]) =>
     db.run("INSERT INTO jobs (id, name, report_type, schedule_type, recipients, recipient_group_ids) VALUES (?, ?, 'x', 'preset', ?, ?)", [id, name, j(recipients), j(groups)]);
+  db.run("INSERT INTO users (id, username, password_hash, email, disabled_at) VALUES ('off', 'old', 'x', 'off@example.org', '2026-01-01')");
+  job("held", "Review", ["off@example.org", "ok@example.org"], []);
   job("j1", "Risky users", [], ["g1"]);
   job("j2", "MFA registration", [], ["g1"]);
   job("j3", "Guests", ["lead@contoso.com"], []);
@@ -65,6 +67,25 @@ afterAll(() => {
 });
 
 describe("upgrade to Alerts", () => {
+  test("disabled matches stay held until reviewed, even after account reactivation", async () => {
+    const { alertsDao } = await import("../src/db/dao/alerts");
+    const { anyAlertRecipients } = await import("../src/services/alerts/recipients");
+    const a = alertsDao.findByName("Review")!;
+    expect(a.pendingEmails).toEqual(["off@example.org"]);
+    expect(a.userIds).toEqual([]);
+    getRawDb().run("UPDATE users SET disabled_at=NULL WHERE id='off'");
+    expect(anyAlertRecipients("report", "held").sort()).toEqual(["ok@example.org", "ops@contoso.com"]);
+    const { GET: list } = await import("../src/app/api/alerts/route");
+    const viewer = new Request("http://localhost/api/alerts", {headers:{"x-argus-role":"viewer"}});
+    expect(await (await list(viewer)).text()).not.toContain("off@example.org");
+    const { PUT } = await import("../src/app/api/alerts/[id]/route");
+    const update = (body: object) => PUT(new Request("http://localhost/api/alerts/" + a.id, { method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) }), {params:Promise.resolve({id:a.id})});
+    expect((await update({name:"Still held"})).ok).toBe(true);
+    expect(alertsDao.findById(a.id)?.pendingEmails).toEqual(["off@example.org"]);
+    expect((await update({reviewedEmails:["off@example.org"], emails:["ok@example.org","off@example.org"]})).ok).toBe(true);
+    expect(alertsDao.findById(a.id)?.pendingEmails).toEqual([]);
+    expect(anyAlertRecipients("report", "held")).toContain("off@example.org");
+  });
   test("jobs sharing one group share one alert named after it; members are expanded and matched to users", () => {
     const a = alerts.get("Security team")!;
     expect(a.when).toBe("found");

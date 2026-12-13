@@ -26,7 +26,8 @@ function peopleOf(list: Alert[]): string[] {
   const userIds = [...new Set(list.flatMap((a) => a.userIds))];
   const userEmails = userIds.length > 0 ? usersDao.activeEmails(userIds) : new Map<string, string>();
   const emails = list.flatMap((a) => [...a.userIds.flatMap((id) => userEmails.get(id) ?? []), ...a.emails]);
-  return normalizeEmails(emails);
+  const held = new Set(list.flatMap((a) => a.pendingEmails ?? []));
+  return normalizeEmails(emails).filter((email) => !held.has(email));
 }
 
 /** The people of every alert covering this run that fires for it. */
