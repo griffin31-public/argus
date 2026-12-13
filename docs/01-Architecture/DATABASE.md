@@ -74,7 +74,7 @@ UTC strings; JSON columns use `text({ mode: "json" })` with a typed `$type<T>()`
 - **`logs`**: `id`, `execution_id`, `level`, `message`, `timestamp`
 - **`execution_rows`**: `id`, `execution_id`, `job_id`, `row_key`, `row_data`, `created_at`
 - **`baselines`**: `id`, `job_id`, `metric_name`, `metric_value`, `window_days`, `calculated_at`
-- **`alerts`**: `id`, `name`, `covers`, `user_ids`, `emails`, `when`, `created_at`, `updated_at`
+- **`alerts`**: `id`, `name`, `covers`, `user_ids`, `emails`, `pending_emails`, `when`, `created_at`, `updated_at`
 - **`alert_incidents`**: `id`, `job_id`, `opened_at`, `closed_at`, `failure_count`, `last_execution_id`, `notify_status`, `notify_attempts`, `last_attempt_at`, `next_attempt_at`, `last_error`, `suppression_reason`
 - **`maintenance_windows`**: `id`, `name`, `kind`, `day_of_week`, `start_minute`, `end_minute`, `starts_at`, `ends_at`, `enabled`, `created_at`, `updated_at`
 - **`automation_policies`**: `id`, `name`, `description`, `automation_type`, `mode`, `params`, `schedule_type`, `schedule_preset`, `cron_expression`, `max_actions_per_run`, `tags`, `status`, `snoozed_until`, `created_at`, `updated_at`
@@ -92,7 +92,7 @@ UTC strings; JSON columns use `text({ mode: "json" })` with a typed `$type<T>()`
 - **`vault`**: `id`, `key`, `value`, `iv`, `tag`, `updated_at`
 - **`integrations`**: `id`, `provider`, `name`, `status`, `config`, `last_health_check`, `error_message`, `created_at`, `updated_at`
 - **`webhooks`**: `id`, `integration_id`, `name`, `url`, `secret`, `include_full_html`, `payload_template`, `enabled`, `last_delivery_status`, `last_delivery_at`, `created_at`, `updated_at`
-- **`settings`**: `id`, `master_key_hash`, `last_permission_check`, `permission_status`, `language`, `timezone`, `retention_days`, `from_address`, `reply_to`, `organization_display_name`, `organization_logo`, `missing_permissions`, `alert_threshold`, `suppress_empty_reports`
+- **`settings`**: `id`, `master_key_hash`, `last_permission_check`, `permission_status`, `language`, `timezone`, `retention_days`, `from_address`, `reply_to`, `organization_display_name`, `organization_logo`, `missing_permissions`, `alert_threshold`
 
 ---
 

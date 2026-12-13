@@ -22,7 +22,6 @@ interface GeneralState {
   detectedOrganizationName: string;
   organizationLogo: string | null;
   alertThreshold: string;
-  suppressEmptyReports: boolean;
   appVersion: string;
   masterKeyPresent: boolean;
 }
@@ -36,7 +35,6 @@ const EMPTY: GeneralState = {
   detectedOrganizationName: "",
   organizationLogo: null,
   alertThreshold: "0",
-  suppressEmptyReports: true,
   appVersion: "—",
   masterKeyPresent: true,
 };
@@ -126,7 +124,6 @@ export default function GeneralSettingsPage() {
           detectedOrganizationName: d.detectedOrganizationName ?? "",
           organizationLogo: d.organizationLogo ?? null,
           alertThreshold: String(d.alertThreshold ?? 0),
-          suppressEmptyReports: d.suppressEmptyReports ?? true,
           appVersion: d.appVersion ?? "—",
           masterKeyPresent: d.masterKeyPresent ?? true,
         });
@@ -213,7 +210,6 @@ export default function GeneralSettingsPage() {
         organizationDisplayName: state.organizationDisplayName.trim() || null,
         organizationLogo: state.organizationLogo,
         alertThreshold: Number(state.alertThreshold) || 0,
-        suppressEmptyReports: state.suppressEmptyReports,
       }),
     });
     const body = await res.json();
@@ -294,7 +290,7 @@ export default function GeneralSettingsPage() {
         />
         <SettingsRow
           title="Failure email and history"
-          value={`${threshold ? `After ${threshold} ${threshold === 1 ? "failure" : "failures in a row"}` : "No failure email"} · keep ${state.retentionDays} days`}
+          value={`${threshold ? `After ${threshold} ${threshold === 1 ? "failure" : "failures in a row"}` : "Escalation off"} · keep ${state.retentionDays} days`}
           onOpen={() => setPanel("alerts")}
           testId="row-alerts"
         />
@@ -451,14 +447,14 @@ export default function GeneralSettingsPage() {
       {panel === "alerts" && (
         <SidePanel testId="alerts-panel" title="Failure email and history" subtitle="When Argus tells you something is wrong" onClose={close} footer={saveBar}>
           <div>
-            <Label>Failure email after N failures in a row</Label>
+            <Label>Include escalation details after consecutive report failures</Label>
             <Select value={state.alertThreshold} onChange={(e) => setState((s) => ({ ...s, alertThreshold: e.target.value }))} data-testid="alert-threshold">
               {[...new Set(["0", "1", "3", "5", "10", state.alertThreshold])].map((v) => (
-                <option key={v} value={v}>{v === "0" ? "Never" : v === "1" ? "After 1 failure" : `After ${v} failures in a row`}</option>
+                <option key={v} value={v}>{v === "0" ? "Escalation off" : v === "1" ? "After 1 failure" : `After ${v} failures in a row`}</option>
               ))}
             </Select>
             <p className="mt-1 text-[12px] text-fg-muted">
-              Goes to alerts set to &lsquo;Only on failure&rsquo;.{" "}
+              Every run and Only on failure still notify immediately, even with escalation off.{" "}
               <Link href="/alerts" className="text-primary-press hover:underline">Alerts</Link>
             </p>
           </div>
@@ -471,13 +467,6 @@ export default function GeneralSettingsPage() {
             </Select>
             <p className="mt-1 text-[12px] text-fg-muted">Older runs are deleted every night. The audit log is kept a year or more.</p>
           </div>
-          <label className="flex cursor-pointer items-start gap-2.5">
-            <input type="checkbox" checked={state.suppressEmptyReports} onChange={(e) => setState((s) => ({ ...s, suppressEmptyReports: e.target.checked }))} className="mt-0.5 h-4 w-4 accent-accent" data-testid="suppress-empty" />
-            <span>
-              <span className="text-sm text-fg">Don&apos;t email empty reports</span>
-              <span className="mt-0.5 block text-[12px] text-fg-muted">When a run finds nothing, no email goes out. Applies to every report.</span>
-            </span>
-          </label>
         </SidePanel>
       )}
 

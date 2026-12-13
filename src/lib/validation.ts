@@ -155,7 +155,6 @@ export const settingsInputSchema = z.object({
   organizationLogo: organizationLogoSchema.nullable().optional(),
   // Failure alerts: notify admins after N consecutive failures (0 = disabled).
   alertThreshold: z.number().int().min(0).max(50).optional(),
-  suppressEmptyReports: z.boolean().optional(),
   protectedPrincipals: protectedPrincipalsSchema.optional(),
   protectedMode: z.enum(["report", "skip"]).optional(),
 });
@@ -247,7 +246,9 @@ export const alertInputSchema = z.object({
   when: z.enum(["every_run", "found", "failed"]),
 });
 
-export const alertUpdateSchema = partialPatch(alertInputSchema);
+export const alertUpdateSchema = partialPatch(alertInputSchema).extend({
+  reviewedEmails: z.array(z.string().trim().toLowerCase()).optional(),
+});
 
 export const mailboxActionSchema = z.discriminatedUnion("action", [
   z.object({

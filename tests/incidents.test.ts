@@ -61,16 +61,17 @@ async function run(jobId: string, transport: GraphTransport, mail: ReturnType<ty
 }
 
 describe("failure-alert incidents (H7)", () => {
-  test("one alert per streak: opens at the threshold, silent for later failures, closes on recovery", async () => {
+  test("one escalation per streak plus per-run notices, closes on recovery", async () => {
     const job = mkJob("Streak job");
     const mail = mailbox();
     await run(job.id, failing, mail);
-    expect(mail.sent).toHaveLength(0);
-    await run(job.id, failing, mail);
     expect(mail.sent).toHaveLength(1);
+    await run(job.id, failing, mail);
+    expect(mail.sent).toHaveLength(2);
     expect(mail.sent[0].to).toEqual(["admin@contoso.com"]);
     for (let i = 0; i < 4; i++) await run(job.id, failing, mail);
-    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent).toHaveLength(6);
+    expect(mail.sent.filter((m) => m.subject.includes("×"))).toHaveLength(1);
     const open = alertIncidentsDao.openForJob(job.id)!;
     expect(open.notifyStatus).toBe("accepted");
     expect(open.failureCount).toBe(6);
@@ -92,30 +93,32 @@ describe("failure-alert incidents (H7)", () => {
 
     const fixed = mailbox();
     await run(job.id, failing, fixed, 60_000); // before backoff: no retry
-    expect(fixed.sent).toHaveLength(0);
-    await run(job.id, failing, fixed, backoffMs(1)); // after backoff: retried and accepted
     expect(fixed.sent).toHaveLength(1);
+    await run(job.id, failing, fixed, backoffMs(1)); // after backoff: retried and accepted
+    expect(fixed.sent).toHaveLength(2);
+    expect(fixed.sent[0].subject).not.toContain("×");
+    expect(fixed.sent[1].subject).toContain("×");
     inc = alertIncidentsDao.openForJob(job.id)!;
     expect(inc.notifyStatus).toBe("accepted");
     expect(inc.notifyAttempts).toBe(2);
   });
 
-  test("a new streak inside the cooldown is recorded but not emailed", async () => {
+  test("cooldown limits escalation, not per-run mail", async () => {
     const job = mkJob("Flapping job");
     const mail = mailbox();
     await run(job.id, failing, mail);
     await run(job.id, failing, mail);
-    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent).toHaveLength(2);
     await run(job.id, working, mail);
     await run(job.id, failing, mail);
     await run(job.id, failing, mail);
-    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent).toHaveLength(4);
     expect(alertIncidentsDao.openForJob(job.id)!.notifyStatus).toBe("suppressed");
 
     await run(job.id, working, mail);
     await run(job.id, failing, mail, ALERT_COOLDOWN_MS);
     await run(job.id, failing, mail);
-    expect(mail.sent).toHaveLength(2);
+    expect(mail.sent).toHaveLength(6);
   });
 
   test("backoff grows and is capped", () => {

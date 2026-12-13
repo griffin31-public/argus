@@ -3,7 +3,7 @@ import { effectiveSender } from "@/services/graph/capabilities";
 import type { GraphTransport } from "@/services/graph/client";
 import { liveGraphTransport } from "@/services/graph/client";
 import { type EmailTransport, liveEmailTransport } from "@/services/dispatch/email";
-import { onRunFailed, onRunRecovered } from "@/services/dispatch/incidents";
+import { notifyReportFailure, onRunRecovered } from "@/services/dispatch/incidents";
 import { getReport } from "@/services/reports/registry";
 import { detectAnomaly, computeTrend } from "@/services/report-engine/baseline";
 import { evaluateCondition } from "@/services/report-engine/conditions";
@@ -281,11 +281,11 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
 
     // 7. Deliver or suppress. Alerts decide who gets the email (DESIGN.md → Alerts):
     // "every run" alerts get it even when the condition didn't pass.
-    const emptySuppressed = decision.send && summary.count === 0 && settings.suppressEmptyReports;
+    const emptySuppressed = decision.send && summary.count === 0;
     const found = decision.send && !emptySuppressed;
     const recipients = mute.muted ? [] : (deps.resolveRecipients ?? alertRecipients)({ kind: "report", id: job.id, found, failed: false });
     const send = recipients.length > 0;
-    // Empty reports: don't email a 0-item run when suppression is on (default). Applies to every report.
+    // Every run still receives an empty result.
     if (emptySuppressed && !send) {
       log("info", "Empty report (0 items) — email suppressed");
       return finalize("suppressed", {
@@ -411,9 +411,13 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       endedAt: now().toISOString(),
       deliveryStatus: deliveryAttempted ? "failed" : "not_attempted",
     });
-    await onRunFailed(job, failed, { email, now, canSendEmail: deps.canSendEmail }).catch(() => {
-      /* alert delivery is best-effort — never mask the original failure */
-    });
+    try {
+      if (!isMuted(maintenanceWindowsDao.listEnabled(), now(), settingsDao.get().timezone).muted) {
+        await notifyReportFailure(job, failed, { email, now, canSendEmail: deps.canSendEmail });
+      }
+    } catch {
+      log("warning", "Failure notification could not be sent");
+    }
     return failed;
   }
 }

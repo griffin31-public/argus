@@ -22,6 +22,7 @@ export interface ConvertedAlert {
   name: string;
   covers: AlertCovers;
   userIds: string[];
+  pendingEmails: string[];
   emails: string[];
   when: AlertWhen;
 }
@@ -85,7 +86,7 @@ export function readLegacyRecipients(db: Database): ConvertedAlert[] | null {
   read("automation_policies", "automation", (r) => POLICY_WHEN[String(r.notify_on)] ?? "found");
   read("agents", "investigation", (r) => (String(r.notify_on) in AGENT_WHEN ? AGENT_WHEN[String(r.notify_on)] : "found"));
 
-  const users = (hasColumn(db, "users", "email") ? rows("users") : []).flatMap((u) => (typeof u.email === "string" && u.email ? [{ id: String(u.id), email: u.email }] : []));
+  const users = (hasColumn(db, "users", "email") ? rows("users") : []).flatMap((u) => (typeof u.email === "string" && u.email ? [{ id: String(u.id), email: u.email, disabled: Boolean(u.disabled_at) || u.auth_source === "entra" }] : []));
   return convertLegacyRecipients(items, groups, fallback, json<string[]>(settings.admin_contacts, []), users);
 }
 
@@ -102,7 +103,7 @@ export function convertLegacyRecipients(
   groups: Map<string, LegacyGroup>,
   fallback: { recipients: string[]; groupIds: string[] },
   adminContacts: string[],
-  users: { id: string; email: string }[],
+  users: { id: string; email: string; disabled?: boolean }[],
   takenNames: string[] = [],
 ): ConvertedAlert[] {
   const byKey = new Map<string, { emails: string[]; when: AlertWhen; members: LegacyItem[]; groupNames: Set<string> }>();
@@ -129,8 +130,10 @@ export function convertLegacyRecipients(
     return n;
   };
   const byEmail = new Map(users.map((u) => [u.email.trim().toLowerCase(), u.id]));
+  const held = new Set(users.filter((u) => u.disabled).map((u) => u.email.trim().toLowerCase()));
   const people = (emails: string[]) => ({
-    userIds: emails.flatMap((e) => (byEmail.has(e) ? [byEmail.get(e)!] : [])),
+    pendingEmails: emails.filter((e) => held.has(e)),
+    userIds: emails.flatMap((e) => (!held.has(e) && byEmail.has(e) ? [byEmail.get(e)!] : [])),
     emails: emails.filter((e) => !byEmail.has(e)),
   });
 
@@ -152,8 +155,8 @@ export function convertLegacyRecipients(
 
 /** Write the alerts {@link readLegacyRecipients} produced, once 0038 has created the table. */
 export function insertConvertedAlerts(db: Database, alerts: ConvertedAlert[]): void {
-  const insert = db.query("INSERT INTO alerts (id, name, covers, user_ids, emails, \"when\") VALUES (?, ?, ?, ?, ?, ?)");
+  const insert = db.query("INSERT INTO alerts (id, name, covers, user_ids, emails, pending_emails, \"when\") VALUES (?, ?, ?, ?, ?, ?, ?)");
   db.transaction(() => {
-    for (const a of alerts) insert.run(a.id, a.name, JSON.stringify(a.covers), JSON.stringify(a.userIds), JSON.stringify(a.emails), a.when);
+    for (const a of alerts) insert.run(a.id, a.name, JSON.stringify(a.covers), JSON.stringify(a.userIds), JSON.stringify(a.emails), JSON.stringify(a.pendingEmails), a.when);
   })();
 }

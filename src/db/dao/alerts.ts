@@ -12,6 +12,7 @@ export interface AlertInput {
   name: string;
   covers: AlertCovers;
   userIds: string[];
+  pendingEmails?: string[];
   emails: string[];
   when: AlertWhen;
 }

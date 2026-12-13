@@ -254,7 +254,7 @@ describe("alerts API", () => {
     expect(created).toMatchObject({ name: "SOC", emails: ["soc@contoso.com"], userIds: [], when: "found" });
     expect(created.covers).toEqual({ all: false, kinds: ["report"], ids: { report: [], automation: [], investigation: [] } });
 
-    const list = await (await alertsRoute.GET()).json();
+    const list = await (await alertsRoute.GET(new Request("http://localhost/api/alerts"))).json();
     expect(list.data.map((a: { name: string }) => a.name)).toEqual(["SOC"]);
     expect(list.meta.total).toBe(1);
   });

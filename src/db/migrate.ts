@@ -45,13 +45,27 @@ export function runMigrations(folder = "./drizzle"): void {
   const raw = getRawDb();
   // 0038 (Alerts) drops the recipient columns: read them first, write them back as alerts.
   const legacyAlerts = readLegacyRecipients(raw);
+  // Drizzle commits its own transaction. Persist the conversion first so that a
+  // process exit after DROP COLUMN can be recovered on the next startup.
+  if (legacyAlerts?.length) {
+    raw.transaction(() => {
+      raw.exec("CREATE TABLE IF NOT EXISTS _alert_upgrade (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)");
+      raw.run("INSERT OR REPLACE INTO _alert_upgrade VALUES (1, ?)", [JSON.stringify(legacyAlerts)]);
+    })();
+  }
   raw.exec("PRAGMA foreign_keys = OFF;");
   try {
     migrate(getDb(), { migrationsFolder: folder });
   } finally {
     raw.exec("PRAGMA foreign_keys = ON;");
   }
-  if (legacyAlerts && hasAlertsTable()) insertConvertedAlerts(raw, legacyAlerts);
+  if (hasAlertsTable() && raw.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='_alert_upgrade'").get()) {
+    raw.transaction(() => {
+      const row = raw.query("SELECT payload FROM _alert_upgrade WHERE id=1").get() as { payload: string };
+      insertConvertedAlerts(raw, JSON.parse(row.payload));
+      raw.exec("DROP TABLE _alert_upgrade");
+    })();
+  }
 }
 
 function hasAlertsTable(): boolean {

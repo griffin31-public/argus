@@ -2,7 +2,7 @@
 # Argus runs under Bun at runtime: required for the bun:sqlite driver.
 # Build from the repo root: docker build -f container/Dockerfile .
 #
-# Two stages. The build stage installs every dependency and runs `next build`.
+# The build stage installs every dependency and runs `next build`.
 # The runtime stage installs production dependencies only (its own install, so
 # no slow cross-stage node_modules copy) and takes just the built `.next` from
 # the build stage. Playwright, drizzle-kit, eslint, TypeScript, Tailwind and
@@ -12,7 +12,15 @@
 # digest. Bump both together (Dependabot opens the PR for the image).
 ARG BUN_IMAGE=oven/bun:1.3.14-alpine@sha256:5acc90a93e91ff07bf72aa90a7c9f0fa189765aec90b47bdbf2152d2196383c0
 
-FROM ${BUN_IMAGE} AS build
+# Both stages inherit the same Alpine security fixes. Fail the build if a
+# mirror cannot supply the fixed packages, including split BusyBox/musl tools.
+FROM ${BUN_IMAGE} AS patched
+RUN apk add --no-cache --upgrade \
+    'busybox>=1.37.0-r21' 'busybox-binsh>=1.37.0-r21' 'ssl_client>=1.37.0-r21' \
+    'musl>=1.2.5-r13' 'musl-utils>=1.2.5-r13' \
+    'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' 'zlib>=1.3.2-r1'
+
+FROM patched AS build
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1
@@ -25,7 +33,7 @@ RUN bun install --frozen-lockfile
 COPY --exclude=container . .
 RUN bun run build && rm -rf .next/cache
 
-FROM ${BUN_IMAGE} AS runtime
+FROM patched AS runtime
 LABEL org.opencontainers.image.title="Argus" \
       org.opencontainers.image.description="Self-hosted Microsoft 365 reporting and automation" \
       org.opencontainers.image.source="https://github.com/griffin31-public/argus" \
