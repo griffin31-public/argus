@@ -1,7 +1,6 @@
 import { assertMailSendGranted, effectiveSender } from "@/services/graph/capabilities";
 import { z } from "zod";
 import { jobsDao } from "@/db/dao/jobs";
-import { templatesDao } from "@/db/dao/templates";
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
 import { renderReport, renderSubject } from "@/services/report-engine/default-template";
@@ -58,11 +57,10 @@ export async function POST(req: Request, { params }: Ctx) {
       jobName: job.name,
       executionId: "test-send-0000",
       timezone: settings.timezone,
-      templateVariables: settings.templateVariables,
+      organizationLogo: settings.organizationLogo,
     });
-    const template = templatesDao.resolve(job.templateId);
-    const html = renderReport(input, template?.htmlBody);
-    const subject = renderSubject(input, template?.subject);
+    const html = renderReport(input);
+    const subject = renderSubject(input);
 
     await liveEmailTransport.send(
       buildTestSendEmail({

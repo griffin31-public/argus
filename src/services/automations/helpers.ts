@@ -41,8 +41,6 @@ export function renderAutomationRunHtml(
       Pick<AutomationAction, "targetType" | "targetLabel" | "actionType" | "status" | "reason" | "errorMessage">
     >;
   },
-  /** The operator-editable automation template; the shipped default when omitted. */
-  template?: { subject: string; htmlBody: string; textBody: string | null },
 ): { subject: string; html: string; text: string } {
   const { organizationName, policyName, definition, run, actions } = opts;
   const modeLabel =
@@ -109,12 +107,7 @@ export function renderAutomationRunHtml(
     timestamp: run.startedAt,
   };
 
-  const tpl = template ?? {
-    subject: AUTOMATION_DEFAULT_SUBJECT,
-    htmlBody: AUTOMATION_DEFAULT_HTML,
-    textBody: AUTOMATION_DEFAULT_TEXT,
-  };
-  const body = render(tpl.htmlBody, vars, { actionsTable });
+  const body = render(AUTOMATION_DEFAULT_HTML, vars, { actionsTable });
   const html = /<html/i.test(body)
     ? body
     : `<!DOCTYPE html>
@@ -124,7 +117,7 @@ export function renderAutomationRunHtml(
 ${body}
 </body>
 </html>`;
-  const subject = renderPlain(tpl.subject, vars).replace(/[\r\n]+/g, " ").trim();
-  const text = renderPlain(tpl.textBody ?? AUTOMATION_DEFAULT_TEXT, { ...vars, actionsText });
+  const subject = renderPlain(AUTOMATION_DEFAULT_SUBJECT, vars).replace(/[\r\n]+/g, " ").trim();
+  const text = renderPlain(AUTOMATION_DEFAULT_TEXT, { ...vars, actionsText });
   return { subject, html, text };
 }

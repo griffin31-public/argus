@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
 import { getDb, getRawDb, closeDb } from "./client";
-import { classifyTemplateOwnership } from "./template-ownership";
 import { createDbBackup } from "@/services/db-backup";
 
 /**
@@ -42,10 +41,13 @@ export function backupBeforeMigrate(folder = "./drizzle"): string | null {
  * `bun run db:migrate` on container start, or directly in tests/seed scripts.
  */
 export function runMigrations(folder = "./drizzle"): void {
-  migrate(getDb(), { migrationsFolder: folder });
-  // Data backfill for 0016 (template ownership): content-hash classification
-  // can't be expressed in SQL, so it runs here, idempotently, on every migrate.
-  classifyTemplateOwnership();
+  const raw = getRawDb();
+  raw.exec("PRAGMA foreign_keys = OFF;");
+  try {
+    migrate(getDb(), { migrationsFolder: folder });
+  } finally {
+    raw.exec("PRAGMA foreign_keys = ON;");
+  }
 }
 
 if (import.meta.main) {

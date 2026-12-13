@@ -15,7 +15,6 @@ The sidebar (`src/components/app-shell.tsx`) is organised by what the operator i
 | Activity | `/activity`: every report run, automation run, log line and platform event | `/executions/*`, `/automations/runs/*` |
 | Investigations | `/agents`: AI investigations | `/agents/*` |
 | Catalog | `/catalog`: reports, automations and AI investigations to add | |
-| Templates | `/templates`: email templates | |
 | Users (admins) | `/users` | |
 | Settings | `/settings` | `/settings/*` |
 
@@ -39,7 +38,6 @@ Sign out) and the light/dark toggle in the sidebar footer.
 | `/agents`, `/agents/new`, `/agents/[id]`, `/agents/[id]/edit` | AI investigations: list, editor, runs with findings and tool trace |
 | `/agents/proposals` | automations suggested by investigations, for an admin to approve or reject |
 | `/catalog` | one catalog for reports, automations (`?type=automation`) and investigations, with a detail drawer |
-| `/templates` | template studio: visual composer, HTML/text editor, live preview, versions, test send |
 | `/users` | accounts, roles, invitations, sign out everywhere (admin) |
 | `/account` | My account: email, password, sign out other sessions |
 | `/settings` | General · Recipients · Integrations · AI · Backups · API tabs |
@@ -55,7 +53,7 @@ Old URLs redirect: `/settings/users` → `/users`, `/settings/account` → `/acc
 - `src/components/ui/`: primitives (`primitives.tsx`: Button, Card, Badge, Input, …),
   `status-pill`, `trend-chart`, `relative-time`, `toast`.
 - Feature clients next to them: `dashboard-client`, `activity-*`, `automations-client`,
-  `catalog-client`, `job-form`, `template-*`, `users-admin`, `api-tokens-admin`, `agents/`.
+  `catalog-client`, `job-form`, `users-admin`, `api-tokens-admin`, `agents/`.
 - Pages are server components that load data and render one client component; client
   components fetch `/api/*` for actions.
 

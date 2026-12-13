@@ -163,6 +163,22 @@ Owner decision, fixed: don't change it without asking.
 - **Change password** under My account is the only form that asks for the current password: it's
   for someone already using their own.
 
+## Report emails and branding
+
+Owner decision, fixed: don't change it without asking.
+
+- There is no Templates page, template editor, or template variables setting. Every report email
+  renders from Argus's built-in layout.
+- **Organization logo** lives in **Settings → Organization** (in the same side panel as
+  Organization name and Time zone). PNG, JPEG or GIF up to 200 KB, optional, with preview,
+  replace and remove.
+- In report emails, the organization logo **adds to** the Argus logo rather than replacing it:
+  the header shows the Argus logo and, when an organization logo is set, the organization logo
+  next to it separated by a thin vertical divider. With no organization logo set, only the Argus
+  logo is shown.
+- The app UI itself (sidebar, sign-in) keeps only the Argus mark and wordmark; the organization
+  logo is for report emails only.
+
 ## Before you ship a screen
 
 1. Mock it on a canvas first and agree it with the owner.

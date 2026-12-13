@@ -1,7 +1,7 @@
 # Database
 
 > **Engine:** SQLite in WAL mode, through Drizzle ORM
-> **Schema:** `src/db/schema.ts` (26 tables) · **DAOs:** `src/db/dao/` · **Migrations:** `drizzle/` (`0000`–`0030`)
+> **Schema:** `src/db/schema.ts` (25 tables) · **DAOs:** `src/db/dao/` · **Migrations:** `drizzle/` (`0000`–`0037`)
 
 The whole state of Argus is one SQLite file (`ARGUS_DB_PATH`, `/app/data/argus.db` in Docker).
 The web process and the worker share it. Secrets in it are encrypted; see [SECURITY.md](./SECURITY.md).
@@ -14,14 +14,12 @@ The web process and the worker share it. Secrets in it are encrypted; see [SECUR
 
 | Table | Purpose | References |
 |---|---|---|
-| `jobs` | Scheduled report jobs: report, schedule, conditions, recipients, template. | templates |
+| `jobs` | Scheduled report jobs: report, schedule, conditions, recipients. | — |
 | `executions` | One row per report run (status, trigger, delivery status, counts). | jobs |
 | `logs` | Log lines of a report run. | executions |
 | `execution_rows` | Snapshot of a run's result rows, keyed by row identity, for row-level diffs against the previous run. | executions, jobs |
 | `baselines` | Metric history per job for anomaly (`metric_delta`) conditions. | jobs |
 | `alert_incidents` | Failure-alert incidents: one per failure streak per job, with delivery attempts. | jobs |
-| `templates` | Email templates (report and automation), built-in and custom. | — |
-| `template_versions` | Previous versions of a template, for revert. | templates |
 | `maintenance_windows` | Recurring or one-off periods when report email is muted. | — |
 | `recipient_groups` | Recipient groups: Entra security groups, linked groups or local lists, expanded to email addresses at send time. | — |
 
@@ -71,14 +69,12 @@ The web process and the worker share it. Secrets in it are encrypted; see [SECUR
 Generated from `schema.ts`. Primary keys are app-generated UUID strings; timestamps are ISO-8601
 UTC strings; JSON columns use `text({ mode: "json" })` with a typed `$type<T>()`.
 
-- **`jobs`**: `id`, `name`, `description`, `report_type`, `params`, `schedule_type`, `schedule_preset`, `cron_expression`, `template_id`, `recipients`, `recipient_group_ids`, `conditional_rules`, `tags`, `status`, `delivery_mode`, `snoozed_until`, `created_at`, `updated_at`
+- **`jobs`**: `id`, `name`, `description`, `report_type`, `params`, `schedule_type`, `schedule_preset`, `cron_expression`, `recipients`, `recipient_group_ids`, `conditional_rules`, `tags`, `status`, `delivery_mode`, `snoozed_until`, `created_at`, `updated_at`
 - **`executions`**: `id`, `job_id`, `status`, `trigger`, `delivery_status`, `started_at`, `ended_at`, `records_processed`, `graph_api_latency_ms`, `error_message`, `output_html`, `email_sent`, `email_recipients`, `suppression_reason`, `baseline_snapshot`, `metrics_snapshot`, `webhook_delivered`, `webhook_error`, `created_at`
 - **`logs`**: `id`, `execution_id`, `level`, `message`, `timestamp`
 - **`execution_rows`**: `id`, `execution_id`, `job_id`, `row_key`, `row_data`, `created_at`
 - **`baselines`**: `id`, `job_id`, `metric_name`, `metric_value`, `window_days`, `calculated_at`
 - **`alert_incidents`**: `id`, `job_id`, `opened_at`, `closed_at`, `failure_count`, `last_execution_id`, `notify_status`, `notify_attempts`, `last_attempt_at`, `next_attempt_at`, `last_error`, `suppression_reason`
-- **`templates`**: `id`, `name`, `report_type`, `subject`, `html_body`, `text_body`, `is_default`, `language`, `managed`, `source_hash`
-- **`template_versions`**: `id`, `template_id`, `version`, `subject`, `html_body`, `text_body`, `created_at`
 - **`maintenance_windows`**: `id`, `name`, `kind`, `day_of_week`, `start_minute`, `end_minute`, `starts_at`, `ends_at`, `enabled`, `created_at`, `updated_at`
 - **`recipient_groups`**: `id`, `name`, `description`, `entra_group_id`, `entra_display_name`, `managed_by_argus`, `static_members`, `cached_entra_members`, `last_synced_at`, `last_sync_error`, `created_at`, `updated_at`
 - **`automation_policies`**: `id`, `name`, `description`, `automation_type`, `mode`, `params`, `schedule_type`, `schedule_preset`, `cron_expression`, `recipients`, `recipient_group_ids`, `notify_on`, `max_actions_per_run`, `tags`, `status`, `snoozed_until`, `created_at`, `updated_at`
@@ -96,7 +92,7 @@ UTC strings; JSON columns use `text({ mode: "json" })` with a typed `$type<T>()`
 - **`vault`**: `id`, `key`, `value`, `iv`, `tag`, `updated_at`
 - **`integrations`**: `id`, `provider`, `name`, `status`, `config`, `last_health_check`, `error_message`, `created_at`, `updated_at`
 - **`webhooks`**: `id`, `integration_id`, `name`, `url`, `secret`, `include_full_html`, `payload_template`, `enabled`, `last_delivery_status`, `last_delivery_at`, `created_at`, `updated_at`
-- **`settings`**: `id`, `master_key_hash`, `global_recipients`, `global_recipient_group_ids`, `admin_contacts`, `last_permission_check`, `permission_status`, `language`, `timezone`, `retention_days`, `from_address`, `reply_to`, `organization_display_name`, `template_variables`, `missing_permissions`, `alert_threshold`, `suppress_empty_reports`
+- **`settings`**: `id`, `master_key_hash`, `global_recipients`, `global_recipient_group_ids`, `admin_contacts`, `last_permission_check`, `permission_status`, `language`, `timezone`, `retention_days`, `from_address`, `reply_to`, `organization_display_name`, `organization_logo`, `missing_permissions`, `alert_threshold`, `suppress_empty_reports`
 
 ---
 

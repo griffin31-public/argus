@@ -126,9 +126,8 @@ export const API_OPERATIONS: readonly ApiOperation[] = [
     query: [LIMIT],
   },
 
-  // Catalog and templates
+  // Catalog
   { method: "GET", path: "/catalog", operationId: "listReports", tag: "Catalog", summary: "Report catalog" },
-  { method: "GET", path: "/templates", operationId: "listTemplates", tag: "Catalog", summary: "Email templates" },
 
   // Automations
   { method: "GET", path: "/automations", operationId: "listAutomations", tag: "Automations", summary: "List automation policies" },

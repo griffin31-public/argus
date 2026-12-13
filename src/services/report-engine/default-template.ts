@@ -1,82 +1,11 @@
 import { ARGUS_LOGO_PNG } from "./argus-logo";
+import { STARTER_MARKDOWN_TEMPLATE } from "@/lib/markdown-template";
 import { render, renderPlain, escapeHtml, type TemplateVars } from "./template";
 import { inlineTheme, markdownToEmailHtml, parseMarkdownTemplate } from "./markdown";
 import { loadEmailRules } from "./email-theme";
 
-/** Pre-0.5.0 HTML body preserved so idempotent seeding upgrades untouched defaults in place. */
-export const LEGACY_TEMPLATE_HTML = `
-<div style="font-family:Segoe UI,Arial,sans-serif;max-width:680px;margin:0 auto;color:#1a202c">
-  <h1 style="font-size:20px;margin:0 0 4px">{{reportName}}</h1>
-  <p style="color:#718096;font-size:13px;margin:0 0 16px">{{categoryLabel}} · {{timestamp}}</p>
-  {{anomalyBanner}}
-  <p style="font-size:14px;line-height:1.5">{{executiveSummary}}</p>
-  <table role="presentation" style="width:100%;border-collapse:collapse;margin:16px 0">
-    <tr>
-      <td style="padding:12px;background:#f7fafc;border-radius:8px;text-align:center">
-        <div style="font-size:28px;font-weight:700">{{count}}</div>
-        <div style="font-size:12px;color:#718096">primary metric</div>
-      </td>
-      <td style="width:12px"></td>
-      <td style="padding:12px;background:#f7fafc;border-radius:8px;text-align:center">
-        <div style="font-size:28px;font-weight:700">{{trendArrow}} {{trendPercent}}%</div>
-        <div style="font-size:12px;color:#718096">vs. previous run</div>
-      </td>
-    </tr>
-  </table>
-  {{detailsTable}}
-  <p style="font-size:12px;color:#a0aec0;margin-top:24px">Sent by Argus · execution {{executionId}}</p>
-</div>`;
-
-/**
- * Default report email (PRD §11 anti-slop structure): executive summary, key
- * metrics, optional anomaly & diff banners, details table. Table-based + inline
- * CSS for Outlook Desktop, Gmail, Apple Mail, and WCAG AA light-canvas contrast.
- */
-export { SHARED_TEMPLATE_TYPE } from "./template";
-
-export const DEFAULT_TEMPLATE_HTML = `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1a202c">
-  <tr>
-    <td style="padding:24px 24px 20px">
-      <h1 style="font-size:20px;line-height:1.3;margin:0 0 4px;color:#0f172a">{{reportName}}</h1>
-      <p style="color:#475569;font-size:13px;margin:0 0 16px">{{organization_name}} · {{categoryLabel}} · {{timestamp}}</p>
-      {{anomalyBanner}}
-      {{diffBanner}}
-      <p style="font-size:14px;line-height:1.55;margin:0 0 16px;color:#1e293b">{{executiveSummary}}</p>
-      <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="width:100%;border-collapse:collapse;margin:16px 0">
-        <tr>
-          <td width="48%" style="width:48%;padding:14px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;text-align:center;vertical-align:top">
-            <div style="font-size:28px;font-weight:700;line-height:1.2;color:#0f172a">{{count}}</div>
-            <div style="font-size:12px;color:#475569;margin-top:4px">primary metric</div>
-          </td>
-          <td width="4%" style="width:4%"></td>
-          <td width="48%" style="width:48%;padding:14px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;text-align:center;vertical-align:top">
-            <div style="font-size:24px;font-weight:700;line-height:1.35;color:#0f172a">{{trendArrow}} {{trendDisplay}}</div>
-            <div style="font-size:12px;color:#475569;margin-top:4px">{{trendCaption}}</div>
-          </td>
-        </tr>
-      </table>
-      {{detailsTable}}
-      <p style="font-size:12px;color:#64748b;margin:20px 0 0;border-top:1px solid #e2e8f0;padding-top:12px">Sent by Argus · {{organization_name}} · execution {{executionId}}</p>
-    </td>
-  </tr>
-</table>`;
-
+/** Default report email subject and plain-text alternative. */
 export const DEFAULT_SUBJECT = "[Argus · {{categoryLabel}}] {{reportName}} — {{organization_name}}";
-
-/** Previous default subjects upgraded automatically when untouched. */
-export const LEGACY_SUBJECT = "[Argus] {{reportName}} — {{organization_name}}";
-export const LEGACY_CATEGORY_SUBJECT = "[Argus · {{categoryLabel}}] {{reportName}}";
-
-export const LEGACY_TEXT_TEMPLATE = `{{reportName}}
-{{categoryLabel}} · {{timestamp}}
-
-{{executiveSummary}}
-
-Primary metric: {{count}}
-Trend vs. previous run: {{trendArrow}} {{trendPercent}}%
-Baseline average: {{baselineAvg}}
-
-— Sent by Argus (execution {{executionId}})`;
 
 /** Default plain-text body (text/plain alternative). */
 export const DEFAULT_TEXT_TEMPLATE = `{{reportName}}
@@ -111,8 +40,8 @@ export interface RenderInput {
   removedCount?: number;
   totalCount?: number;
   timezone?: string;
-  /** Organization-wide template variables from Settings (contact_email, a logo image, ...). */
-  templateVariables?: Record<string, string>;
+  /** Optional organization logo (PNG/JPEG/GIF data URL) shown next to the Argus logo. */
+  organizationLogo?: string | null;
 }
 
 const ARROWS = { up: "▲", down: "▼", flat: "■" } as const;
@@ -278,7 +207,6 @@ export function buildVars(input: RenderInput): TemplateVars {
   const diffText = diffParts.length > 0 ? `[CHANGES] ${diffParts.join(", ")} vs. previous run.\n\n` : "";
 
   return {
-    ...textTemplateVariables(input.templateVariables),
     ...input.variables,
     reportName: input.reportName,
     organization_name: input.organizationName,
@@ -302,44 +230,35 @@ export function buildVars(input: RenderInput): TemplateVars {
   };
 }
 
-/** Template variables holding text; images are left out (they become <img> blocks below). */
-function textTemplateVariables(vars?: Record<string, string>): TemplateVars {
-  return Object.fromEntries(Object.entries(vars ?? {}).filter(([, v]) => !v.startsWith("data:")));
-}
+const ORG_LOGO_PATTERN = /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+\/]+=*$/;
 
-const TEMPLATE_IMAGE = /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+\/]+=*$/;
-
-/** Image template variables (a logo) as <img> blocks: {{logo}} shows the picture. */
-function imageTemplateVariables(vars?: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(vars ?? {})
-      .filter(([, v]) => TEMPLATE_IMAGE.test(v))
-      .map(([k, v]) => [k, `<img src="${v}" alt="${escapeHtml(k)}" style="display:block;max-height:48px;max-width:240px;height:auto;border:0">`]),
-  );
-}
-
-/** {{logo}} before an organization uploads its own: the Argus logo. */
+/** {{logo}} when no organization logo is set: the Argus logo alone. */
 const DEFAULT_LOGO = `<img src="${ARGUS_LOGO_PNG}" alt="Argus" width="118" height="32" style="display:block;height:32px;width:118px;border:0;margin:0 0 16px">`;
+
+/** Build the report email header logo: Argus alone, or Argus + vertical divider + org logo. */
+export function buildLogoHtml(organizationLogo?: string | null): string {
+  if (!organizationLogo || !ORG_LOGO_PATTERN.test(organizationLogo)) return DEFAULT_LOGO;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0 0 16px"><tr><td style="vertical-align:middle;padding:0;border:0"><img src="${ARGUS_LOGO_PNG}" alt="Argus" width="118" height="32" style="display:block;height:32px;width:118px;border:0"></td><td style="vertical-align:middle;padding:0 14px;border:0"><div style="width:1px;height:28px;background:#e2e8f0"></div></td><td style="vertical-align:middle;padding:0;border:0"><img src="${organizationLogo}" alt="Organization logo" style="display:block;max-height:32px;max-width:180px;width:auto;height:auto;border:0"></td></tr></table>`;
+}
 
 /** Raw (unescaped) HTML fragments available to every template. */
 export function buildRawFragments(input: RenderInput): Record<string, string> {
   return {
-    logo: DEFAULT_LOGO,
-    ...imageTemplateVariables(input.templateVariables),
+    logo: buildLogoHtml(input.organizationLogo),
     anomalyBanner: anomalyBanner(input.isAnomaly, input.baselineMean, input.count),
     diffBanner: diffBanner(input.addedCount, input.removedCount),
     detailsTable: detailsTable(input.rows, input.totalCount),
   };
 }
 
-/** Signature tagline appended under every rendered report (any template). */
+/** Signature tagline appended under every rendered report. */
 export const TAGLINE = "Powered by caffeine and questionable life choices.";
 
-/** Render a report inside a light-safe HTML document wrapper. Uses custom template body if provided. */
+/** Render a report inside a light-safe HTML document wrapper using the built-in Markdown layout. */
 export function renderReport(input: RenderInput, templateHtml?: string): string {
   const vars = buildVars(input);
   const raw = buildRawFragments(input);
-  const source = templateHtml ?? DEFAULT_TEMPLATE_HTML;
+  const source = templateHtml ?? STARTER_MARKDOWN_TEMPLATE;
   // A Markdown template (front matter first) becomes themed HTML; {{tokens}} are filled in below.
   const markdown = parseMarkdownTemplate(source);
   let body: string;

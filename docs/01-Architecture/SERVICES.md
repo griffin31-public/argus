@@ -12,7 +12,7 @@ so tests inject fakes and production uses the live implementations (`live…`).
 | Area | Files | What it does |
 |---|---|---|
 | Reports | `reports/` | Registry for the 26 built-in YAML reports (root `reports/*.yaml`, loaded by `src/plugins/yaml-reports.ts`), community reports (`community-reports/`) and runtime `data/plugins` files; all three compile into the same shared-tools pipeline (`buildReportRuntime`); `plugin-contract.ts` is the CI contract |
-| Report engine | `report-engine/` | conditions (`conditions.ts`), baselines, row diff, template rendering and the managed default templates |
+| Report engine | `report-engine/` | conditions (`conditions.ts`), baselines, row diff, and built-in Markdown/email rendering |
 | Executor | `executor.ts` | one report run: fetch → baseline → condition → render → deliver → store |
 | Automations | `automations/` | 19 automations in `catalog/`, `engine.ts` (plan, circuit breaker, enforce, rollback), `contract.ts`, `provision.ts`, `safety.ts` |
 | AI investigations | `agents/`, `ai/` | `agents/runner.ts` runs one investigation with read-only tools (`tools.ts`); `ai/` holds providers, model connections and live model lists |
@@ -113,7 +113,7 @@ app's cached token.
 - `retention.ts`: `pruneHistory()` deletes history older than the retention setting after the
   snapshot, keeping anything still needed (unfinished runs, the newest run per job, rollback-able
   automation runs, investigations with a pending proposal).
-- `backup.ts`: the JSON export/import of jobs, templates and non-secret settings (`/api/backup`).
+- `backup.ts`: the JSON export/import of jobs and non-secret settings (`/api/backup`).
 
 ---
 

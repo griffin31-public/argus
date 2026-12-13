@@ -29,7 +29,6 @@ export interface JobFormValues {
   direction: DeltaDirection;
   delta: string;
   dormantDays: string; // report param (License Reclamation): inactivity threshold
-  templateId: string | null;
   tags: string; // comma-separated in the UI
   status: "active" | "disabled";
   deliveryMode: "email" | "none";
@@ -50,7 +49,6 @@ const DEFAULTS: JobFormValues = {
   direction: "drop",
   delta: "5",
   dormantDays: "30",
-  templateId: null,
   tags: "",
   status: "active",
   deliveryMode: "email",
@@ -189,7 +187,6 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
           direction: j.conditionalRules?.direction ?? "drop",
           delta: String(j.conditionalRules?.delta ?? 5),
           dormantDays: String(j.params?.dormantDays ?? 30),
-          templateId: j.templateId ?? null,
           tags: (j.tags ?? []).join(", "),
           status: j.status ?? "active",
           deliveryMode: j.deliveryMode ?? "email",
@@ -223,7 +220,6 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
       scheduleType: v.scheduleType,
       schedulePreset: v.scheduleType === "preset" ? v.schedulePreset : null,
       cronExpression: v.scheduleType === "cron" ? v.cronExpression.trim() : null,
-      templateId: v.templateId,
       recipients,
       recipientGroupIds: v.recipientGroupIds,
       conditionalRules:

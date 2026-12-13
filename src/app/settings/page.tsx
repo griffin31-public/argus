@@ -8,7 +8,10 @@ import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-pane
 import { SettingsGroup, SettingsRow } from "@/components/ui/settings-rows";
 import { ApiTokensAdmin } from "@/components/api-tokens-admin";
 import { ProtectedAccountsPanel } from "@/components/protected-accounts-card";
-import { TemplateVariablesEditor } from "@/components/template-variables-editor";
+import { ARGUS_LOGO_PNG } from "@/services/report-engine/argus-logo";
+
+const LOGO_MAX_BYTES = 200 * 1024;
+const LOGO_MIME_TYPES = ["image/png", "image/jpeg", "image/gif"];
 
 interface GeneralState {
   adminContacts: string;
@@ -18,11 +21,11 @@ interface GeneralState {
   replyTo: string;
   organizationDisplayName: string;
   detectedOrganizationName: string;
+  organizationLogo: string | null;
   alertThreshold: string;
   suppressEmptyReports: boolean;
   appVersion: string;
   masterKeyPresent: boolean;
-  templateVariables: { name: string; value: string }[];
 }
 
 const EMPTY: GeneralState = {
@@ -33,11 +36,11 @@ const EMPTY: GeneralState = {
   replyTo: "",
   organizationDisplayName: "",
   detectedOrganizationName: "",
+  organizationLogo: null,
   alertThreshold: "0",
   suppressEmptyReports: true,
   appVersion: "—",
   masterKeyPresent: true,
-  templateVariables: [],
 };
 
 const TIMEZONES = [
@@ -101,7 +104,8 @@ export default function GeneralSettingsPage() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [panel, setPanel] = useState<"org" | "email" | "vars" | "alerts" | "quiet" | "protected" | "api" | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"org" | "email" | "alerts" | "quiet" | "protected" | "api" | null>(null);
 
   const [windows, setWindows] = useState<MaintenanceWindowRow[]>([]);
   const [winKind, setWinKind] = useState<"recurring" | "oneoff">("recurring");
@@ -128,11 +132,11 @@ export default function GeneralSettingsPage() {
           replyTo: d.replyTo ?? "",
           organizationDisplayName: d.organizationDisplayName ?? "",
           detectedOrganizationName: d.detectedOrganizationName ?? "",
+          organizationLogo: d.organizationLogo ?? null,
           alertThreshold: String(d.alertThreshold ?? 0),
           suppressEmptyReports: d.suppressEmptyReports ?? true,
           appVersion: d.appVersion ?? "—",
           masterKeyPresent: d.masterKeyPresent ?? true,
-          templateVariables: Object.entries((d.templateVariables ?? {}) as Record<string, string>).map(([name, value]) => ({ name, value })),
         });
       })
       .finally(() => setLoaded(true));
@@ -216,25 +220,41 @@ export default function GeneralSettingsPage() {
         fromAddress: state.fromAddress.trim() || null,
         replyTo: state.replyTo.trim() || null,
         organizationDisplayName: state.organizationDisplayName.trim() || null,
+        organizationLogo: state.organizationLogo,
         alertThreshold: Number(state.alertThreshold) || 0,
         suppressEmptyReports: state.suppressEmptyReports,
-        templateVariables: Object.fromEntries(
-          state.templateVariables.filter((v) => v.name.trim() !== "").map((v) => [v.name.trim(), v.value]),
-        ),
       }),
     });
     const body = await res.json();
     setMsg(body.success ? "Saved." : `Error: ${body.error?.message ?? "failed"}`);
     setSaving(false);
+    return body.success === true;
+  }
+
+  function readOrgLogo(file: File | undefined) {
+    setLogoError(null);
+    if (!file) return;
+    if (!LOGO_MIME_TYPES.includes(file.type)) {
+      setLogoError("Use a PNG, JPEG or GIF image.");
+      return;
+    }
+    if (file.size > LOGO_MAX_BYTES) {
+      setLogoError("The image must be 200 KB or smaller.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setState((s) => ({ ...s, organizationLogo: String(reader.result) }));
+    reader.readAsDataURL(file);
   }
 
   const close = () => {
     setPanel(null);
     setMsg(null);
+    setLogoError(null);
   };
   async function saveAndClose() {
-    await save();
-    setPanel(null);
+    const ok = await save();
+    if (ok) close();
   }
   const browserTz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
   const activeWindows = windows.filter((w) => w.enabled);
@@ -268,8 +288,11 @@ export default function GeneralSettingsPage() {
       <SettingsGroup title="General">
         <SettingsRow
           title="Organization"
-          value={`${state.organizationDisplayName || state.detectedOrganizationName || "Name from Microsoft 365"} · ${state.timezone.replace(/_/g, " ")}`}
-          onOpen={() => setPanel("org")}
+          value={`${state.organizationDisplayName || state.detectedOrganizationName || "Name from Microsoft 365"} · ${state.timezone.replace(/_/g, " ")}${state.organizationLogo ? " · Logo set" : ""}`}
+          onOpen={() => {
+            setLogoError(null);
+            setPanel("org");
+          }}
           testId="row-org"
         />
         <SettingsRow
@@ -277,12 +300,6 @@ export default function GeneralSettingsPage() {
           value={`${state.fromAddress || "The connected mailbox"}${state.replyTo ? ` · Reply-To ${state.replyTo}` : ""}`}
           onOpen={() => setPanel("email")}
           testId="row-email"
-        />
-        <SettingsRow
-          title="Template variables"
-          value={state.templateVariables.length ? state.templateVariables.map((v) => `{{${v.name}}}`).join(", ") : "None. Add a logo or contact email for report emails"}
-          onOpen={() => setPanel("vars")}
-          testId="row-vars"
         />
         <SettingsRow
           title="Alerts and history"
@@ -315,7 +332,7 @@ export default function GeneralSettingsPage() {
       <p className="text-xs text-fg-muted" data-testid="app-version">Version {state.appVersion}</p>
 
       {panel === "org" && (
-        <SidePanel testId="org-panel" title="Organization" subtitle="Name and time zone" onClose={close} footer={saveBar}>
+        <SidePanel testId="org-panel" title="Organization" subtitle="Name, time zone and email logo" onClose={close} footer={saveBar}>
           <div>
             <Label>Organization name</Label>
             <Input
@@ -345,6 +362,84 @@ export default function GeneralSettingsPage() {
             </Select>
             <p className="mt-1 text-[12px] text-fg-muted">Schedules run and show in this zone.</p>
           </div>
+          <div>
+            <Label>Organization logo</Label>
+            {state.organizationLogo ? (
+              <div className="space-y-2.5">
+                <div className="rounded-md border border-border bg-white p-3.5" data-testid="org-logo-preview">
+                  <div className="flex min-h-[34px] items-center gap-3.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- static data URL preview */}
+                    <img src={ARGUS_LOGO_PNG} alt="Argus" width={118} height={32} className="block h-8 w-[118px] shrink-0 border-0" />
+                    <span className="h-7 w-px shrink-0 bg-[#e2e8f0]" aria-hidden="true" />
+                    {/* eslint-disable-next-line @next/next/no-img-element -- uploaded organization logo preview */}
+                    <img
+                      src={state.organizationLogo}
+                      alt="Organization logo"
+                      className="block max-h-8 max-w-[180px] h-auto w-auto border-0"
+                    />
+                  </div>
+                  <p className="mt-2.5 border-t border-[#f1f5f9] pt-2 text-[11.5px] text-[#64748b]">
+                    Shown next to the Argus logo in report emails.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg hover:border-border-strong hover:bg-bg-subtle">
+                    Replace logo
+                    <input
+                      type="file"
+                      accept={LOGO_MIME_TYPES.join(",")}
+                      className="sr-only"
+                      data-testid="org-logo-replace"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        readOrgLogo(file);
+                      }}
+                    />
+                  </label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-danger"
+                    data-testid="org-logo-remove"
+                    onClick={() => {
+                      setLogoError(null);
+                      setState((s) => ({ ...s, organizationLogo: null }));
+                    }}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3 rounded-md border border-dashed border-border-strong bg-surface p-3.5">
+                <span className="text-xs text-fg-muted">No logo set — emails show only Argus.</span>
+                <label className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg hover:border-border-strong hover:bg-bg-subtle">
+                  Upload logo
+                  <input
+                    type="file"
+                    accept={LOGO_MIME_TYPES.join(",")}
+                    className="sr-only"
+                    data-testid="org-logo-upload"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      readOrgLogo(file);
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+            {logoError && (
+              <p className="mt-1.5 text-[12px] text-danger" data-testid="org-logo-error">
+                {logoError}
+              </p>
+            )}
+            <p className="mt-1.5 text-[12px] text-fg-muted">
+              PNG, JPEG or GIF up to 200 KB. Used in report emails only — the app keeps Argus branding.
+            </p>
+          </div>
         </SidePanel>
       )}
 
@@ -359,15 +454,6 @@ export default function GeneralSettingsPage() {
             <Label>Reply-To</Label>
             <Input type="email" value={state.replyTo} onChange={(e) => setState((s) => ({ ...s, replyTo: e.target.value }))} placeholder="Optional, e.g. soc@contoso.com" data-testid="reply-to" />
           </div>
-        </SidePanel>
-      )}
-
-      {panel === "vars" && (
-        <SidePanel testId="vars-panel" title="Template variables" subtitle="Values every report template can use" onClose={close} footer={saveBar}>
-          <TemplateVariablesEditor
-            value={state.templateVariables}
-            onChange={(templateVariables) => setState((s) => ({ ...s, templateVariables }))}
-          />
         </SidePanel>
       )}
 

@@ -8,7 +8,6 @@ import { liveGraphTransport } from "../src/services/graph/client";
 import { renderReport, renderSubject, type RenderInput } from "../src/services/report-engine/default-template";
 import { liveEmailTransport } from "../src/services/dispatch/email";
 import { settingsDao } from "../src/db/dao/settings";
-import { templatesDao } from "../src/db/dao/templates";
 import { vaultService } from "../src/services/vault/vault";
 
 const id = process.argv[2];
@@ -27,7 +26,6 @@ if (!report) {
 const rows = (await report.fetch(liveGraphTransport, {})) as never[];
 const summary = report.summarize(rows);
 const settings = settingsDao.get();
-const template = templatesDao.sharedDefault();
 
 const renderInput: RenderInput = {
   reportName: report.name,
@@ -42,10 +40,11 @@ const renderInput: RenderInput = {
   baselineMean: 0,
   variables: summary.variables,
   rows: summary.rows,
+  organizationLogo: settings.organizationLogo,
 };
 
-const html = renderReport(renderInput, template?.htmlBody);
-const subject = renderSubject(renderInput, template?.subject);
+const html = renderReport(renderInput);
+const subject = renderSubject(renderInput);
 const from = settings.fromAddress || vaultService.get("mailbox") || "";
 if (!from) {
   console.error("No from-address: set Settings → From address, or a vault 'mailbox' value.");

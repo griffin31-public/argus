@@ -1,15 +1,11 @@
 /**
- * Default email template for automation runs. It lives in the same `templates`
- * table as the report template (type AUTOMATION_TEMPLATE_TYPE), so operators edit,
- * version, reset and preview it the same way, and seed upgrades it only while it
- * is unedited (managed + hash match).
+ * Built-in email layout for automation runs.
  *
  * Variables: organization_name, policyName, automationName, modeLabel,
  * statusLabel, outcomeLabel, summary, evaluatedCount, plannedCount,
  * appliedCount, failedCount, runId, catalogId, catalogVersion, timestamp;
  * raw HTML fragment: actionsTable; plain text: actionsText.
  */
-export const AUTOMATION_TEMPLATE_TYPE = "automation:*";
 
 export const AUTOMATION_DEFAULT_SUBJECT = "[Argus {{modeLabel}}] {{policyName}} — {{outcomeLabel}}";
 

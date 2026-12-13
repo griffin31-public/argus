@@ -1,17 +1,17 @@
 import { afterAll, beforeAll, describe, setSystemTime, test } from "bun:test";
-import { DEFAULT_TEMPLATE_HTML, renderReport, type RenderInput } from "../../src/services/report-engine/default-template";
-import { MANAGED_DEFAULT_CONTENT } from "../../src/services/report-engine/managed-template";
+import { renderReport, type RenderInput } from "../../src/services/report-engine/default-template";
 import { NOW } from "./clock";
 import { expectGolden } from "./golden-file";
 
 /**
- * Golden tests for the report email itself: the exact HTML the shipped templates
- * produce. Mail apps (Outlook above all) were tested against this output, so any
- * change to the email renderer or its style must show up here as a reviewed diff.
+ * Golden tests for the report email itself: the exact HTML the built-in layout
+ * produces with and without an organization logo.
  */
 
 beforeAll(() => setSystemTime(NOW));
 afterAll(() => setSystemTime());
+
+const SAMPLE_ORG_LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
 const input: RenderInput = {
   reportName: "Risky users",
@@ -32,16 +32,10 @@ const input: RenderInput = {
   addedCount: 2,
   removedCount: 1,
   totalCount: 3,
-  templateVariables: { contact_email: "secops@contoso.com" },
-};
-
-const TEMPLATES: Record<string, string> = {
-  "managed-default": MANAGED_DEFAULT_CONTENT.htmlBody,
-  "html-default": DEFAULT_TEMPLATE_HTML,
 };
 
 describe("report emails (golden)", () => {
-  for (const [name, template] of Object.entries(TEMPLATES)) {
-    test(name, () => expectGolden("emails", name, renderReport(input, template)));
-  }
+  test("default", () => expectGolden("emails", "default", renderReport(input)));
+  test("default-with-org-logo", () =>
+    expectGolden("emails", "default-with-org-logo", renderReport({ ...input, organizationLogo: SAMPLE_ORG_LOGO })));
 });

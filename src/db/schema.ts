@@ -77,7 +77,6 @@ export const jobs = sqliteTable("jobs", {
   scheduleType: text("schedule_type", { enum: ["preset", "cron"] }).notNull(),
   schedulePreset: text("schedule_preset"),
   cronExpression: text("cron_expression"),
-  templateId: text("template_id").references(() => templates.id),
   recipients: text("recipients", { mode: "json" }).$type<Recipients>().notNull().default([]),
   recipientGroupIds: text("recipient_group_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
   conditionalRules: text("conditional_rules", { mode: "json" })
@@ -231,39 +230,6 @@ export const maintenanceWindows = sqliteTable("maintenance_windows", {
   updatedAt: text("updated_at").notNull().default(nowIso),
 });
 
-export const templates = sqliteTable("templates", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  reportType: text("report_type").notNull().default("generic"),
-  subject: text("subject").notNull(),
-  htmlBody: text("html_body").notNull(),
-  textBody: text("text_body"), // plain-text alternative (multipart email)
-  isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
-  language: text("language", { enum: ["en", "he"] }).notNull().default("en"),
-  // Ownership: true = Argus-managed seeded default (seed may auto-upgrade it while
-  // its content still hashes to sourceHash); false = operator-owned (never touched
-  // by seed); NULL = not yet classified (backfilled by classifyTemplateOwnership()).
-  managed: integer("managed", { mode: "boolean" }),
-  // sha256 of the Argus default content (subject/html/text) this row was seeded or
-  // last upgraded from. Kept after an operator edit so "update available" is cheap.
-  sourceHash: text("source_hash"),
-});
-
-export const templateVersions = sqliteTable("template_versions", {
-  id: text("id").primaryKey(),
-  templateId: text("template_id")
-    .notNull()
-    .references(() => templates.id, { onDelete: "cascade" }),
-  version: integer("version").notNull(), // 1-based, monotonic per template
-  subject: text("subject").notNull(),
-  htmlBody: text("html_body").notNull(),
-  textBody: text("text_body"),
-  createdAt: text("created_at").notNull().default(nowIso),
-}, (t) => ({
-  // templateVersionsDao.list (by template, newest version first).
-  template: index("idx_template_versions_template").on(t.templateId, t.version),
-}));
-
 export const vault = sqliteTable("vault", {
   id: text("id").primaryKey(),
   key: text("key").notNull().unique(),
@@ -329,8 +295,8 @@ export const settings = sqliteTable("settings", {
   fromAddress: text("from_address"),
   replyTo: text("reply_to"),
   organizationDisplayName: text("organization_display_name"),
-  // Values every report template can use as {{name}} (contact_email, a logo as a data URL, ...).
-  templateVariables: text("template_variables", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
+  // Optional PNG/JPEG/GIF data URL shown alongside the Argus logo in report emails.
+  organizationLogo: text("organization_logo"),
   missingPermissions: text("missing_permissions", { mode: "json" }).$type<string[]>().notNull().default([]),
   // Failure alerts: notify adminContacts after this many consecutive failures (0 = off).
   alertThreshold: integer("alert_threshold").notNull().default(0),
@@ -677,8 +643,6 @@ export type NewMaintenanceWindow = typeof maintenanceWindows.$inferInsert;
 export type ExecutionRow = typeof executionRows.$inferSelect;
 export type NewExecutionRow = typeof executionRows.$inferInsert;
 export type Baseline = typeof baselines.$inferSelect;
-export type Template = typeof templates.$inferSelect;
-export type TemplateVersion = typeof templateVersions.$inferSelect;
 export type VaultRow = typeof vault.$inferSelect;
 export type Integration = typeof integrations.$inferSelect;
 export type Webhook = typeof webhooks.$inferSelect;

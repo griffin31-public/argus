@@ -1,8 +1,8 @@
 import { describe, test, expect } from "bun:test";
 import { extractVariables } from "../src/services/report-engine/template";
+import { STARTER_MARKDOWN_TEMPLATE } from "../src/lib/markdown-template";
 import {
   DEFAULT_SUBJECT,
-  DEFAULT_TEMPLATE_HTML,
   DEFAULT_TEXT_TEMPLATE,
   buildRawFragments,
   buildVars,
@@ -17,9 +17,8 @@ import { renderAutomationRunHtml } from "../src/services/automations/helpers";
 import { listAutomations } from "../src/services/automations/registry";
 
 /**
- * Template plugin contract (CI gate): every shipped default template only uses
- * variables its renderer provides, so an edited or new default can't silently
- * render blanks.
+ * Built-in email contract (CI gate): every shipped report/automation layout only
+ * uses variables its renderer provides, so an update can't silently render blanks.
  */
 const sample: RenderInput = {
   reportName: "R",
@@ -40,15 +39,15 @@ const sample: RenderInput = {
   totalCount: 1,
 };
 
-describe("template contract", () => {
-  test("report default templates use only provided variables", () => {
+describe("email layout contract", () => {
+  test("built-in report layouts use only provided variables", () => {
     const provided = new Set([...Object.keys(buildVars(sample)), ...Object.keys(buildRawFragments(sample))]);
-    for (const tpl of [DEFAULT_SUBJECT, DEFAULT_TEMPLATE_HTML, DEFAULT_TEXT_TEMPLATE]) {
+    for (const tpl of [DEFAULT_SUBJECT, STARTER_MARKDOWN_TEMPLATE, DEFAULT_TEXT_TEMPLATE]) {
       expect(extractVariables(tpl).filter((v) => !provided.has(v))).toEqual([]);
     }
   });
 
-  test("automation default template uses only provided variables", () => {
+  test("automation default layout uses only provided variables", () => {
     const provided = new Set([
       "organization_name", "policyName", "automationName", "modeLabel", "statusLabel", "outcomeLabel", "summary",
       "evaluatedCount", "plannedCount", "appliedCount", "failedCount", "runId", "catalogId", "catalogVersion",
@@ -57,7 +56,6 @@ describe("template contract", () => {
     for (const tpl of [AUTOMATION_DEFAULT_SUBJECT, AUTOMATION_DEFAULT_HTML, AUTOMATION_DEFAULT_TEXT]) {
       expect(extractVariables(tpl).filter((v) => !provided.has(v))).toEqual([]);
     }
-    // And the renderer leaves no unresolved tokens.
     const out = renderAutomationRunHtml({
       organizationName: "O",
       policyName: "P",
