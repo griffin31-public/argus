@@ -15,6 +15,7 @@ const { executionRowsDao } = await import("../src/db/dao/execution-rows");
 const { maintenanceWindowsDao } = await import("../src/db/dao/maintenance-windows");
 const { vaultService } = await import("../src/services/vault/vault");
 const { settingsDao } = await import("../src/db/dao/settings");
+const { alertsDao } = await import("../src/db/dao/alerts");
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
 const { GraphApiError } = await import("../src/lib/errors");
@@ -57,16 +58,28 @@ function capturingEmail(): { transport: EmailTransport; sent: EmailMessage[] } {
   return { transport: { send: async (m) => void sent.push(m) }, sent };
 }
 
-function makeJob(overrides: Partial<Parameters<typeof jobsDao.create>[0]> = {}) {
-  return jobsDao.create({
+type AlertWhen = "every_run" | "found" | "failed";
+
+/** A job plus an alert that covers only it (null = no alert). */
+function makeJob(overrides: Partial<Parameters<typeof jobsDao.create>[0]> = {}, when: AlertWhen | null = "found", emails = ["admin@contoso.com"]) {
+  const job = jobsDao.create({
     name: "Sign-in test",
     reportType: "sign-in-anomalies",
     scheduleType: "preset",
     schedulePreset: "daily",
-    recipients: ["admin@contoso.com"],
     conditionalRules: { mode: "always" },
     ...overrides,
   });
+  if (when) {
+    alertsDao.create({
+      name: `alert ${job.id}`,
+      covers: { all: false, kinds: [], ids: { report: [job.id], automation: [], investigation: [] } },
+      userIds: [],
+      emails,
+      when,
+    });
+  }
+  return job;
 }
 
 describe("runJob", () => {
@@ -135,17 +148,67 @@ describe("runJob", () => {
     settingsDao.update({ suppressEmptyReports: true }); // restore default
   });
 
-  test("no recipients (job + global both empty) → warning, no send (#3)", async () => {
-    const job = makeJob({ recipients: [] });
+  test("no alert covers the job: suppressed, no send", async () => {
+    const job = makeJob({}, null);
     const email = capturingEmail();
     const exec = await runJob(job, {
       transport: transportWith(failedSignIns(5)),
       email: email.transport,
       canSendEmail: true,
     });
-    expect(exec.status).toBe("warning");
-    expect(exec.suppressionReason).toBe("no recipients configured");
+    expect(exec.status).toBe("suppressed");
+    expect(exec.suppressionReason).toBe("no alert covers this job");
     expect(exec.emailSent).toBe(false);
+    expect(email.sent).toHaveLength(0);
+  });
+
+  test("an every-run alert emails even when the condition doesn't pass", async () => {
+    const job = makeJob({ conditionalRules: { mode: "count_gt", threshold: 9999 } }, "every_run", ["Ops@Contoso.com"]);
+    const email = capturingEmail();
+    const exec = await runJob(job, { transport: transportWith(failedSignIns(3)), email: email.transport, canSendEmail: true });
+    expect(exec.status).toBe("success");
+    expect(exec.emailSent).toBe(true);
+    expect(email.sent).toHaveLength(1);
+    expect(email.sent[0].to).toEqual(["ops@contoso.com"]);
+  });
+
+  test("an every-run alert emails an empty report too", async () => {
+    settingsDao.update({ suppressEmptyReports: true });
+    const job = makeJob({}, "every_run");
+    const email = capturingEmail();
+    const exec = await runJob(job, { transport: transportWith([]), email: email.transport, canSendEmail: true });
+    expect(exec.emailSent).toBe(true);
+    expect(email.sent).toHaveLength(1);
+  });
+
+  test("a found alert emails only when the condition passes and the report isn't empty", async () => {
+    settingsDao.update({ suppressEmptyReports: true });
+    const deps = (rows: unknown[], email: EmailTransport) => ({ transport: transportWith(rows), email, canSendEmail: true });
+
+    const passing = capturingEmail();
+    const hit = await runJob(makeJob({ conditionalRules: { mode: "count_gt", threshold: 1 } }, "found"), deps(failedSignIns(3), passing.transport));
+    expect(hit.emailSent).toBe(true);
+    expect(passing.sent).toHaveLength(1);
+
+    const below = capturingEmail();
+    const miss = await runJob(makeJob({ conditionalRules: { mode: "count_gt", threshold: 9999 } }, "found"), deps(failedSignIns(3), below.transport));
+    expect(miss.status).toBe("suppressed");
+    expect(miss.suppressionReason).toContain("below threshold");
+    expect(below.sent).toHaveLength(0);
+
+    const empty = capturingEmail();
+    const none = await runJob(makeJob({}, "found"), deps([], empty.transport));
+    expect(none.status).toBe("suppressed");
+    expect(none.suppressionReason).toContain("empty report");
+    expect(empty.sent).toHaveLength(0);
+  });
+
+  test("a failed-only alert does not email a successful run", async () => {
+    const job = makeJob({}, "failed");
+    const email = capturingEmail();
+    const exec = await runJob(job, { transport: transportWith(failedSignIns(3)), email: email.transport, canSendEmail: true });
+    expect(exec.status).toBe("suppressed");
+    expect(exec.suppressionReason).toBe("no alert covers this job");
     expect(email.sent).toHaveLength(0);
   });
 
@@ -181,8 +244,8 @@ describe("runJob", () => {
   });
 
   test("emails admins when a job hits the consecutive-failure threshold (F8)", async () => {
-    settingsDao.update({ adminContacts: ["ops@contoso.com"], alertThreshold: 1 });
-    const job = makeJob({ name: "Flaky job" });
+    settingsDao.update({ alertThreshold: 1 });
+    const job = makeJob({ name: "Flaky job" }, "failed", ["ops@contoso.com"]);
     const email = capturingEmail();
     const exec = await runJob(job, {
       transport: { get: async () => { throw new GraphApiError("kaboom", { graphStatus: 500 }); } },
@@ -194,7 +257,7 @@ describe("runJob", () => {
     expect(email.sent[0].to).toEqual(["ops@contoso.com"]);
     expect(email.sent[0].subject).toContain("Flaky job");
     expect(email.sent[0].subject).toContain("1×");
-    settingsDao.update({ adminContacts: [], alertThreshold: 0 }); // reset for isolation
+    settingsDao.update({ alertThreshold: 0 }); // reset for isolation
   });
 
   // spec-history-and-diff: row-level new_items. Same job across runs so each run's

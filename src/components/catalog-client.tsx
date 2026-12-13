@@ -232,7 +232,6 @@ export function CatalogClient({
   policiesByAutomation = {},
   automationPacks = [],
   automationIntegration = null,
-  recipientGroups = [],
   initialType = "all",
   firstInvestigation = false,
   quarantinedCount = 0,
@@ -245,7 +244,6 @@ export function CatalogClient({
   policiesByAutomation?: Record<string, CatalogRunnerRef[]>;
   automationPacks?: CatalogAutomationPack[];
   automationIntegration?: AutomationIntegrationInfo | null;
-  recipientGroups?: { id: string; name: string }[];
   initialType?: CatalogTypeView;
   firstInvestigation?: boolean;
   quarantinedCount?: number;
@@ -557,15 +555,19 @@ export function CatalogClient({
     }
   }
 
-  async function createPolicy(body: Record<string, unknown>) {
+  async function createPolicy(body: Record<string, unknown>): Promise<string | null> {
     try {
-      await automationApi("/api/automations", { method: "POST", body: JSON.stringify(body) });
-      toast.push("Automation set up in Audit mode — it reports what it would change and changes nothing.", "success");
-      setCreating(null);
-      router.refresh();
+      return (await automationApi<{ id: string }>("/api/automations", { method: "POST", body: JSON.stringify(body) })).id;
     } catch (err) {
       toast.push(err instanceof Error ? err.message : String(err), "danger");
+      return null;
     }
+  }
+
+  function policyCreated() {
+    toast.push("Automation set up in Audit mode — it reports what it would change and changes nothing.", "success");
+    setCreating(null);
+    router.refresh();
   }
 
   function startSetup(item: CatalogItem) {
@@ -1335,9 +1337,6 @@ export function CatalogClient({
                     </DetailRow>
                   )}
                   <DetailRow label="ID"><code className="font-mono text-xs">{selected.id}</code></DetailRow>
-                  {selectedReport?.recommendedGroup && (
-                    <DetailRow label="Default group">{selectedReport.recommendedGroup}</DetailRow>
-                  )}
                 </dl>
               </div>
 
@@ -1401,9 +1400,9 @@ export function CatalogClient({
       {creating && (
         <CreatePolicyDialog
           item={creating}
-          recipientGroups={recipientGroups}
           onClose={() => setCreating(null)}
-          onCreate={(body) => void createPolicy(body)}
+          onCreate={createPolicy}
+          onCreated={policyCreated}
         />
       )}
     </>

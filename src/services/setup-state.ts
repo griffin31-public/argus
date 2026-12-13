@@ -3,7 +3,7 @@ import { integrationsDao } from "@/db/dao/integrations";
 import { jobsDao } from "@/db/dao/jobs";
 import { hasMasterKey } from "@/config/env";
 import { vaultService } from "@/services/vault/vault";
-import { plannedRecipients } from "@/services/job-readiness";
+import { alertsDao } from "@/db/dao/alerts";
 import { mailSendGranted } from "@/services/graph/capabilities";
 import type { SetupState } from "@/lib/setup-progress";
 
@@ -19,7 +19,7 @@ export function loadSetupState(jobsCount: number = jobsDao.findAll().length): Se
     primaryDomain: typeof cfg.primaryDomain === "string" ? cfg.primaryDomain : undefined,
     hasMailSend: mailSendGranted(settings, cfg),
     senderMailbox: hasMasterKey() && vaultService.has("mailbox") ? vaultService.get("mailbox") : undefined,
-    defaultRecipients: plannedRecipients({ recipients: [], recipientGroupIds: [] }, settings),
+    hasAlert: alertsDao.list().length > 0,
     jobsCount,
   };
 }

@@ -45,8 +45,6 @@ const jobBaseSchema = z.object({
   scheduleType: z.enum(["preset", "cron"]),
   schedulePreset: z.string().nullable().optional(),
   cronExpression: z.string().nullable().optional(),
-  recipients: z.array(z.string().email()).default([]),
-  recipientGroupIds: z.array(z.string().min(1)).default([]),
   conditionalRules: conditionalRulesSchema.default({ mode: "always" }),
   tags: z.array(z.string().min(1).max(40)).max(20).default([]),
   status: z.enum(["active", "disabled"]).default("active"),
@@ -78,9 +76,6 @@ const automationPolicyBaseSchema = z.object({
   scheduleType: z.enum(["manual", "preset", "cron"]).default("preset"),
   schedulePreset: z.string().nullable().optional(),
   cronExpression: z.string().nullable().optional(),
-  recipients: z.array(z.string().email()).default([]),
-  recipientGroupIds: z.array(z.string().min(1)).default([]),
-  notifyOn: z.enum(["always", "changes_only", "failures_only"]).default("changes_only"),
   maxActionsPerRun: z.number().int().min(1).max(500).default(25),
   tags: z.array(z.string().min(1).max(40)).max(20).default([]),
   status: z.enum(["active", "disabled"]).default("active"),
@@ -145,9 +140,6 @@ export const organizationLogoSchema = z
   }, "Logo must be a PNG, JPEG or GIF image, 200 KB or smaller");
 
 export const settingsInputSchema = z.object({
-  globalRecipients: z.array(z.string().email()).optional(),
-  globalRecipientGroupIds: z.array(z.string().min(1)).optional(),
-  adminContacts: z.array(z.string().email()).optional(),
   language: z.enum(["en", "he"]).optional(),
   permissionStatus: z.enum(["ok", "missing", "error"]).optional(),
   timezone: z.string().min(1).max(64).optional(),
@@ -234,49 +226,27 @@ export const webhookInputSchema = z.object({
 });
 export const webhookUpdateSchema = partialPatch(webhookInputSchema);
 
-export const recipientGroupCreateSchema = z
-  .object({
-    action: z.enum(["bootstrap", "create"]).default("create"),
-    mode: z.enum(["create_entra", "link_entra", "local"]).default("local"),
-    name: z.string().min(1).max(120).optional(),
-    description: z.string().max(500).default(""),
-    entraGroupId: z.string().optional(),
-    staticMembers: z.array(z.string().email()).default([]),
-  })
-  .superRefine((v, ctx) => {
-    if (v.action === "bootstrap") return;
-    if (!v.name?.trim()) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["name"], message: "Group name is required" });
-    }
-    if (v.mode === "link_entra" && !GUID_RE.test((v.entraGroupId ?? "").trim())) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["entraGroupId"],
-        message: "Select an Entra ID group to link",
-      });
-    }
-  });
+const ALERT_KINDS = ["report", "automation", "investigation"] as const;
+const idList = z.array(z.string().min(1)).max(1000).default([]);
 
-export const recipientGroupUpdateSchema = z.object({
-  name: z.string().min(1).max(120).optional(),
-  description: z.string().max(500).optional(),
-  staticMembers: z.array(z.string().email()).optional(),
-  /** Change the kind of group after it was made; people are kept. */
-  mode: z.enum(["create_entra", "link_entra", "local"]).optional(),
-  entraGroupId: z.string().min(1).optional(),
+/** An alert: what it covers, its people, and when (DESIGN.md → Alerts). */
+export const alertInputSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  covers: z.object({
+    all: z.boolean().default(false),
+    kinds: z.array(z.enum(ALERT_KINDS)).default([]),
+    ids: z.object({ report: idList, automation: idList, investigation: idList }).default({ report: [], automation: [], investigation: [] }),
+  }),
+  userIds: z.array(z.string().min(1)).max(500).default([]),
+  emails: z
+    .array(z.string().trim().toLowerCase().pipe(z.email()))
+    .max(500)
+    .transform((list) => [...new Set(list)])
+    .default([]),
+  when: z.enum(["every_run", "found", "failed"]),
 });
 
-export const recipientGroupMemberSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("entra"), userId: z.string().min(1) }),
-  z.object({ kind: z.literal("static"), email: z.string().email() }),
-]);
-
-export const recipientGroupMembersBatchSchema = z.object({
-  addEntraUserIds: z.array(z.string().min(1)).default([]),
-  removeEntraUserIds: z.array(z.string().min(1)).default([]),
-  addStaticEmails: z.array(z.string().email()).default([]),
-  removeStaticEmails: z.array(z.string().email()).default([]),
-});
+export const alertUpdateSchema = partialPatch(alertInputSchema);
 
 export const mailboxActionSchema = z.discriminatedUnion("action", [
   z.object({

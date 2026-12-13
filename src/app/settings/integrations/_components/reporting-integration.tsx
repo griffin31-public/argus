@@ -104,7 +104,6 @@ interface DeploySession {
     dedicatedMailboxExists?: boolean;
     sharedMailboxScript?: string;
     candidateMailboxes?: Array<{ displayName: string; address: string }>;
-    provisionedGroups?: Array<{ id: string; name: string; entraLinked: boolean }>;
     grantedCount: number;
     missingScopes: string[];
   };
@@ -389,7 +388,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
     const res = await fetch("/api/onboarding/starter-pack", { method: "POST" });
     const body = await res.json();
     if (body.success) {
-      setStarterMsg(`Deployed ${body.data.createdCount} starter job(s) (${body.data.skippedCount} already existed).` + (body.data.pausedCount ? ` ${body.data.pausedCount} paused until they have recipients — see Settings → Recipients.` : ""));
+      setStarterMsg(`Deployed ${body.data.createdCount} starter job(s) (${body.data.skippedCount} already existed).`);
     }
   }
 
@@ -744,9 +743,6 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       <Button type="button" variant="outline" size="sm" onClick={() => void deployStarterPack()} data-testid="deploy-starter-pack">
                         Deploy 4 Starter Reports
                       </Button>
-                      <LinkButton href="/settings/recipients" variant="outline" size="sm">
-                        Manage Recipient Groups
-                      </LinkButton>
                     </div>
                     {starterMsg && <p className="text-xs text-fg-muted">{starterMsg}</p>}
                   </>
@@ -846,27 +842,6 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               ✓ Connected to {deploySession.result.tenantDisplayName} ({deploySession.result.grantedCount} scopes granted)
                             </p>
 
-                            {deploySession.result.provisionedGroups && deploySession.result.provisionedGroups.length > 0 && (
-                              <div className="space-y-1.5 rounded-lg border border-border-subtle bg-surface p-3">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="text-xs font-medium text-fg">
-                                    Entra ID recipient groups provisioned ({deploySession.result.provisionedGroups.filter((g) => g.entraLinked).length}/{deploySession.result.provisionedGroups.length})
-                                  </span>
-                                  <Link href="/settings/recipients" className="text-[12px] font-medium text-primary hover:underline">
-                                    Manage members →
-                                  </Link>
-                                </div>
-                                <div className="flex flex-wrap gap-1.5">
-                                  {deploySession.result.provisionedGroups.map((g) => (
-                                    <Badge key={g.id}>
-                                      {g.entraLinked ? "Entra · " : "Local · "}
-                                      {g.name}
-                                    </Badge>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-
                             <div className="space-y-3 rounded-lg border border-border-subtle bg-surface p-3.5" data-testid="deploy-mailbox-setup">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
@@ -932,9 +907,6 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               <Button type="button" variant="solid" size="sm" onClick={() => void deployStarterPack()} data-testid="deploy-starter-pack">
                                 Deploy 4 Starter Reports
                               </Button>
-                              <LinkButton href="/settings/recipients" variant="outline" size="sm">
-                                Manage Recipient Groups
-                              </LinkButton>
                               <LinkButton href="/dashboard" variant="outline" size="sm">
                                 Open Dashboard →
                               </LinkButton>

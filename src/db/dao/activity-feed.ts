@@ -329,14 +329,14 @@ const PROVIDER_DISPLAY: Record<string, string> = {
 };
 
 const AREA_DISPLAY: Record<EventSubArea, string> = {
-  users: "Users & roles",
+  users: "Users",
   mail: "Mail",
   integrations: "Integrations",
   system: "System",
 };
 
 const AREA_CONTEXT_LINK: Record<EventSubArea, { label: string; href: string }> = {
-  users: { label: "Open Users & roles →", href: "/settings/users" },
+  users: { label: "Open Users →", href: "/settings/users" },
   mail: { label: "Open Mail settings →", href: "/settings/integrations" },
   integrations: { label: "Open Integrations →", href: "/settings/integrations" },
   system: { label: "Open Settings →", href: "/settings" },

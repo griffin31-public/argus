@@ -203,7 +203,7 @@ export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
                   const templateLabel = item.typeLabel ?? item.reportType;
                   const subParts = [
                     templateLabel !== item.name ? templateLabel : null,
-                    item.groupsLabel ? `emails ${item.groupsLabel}` : null,
+                    item.alertsLabel ?? null,
                     ...item.tags.map((t) => `#${t}`),
                   ].filter(Boolean);
 

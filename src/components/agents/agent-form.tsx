@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Input, Label, Select, Skeleton, Textarea } from "@/components/ui/primitives";
 import { PanelSection } from "@/components/ui/side-panel";
+import { CoveringAlerts, addToAlerts } from "@/components/alerts/covering-alerts";
 import { useToast } from "@/components/ui/toast";
 import { PRESET_KEYS, describeSchedule } from "@/lib/schedule";
 import { agentApi, type Agent, type AgentsIndex, type AgentToolId } from "./shared";
@@ -20,9 +21,6 @@ interface FormState {
   scheduleType: ScheduleType;
   schedulePreset: string;
   cronExpression: string;
-  recipients: string;
-  recipientGroupIds: string[];
-  notifyOn: Agent["notifyOn"];
 }
 
 const EMPTY: FormState = {
@@ -36,9 +34,6 @@ const EMPTY: FormState = {
   scheduleType: "manual",
   schedulePreset: "weekly",
   cronExpression: "0 8 * * 1",
-  recipients: "",
-  recipientGroupIds: [],
-  notifyOn: "findings_only",
 };
 
 /**
@@ -58,15 +53,18 @@ export function AgentForm({
 }) {
   const toast = useToast();
   const [meta, setMeta] = useState<AgentsIndex | null>(null);
-  const [groups, setGroups] = useState<{ id: string; name: string; memberCount: number }[]>([]);
   const [v, setV] = useState<FormState>(EMPTY);
   const [loaded, setLoaded] = useState(!agentId);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Alerts ticked before the investigation exists; added to them right after it's created.
+  const [alertIds, setAlertIds] = useState<string[]>([]);
+  // Set when it was created but adding it to an alert failed: the panel stays on the saved one.
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const savedId = agentId ?? createdId ?? undefined;
 
   useEffect(() => {
     void agentApi<AgentsIndex>("/api/agents").then(setMeta).catch(() => undefined);
-    void agentApi<{ id: string; name: string; memberCount: number }[]>("/api/recipient-groups").then(setGroups).catch(() => undefined);
     if (agentId) {
       void agentApi<{ agent: Agent }>(`/api/agents/${agentId}`).then(({ agent: a }) => {
         setV({
@@ -80,9 +78,6 @@ export function AgentForm({
           scheduleType: a.scheduleType,
           schedulePreset: a.schedulePreset ?? "weekly",
           cronExpression: a.cronExpression ?? "0 8 * * 1",
-          recipients: a.recipients.join(", "),
-          recipientGroupIds: a.recipientGroupIds,
-          notifyOn: a.notifyOn,
         });
         setLoaded(true);
       });
@@ -108,13 +103,10 @@ export function AgentForm({
       scheduleType: v.scheduleType,
       schedulePreset: v.scheduleType === "preset" ? v.schedulePreset : null,
       cronExpression: v.scheduleType === "cron" ? v.cronExpression : null,
-      recipients: v.recipients.split(",").map((s) => s.trim()).filter(Boolean),
-      recipientGroupIds: v.recipientGroupIds,
-      notifyOn: v.notifyOn,
     };
     try {
-      const res = await fetch(agentId ? `/api/agents/${agentId}` : "/api/agents", {
-        method: agentId ? "PUT" : "POST",
+      const res = await fetch(savedId ? `/api/agents/${savedId}` : "/api/agents", {
+        method: savedId ? "PUT" : "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
@@ -124,7 +116,13 @@ export function AgentForm({
         toast.push(b.error?.message ?? "Save failed", "danger");
         return;
       }
-      toast.push(agentId ? "Investigation saved" : "Investigation created", "success");
+      const alertErr = savedId ? null : await addToAlerts("investigation", b.data.id as string, alertIds);
+      if (alertErr) {
+        setCreatedId(b.data.id as string);
+        toast.push(alertErr, "danger");
+        return;
+      }
+      toast.push(savedId ? "Investigation saved" : "Investigation created", "success");
       onSaved(b.data.id);
     } finally {
       setSaving(false);
@@ -241,7 +239,7 @@ export function AgentForm({
         </div>
       </PanelSection>
 
-      <PanelSection title="Schedule and email" className="border-t border-border-subtle pt-5">
+      <PanelSection title="Schedule" className="border-t border-border-subtle pt-5">
         <div className="space-y-4">
           <div className="space-y-2.5">
             <div>
@@ -276,44 +274,10 @@ export function AgentForm({
             {err("cronExpression")}
           </div>
 
-          <div>
-            <Label htmlFor="agent-notify">Email the findings</Label>
-            <Select id="agent-notify" value={v.notifyOn} onChange={(e) => set("notifyOn", e.target.value as FormState["notifyOn"])}>
-              <option value="findings_only">Only when something is found (or the run fails)</option>
-              <option value="always">After every run</option>
-              <option value="never">Never</option>
-            </Select>
-          </div>
-          {v.notifyOn !== "never" && (
-            <>
-              <div>
-                <Label htmlFor="agent-recipients">Recipients <span className="text-fg-muted/50">(comma-separated)</span></Label>
-                <Input id="agent-recipients" value={v.recipients} onChange={(e) => set("recipients", e.target.value)} placeholder="secops@contoso.com" />
-                <p className="mt-1 text-[12px] text-fg-muted/60">Empty uses the global default recipients from Settings.</p>
-                {err("recipients")}
-              </div>
-              {groups.length > 0 && (
-                <div>
-                  <Label className="mb-1.5">Groups</Label>
-                  <div className="space-y-1.5">
-                    {groups.map((g) => (
-                      <label key={g.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-fg">
-                        <input
-                          type="checkbox"
-                          checked={v.recipientGroupIds.includes(g.id)}
-                          onChange={() => set("recipientGroupIds", toggle(v.recipientGroupIds, g.id))}
-                          className="h-4 w-4 accent-primary"
-                        />
-                        {g.name} <span className="font-mono text-xs text-fg-muted">{g.memberCount}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
         </div>
       </PanelSection>
+
+      <CoveringAlerts key={savedId ?? "new"} kind="investigation" id={savedId} picked={alertIds} onPickedChange={setAlertIds} />
     </form>
   );
 }

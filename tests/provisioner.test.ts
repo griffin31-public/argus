@@ -199,7 +199,7 @@ function makeMockFetch(
 }
 
 describe("One-click Azure provisioner", () => {
-  test("create mode: polls pending, runs 10 steps (incl. the sender-mailbox limit), auto-creates Exchange Shared Mailbox, and cleans up temp roles", async () => {
+  test("create mode: polls pending, runs 9 steps (incl. the sender-mailbox limit), auto-creates Exchange Shared Mailbox, and cleans up temp roles", async () => {
     const mock = makeMockFetch({ mode: "create" });
     const session = await startDeploySession(
       { mode: "create", origin: "https://argus.contoso.com" },
@@ -207,7 +207,7 @@ describe("One-click Azure provisioner", () => {
     );
     expect(session.phase).toBe("awaiting_login");
     expect(session.deviceCode?.userCode).toBe("ABCD-1234");
-    expect(session.steps).toHaveLength(10);
+    expect(session.steps).toHaveLength(9);
 
     // Poll 1: authorization_pending
     const pending = await pollDeploySession(session.id, { fetch: mock.fetchImpl });
@@ -241,17 +241,15 @@ describe("One-click Azure provisioner", () => {
     expect(done.result?.primaryDomain).toBe("contoso.com");
     expect(done.result?.clientId).toBe(APP_ID);
     expect(done.result?.grantedCount).toBe(requiredScopes().length);
-    // One Argus group, created in Entra ID (directory writes are on by default) and made the default recipients.
-    expect(done.result?.provisionedGroups).toHaveLength(1);
-    expect(done.result?.provisionedGroups[0]).toMatchObject({ name: "Argus - Report recipients", entraLinked: true });
-    expect(settingsDao.get().globalRecipientGroupIds).toEqual([done.result!.provisionedGroups[0].id]);
+    // Deploy creates no recipient groups any more (DESIGN.md → Alerts).
+    expect(done.steps.map((s) => s.id)).not.toContain("groups" as never);
     expect(done.result?.dedicatedMailboxAddress).toBe("argus@contoso.com");
     expect(done.result?.dedicatedMailboxExists).toBe(true);
     expect(done.result?.mailboxCreated).toBe(true);
     expect(done.result?.mailbox).toBe("argus@contoso.com");
     expect(mock.stats().createdApp).toBe(true);
-    expect(mock.stats().createdGroups).toBe(1);
-    expect(mock.stats().addedMembers).toBe(1);
+    expect(mock.stats().createdGroups).toBe(0);
+    expect(mock.stats().addedMembers).toBe(0);
     expect(mock.stats().exoCreatedMailbox).toBe(true);
     expect(mock.stats().assignedExoRole).toBe(true);
     expect(mock.stats().revokedExoRole).toBe(true);

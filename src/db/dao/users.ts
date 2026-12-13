@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "../client";
+import { alertsDao } from "./alerts";
 import { users, type User, type UserRole } from "../schema";
 
 const nowIso = () => new Date().toISOString();
@@ -113,6 +114,7 @@ export const usersDao = {
 
   delete(id: string): void {
     getDb().delete(users).where(eq(users.id, id)).run();
+    alertsDao.forgetUser(id);
   },
 
   list(): UserSummary[] {

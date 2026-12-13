@@ -18,7 +18,7 @@ import { baselinesDao } from "@/db/dao/baselines";
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
 import { webhooksDao } from "@/db/dao/webhooks";
-import { resolveJobRecipients, type ResolvedRecipientsResult } from "@/services/graph/groups";
+import { alertRecipients } from "@/services/alerts/recipients";
 import {
   dispatchWebhooks,
   type WebhookTarget,
@@ -49,14 +49,8 @@ export interface ExecutorDeps {
   deliver?: boolean;
   /** Override webhook dispatch (tests); defaults to live dispatch over enabled targets. */
   dispatchWebhooks?: (targets: WebhookTarget[], payload: import("@/services/dispatch/webhook").WebhookPayload) => Promise<WebhookResult[]>;
-  /** Override recipient expansion (tests); defaults to live Entra + local group resolution. */
-  resolveRecipients?: (opts: {
-    directRecipients: string[];
-    groupIds: string[];
-    globalRecipients: string[];
-    globalGroupIds: string[];
-    syncLive?: boolean;
-  }) => Promise<ResolvedRecipientsResult>;
+  /** Override who gets the email (tests); defaults to the alerts covering the job. */
+  resolveRecipients?: typeof alertRecipients;
 }
 
 /**
@@ -285,25 +279,14 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       lastPruneAt = nowMs;
     }
 
-    // 7. Deliver or suppress.
-    const resolve = deps.resolveRecipients ?? resolveJobRecipients;
-    const resolved = await resolve({
-      directRecipients: job.recipients,
-      groupIds: job.recipientGroupIds ?? [],
-      globalRecipients: settings.globalRecipients,
-      globalGroupIds: settings.globalRecipientGroupIds ?? [],
-      syncLive: !deps.transport,
-    });
-    for (const w of resolved.warnings) log("warning", w);
-    if (resolved.groupBreakdown.length > 0) {
-      log(
-        "info",
-        `Expanded ${resolved.groupBreakdown.length} recipient group(s): ${resolved.groupBreakdown.map((g) => `${g.name} (${g.count})`).join(", ")}`,
-      );
-    }
-    const recipients = resolved.emails;
+    // 7. Deliver or suppress. Alerts decide who gets the email (DESIGN.md → Alerts):
+    // "every run" alerts get it even when the condition didn't pass.
+    const emptySuppressed = decision.send && summary.count === 0 && settings.suppressEmptyReports;
+    const found = decision.send && !emptySuppressed;
+    const recipients = mute.muted ? [] : (deps.resolveRecipients ?? alertRecipients)({ kind: "report", id: job.id, found, failed: false });
+    const send = recipients.length > 0;
     // Empty reports: don't email a 0-item run when suppression is on (default). Applies to every report.
-    if (decision.send && summary.count === 0 && settings.suppressEmptyReports) {
+    if (emptySuppressed && !send) {
       log("info", "Empty report (0 items) — email suppressed");
       return finalize("suppressed", {
         recordsProcessed: 0,
@@ -315,7 +298,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
         endedAt: now().toISOString(),
       });
     }
-    if (decision.send && job.deliveryMode === "none") {
+    if (job.deliveryMode === "none" && (decision.send || send)) {
       log("info", "Compute-only job — results recorded, no email by design");
       return finalize("success", {
         recordsProcessed: summary.count,
@@ -327,7 +310,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
         endedAt: now().toISOString(),
       });
     }
-    if (decision.send && deps.deliver === false) {
+    if (send && deps.deliver === false) {
       log("info", "Diagnostic run of a paused job — email not sent");
       return finalize("success", {
         recordsProcessed: summary.count,
@@ -340,7 +323,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
         endedAt: now().toISOString(),
       });
     }
-    if (decision.send) {
+    if (send) {
       // Shared preflight (H3): scheduled runs and Run Now make the same decision.
       const preflight = deliveryPreflight(settings);
       const canSend = deps.canSendEmail ?? preflight.canDeliver;
@@ -354,19 +337,6 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
           emailSent: false,
           emailRecipients: recipients,
           suppressionReason: `blocked: ${why}`,
-          baselineSnapshot,
-          endedAt: now().toISOString(),
-        });
-      }
-      if (recipients.length === 0) {
-        log("warning", "No recipients configured (job and global recipients both empty) — email skipped");
-        return finalize("warning", {
-          recordsProcessed: summary.count,
-          graphApiLatencyMs: latencyMs,
-          outputHtml: html,
-          emailSent: false,
-          emailRecipients: [],
-          suppressionReason: "no recipients configured",
           baselineSnapshot,
           endedAt: now().toISOString(),
         });
@@ -386,12 +356,14 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       });
     }
 
-    log("info", `Suppressed: ${decision.reason}`);
+    // Nobody to email: muted, the condition didn't pass, or no alert wants this run.
+    const reason = decision.send ? "no alert covers this job" : decision.reason;
+    log("info", `Suppressed: ${reason}`);
 
-    // Suppressed → notify configured webhooks (non-critical; PRD §4.4).
+    // Suppressed by the condition or a mute → notify configured webhooks (non-critical; PRD §4.4).
     let webhookDelivered = false;
     let webhookError: string | null = null;
-    const targets = webhooksDao.enabledTargets();
+    const targets = decision.send ? [] : webhooksDao.enabledTargets();
     if (targets.length > 0) {
       try {
         const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;
@@ -426,7 +398,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       graphApiLatencyMs: latencyMs,
       outputHtml: html,
       emailSent: false,
-      suppressionReason: decision.reason,
+      suppressionReason: reason,
       baselineSnapshot,
       webhookDelivered,
       webhookError,

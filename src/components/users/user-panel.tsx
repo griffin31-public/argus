@@ -7,21 +7,20 @@ import { ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type Role } from "@/lib/auth/roles
 import { NoticeBanner } from "./notice-banner";
 import { OneTimePassword } from "./one-time-password";
 import { UserAvatar } from "./user-avatar";
-import { UserGroups } from "./user-groups";
+import { UserAlerts } from "@/components/alerts/covering-alerts";
 import { STATUS_META, call, statusOf, type CallResult, type Notice, type UserRow } from "./types";
 
 interface PanelProps {
   user: UserRow;
   self: boolean;
   notice: Notice;
-  setNotice: (n: Notice) => void;
   /** Run a change, show its result and reload the list. */
   act: (fn: () => Promise<CallResult>, success: string) => Promise<CallResult>;
   onClose: () => void;
 }
 
 /** Everything about one user, in a side panel. A native modal dialog: Esc and focus come free. */
-export function UserPanel({ user: u, self, notice, setNotice, act, onClose }: PanelProps) {
+export function UserPanel({ user: u, self, notice, act, onClose }: PanelProps) {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [newPassword, setNewPassword] = useState<string | null>(null);
@@ -65,11 +64,7 @@ export function UserPanel({ user: u, self, notice, setNotice, act, onClose }: Pa
             onSave={(body) => patch(body, `${name} saved.`)}
           />
 
-          {u.email && (
-            <PanelSection title="Gets reports">
-              <UserGroups user={u} setNotice={setNotice} />
-            </PanelSection>
-          )}
+          <UserAlerts userId={u.id} />
 
           <PanelSection title="Actions">
             {self ? (
@@ -188,7 +183,7 @@ function EditForm({ user: u, self, onSave }: { user: UserRow; self: boolean; onS
       <div>
         <Label htmlFor="panel-email">Email</Label>
         <Input id="panel-email" type="email" placeholder="Not set" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <p className="mt-1.5 text-[12px] text-fg-muted">For reports only.</p>
+        <p className="mt-1.5 text-[12px] text-fg-muted">Where their alerts go.</p>
       </div>
       {/* Your own role stays as it is (the header shows it), so nobody demotes themselves by accident. */}
       {!self && (

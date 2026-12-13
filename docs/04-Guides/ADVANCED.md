@@ -120,7 +120,7 @@ Reports are sent from the configured sender address (**Settings → General → 
 ## First admin, password recovery and outbound URLs
 
 - **First admin:** set `ARGUS_ADMIN_USERNAME` (default `admin`) and `ARGUS_ADMIN_PASSWORD` (or `ARGUS_ADMIN_PASSWORD_FILE`; Docker Compose uses the `secrets/argus_admin_password` file) before the first start. Leave the password empty and Argus generates one and prints it to its log once (`docker logs argus 2>&1 | grep "Admin password"`). Either way Argus asks for a new one at first sign-in. These only seed an empty database.
-- **Other users:** an admin adds them under **Users & roles** and passes on the one-time password Argus shows once. A user who forgot their password asks an admin to reset it (a new one-time password, shown once). Nothing is emailed.
+- **Other users:** an admin adds them under **Users** and passes on the one-time password Argus shows once. A user who forgot their password asks an admin to reset it (a new one-time password, shown once). Nothing is emailed.
 - **Reset a password from the host** (for an admin who forgot theirs; also creates the account if it does not exist, and makes it an enabled admin):
 
   ```bash
@@ -164,7 +164,7 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 |---------|-----|
 | `/api/health` 500 `no such table: vault` | Run `bun run db:migrate && bun run db:seed` (`install.sh` runs these for you). |
 | First admin password missing from the log | Restart Argus (`docker compose restart argus`): until someone signs in, each start prints a new one. After that, run `docker compose exec argus bun run auth:reset-password admin`. |
-| Forgot the password | Ask an admin to reset it under **Users & roles**, or run `docker compose exec argus bun run auth:reset-password <username>`. |
+| Forgot the password | Ask an admin to reset it under **Users**, or run `docker compose exec argus bun run auth:reset-password <username>`. |
 | "Too many failed attempts" | Wait the time shown or sign in from another device; an admin can also reset the password. |
 | Can't reach Argus from another machine | Use `https://` (plain HTTP is refused), set `ARGUS_BIND=0.0.0.0` in `.env` (or use an SSH tunnel), and add the hostname or IP to `ARGUS_TLS_HOSTNAMES`. |
 | Browser says the certificate is not trusted | Expected for the self-signed certificate. Compare its fingerprint in `docker compose logs argus`, or mount your own cert with `ARGUS_TLS_CERT_FILE`/`ARGUS_TLS_KEY_FILE`. |

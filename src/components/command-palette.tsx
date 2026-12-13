@@ -57,6 +57,7 @@ export function CommandPalette() {
     return [
       { id: "nav-dashboard", label: "Dashboard", hint: "Tenant pulse & exceptions", group: "Navigate", run: go("/dashboard") },
       { id: "nav-jobs", label: "Jobs", hint: "Configured reports & automations", group: "Navigate", run: go("/jobs") },
+      { id: "nav-alerts", label: "Alerts", hint: "Who gets email, and when", group: "Navigate", run: go("/alerts") },
       { id: "nav-catalog", label: "Catalog", hint: "Reports & automations", group: "Navigate", run: go("/catalog") },
       { id: "nav-automations-settings", label: "Automation integration", hint: "Settings → Integrations", group: "Navigate", run: go("/settings/integrations/automation") },
       { id: "nav-activity", label: "Activity", hint: "Runs, mail delivery & audit events", group: "Navigate", run: go("/activity") },

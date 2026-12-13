@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { PanelActions, SidePanel } from "@/components/ui/side-panel";
 import { ModeTag } from "@/components/ui/bar-status";
+import { CoveringAlerts, addToAlerts } from "@/components/alerts/covering-alerts";
 import { useToast } from "@/components/ui/toast";
 import type { AutomationCategory, AutomationParamField, AutomationRiskLevel } from "@/services/automations/types";
 import type { PluginIconKey, RecommendedSchedule } from "@/services/reports/types";
@@ -130,9 +131,7 @@ export type PolicyDraft = {
   name: string;
   /** A schedule preset, "manual", or "cron" for a custom expression kept as-is. */
   schedule: string;
-  notifyOn: string;
   maxActions: number;
-  groupId: string;
   params: Record<string, unknown>;
 };
 
@@ -147,47 +146,33 @@ export function draftToBody(d: PolicyDraft, cronExpression?: string | null): Rec
     name: d.name.trim(),
     params: d.params,
     ...schedule,
-    notifyOn: d.notifyOn,
     maxActionsPerRun: d.maxActions,
-    recipientGroupIds: d.groupId ? [d.groupId] : [],
   };
 }
 
 export function PolicyFields({
   automationType,
   paramSchema,
-  recipientGroups,
+  policyId,
   draft,
   onChange,
   hasCron = false,
+  alertIds,
+  onAlertIdsChange,
 }: {
   automationType: string;
   paramSchema: AutomationParamField[];
-  recipientGroups: { id: string; name: string }[];
+  /** The saved automation's id; undefined while creating one. */
+  policyId?: string;
   draft: PolicyDraft;
   onChange: (next: PolicyDraft) => void;
   hasCron?: boolean;
+  /** Alerts ticked while creating; the dialog adds the new automation to them. */
+  alertIds?: string[];
+  onAlertIdsChange?: (ids: string[]) => void;
 }) {
   const set = (patch: Partial<PolicyDraft>) => onChange({ ...draft, ...patch });
   const setParam = (key: string, v: unknown) => onChange({ ...draft, params: { ...draft.params, [key]: v } });
-  // Where a notification goes with no group picked: the default groups from Settings, same as reports.
-  const [defaults, setDefaults] = useState<{ groupIds: string[]; emails: string[] }>({ groupIds: [], emails: [] });
-  useEffect(() => {
-    void fetch("/api/settings")
-      .then((r) => r.json())
-      .then((b) => {
-        if (!b.success) return;
-        setDefaults({
-          groupIds: Array.isArray(b.data.globalRecipientGroupIds) ? b.data.globalRecipientGroupIds : [],
-          emails: Array.isArray(b.data.globalRecipients) ? b.data.globalRecipients : [],
-        });
-      })
-      .catch(() => {});
-  }, []);
-  const defaultTargets = [
-    ...defaults.groupIds.map((id) => recipientGroups.find((g) => g.id === id)?.name).filter((n): n is string => Boolean(n)),
-    ...defaults.emails,
-  ];
   return (
     <>
       <div>
@@ -222,69 +207,72 @@ export function PolicyFields({
           <Input id="policy-max-actions" type="number" min={1} max={500} value={draft.maxActions} onChange={(e) => set({ maxActions: Number(e.target.value) })} className="w-32" />
           <p className="mt-1 text-[12px] text-fg-muted">A safety limit: an Enforce run that would change more than this stops without changing anything.</p>
         </div>
-        <div>
-          <Label htmlFor="policy-notify">Send the email</Label>
-          <Select id="policy-notify" value={draft.notifyOn} onChange={(e) => set({ notifyOn: e.target.value })}>
-            <option value="changes_only">Only when it finds or changes something</option>
-            <option value="failures_only">Only when a run fails</option>
-            <option value="always">After every run</option>
-          </Select>
-        </div>
-        <div>
-          <Label htmlFor="policy-group">To</Label>
-          <Select id="policy-group" value={draft.groupId} onChange={(e) => set({ groupId: e.target.value })}>
-            <option value="">{defaultTargets.length > 0 ? `No group picked: goes to ${defaultTargets.join(", ")}` : "No group picked: goes to no one"}</option>
-            {recipientGroups.map((g) => (
-              <option key={g.id} value={g.id}>{g.name}</option>
-            ))}
-          </Select>
-        </div>
       </div>
+      <CoveringAlerts key={policyId ?? "new"} kind="automation" id={policyId} picked={alertIds} onPickedChange={onAlertIdsChange} />
     </>
   );
 }
 
 export function CreatePolicyDialog({
   item,
-  recipientGroups,
   onClose,
   onCreate,
+  onCreated,
 }: {
   item: CatalogAutomationItem;
-  recipientGroups: { id: string; name: string }[];
   onClose: () => void;
-  onCreate: (body: Record<string, unknown>) => void;
+  /** POSTs the automation; returns its id, or null when that failed (the caller says why). */
+  onCreate: (body: Record<string, unknown>) => Promise<string | null>;
+  /** It exists now (and is in its alerts, or the error was shown): close and refresh. */
+  onCreated: () => void;
 }) {
   const [draft, setDraft] = useState<PolicyDraft>({
     name: item.name,
     schedule: item.recommendedSchedule,
-    notifyOn: "changes_only",
     maxActions: 25,
-    groupId: "",
     params: item.defaultParams,
   });
 
-  const ready = Boolean(draft.name.trim());
-  const create = () =>
-    onCreate({
+  const [alertIds, setAlertIds] = useState<string[]>([]);
+  // Set when it was created but adding it to an alert failed: the panel stays on the saved one.
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const ready = Boolean(draft.name.trim()) && !busy;
+  async function create() {
+    if (createdId) return onCreated();
+    setBusy(true);
+    setError(null);
+    const id = await onCreate({
       ...draftToBody(draft),
       description: item.description,
       automationType: item.id,
       mode: "audit",
       tags: item.tags.slice(0, 5),
     });
+    const alertErr = id ? await addToAlerts("automation", id, alertIds) : null;
+    setBusy(false);
+    if (!id) return;
+    if (alertErr) {
+      setCreatedId(id);
+      setError(alertErr);
+      return;
+    }
+    onCreated();
+  }
 
   return (
     <SidePanel
       testId="new-policy-panel"
       title={item.name}
       subtitle="New automation"
-      onClose={onClose}
+      onClose={createdId ? onCreated : onClose}
       wide
       footer={
-        <PanelActions onCancel={onClose}>
+        <PanelActions onCancel={createdId ? onCreated : onClose}>
           <Button type="submit" form="new-policy-form" variant="solid" disabled={!ready} data-testid="new-policy-create">
-            Create automation
+            {createdId ? "Done" : "Create automation"}
           </Button>
         </PanelActions>
       }
@@ -295,9 +283,14 @@ export function CreatePolicyDialog({
         aria-label="New automation"
         onSubmit={(e) => {
           e.preventDefault();
-          if (ready) create();
+          if (ready) void create();
         }}
       >
+        {error && (
+          <p role="alert" className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger" data-testid="new-policy-error">
+            {error}
+          </p>
+        )}
         <p className="flex flex-wrap items-center gap-2 rounded-md border border-info/25 bg-info/8 px-3 py-2 text-xs text-fg-2">
           <ModeTag mode="audit" />
           Starts in Audit mode: it reports what it would change and changes nothing. Turn on Enforce from the automation when ready.
@@ -305,9 +298,11 @@ export function CreatePolicyDialog({
         <PolicyFields
           automationType={item.id}
           paramSchema={item.paramSchema}
-          recipientGroups={recipientGroups}
+          policyId={createdId ?? undefined}
           draft={draft}
           onChange={setDraft}
+          alertIds={alertIds}
+          onAlertIdsChange={setAlertIds}
         />
       </form>
     </SidePanel>

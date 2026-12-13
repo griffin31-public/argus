@@ -1,26 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-const E2E_GROUP = "E2E Recipients";
-
-/** Reports are sent to groups: make sure one exists before a form loads its list. */
-async function ensureGroup(request: import("@playwright/test").APIRequestContext) {
-  const list = await (await request.get("/api/recipient-groups")).json();
-  if ((list.data as Array<{ name: string }>).some((g) => g.name === E2E_GROUP)) return;
-  await request.post("/api/recipient-groups", {
-    data: { action: "create", mode: "local", name: E2E_GROUP, staticMembers: ["e2e@contoso.com"] },
-  });
-}
-
-/** Send to: type the group name in the lookup and take the first suggestion. */
-async function pickGroup(page: import("@playwright/test").Page, name: string) {
-  await page.getByTestId("job-group-lookup").fill(name);
-  await page.getByTestId("job-group-lookup").press("Enter");
-  await expect(page.getByTestId("job-recipient-groups")).toContainText(name);
-}
-
 test.describe("Argus — navigation & workflows", () => {
-  test.beforeEach(async ({ request }) => ensureGroup(request));
-
   test("sidebar navigation routes between sections (real clicks)", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/dashboard$/);
@@ -130,7 +110,6 @@ test.describe("Argus — navigation & workflows", () => {
     await page.getByTestId("catalog-create-risky-users").click();
     await expect(page).toHaveURL(/\?new=report:risky-users/);
     await expect(page.getByTestId("report-panel")).toBeVisible(); // opens in the side panel
-    await pickGroup(page, E2E_GROUP);
     await page.getByTestId("submit-job").click();
     await expect(page.getByTestId("report-panel")).toHaveCount(0);
     await page.goto("/jobs");
@@ -142,7 +121,6 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page).toHaveURL(/\/jobs\?new=report(:|%3A)sign-in-anomalies$/);
     await expect(page.getByTestId("report-panel")).toBeVisible();
     await page.getByTestId("job-name").fill("E2E Sign-in Job");
-    await pickGroup(page, E2E_GROUP);
     await page.getByTestId("submit-job").click();
     await expect(page).toHaveURL(/\/jobs$/);
     await expect(page.getByTestId("data-table").getByText("E2E Sign-in Job")).toBeVisible();
@@ -163,7 +141,6 @@ test.describe("Argus — navigation & workflows", () => {
         reportType: "sign-in-anomalies",
         scheduleType: "preset",
         schedulePreset: "daily",
-        recipients: ["e2e@contoso.com"],
       },
     });
     expect(res.ok()).toBeTruthy();
@@ -182,7 +159,7 @@ test.describe("Argus — navigation & workflows", () => {
 
   test("edit a job from Jobs by clicking the row and save changes (UX-E)", async ({ page }) => {
     await page.request.post("/api/jobs", {
-      data: { name: "E2E Edit Job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", recipients: ["e2e@contoso.com"] },
+      data: { name: "E2E Edit Job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" },
     });
     await page.goto("/jobs");
     const card = page.getByTestId("data-row").filter({ hasText: "E2E Edit Job" });
@@ -198,7 +175,7 @@ test.describe("Argus — navigation & workflows", () => {
 
   test("duplicate a job pre-fills the creation form with a copy (UX-CL)", async ({ page }) => {
     await page.request.post("/api/jobs", {
-      data: { name: "E2E Clone Src", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", recipients: ["e2e@contoso.com"] },
+      data: { name: "E2E Clone Src", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" },
     });
     await page.goto("/jobs");
     const card = page.getByTestId("data-row").filter({ hasText: "E2E Clone Src" });
@@ -214,7 +191,7 @@ test.describe("Argus — navigation & workflows", () => {
 
   test("tags: create a tagged job and filter Jobs by tag (UX-TG)", async ({ page }) => {
     await page.request.post("/api/jobs", {
-      data: { name: "E2E Tagged Job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", recipients: ["e2e@contoso.com"], tags: ["e2etag"] },
+      data: { name: "E2E Tagged Job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", tags: ["e2etag"] },
     });
     await page.goto("/jobs");
     await expect(page.getByTestId("data-row").filter({ hasText: "E2E Tagged Job" })).toBeVisible();
@@ -224,7 +201,7 @@ test.describe("Argus — navigation & workflows", () => {
 
   test("Jobs filters: status and last run narrow the list, Clear filters brings it back", async ({ page }) => {
     await page.request.post("/api/jobs", {
-      data: { name: "E2E Filter Job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", recipients: ["e2e@contoso.com"] },
+      data: { name: "E2E Filter Job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" },
     });
     await page.goto("/jobs");
     const row = page.getByTestId("data-row").filter({ hasText: "E2E Filter Job" });
@@ -265,7 +242,6 @@ test.describe("Argus — navigation & workflows", () => {
   test("metric_delta condition persists across create and edit", async ({ page }) => {
     await page.goto("/jobs/new?report=secure-score");
     await page.getByTestId("job-name").fill("E2E Metric Delta");
-    await pickGroup(page, E2E_GROUP);
     await page.getByTestId("job-condition").selectOption("metric_delta");
     await page.getByTestId("job-metric").fill("currentScore");
     await page.getByTestId("job-direction").selectOption("drop");
@@ -286,7 +262,6 @@ test.describe("Argus — navigation & workflows", () => {
 
   test("short form: the three questions save and come back", async ({ page }) => {
     await page.goto("/jobs/new?report=risky-users");
-    await pickGroup(page, E2E_GROUP);
     await page.getByTestId("job-preset").selectOption("weekly");
     await page.getByTestId("job-condition").selectOption("found");
     await page.getByTestId("job-name").fill("E2E Short Form");
@@ -297,13 +272,13 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page.getByTestId("job-condition")).toHaveValue("found");
   });
 
-  test("H4: a job with no recipients is saved paused with a reason, not silently active", async ({ page }) => {
+  test("a job saves active with no recipient fields: alerts decide who gets email", async ({ page }) => {
     await page.goto("/jobs/new?report=secure-score");
     await page.getByTestId("job-name").fill("E2E No Recipients");
     await page.getByTestId("submit-job").click();
-    await expect(page).toHaveURL(/\/jobs\?edit=job(:|%3A).+&paused=no_recipients$/);
-    await expect(page.getByTestId("report-panel")).toBeVisible();
-    await expect(page.getByTestId("job-error")).toContainText("Saved as paused");
+    await expect(page).toHaveURL(/\/jobs$/);
+    const row = page.getByTestId("data-row").filter({ hasText: "E2E No Recipients" });
+    await expect(row.getByTestId("job-lifecycle")).toHaveText("Active");
   });
 
   test("setup card: opens from the corner button, walks the steps, and shrinks back on Later / Esc", async ({ page }) => {
@@ -348,39 +323,7 @@ test.describe("Argus — navigation & workflows", () => {
     }
   });
 
-  test("recipients: create group, attach to job, and toggle sender mailbox strategy", async ({ page }) => {
-    await page.goto("/settings/recipients");
-    await expect(page.getByTestId("recipients-panel")).toBeVisible();
-
-    await page.getByTestId("toggle-create-group").click();
-    const groupPanel = page.getByTestId("group-panel");
-    await expect(groupPanel).toBeVisible(); // New group opens in the side panel
-    await groupPanel.getByTestId("new-group-name").fill("SecOps E2E Group");
-    await groupPanel.getByTestId("group-people-lookup").fill("soc-e2e@contoso.com");
-    await groupPanel.getByTestId("group-people-lookup").press("Enter");
-    await expect(groupPanel.getByTestId("group-people")).toContainText("soc-e2e@contoso.com");
-    await groupPanel.getByTestId("submit-create-group").click();
-    await expect(groupPanel).toHaveCount(0);
-    const groupRow = page.getByTestId("groups-table").getByRole("row", { name: /SecOps E2E Group/ });
-    await expect(groupRow).toContainText("1");
-
-    // Open it again: the type can be changed later, people are listed.
-    await groupRow.click();
-    await expect(page.getByTestId("group-panel").getByTestId("new-group-kind")).toHaveValue("local");
-    await expect(page.getByTestId("group-panel").getByTestId("group-people")).toContainText("soc-e2e@contoso.com");
-    await page.getByTestId("group-panel-close").click();
-
-    await page.goto("/jobs/new?report=risky-users");
-    await page.getByTestId("job-name").fill("Group Attached Job");
-    await pickGroup(page, "SecOps E2E Group");
-    await page.getByTestId("submit-job").click();
-    await expect(page).toHaveURL(/\/jobs$/);
-
-    const row = page.getByTestId("data-row").filter({ hasText: "Group Attached Job" });
-    await row.click();
-    await expect(page.getByTestId("report-panel")).toBeVisible();
-    await expect(page.getByTestId("job-recipient-groups")).toContainText("SecOps E2E Group");
-
+  test("integrations: toggle the sender mailbox strategy", async ({ page }) => {
     await page.goto("/settings/integrations/reporting");
     await page.getByTestId("seg-advanced").click();
     const panel = page.getByTestId("sender-mailbox-panel");
@@ -409,23 +352,5 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(panel.getByTestId("m365-script-code")).toContainText("az login");
     await panel.getByTestId("m365-script-panel-close").click();
     await expect(panel).toHaveCount(0);
-  });
-
-  test("recipients: Entra groups are read when the panel opens, not only when the page loads", async ({ page }) => {
-    // Microsoft 365 gets connected after Groups is opened (the setup card works on every page).
-    let connected = false;
-    await page.route("**/api/directory?kind=groups*", (r) =>
-      r.fulfill({
-        json: { success: true, data: connected ? { connected: true, items: [{ id: "g1", displayName: "Helpdesk" }] } : { connected: false, items: [] } },
-      }),
-    );
-    await page.goto("/settings/recipients");
-    await expect(page.getByTestId("recipients-panel")).toBeVisible();
-    connected = true;
-    await page.getByTestId("toggle-create-group").click();
-    await page.getByTestId("group-panel").getByTestId("new-group-kind").selectOption("link_entra");
-    const select = page.getByTestId("link-entra-select");
-    await expect(select).toContainText("Helpdesk");
-    await expect(select).not.toContainText("Connect Microsoft 365 first");
   });
 });

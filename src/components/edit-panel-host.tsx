@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { JobForm } from "@/components/job-form";
-import { pausedNotice } from "@/lib/paused-notice";
 import { PolicyEditor, type PolicyEditorProps } from "@/components/automations/policy-editor";
 import { Button, LinkButton, Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
@@ -29,14 +28,13 @@ export function EditPanelHost() {
     const next = new URLSearchParams(params.toString());
     next.delete("edit");
     next.delete("new");
-    next.delete("paused");
     const q = next.toString();
     router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
     router.refresh();
   }
 
   if (!id) return null;
-  if (kind === "job") return <ReportPanel key={id} jobId={id} notice={pausedNotice(params.get("paused"))} onClose={close} />;
+  if (kind === "job") return <ReportPanel key={id} jobId={id} onClose={close} />;
   if (kind === "report" && isNew) return <NewReportPanel key={id} reportType={id} onClose={close} />;
   if (kind === "clone" && isNew) return <CloneReportPanel key={id} sourceId={id} onClose={close} />;
   if (kind === "automation") return <AutomationPanel key={id} id={id} onClose={close} />;
@@ -63,7 +61,7 @@ function ReportFormActions({ busy, label, onCancel }: { busy: boolean; label: st
   );
 }
 
-function ReportPanel({ jobId, notice, onClose }: { jobId: string; notice?: string; onClose: () => void }) {
+function ReportPanel({ jobId, onClose }: { jobId: string; onClose: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
   const [saving, setSaving] = useState(false);
@@ -123,7 +121,7 @@ function ReportPanel({ jobId, notice, onClose }: { jobId: string; notice?: strin
       wide
       footer={<ReportFormActions busy={saving} label="Save changes" onCancel={onClose} />}
     >
-      <JobForm sourceJobId={jobId} jobId={jobId} notice={notice} formId={REPORT_FORM_ID} onBusyChange={setSaving} onDone={onClose} />
+      <JobForm sourceJobId={jobId} jobId={jobId} formId={REPORT_FORM_ID} onBusyChange={setSaving} onDone={onClose} />
 
       <PanelSection title="Actions" className="border-t border-border-subtle pt-4">
         <div className="flex flex-wrap items-center gap-2">

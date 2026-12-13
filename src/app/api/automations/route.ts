@@ -78,7 +78,6 @@ export async function POST(req: Request) {
           params: defaultParamsForAutomation(def),
           scheduleType: "preset",
           schedulePreset: def.recommendedSchedule,
-          notifyOn: "changes_only",
           maxActionsPerRun: 25,
           tags: def.tags.slice(0, 5),
           status: "active",

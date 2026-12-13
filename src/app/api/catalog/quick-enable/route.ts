@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { jobsDao } from "@/db/dao/jobs";
-import { recipientGroupsDao } from "@/db/dao/recipient-groups";
-import { DEFAULT_RECIPIENT_GROUP_NAME } from "@/services/graph/groups";
 import { getReport } from "@/services/reports/registry";
 import { addOrReplaceJob } from "@/services/scheduler";
-import { activationDecision } from "@/services/job-readiness";
 import { fail } from "@/lib/api";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { parseBody } from "@/lib/validation";
@@ -31,12 +28,7 @@ export async function POST(req: Request) {
       throw new ValidationError(`"${report.name}" was retired from the catalog — existing jobs still run, but no new job can be created from it.`);
     }
 
-    // Every report goes to the one Argus group (the old per-report group names are no longer created).
-    const group = recipientGroupsDao.findByName(DEFAULT_RECIPIENT_GROUP_NAME);
-
-    const recipientGroupIds = group ? [group.id] : [];
-    // H4: only start active when someone would actually receive it; otherwise paused + repair link.
-    const decision = activationDecision("active", { recipients: [], recipientGroupIds, deliveryMode: "email" });
+    // Who gets it is up to the alerts (the "Everything" alert from setup covers new jobs).
     const job = jobsDao.create({
       name: report.name,
       description: report.description,
@@ -46,15 +38,12 @@ export async function POST(req: Request) {
       schedulePreset: report.recommendedSchedule ?? "weekly",
       conditionalRules:
         report.recommendedRule ?? (report.category === "security" ? { mode: "new_items" } : { mode: "always" }),
-      recipients: [],
-      recipientGroupIds,
       tags: [...(report.tags ?? [report.category])],
-      status: decision.status,
+      status: "active",
     });
 
     addOrReplaceJob(job.id);
-    const blockers = decision.blockers.map((b) => ({ ...b, repairHref: `/jobs/${job.id}/edit` }));
-    return NextResponse.json({ success: true, data: { ...job, blockers } }, { status: 201 });
+    return NextResponse.json({ success: true, data: job }, { status: 201 });
   } catch (err) {
     return fail(err);
   }

@@ -8,8 +8,8 @@ export interface SetupState {
   hasMailSend: boolean;
   /** Sender mailbox stored in the vault. */
   senderMailbox?: string;
-  /** Addresses a report with no recipients of its own would go to (the default group). */
-  defaultRecipients: string[];
+  /** At least one alert exists (setup creates "Everything"), so new jobs email someone. */
+  hasAlert: boolean;
   jobsCount: number;
 }
 

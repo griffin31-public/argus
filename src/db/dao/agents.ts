@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { getDb } from "../client";
+import { alertsDao } from "./alerts";
 import {
   agentProposals,
   agentRuns,
@@ -45,6 +46,7 @@ export const agentsDao = {
 
   delete(id: string): void {
     getDb().delete(agents).where(eq(agents.id, id)).run();
+    alertsDao.forget("investigation", id);
   },
 };
 

@@ -50,12 +50,6 @@ export interface UpdateCheckResult {
   error?: string;
 }
 export type Tags = string[];
-export interface CachedGroupMember {
-  id?: string;
-  displayName: string;
-  email: string;
-  source: "entra" | "static";
-}
 export type ConditionalRules = {
   mode: "always" | "count_gt" | "count_changed" | "anomaly" | "new_items" | "metric_delta";
   threshold?: number;
@@ -77,8 +71,6 @@ export const jobs = sqliteTable("jobs", {
   scheduleType: text("schedule_type", { enum: ["preset", "cron"] }).notNull(),
   schedulePreset: text("schedule_preset"),
   cronExpression: text("cron_expression"),
-  recipients: text("recipients", { mode: "json" }).$type<Recipients>().notNull().default([]),
-  recipientGroupIds: text("recipient_group_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
   conditionalRules: text("conditional_rules", { mode: "json" })
     .$type<ConditionalRules>()
     .notNull()
@@ -90,6 +82,35 @@ export const jobs = sqliteTable("jobs", {
   deliveryMode: text("delivery_mode", { enum: ["email", "none"] }).notNull().default("email"),
   // When set and in the future, the scheduler skips this job's fires until it passes (auto-resume).
   snoozedUntil: text("snoozed_until"),
+  createdAt: text("created_at").notNull().default(nowIso),
+  updatedAt: text("updated_at").notNull().default(nowIso),
+});
+
+/** What an alert covers: every job, every job of a kind, and/or picked ones. */
+export type AlertKind = "report" | "automation" | "investigation";
+export interface AlertCovers {
+  all: boolean;
+  kinds: AlertKind[];
+  /** Picked jobs (reports), automation policies and investigations, by id. */
+  ids: Record<AlertKind, string[]>;
+}
+/** every_run: each run; found: only when something is found; failed: only on failure. */
+export type AlertWhen = "every_run" | "found" | "failed";
+
+/**
+ * Who gets email, and when (owner decision, DESIGN.md → Alerts). People are Argus users
+ * (sent to their account's email) and/or any email address.
+ */
+export const alerts = sqliteTable("alerts", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  covers: text("covers", { mode: "json" })
+    .$type<AlertCovers>()
+    .notNull()
+    .default({ all: false, kinds: [], ids: { report: [], automation: [], investigation: [] } }),
+  userIds: text("user_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
+  emails: text("emails", { mode: "json" }).$type<Recipients>().notNull().default([]),
+  when: text("when", { enum: ["every_run", "found", "failed"] }).$type<AlertWhen>().notNull().default("found"),
   createdAt: text("created_at").notNull().default(nowIso),
   updatedAt: text("updated_at").notNull().default(nowIso),
 });
@@ -273,18 +294,6 @@ export const webhooks = sqliteTable("webhooks", {
 export const settings = sqliteTable("settings", {
   id: text("id").primaryKey(), // singleton: "singleton"
   masterKeyHash: text("master_key_hash"),
-  globalRecipients: text("global_recipients", { mode: "json" })
-    .$type<Recipients>()
-    .notNull()
-    .default([]),
-  globalRecipientGroupIds: text("global_recipient_group_ids", { mode: "json" })
-    .$type<string[]>()
-    .notNull()
-    .default([]),
-  adminContacts: text("admin_contacts", { mode: "json" })
-    .$type<Recipients>()
-    .notNull()
-    .default([]),
   lastPermissionCheck: text("last_permission_check"),
   permissionStatus: text("permission_status", { enum: ["ok", "missing", "error"] })
     .notNull()
@@ -298,7 +307,7 @@ export const settings = sqliteTable("settings", {
   // Optional PNG/JPEG/GIF data URL shown alongside the Argus logo in report emails.
   organizationLogo: text("organization_logo"),
   missingPermissions: text("missing_permissions", { mode: "json" }).$type<string[]>().notNull().default([]),
-  // Failure alerts: notify adminContacts after this many consecutive failures (0 = off).
+  // Failure email: sent to "only on failure" alerts after this many failures in a row (0 = off).
   alertThreshold: integer("alert_threshold").notNull().default(0),
   // When true (default), a report run with 0 items is suppressed instead of emailed.
   suppressEmptyReports: integer("suppress_empty_reports", { mode: "boolean" }).notNull().default(true),
@@ -402,28 +411,6 @@ export const mailSends = sqliteTable("mail_sends", {
 export type MailSend = typeof mailSends.$inferSelect;
 export type NewMailSend = typeof mailSends.$inferInsert;
 
-/**
- * Managed recipient groups (Entra ID Security Groups or local distribution groups).
- * Jobs can reference groups by ID; at delivery time Argus expands static + Entra
- * transitive members into deduplicated email addresses.
- */
-export const recipientGroups = sqliteTable("recipient_groups", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull().unique(),
-  description: text("description").notNull().default(""),
-  entraGroupId: text("entra_group_id"),
-  entraDisplayName: text("entra_display_name"),
-  managedByArgus: integer("managed_by_argus", { mode: "boolean" }).notNull().default(false),
-  staticMembers: text("static_members", { mode: "json" }).$type<Recipients>().notNull().default([]),
-  cachedEntraMembers: text("cached_entra_members", { mode: "json" })
-    .$type<CachedGroupMember[]>()
-    .notNull()
-    .default([]),
-  lastSyncedAt: text("last_synced_at"),
-  lastSyncError: text("last_sync_error"),
-  createdAt: text("created_at").notNull().default(nowIso),
-  updatedAt: text("updated_at").notNull().default(nowIso),
-});
 
 export interface AutomationRollbackSpec {
   method: "POST" | "PATCH" | "DELETE";
@@ -447,11 +434,6 @@ export const automationPolicies = sqliteTable("automation_policies", {
   scheduleType: text("schedule_type", { enum: ["manual", "preset", "cron"] }).notNull().default("preset"),
   schedulePreset: text("schedule_preset"),
   cronExpression: text("cron_expression"),
-  recipients: text("recipients", { mode: "json" }).$type<Recipients>().notNull().default([]),
-  recipientGroupIds: text("recipient_group_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
-  notifyOn: text("notify_on", { enum: ["always", "changes_only", "failures_only"] })
-    .notNull()
-    .default("changes_only"),
   maxActionsPerRun: integer("max_actions_per_run").notNull().default(25),
   tags: text("tags", { mode: "json" }).$type<Tags>().notNull().default([]),
   status: text("status", { enum: ["active", "disabled"] }).notNull().default("active"),
@@ -576,9 +558,6 @@ export const agents = sqliteTable("agents", {
   scheduleType: text("schedule_type", { enum: ["manual", "preset", "cron"] }).notNull().default("manual"),
   schedulePreset: text("schedule_preset"),
   cronExpression: text("cron_expression"),
-  recipients: text("recipients", { mode: "json" }).$type<Recipients>().notNull().default([]),
-  recipientGroupIds: text("recipient_group_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
-  notifyOn: text("notify_on", { enum: ["always", "findings_only", "never"] }).notNull().default("findings_only"),
   status: text("status", { enum: ["active", "disabled"] }).notNull().default("active"),
   createdBy: text("created_by"),
   createdAt: text("created_at").notNull().default(nowIso),
@@ -633,6 +612,8 @@ export const agentProposals = sqliteTable("agent_proposals", {
 
 // Inferred row types for use across services/DAOs.
 export type Job = typeof jobs.$inferSelect;
+export type Alert = typeof alerts.$inferSelect;
+export type NewAlert = typeof alerts.$inferInsert;
 export type NewJob = typeof jobs.$inferInsert;
 export type Execution = typeof executions.$inferSelect;
 export type NewExecution = typeof executions.$inferInsert;
@@ -650,8 +631,6 @@ export type NewWebhook = typeof webhooks.$inferInsert;
 export type Settings = typeof settings.$inferSelect;
 export type Audit = typeof audit.$inferSelect;
 export type NewAudit = typeof audit.$inferInsert;
-export type RecipientGroup = typeof recipientGroups.$inferSelect;
-export type NewRecipientGroup = typeof recipientGroups.$inferInsert;
 export type AutomationPolicy = typeof automationPolicies.$inferSelect;
 export type NewAutomationPolicy = typeof automationPolicies.$inferInsert;
 export type AutomationRun = typeof automationRuns.$inferSelect;

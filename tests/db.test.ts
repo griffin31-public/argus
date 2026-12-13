@@ -41,6 +41,7 @@ describe("database", () => {
         "agents",
         "api_tokens",
         "alert_incidents",
+        "alerts",
         "audit",
         "automation_actions",
         "automation_logs",
@@ -54,7 +55,6 @@ describe("database", () => {
         "logs",
         "mail_sends",
         "maintenance_windows",
-        "recipient_groups",
         "run_queue",
         "settings",
         "users",
@@ -92,7 +92,6 @@ describe("jobsDao", () => {
       reportType: "sign-in-anomalies",
       scheduleType: "preset",
       schedulePreset: "daily",
-      recipients: ["admin@example.com"],
     });
     expect(created.id).toBeTruthy();
     expect(created.status).toBe("active");

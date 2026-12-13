@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { IconAlert } from "@/components/icons";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
@@ -14,7 +15,6 @@ const LOGO_MAX_BYTES = 200 * 1024;
 const LOGO_MIME_TYPES = ["image/png", "image/jpeg", "image/gif"];
 
 interface GeneralState {
-  adminContacts: string;
   timezone: string;
   retentionDays: string;
   fromAddress: string;
@@ -29,7 +29,6 @@ interface GeneralState {
 }
 
 const EMPTY: GeneralState = {
-  adminContacts: "",
   timezone: "UTC",
   retentionDays: "90",
   fromAddress: "",
@@ -94,10 +93,6 @@ function describeWindow(w: MaintenanceWindowRow): string {
   return `${w.startsAt?.slice(0, 16).replace("T", " ") ?? ""} → ${w.endsAt?.slice(0, 16).replace("T", " ") ?? ""}`;
 }
 
-function parseList(s: string): string[] {
-  return s.split(",").map((x) => x.trim()).filter(Boolean);
-}
-
 export default function GeneralSettingsPage() {
   const router = useRouter();
   const [state, setState] = useState<GeneralState>(EMPTY);
@@ -125,7 +120,6 @@ export default function GeneralSettingsPage() {
         if (!b.success) return;
         const d = b.data;
         setState({
-          adminContacts: (d.adminContacts ?? []).join(", "),
           timezone: d.timezone ?? "UTC",
           retentionDays: String(d.retentionDays ?? 90),
           fromAddress: d.fromAddress ?? "",
@@ -213,7 +207,6 @@ export default function GeneralSettingsPage() {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        adminContacts: parseList(state.adminContacts),
         language: "en",
         timezone: state.timezone,
         retentionDays: Number(state.retentionDays) || 90,
@@ -302,8 +295,8 @@ export default function GeneralSettingsPage() {
           testId="row-email"
         />
         <SettingsRow
-          title="Alerts and history"
-          value={`${threshold ? `${state.adminContacts || "No one"} after ${threshold} ${threshold === 1 ? "failure" : "failures"}` : "No failure alerts"} · keep ${state.retentionDays} days`}
+          title="Failure email and history"
+          value={`${threshold ? `After ${threshold} ${threshold === 1 ? "failure" : "failures in a row"}` : "No failure email"} · keep ${state.retentionDays} days`}
           onOpen={() => setPanel("alerts")}
           testId="row-alerts"
         />
@@ -458,19 +451,18 @@ export default function GeneralSettingsPage() {
       )}
 
       {panel === "alerts" && (
-        <SidePanel testId="alerts-panel" title="Alerts and history" subtitle="When Argus tells you something is wrong" onClose={close} footer={saveBar}>
+        <SidePanel testId="alerts-panel" title="Failure email and history" subtitle="When Argus tells you something is wrong" onClose={close} footer={saveBar}>
           <div>
-            <Label>Who gets problem alerts</Label>
-            <Input value={state.adminContacts} onChange={(e) => setState((s) => ({ ...s, adminContacts: e.target.value }))} placeholder="ops@contoso.com" data-testid="admin-contacts" />
-            <p className="mt-1 text-[12px] text-fg-muted">Comma-separated. For connection failures and reports that keep failing.</p>
-          </div>
-          <div>
-            <Label>Alert when a report fails</Label>
+            <Label>Failure email after N failures in a row</Label>
             <Select value={state.alertThreshold} onChange={(e) => setState((s) => ({ ...s, alertThreshold: e.target.value }))} data-testid="alert-threshold">
               {[...new Set(["0", "1", "3", "5", "10", state.alertThreshold])].map((v) => (
                 <option key={v} value={v}>{v === "0" ? "Never" : v === "1" ? "After 1 failure" : `After ${v} failures in a row`}</option>
               ))}
             </Select>
+            <p className="mt-1 text-[12px] text-fg-muted">
+              Goes to alerts set to &lsquo;Only on failure&rsquo;.{" "}
+              <Link href="/alerts" className="text-primary-press hover:underline">Alerts</Link>
+            </p>
           </div>
           <div>
             <Label>Keep run history for</Label>

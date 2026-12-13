@@ -5,6 +5,7 @@ import { settingsDao } from "@/db/dao/settings";
 import { auditDao } from "@/db/dao/audit";
 import { effectiveSender } from "@/services/graph/capabilities";
 import { deliveryPreflight } from "@/services/job-readiness";
+import { failureRecipients } from "@/services/alerts/recipients";
 import { buildFailureAlertEmail, consecutiveFailures } from "./alerts";
 import type { EmailTransport } from "./email";
 
@@ -42,7 +43,7 @@ export type IncidentOutcome =
 export async function onRunFailed(job: Job, failed: Execution, deps: IncidentDeps): Promise<IncidentOutcome> {
   const settings = settingsDao.get();
   const threshold = settings.alertThreshold;
-  if (threshold <= 0 || settings.adminContacts.length === 0) return { action: "none" };
+  if (threshold <= 0 || failureRecipients("report", job.id).length === 0) return { action: "none" };
 
   const now = (deps.now ?? (() => new Date()))();
   const streak = consecutiveFailures(executionsDao.recentStatusesForJob(job.id, 50));
@@ -110,7 +111,7 @@ async function attempt(
         jobName: job.name,
         consecutiveFailures: streak,
         errorMessage: failed.errorMessage,
-        recipients: settings.adminContacts,
+        recipients: failureRecipients("report", job.id),
         from: effectiveSender(settings).address ?? "",
         replyTo: settings.replyTo ?? undefined,
       }),

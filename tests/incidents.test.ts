@@ -10,6 +10,7 @@ process.env.ARGUS_MASTER_KEY = "0".repeat(64);
 const { runJob } = await import("../src/services/executor");
 const { jobsDao } = await import("../src/db/dao/jobs");
 const { settingsDao } = await import("../src/db/dao/settings");
+const { alertsDao } = await import("../src/db/dao/alerts");
 const { alertIncidentsDao } = await import("../src/db/dao/alert-incidents");
 const { vaultService } = await import("../src/services/vault/vault");
 const { backoffMs, ALERT_COOLDOWN_MS } = await import("../src/services/dispatch/incidents");
@@ -21,7 +22,14 @@ import type { GraphTransport } from "../src/services/graph/client";
 beforeAll(() => {
   runMigrations();
   vaultService.set("mailbox", "alerts@contoso.com");
-  settingsDao.update({ alertThreshold: 2, adminContacts: ["admin@contoso.com"] });
+  settingsDao.update({ alertThreshold: 2 });
+  alertsDao.create({
+    name: "Failures",
+    covers: { all: true, kinds: [], ids: { report: [], automation: [], investigation: [] } },
+    userIds: [],
+    emails: ["admin@contoso.com"],
+    when: "failed",
+  });
 });
 afterAll(() => {
   closeDb();
@@ -45,7 +53,7 @@ function mailbox(opts: { fail?: boolean } = {}) {
 let clock = new Date("2026-01-01T00:00:00Z").getTime();
 const at = (ms: number) => () => new Date(ms);
 const mkJob = (name: string) =>
-  jobsDao.create({ name, reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", recipients: ["a@contoso.com"] });
+  jobsDao.create({ name, reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" });
 
 async function run(jobId: string, transport: GraphTransport, mail: ReturnType<typeof mailbox>, advanceMs = 60_000) {
   clock += advanceMs;

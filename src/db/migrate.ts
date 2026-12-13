@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
 import { getDb, getRawDb, closeDb } from "./client";
+import { insertConvertedAlerts, readLegacyRecipients } from "./alerts-conversion";
 import { createDbBackup } from "@/services/db-backup";
 
 /**
@@ -42,12 +43,19 @@ export function backupBeforeMigrate(folder = "./drizzle"): string | null {
  */
 export function runMigrations(folder = "./drizzle"): void {
   const raw = getRawDb();
+  // 0038 (Alerts) drops the recipient columns: read them first, write them back as alerts.
+  const legacyAlerts = readLegacyRecipients(raw);
   raw.exec("PRAGMA foreign_keys = OFF;");
   try {
     migrate(getDb(), { migrationsFolder: folder });
   } finally {
     raw.exec("PRAGMA foreign_keys = ON;");
   }
+  if (legacyAlerts && hasAlertsTable()) insertConvertedAlerts(raw, legacyAlerts);
+}
+
+function hasAlertsTable(): boolean {
+  return Boolean(getRawDb().query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'alerts'").get());
 }
 
 if (import.meta.main) {

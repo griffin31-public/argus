@@ -10,7 +10,6 @@ process.env.ARGUS_MASTER_KEY = "0".repeat(64);
 const { runJob } = await import("../src/services/executor");
 const { jobsDao } = await import("../src/db/dao/jobs");
 const { executionsDao } = await import("../src/db/dao/executions");
-const { recipientGroupsDao } = await import("../src/db/dao/recipient-groups");
 const { settingsDao } = await import("../src/db/dao/settings");
 const { integrationsDao } = await import("../src/db/dao/integrations");
 const { auditDao } = await import("../src/db/dao/audit");
@@ -52,80 +51,27 @@ const job = (over: Partial<Parameters<typeof jobsDao.create>[0]> = {}) =>
     reportType: "sign-in-anomalies",
     scheduleType: "preset",
     schedulePreset: "daily",
-    recipients: ["admin@contoso.com"],
     conditionalRules: { mode: "always" },
     ...over,
   });
-const resolveRecipients = async (o: { directRecipients: string[] }) => ({
-  emails: o.directRecipients,
-  groupBreakdown: [],
-  warnings: [],
-});
+const resolveRecipients = () => ["admin@contoso.com"];
 
-describe("H4 activation contract", () => {
-  test("no recipients anywhere → blocker; compute-only → none; group with members → none", () => {
-    expect(readiness.jobBlockers({ recipients: [], recipientGroupIds: [] })[0]?.code).toBe("no_recipients");
-    expect(readiness.jobBlockers({ recipients: [], recipientGroupIds: [], deliveryMode: "none" })).toEqual([]);
-    const g = recipientGroupsDao.create({
-      name: "Has members",
-      description: "",
-      entraGroupId: null,
-      entraDisplayName: null,
-      managedByArgus: false,
-      staticMembers: ["soc@contoso.com"],
-      cachedEntraMembers: [],
-      lastSyncedAt: null,
-      lastSyncError: null,
-    });
-    expect(readiness.jobBlockers({ recipients: [], recipientGroupIds: [g.id] })).toEqual([]);
-    const empty = recipientGroupsDao.create({
-      name: "Empty group",
-      description: "",
-      entraGroupId: null,
-      entraDisplayName: null,
-      managedByArgus: false,
-      staticMembers: [],
-      cachedEntraMembers: [],
-      lastSyncedAt: null,
-      lastSyncError: null,
-    });
-    expect(readiness.jobBlockers({ recipients: [], recipientGroupIds: [empty.id] })[0]?.code).toBe("no_recipients");
-  });
-
-  test("global recipients count when the job has none of its own", () => {
-    settingsDao.update({ globalRecipients: ["global@contoso.com"] });
-    expect(readiness.jobBlockers({ recipients: [], recipientGroupIds: [] })).toEqual([]);
-    settingsDao.update({ globalRecipients: [] });
-  });
-
-  test("quick-enable, starter pack, editor create and update all pause undeliverable jobs", async () => {
+describe("H4 saving never pauses a job (alerts decide who gets email)", () => {
+  test("quick-enable, starter pack, editor create and update all keep jobs active", async () => {
     const qe = await (await quickEnable.POST(new Request("http://x", { method: "POST", body: JSON.stringify({ reportType: "risky-users" }) }))).json();
-    expect(qe.data.status).toBe("disabled");
-    expect(qe.data.blockers[0].repairHref).toBe(`/jobs/${qe.data.id}/edit`);
+    expect(qe.data.status).toBe("active");
 
     const sp = await (await starterPack.POST(new Request("http://x", { method: "POST" }))).json();
-    expect(sp.data.pausedCount).toBe(sp.data.createdCount);
-    expect(sp.data.jobs.every((j: { status: string }) => j.status === "disabled")).toBe(true);
+    expect(sp.data.pausedCount).toBe(0);
+    expect(sp.data.jobs.every((j: { status: string }) => j.status === "active")).toBe(true);
 
     const base = { name: "Editor job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" };
     const created = await (await jobsRoute.POST(new Request("http://x", { method: "POST", body: JSON.stringify(base) }))).json();
-    expect(created.data.status).toBe("disabled");
-    expect(created.data.blockers).toHaveLength(1);
-
-    const computeOnly = await (
-      await jobsRoute.POST(new Request("http://x", { method: "POST", body: JSON.stringify({ ...base, name: "C", deliveryMode: "none" }) }))
-    ).json();
-    expect(computeOnly.data.status).toBe("active");
-    expect(computeOnly.data.blockers).toEqual([]);
+    expect(created.data.status).toBe("active");
 
     const ctx = { params: Promise.resolve({ id: created.data.id }) };
-    const stillBlocked = await (await jobRoute.PUT(new Request("http://x", { method: "PUT", body: JSON.stringify({ status: "active" }) }), ctx)).json();
-    expect(stillBlocked.data.status).toBe("disabled");
-    const fixed = await (
-      await jobRoute.PUT(new Request("http://x", { method: "PUT", body: JSON.stringify({ status: "active", recipients: ["a@contoso.com"] }) }), ctx)
-    ).json();
-    expect(fixed.data.status).toBe("active");
-    expect(fixed.data.blockers).toEqual([]);
+    const updated = await (await jobRoute.PUT(new Request("http://x", { method: "PUT", body: JSON.stringify({ description: "edited" }) }), ctx)).json();
+    expect(updated.data.status).toBe("active");
   });
 });
 
@@ -177,7 +123,7 @@ describe("H3 shared delivery preflight", () => {
   });
 
   test("compute-only job succeeds without email", async () => {
-    const j = job({ recipients: [], deliveryMode: "none" });
+    const j = job({ deliveryMode: "none" });
     const m = mail();
     const e = await runJob(j, { transport, email: m.transport, resolveRecipients });
     expect(e.status).toBe("success");

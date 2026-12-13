@@ -1,79 +1,20 @@
-import type { Job } from "@/db/schema";
-import { recipientGroupsDao } from "@/db/dao/recipient-groups";
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
-import { groupEffectiveEmails } from "@/services/graph/groups";
 import { effectiveSender, mailSendGranted, type CapabilityReport } from "@/services/graph/capabilities";
 
 /**
- * Shared readiness contract (plan H3 + H4). Every path that creates, activates
- * or runs a job asks the same questions here, so catalog quick-enable, the
- * starter pack, clone, the full editor, scheduled runs and Run Now agree.
+ * Shared delivery contract (plan H3). Scheduled runs and Run Now ask the same
+ * questions here. Who gets email is decided by alerts; a job no alert covers
+ * still runs (DESIGN.md → Alerts), so nothing here blocks on recipients.
  */
 
-export type BlockerCode = "no_recipients" | "no_sender" | "no_mail_send";
+export type BlockerCode = "no_sender" | "no_mail_send";
 
 export interface JobBlocker {
   code: BlockerCode;
   message: string;
   /** Where the operator fixes it. */
   repairHref: string;
-}
-
-type JobRecipientsShape = Pick<Job, "recipients" | "recipientGroupIds"> & { deliveryMode?: Job["deliveryMode"] };
-
-/**
- * Addresses a run would email right now, from cached group members (no Graph
- * calls). Mirrors resolveJobRecipients(): job-level lists win; only when both
- * are empty do the global defaults apply.
- */
-export function plannedRecipients(job: JobRecipientsShape, settings = settingsDao.get()): string[] {
-  const jobScope = job.recipients.length > 0 || job.recipientGroupIds.length > 0;
-  const direct = jobScope ? job.recipients : (settings.globalRecipients ?? []);
-  const groupIds = jobScope ? job.recipientGroupIds : (settings.globalRecipientGroupIds ?? []);
-  const seen = new Set<string>();
-  const out: string[] = [];
-  const push = (raw: string) => {
-    const a = raw.trim();
-    if (!a.includes("@") || seen.has(a.toLowerCase())) return;
-    seen.add(a.toLowerCase());
-    out.push(a);
-  };
-  direct.forEach(push);
-  for (const id of groupIds) {
-    const g = recipientGroupsDao.findById(id);
-    if (g) groupEffectiveEmails(g).forEach(push);
-  }
-  return out;
-}
-
-/** Configuration blockers that make an email job undeliverable. Compute-only jobs have none. */
-export function jobBlockers(job: JobRecipientsShape & { id?: string }, settings = settingsDao.get()): JobBlocker[] {
-  if (job.deliveryMode === "none") return [];
-  const edit = job.id ? `/jobs/${job.id}/edit` : "/settings/recipients";
-  if (plannedRecipients(job, settings).length === 0) {
-    return [
-      {
-        code: "no_recipients",
-        message: "No one would receive this report: add recipients or a recipient group, or make the job compute-only.",
-        repairHref: edit,
-      },
-    ];
-  }
-  return [];
-}
-
-/**
- * Activation policy: a job asked to be active but with blockers is saved
- * paused instead, and the blockers are returned so the UI can link to the fix.
- */
-export function activationDecision(
-  requested: "active" | "disabled",
-  job: JobRecipientsShape & { id?: string },
-): { status: "active" | "disabled"; blockers: JobBlocker[] } {
-  const blockers = jobBlockers(job);
-  if (requested === "active" && blockers.length > 0) return { status: "disabled", blockers };
-  return { status: requested, blockers };
 }
 
 export interface DeliveryPreflight {

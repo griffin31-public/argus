@@ -53,7 +53,7 @@ function SetupCardView({ state, autoOpen, onChanged }: { state: SetupState; auto
   const { done, doneCount, firstOpen, complete } = setupProgress(state);
   const [mode, setMode] = useState<Mode>("hidden");
   const [step, setStep] = useState(firstOpen);
-  const [sendTo, setSendTo] = useState(state.defaultRecipients[0] ?? "");
+  const [sendTo, setSendTo] = useState("");
   const [picked, setPicked] = useState<Set<string>>(() => new Set(STARTER_REPORTS.map((s) => s.reportType)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -216,7 +216,7 @@ function SetupCardView({ state, autoOpen, onChanged }: { state: SetupState; auto
               <section className="space-y-4">
                 <h2 className="text-xl font-semibold text-fg">Connect Microsoft 365</h2>
                 <p className="text-sm leading-relaxed text-fg-muted">
-                  Sign in once as a Global Administrator. Argus creates its own app: it reads your tenant, sends mail and manages its own recipient group.
+                  Sign in once as a Global Administrator. Argus creates its own app: it reads your tenant and sends mail.
                 </p>
                 <ConnectStep
                   connected={done[0]}
@@ -271,7 +271,13 @@ function SetupCardView({ state, autoOpen, onChanged }: { state: SetupState; auto
                   ))}
                 </div>
                 <p className="text-xs text-fg-muted">
-                  Sent to <span className="text-fg">{sendTo || "the Argus group"}</span> · add people later in Groups
+                  {state.hasAlert ? (
+                    <>Sent by your alerts · change who gets what on the Alerts page</>
+                  ) : (
+                    <>
+                      Sent to <span className="text-fg">{sendTo || "you"}</span> by a new alert, Everything · add people later on the Alerts page
+                    </>
+                  )}
                 </p>
                 {!done[0] && <p className="text-xs text-warning">Connect Microsoft 365 first: reports read your tenant.</p>}
               </section>

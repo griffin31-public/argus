@@ -2,28 +2,52 @@ import { getDb } from "@/db/client";
 import { jobsDao } from "@/db/dao/jobs";
 import { settingsDao } from "@/db/dao/settings";
 import { maintenanceWindowsDao } from "@/db/dao/maintenance-windows";
-import { recipientGroupsDao } from "@/db/dao/recipient-groups";
+import { alertsDao } from "@/db/dao/alerts";
+import { usersDao } from "@/db/dao/users";
+import { convertLegacyRecipients, legacyGroup, POLICY_WHEN, type LegacyItem } from "@/db/alerts-conversion";
 import { integrationsDao } from "@/db/dao/integrations";
 import { automationPoliciesDao } from "@/db/dao/automations";
 import { addOrReplaceJob, removeAutomationPolicy, removeJob, rescheduleAll } from "@/services/scheduler";
 import { ValidationError } from "@/lib/errors";
-import type { AutomationPolicy, Job, MaintenanceWindow, ProtectedPrincipal, RecipientGroup, Settings } from "@/db/schema";
+import type { Alert, AutomationPolicy, Job, MaintenanceWindow, ProtectedPrincipal, Settings } from "@/db/schema";
 import { organizationLogoSchema, protectedPrincipalsSchema } from "@/lib/validation";
 
-/** Portable config snapshot — jobs + maintenance windows + recipient groups + automation policies + non-secret settings. NEVER includes vault credentials or the master key (BK-1). */
+/**
+ * What a bundle exported before Alerts carried instead (DESIGN.md → Alerts): per-job and
+ * per-policy recipients, recipient groups, Settings fallback recipients and admin contacts.
+ * Import turns them into alerts.
+ */
+interface LegacyRecipients {
+  recipients?: string[];
+  recipientGroupIds?: string[];
+  notifyOn?: string;
+  /** A job's report template, from bundles exported before templates were removed: ignored. */
+  templateId?: unknown;
+}
+interface LegacyGroupRow {
+  id: string;
+  name: string;
+  staticMembers?: string[];
+  cachedEntraMembers?: { email?: string }[];
+}
+
+/** Portable config snapshot — jobs + maintenance windows + alerts + automation policies + non-secret settings. NEVER includes vault credentials or the master key (BK-1). */
 export interface BackupPayload {
   version: 1;
   exportedAt: string;
-  jobs: Job[];
+  jobs: (Job & LegacyRecipients)[];
   /** Legacy field accepted (and ignored) when importing bundles from older versions. */
   templates?: unknown[];
   maintenanceWindows?: MaintenanceWindow[];
-  recipientGroups?: RecipientGroup[];
-  automationPolicies?: AutomationPolicy[];
+  alerts?: Alert[];
+  automationPolicies?: (AutomationPolicy & LegacyRecipients)[];
+  /** Old bundles only. */
+  recipientGroups?: LegacyGroupRow[];
   settings: {
-    globalRecipients: string[];
+    /** Old bundles only (with recipientGroups). */
+    globalRecipients?: string[];
     globalRecipientGroupIds?: string[];
-    adminContacts: string[];
+    adminContacts?: string[];
     language: "en" | "he";
     timezone: string;
     retentionDays: number;
@@ -45,12 +69,9 @@ export function exportBackup(): BackupPayload {
     exportedAt: new Date().toISOString(),
     jobs: jobsDao.findAll(),
     maintenanceWindows: maintenanceWindowsDao.list(),
-    recipientGroups: recipientGroupsDao.findAll(),
+    alerts: alertsDao.list(),
     automationPolicies: automationPoliciesDao.findAll(),
     settings: {
-      globalRecipients: s.globalRecipients,
-      globalRecipientGroupIds: s.globalRecipientGroupIds,
-      adminContacts: s.adminContacts,
       language: s.language,
       timezone: s.timezone,
       retentionDays: s.retentionDays,
@@ -76,6 +97,10 @@ function assertValid(p: unknown): asserts p is BackupPayload {
     if (!Array.isArray(b.maintenanceWindows)) throw new ValidationError("maintenanceWindows must be an array");
     if (b.maintenanceWindows.some((w) => !w?.id)) throw new ValidationError("Every maintenance window needs an id");
   }
+  if (b.alerts !== undefined) {
+    if (!Array.isArray(b.alerts)) throw new ValidationError("alerts must be an array");
+    if (b.alerts.some((a) => !a?.id || !a.name || !a.covers || !a.when)) throw new ValidationError("Every alert needs an id, name, covers and when");
+  }
   if (b.recipientGroups !== undefined) {
     if (!Array.isArray(b.recipientGroups)) throw new ValidationError("recipientGroups must be an array");
     if (b.recipientGroups.some((g) => !g?.id)) throw new ValidationError("Every recipient group needs an id");
@@ -91,9 +116,6 @@ function assertValid(p: unknown): asserts p is BackupPayload {
 
 /** Settings keys a bundle may carry. Anything else (masterKeyHash, permission state, …) is ignored. */
 const IMPORTABLE_SETTINGS = [
-  "globalRecipients",
-  "globalRecipientGroupIds",
-  "adminContacts",
   "language",
   "timezone",
   "retentionDays",
@@ -165,23 +187,13 @@ export interface ImportPreviewJob extends ImportPreviewItem {
   importedStatus: Job["status"];
 }
 
-export interface ImportMissingReference {
-  /** Job id (or "settings" for global recipient groups) that holds the dangling reference. */
-  ownerId: string;
-  ownerName: string;
-  kind: "recipientGroup";
-  refId: string;
-}
-
 export interface ImportPreview {
   exportedAt: string | null;
   jobs: { create: number; update: number; scheduled: number; items: ImportPreviewJob[] };
-  recipientGroups: { create: number; update: number; items: ImportPreviewItem[] };
+  alerts: { create: number; update: number; items: ImportPreviewItem[] };
   maintenanceWindows: { create: number; update: number; items: ImportPreviewItem[] };
   /** Settings keys the import would change on the target (values stay out of the preview). */
   settingsChanges: string[];
-  /** References satisfied by neither the bundle nor the target DB. */
-  missingReferences: ImportMissingReference[];
   /** Read-only target context — never includes credentials. */
   integration: { provider: "microsoft365"; status: "connected" | "disconnected" | "error"; connected: boolean };
   /** Whether jobs would be activated (explicit opt-in only). */
@@ -205,20 +217,40 @@ function importedStatus(j: Job, activate: boolean): Job["status"] {
   return activate && j.status !== "disabled" ? "active" : "disabled";
 }
 
-function findMissingReferences(p: BackupPayload): ImportMissingReference[] {
-  const bundleGroups = new Set((p.recipientGroups ?? []).map((g) => g.id));
-  const groupExists = (id: string) => bundleGroups.has(id) || !!recipientGroupsDao.findById(id);
-  const missing: ImportMissingReference[] = [];
-  for (const j of p.jobs) {
-    for (const g of Array.isArray(j.recipientGroupIds) ? j.recipientGroupIds : []) {
-      if (!groupExists(g)) missing.push({ ownerId: j.id, ownerName: j.name, kind: "recipientGroup", refId: g });
-    }
-  }
-  const globalGroups = p.settings?.globalRecipientGroupIds;
-  for (const g of Array.isArray(globalGroups) ? globalGroups : []) {
-    if (!groupExists(g)) missing.push({ ownerId: "settings", ownerName: "Global recipients", kind: "recipientGroup", refId: g });
-  }
-  return missing;
+const hasLegacyRecipients = (p: BackupPayload) =>
+  p.recipientGroups !== undefined ||
+  p.settings?.adminContacts !== undefined ||
+  p.settings?.globalRecipients !== undefined ||
+  [...p.jobs, ...(p.automationPolicies ?? [])].some((r) => r.recipients !== undefined || r.recipientGroupIds !== undefined);
+
+/** The bundle's alerts; for an old bundle, its recipients converted the way migration 0038 does. */
+function bundleAlerts(p: BackupPayload): Alert[] {
+  if (p.alerts || !hasLegacyRecipients(p)) return p.alerts ?? [];
+  const groups = new Map((p.recipientGroups ?? []).map((g) => [g.id, legacyGroup(g.name, g.staticMembers ?? [], g.cachedEntraMembers ?? [])]));
+  const item = (kind: LegacyItem["kind"], r: { id: string; name: string } & LegacyRecipients, when: LegacyItem["when"]): LegacyItem => ({
+    kind,
+    id: r.id,
+    name: r.name,
+    recipients: r.recipients ?? [],
+    groupIds: r.recipientGroupIds ?? [],
+    when,
+  });
+  const items = [
+    ...p.jobs.map((j) => item("report", j, "found")),
+    ...(p.automationPolicies ?? []).map((a) => item("automation", a, POLICY_WHEN[a.notifyOn ?? ""] ?? "found")),
+  ];
+  const fallback = { recipients: p.settings?.globalRecipients ?? [], groupIds: p.settings?.globalRecipientGroupIds ?? [] };
+  const users = usersDao.list().flatMap((u) => (u.email ? [{ id: u.id, email: u.email }] : []));
+  const now = new Date().toISOString();
+  return convertLegacyRecipients(items, groups, fallback, p.settings?.adminContacts ?? [], users, alertsDao.list().map((a) => a.name)).map(
+    (a) => ({ ...a, createdAt: now, updatedAt: now }),
+  );
+}
+
+/** Drop the pre-Alerts recipient fields an old bundle's rows still carry. */
+function withoutLegacy<T extends LegacyRecipients>(row: T): Omit<T, keyof LegacyRecipients> {
+  const { recipients: _r, recipientGroupIds: _g, notifyOn: _n, templateId: _t, ...rest } = row;
+  return rest;
 }
 
 /** Dry run (H6): validate the bundle and describe what an import would do. Writes nothing. */
@@ -237,10 +269,9 @@ export function previewImport(payload: unknown, opts: { activate?: boolean } = {
   return {
     exportedAt: typeof payload.exportedAt === "string" ? payload.exportedAt : null,
     jobs: { create: jobs.create, update: jobs.update, scheduled: jobItems.filter((j) => j.scheduled).length, items: jobItems },
-    recipientGroups: summarize(payload.recipientGroups ?? [], (id) => !!recipientGroupsDao.findById(id)),
+    alerts: summarize(bundleAlerts(payload), (id) => !!alertsDao.findById(id)),
     maintenanceWindows: summarize(payload.maintenanceWindows ?? [], (id) => !!maintenanceWindowsDao.findById(id)),
     settingsChanges: Object.keys(settingsPatchFor(payload.settings, settingsDao.get())),
-    missingReferences: findMissingReferences(payload),
     integration: { provider: "microsoft365", status, connected: status === "connected" },
     activate,
   };
@@ -258,7 +289,7 @@ const defaultDeps: BackupDeps = { addOrReplaceJob, removeJob, rescheduleAll };
 export interface ImportCounts {
   jobs: number;
   maintenanceWindows: number;
-  recipientGroups: number;
+  alerts: number;
   /** Jobs the import left paused (all of them unless `activate` was requested). */
   pausedJobs: number;
   /** Automation policies imported; always paused and in audit (what-if) mode. */
@@ -283,20 +314,13 @@ export function importBackup(
 
   const before = settingsDao.get();
   const settingsPatch = settingsPatchFor(payload.settings, before);
+  const importedAlerts = bundleAlerts(payload);
 
   const counts = getDb().transaction(() => {
-    let recipientGroups = 0;
-    for (const g of payload.recipientGroups ?? []) {
-      if (recipientGroupsDao.findById(g.id)) recipientGroupsDao.update(g.id, g);
-      else recipientGroupsDao.create(g);
-      recipientGroups++;
-    }
     let jobs = 0;
     let pausedJobs = 0;
     for (const j of payload.jobs) {
-      const { templateId: _legacyTemplateId, ...rest } = j as Job & { templateId?: unknown };
-      void _legacyTemplateId;
-      const row = { ...rest, status: importedStatus(j, activate) };
+      const row = { ...withoutLegacy(j), status: importedStatus(j, activate) };
       if (row.status === "disabled") pausedJobs++;
       if (jobsDao.findById(j.id)) jobsDao.update(j.id, row);
       else jobsDao.create(row);
@@ -310,13 +334,21 @@ export function importBackup(
     }
     let automationPolicies = 0;
     for (const p of payload.automationPolicies ?? []) {
-      const row = { ...p, status: "disabled" as const, mode: "audit" as const };
+      const row = { ...withoutLegacy(p), status: "disabled" as const, mode: "audit" as const };
       if (automationPoliciesDao.findById(p.id)) automationPoliciesDao.update(p.id, row);
       else automationPoliciesDao.create(row);
       automationPolicies++;
     }
+    // Alerts last: they name the jobs and policies above. A name already used by another alert gets " (imported)".
+    for (const a of importedAlerts) {
+      const input = { name: a.name, covers: a.covers, userIds: a.userIds, emails: a.emails, when: a.when };
+      const clash = alertsDao.findByName(a.name);
+      const name = clash && clash.id !== a.id ? `${a.name.slice(0, 109)} (imported)` : a.name;
+      if (alertsDao.findById(a.id)) alertsDao.update(a.id, { ...input, name });
+      else alertsDao.create({ ...input, id: a.id, name });
+    }
     if (Object.keys(settingsPatch).length) settingsDao.update(settingsPatch);
-    return { jobs, maintenanceWindows: windows, recipientGroups, pausedJobs, automationPolicies };
+    return { jobs, maintenanceWindows: windows, alerts: importedAlerts.length, pausedJobs, automationPolicies };
   });
 
   // Scheduler sync after commit so failed imports never mutate live timers.

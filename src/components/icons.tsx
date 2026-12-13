@@ -60,6 +60,14 @@ export const IconMail = (p: IconProps) => (
   </Svg>
 );
 
+/** Alerts: a bell. */
+export const IconBell = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" />
+  </Svg>
+);
+
 export const IconLogs = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3.5" y="4" width="17" height="16" rx="2" />

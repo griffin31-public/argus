@@ -1,5 +1,6 @@
 import { eq, desc } from "drizzle-orm";
 import { getDb } from "../client";
+import { alertsDao } from "./alerts";
 import { jobs, type Job, type NewJob } from "../schema";
 
 const nowIso = () => new Date().toISOString();
@@ -35,6 +36,7 @@ export const jobsDao = {
   delete(id: string): void {
     // Cascades to executions → logs and baselines via FK ON DELETE CASCADE.
     getDb().delete(jobs).where(eq(jobs.id, id)).run();
+    alertsDao.forget("report", id);
   },
 
   active(): Job[] {

@@ -1,7 +1,7 @@
 # Database
 
 > **Engine:** SQLite in WAL mode, through Drizzle ORM
-> **Schema:** `src/db/schema.ts` (25 tables) · **DAOs:** `src/db/dao/` · **Migrations:** `drizzle/` (`0000`–`0037`)
+> **Schema:** `src/db/schema.ts` (25 tables) · **DAOs:** `src/db/dao/` · **Migrations:** `drizzle/` (`0000`–`0038`)
 
 The whole state of Argus is one SQLite file (`ARGUS_DB_PATH`, `/app/data/argus.db` in Docker).
 The web process and the worker share it. Secrets in it are encrypted; see [SECURITY.md](./SECURITY.md).

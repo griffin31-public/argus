@@ -22,9 +22,6 @@ const baseSchema = z.object({
   scheduleType: z.enum(["manual", "preset", "cron"]).default("manual"),
   schedulePreset: z.string().nullable().optional(),
   cronExpression: z.string().nullable().optional(),
-  recipients: z.array(z.string().email()).default([]),
-  recipientGroupIds: z.array(z.string().min(1)).default([]),
-  notifyOn: z.enum(["always", "findings_only", "never"]).default("findings_only"),
   status: z.enum(["active", "disabled"]).default("active"),
 });
 
@@ -75,7 +72,6 @@ export const agentsService = {
       scheduleType: manual ? "manual" : "preset",
       schedulePreset: manual ? null : t.schedulePreset,
       cronExpression: null,
-      notifyOn: "findings_only",
       status: "active",
       createdBy: actor,
     });
@@ -150,9 +146,6 @@ export async function decideProposal(
     scheduleType: "manual",
     schedulePreset: null,
     cronExpression: null,
-    recipients: [],
-    recipientGroupIds: [],
-    notifyOn: "changes_only",
     maxActionsPerRun: 25,
     tags: ["ai-suggested"],
     status: "active",

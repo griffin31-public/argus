@@ -7,12 +7,12 @@ import {
   IconDashboard,
   IconJobs,
   IconCatalog,
+  IconBell,
   IconSpark,
   IconLogs,
   IconSettings,
   IconPlug,
   IconShield,
-  IconUsers,
   IconCloud,
   IconMoon,
   IconSun,
@@ -59,6 +59,8 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard", label: "Dashboard", icon: IconDashboard },
       // Every configured report, automation and future scheduled check.
       { href: "/jobs", label: "Jobs", icon: IconJobs, also: ["/automations"] },
+      // Who gets email, and when.
+      { href: "/alerts", label: "Alerts", icon: IconBell, testId: "alerts" },
       // One catalog for read-only reports and tenant-changing automations.
       { href: "/catalog", label: "Catalog", icon: IconCatalog },
       // AI investigations: agents that read the tenant and report findings.
@@ -69,8 +71,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Tenant",
     items: [
       { href: "/settings/integrations", label: "Integrations", icon: IconPlug, testId: "integrations" },
-      { href: "/settings/users", label: "Users & roles", icon: IconShield, testId: "users", also: ["/users"], adminOnly: true },
-      { href: "/settings/recipients", label: "Groups", icon: IconUsers, testId: "groups" },
+      { href: "/settings/users", label: "Users", icon: IconShield, testId: "users", also: ["/users"], adminOnly: true },
       { href: "/backups", label: "Backups", icon: IconCloud, testId: "backups", adminOnly: true },
       { href: "/settings", label: "Settings", icon: IconSettings },
       // Every report run, automation run, log line and platform event.

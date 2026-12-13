@@ -7,10 +7,7 @@ import { buildSharedMailboxScript } from "./mailboxes";
 import { requiredScopes, testConnection } from "./connection-test";
 import { mapScopesToRoleIds, buildRequiredResourceAccess, GRAPH_APP_ID } from "./permissions-grant";
 import { auditDao } from "@/db/dao/audit";
-import { recipientGroupsDao } from "@/db/dao/recipient-groups";
 import { settingsDao } from "@/db/dao/settings";
-import { DEFAULT_RECIPIENT_GROUP_NAME, STANDARD_RECIPIENT_GROUPS, ensureArgusGroup } from "./groups";
-import { directoryWritesEnabled } from "./capabilities";
 import { provisionSharedMailboxViaExo } from "./exchange-admin";
 import { AUTHORIZE_CALLBACK_PATH, isAlreadyAssignedError } from "@/lib/graph-consent";
 import { GraphApiError, NotFoundError, VaultError, ValidationError } from "@/lib/errors";
@@ -22,15 +19,14 @@ import { setupFlow, authorizeOrigin } from "./authorize-attempts";
 // Microsoft's well-known first-party public client ID (Microsoft Graph Command Line Tools)
 // used for one-time delegated Device Code sign-in to provision Argus's own app registration.
 const AZURE_PUBLIC_CLIENT_ID = "14d82eec-204b-4c2f-b7e8-296a70dab67e";
-/** Delegated scopes for the one-time Device Code sign-in. Group writes only when opted in (H2). */
-export function deployScopes(directoryWrites: boolean): string {
+/** Delegated scopes for the one-time Device Code sign-in. */
+export function deployScopes(): string {
   return [
     "Application.ReadWrite.All",
     "AppRoleAssignment.ReadWrite.All",
     "RoleManagement.ReadWrite.Directory",
     // Exchange RBAC for Applications: limits Argus to its sender mailbox(es). Delegated, deploy only.
     "RoleManagement.ReadWrite.Exchange",
-    ...(directoryWrites ? ["Group.ReadWrite.All"] : []),
     "Organization.Read.All",
     "User.Read.All",
     "Directory.Read.All",
@@ -45,7 +41,7 @@ export function deployScopes(directoryWrites: boolean): string {
  */
 export function authCodeDeployScopes(mode: "create" | "upgrade" | "scope"): string {
   if (mode === "scope") return ["Application.Read.All", "User.Read.All", "RoleManagement.ReadWrite.Exchange"].join(" ");
-  return deployScopes(directoryWritesEnabled())
+  return deployScopes()
     .split(" ")
     .filter((s) => s !== "offline_access")
     .join(" ");
@@ -63,7 +59,6 @@ export type DeployStepId =
   | "app"
   | "sp"
   | "grants"
-  | "groups"
   | "mailbox"
   | "vault"
   | "mailscope";
@@ -96,7 +91,6 @@ export interface DeployResult {
   grantedCount: number;
   missingScopes: string[];
   candidateMailboxes: Array<{ displayName: string; address: string }>;
-  provisionedGroups: Array<{ id: string; name: string; entraLinked: boolean }>;
 }
 
 export interface DeploySessionSnapshot {
@@ -153,15 +147,6 @@ function store(): Map<string, InternalDeploySession> {
   return g.__argusDeploySessions;
 }
 
-function toMailNickname(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-  return `${base || "argus-group"}-${crypto.randomUUID().slice(0, 6)}`;
-}
-
 function initialSteps(mode: "create" | "upgrade" | "scope"): DeployStep[] {
   if (mode === "scope") {
     return [
@@ -176,7 +161,6 @@ function initialSteps(mode: "create" | "upgrade" | "scope"): DeployStep[] {
     { id: "app", label: mode === "upgrade" ? "Attach certificate to existing App Registration" : "Create Entra ID App Registration", status: "pending" },
     { id: "sp", label: "Provision Enterprise Service Principal", status: "pending" },
     { id: "grants", label: "Grant Microsoft Graph permissions", status: "pending" },
-    { id: "groups", label: "Provision Entra ID recipient groups", status: "pending" },
     { id: "mailbox", label: "Create & configure sender mailbox", status: "pending" },
     { id: "vault", label: "Store encrypted keys & verify connection", status: "pending" },
     { id: "mailscope", label: "Limit Argus to its sender mailbox", status: "pending" },
@@ -242,7 +226,7 @@ export async function startDeploySession(
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         client_id: AZURE_PUBLIC_CLIENT_ID,
-        scope: deployScopes(directoryWritesEnabled()),
+        scope: deployScopes(),
       }),
     });
   } catch (err) {
@@ -645,120 +629,7 @@ async function runProvisioningPipeline(
       detail: `${granted.length}/${scopes.length} Graph permissions granted`,
     });
 
-    // 6. Seed recipient_groups in SQLite. Entra Security Groups are created/linked
-    // only when the operator opted in to directory writes (H2); otherwise local.
-    activeStep = "groups";
-    setStep(session, "groups", { status: "running" });
-    const allowDirectoryWrites = directoryWritesEnabled();
-    const existingEntraByName = new Map<string, { id: string; displayName: string }>();
-    const existingGroupsRes = allowDirectoryWrites
-      ? await graphReq(f, accessToken, "/groups?$select=id,displayName&$top=100")
-      : { ok: false, status: 0, json: {} as Record<string, unknown>, correlationId: undefined };
-    if (existingGroupsRes.ok && Array.isArray(existingGroupsRes.json.value)) {
-      for (const g of existingGroupsRes.json.value as Array<{ id?: string; displayName?: string }>) {
-        if (g.id && g.displayName) {
-          existingEntraByName.set(g.displayName.toLowerCase(), { id: g.id, displayName: g.displayName });
-        }
-      }
-    }
-
-    const provisionedGroups: Array<{ id: string; name: string; entraLinked: boolean }> = [];
-    for (const spec of STANDARD_RECIPIENT_GROUPS) {
-      let entraGroupId: string | null = existingEntraByName.get(spec.name.toLowerCase())?.id ?? null;
-      let entraDisplayName: string | null = existingEntraByName.get(spec.name.toLowerCase())?.displayName ?? null;
-      let groupErr: string | null = null;
-
-      if (!entraGroupId && allowDirectoryWrites) {
-        const createdGroupRes = await graphReq(f, accessToken, "/groups", {
-          method: "POST",
-          body: JSON.stringify({
-            displayName: spec.name,
-            description: spec.description,
-            mailEnabled: false,
-            securityEnabled: true,
-            mailNickname: toMailNickname(spec.name),
-          }),
-        });
-        if (createdGroupRes.ok && typeof createdGroupRes.json.id === "string") {
-          entraGroupId = createdGroupRes.json.id;
-          entraDisplayName =
-            typeof createdGroupRes.json.displayName === "string" ? createdGroupRes.json.displayName : spec.name;
-        } else {
-          const errObj = createdGroupRes.json.error as { message?: string } | undefined;
-          groupErr = errObj?.message ?? `Entra group creation returned HTTP ${createdGroupRes.status}`;
-        }
-      }
-
-      if (entraGroupId && me.id && allowDirectoryWrites) {
-        const addMemberRes = await graphReq(
-          f,
-          accessToken,
-          `/groups/${encodeURIComponent(entraGroupId)}/members/$ref`,
-          {
-            method: "POST",
-            body: JSON.stringify({
-              "@odata.id": `https://graph.microsoft.com/v1.0/directoryObjects/${me.id}`,
-            }),
-          },
-        );
-        const addErr = (addMemberRes.json.error as { message?: string } | undefined)?.message;
-        if (!addMemberRes.ok && !isAlreadyAssignedError(addMemberRes.status, addErr)) {
-          groupErr = addErr ?? `Could not add signed-in admin to group (${addMemberRes.status})`;
-        }
-      }
-
-      const adminMember =
-        entraGroupId && meAddress.includes("@")
-          ? [{ id: me.id, displayName: me.displayName ?? meAddress, email: meAddress, source: "entra" as const }]
-          : [];
-      const localExisting = recipientGroupsDao.findByName(spec.name);
-      const saved = localExisting
-        ? (recipientGroupsDao.update(localExisting.id, {
-            ...(entraGroupId
-              ? {
-                  entraGroupId,
-                  entraDisplayName: entraDisplayName ?? spec.name,
-                  managedByArgus: localExisting.managedByArgus || Boolean(entraGroupId),
-                  lastSyncedAt: new Date().toISOString(),
-                  lastSyncError: null,
-                }
-              : { lastSyncError: groupErr }),
-            ...(entraGroupId && localExisting.cachedEntraMembers.length === 0 && adminMember.length > 0
-              ? { cachedEntraMembers: adminMember }
-              : {}),
-          }) ?? localExisting)
-        : recipientGroupsDao.create({
-            name: spec.name,
-            description: spec.description,
-            entraGroupId,
-            entraDisplayName,
-            managedByArgus: Boolean(entraGroupId),
-            staticMembers: [],
-            cachedEntraMembers: adminMember,
-            lastSyncedAt: entraGroupId ? new Date().toISOString() : null,
-            lastSyncError: groupErr,
-          });
-      provisionedGroups.push({
-        id: saved.id,
-        name: saved.name,
-        entraLinked: Boolean(entraGroupId),
-      });
-    }
-    const argusGroup = provisionedGroups.find((g) => g.name === DEFAULT_RECIPIENT_GROUP_NAME);
-    // A local Argus group gets the signed-in admin as its first member (an Entra group already has them).
-    if (argusGroup) ensureArgusGroup(!argusGroup.entraLinked && meAddress.includes("@") ? meAddress : undefined);
-    const entraGroupCount = provisionedGroups.filter((g) => g.entraLinked).length;
-    setStep(session, "groups", {
-      status: "done",
-      detail:
-        entraGroupCount > 0
-          ? `${entraGroupCount}/${provisionedGroups.length} Entra ID groups ready${me.id ? " (signed-in admin added)" : ""}`
-          : allowDirectoryWrites
-            ? `${provisionedGroups.length} local recipient groups ready (Entra group sync skipped)`
-            : `${provisionedGroups.length} local recipient groups ready (Manage Entra groups is off)`,
-    });
-
-    // 7. Create or activate dedicated Exchange Shared Mailbox automatically (fallback to admin mailbox if blocked)
+    // 6. Create or activate dedicated Exchange Shared Mailbox automatically (fallback to admin mailbox if blocked)
     activeStep = "mailbox";
     setStep(session, "mailbox", { status: "running" });
     let resolvedMailbox = "";
@@ -831,7 +702,7 @@ async function runProvisioningPipeline(
         })
       : undefined;
 
-    // 8. Store encrypted keys in vault + verify live cert auth (retry for key propagation)
+    // 7. Store encrypted keys in vault + verify live cert auth (retry for key propagation)
     activeStep = "vault";
     setStep(session, "vault", { status: "running" });
     vaultService.set("tenantId", org.id);
@@ -874,7 +745,6 @@ async function runProvisioningPipeline(
         clientId: appId,
         certThumbprint: cert.thumbprintSha1Hex,
         grantedCount: granted.length,
-        entraGroupsCount: entraGroupCount,
         mailbox: resolvedMailbox || null,
         mailboxCreated,
         ...(mailboxNote ? { mailboxNote } : {}),
@@ -890,7 +760,7 @@ async function runProvisioningPipeline(
         : "Saved encrypted keys (Entra key propagation may take a few seconds)",
     });
 
-    // 9. Limit the app to its sender mailbox(es): read bounces there, nowhere else.
+    // 8. Limit the app to its sender mailbox(es): read bounces there, nowhere else.
     // Not fatal: the deploy works without it, and the Microsoft 365 page offers it again.
     activeStep = "mailscope";
     setStep(session, "mailscope", { status: "running" });
@@ -929,7 +799,6 @@ async function runProvisioningPipeline(
       grantedCount: granted.length,
       missingScopes,
       candidateMailboxes,
-      provisionedGroups,
     };
     session.phase = "succeeded";
   } catch (err) {

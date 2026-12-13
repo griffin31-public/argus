@@ -10,13 +10,9 @@ process.env.ARGUS_MASTER_KEY = "0".repeat(64);
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
 const { settingsDao } = await import("../src/db/dao/settings");
-const { auditDao } = await import("../src/db/dao/audit");
 const { integrationsDao } = await import("../src/db/dao/integrations");
 const caps = await import("../src/services/graph/capabilities");
 const { requiredScopes, testConnection } = await import("../src/services/graph/connection-test");
-const { createEntraSecurityGroup, addEntraGroupMember, bootstrapDefaultRecipientGroups } = await import(
-  "../src/services/graph/groups"
-);
 const { deployScopes } = await import("../src/services/graph/provisioner");
 const capsRoute = await import("../src/app/api/integrations/[provider]/capabilities/route");
 const permsRoute = await import("../src/app/api/integrations/[provider]/required-permissions/route");
@@ -31,39 +27,15 @@ afterAll(() => {
 const ctx = { params: Promise.resolve({ provider: "microsoft365" }) };
 
 describe("scopes per capability", () => {
-  test("default request excludes Group.ReadWrite.All; opt-in adds it", () => {
-    const def = caps.scopesFor({ directoryWrites: false });
-    expect(def).toContain("Mail.Send");
-    expect(def).not.toContain("Group.ReadWrite.All");
-    expect(caps.scopesFor({ directoryWrites: true })).toContain("Group.ReadWrite.All");
+  test("Argus never asks for Group.ReadWrite.All; read and deliver split the scopes", () => {
+    const all = caps.scopesFor();
+    expect(all).toContain("Mail.Send");
+    expect(all).not.toContain("Group.ReadWrite.All");
+    expect(requiredScopes()).not.toContain("Group.ReadWrite.All");
+    expect(deployScopes()).not.toContain("Group.ReadWrite.All");
     expect(caps.readScopes()).not.toContain("Mail.Send");
     expect(caps.readScopes().length).toBeGreaterThan(5);
-  });
-
-  test("directory writes are on by default; turning them off drops Group.ReadWrite.All", () => {
-    expect(caps.directoryWritesEnabled()).toBe(true);
-    expect(requiredScopes()).toContain("Group.ReadWrite.All");
-    caps.setDirectoryWrites(false);
-    expect(requiredScopes()).not.toContain("Group.ReadWrite.All");
-    expect(deployScopes(false)).not.toContain("Group.ReadWrite.All");
-    caps.setDirectoryWrites(true);
-    expect(requiredScopes()).toContain("Group.ReadWrite.All");
-    expect(deployScopes(true)).toContain("Group.ReadWrite.All");
-    caps.setDirectoryWrites(false);
-  });
-
-  test("an install connected before the setting existed keeps what it was granted", async () => {
-    const { integrationsDao } = await import("../src/db/dao/integrations");
-    const before = integrationsDao.findByProvider("microsoft365");
-    const cfg = { ...((before?.config ?? {}) as Record<string, unknown>) };
-    delete cfg.directoryWrites;
-    integrationsDao.upsert("microsoft365", { config: { ...cfg, grantedScopes: ["User.Read.All", "Mail.Send"] } });
-    expect(caps.directoryWritesEnabled()).toBe(false);
-    integrationsDao.upsert("microsoft365", { config: { ...cfg, grantedScopes: ["User.Read.All", "Group.ReadWrite.All"] } });
-    expect(caps.directoryWritesEnabled()).toBe(true);
-    integrationsDao.upsert("microsoft365", { config: { ...cfg, grantedScopes: [] } });
-    expect(caps.directoryWritesEnabled()).toBe(true);
-    caps.setDirectoryWrites(false);
+    expect(Object.keys(caps.scopeGroups()).sort()).toEqual(["deliver", "read"]);
   });
 });
 
@@ -82,18 +54,16 @@ describe("evaluateCapabilities", () => {
   const sender = { address: "a@x.com", source: "vault" as const };
 
   test("read and deliver are judged independently", () => {
-    const all = caps.scopesFor({ directoryWrites: false });
-    const r = caps.evaluateCapabilities({ granted: all.filter((s) => s !== "Mail.Send"), directoryWrites: false, sender });
+    const all = caps.scopesFor();
+    const r = caps.evaluateCapabilities({ granted: all.filter((s) => s !== "Mail.Send"), sender });
     expect(r.read.ok).toBe(true);
     expect(r.deliver.ok).toBe(false);
     expect(r.deliver.missing).toEqual(["Mail.Send"]);
-    expect(r.directoryWrite).toEqual({ enabled: false, ok: true, missing: [] });
   });
 
   test("no sender means delivery is not ready even with Mail.Send", () => {
     const r = caps.evaluateCapabilities({
-      granted: caps.scopesFor({ directoryWrites: false }),
-      directoryWrites: false,
+      granted: caps.scopesFor(),
       sender: { address: null, source: "none" },
     });
     expect(r.read.ok).toBe(true);
@@ -101,74 +71,27 @@ describe("evaluateCapabilities", () => {
   });
 
   test("unreadable grants mean unknown, never ready", () => {
-    const r = caps.evaluateCapabilities({ granted: null, directoryWrites: true, sender });
+    const r = caps.evaluateCapabilities({ granted: null, sender });
     expect(r.readable).toBe(false);
     expect(r.read.ok).toBe(false);
     expect(r.deliver.ok).toBe(false);
-    expect(r.directoryWrite.ok).toBe(false);
-  });
-});
-
-describe("directory writes are opt-in", () => {
-  const client = {
-    api: () => ({
-      post: async () => ({ id: "g1", displayName: "G" }),
-      delete: async () => undefined,
-    }),
-  } as never;
-
-  test("group create and membership changes refuse once an admin turned writes off", async () => {
-    caps.setDirectoryWrites(false);
-    expect(createEntraSecurityGroup({ displayName: "G" }, { client })).rejects.toThrow(/Directory writes are off/);
-    expect(addEntraGroupMember("g1", "u1", { client })).rejects.toThrow(/Directory writes are off/);
-    const ok = await createEntraSecurityGroup({ displayName: "G" }, { client, directoryWrites: true });
-    expect(ok.id).toBe("g1");
-  });
-
-  test("standard groups are created locally, without any Graph call, when off", async () => {
-    let calls = 0;
-    const spy = { api: () => { calls++; return { post: async () => ({ id: "x" }) }; } } as never;
-    const res = await bootstrapDefaultRecipientGroups({ client: spy, directoryWrites: false });
-    expect(calls).toBe(0);
-    expect(res.created.every((g) => g.entraGroupId === null)).toBe(true);
-    expect(res.warnings[0]).toMatch(/Directory writes are off/);
   });
 });
 
 describe("capability routes", () => {
-  test("PUT toggles the opt-in and audits it; GET and required-permissions reflect it", async () => {
-    const put = await capsRoute.PUT(
-      new Request("http://x", { method: "PUT", body: JSON.stringify({ directoryWrites: true }) }),
-      ctx,
-    );
-    expect(put.status).toBe(200);
-    expect(caps.directoryWritesEnabled()).toBe(true);
-    expect(auditDao.list().some((a) => a.action === "capability.directory_writes")).toBe(true);
-
-    const perms = await (await permsRoute.GET(new Request("http://x"), ctx)).json();
-    expect(perms.data.directoryWrites).toBe(true);
-    expect(perms.data.groups.directoryWrite).toEqual(["Group.ReadWrite.All"]);
-    expect(perms.data.scopes).toContain("Group.ReadWrite.All");
-
-    await capsRoute.PUT(new Request("http://x", { method: "PUT", body: JSON.stringify({ directoryWrites: false }) }), ctx);
+  test("GET and required-permissions list only read and deliver scopes", async () => {
     const get = await (await capsRoute.GET(new Request("http://x"), ctx)).json();
-    expect(get.data.directoryWrites).toBe(false);
-    expect(get.data.groups.directoryWrite).toEqual([]);
-  });
-
-  test("rejects a non-boolean body", async () => {
-    const res = await capsRoute.PUT(
-      new Request("http://x", { method: "PUT", body: JSON.stringify({ directoryWrites: "yes" }) }),
-      ctx,
-    );
-    expect(res.status).toBe(400);
+    expect(Object.keys(get.data.groups).sort()).toEqual(["deliver", "read"]);
+    const perms = await (await permsRoute.GET(new Request("http://x"), ctx)).json();
+    expect(perms.data.scopes).not.toContain("Group.ReadWrite.All");
+    expect(perms.data.scopes).toContain("Mail.Send");
   });
 });
 
 describe("connection test verifies the delivery sender", () => {
   test("reports the Settings From address as the effective sender", async () => {
     settingsDao.update({ fromAddress: "reports@contoso.com" });
-    const granted = caps.scopesFor({ directoryWrites: false });
+    const granted = caps.scopesFor();
     const roles = granted.map((n, i) => ({ id: `r${i}`, value: n }));
     const client = {
       api: (path: string) => ({
@@ -187,7 +110,6 @@ describe("connection test verifies the delivery sender", () => {
     expect(r.steps.mailbox.source).toBe("settings");
     expect(r.capabilities?.read.ok).toBe(true);
     expect(r.capabilities?.deliver.ok).toBe(true);
-    expect(r.capabilities?.directoryWrite.enabled).toBe(false);
     expect(r.ok).toBe(true);
     settingsDao.update({ fromAddress: null });
   });

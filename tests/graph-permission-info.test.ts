@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
 import { graphPermissionDescription } from "@/lib/graph-permission-info";
-import { DELIVERY_SCOPES, DIRECTORY_WRITE_SCOPES } from "@/services/graph/capabilities";
+import { DELIVERY_SCOPES } from "@/services/graph/capabilities";
 
 /** Every Graph permission a built-in or community plugin declares, plus the ones set in code. */
 async function permissionsArgusRequests(): Promise<string[]> {
-  const found = new Set<string>([...DELIVERY_SCOPES, ...DIRECTORY_WRITE_SCOPES]);
+  const found = new Set<string>([...DELIVERY_SCOPES]);
   for (const pattern of ["automations/*.yaml", "reports/*.yaml", "community-reports/*.yaml"]) {
     for await (const file of new Glob(pattern).scan(".")) {
       const doc = Bun.YAML.parse(await Bun.file(file).text()) as { permissions?: unknown };

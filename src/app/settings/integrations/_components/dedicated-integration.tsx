@@ -412,13 +412,13 @@ export function DedicatedIntegration({
           {variant === "automation" && (
           <p className="px-5 py-3 text-xs text-fg-muted" data-testid="automation-shared-delivery">
             Automation emails use the same sender as reports (Settings &ldquo;From address&rdquo;, else the reporting
-            integration mailbox) and the same recipient groups.{" "}
+            integration mailbox). Who gets them is set on the Alerts page.{" "}
             <Link href="/settings" className="font-medium text-primary hover:underline">
               Sender settings
             </Link>
             {" · "}
-            <Link href="/settings/recipients" className="font-medium text-primary hover:underline">
-              Recipient groups
+            <Link href="/alerts" className="font-medium text-primary hover:underline">
+              Alerts
             </Link>
           </p>
           )}

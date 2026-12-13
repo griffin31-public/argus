@@ -30,7 +30,7 @@ afterAll(() => {
 describe("pruneHistory", () => {
   test("deletes old finished executions with their logs, keeps the newest per job and unfinished runs", () => {
     const db = getDb();
-    const job = jobsDao.create({ name: "r", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", recipients: [] });
+    const job = jobsDao.create({ name: "r", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" });
     const exec = (id: string, startedDaysAgo: number, finished = true) =>
       db
         .insert(schema.executions)
@@ -49,7 +49,7 @@ describe("pruneHistory", () => {
     db.insert(schema.logs).values({ id: "log-old", executionId: "old-1", level: "info", message: "x" }).run();
 
     // Second job whose only execution is old: kept as the newest of that job.
-    const lone = jobsDao.create({ name: "lone", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", recipients: [] });
+    const lone = jobsDao.create({ name: "lone", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" });
     db.insert(schema.executions)
       .values({ id: "lone-old", jobId: lone.id, status: "success", startedAt: daysAgo(300), endedAt: daysAgo(300) })
       .run();
