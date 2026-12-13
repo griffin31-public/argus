@@ -11,10 +11,7 @@ function useAlerts() {
   const [alerts, setAlerts] = useState<Alert[] | null>(null);
   useEffect(() => {
     let active = true;
-    fetch("/api/alerts")
-      .then((r) => r.json())
-      .then((b) => active && setAlerts(b.success ? (b.data as Alert[]) : []))
-      .catch(() => active && setAlerts([]));
+    void call("/api/alerts").then((r) => active && setAlerts(r.ok ? (r.data as Alert[]) : []));
     return () => {
       active = false;
     };
@@ -45,26 +42,10 @@ function putWith(a: Alert, kind: AlertKind, ids: string[]) {
 }
 
 /**
- * After creating a report, automation or investigation: add it to the alerts ticked on its form.
- * Returns an error to show, or null.
- */
-export async function addToAlerts(kind: AlertKind, id: string, alertIds: string[]): Promise<string | null> {
-  if (alertIds.length === 0) return null;
-  const r = await call("/api/alerts");
-  if (!r.ok) return `Saved, but could not add it to its alerts: ${r.message ?? "no answer"}`;
-  for (const a of (r.data as Alert[]).filter((x) => alertIds.includes(x.id))) {
-    const p = await putWith(a, kind, [...(a.covers.ids[kind] ?? []), id]);
-    if (!p.ok) return `Saved, but could not add it to "${a.name}": ${p.message ?? "no answer"}`;
-  }
-  return null;
-}
-
-/**
  * "Email" section for a report, automation or investigation panel (DESIGN.md → Alerts): every
  * alert as a checkbox. Ticking one adds this item to the alert's picks at once (no Save); an
  * alert covering every job or the whole kind shows ticked and locked. `id` is undefined for
- * something not saved yet: then the ticks go to `picked` and the form calls `addToAlerts`
- * after it creates the item.
+ * something not saved yet: then the ticks go to `picked` and are sent with the create request.
  */
 export function CoveringAlerts({
   kind,
@@ -88,11 +69,17 @@ export function CoveringAlerts({
   async function toggle(a: Alert) {
     if (!id) return onPickedChange?.(picked.includes(a.id) ? picked.filter((x) => x !== a.id) : [...picked, a.id]);
     const cur = a.covers.ids[kind] ?? [];
+    const nextIds = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+    const optimistic: Alert = { ...a, covers: { ...a.covers, ids: { ...a.covers.ids, [kind]: nextIds } } };
+    setAlerts((list) => list?.map((x) => (x.id === a.id ? optimistic : x)) ?? null);
     setBusy(true);
     setStatus(null);
-    const r = await putWith(a, kind, cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
+    const r = await putWith(a, kind, nextIds);
     setBusy(false);
-    if (!r.ok) return setStatus({ ok: false, text: r.message ?? "Could not save." });
+    if (!r.ok) {
+      setAlerts((list) => list?.map((x) => (x.id === a.id ? a : x)) ?? null);
+      return setStatus({ ok: false, text: r.message ?? "Could not save." });
+    }
     setAlerts((list) => list?.map((x) => (x.id === a.id ? (r.data as Alert) : x)) ?? null);
     setStatus({ ok: true, text: "Saved." });
   }

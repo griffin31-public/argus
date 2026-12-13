@@ -7,7 +7,7 @@ import Link from "next/link";
 import { Button, Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 import { SidePanel } from "@/components/ui/side-panel";
-import { dedicatedConsentMessage, integrationStatus, INTEGRATIONS_SETTINGS, M365_INTEGRATIONS, type IntegrationHealth } from "@/lib/integration-settings";
+import { dedicatedConsentMessage, integrationPanelHref, integrationStatus, INTEGRATIONS_SETTINGS, M365_INTEGRATIONS, type IntegrationHealth } from "@/lib/integration-settings";
 import { IntegrationStatusBadge } from "./integration-layout";
 import { ReportingIntegration } from "./reporting-integration";
 import { DedicatedIntegration } from "./dedicated-integration";
@@ -29,12 +29,10 @@ async function load<T>(path: string): Promise<T> {
   return body.data as T;
 }
 
-const panelHref = (id: string) => `${INTEGRATIONS_SETTINGS}?open=${id}`;
-
 const LEGACY_FRAGMENTS: Record<string, string> = {
-  "#integrations-section-reporting": panelHref("reporting"),
-  "#integrations-section-automation": panelHref("automation"),
-  "#integrations-section-agents": panelHref("ai-agents"),
+  "#integrations-section-reporting": integrationPanelHref("reporting"),
+  "#integrations-section-automation": integrationPanelHref("automation"),
+  "#integrations-section-agents": integrationPanelHref("ai-agents"),
 };
 
 /** One integration in the side panel (owner decision: integrations never get their own page). */
@@ -127,7 +125,7 @@ export function IntegrationOverview() {
             return (
               <div key={integration.id} data-testid={`${integration.id}-integration-overview`}>
               <Link
-                href={panelHref(integration.id)}
+                href={integrationPanelHref(integration.id)}
                 scroll={false}
                 aria-label={`${action} ${integration.title}`}
                 className={cn(rowCls, "transition-colors hover:bg-bg-subtle/70")}

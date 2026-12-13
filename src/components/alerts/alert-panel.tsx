@@ -1,46 +1,41 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { IconSearch } from "@/components/icons";
-import { useCurrentUser } from "@/lib/use-current-user";
 import { call, type UserRow } from "@/components/users/types";
+import { emptyCovers } from "@/lib/alerts";
+import { isEmailAddress } from "@/lib/email";
 import { KINDS, KIND_PLURAL, WHEN_HINT, WHEN_LABEL, coversLabel, type Alert, type AlertCovers, type AlertKind, type AlertWhen } from "./types";
 
-type Item = { id: string; name: string };
+export type AlertTargetItem = { id: string; name: string };
 
-const NO_IDS: AlertCovers["ids"] = { report: [], automation: [], investigation: [] };
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FORM_ID = "alert-form";
-
 const GROUP_TITLE: Record<AlertKind, string> = { report: "Reports", automation: "Automations", investigation: "Investigations" };
 
-async function list(url: string, pick: (data: unknown) => unknown): Promise<Item[]> {
-  const r = await call(url);
-  if (!r.ok) return [];
-  const rows = pick(r.data);
-  return Array.isArray(rows) ? rows.map((x: Item) => ({ id: x.id, name: x.name })) : [];
-}
-
 /** Add or edit one alert: name, when, what it covers and its people (DESIGN.md → Alerts). */
-export function AlertPanel({ alert, onClose, onSaved }: { alert: Alert | null; onClose: () => void; onSaved: () => void }) {
-  const readOnly = useCurrentUser()?.role !== "admin";
+export function AlertPanel({
+  alert,
+  users,
+  targets,
+  onClose,
+  onSaved,
+}: {
+  alert: Alert | null;
+  users: UserRow[] | null;
+  targets: Record<AlertKind, AlertTargetItem[]> | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [name, setName] = useState(alert?.name ?? "");
   const [when, setWhen] = useState<AlertWhen>(alert?.when ?? "found");
-  const [cov, setCov] = useState<AlertCovers>(
-    alert ? { ...alert.covers, ids: { ...NO_IDS, ...alert.covers.ids } } : { all: true, kinds: [], ids: NO_IDS },
-  );
+  const [cov, setCov] = useState<AlertCovers>(() => (alert ? emptyCovers(alert.covers) : emptyCovers({ all: true })));
   const [userIds, setUserIds] = useState<string[]>(alert?.userIds ?? []);
   const [emails, setEmails] = useState<string[]>(alert?.emails ?? []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [users, setUsers] = useState<UserRow[] | null>(null);
-
-  useEffect(() => {
-    void call("/api/users").then((r) => setUsers(r.ok ? (r.data as UserRow[]) : []));
-  }, []);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -102,7 +97,7 @@ export function AlertPanel({ alert, onClose, onSaved }: { alert: Alert | null; o
         </PanelSection>
 
         <PanelSection title="Covers">
-          <CoversList covers={cov} onChange={setCov} disabled={readOnly} />
+          <CoversList covers={cov} items={targets} onChange={setCov} />
         </PanelSection>
 
         <PanelSection title="People">
@@ -140,29 +135,37 @@ const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
  * Covers as one checklist (DESIGN.md → Alerts): every job, then each kind with "All …" and its
  * items. A ticked "all" locks what's under it but keeps the item ticks as they were.
  */
-function CoversList({ covers: c, onChange, disabled }: { covers: AlertCovers; onChange: (c: AlertCovers) => void; disabled: boolean }) {
-  const [items, setItems] = useState<Record<AlertKind, Item[]> | null>(null);
+function CoversList({
+  covers: c,
+  items,
+  onChange,
+}: {
+  covers: AlertCovers;
+  items: Record<AlertKind, AlertTargetItem[]> | null;
+  onChange: (c: AlertCovers) => void;
+}) {
   const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    void Promise.all([
-      list("/api/jobs", (d) => d),
-      list("/api/automations", (d) => (d as { policies?: unknown }).policies),
-      list("/api/agents", (d) => (d as { agents?: unknown }).agents),
-    ]).then(([report, automation, investigation]) => setItems({ report, automation, investigation }));
-  }, []);
 
   const term = query.trim().toLowerCase();
   const shown = useMemo(
     () => KINDS.map((k) => ({ kind: k, all: items?.[k] ?? [], rows: (items?.[k] ?? []).filter((i) => i.name.toLowerCase().includes(term)) })),
     [items, term],
   );
+  const kindSet = useMemo(() => new Set(c.kinds), [c.kinds]);
+  const idSets = useMemo(
+    () => ({
+      report: new Set(c.ids.report),
+      automation: new Set(c.ids.automation),
+      investigation: new Set(c.ids.investigation),
+    }),
+    [c.ids],
+  );
 
   const toggleKind = (kind: AlertKind) =>
-    onChange({ ...c, kinds: c.kinds.includes(kind) ? c.kinds.filter((k) => k !== kind) : [...c.kinds, kind] });
+    onChange({ ...c, kinds: kindSet.has(kind) ? c.kinds.filter((k) => k !== kind) : [...c.kinds, kind] });
   function toggleItem(kind: AlertKind, id: string) {
     const cur = c.ids[kind];
-    onChange({ ...c, ids: { ...c.ids, [kind]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] } });
+    onChange({ ...c, ids: { ...c.ids, [kind]: idSets[kind].has(id) ? cur.filter((x) => x !== id) : [...cur, id] } });
   }
 
   const row = "flex cursor-pointer items-center gap-2 py-1 text-sm text-fg has-[:disabled]:cursor-default";
@@ -173,7 +176,7 @@ function CoversList({ covers: c, onChange, disabled }: { covers: AlertCovers; on
       </p>
       <div className="rounded-md border border-border bg-surface" data-testid="alert-job-picker">
         <label className={`${row} border-b border-border-subtle px-3 py-2`}>
-          <input type="checkbox" checked={c.all} disabled={disabled} onChange={() => onChange({ ...c, all: !c.all })} data-testid="alert-cover-all" />
+          <input type="checkbox" checked={c.all} onChange={() => onChange({ ...c, all: !c.all })} data-testid="alert-cover-all" />
           Every job, including new ones
         </label>
         <label className="relative flex items-center border-b border-border-subtle p-2">
@@ -185,12 +188,12 @@ function CoversList({ covers: c, onChange, disabled }: { covers: AlertCovers; on
         ) : (
           <div className="max-h-80 space-y-3 overflow-y-auto p-3">
             {shown.map(({ kind, all, rows }) => {
-              const kindOn = c.all || c.kinds.includes(kind);
+              const kindOn = c.all || kindSet.has(kind);
               return (
                 <fieldset key={kind}>
                   <legend className="mb-1 text-xs font-medium text-fg-muted">{GROUP_TITLE[kind]}</legend>
                   <label className={row}>
-                    <input type="checkbox" checked={kindOn} disabled={disabled || c.all} onChange={() => toggleKind(kind)} data-testid={`alert-cover-kind-${kind}`} />
+                    <input type="checkbox" checked={kindOn} disabled={c.all} onChange={() => toggleKind(kind)} data-testid={`alert-cover-kind-${kind}`} />
                     All {KIND_PLURAL[kind]} ({all.length}), including new ones
                   </label>
                   {all.length === 0 ? (
@@ -202,8 +205,8 @@ function CoversList({ covers: c, onChange, disabled }: { covers: AlertCovers; on
                       <label key={i.id} className={`${row} pl-5`}>
                         <input
                           type="checkbox"
-                          checked={kindOn || c.ids[kind].includes(i.id)}
-                          disabled={disabled || kindOn}
+                          checked={kindOn || idSets[kind].has(i.id)}
+                          disabled={kindOn}
                           onChange={() => toggleItem(kind, i.id)}
                           data-testid={`alert-cover-item-${kind}-${i.id}`}
                         />
@@ -223,20 +226,22 @@ function CoversList({ covers: c, onChange, disabled }: { covers: AlertCovers; on
 
 /** Argus users as a checkbox list; people without an email can't get one. */
 function UserPicker({ users, selected, onChange }: { users: UserRow[] | null; selected: string[]; onChange: (ids: string[]) => void }) {
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
   if (!users) return <p className="text-sm text-fg-muted">Loading…</p>;
   if (users.length === 0) return null;
   return (
     <div className="space-y-1" data-testid="alert-users">
       {users.map((u) => {
         const usable = Boolean(u.email) && !u.disabledAt;
+        const checked = selectedSet.has(u.id);
         return (
           <label key={u.id} className={`flex items-start gap-2 py-1 text-sm ${usable ? "cursor-pointer text-fg" : "text-fg-muted"}`}>
             <input
               type="checkbox"
               className="mt-1"
-              disabled={!usable && !selected.includes(u.id)}
-              checked={selected.includes(u.id)}
-              onChange={() => onChange(selected.includes(u.id) ? selected.filter((x) => x !== u.id) : [...selected, u.id])}
+              disabled={!usable && !checked}
+              checked={checked}
+              onChange={() => onChange(checked ? selected.filter((x) => x !== u.id) : [...selected, u.id])}
             />
             <span>
               {u.displayName ?? u.username}
@@ -259,7 +264,7 @@ function EmailList({ emails, onChange }: { emails: string[]; onChange: (e: strin
   function add() {
     const v = text.trim().toLowerCase();
     if (!v) return;
-    if (!EMAIL.test(v)) return setBad(true);
+    if (!isEmailAddress(v)) return setBad(true);
     if (!emails.includes(v)) onChange([...emails, v]);
     setText("");
   }

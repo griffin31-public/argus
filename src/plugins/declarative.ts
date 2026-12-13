@@ -95,7 +95,6 @@ export function buildDeclarativePlugin(spec: DeclarativePluginSpec): ReportPlugi
     maturity: spec.maturity,
     tags: spec.tags ? (Object.freeze([...spec.tags]) as string[]) : undefined,
     recommendedSchedule: spec.recommendedSchedule,
-    recommendedGroup: spec.recommendedGroup,
     usageConcealmentNote: spec.usageConcealmentNote,
     source: "declarative",
     service: spec.service ?? "Microsoft Graph",

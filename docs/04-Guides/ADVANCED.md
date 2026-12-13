@@ -16,7 +16,7 @@ Requires [Bun](https://bun.sh) 1.3+ and `openssl`. Local runs serve plain HTTP o
 bun install
 export ARGUS_MASTER_KEY=$(openssl rand -hex 32)
 bun run db:migrate      # apply schema and indexes to ./data/argus.db
-bun run db:seed         # seed the one shared default report template + M365 integration records
+bun run db:seed         # seed default M365 integration records
 bun run build && bun run start   # prod → http://localhost:8100
 # or development:
 bun run dev             # dev on port 8100
@@ -178,7 +178,6 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 | Auth fails (not permissions) | Check Tenant ID, Client ID, and Client Secret **Value** (not the secret ID) and expiry. |
 | Email not sending | Confirm the sender mailbox exists in Microsoft 365 and `Mail.Send` is granted. **Test Connection** shows the active sender address. |
 | Security or Conditional Access report returns 403 | `SecurityAlert.Read.All`, `Policy.Read.ConditionalAccess`, or `CustomSecAttributeAuditLogs.Read.All` is not granted yet. Click **Authorize** once and **Re-validate**. |
-| "Directory writes are off" when creating an Entra group | Entra group writes are opt-in on the Reporting integration page; turn them on and grant consent again. |
 
 ---
 

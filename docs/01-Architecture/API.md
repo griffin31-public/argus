@@ -185,20 +185,15 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `POST` | `/api/ai/notice` | Accept the experimental-feature notice, which unlocks provider setup. |
 | `POST` | `/api/ai/test` | Send one tiny prompt to the saved model. |
 
-### Recipients & directory
+### Alerts
 
 | Method | Path | What it does |
 |---|---|---|
-| `GET` | `/api/directory` | Search Entra directory for UI pickers. |
-| `GET` | `/api/recipient-groups` | List all recipient groups with computed effective members. |
-| `POST` | `/api/recipient-groups` | Create (Entra/linked/local) or bootstrap 3 standard groups. |
-| `GET` | `/api/recipient-groups/{id}` | One recipient group with its members. |
-| `PUT` | `/api/recipient-groups/{id}` | Rename or change a group. |
-| `DELETE` | `/api/recipient-groups/{id}` | Delete a group. |
-| `PUT` | `/api/recipient-groups/{id}/members` | Apply batched Entra user + static email additions/removals in one save. |
-| `POST` | `/api/recipient-groups/{id}/members` | Add an Entra user or static email to a group. |
-| `DELETE` | `/api/recipient-groups/{id}/members` | Remove an Entra user or static email from a group. |
-| `POST` | `/api/recipient-groups/{id}/sync` | Live-sync members from Entra ID. |
+| `GET` | `/api/alerts` | List all alerts. |
+| `POST` | `/api/alerts` | Create an alert. |
+| `GET` | `/api/alerts/{id}` | Fetch one alert. |
+| `PUT` | `/api/alerts/{id}` | Update an alert. |
+| `DELETE` | `/api/alerts/{id}` | Delete an alert. |
 
 ### Integrations (Microsoft 365 apps, webhooks)
 
@@ -208,8 +203,8 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `GET` | `/api/integrations/{provider}/audit` | Recent privileged-action audit entries. |
 | `GET` | `/api/integrations/{provider}/authorize` | Build the delegated admin authorization URL (the "Authorize" button opens it in a popup) and stash a CSRF state cookie. |
 | `GET` | `/api/integrations/{provider}/authorize/callback` | The OAuth redirect target. |
-| `GET` | `/api/integrations/{provider}/capabilities` | Opt-ins and last verified readiness per capability. |
-| `PUT` | `/api/integrations/{provider}/capabilities` | Opt in/out of Entra group writes. |
+| `GET` | `/api/integrations/{provider}/capabilities` | Last verified readiness per capability. |
+| `PUT` | `/api/integrations/{provider}/capabilities` | Deprecated no-op (kept for compatibility). |
 | `GET` | `/api/integrations/{provider}/cert` | Read certificate metadata or download public .cer file. |
 | `POST` | `/api/integrations/{provider}/cert` | Generate a new X.509 certificate locally & save private key to vault. |
 | `POST` | `/api/integrations/{provider}/connect` | Mark connected, store config. |
@@ -249,7 +244,7 @@ Generated from the route files on `dev`. Roles follow the rules above.
 
 | Method | Path | What it does |
 |---|---|---|
-| `GET` | `/api/backup` | Download jobs + templates + non-secret settings (no vault). |
+| `GET` | `/api/backup` | Download jobs + alerts + automations + non-secret settings (no vault). |
 | `POST` | `/api/backup` | Restore from a backup payload (validated before any write). |
 | `GET` | `/api/db-backups` | Local snapshots and remote storage settings (no secrets). |
 | `POST` | `/api/db-backups` | Take a snapshot now, and copy it off-server when remote storage is on. |

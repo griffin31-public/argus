@@ -1,3 +1,5 @@
+import { getDb } from "@/db/client";
+import { alertsDao } from "@/db/dao/alerts";
 import { jobsDao } from "@/db/dao/jobs";
 import { executionsDao } from "@/db/dao/executions";
 import { addOrReplaceJob } from "@/services/scheduler";
@@ -24,12 +26,15 @@ export async function GET() {
 /** POST /api/jobs — create a job. */
 export async function POST(req: Request) {
   try {
-    const input = await parseBody(req, jobInputSchema);
-    const created = jobsDao.create(input);
+    const { alertIds, ...input } = await parseBody(req, jobInputSchema);
+    const created = getDb().transaction(() => {
+      const job = jobsDao.create(input);
+      if (alertIds?.length) alertsDao.addItem("report", job.id, alertIds);
+      return job;
+    });
     addOrReplaceJob(created.id); // pick up the new job without a restart (AC-S2)
     return ok(created);
   } catch (err) {
     return fail(err);
   }
 }
-

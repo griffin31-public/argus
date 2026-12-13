@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button, EmptyState, LinkButton } from "@/components/ui/primitives";
 import { IconPlus } from "@/components/icons";
@@ -8,8 +8,8 @@ import { ROW_LINK, TD, TH } from "@/components/ui/table";
 import { call, type UserRow } from "@/components/users/types";
 import { useCurrentUser } from "@/lib/use-current-user";
 import { cn } from "@/lib/utils";
-import { AlertPanel } from "./alert-panel";
-import { WHEN_LABEL, coversLabel, type Alert } from "./types";
+import { AlertPanel, type AlertTargetItem } from "./alert-panel";
+import { WHEN_LABEL, coversLabel, type Alert, type AlertKind } from "./types";
 
 /** The page's main action, top right (admins only). */
 export function NewAlertButton() {
@@ -35,6 +35,13 @@ function peopleLabel(a: Alert, names: Map<string, string> | null): string {
   return rest > 0 ? `${head} +${rest}` : head;
 }
 
+async function listTargets(url: string, pick: (data: unknown) => unknown): Promise<AlertTargetItem[]> {
+  const r = await call(url);
+  if (!r.ok) return [];
+  const rows = pick(r.data);
+  return Array.isArray(rows) ? rows.map((x: AlertTargetItem) => ({ id: x.id, name: x.name })) : [];
+}
+
 /** Alerts list (DESIGN.md → Alerts): one table; a row or `?edit=<id>` / `?new=1` opens the side panel. */
 export function AlertsClient() {
   const me = useCurrentUser();
@@ -43,7 +50,8 @@ export function AlertsClient() {
   const pathname = usePathname();
   const params = useSearchParams();
   const [alerts, setAlerts] = useState<Alert[] | null>(null);
-  const [names, setNames] = useState<Map<string, string> | null>(null);
+  const [users, setUsers] = useState<UserRow[] | null>(null);
+  const [targets, setTargets] = useState<Record<AlertKind, AlertTargetItem[]> | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -58,10 +66,26 @@ export function AlertsClient() {
 
   useEffect(() => {
     if (!isAdmin) return;
-    void call("/api/users").then((r) => {
-      if (r.ok) setNames(new Map((r.data as UserRow[]).map((u) => [u.id, u.displayName ?? u.username])));
+    let active = true;
+    void Promise.all([
+      call("/api/users"),
+      listTargets("/api/jobs", (d) => d),
+      listTargets("/api/automations", (d) => (d as { policies?: unknown }).policies),
+      listTargets("/api/agents", (d) => (d as { agents?: unknown }).agents),
+    ]).then(([u, report, automation, investigation]) => {
+      if (!active) return;
+      setUsers(u.ok ? (u.data as UserRow[]) : []);
+      setTargets({ report, automation, investigation });
     });
+    return () => {
+      active = false;
+    };
   }, [isAdmin]);
+
+  const names = useMemo(
+    () => (users ? new Map(users.map((u) => [u.id, u.displayName ?? u.username])) : null),
+    [users],
+  );
 
   const go = (q: string) => router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
   const editId = params.get("edit");
@@ -136,6 +160,8 @@ export function AlertsClient() {
         <AlertPanel
           key={editing?.id ?? "new"}
           alert={editing ?? null}
+          users={users}
+          targets={targets}
           onClose={() => go("")}
           onSaved={() => {
             go("");

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Database } from "bun:sqlite";
-import type { AlertCovers, AlertKind, AlertWhen } from "./schema";
+import { emptyCovers, type AlertCovers, type AlertKind, type AlertWhen } from "../lib/alerts";
+import { normalizeEmails } from "../lib/email";
 
 /**
  * One-time upgrade to Alerts (migration 0038, owner decision in DESIGN.md → Alerts).
@@ -93,7 +94,7 @@ export function legacyGroup(name: string, staticMembers: string[], cachedMembers
   return { name, emails: [...staticMembers, ...cachedMembers.map((m) => m.email ?? "")] };
 }
 
-const clean = (emails: string[]) => [...new Set(emails.map((e) => e.trim().toLowerCase()).filter((e) => e.includes("@")))].sort();
+const clean = (emails: string[]) => normalizeEmails(emails).sort();
 
 /** Pure: old recipients, groups, Settings fallback and admin contacts → alerts. `takenNames` are names already in use. */
 export function convertLegacyRecipients(
@@ -135,16 +136,16 @@ export function convertLegacyRecipients(
 
   const out: ConvertedAlert[] = [];
   for (const { emails, when, members, groupNames } of byKey.values()) {
-    const ids: AlertCovers["ids"] = { report: [], automation: [], investigation: [] };
-    for (const m of members) ids[m.kind].push(m.id);
+    const covers = emptyCovers();
+    for (const m of members) covers.ids[m.kind].push(m.id);
     // Named after the one group they all used ("Security team"), else after the items.
     const group = groupNames.size === 1 ? [...groupNames][0] : "";
     const name = group || (members.length === 1 ? members[0].name : `${members[0].name} and ${members.length - 1} more`);
-    out.push({ id: randomUUID(), name: unique(name), covers: { all: false, kinds: [], ids }, ...people(emails), when });
+    out.push({ id: randomUUID(), name: unique(name), covers, ...people(emails), when });
   }
   const admins = clean(adminContacts);
   if (admins.length > 0) {
-    out.push({ id: randomUUID(), name: unique("Failures"), covers: { all: true, kinds: [], ids: { report: [], automation: [], investigation: [] } }, ...people(admins), when: "failed" });
+    out.push({ id: randomUUID(), name: unique("Failures"), covers: emptyCovers({ all: true }), ...people(admins), when: "failed" });
   }
   return out;
 }

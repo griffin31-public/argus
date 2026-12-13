@@ -303,3 +303,35 @@ describe("alerts access", () => {
     }
   });
 });
+
+describe("alertsDao.addItem & atomic job attachment", () => {
+  test("addItem appends once, skips wildcard-covering alerts, and ignores unknown ids", async () => {
+    clearAlerts();
+    const picked = mkAlert("Picked", EMPTY_COVERS, "found", ["a@contoso.com"]);
+    const allAlert = mkAlert("All", { ...EMPTY_COVERS, all: true }, "found", ["b@contoso.com"]);
+
+    alertsDao.addItem("report", "job-1", [picked.id, picked.id, allAlert.id, "missing"]);
+    alertsDao.addItem("report", "job-1", [picked.id]);
+
+    expect(alertsDao.findById(picked.id)!.covers.ids.report).toEqual(["job-1"]);
+    expect(alertsDao.findById(allAlert.id)!.covers.ids.report).toEqual([]);
+
+    const jobsRoute = await import("../src/app/api/jobs/route");
+    const res = await jobsRoute.POST(
+      new Request("http://localhost/api/jobs", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-argus-user": "admin", "x-argus-role": "admin" },
+        body: JSON.stringify({
+          name: "Attached job",
+          reportType: "sign-in-anomalies",
+          scheduleType: "preset",
+          schedulePreset: "daily",
+          alertIds: [picked.id],
+        }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    const created = (await res.json()).data as { id: string };
+    expect(alertsDao.findById(picked.id)!.covers.ids.report).toEqual(["job-1", created.id]);
+  });
+});

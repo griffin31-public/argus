@@ -4,7 +4,7 @@ import { ValidationError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/backup — download jobs + templates + non-secret settings (no vault). */
+/** GET /api/backup — download jobs + alerts + automations + non-secret settings (no vault). */
 export async function GET() {
   try {
     return ok(exportBackup());

@@ -15,7 +15,7 @@ Self-hosted Microsoft 365 admin notification and reporting system. Bun 1.3 + Nex
 | Framework | Next.js 16 (App Router, React 19, `--webpack`) |
 | Lang | TypeScript 6.0 (`strict`) |
 | DB | SQLite + WAL (`bun:sqlite` via runtime `createRequire`) |
-| ORM | Drizzle ORM 0.36 (`26` tables, migrations `0000`–`0030`) |
+| ORM | Drizzle ORM 0.36 (`25` tables, migrations `0000`–`0038`) |
 | Styling | Tailwind CSS (Operator editorial design system, 5 themes + dark/light) |
 | Icon system | In-house inline SVG (`src/components/icons.tsx`, no icon library) |
 | Scheduler | `node-cron` + bounded run queue (`enqueueRun`) |
@@ -34,7 +34,7 @@ src/
 └── services/      # Business logic (executor, scheduler, run-queue, backup, reports, automations, graph, dispatch, vault)
 tests/             # 87 unit/integration test files (821 tests, bun test)
 e2e/               # Playwright E2E + VR specs (playwright.config.ts)
-drizzle/           # generated SQLite migrations (0000–0030)
+drizzle/           # generated SQLite migrations (0000–0038)
 ```
 
 ## Where To Look
@@ -47,10 +47,10 @@ drizzle/           # generated SQLite migrations (0000–0030)
 | Graph API transport & setup | `src/services/graph/` | `cert.ts`, `provisioner.ts`, `auth.ts`, `client.ts`, `mailboxes.ts`, `groups.ts`, `connection-test.ts`, `permissions-grant.ts` |
 | Email/webhook dispatch | `src/services/dispatch/` | `email.ts` (`sendMail` retry), `alerts.ts`, `webhook.ts` |
 | Encrypted vault | `src/services/vault/` | AES-256-GCM + cache invalidation |
-| Executor + scheduler | `src/services/executor.ts`, `scheduler.ts`, `run-queue.ts` | recipient group expansion, bounded concurrency, `409` overlap lock |
-| DB schema & DAOs | `src/db/schema.ts`, `src/db/dao/` | 25 tables, DAOs (`automations.ts`, `recipient-groups.ts`, `maintenance-windows.ts`, etc.) |
+| Executor + scheduler | `src/services/executor.ts`, `scheduler.ts`, `run-queue.ts` | alert recipient resolution, bounded concurrency, `409` overlap lock |
+| DB schema & DAOs | `src/db/schema.ts`, `src/db/dao/` | 25 tables, DAOs (`alerts.ts`, `automations.ts`, `maintenance-windows.ts`, etc.) |
 | API routes | `src/app/api/` | Thin handlers using `ok()`/`fail()` & `parseBody()` |
-| Settings & onboarding | `src/app/settings/` | General, Recipients, Integrations (one page per Entra app: reporting, automation, AI agents), AI, Backups, API |
+| Settings & onboarding | `src/app/settings/` | General, Integrations (side panels for reporting, automation, AI agents), AI, Backups, API |
 | AI investigations | `src/services/agents/`, `src/services/ai/` | read-only agent runner, providers, model connections; proposals → Audit-mode policies |
 | Run queue & worker | `src/services/run-queue.ts`, `worker.ts`, `scripts/worker.ts` | durable `run_queue`, leases, `ARGUS_PROCESS_ROLE` web/worker/all |
 | Tests & E2E | `tests/`, `e2e/` | `bun test tests/`, `bun run e2e:app` |

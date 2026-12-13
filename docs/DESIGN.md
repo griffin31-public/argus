@@ -48,7 +48,7 @@ Owner decision, fixed: an integration opens in the side panel from its row on In
 
 - Opens from the right over the page on the panel colour (`bg-surface-2`); Esc, backdrop click
   and ✕ close it.
-- Title = the thing's name ("New group" when creating); subtitle = its kind and one fact.
+- Title = the thing's name ("New alert" when creating); subtitle = its kind and one fact.
 - Fields stacked top to bottom (`PanelSection` for titled blocks). One column only.
 - Buttons in the bottom bar (`footer={<PanelActions …>}`): `Cancel` first, then the main
   action (`Save`, `Create …`) last, on the right, as the `solid` button. A second action
@@ -79,8 +79,7 @@ Owner decision, fixed: an integration opens in the side panel from its row on In
 - **No toggles.** No switches, no segmented on/off controls, no "More options" box full of them.
   - A choice → `<Select>` (dropdown).
   - Several of a known set → checkbox list.
-  - Several from a long or searchable set → lookup field + tags with ×
-    (`GroupLookup`, the people lookup in `GroupPanel`).
+  - Several from a long or searchable set → lookup/checkbox list with search (`CoversList` in `AlertPanel`, tags with ×).
   - An on/off state → an action button (`Pause` / `Resume`, `Disable` / `Activate`).
 - **One column, never two.** No side-by-side fields or list/detail split panes (see `CLAUDE.md`). One exception: the Catalog shows its cards in a grid of two.
 - Tabs are allowed only for switching what a list shows (Jobs and Catalog: All / Reports / Automations).
@@ -95,7 +94,7 @@ Owner decision, fixed: an integration opens in the side panel from its row on In
 
 ## Words
 
-- Report, automation, run, group. Not job, policy, execution, recipient group. In the
+- Report, automation, alert, run. Not job, policy, execution, recipient group. In the
   Catalog the button that sets a report up is `Add report`, not "Create job".
 - Say what happens in plain words: "Counts as found when: New items appear",
   not "Send condition: count_gt 0".

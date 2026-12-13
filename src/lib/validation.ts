@@ -3,6 +3,11 @@ import { ValidationError } from "./errors";
 import { isValidCron } from "./cron";
 import { ACTIVITY_AREAS, ACTIVITY_OUTCOMES } from "./activity";
 import { ROLES } from "./auth/roles";
+import { ALERT_KINDS, EMPTY_IDS } from "./alerts";
+import { isEmailAddress } from "./email";
+
+export const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const alertIdsSchema = z.array(z.string().min(1)).max(200);
 
 /** A user or API token role (admin, viewer). */
 export const roleSchema = z.enum(ROLES);
@@ -53,6 +58,7 @@ const jobBaseSchema = z.object({
 });
 
 export const jobInputSchema = jobBaseSchema
+  .extend({ alertIds: alertIdsSchema.optional() })
   .refine((j) => j.scheduleType !== "preset" || Boolean(j.schedulePreset), {
     message: "schedulePreset is required when scheduleType is 'preset'",
     path: ["schedulePreset"],
@@ -82,6 +88,7 @@ const automationPolicyBaseSchema = z.object({
 });
 
 export const automationPolicyInputSchema = automationPolicyBaseSchema
+  .extend({ alertIds: alertIdsSchema.optional() })
   .refine((p) => p.scheduleType !== "preset" || Boolean(p.schedulePreset), {
     message: "schedulePreset is required when scheduleType is 'preset'",
     path: ["schedulePreset"],
@@ -95,8 +102,6 @@ export const automationPolicyUpdateSchema = partialPatch(automationPolicyBaseSch
 
 export type AutomationPolicyInput = z.infer<typeof automationPolicyInputSchema>;
 
-const PROTECTED_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** One protected account: a user (UPN or object ID), a group (object ID) or an app (appId). */
 export const protectedPrincipalSchema = z
   .object({
@@ -107,7 +112,7 @@ export const protectedPrincipalSchema = z
   })
   .strict()
   .superRefine((p, ctx) => {
-    const ok = p.kind === "user" ? PROTECTED_GUID.test(p.value) || /^[^@\s]+@[^@\s]+$/.test(p.value) : PROTECTED_GUID.test(p.value);
+    const ok = p.kind === "user" ? GUID_RE.test(p.value) || /^[^@\s]+@[^@\s]+$/.test(p.value) : GUID_RE.test(p.value);
     if (!ok) {
       const want = p.kind === "user" ? "a UPN or an object ID" : p.kind === "group" ? "a group object ID" : "an application (client) ID";
       ctx.addIssue({ code: "custom", path: ["value"], message: `"${p.value}" is not ${want}` });
@@ -187,9 +192,6 @@ export const maintenanceWindowPatchSchema = z.object({
   enabled: z.boolean().optional(),
 });
 
-export const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export const vaultInputSchema = z
   .record(z.string().min(1), z.string())
   .superRefine((obj, ctx) => {
@@ -210,7 +212,7 @@ export const vaultInputSchema = z
       ) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: `${key} must be a valid UUID/GUID` });
       }
-      if (key === "mailbox" && !EMAIL_RE.test(val)) {
+      if (key === "mailbox" && !isEmailAddress(val)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: "mailbox must be a valid email address" });
       }
     }
@@ -226,7 +228,6 @@ export const webhookInputSchema = z.object({
 });
 export const webhookUpdateSchema = partialPatch(webhookInputSchema);
 
-const ALERT_KINDS = ["report", "automation", "investigation"] as const;
 const idList = z.array(z.string().min(1)).max(1000).default([]);
 
 /** An alert: what it covers, its people, and when (DESIGN.md → Alerts). */
@@ -235,7 +236,7 @@ export const alertInputSchema = z.object({
   covers: z.object({
     all: z.boolean().default(false),
     kinds: z.array(z.enum(ALERT_KINDS)).default([]),
-    ids: z.object({ report: idList, automation: idList, investigation: idList }).default({ report: [], automation: [], investigation: [] }),
+    ids: z.object({ report: idList, automation: idList, investigation: idList }).default(EMPTY_IDS),
   }),
   userIds: z.array(z.string().min(1)).max(500).default([]),
   emails: z

@@ -38,7 +38,6 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     tags: r.tags,
     maturity: r.maturity,
     recommendedSchedule: r.recommendedSchedule,
-    recommendedGroup: r.recommendedGroup,
     usageConcealmentNote: r.usageConcealmentNote,
     prerequisites: r.prerequisites,
     source: r.source,

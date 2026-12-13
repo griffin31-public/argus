@@ -56,7 +56,7 @@ export function mailSendGranted(settings = settingsDao.get(), cfg: Record<string
 export function assertMailSendGranted(settings = settingsDao.get(), cfg: Record<string, unknown> = m365Config()): void {
   if (!mailSendGranted(settings, cfg)) {
     throw new ValidationError(
-      "Mail.Send isn't granted to Argus's app, so it can't send email. Grant it in Settings → Integrations → Microsoft 365 (/settings/integrations/reporting).",
+      "Mail.Send isn't granted to Argus's app, so it can't send email. Grant it in Settings → Integrations → Microsoft 365 (/settings/integrations?open=reporting).",
     );
   }
 }

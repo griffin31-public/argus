@@ -1,5 +1,7 @@
 import { alertsDao } from "@/db/dao/alerts";
+import { usersDao } from "@/db/dao/users";
 import type { Alert, AlertKind } from "@/db/schema";
+import { normalizeEmails } from "@/lib/email";
 
 /** What happened in a run, as far as alerts care (DESIGN.md → Alerts). */
 export interface RunOutcome {
@@ -20,9 +22,11 @@ export function alertFires(alert: Pick<Alert, "when">, outcome: Pick<RunOutcome,
 
 /** The people of these alerts: deduplicated, lowercased emails. */
 function peopleOf(list: Alert[]): string[] {
-  const userEmails = alertsDao.userEmails();
+  if (list.length === 0) return [];
+  const userIds = [...new Set(list.flatMap((a) => a.userIds))];
+  const userEmails = userIds.length > 0 ? usersDao.activeEmails(userIds) : new Map<string, string>();
   const emails = list.flatMap((a) => [...a.userIds.flatMap((id) => userEmails.get(id) ?? []), ...a.emails]);
-  return [...new Set(emails.map((e) => e.trim().toLowerCase()).filter((e) => e.includes("@")))];
+  return normalizeEmails(emails);
 }
 
 /** The people of every alert covering this run that fires for it. */

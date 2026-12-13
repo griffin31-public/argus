@@ -67,7 +67,6 @@ export type CatalogReportInput = {
   tags?: string[];
   maturity?: "stable" | "preview";
   recommendedSchedule?: "hourly" | "daily" | "weekly";
-  recommendedGroup?: string;
   usageConcealmentNote?: boolean;
   prerequisites?: string[];
   source?: "builtin" | "declarative" | "community";

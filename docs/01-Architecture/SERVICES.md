@@ -95,7 +95,7 @@ app a new app gets every catalog scope by default and an upgrade adds the active
   `Retry-After`). Every URL passes `src/lib/outbound-url.ts`, which refuses loopback, private,
   link-local and cloud-metadata addresses unless listed in `ARGUS_ALLOWED_PRIVATE_HOSTS`.
 - **Failure alerts:** `incidents.ts` opens an incident when a job fails the threshold number of times
-  in a row, emails the admin contacts, retries delivery, and closes it when the job recovers.
+  in a row, emails alerts set to *Only on failure*, retries delivery, and closes it when the job recovers.
 
 ## Vault
 

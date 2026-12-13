@@ -257,7 +257,10 @@ function withoutLegacy<T extends LegacyRecipients>(row: T): Omit<T, keyof Legacy
 export function previewImport(payload: unknown, opts: { activate?: boolean } = {}): ImportPreview {
   assertValid(payload);
   const activate = opts.activate === true;
-  const jobs = summarize(payload.jobs, (id) => !!jobsDao.findById(id));
+  const existingJobs = new Set(jobsDao.findAll().map((j) => j.id));
+  const existingAlerts = new Set(alertsDao.list().map((a) => a.id));
+  const existingWindows = new Set(maintenanceWindowsDao.list().map((w) => w.id));
+  const jobs = summarize(payload.jobs, (id) => existingJobs.has(id));
   const jobItems: ImportPreviewJob[] = payload.jobs.map((j, i) => ({
     ...jobs.items[i],
     reportType: j.reportType,
@@ -269,8 +272,8 @@ export function previewImport(payload: unknown, opts: { activate?: boolean } = {
   return {
     exportedAt: typeof payload.exportedAt === "string" ? payload.exportedAt : null,
     jobs: { create: jobs.create, update: jobs.update, scheduled: jobItems.filter((j) => j.scheduled).length, items: jobItems },
-    alerts: summarize(bundleAlerts(payload), (id) => !!alertsDao.findById(id)),
-    maintenanceWindows: summarize(payload.maintenanceWindows ?? [], (id) => !!maintenanceWindowsDao.findById(id)),
+    alerts: summarize(bundleAlerts(payload), (id) => existingAlerts.has(id)),
+    maintenanceWindows: summarize(payload.maintenanceWindows ?? [], (id) => existingWindows.has(id)),
     settingsChanges: Object.keys(settingsPatchFor(payload.settings, settingsDao.get())),
     integration: { provider: "microsoft365", status, connected: status === "connected" },
     activate,
@@ -317,35 +320,47 @@ export function importBackup(
   const importedAlerts = bundleAlerts(payload);
 
   const counts = getDb().transaction(() => {
+    const existingJobs = new Set(jobsDao.findAll().map((j) => j.id));
+    const existingWindows = new Set(maintenanceWindowsDao.list().map((w) => w.id));
+    const existingPolicies = new Set(automationPoliciesDao.findAll().map((p) => p.id));
+    const existingAlerts = alertsDao.list();
+    const alertById = new Map(existingAlerts.map((a) => [a.id, a]));
+    const alertByName = new Map(existingAlerts.map((a) => [a.name.toLowerCase(), a]));
+
     let jobs = 0;
     let pausedJobs = 0;
     for (const j of payload.jobs) {
       const row = { ...withoutLegacy(j), status: importedStatus(j, activate) };
       if (row.status === "disabled") pausedJobs++;
-      if (jobsDao.findById(j.id)) jobsDao.update(j.id, row);
+      if (existingJobs.has(j.id)) jobsDao.update(j.id, row);
       else jobsDao.create(row);
       jobs++;
     }
     let windows = 0;
     for (const w of payload.maintenanceWindows ?? []) {
-      if (maintenanceWindowsDao.findById(w.id)) maintenanceWindowsDao.update(w.id, w);
+      if (existingWindows.has(w.id)) maintenanceWindowsDao.update(w.id, w);
       else maintenanceWindowsDao.create(w);
       windows++;
     }
     let automationPolicies = 0;
     for (const p of payload.automationPolicies ?? []) {
       const row = { ...withoutLegacy(p), status: "disabled" as const, mode: "audit" as const };
-      if (automationPoliciesDao.findById(p.id)) automationPoliciesDao.update(p.id, row);
+      if (existingPolicies.has(p.id)) automationPoliciesDao.update(p.id, row);
       else automationPoliciesDao.create(row);
       automationPolicies++;
     }
     // Alerts last: they name the jobs and policies above. A name already used by another alert gets " (imported)".
     for (const a of importedAlerts) {
       const input = { name: a.name, covers: a.covers, userIds: a.userIds, emails: a.emails, when: a.when };
-      const clash = alertsDao.findByName(a.name);
+      const clash = alertByName.get(a.name.trim().toLowerCase());
       const name = clash && clash.id !== a.id ? `${a.name.slice(0, 109)} (imported)` : a.name;
-      if (alertsDao.findById(a.id)) alertsDao.update(a.id, { ...input, name });
-      else alertsDao.create({ ...input, id: a.id, name });
+      const saved = alertById.has(a.id)
+        ? alertsDao.update(a.id, { ...input, name })
+        : alertsDao.create({ ...input, id: a.id, name });
+      if (saved) {
+        alertById.set(saved.id, saved);
+        alertByName.set(saved.name.toLowerCase(), saved);
+      }
     }
     if (Object.keys(settingsPatch).length) settingsDao.update(settingsPatch);
     return { jobs, maintenanceWindows: windows, alerts: importedAlerts.length, pausedJobs, automationPolicies };

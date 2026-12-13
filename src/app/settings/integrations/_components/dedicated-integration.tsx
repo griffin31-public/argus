@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { GUID_RE } from "@/lib/validation";
 import { ConnectionPanel } from "./integration-layout";
 import { useToast } from "@/components/ui/toast";
 import { tier0Permissions } from "@/lib/tier0-permissions";
@@ -47,7 +48,6 @@ const VARIANTS = {
 } as const;
 
 export type DedicatedAppVariant = keyof typeof VARIANTS;
-const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type ConnStatus = "connected" | "disconnected" | "error";
 

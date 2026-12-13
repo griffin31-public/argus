@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input, Select, Label, Skeleton } from "@/components/ui/primitives";
 import { GraphConsent } from "@/components/graph-consent";
-import { CoveringAlerts, addToAlerts } from "@/components/alerts/covering-alerts";
+import { CoveringAlerts } from "@/components/alerts/covering-alerts";
 import { PRESET_KEYS, resolveScheduleCron, describeSchedule } from "@/lib/schedule";
 import { nextRuns, formatInZone } from "@/lib/cron";
 
@@ -58,8 +58,6 @@ interface JobFormProps {
   reportType?: string;
   /** Display name for the report (placeholder and fallback name). */
   reportName?: string;
-  /** Message shown on load (e.g. why a just-created job was saved paused). */
-  notice?: string;
   /** Append " (copy)" to the prefilled name (clone flow). */
   cloneName?: boolean;
   /**
@@ -82,7 +80,7 @@ function safeNextRuns(cron: string | null, tz: string): Date[] {
   }
 }
 
-export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName, notice, formId, onBusyChange, onDone }: JobFormProps) {
+export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName, formId, onBusyChange, onDone }: JobFormProps) {
   const router = useRouter();
   const [v, setV] = useState<JobFormValues>({
     ...DEFAULTS,
@@ -95,12 +93,9 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
   const [tz, setTz] = useState("UTC");
   const [loading, setLoading] = useState(Boolean(sourceJobId));
   const [busy, setBusyState] = useState(false);
-  const [err, setErr] = useState<string | null>(notice ?? null);
-  // Alerts ticked before the report exists; added to them right after it's created.
+  const [err, setErr] = useState<string | null>(null);
+  // Alerts ticked before the report exists; sent in POST /api/jobs on create.
   const [alertIds, setAlertIds] = useState<string[]>([]);
-  // Set when it was created but adding it to an alert failed: the panel stays on the saved report.
-  const [createdId, setCreatedId] = useState<string | null>(null);
-  const savedId = jobId ?? createdId ?? undefined;
   const setBusy = useCallback(
     (b: boolean) => {
       setBusyState(b);
@@ -214,22 +209,17 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
       tags: v.tags.split(",").map((s) => s.trim()).filter(Boolean),
       status: v.status,
       deliveryMode: v.deliveryMode,
+      ...(!jobId && alertIds.length > 0 ? { alertIds } : {}),
     };
     try {
-      const res = await fetch(savedId ? `/api/jobs/${savedId}` : "/api/jobs", {
-        method: savedId ? "PUT" : "POST",
+      const res = await fetch(jobId ? `/api/jobs/${jobId}` : "/api/jobs", {
+        method: jobId ? "PUT" : "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
       const json = await res.json();
       if (json.success) {
-        const alertErr = savedId ? null : await addToAlerts("report", json.data.id as string, alertIds);
         setBusy(false);
-        if (alertErr) {
-          setCreatedId(json.data.id as string);
-          setErr(alertErr);
-          return;
-        }
         onDone();
         router.refresh();
       } else {
@@ -372,7 +362,7 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
           </div>
         )}
 
-        <CoveringAlerts key={savedId ?? "new"} kind="report" id={savedId} picked={alertIds} onPickedChange={setAlertIds} />
+        <CoveringAlerts key={jobId ?? "new"} kind="report" id={jobId} picked={alertIds} onPickedChange={setAlertIds} />
 
     </>
   );

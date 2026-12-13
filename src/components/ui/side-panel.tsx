@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
 /**
- * The one right-side edit panel (users, recipient groups, reports, automations).
+ * The one right-side edit panel (users, alerts, reports, automations).
  * A native modal dialog: Esc, focus trap and backdrop come free; a click on the
  * backdrop closes it.
  */
@@ -40,9 +40,17 @@ export function SidePanel({
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={(e) => {
+        e.stopPropagation();
+        if (e.target === ref.current) onClose();
+      }}
       // A click on the dialog element itself is a click on the backdrop.
-      onClick={(e) => e.target === ref.current && ref.current?.close()}
+      onClick={(e) => {
+        if (e.target === ref.current) {
+          e.stopPropagation();
+          ref.current?.close();
+        }
+      }}
       aria-labelledby="side-panel-title"
       data-testid={testId}
       className={cn(

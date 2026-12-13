@@ -54,11 +54,11 @@ own token cache.
 
 | App | Used by | Graph permissions |
 |---|---|---|
-| **Reporting** (`microsoft365`) | reports, recipient groups, sending email | the read scopes of the report catalog plus `Mail.Send`; `Group.ReadWrite.All` only after the opt-in to manage Entra groups |
+| **Reporting** (`microsoft365`) | reports, sending email | the read scopes of the report catalog plus `Mail.Send` |
 | **Automation** (`microsoft365-automation`) | automation policies | the read and write scopes of the automation catalog. A new app gets every catalog scope; an upgrade adds the scopes of active policies |
 | **AI Agents** (`microsoft365-agents`) | AI investigations | read-only scopes, never a write scope |
 
-Each app is set up on its own page (`/settings/integrations/reporting`, `/automation`, `/ai-agents`):
+Each app opens in its side panel on Settings → Integrations (`/settings/integrations?open=reporting`, `automation`, `ai-agents`):
 a one-click deploy with a device-code sign-in, or the Advanced path with your own app registration.
 
 ---
@@ -73,14 +73,14 @@ schedule fires (worker) or "Run now" (web) → run_queue row
      1. fetch rows from Graph (retry with backoff on 429/5xx)
      2. load the baseline and the previous run's rows
      3. evaluate the condition: always · count_gt · count_changed · anomaly · new_items · metric_delta
-     4. render the template
-     5. deliver: email through Graph sendMail to recipients and recipient groups
+     4. render the report email
+     5. deliver: email through Graph sendMail to matching alerts' people
         (muted during a maintenance window), and webhooks
      6. store the execution, logs, row snapshot and baseline
 ```
 
 A run whose condition does not match is recorded as suppressed, not failed. Repeated failures open
-an alert incident and notify the admin contacts.
+an alert incident and notify alerts set to *Only on failure*.
 
 ### Automation run
 

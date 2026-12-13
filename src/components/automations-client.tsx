@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { PanelActions, SidePanel } from "@/components/ui/side-panel";
 import { ModeTag } from "@/components/ui/bar-status";
-import { CoveringAlerts, addToAlerts } from "@/components/alerts/covering-alerts";
+import { CoveringAlerts } from "@/components/alerts/covering-alerts";
 import { useToast } from "@/components/ui/toast";
 import type { AutomationCategory, AutomationParamField, AutomationRiskLevel } from "@/services/automations/types";
 import type { PluginIconKey, RecommendedSchedule } from "@/services/reports/types";
@@ -234,32 +234,21 @@ export function CreatePolicyDialog({
   });
 
   const [alertIds, setAlertIds] = useState<string[]>([]);
-  // Set when it was created but adding it to an alert failed: the panel stays on the saved one.
-  const [createdId, setCreatedId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const ready = Boolean(draft.name.trim()) && !busy;
   async function create() {
-    if (createdId) return onCreated();
     setBusy(true);
-    setError(null);
     const id = await onCreate({
       ...draftToBody(draft),
       description: item.description,
       automationType: item.id,
       mode: "audit",
       tags: item.tags.slice(0, 5),
+      ...(alertIds.length > 0 ? { alertIds } : {}),
     });
-    const alertErr = id ? await addToAlerts("automation", id, alertIds) : null;
     setBusy(false);
-    if (!id) return;
-    if (alertErr) {
-      setCreatedId(id);
-      setError(alertErr);
-      return;
-    }
-    onCreated();
+    if (id) onCreated();
   }
 
   return (
@@ -267,12 +256,12 @@ export function CreatePolicyDialog({
       testId="new-policy-panel"
       title={item.name}
       subtitle="New automation"
-      onClose={createdId ? onCreated : onClose}
+      onClose={onClose}
       wide
       footer={
-        <PanelActions onCancel={createdId ? onCreated : onClose}>
+        <PanelActions onCancel={onClose}>
           <Button type="submit" form="new-policy-form" variant="solid" disabled={!ready} data-testid="new-policy-create">
-            {createdId ? "Done" : "Create automation"}
+            Create automation
           </Button>
         </PanelActions>
       }
@@ -286,11 +275,6 @@ export function CreatePolicyDialog({
           if (ready) void create();
         }}
       >
-        {error && (
-          <p role="alert" className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger" data-testid="new-policy-error">
-            {error}
-          </p>
-        )}
         <p className="flex flex-wrap items-center gap-2 rounded-md border border-info/25 bg-info/8 px-3 py-2 text-xs text-fg-2">
           <ModeTag mode="audit" />
           Starts in Audit mode: it reports what it would change and changes nothing. Turn on Enforce from the automation when ready.
@@ -298,7 +282,6 @@ export function CreatePolicyDialog({
         <PolicyFields
           automationType={item.id}
           paramSchema={item.paramSchema}
-          policyId={createdId ?? undefined}
           draft={draft}
           onChange={setDraft}
           alertIds={alertIds}

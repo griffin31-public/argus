@@ -37,7 +37,7 @@ curlA -fsS "$BASE/api/settings" | grep -q '"organizationLogo"' \
 
 echo "→ create + run + cleanup job"
 jid=$(curlA -fsS -X POST "$BASE/api/jobs" -H 'content-type: application/json' \
-  -d '{"name":"smoke","reportType":"sign-in-anomalies","scheduleType":"preset","schedulePreset":"daily","recipients":["s@x.com"]}' \
+  -d '{"name":"smoke","reportType":"sign-in-anomalies","scheduleType":"preset","schedulePreset":"daily"}' \
   | sed -n 's/.*"id":"\([^"]*\)".*/\1/p' | head -1)
 echo "  job=$jid"
 curlA -fsS -X POST "$BASE/api/jobs/$jid/run" >/dev/null && echo "  ✓ ran"

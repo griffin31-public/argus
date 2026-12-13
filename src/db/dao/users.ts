@@ -1,18 +1,16 @@
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "../client";
+import { isEmailAddress } from "../../lib/email";
 import { alertsDao } from "./alerts";
 import { users, type User, type UserRole } from "../schema";
+
+export { isEmailAddress };
 
 const nowIso = () => new Date().toISOString();
 
 /** Usernames are stored lowercased so sign-in is case-insensitive. */
 export function normalizeUsername(raw: string): string {
   return raw.trim().toLowerCase();
-}
-
-/** Loose shape check: enough to tell an address from a plain username. */
-export function isEmailAddress(s: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(s);
 }
 
 /** Safe-to-show user fields (never the password hash). */
@@ -119,5 +117,15 @@ export const usersDao = {
 
   list(): UserSummary[] {
     return getDb().select(summaryColumns).from(users).orderBy(users.username).all();
+  },
+
+  /** Email of each enabled user with an address, optionally limited to `ids`. */
+  activeEmails(ids?: readonly string[]): Map<string, string> {
+    if (ids && ids.length === 0) return new Map();
+    const filter = ids
+      ? and(inArray(users.id, [...ids]), isNotNull(users.email), isNull(users.disabledAt))
+      : and(isNotNull(users.email), isNull(users.disabledAt));
+    const rows = getDb().select({ id: users.id, email: users.email }).from(users).where(filter).all();
+    return new Map(rows.flatMap((u) => (u.email ? [[u.id, u.email] as [string, string]] : [])));
   },
 };

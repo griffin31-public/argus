@@ -234,7 +234,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       : baseDecision;
     if (mute.muted) log("info", `Muted — ${decision.reason}`);
 
-    // 5. Render (critical). Resolve template: job override → report default → built-in.
+    // 5. Render (critical).
     const settings = settingsDao.get();
     const m365 = integrationsDao.findByProvider("microsoft365");
     const organizationName =

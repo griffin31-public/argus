@@ -93,7 +93,7 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page.getByTestId("integrations-panel")).toBeVisible();
     await expect(page.getByTestId("one-click-deploy")).toHaveCount(0);
     await page.getByTestId("reporting-integration-overview").getByRole("link").click();
-    await expect(page).toHaveURL(/\/settings\/integrations\/reporting$/);
+    await expect(page).toHaveURL(/\/settings\/integrations\?open=reporting$/);
     await expect(page.getByTestId("m365-status")).toBeVisible();
 
     // The detail page hides manual credentials and consent tools until expanded.

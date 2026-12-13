@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Input, Label, Select, Skeleton, Textarea } from "@/components/ui/primitives";
 import { PanelSection } from "@/components/ui/side-panel";
-import { CoveringAlerts, addToAlerts } from "@/components/alerts/covering-alerts";
+import { CoveringAlerts } from "@/components/alerts/covering-alerts";
 import { useToast } from "@/components/ui/toast";
 import { PRESET_KEYS, describeSchedule } from "@/lib/schedule";
 import { agentApi, type Agent, type AgentsIndex, type AgentToolId } from "./shared";
@@ -57,11 +57,8 @@ export function AgentForm({
   const [loaded, setLoaded] = useState(!agentId);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  // Alerts ticked before the investigation exists; added to them right after it's created.
+  // Alerts ticked before the investigation exists; sent in POST /api/agents on create.
   const [alertIds, setAlertIds] = useState<string[]>([]);
-  // Set when it was created but adding it to an alert failed: the panel stays on the saved one.
-  const [createdId, setCreatedId] = useState<string | null>(null);
-  const savedId = agentId ?? createdId ?? undefined;
 
   useEffect(() => {
     void agentApi<AgentsIndex>("/api/agents").then(setMeta).catch(() => undefined);
@@ -103,10 +100,11 @@ export function AgentForm({
       scheduleType: v.scheduleType,
       schedulePreset: v.scheduleType === "preset" ? v.schedulePreset : null,
       cronExpression: v.scheduleType === "cron" ? v.cronExpression : null,
+      ...(!agentId && alertIds.length > 0 ? { alertIds } : {}),
     };
     try {
-      const res = await fetch(savedId ? `/api/agents/${savedId}` : "/api/agents", {
-        method: savedId ? "PUT" : "POST",
+      const res = await fetch(agentId ? `/api/agents/${agentId}` : "/api/agents", {
+        method: agentId ? "PUT" : "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
@@ -116,13 +114,7 @@ export function AgentForm({
         toast.push(b.error?.message ?? "Save failed", "danger");
         return;
       }
-      const alertErr = savedId ? null : await addToAlerts("investigation", b.data.id as string, alertIds);
-      if (alertErr) {
-        setCreatedId(b.data.id as string);
-        toast.push(alertErr, "danger");
-        return;
-      }
-      toast.push(savedId ? "Investigation saved" : "Investigation created", "success");
+      toast.push(agentId ? "Investigation saved" : "Investigation created", "success");
       onSaved(b.data.id);
     } finally {
       setSaving(false);
@@ -277,7 +269,7 @@ export function AgentForm({
         </div>
       </PanelSection>
 
-      <CoveringAlerts key={savedId ?? "new"} kind="investigation" id={savedId} picked={alertIds} onPickedChange={setAlertIds} />
+      <CoveringAlerts key={agentId ?? "new"} kind="investigation" id={agentId} picked={alertIds} onPickedChange={setAlertIds} />
     </form>
   );
 }

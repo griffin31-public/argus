@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { IconAlert } from "@/components/icons";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
@@ -94,7 +93,6 @@ function describeWindow(w: MaintenanceWindowRow): string {
 }
 
 export default function GeneralSettingsPage() {
-  const router = useRouter();
   const [state, setState] = useState<GeneralState>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);

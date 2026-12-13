@@ -1,8 +1,9 @@
-import type { Alert, AlertCovers, AlertKind, AlertWhen } from "@/db/schema";
+import type { Alert } from "@/db/schema";
+import { ALERT_KINDS, coversItem, type AlertCovers, type AlertKind, type AlertWhen } from "@/lib/alerts";
 
 export type { Alert, AlertCovers, AlertKind, AlertWhen };
 
-export const KINDS: AlertKind[] = ["report", "automation", "investigation"];
+export const KINDS: readonly AlertKind[] = ALERT_KINDS;
 
 export const KIND_PLURAL: Record<AlertKind, string> = {
   report: "reports",
@@ -22,10 +23,8 @@ export const WHEN_HINT: Record<AlertWhen, string> = {
   failed: "A run or an action failed, or a job failed several times in a row (see Settings).",
 };
 
-/** Same rule as the server (`coversItem` in src/db/dao/alerts.ts). */
 export function covers(alert: Pick<Alert, "covers">, kind: AlertKind, id: string): boolean {
-  const c = alert.covers;
-  return c.all || c.kinds.includes(kind) || (c.ids[kind] ?? []).includes(id);
+  return coversItem(alert.covers, kind, id);
 }
 
 const count = (n: number, kind: AlertKind) => `${n} ${n === 1 ? kind : KIND_PLURAL[kind]}`;

@@ -1,5 +1,7 @@
 import { sqliteTable, text, integer, real, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
+import type { AlertCovers, AlertKind, AlertWhen } from "../lib/alerts";
+export type { AlertCovers, AlertKind, AlertWhen };
 
 /**
  * Argus schema (PRD §7). Conventions:
@@ -85,17 +87,6 @@ export const jobs = sqliteTable("jobs", {
   createdAt: text("created_at").notNull().default(nowIso),
   updatedAt: text("updated_at").notNull().default(nowIso),
 });
-
-/** What an alert covers: every job, every job of a kind, and/or picked ones. */
-export type AlertKind = "report" | "automation" | "investigation";
-export interface AlertCovers {
-  all: boolean;
-  kinds: AlertKind[];
-  /** Picked jobs (reports), automation policies and investigations, by id. */
-  ids: Record<AlertKind, string[]>;
-}
-/** every_run: each run; found: only when something is found; failed: only on failure. */
-export type AlertWhen = "every_run" | "found" | "failed";
 
 /**
  * Who gets email, and when (owner decision, DESIGN.md → Alerts). People are Argus users

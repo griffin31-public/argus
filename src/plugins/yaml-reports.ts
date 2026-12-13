@@ -480,7 +480,6 @@ export function buildYamlReport(
     ...(spec.hidden ? { hidden: true } : {}),
     ...(spec.tags ? { tags: Object.freeze([...spec.tags]) as string[] } : {}),
     recommendedSchedule: spec.schedule,
-    ...(spec.group ? { recommendedGroup: spec.group } : {}),
     ...(spec.kpi ? { kpi: { ...spec.kpi } } : {}),
     ...(spec.concealmentNote ? { usageConcealmentNote: true } : {}),
     ...(spec.prerequisites ? { prerequisites: Object.freeze([...spec.prerequisites]) as string[] } : {}),

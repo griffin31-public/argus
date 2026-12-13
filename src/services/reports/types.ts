@@ -53,7 +53,6 @@ export interface ReportDefinition<Row = Record<string, unknown>> {
   apiVersion?: "argus.report/v1";
   version?: string;
   recommendedSchedule?: RecommendedSchedule;
-  recommendedGroup?: string;
   usageConcealmentNote?: boolean;
   source?: "builtin" | "declarative" | "community";
   service?: string;

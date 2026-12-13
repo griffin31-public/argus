@@ -184,7 +184,8 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
       } else {
         setBanner({ ok: false, text: `Authorize failed: ${sp.get("reason") ?? "unknown error"}` });
       }
-      window.history.replaceState(null, "", window.location.pathname);
+      const open = sp.get("open");
+      window.history.replaceState(null, "", open ? `${window.location.pathname}?open=${encodeURIComponent(open)}` : window.location.pathname);
       return;
     }
     const ret = parseAdminConsentReturn(sp);
@@ -196,7 +197,8 @@ export function GraphConsent({ variant = "full", reportScopes, refreshKey = 0, o
     } else {
       setBanner({ ok: false, text: `Admin consent failed: ${ret.errorDescription ?? ret.error}` });
     }
-    window.history.replaceState(null, "", window.location.pathname);
+    const open = sp.get("open");
+    window.history.replaceState(null, "", open ? `${window.location.pathname}?open=${encodeURIComponent(open)}` : window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [full]);
 

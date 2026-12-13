@@ -4,18 +4,11 @@ import { GraphApiError, ValidationError } from "@/lib/errors";
 export interface EntraGroupSummary {
   id: string;
   displayName: string;
-  description: string;
-  mail: string | null;
-  securityEnabled: boolean;
-  groupTypes: string[];
 }
 
 interface RawGraphGroup {
   id?: string;
   displayName?: string;
-  description?: string | null;
-  mail?: string | null;
-  groupTypes?: string[];
 }
 
 export interface GroupGraphClientLike {
@@ -74,10 +67,6 @@ export async function createEntraSecurityGroup(
     return {
       id: created.id,
       displayName: created.displayName ?? displayName,
-      description: created.description ?? input.description ?? "",
-      mail: created.mail ?? null,
-      securityEnabled: true,
-      groupTypes: created.groupTypes ?? [],
     };
   } catch (err) {
     if (err instanceof GraphApiError) throw err;

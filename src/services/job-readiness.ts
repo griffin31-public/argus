@@ -1,6 +1,7 @@
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
 import { effectiveSender, mailSendGranted, type CapabilityReport } from "@/services/graph/capabilities";
+import { integrationPanelHref } from "@/lib/integration-settings";
 
 /**
  * Shared delivery contract (plan H3). Scheduled runs and Run Now ask the same
@@ -41,14 +42,14 @@ export function deliveryPreflight(settings = settingsDao.get()): DeliveryPreflig
     blockers.push({
       code: "no_mail_send",
       message: "Mail.Send is not verified — run Test Connection or grant consent.",
-      repairHref: "/settings/integrations/reporting",
+      repairHref: integrationPanelHref("reporting"),
     });
   }
   if (!sender.address) {
     blockers.push({
       code: "no_sender",
       message: "No sender address — set a From address in Settings or a mailbox in Integrations.",
-      repairHref: "/settings/integrations/reporting",
+      repairHref: integrationPanelHref("reporting"),
     });
   }
   return { canDeliver: blockers.length === 0, reason: blockers[0]?.message, blockers };
