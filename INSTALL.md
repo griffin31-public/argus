@@ -85,6 +85,10 @@ Both are plain folders, so `docker compose down -v` does not delete them. They s
 
 > **Don't put these folders in OneDrive, Dropbox, iCloud or any other synced folder.** Syncing a SQLite database while Argus writes to it corrupts it.
 
+### Before you update: sign-in changes
+
+Updating to this version disables accounts that signed in with Microsoft and turns Operators (users and API tokens) into Viewers. If your only admin signed in with Microsoft, run `docker compose exec argus bun run auth:reset-password <username>` after the update to get back in. See the upgrade notes at the top of the unreleased section in [CHANGELOG.md](CHANGELOG.md).
+
 ### Moving from an older install (Docker volume)
 
 Older versions kept the data in a Docker volume named `argus_argus-data`. Copy it into the new folder once, before the first start:

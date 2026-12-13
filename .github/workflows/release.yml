@@ -30,6 +30,8 @@ jobs:
             echo "git fetch --tags && git checkout ${TAG} && docker compose up -d --build"
             echo "\`\`\`"
             echo ""
+            echo "Read the upgrade notes for ${TAG} in [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md) before you update."
+            echo ""
           } > "$NOTES_FILE"
 
           PRERELEASE_FLAG=""
