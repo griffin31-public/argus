@@ -233,9 +233,9 @@ html:not(.enhanced) .items { margin-top: 30px; }
 @media (forced-colors: active) {
   .filter[aria-pressed=true] { outline: 2px solid Highlight; }
 }
-.powered img { content: url('/assets/griffin31-dark.png'); width: auto; height: 18px; }
-:root[data-mode=dark] .powered img { content: url('/assets/griffin31-light.png'); }
-@media (prefers-color-scheme: dark) { :root:not([data-mode=light]) .powered img { content: url('/assets/griffin31-light.png'); } }
+.footer .partner img { content: url('/assets/griffin31-dark.png'); width: auto; height: 20px; }
+:root[data-mode=dark] .footer .partner img { content: url('/assets/griffin31-light.png'); }
+@media (prefers-color-scheme: dark) { :root:not([data-mode=light]) .footer .partner img { content: url('/assets/griffin31-light.png'); } }
 .credits { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; font-size: 15px; }
 .disclosures h3 { margin-bottom: 12px; }
 .license { margin-top: 30px; }
@@ -359,10 +359,10 @@ html:not(.enhanced) .items { margin-top: 30px; }
 .promise .text-link { margin-top: auto; padding-top: 8px; }
 @media (max-width: 900px) { .promises, .steps { grid-template-columns: minmax(0,1fr); } }
 
-/* Footer credit line, as on the app's sign-in screen. */
+/* Footer: Griffin31 under the brand, catchphrase on the bottom row. */
 .credits { align-items: center; }
-.powered .partner { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; vertical-align: middle; color: inherit; text-decoration: none; }
-.powered .partner:hover { color: hsl(var(--fg)); }
+.footer .partner { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 10px; font-size: 14px; color: hsl(var(--secondary)); text-decoration: none; }
+.footer .partner:hover { color: hsl(var(--fg)); }
 .powered .cup { white-space: nowrap; }
 .powered .icon { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; }
 .hero-note a { color: inherit; text-underline-offset: 3px; }

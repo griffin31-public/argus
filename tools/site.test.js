@@ -32,9 +32,14 @@ test('reader-facing pages stand alone without repository referrals', async () =>
       expect(html.includes(token), `${path}: ${token}`).toBe(true);
     }
     expect(html.replace(/<[^>]+>/g,'').replaceAll('&nbsp;',' ').includes('caffeine and questionable life choices.'), path).toBe(true);
-    // One credit line, in the footer, as on the app's sign-in screen.
-    expect(html.match(/Powered by/g), path).toHaveLength(1);
-    expect(html.split('<footer')[1].includes('Powered by'), path).toBe(true);
+    // Griffin31 once, under the footer brand; the catchphrase once, on the bottom row; no other credits.
+    const footer = html.split('<footer')[1];
+    expect(html.match(/alt="Griffin31"/g), path).toHaveLength(1);
+    expect(footer.split('<nav')[0].includes('class="partner">Powered by <img alt="Griffin31"'), path).toBe(true);
+    const credits = footer.split('<div class="credits">')[1].split('</div>')[0];
+    expect(credits.replace(/<[^>]+>/g,'').replaceAll('&nbsp;',' ').replace(/\s+/g,' ').trim(), path).toBe('Powered by caffeine and questionable life choices.');
+    expect(html.match(/Powered by/g), path).toHaveLength(2);
+    expect(html.includes('Built by'), path).toBe(false);
     expect(html.match(/href="https:\/\/github.com\//g)?.length || 0,path).toBe(0);
     expect(/\b(?:AI|agents?|investigations?|dev|development|unreleased build)\b|ghcr\.io|--branch|shot-|RohiRIK\/argus|one-time setup code|argus\.rohi-lab\.org/i.test(allowInstallPrompt(html)),path).toBe(false);
     // The trademark notice lives on /disclaimer, not in every footer.
@@ -59,7 +64,7 @@ test('the homepage asks for one install action and ends on the app’s brand pan
   expect(main.includes(Bun.escapeHTML(prompt)),'README prompt verbatim').toBe(true);
   expect(prompt.startsWith('Install Argus, a self-hosted Microsoft 365 reporting app, on this machine with Docker.')).toBe(true);
   expect(main).not.toMatch(/sample data|Example email|class="mail/);
-  expect(html.split('<footer')[1]).toMatch(/Powered by <img alt="Griffin31"[^>]*><\/a>, <span class="cup"><svg[^>]*class="icon i-cup"[\s\S]*?<\/svg>&nbsp;caffeine<\/span> and questionable life choices\./);
+  expect(html.split('<footer')[1]).toMatch(/<p class="powered">Powered by <span class="cup"><svg[^>]*class="icon i-cup"[\s\S]*?<\/svg>&nbsp;caffeine<\/span> and questionable life choices\.<\/p>/);
   expect(main).not.toContain('class="item"');
   for (const name of ['argus-catalog-light','argus-catalog-dark']) {
     expect((await Bun.file(`assets/${name}.webp`).slice(8, 12).text())).toBe('WEBP');

@@ -8,7 +8,7 @@ Six main pages, plus three linked from the footer:
 - `/reporting` (including email templates), `/automations`, `/security`, `/install` (Install & operate: setup, troubleshooting, backups, recovery, API) — practical pages with on-page navigation.
 - `/catalog` — secondary reference. Closed rows show a name and one line; licence requirements and permissions appear when opened. Direct links take the form `/catalog#item-<id>`; legacy home fragments still resolve with JavaScript.
 - `404.html` — the app’s closed-eye 404 (“Even Argus can’t see this one.”), served by Vercel and the local preview for unknown paths. Not indexed, no canonical URL.
-- Footer: one credit line as on the app’s sign-in screen (“Powered by Griffin31, ☕ caffeine and questionable life choices.”), plus `/changelog` (the three most recent releases), `/why-argus` (one paragraph), `/disclaimer` (data responsibilities and MIT text).
+- Footer: “Powered by Griffin31” (wordmark) under the brand and tagline; the bottom row is only “Powered by ☕ caffeine and questionable life choices.” Links to `/changelog` (the three most recent releases), `/why-argus` (one paragraph), `/disclaimer` (data responsibilities and MIT text).
 
 ## Local workflow
 
