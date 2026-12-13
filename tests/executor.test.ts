@@ -15,6 +15,7 @@ const { executionRowsDao } = await import("../src/db/dao/execution-rows");
 const { maintenanceWindowsDao } = await import("../src/db/dao/maintenance-windows");
 const { vaultService } = await import("../src/services/vault/vault");
 const { settingsDao } = await import("../src/db/dao/settings");
+const { alertsDao } = await import("../src/db/dao/alerts");
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
 const { GraphApiError } = await import("../src/lib/errors");
@@ -57,16 +58,28 @@ function capturingEmail(): { transport: EmailTransport; sent: EmailMessage[] } {
   return { transport: { send: async (m) => void sent.push(m) }, sent };
 }
 
-function makeJob(overrides: Partial<Parameters<typeof jobsDao.create>[0]> = {}) {
-  return jobsDao.create({
+type AlertWhen = "every_run" | "found" | "failed";
+
+/** A job plus an alert that covers only it (null = no alert). */
+function makeJob(overrides: Partial<Parameters<typeof jobsDao.create>[0]> = {}, when: AlertWhen | null = "found", emails = ["admin@contoso.com"]) {
+  const job = jobsDao.create({
     name: "Sign-in test",
     reportType: "sign-in-anomalies",
     scheduleType: "preset",
     schedulePreset: "daily",
-    recipients: ["admin@contoso.com"],
     conditionalRules: { mode: "always" },
     ...overrides,
   });
+  if (when) {
+    alertsDao.create({
+      name: `alert ${job.id}`,
+      covers: { all: false, kinds: [], ids: { report: [job.id], automation: [], investigation: [] } },
+      userIds: [],
+      emails,
+      when,
+    });
+  }
+  return job;
 }
 
 describe("runJob", () => {
@@ -81,7 +94,7 @@ describe("runJob", () => {
     expect(exec.status).toBe("success");
     expect(exec.emailSent).toBe(true);
     expect(exec.recordsProcessed).toBe(7);
-    expect(exec.outputHtml).toContain("Daily Sign-in Anomalies");
+    expect(exec.outputHtml).toContain("Daily Interactive Sign-in Failures and Legacy Clients");
     expect(email.sent).toHaveLength(1);
     expect(email.sent[0].from).toBe("alerts@contoso.com");
     expect(logsDao.forExecution(exec.id).some((l) => l.message.includes("Email sent"))).toBe(true);
@@ -115,7 +128,6 @@ describe("runJob", () => {
   });
 
   test("empty report (0 items) is suppressed, not emailed (default)", async () => {
-    settingsDao.update({ suppressEmptyReports: true });
     const job = makeJob({ conditionalRules: { mode: "always" } });
     const email = capturingEmail();
     const exec = await runJob(job, { transport: transportWith([]), email: email.transport, canSendEmail: true });
@@ -125,27 +137,73 @@ describe("runJob", () => {
     expect(email.sent).toHaveLength(0);
   });
 
-  test("empty report IS emailed when suppression is off", async () => {
-    settingsDao.update({ suppressEmptyReports: false });
+  test("Found never sends empty results for an always condition", async () => {
     const job = makeJob({ conditionalRules: { mode: "always" } });
     const email = capturingEmail();
     const exec = await runJob(job, { transport: transportWith([]), email: email.transport, canSendEmail: true });
-    expect(exec.status).toBe("success");
-    expect(exec.emailSent).toBe(true);
-    settingsDao.update({ suppressEmptyReports: true }); // restore default
+    expect(email.sent).toHaveLength(0);
+    expect(exec.emailSent).toBe(false);
   });
 
-  test("no recipients (job + global both empty) → warning, no send (#3)", async () => {
-    const job = makeJob({ recipients: [] });
+  test("no alert covers the job: suppressed, no send", async () => {
+    const job = makeJob({}, null);
     const email = capturingEmail();
     const exec = await runJob(job, {
       transport: transportWith(failedSignIns(5)),
       email: email.transport,
       canSendEmail: true,
     });
-    expect(exec.status).toBe("warning");
-    expect(exec.suppressionReason).toBe("no recipients configured");
+    expect(exec.status).toBe("suppressed");
+    expect(exec.suppressionReason).toBe("no alert covers this job");
     expect(exec.emailSent).toBe(false);
+    expect(email.sent).toHaveLength(0);
+  });
+
+  test("an every-run alert emails even when the condition doesn't pass", async () => {
+    const job = makeJob({ conditionalRules: { mode: "count_gt", threshold: 9999 } }, "every_run", ["Ops@Contoso.com"]);
+    const email = capturingEmail();
+    const exec = await runJob(job, { transport: transportWith(failedSignIns(3)), email: email.transport, canSendEmail: true });
+    expect(exec.status).toBe("success");
+    expect(exec.emailSent).toBe(true);
+    expect(email.sent).toHaveLength(1);
+    expect(email.sent[0].to).toEqual(["ops@contoso.com"]);
+  });
+
+  test("an every-run alert emails an empty report too", async () => {
+    const job = makeJob({}, "every_run");
+    const email = capturingEmail();
+    const exec = await runJob(job, { transport: transportWith([]), email: email.transport, canSendEmail: true });
+    expect(exec.emailSent).toBe(true);
+    expect(email.sent).toHaveLength(1);
+  });
+
+  test("a found alert emails only when the condition passes and the report isn't empty", async () => {
+    const deps = (rows: unknown[], email: EmailTransport) => ({ transport: transportWith(rows), email, canSendEmail: true });
+
+    const passing = capturingEmail();
+    const hit = await runJob(makeJob({ conditionalRules: { mode: "count_gt", threshold: 1 } }, "found"), deps(failedSignIns(3), passing.transport));
+    expect(hit.emailSent).toBe(true);
+    expect(passing.sent).toHaveLength(1);
+
+    const below = capturingEmail();
+    const miss = await runJob(makeJob({ conditionalRules: { mode: "count_gt", threshold: 9999 } }, "found"), deps(failedSignIns(3), below.transport));
+    expect(miss.status).toBe("suppressed");
+    expect(miss.suppressionReason).toContain("below threshold");
+    expect(below.sent).toHaveLength(0);
+
+    const empty = capturingEmail();
+    const none = await runJob(makeJob({}, "found"), deps([], empty.transport));
+    expect(none.status).toBe("suppressed");
+    expect(none.suppressionReason).toContain("empty report");
+    expect(empty.sent).toHaveLength(0);
+  });
+
+  test("a failed-only alert does not email a successful run", async () => {
+    const job = makeJob({}, "failed");
+    const email = capturingEmail();
+    const exec = await runJob(job, { transport: transportWith(failedSignIns(3)), email: email.transport, canSendEmail: true });
+    expect(exec.status).toBe("suppressed");
+    expect(exec.suppressionReason).toBe("no alert covers this job");
     expect(email.sent).toHaveLength(0);
   });
 
@@ -181,8 +239,8 @@ describe("runJob", () => {
   });
 
   test("emails admins when a job hits the consecutive-failure threshold (F8)", async () => {
-    settingsDao.update({ adminContacts: ["ops@contoso.com"], alertThreshold: 1 });
-    const job = makeJob({ name: "Flaky job" });
+    settingsDao.update({ alertThreshold: 1 });
+    const job = makeJob({ name: "Flaky job" }, "failed", ["ops@contoso.com"]);
     const email = capturingEmail();
     const exec = await runJob(job, {
       transport: { get: async () => { throw new GraphApiError("kaboom", { graphStatus: 500 }); } },
@@ -194,7 +252,7 @@ describe("runJob", () => {
     expect(email.sent[0].to).toEqual(["ops@contoso.com"]);
     expect(email.sent[0].subject).toContain("Flaky job");
     expect(email.sent[0].subject).toContain("1×");
-    settingsDao.update({ adminContacts: [], alertThreshold: 0 }); // reset for isolation
+    settingsDao.update({ alertThreshold: 0 }); // reset for isolation
   });
 
   // spec-history-and-diff: row-level new_items. Same job across runs so each run's
@@ -213,6 +271,98 @@ describe("runJob", () => {
     expect(r2.recordsProcessed).toBe(3);
     expect(r2.status).toBe("success");
     expect(logsDao.forExecution(r2.id).some((l) => l.message.includes("1 added, 1 removed"))).toBe(true);
+  });
+
+  test("a run that could not check everyone is not compared, and the next full run compares with the last full one", async () => {
+    const job = makeJob({ name: "Phone reliance diff", reportType: "phone-mfa-reliance", conditionalRules: { mode: "always" } });
+    const email = capturingEmail();
+    const now = new Date().toISOString();
+    const phoneOnly = [{ "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "mobile", lastUsedDateTime: now }];
+    const movedOn = [
+      { "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "mobile", lastUsedDateTime: "2020-01-01T00:00:00Z" },
+      { "@odata.type": "#microsoft.graph.fido2AuthenticationMethod", lastUsedDateTime: now },
+    ];
+    const tenant = (methods: Record<string, unknown[] | undefined>): GraphTransport => ({
+      get: async (path: string) => {
+        const bare = path.split("?")[0];
+        if (bare.endsWith("userRegistrationDetails")) return { value: ["x", "y"].map((id) => ({ id, userPrincipalName: `${id}@contoso.com`, userType: "member", methodsRegistered: ["mobilePhone"] })) as never[], latencyMs: 1 };
+        if (bare === "/users") return { value: [], latencyMs: 1 };
+        const list = methods[bare.split("/")[2]];
+        if (!list) throw new GraphApiError("Forbidden", { graphStatus: 403 });
+        return { value: list as never[], latencyMs: 1 };
+      },
+    });
+    const diffLog = (id: string) => logsDao.forExecution(id).find((l) => l.message.startsWith("Row diff"))?.message;
+    // Run 1 (complete): x has moved on to a passkey, y is flagged.
+    await runJob(job, { transport: tenant({ x: movedOn, y: phoneOnly }), email: email.transport, canSendEmail: true });
+    // Run 2: x can't be read and shows as "Not checked": nothing is compared, and the email says why.
+    const r2 = await runJob(job, { transport: tenant({ y: phoneOnly }), email: email.transport, canSendEmail: true });
+    expect(diffLog(r2.id)).toStartWith("Row diff: not compared");
+    expect(r2.outputHtml).toContain("could not be checked");
+    // The run page still shows what this run found, including the user it could not check.
+    expect(executionRowsDao.forExecution(r2.id).map((r) => r.status).sort()).toEqual(["Not checked", "Phone only registered"]);
+    // Run 3: x is read again and not flagged; compared with run 1, so x is never called resolved.
+    const r3 = await runJob(job, { transport: tenant({ x: movedOn, y: phoneOnly }), email: email.transport, canSendEmail: true });
+    expect(diffLog(r3.id)).toStartWith("Row diff: 0 added, 0 removed");
+    // Run 4: y can't be read: not "resolved" ...
+    const r4 = await runJob(job, { transport: tenant({ x: movedOn }), email: email.transport, canSendEmail: true });
+    expect(diffLog(r4.id)).toStartWith("Row diff: not compared");
+    // ... and run 5 compares with run 3: y is flagged again, not "new".
+    const r5 = await runJob(job, { transport: tenant({ x: movedOn, y: phoneOnly }), email: email.transport, canSendEmail: true });
+    expect(diffLog(r5.id)).toStartWith("Row diff: 0 added, 0 removed");
+  });
+
+  test("change alerts are not evaluated on an incomplete run, and later runs compare only with complete ones", async () => {
+    const regs = (ids: string[]) => ids.map((id) => ({ id, userPrincipalName: `${id}@contoso.com`, userType: "member", methodsRegistered: ["mobilePhone"] }));
+    const tenant = (ids: string[], unreadable: string[] = []): GraphTransport => ({
+      get: async (path: string) => {
+        const bare = path.split("?")[0];
+        if (bare.endsWith("userRegistrationDetails")) return { value: regs(ids) as never[], latencyMs: 1 };
+        if (bare === "/users") return { value: [], latencyMs: 1 };
+        const id = bare.split("/")[2];
+        if (unreadable.includes(id)) throw new GraphApiError("Forbidden", { graphStatus: 403 });
+        return { value: [{ "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "mobile", lastUsedDateTime: new Date().toISOString() }] as never[], latencyMs: 1 };
+      },
+    });
+    const deps = { email: capturingEmail().transport, canSendEmail: true };
+    for (const mode of ["count_changed", "anomaly", "new_items"] as const) {
+      const job = makeJob({ name: `Incomplete ${mode}`, reportType: "phone-mfa-reliance", conditionalRules: { mode } });
+      await runJob(job, { ...deps, transport: tenant(["a", "b", "c"]) });
+      const partial = await runJob(job, { ...deps, transport: tenant(["a", "b", "c"], ["b", "c"]) });
+      expect(partial.status).toBe("suppressed");
+      expect(partial.suppressionReason).toContain("could not be checked");
+    }
+    // metric_delta: the partial run (count 1) is neither alerted on nor the next run's "previous".
+    const job = makeJob({ name: "Incomplete delta", reportType: "phone-mfa-reliance", conditionalRules: { mode: "metric_delta", metric: "count", direction: "either", delta: 1 } });
+    await runJob(job, { ...deps, transport: tenant(["a", "b", "c"]) });
+    const partial = await runJob(job, { ...deps, transport: tenant(["a", "b", "c"], ["b", "c"]) });
+    expect(partial.suppressionReason).toContain("could not be checked");
+    const full = await runJob(job, { ...deps, transport: tenant(["a", "b", "c"]) });
+    expect(full.suppressionReason).toContain("(3→3)");
+  });
+
+  test("an incomplete run lists every user it could not check in the run log, and the email says the trend was not evaluated", async () => {
+    const ids = Array.from({ length: 51 }, (_, i) => `u${i}`);
+    const job = makeJob({ name: "Phone reliance many unreadable", reportType: "phone-mfa-reliance", conditionalRules: { mode: "always" } });
+    const transport = (unreadable: boolean): GraphTransport => ({
+      get: async (path: string) => {
+        const bare = path.split("?")[0];
+        if (bare.endsWith("userRegistrationDetails")) return { value: ids.map((id) => ({ id, userPrincipalName: `${id}@contoso.com`, userType: "member", methodsRegistered: ["mobilePhone"] })) as never[], latencyMs: 1 };
+        if (bare === "/users") return { value: [], latencyMs: 1 };
+        if (unreadable) throw new GraphApiError("Forbidden", { graphStatus: 403 });
+        return { value: [{ "@odata.type": "#microsoft.graph.phoneAuthenticationMethod", phoneType: "mobile", lastUsedDateTime: new Date().toISOString() }] as never[], latencyMs: 1 };
+      },
+    });
+    const deps = { email: capturingEmail().transport, canSendEmail: true };
+    await runJob(job, { ...deps, transport: transport(false) });
+    const r = await runJob(job, { ...deps, transport: transport(true) });
+    // The table holds 50; the run log names all 51.
+    const notChecked = logsDao.forExecution(r.id).filter((l) => l.message.startsWith("Not checked"));
+    expect(notChecked).toHaveLength(1);
+    expect(notChecked[0].message).toStartWith("Not checked (51): Forbidden (403):");
+    for (const id of ids) expect(notChecked[0].message).toContain(`/users/${id}/authentication/methods`);
+    expect(r.outputHtml).toContain("Not evaluated");
+    expect(r.outputHtml).not.toMatch(/[▲▼■] 0%/);
   });
 
   test("new_items suppresses when the identical row set repeats", async () => {
@@ -290,3 +440,18 @@ describe("runJob", () => {
     maintenanceWindowsDao.delete(win.id); // isolation
   });
 });
+for (const threshold of [0, 3]) {
+  test(`report failures reach overlapping alerts once per run, threshold ${threshold}`, async () => {
+    settingsDao.update({ alertThreshold: threshold });
+    const job = makeJob({}, "failed", ["ops@example.org", "fail@example.org"]);
+    alertsDao.create({ name: `all ${job.id}`, covers: { all:false, kinds:[], ids:{report:[job.id],automation:[],investigation:[]} }, userIds:[], emails:["OPS@example.org", "all@example.org"], when:"every_run" });
+    const email = capturingEmail();
+    for (let i = 1; i <= 4; i++) {
+      const exec = await runJob(job, {transport:{get:async()=>{throw new Error("test failure")}},email:email.transport,canSendEmail:true});
+      expect(exec.status).toBe("failed");
+      expect(email.sent).toHaveLength(i);
+      expect([...email.sent[i-1].to].sort()).toEqual(["all@example.org","fail@example.org","ops@example.org"]);
+      expect(email.sent[i-1].subject.includes("×")).toBe(i === threshold);
+    }
+  });
+}

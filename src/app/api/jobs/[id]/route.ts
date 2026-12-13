@@ -1,5 +1,4 @@
 import { jobsDao } from "@/db/dao/jobs";
-import { activationDecision } from "@/services/job-readiness";
 import { addOrReplaceJob, removeJob } from "@/services/scheduler";
 import { ok, fail } from "@/lib/api";
 import { parseBody, jobUpdateSchema } from "@/lib/validation";
@@ -25,15 +24,10 @@ export async function PUT(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
     const patch = await parseBody(req, jobUpdateSchema);
-    const current = jobsDao.findById(id);
-    if (!current) throw new NotFoundError(`Job ${id} not found`);
-    // H4: activating (or editing an active job) must leave it deliverable; otherwise it is paused.
-    const merged = { ...current, ...patch, id };
-    const decision = activationDecision(merged.status, merged);
-    const updated = jobsDao.update(id, { ...patch, status: decision.status });
+    const updated = jobsDao.update(id, patch);
     if (!updated) throw new NotFoundError(`Job ${id} not found`);
     addOrReplaceJob(id); // re-schedule with new params/schedule/status (AC-S2)
-    return ok({ ...updated, blockers: decision.blockers });
+    return ok(updated);
   } catch (err) {
     return fail(err);
   }

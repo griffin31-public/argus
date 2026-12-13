@@ -1,0 +1,64 @@
+id: risky-users
+version: 1.1.0
+title: Risky Users Report
+summary: Non-deleted users currently marked at risk or confirmed compromised in Microsoft Entra ID Protection.
+category: identity
+service: Microsoft Entra ID
+icon: entra
+dataSource: graph-v1
+metrics:
+  - High & medium risk
+  - Confirmed compromised users
+  - Current risk state
+permissions:
+  - IdentityRiskyUser.Read.All
+prerequisites:
+  - "Microsoft Entra ID P2"
+schedule: daily
+kpi: { metric: atRisk, label: Risky users, good: down }
+group: Argus - Security Alerts
+tags:
+  - identity-protection
+  - risk
+  - entra
+graph:
+  path: /identityProtection/riskyUsers
+  # Identity Protection caps $top at 500; the transport pages the rest.
+  top: 500
+  select: [id, userPrincipalName, isDeleted, riskLevel, riskState]
+where:
+  - { field: isDeleted, notEquals: true }
+  - { field: riskState, in: [atRisk, confirmedCompromised] }
+derive:
+  - key: severityOrder
+    cases:
+      - { when: [{ field: riskLevel, equals: high }], value: 3 }
+      - { when: [{ field: riskLevel, equals: medium }], value: 2 }
+      - { when: [{ field: riskLevel, equals: low }], value: 1 }
+      - { else: true, value: 0 }
+display:
+  sort: [{ field: severityOrder, desc: true }, { field: userPrincipalName }]
+stats:
+  totalFlagged: { count: matched }
+  highRisk: { count: matched, where: [{ field: riskLevel, equals: high }] }
+  atRisk: { count: matched, where: [{ field: riskState, equals: atRisk }] }
+  mediumRisk: { count: matched, where: [{ field: riskLevel, equals: medium }] }
+  compromised: { count: matched, where: [{ field: riskState, equals: confirmedCompromised }] }
+  topRiskUsers: { list: userPrincipalName, from: matched, where: [{ field: riskLevel, equals: high }] }
+columns:
+  - { key: id, field: id }
+  - { key: user, field: userPrincipalName }
+  - { key: level, field: riskLevel, default: none }
+  - { key: state, field: riskState, default: "—" }
+rowKey: "{{id}}"
+
+fixture:
+  value:
+    - id: ru-1
+      userPrincipalName: bob@contoso.com
+      riskLevel: high
+      riskState: atRisk
+      isDeleted: false
+    - { id: ru-2, userPrincipalName: dismissed@example.test, riskLevel: high, riskState: dismissed, isDeleted: false }
+    - { id: ru-3, userPrincipalName: deleted@example.test, riskLevel: high, riskState: atRisk, isDeleted: true }
+    - { id: ru-4, userPrincipalName: compromised@example.test, riskLevel: medium, riskState: confirmedCompromised, isDeleted: false }

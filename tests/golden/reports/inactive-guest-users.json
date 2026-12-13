@@ -1,0 +1,69 @@
+{
+  "requests": [
+    "GET /users?$filter=userType eq 'Guest'&$select=id,userPrincipalName,userType,accountEnabled,signInActivity&$top=500"
+  ],
+  "count": 0,
+  "variables": {
+    "totalGuests": 6,
+    "inactiveGuests": 0,
+    "unknownActivity": 6
+  },
+  "rows": [
+    {
+      "id": "g-1",
+      "user": "recent#EXT#@contoso.example",
+      "accountEnabled": "unknown",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "daysInactive": "—"
+    },
+    {
+      "id": "g-2",
+      "user": "stale#EXT#@contoso.example",
+      "accountEnabled": "unknown",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "daysInactive": "—"
+    },
+    {
+      "id": "g-3",
+      "user": "never-old#EXT#@contoso.example",
+      "accountEnabled": "unknown",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "daysInactive": "—"
+    },
+    {
+      "id": "g-4",
+      "user": "never-new#EXT#@contoso.example",
+      "accountEnabled": "unknown",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "daysInactive": "—"
+    },
+    {
+      "id": "g-5",
+      "user": "nodates#EXT#@contoso.example",
+      "accountEnabled": "unknown",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "daysInactive": "—"
+    },
+    {
+      "id": "g-6",
+      "user": "boundary#EXT#@contoso.example",
+      "accountEnabled": "unknown",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "daysInactive": "—"
+    }
+  ],
+  "rowKeys": [
+    "g-1",
+    "g-2",
+    "g-3",
+    "g-4",
+    "g-5",
+    "g-6"
+  ]
+}

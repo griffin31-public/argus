@@ -19,3 +19,20 @@ export function getClientIp(req: Request): string | undefined {
   const last = xff?.split(",").map((s) => s.trim()).filter(Boolean).at(-1);
   return last || req.headers.get("x-real-ip")?.trim() || undefined;
 }
+
+/**
+ * Validate a configured public origin (ARGUS_PUBLIC_ORIGIN): HTTPS, no credentials,
+ * path, query or fragment. Returns the normalized origin; throws on anything else.
+ */
+export function canonicalOrigin(raw: string): string {
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    throw new Error("ARGUS_PUBLIC_ORIGIN must be an https:// origin, such as https://argus.example.com");
+  }
+  if (u.protocol !== "https:" || u.username || u.password || u.pathname !== "/" || u.search || u.hash || raw.includes("?") || raw.includes("#")) {
+    throw new Error("ARGUS_PUBLIC_ORIGIN must be a bare https:// origin (no credentials, path, query or fragment)");
+  }
+  return u.origin;
+}

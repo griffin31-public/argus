@@ -1,0 +1,163 @@
+{
+  "params": {
+    "fallbackOwnerUserId": "00000000-0000-4000-8000-000000000110",
+    "promoteActiveMemberFirst": false,
+    "excludedGroupIds": [
+      "GRP-EXCLUDED"
+    ]
+  },
+  "reads": [
+    "GET1 /users/00000000-0000-4000-8000-000000000110?$select=id,userPrincipalName,accountEnabled,userType",
+    "GET /groups?$filter=groupTypes/any(c:c eq 'Unified')&$select=id,displayName,mail&$expand=owners($select=id,accountEnabled)&$top=500"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 5,
+    "summary": "Evaluated 5 M365 Group(s): 3 ownerless group(s) ready for owner assignment, and 1 group(s) whose owner state could not be verified (not auto-remediated).",
+    "actions": [
+      {
+        "targetType": "group",
+        "targetId": "grp-orphan",
+        "targetLabel": "Orphan Team",
+        "actionType": "assign_group_owner",
+        "reason": "M365 Group has 0 enabled owners; assigning fallback custodian",
+        "beforeState": {
+          "groupId": "grp-orphan",
+          "displayName": "Orphan Team",
+          "previousOwnerIds": []
+        },
+        "irreversible": true,
+        "plannedAfterState": {
+          "groupId": "grp-orphan",
+          "addedOwnerId": "00000000-0000-4000-8000-000000000110"
+        },
+        "rollbackPayload": null,
+        "meta": {
+          "newOwnerId": "00000000-0000-4000-8000-000000000110"
+        }
+      },
+      {
+        "targetType": "group",
+        "targetId": "grp-disabled-owner",
+        "targetLabel": "dis@contoso.example",
+        "actionType": "assign_group_owner",
+        "reason": "M365 Group has 0 enabled owners; assigning fallback custodian",
+        "beforeState": {
+          "groupId": "grp-disabled-owner",
+          "displayName": "dis@contoso.example",
+          "previousOwnerIds": [
+            "00000000-0000-4000-8000-000000000111"
+          ]
+        },
+        "irreversible": true,
+        "plannedAfterState": {
+          "groupId": "grp-disabled-owner",
+          "addedOwnerId": "00000000-0000-4000-8000-000000000110"
+        },
+        "rollbackPayload": null,
+        "meta": {
+          "newOwnerId": "00000000-0000-4000-8000-000000000110"
+        }
+      },
+      {
+        "targetType": "group",
+        "targetId": "grp-unknown-owner-state",
+        "targetLabel": "Owner state unknown",
+        "actionType": "report_group_owner_state_unknown",
+        "reason": "M365 Group has owner(s) whose enabled state could not be verified, so Argus did not assign an owner. Verify the owners' account state manually.",
+        "beforeState": {
+          "groupId": "grp-unknown-owner-state",
+          "displayName": "Owner state unknown",
+          "previousOwnerIds": [
+            "00000000-0000-4000-8000-000000000113"
+          ]
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "group",
+        "targetId": "grp-no-members",
+        "targetLabel": "Nobody",
+        "actionType": "assign_group_owner",
+        "reason": "M365 Group has 0 enabled owners; assigning fallback custodian",
+        "beforeState": {
+          "groupId": "grp-no-members",
+          "displayName": "Nobody",
+          "previousOwnerIds": []
+        },
+        "irreversible": true,
+        "plannedAfterState": {
+          "groupId": "grp-no-members",
+          "addedOwnerId": "00000000-0000-4000-8000-000000000110"
+        },
+        "rollbackPayload": null,
+        "meta": {
+          "newOwnerId": "00000000-0000-4000-8000-000000000110"
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "grp-orphan",
+      "actionType": "assign_group_owner",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/grp-orphan/owners/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/users/00000000-0000-4000-8000-000000000110"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "grp-orphan",
+          "addedOwnerId": "00000000-0000-4000-8000-000000000110"
+        },
+        "rollbackPayload": null
+      }
+    },
+    {
+      "targetId": "grp-disabled-owner",
+      "actionType": "assign_group_owner",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/grp-disabled-owner/owners/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/users/00000000-0000-4000-8000-000000000110"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "grp-disabled-owner",
+          "addedOwnerId": "00000000-0000-4000-8000-000000000110"
+        },
+        "rollbackPayload": null
+      }
+    },
+    {
+      "targetId": "grp-no-members",
+      "actionType": "assign_group_owner",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/grp-no-members/owners/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/users/00000000-0000-4000-8000-000000000110"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "grp-no-members",
+          "addedOwnerId": "00000000-0000-4000-8000-000000000110"
+        },
+        "rollbackPayload": null
+      }
+    }
+  ]
+}

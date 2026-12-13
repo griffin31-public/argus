@@ -37,12 +37,34 @@ export const IconDashboard = (p: IconProps) => (
   </Svg>
 );
 
+export const IconJobs = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </Svg>
+);
+
 export const IconCatalog = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10v16H5.5A1.5 1.5 0 0 1 4 18.5Z" />
     <path d="M10 4h4.5A1.5 1.5 0 0 1 16 5.5v13a1.5 1.5 0 0 1-1.5 1.5H10" />
     <path d="M16 6.5 19.4 7a1.5 1.5 0 0 1 1.2 1.7l-1.8 9.6" />
     <path d="M7 8h0M7 11h0" />
+  </Svg>
+);
+
+export const IconMail = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+    <path d="M4.5 7l7.5 5.5L19.5 7" />
+  </Svg>
+);
+
+/** Alerts: a bell. */
+export const IconBell = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" />
   </Svg>
 );
 
@@ -54,15 +76,6 @@ export const IconLogs = (p: IconProps) => (
   </Svg>
 );
 
-export const IconTemplate = (p: IconProps) => (
-  <Svg {...p}>
-    <rect x="4" y="3.5" width="16" height="17" rx="2" />
-    <path d="M8 8h8" />
-    <path d="M8 12h8" />
-    <path d="M8 16h5" />
-  </Svg>
-);
-
 export const IconSettings = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="3" />
@@ -71,14 +84,6 @@ export const IconSettings = (p: IconProps) => (
 );
 
 /* ── Settings tabs ──────────────────────────────────────────────────────── */
-export const IconKey = (p: IconProps) => (
-  <Svg {...p}>
-    <circle cx="8" cy="8" r="3.5" />
-    <path d="M10.5 10.5 20 20" />
-    <path d="M16.5 16.5 18.5 14.5M14.5 14.5 16.5 12.5" />
-  </Svg>
-);
-
 export const IconPlug = (p: IconProps) => (
   <Svg {...p}>
     <path d="M9 3v5M15 3v5" />
@@ -95,9 +100,11 @@ export const IconShield = (p: IconProps) => (
 );
 
 /* ── Actions ────────────────────────────────────────────────────────────── */
-export const IconPlay = (p: IconProps) => (
+export const IconCoffee = (p: IconProps) => (
   <Svg {...p}>
-    <path d="M7 4.5 18 12 7 19.5Z" />
+    <path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Z" />
+    <path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17" />
+    <path d="M8 3.5c-.6.8-.6 1.7 0 2.5M11.5 3.5c-.6.8-.6 1.7 0 2.5" />
   </Svg>
 );
 
@@ -144,9 +151,29 @@ export const IconMenu = (p: IconProps) => (
   </Svg>
 );
 
+export const IconSearch = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="10.5" cy="10.5" r="6" />
+    <path d="m15 15 5 5" />
+  </Svg>
+);
+
 export const IconClose = (p: IconProps) => (
   <Svg {...p}>
     <path d="M6 6l12 12M18 6 6 18" />
+  </Svg>
+);
+
+export const IconCopy = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V6a2 2 0 0 1 2-2h8" />
+  </Svg>
+);
+
+export const IconCheck = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m5 12 4.5 4.5L19 7" />
   </Svg>
 );
 
@@ -247,37 +274,19 @@ export function ArgusEmptyArt({ className }: { className?: string }) {
 }
 
 /**
- * Argus logo — an eye set within a shield, flat theme-aware vector mark.
+ * Argus logo: four slanted bars, the last one offset in the accent colour. The bars follow
+ * the text colour so the mark reads on light and dark backgrounds. The accent is the theme's
+ * primary unless `--argus-mark-accent` is set (the sidebar sets its own).
  */
 export function ArgusMark({ className, mono = false }: { className?: string; mono?: boolean }) {
   return (
-    <svg className={className} width={28} height={28} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      {/* Shield */}
-      <path
-        d="M16 2.5 5 6.2v8.3c0 6.3 4.4 11.4 11 13 6.6-1.6 11-6.7 11-13V6.2Z"
-        fill={mono ? "none" : "hsl(var(--primary))"}
-        stroke={mono ? "currentColor" : "none"}
-        strokeWidth={mono ? 1.6 : 0}
-      />
-      {/* Eye */}
-      <path
-        d="M9 13.5S11.6 9.5 16 9.5 23 13.5 23 13.5 20.4 17.5 16 17.5 9 13.5 9 13.5Z"
-        fill="none"
-        stroke={mono ? "currentColor" : "hsl(var(--primary-fg))"}
-        strokeWidth={1.7}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Pupil */}
-      <circle cx="16" cy="13.5" r="2.1" fill={mono ? "currentColor" : "hsl(var(--primary-fg))"} />
-      {/* Vigilance rays below the eye */}
-      <path
-        d="M12.5 21h7M14 23.5h4"
-        stroke={mono ? "currentColor" : "hsl(var(--primary-fg))"}
-        strokeOpacity={mono ? 0.6 : 0.85}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-      />
+    <svg className={className} width={28} height={28} viewBox="0 0 32 32" aria-hidden="true">
+      <g fill="currentColor">
+        <polygon points="9,4 27,4 25,9 7,9" />
+        <polygon points="7,11 25,11 23,16 5,16" />
+        <polygon points="5,18 23,18 21,23 3,23" />
+        <polygon points="13,25 31,25 29,30 11,30" fill={mono ? "currentColor" : "var(--argus-mark-accent, hsl(var(--primary)))"} />
+      </g>
     </svg>
   );
 }

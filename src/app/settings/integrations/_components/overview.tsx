@@ -1,11 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { IconMicrosoft365 } from "@/components/icons";
-import { Button, Card, LinkButton, Skeleton } from "@/components/ui/primitives";
-import { integrationStatus, M365_INTEGRATIONS, type IntegrationHealth } from "@/lib/integration-settings";
+import Link from "next/link";
+import { Button, Skeleton } from "@/components/ui/primitives";
+import { cn } from "@/lib/utils";
+import { SidePanel } from "@/components/ui/side-panel";
+import { dedicatedConsentMessage, integrationPanelHref, integrationStatus, INTEGRATIONS_SETTINGS, M365_INTEGRATIONS, type IntegrationHealth } from "@/lib/integration-settings";
 import { IntegrationStatusBadge } from "./integration-layout";
+import { ReportingIntegration } from "./reporting-integration";
+import { DedicatedIntegration } from "./dedicated-integration";
 
 interface VaultStatus {
   configured: boolean;
@@ -25,13 +30,38 @@ async function load<T>(path: string): Promise<T> {
 }
 
 const LEGACY_FRAGMENTS: Record<string, string> = {
-  "#integrations-section-reporting": M365_INTEGRATIONS[0].href,
-  "#integrations-section-automation": M365_INTEGRATIONS[1].href,
-  "#integrations-section-agents": M365_INTEGRATIONS[2].href,
+  "#integrations-section-reporting": integrationPanelHref("reporting"),
+  "#integrations-section-automation": integrationPanelHref("automation"),
+  "#integrations-section-agents": integrationPanelHref("ai-agents"),
 };
+
+/** One integration in the side panel (owner decision: integrations never get their own page). */
+function IntegrationPanel({ id, onClose }: { id: string; onClose: () => void }) {
+  const params = useSearchParams();
+  const integration = M365_INTEGRATIONS.find((i) => i.id === id);
+  if (!integration) return null;
+  const query = Object.fromEntries(params.entries());
+  return (
+    <SidePanel
+      title={integration.title}
+      subtitle={integration.id === "reporting" ? "Required · read-only Graph app" : "Optional · its own Entra app"}
+      icon={<IconMicrosoft365 className="h-5 w-5 shrink-0" />}
+      onClose={onClose}
+      testId={`${integration.id}-integration-detail`}
+      wide
+    >
+      {integration.id === "reporting" ? (
+        <ReportingIntegration showConsent={Boolean(query.authorized || query.admin_consent || query.error)} />
+      ) : (
+        <DedicatedIntegration variant={integration.id === "automation" ? "automation" : "agents"} consent={dedicatedConsentMessage(query)} />
+      )}
+    </SidePanel>
+  );
+}
 
 export function IntegrationOverview() {
   const router = useRouter();
+  const open = useSearchParams().get("open");
   const [data, setData] = useState<{ vault: VaultStatus; rows: RegistryRow[] } | null>(null);
   const [error, setError] = useState(false);
   const refresh = useCallback(async () => {
@@ -57,30 +87,62 @@ export function IntegrationOverview() {
   }, [refresh, router]);
 
   return (
-    <div className="space-y-3" data-testid="integrations-panel">
-      <h2 className="text-lg font-semibold text-fg">Integrations</h2>
+    <div className="space-y-5" data-testid="integrations-panel">
+      <p className="text-sm text-fg-muted">How Argus connects to Microsoft 365. Each app has its own permissions; click one to set it up or change it.</p>
       {error && <div className="flex flex-wrap items-center gap-3" role="alert">
         <p className="text-sm text-danger">Could not load integration status.</p>
         <Button variant="outline" size="sm" onClick={() => void refresh()}>Retry</Button>
       </div>}
-      {M365_INTEGRATIONS.map((integration) => {
-        const configured = integration.id === "reporting" ? Boolean(data?.vault.configured)
-          : Boolean(data?.vault.apps?.[integration.provider]?.configured);
-        const health = data?.rows.find((row) => row.provider === integration.provider)?.status ?? "disconnected";
-        const { action } = integrationStatus(configured, health);
-        return (
-          <Card key={integration.id} className="flex flex-wrap items-center justify-between gap-3 p-4" data-testid={`${integration.id}-integration-overview`}>
-            <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-fg">
-              <IconMicrosoft365 className="h-5 w-5 shrink-0" />{integration.title}
-            </h3>
-            {data && !error ? <div className="flex flex-wrap items-center gap-2">
-              <IntegrationStatusBadge configured={configured} health={health} />
-              <LinkButton href={integration.href} variant={configured ? "outline" : "primary"} size="sm"
-                aria-label={`${action} ${integration.title}`}>{action}</LinkButton>
-            </div> : !error && <Skeleton className="h-7 w-28" />}
-          </Card>
-        );
-      })}
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold tracking-tight text-fg">Microsoft 365</h2>
+        <div className="divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-sm">
+          {M365_INTEGRATIONS.map((integration) => {
+            const configured = integration.id === "reporting" ? Boolean(data?.vault.configured)
+              : Boolean(data?.vault.apps?.[integration.provider]?.configured);
+            const health = data?.rows.find((row) => row.provider === integration.provider)?.status ?? "disconnected";
+            const { action } = integrationStatus(configured, health);
+            const name = (
+              <span className="flex min-w-0 items-center gap-2.5 sm:w-72 sm:shrink-0">
+                <IconMicrosoft365 className="h-5 w-5 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block truncate font-medium text-fg">{integration.title}</span>
+                  <span className="block text-xs text-fg-muted" data-testid={`${integration.id}-integration-need`}>
+                    {integration.id === "reporting" ? "Required" : "Optional"}
+                  </span>
+                </span>
+              </span>
+            );
+            const rowCls = "flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-sm";
+            // AI is not in the first release: not clickable, same note as Settings → AI.
+            if (integration.id === "ai-agents") {
+              return (
+                <div key={integration.id} className={cn(rowCls, "opacity-70")} data-testid={`${integration.id}-integration-overview`}>
+                  {name}
+                  <span className="min-w-0 flex-1 text-fg-muted" data-testid="ai-agents-coming-soon">Coming soon</span>
+                </div>
+              );
+            }
+            return (
+              <div key={integration.id} data-testid={`${integration.id}-integration-overview`}>
+              <Link
+                href={integrationPanelHref(integration.id)}
+                scroll={false}
+                aria-label={`${action} ${integration.title}`}
+                className={cn(rowCls, "transition-colors hover:bg-bg-subtle/70")}
+              >
+                {name}
+                <span className="min-w-0 flex-1">
+                  {data && !error ? <IntegrationStatusBadge configured={configured} health={health} /> : !error && <Skeleton className="h-5 w-24" />}
+                </span>
+                <span className="text-sm text-fg-muted">{action}</span>
+                <span aria-hidden className="text-fg-muted">›</span>
+              </Link>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      {open && <IntegrationPanel key={open} id={open} onClose={() => { router.replace(INTEGRATIONS_SETTINGS, { scroll: false }); void refresh(); }} />}
     </div>
   );
 }

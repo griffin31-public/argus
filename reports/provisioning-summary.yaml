@@ -1,0 +1,65 @@
+id: provisioning-summary
+version: 1.1.0
+title: Provisioning Log Summary
+summary: Failed and skipped HR-to-Entra and SCIM provisioning events from the last 24 hours (UTC).
+category: infrastructure
+service: Microsoft Entra ID
+icon: entra
+dataSource: graph-v1
+metrics:
+  - Sync failures
+  - Skipped events
+  - Target apps
+permissions:
+  - AuditLog.Read.All
+  - Directory.Read.All
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (provisioning logs)"
+schedule: daily
+group: Argus - M365 Operations
+tags:
+  - scim
+  - provisioning
+  - sync
+graph:
+  # /auditLogs/provisioning does not allow $select.
+  # The endpoint filters with gt / lt, not ge / le.
+  path: /auditLogs/provisioning
+  filter: "activityDateTime gt {{daysAgo:1}}"
+  top: 999
+where:
+  - { field: provisioningStatusInfo.status, in: [failure, skipped] }
+stats:
+  totalEvents: { count: all }
+  failures: { count: matched, where: [{ field: provisioningStatusInfo.status, equals: failure }] }
+  skipped: { count: matched, where: [{ field: provisioningStatusInfo.status, equals: skipped }] }
+  actions: { breakdown: provisioningAction, default: other }
+display:
+  sort: [{ field: provisioningStatusInfo.status }, { field: activityDateTime, desc: true }]
+columns:
+  - { key: id, field: id }
+  - { key: target, field: targetIdentity.displayName, default: "—" }
+  - { key: app, fields: [servicePrincipal.name, servicePrincipal.displayName, servicePrincipal.id], default: "—" }
+  - { key: sourceSystem, field: sourceSystem.displayName, default: "—" }
+  - { key: targetSystem, field: targetSystem.displayName, default: "—" }
+  - { key: time, field: activityDateTime, format: datetime, default: "—" }
+  - { key: action, field: provisioningAction, default: "—" }
+  - { key: status, field: provisioningStatusInfo.status, default: unknown }
+  - { key: reason, field: provisioningStatusInfo.statusDetails, default: "—", defaultOnEmpty: true }
+rowKey: "{{id}}"
+
+fixture:
+  value:
+    - id: prov-1
+      activityDateTime: 2026-11-24T07:00:00Z
+      provisioningAction: create
+      provisioningStatusInfo:
+        status: failure
+      targetIdentity:
+        displayName: jdoe@contoso.com
+      servicePrincipal:
+        name: Workday Sync
+      sourceSystem: { displayName: Workday }
+      targetSystem: { displayName: Microsoft Entra ID }
+    - { id: prov-2, activityDateTime: '2026-11-24T07:01:00Z', provisioningAction: update, provisioningStatusInfo: { status: skipped }, servicePrincipal: { displayName: HR connector } }
+    - { id: prov-3, provisioningStatusInfo: { status: success } }

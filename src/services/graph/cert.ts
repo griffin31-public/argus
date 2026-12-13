@@ -238,7 +238,8 @@ export function buildAzureCertScripts(opts: {
   appName: string;
   certPem: string;
   scopes: string[];
-  redirectUri: string;
+  /** Web redirect URIs for a new app: the admin Authorize callback, then the sign-in callback. */
+  redirectUris: string[];
   existingClientId?: string;
 }): { azCli: string; powerShell: string } {
   const b64Pem = Buffer.from(opts.certPem, "utf8").toString("base64");
@@ -248,13 +249,14 @@ export function buildAzureCertScripts(opts: {
     `echo "${b64Pem}" | base64 -d > argus.cer`,
     opts.existingClientId
       ? `APP_ID="${opts.existingClientId}"`
-      : `APP_ID=$(az ad app create --display-name "${opts.appName}" --web-redirect-uris "${opts.redirectUri}" --query appId -o tsv)`,
+      : `APP_ID=$(az ad app create --display-name "${opts.appName}" --sign-in-audience AzureADMyOrg --is-fallback-public-client false --web-redirect-uris ${opts.redirectUris.map((u) => `"${u}"`).join(" ")} --query appId -o tsv)`,
     `az ad app credential reset --id "$APP_ID" --cert @argus.cer --append`,
     `SP_ID=$(az ad sp show --id "$APP_ID" --query id -o tsv 2>/dev/null || az ad sp create --id "$APP_ID" --query id -o tsv)`,
     `GRAPH_SP=$(az ad sp show --id 00000003-0000-0000-c000-000000000000 --query id -o tsv)`,
     `for R in $(az ad sp show --id 00000003-0000-0000-c000-000000000000 --query "appRoles[?contains('${opts.scopes.join(",")}', value)].id" -o tsv); do`,
     `  az rest --method POST --uri "https://graph.microsoft.com/v1.0/servicePrincipals/$SP_ID/appRoleAssignments" --body "{\\"principalId\\":\\"$SP_ID\\",\\"resourceId\\":\\"$GRAPH_SP\\",\\"appRoleId\\":\\"$R\\"}" || true`,
     `done`,
+    `echo "Tenant ID: $(az account show --query tenantId -o tsv)"`,
     `echo "App Client ID: $APP_ID"`,
   ].join("\n");
 
@@ -265,12 +267,13 @@ export function buildAzureCertScripts(opts: {
     `$cer = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new("argus.cer")`,
     opts.existingClientId
       ? `$app = Get-MgApplication -Filter "appId eq '${opts.existingClientId}'"`
-      : `$app = New-MgApplication -DisplayName "${opts.appName}" -Web @{ RedirectUris = @("${opts.redirectUri}") }`,
+      : `$app = New-MgApplication -DisplayName "${opts.appName}" -SignInAudience AzureADMyOrg -IsFallbackPublicClient:$false -Web @{ RedirectUris = @(${opts.redirectUris.map((u) => `"${u}"`).join(",")}) }`,
     `Update-MgApplication -ApplicationId $app.Id -KeyCredentials @(@{ Type="AsymmetricX509Cert"; Usage="Verify"; Key=$cer.RawData; DisplayName="${opts.appName}" } + $app.KeyCredentials)`,
     `$sp = (Get-MgServicePrincipal -Filter "appId eq '$($app.AppId)'") ?? (New-MgServicePrincipal -AppId $app.AppId)`,
     `$graph = Get-MgServicePrincipal -Filter "appId eq '00000003-0000-0000-c000-000000000000'"`,
     `$scopes = @(${scopeList})`,
     `foreach ($s in $scopes) { $r = $graph.AppRoles | Where-Object Value -eq $s | Select-Object -First 1; if ($r) { New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $sp.Id -PrincipalId $sp.Id -ResourceId $graph.Id -AppRoleId $r.Id -ErrorAction SilentlyContinue | Out-Null } }`,
+    `"TenantId: $((Get-MgContext).TenantId)"`,
     `"ClientId: $($app.AppId)"`,
   ].join("\n");
 

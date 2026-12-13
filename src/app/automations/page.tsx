@@ -1,7 +1,6 @@
-import { AutomationsView } from "./view";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
+/** Automations are listed on Jobs next to reports. */
 export default function Page() {
-  return <AutomationsView tab="policies" title="Automation Policies" />;
+  redirect("/jobs");
 }

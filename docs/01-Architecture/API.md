@@ -53,21 +53,21 @@ The proxy also answers `403 PasswordChangeRequired` while a user still has a one
 
 `src/proxy.ts` checks every request before it reaches a handler.
 
-- **Who can call:** a signed-in user (password or Microsoft session cookie), or a script with
-  `Authorization: Bearer <access key>`. Public paths are the sign-in, first-run setup and
-  forgot-password flows, `GET /api/auth/providers` and the minimal `GET /api/health`.
-- **Roles:** `viewer` < `operator` < `admin` (`src/lib/auth/roles.ts`). Reads need viewer and writes
-  need operator, unless a rule says otherwise. Admin only: users, API tokens, vault, backups,
-  integration setup and every integration write, settings writes, AI settings writes, approving AI
-  proposals, rolling back automation actions, one-click provisioning, and recipient-group writes.
-  Switching an automation to Enforce is checked in the automation routes and needs admin.
+- **Who can call:** a signed-in user (session cookie), an API token on
+  `/api/v1`, or a script with `Authorization: Bearer <access key>` (print the derived machine key
+  with `bun run --silent auth:access-key`, or `docker exec argus bun run --silent auth:access-key`;
+  set `ARGUS_ACCESS_KEY_MODE=off` once scripts use API tokens). Public paths are sign-in and sign-out,
+  the first-run check `GET /api/auth/setup` and the minimal `GET /api/health`.
+- **Roles:** `viewer` < `admin` (`src/lib/auth/roles.ts`). Reads need viewer and writes need admin,
+  unless a rule says otherwise (your own password and sessions, template preview). Some reads are
+  admin only too: users, API tokens, vault, backups and integration setup.
 - **API tokens** (`argus_pat_…`, created on Settings → API) carry their own role and expiry.
   They work **only** on `/api/v1/…`; the unversioned `/api/…` refuses them with 403.
 - **Cross-site writes** (another site's page sending POST/PUT/PATCH/DELETE) are refused with 403.
 - **Sign-in throttling:** repeated failures slow sign-in down per address instead of locking the
   account. There is no general API rate limit.
 
-See [SECURITY.md](./SECURITY.md) for sessions, the setup code and the access key.
+See [SECURITY.md](./SECURITY.md) for the first admin, sessions and the access key.
 
 ## External API (`/api/v1`)
 
@@ -95,26 +95,17 @@ Generated from the route files on `dev`. Roles follow the rules above.
 
 | Method | Path | What it does |
 |---|---|---|
-| `POST` | `/api/auth/email` | Change your own email; the current password is required. |
-| `POST` | `/api/auth/forgot` | Public. Email a reset code if the account may reset itself. |
-| `POST` | `/api/auth/forgot/reset` | Public. Set the new password; needs the verify step's cookie. |
-| `POST` | `/api/auth/forgot/verify` | Public. Trade the emailed code for a one-time ticket cookie. |
 | `POST` | `/api/auth/login` | Username + password → 12-hour session cookie. |
 | `POST` | `/api/auth/logout` | Clear the session cookie. |
 | `GET` | `/api/auth/me` | The signed-in identity and role (set by the proxy), plus display details. |
-| `GET` | `/api/auth/microsoft/callback` | Public. Microsoft redirects here after sign-in. |
-| `GET` | `/api/auth/microsoft/start` | Public. Begin "Sign in with Microsoft". |
 | `POST` | `/api/auth/password` | Change the signed-in user's password. |
-| `GET` | `/api/auth/providers` | Public. Which sign-in methods the login page should offer. |
 | `POST` | `/api/auth/sessions/revoke` | Sign the current user out of every other browser and device. |
-| `GET` | `/api/auth/setup` | Public. Does Argus still need its first account? |
-| `POST` | `/api/auth/setup` | Create the first admin account and sign it in. |
+| `GET` | `/api/auth/setup` | Public. Creates the first admin from `ARGUS_ADMIN_*` if there is no account; says whether anyone has signed in yet. |
 | `GET` | `/api/users` | Every account (no password hashes). |
-| `POST` | `/api/users` | Invite someone from Entra ID, or add a password account. |
-| `PATCH` | `/api/users/{id}` | Role, disable/enable, self-service reset, email. |
+| `POST` | `/api/users` | Add a user; returns their one-time password once. |
+| `PATCH` | `/api/users/{id}` | Role, disable/enable, name, email. |
 | `DELETE` | `/api/users/{id}` | Remove an account. |
-| `POST` | `/api/users/{id}/invite` | Email the invitation again. |
-| `POST` | `/api/users/{id}/password` | Email the user a new one-time password. |
+| `POST` | `/api/users/{id}/password` | New one-time password (returned once); signs the user out everywhere. |
 | `POST` | `/api/users/{id}/sessions/revoke` | Sign this user out of every browser and device. |
 
 ### API tokens
@@ -194,35 +185,15 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `POST` | `/api/ai/notice` | Accept the experimental-feature notice, which unlocks provider setup. |
 | `POST` | `/api/ai/test` | Send one tiny prompt to the saved model. |
 
-### Templates
+### Alerts
 
 | Method | Path | What it does |
 |---|---|---|
-| `GET` | `/api/templates` | All email templates. |
-| `POST` | `/api/templates` | Create a template. |
-| `POST` | `/api/templates/preview` | Render a template body (html\|text) with fixture or live M365 data. |
-| `POST` | `/api/templates/test-send` | Email current template draft with sample/live telemetry. |
-| `GET` | `/api/templates/{id}` | One template. |
-| `PUT` | `/api/templates/{id}` | Save a template (the previous version is kept). |
-| `DELETE` | `/api/templates/{id}` | Delete a custom template. |
-| `POST` | `/api/templates/{id}/reset` | Restore built-in defaults (snapshots prior version). |
-| `GET` | `/api/templates/{id}/versions` | Prior snapshots, newest first. |
-| `POST` | `/api/templates/{id}/versions/{versionId}/revert` | Restore a previous snapshot's content. |
-
-### Recipients & directory
-
-| Method | Path | What it does |
-|---|---|---|
-| `GET` | `/api/directory` | Search Entra directory for UI pickers. |
-| `GET` | `/api/recipient-groups` | List all recipient groups with computed effective members. |
-| `POST` | `/api/recipient-groups` | Create (Entra/linked/local) or bootstrap 3 standard groups. |
-| `GET` | `/api/recipient-groups/{id}` | One recipient group with its members. |
-| `PUT` | `/api/recipient-groups/{id}` | Rename or change a group. |
-| `DELETE` | `/api/recipient-groups/{id}` | Delete a group. |
-| `PUT` | `/api/recipient-groups/{id}/members` | Apply batched Entra user + static email additions/removals in one save. |
-| `POST` | `/api/recipient-groups/{id}/members` | Add an Entra user or static email to a group. |
-| `DELETE` | `/api/recipient-groups/{id}/members` | Remove an Entra user or static email from a group. |
-| `POST` | `/api/recipient-groups/{id}/sync` | Live-sync members from Entra ID. |
+| `GET` | `/api/alerts` | List all alerts. |
+| `POST` | `/api/alerts` | Create an alert. |
+| `GET` | `/api/alerts/{id}` | Fetch one alert. |
+| `PUT` | `/api/alerts/{id}` | Update an alert. |
+| `DELETE` | `/api/alerts/{id}` | Delete an alert. |
 
 ### Integrations (Microsoft 365 apps, webhooks)
 
@@ -232,8 +203,8 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `GET` | `/api/integrations/{provider}/audit` | Recent privileged-action audit entries. |
 | `GET` | `/api/integrations/{provider}/authorize` | Build the delegated admin authorization URL (the "Authorize" button opens it in a popup) and stash a CSRF state cookie. |
 | `GET` | `/api/integrations/{provider}/authorize/callback` | The OAuth redirect target. |
-| `GET` | `/api/integrations/{provider}/capabilities` | Opt-ins and last verified readiness per capability. |
-| `PUT` | `/api/integrations/{provider}/capabilities` | Opt in/out of Entra group writes. |
+| `GET` | `/api/integrations/{provider}/capabilities` | Last verified readiness per capability. |
+| `PUT` | `/api/integrations/{provider}/capabilities` | Deprecated no-op (kept for compatibility). |
 | `GET` | `/api/integrations/{provider}/cert` | Read certificate metadata or download public .cer file. |
 | `POST` | `/api/integrations/{provider}/cert` | Generate a new X.509 certificate locally & save private key to vault. |
 | `POST` | `/api/integrations/{provider}/connect` | Mark connected, store config. |
@@ -273,7 +244,7 @@ Generated from the route files on `dev`. Roles follow the rules above.
 
 | Method | Path | What it does |
 |---|---|---|
-| `GET` | `/api/backup` | Download jobs + templates + non-secret settings (no vault). |
+| `GET` | `/api/backup` | Download jobs + alerts + automations + non-secret settings (no vault). |
 | `POST` | `/api/backup` | Restore from a backup payload (validated before any write). |
 | `GET` | `/api/db-backups` | Local snapshots and remote storage settings (no secrets). |
 | `POST` | `/api/db-backups` | Take a snapshot now, and copy it off-server when remote storage is on. |

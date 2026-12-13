@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
-import { cn } from "@/lib/utils";
+import { BarStatus, type BarTone } from "@/components/ui/bar-status";
 import { RunStatus, SeverityBadge, SeverityCounts, sortFindings, type AgentFinding, type AgentProposal, type AgentRun } from "./shared";
 
 function FindingCard({ f, i }: { f: AgentFinding; i: number }) {
@@ -16,7 +16,7 @@ function FindingCard({ f, i }: { f: AgentFinding; i: number }) {
       {f.detail && <p className="text-xs leading-relaxed text-fg-muted">{f.detail}</p>}
       {f.evidence.length > 0 && (
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-fg-muted/70">Evidence</p>
+          <p className="text-xs font-medium text-fg-2">Evidence</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-fg">
             {f.evidence.map((e, k) => (
               <li key={k}>{e}</li>
@@ -27,11 +27,11 @@ function FindingCard({ f, i }: { f: AgentFinding; i: number }) {
       {f.affected.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {f.affected.slice(0, 20).map((a, k) => (
-            <span key={k} className="rounded-md border border-border/50 bg-surface-2/60 px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+            <span key={k} className="rounded-md border border-border-subtle bg-surface-2/60 px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
               {a}
             </span>
           ))}
-          {f.affected.length > 20 && <span className="text-[10px] text-fg-muted">+{f.affected.length - 20} more</span>}
+          {f.affected.length > 20 && <span className="text-[11px] text-fg-muted">+{f.affected.length - 20} more</span>}
         </div>
       )}
       {f.recommendation && (
@@ -44,11 +44,8 @@ function FindingCard({ f, i }: { f: AgentFinding; i: number }) {
   );
 }
 
-const PROPOSAL_CLS: Record<AgentProposal["status"], string> = {
-  pending: "text-warning",
-  approved: "text-success",
-  rejected: "text-fg-muted",
-};
+const PROPOSAL_TONE: Record<AgentProposal["status"], BarTone> = { pending: "warn", approved: "ok", rejected: "muted" };
+const PROPOSAL_LABEL: Record<AgentProposal["status"], string> = { pending: "Waiting for review", approved: "Approved", rejected: "Rejected" };
 
 /** One investigation run: summary, findings by severity, suggested changes and every tool call. */
 export function RunView({ run, proposals }: { run: AgentRun; proposals: AgentProposal[] }) {
@@ -63,7 +60,7 @@ export function RunView({ run, proposals }: { run: AgentRun; proposals: AgentPro
             <RunStatus status={run.status} />
             {run.status === "success" && <SeverityCounts findings={run.findings} />}
           </div>
-          <span className="text-[11px] text-fg-muted">
+          <span className="text-[12px] text-fg-muted">
             {new Date(run.startedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
             {run.model ? ` · ${run.model}` : ""}
           </span>
@@ -76,7 +73,7 @@ export function RunView({ run, proposals }: { run: AgentRun; proposals: AgentPro
           ) : (
             <p className="text-sm leading-relaxed text-fg" data-testid="agent-run-summary">{run.summary}</p>
           )}
-          <p className="text-[11px] text-fg-muted/70">
+          <p className="text-[12px] text-fg-muted/70">
             {run.steps.length} tool call{run.steps.length === 1 ? "" : "s"} · {(run.inputTokens + run.outputTokens).toLocaleString()} tokens
             {run.emailSent ? " · emailed" : ""} · AI findings can be wrong, so check them before acting.
           </p>
@@ -88,7 +85,7 @@ export function RunView({ run, proposals }: { run: AgentRun; proposals: AgentPro
           <CardHeader>
             <CardTitle>Findings ({findings.length})</CardTitle>
           </CardHeader>
-          <div className="divide-y divide-border/50">
+          <div className="divide-y divide-border-subtle">
             {findings.map((f, i) => (
               <FindingCard key={i} f={f} i={i} />
             ))}
@@ -97,18 +94,20 @@ export function RunView({ run, proposals }: { run: AgentRun; proposals: AgentPro
       )}
 
       {proposals.length > 0 && (
-        <Card className="border-warning/30">
+        <Card>
           <CardHeader>
             <CardTitle>Suggested changes</CardTitle>
-            <Link href="/agents/proposals" className="text-[11px] font-medium text-primary hover:underline">
+            <Link href="/agents/proposals" className="text-[12px] font-medium text-primary-press hover:underline">
               Review suggestions →
             </Link>
           </CardHeader>
           <CardContent className="space-y-2">
             {proposals.map((p) => (
               <div key={p.id} className="text-xs">
-                <span className="font-mono text-fg">{p.automationType}</span>
-                <span className={cn("ml-2 font-semibold uppercase", PROPOSAL_CLS[p.status])}>{p.status}</span>
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-fg">{p.automationType}</span>
+                  <BarStatus tone={PROPOSAL_TONE[p.status]} className="text-xs">{PROPOSAL_LABEL[p.status]}</BarStatus>
+                </span>
                 <p className="mt-0.5 text-fg-muted">{p.reason}</p>
               </div>
             ))}
@@ -128,10 +127,10 @@ export function RunView({ run, proposals }: { run: AgentRun; proposals: AgentPro
               <span className={`text-fg-muted transition-transform ${showSteps ? "rotate-90" : ""}`}>›</span>
               <span className="text-sm font-semibold text-fg">How the agent got there</span>
             </span>
-            <span className="text-[11px] text-fg-muted">{run.steps.length} steps</span>
+            <span className="text-[12px] text-fg-muted">{run.steps.length} steps</span>
           </button>
           {showSteps && (
-            <ol className="divide-y divide-border/50 border-t border-border/50">
+            <ol className="divide-y divide-border-subtle border-t border-border-subtle">
               {run.steps.map((s, i) => (
                 <li key={i} className="space-y-1 px-5 py-3">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -141,9 +140,9 @@ export function RunView({ run, proposals }: { run: AgentRun; proposals: AgentPro
                     <span className="text-fg-muted/70">{s.ms} ms</span>
                   </div>
                   {Object.keys(s.input).length > 0 && (
-                    <code className="block break-all font-mono text-[11px] text-fg-muted">{JSON.stringify(s.input)}</code>
+                    <code className="block break-all font-mono text-[12px] text-fg-muted">{JSON.stringify(s.input)}</code>
                   )}
-                  <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-md bg-surface-2/60 p-2 font-mono text-[10px] text-fg-muted">
+                  <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-md bg-surface-2/60 p-2 font-mono text-[11px] text-fg-muted">
                     {s.output}
                   </pre>
                 </li>

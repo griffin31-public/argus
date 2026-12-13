@@ -1,0 +1,24 @@
+{
+  "requests": [
+    "GET /users?$filter=accountEnabled eq true&$select=id,displayName,department"
+  ],
+  "count": 2,
+  "variables": {
+    "records": 2,
+    "fields": "id, displayName, department, manager"
+  },
+  "rows": [
+    {
+      "id": "u-1",
+      "displayName": "Alice",
+      "department": "Finance",
+      "manager": "{\"id\":\"m-1\"}"
+    },
+    {
+      "id": "u-2",
+      "displayName": "Bob",
+      "department": "null"
+    }
+  ],
+  "rowKeys": null
+}

@@ -1,5 +1,7 @@
 import type { ZodTypeAny } from "zod";
 import {
+  alertInputSchema,
+  alertUpdateSchema,
   automationPolicyInputSchema,
   automationPolicyUpdateSchema,
   automationRunSchema,
@@ -90,6 +92,28 @@ export const API_OPERATIONS: readonly ApiOperation[] = [
   },
   { method: "GET", path: "/executions/{id}", operationId: "getExecution", tag: "Executions", summary: "Get an execution" },
 
+  // Alerts
+  { method: "GET", path: "/alerts", operationId: "listAlerts", tag: "Alerts", summary: "List alerts: who gets email, and when" },
+  {
+    method: "POST",
+    path: "/alerts",
+    operationId: "createAlert",
+    tag: "Alerts",
+    summary: "Create an alert",
+    description: "Covers every job, every job of a kind and/or picked ones. 409 if the name is taken. Admin only.",
+    body: alertInputSchema,
+  },
+  { method: "GET", path: "/alerts/{id}", operationId: "getAlert", tag: "Alerts", summary: "Get an alert" },
+  {
+    method: "PUT",
+    path: "/alerts/{id}",
+    operationId: "updateAlert",
+    tag: "Alerts",
+    summary: "Update an alert (any subset of fields)",
+    body: alertUpdateSchema,
+  },
+  { method: "DELETE", path: "/alerts/{id}", operationId: "deleteAlert", tag: "Alerts", summary: "Delete an alert" },
+
   // Activity
   {
     method: "GET",
@@ -126,9 +150,8 @@ export const API_OPERATIONS: readonly ApiOperation[] = [
     query: [LIMIT],
   },
 
-  // Catalog and templates
+  // Catalog
   { method: "GET", path: "/catalog", operationId: "listReports", tag: "Catalog", summary: "Report catalog" },
-  { method: "GET", path: "/templates", operationId: "listTemplates", tag: "Catalog", summary: "Email templates" },
 
   // Automations
   { method: "GET", path: "/automations", operationId: "listAutomations", tag: "Automations", summary: "List automation policies" },

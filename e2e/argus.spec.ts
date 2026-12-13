@@ -5,11 +5,11 @@ test.describe("Argus — navigation & workflows", () => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/dashboard$/);
 
+    await page.getByTestId("nav-jobs").click();
+    await expect(page).toHaveURL(/\/jobs$/);
+
     await page.getByTestId("nav-catalog").click();
     await expect(page).toHaveURL(/\/catalog$/);
-
-    await page.getByTestId("nav-templates").click();
-    await expect(page).toHaveURL(/\/templates/);
 
     await page.getByTestId("nav-activity").click();
     await expect(page).toHaveURL(/\/activity$/);
@@ -47,47 +47,53 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page).toHaveURL(/\/catalog$/);
   });
 
-  test("templates: deep-link previews the shared template as that report (UX-T)", async ({ page }) => {
-    await page.goto("/templates?report=risky-users");
-    // The one shared template is selected and previewed with the deep-linked report's data.
-    await expect(page.getByText("Shared report template").first()).toBeVisible();
-    await expect(page.getByTestId("preview-report")).toHaveValue("risky-users");
-    await expect(page.getByTestId("editor-html")).toBeVisible();
-    const frame = page.frameLocator('iframe[title="preview"]');
-    await expect(frame.locator("body")).toContainText("Risky Users Report", { timeout: 10_000 });
+  test("settings: Organization logo uploads, previews next to Argus, persists and removes", async ({ page }) => {
+    const pngBytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    );
+    await page.goto("/settings");
+    await expect(page.getByTestId("nav-templates")).toHaveCount(0);
+    await expect(page.getByTestId("row-vars")).toHaveCount(0);
+
+    await page.getByTestId("row-org").click();
+    await expect(page.getByTestId("org-panel")).toBeVisible();
+    await page.getByTestId("org-logo-upload").setInputFiles({
+      name: "acme-logo.png",
+      mimeType: "image/png",
+      buffer: pngBytes,
+    });
+    const preview = page.getByTestId("org-logo-preview");
+    await expect(preview).toBeVisible();
+    await expect(preview.getByAltText("Argus")).toBeVisible();
+    await expect(preview.getByAltText("Organization logo")).toBeVisible();
+
+    await page.getByTestId("save-general").click();
+    await expect(page.getByTestId("org-panel")).toHaveCount(0);
+    await expect(page.getByTestId("row-org")).toContainText("Logo set");
+
+    await page.reload();
+    await expect(page.getByTestId("row-org")).toContainText("Logo set");
+
+    await page.getByTestId("row-org").click();
+    await page.getByTestId("org-logo-remove").click();
+    await page.getByTestId("save-general").click();
+    await expect(page.getByTestId("row-org")).not.toContainText("Logo set");
   });
 
-  test("template editor: HTML ↔ Text toggle switches editor + preview (AC-T1)", async ({ page }) => {
-    await page.goto("/templates");
-    await expect(page.getByTestId("editor-html")).toBeVisible();
-    await expect(page.getByTestId("preview-html")).toBeVisible();
-
-    await page.getByTestId("seg-text").click();
-    await expect(page.getByTestId("editor-text")).toBeVisible();
-    await expect(page.getByTestId("preview-text")).toBeVisible();
-    await expect(page.getByTestId("editor-html")).toHaveCount(0);
-
-    await page.getByTestId("seg-html").click();
-    await expect(page.getByTestId("editor-html")).toBeVisible();
-    await expect(page.getByTestId("preview-text")).toHaveCount(0);
-  });
-
-  test("settings: General default, Integrations sub-nav, permissions folded into M365 (UX-S)", async ({ page }) => {
+  test("settings: General default, Integrations in the sidebar, permissions folded into M365 (UX-S)", async ({ page }) => {
     await page.goto("/dashboard");
-    // No top-level Integrations in the sidebar.
-    await expect(page.getByTestId("nav-integrations")).toHaveCount(0);
-
     await page.getByTestId("nav-settings").click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByTestId("general-panel")).toBeVisible();
-    await expect(page.getByTestId("settings-tab-integrations")).toBeVisible();
+    await expect(page.getByTestId("settings-tab-integrations")).toHaveCount(0); // moved to the sidebar
 
-    await page.getByTestId("settings-tab-integrations").click();
+    await page.getByTestId("nav-integrations").click();
     await expect(page).toHaveURL(/\/settings\/integrations$/);
     await expect(page.getByTestId("integrations-panel")).toBeVisible();
     await expect(page.getByTestId("one-click-deploy")).toHaveCount(0);
     await page.getByTestId("reporting-integration-overview").getByRole("link").click();
-    await expect(page).toHaveURL(/\/settings\/integrations\/reporting$/);
+    await expect(page).toHaveURL(/\/settings\/integrations\?open=reporting$/);
     await expect(page.getByTestId("m365-status")).toBeVisible();
 
     // The detail page hides manual credentials and consent tools until expanded.
@@ -102,21 +108,30 @@ test.describe("Argus — navigation & workflows", () => {
   test("catalog card opens the dedicated creation page (UX-C2)", async ({ page }) => {
     await page.goto("/catalog");
     await page.getByTestId("catalog-create-risky-users").click();
-    await expect(page).toHaveURL(/\/jobs\/new\?report=risky-users/);
-    await page.getByTestId("job-recipients").fill("ops@contoso.com");
+    await expect(page).toHaveURL(/\?new=report:risky-users/);
+    await expect(page.getByTestId("report-panel")).toBeVisible(); // opens in the side panel
     await page.getByTestId("submit-job").click();
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText("Risky Users Report")).toBeVisible();
+    await expect(page.getByTestId("report-panel")).toHaveCount(0);
+    await page.goto("/jobs");
+    await expect(page.getByTestId("data-table").getByText("Risky Users Report")).toBeVisible();
   });
 
-  test("quick preset pre-fills the creation form, then job lands on dashboard (UX-P2)", async ({ page }) => {
-    await page.goto("/jobs/new");
-    await page.getByTestId("preset-daily-email").click();
+  test("the old new-job address opens the side panel, then the job lands on Jobs and shows on Dashboard pulse (UX-P2)", async ({ page }) => {
+    await page.goto("/jobs/new?report=sign-in-anomalies");
+    await expect(page).toHaveURL(/\/jobs\?new=report(:|%3A)sign-in-anomalies$/);
+    await expect(page.getByTestId("report-panel")).toBeVisible();
     await page.getByTestId("job-name").fill("E2E Sign-in Job");
-    await page.getByTestId("job-recipients").fill("e2e@contoso.com");
     await page.getByTestId("submit-job").click();
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText("E2E Sign-in Job")).toBeVisible();
+    await expect(page).toHaveURL(/\/jobs$/);
+    await expect(page.getByTestId("data-table").getByText("E2E Sign-in Job")).toBeVisible();
+
+    // Dashboard shows the pulse (Needs a look, Tenant trend, Coming up next) and links straight to Jobs.
+    await page.goto("/dashboard");
+    await expect(page.getByTestId("dashboard-pulse")).toBeVisible();
+    await expect(page.getByTestId("needs-a-look")).toBeVisible();
+    await expect(page.getByTestId("trend-panel")).toBeVisible();
+    await page.getByTestId("manage-jobs-link").click();
+    await expect(page).toHaveURL(/\/jobs$/);
   });
 
   test("run a job and open its execution console", async ({ page }) => {
@@ -126,61 +141,77 @@ test.describe("Argus — navigation & workflows", () => {
         reportType: "sign-in-anomalies",
         scheduleType: "preset",
         schedulePreset: "daily",
-        recipients: ["e2e@contoso.com"],
       },
     });
     expect(res.ok()).toBeTruthy();
 
-    await page.goto("/dashboard");
+    await page.goto("/jobs");
     const card = page.getByTestId("data-row").filter({ hasText: "E2E Run Job" });
     await expect(card).toBeVisible();
-    await card.getByRole("button", { name: /Run/ }).click();
+    await card.getByRole("button", { name: /^Run$/ }).click();
     const logsLink = card.getByRole("link", { name: "Logs" });
     await expect(logsLink).toBeVisible({ timeout: 20_000 });
     await logsLink.click();
-    await expect(page).toHaveURL(/\/executions\//);
-    await expect(page.getByRole("heading", { name: "Console" })).toBeVisible();
+    await expect(page).toHaveURL(/\/runs\//);
+    await expect(page.getByTestId("run-result")).toBeVisible();
+    await expect(page.getByTestId("run-console")).toBeVisible();
   });
 
-  test("edit a job from the dashboard and save changes (UX-E)", async ({ page }) => {
+  test("edit a job from Jobs by clicking the row and save changes (UX-E)", async ({ page }) => {
     await page.request.post("/api/jobs", {
-      data: { name: "E2E Edit Job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", recipients: ["e2e@contoso.com"] },
+      data: { name: "E2E Edit Job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" },
     });
-    await page.goto("/dashboard");
+    await page.goto("/jobs");
     const card = page.getByTestId("data-row").filter({ hasText: "E2E Edit Job" });
-    await card.getByTestId("edit-job").click();
-    await expect(page).toHaveURL(/\/jobs\/.+\/edit$/);
+    await card.click();
+    await expect(page.getByTestId("report-panel")).toBeVisible();
     const name = page.getByTestId("job-name");
     await expect(name).toHaveValue("E2E Edit Job");
     await name.fill("E2E Edited Job");
     await page.getByTestId("submit-job").click();
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText("E2E Edited Job")).toBeVisible();
+    await expect(page).toHaveURL(/\/jobs$/);
+    await expect(page.getByTestId("data-table").getByText("E2E Edited Job")).toBeVisible();
   });
 
   test("duplicate a job pre-fills the creation form with a copy (UX-CL)", async ({ page }) => {
     await page.request.post("/api/jobs", {
-      data: { name: "E2E Clone Src", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", recipients: ["e2e@contoso.com"] },
+      data: { name: "E2E Clone Src", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" },
     });
-    await page.goto("/dashboard");
+    await page.goto("/jobs");
     const card = page.getByTestId("data-row").filter({ hasText: "E2E Clone Src" });
-    await card.getByTestId("edit-job").click();
+    await card.click();
     await page.getByTestId("duplicate-job").click();
-    await expect(page).toHaveURL(/\/jobs\/new\?clone=/);
+    await expect(page).toHaveURL(/\?new=clone(:|%3A)/);
+    await expect(page.getByTestId("report-panel")).toBeVisible();
     await expect(page.getByTestId("job-name")).toHaveValue("E2E Clone Src (copy)");
     await page.getByTestId("submit-job").click();
-    await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText("E2E Clone Src (copy)")).toBeVisible();
+    await expect(page).toHaveURL(/\/jobs$/);
+    await expect(page.getByTestId("data-table").getByText("E2E Clone Src (copy)")).toBeVisible();
   });
 
-  test("tags: create a tagged job and filter the dashboard by tag (UX-TG)", async ({ page }) => {
+  test("tags: create a tagged job and filter Jobs by tag (UX-TG)", async ({ page }) => {
     await page.request.post("/api/jobs", {
-      data: { name: "E2E Tagged Job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", recipients: ["e2e@contoso.com"], tags: ["e2etag"] },
+      data: { name: "E2E Tagged Job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily", tags: ["e2etag"] },
     });
-    await page.goto("/dashboard");
+    await page.goto("/jobs");
     await expect(page.getByTestId("data-row").filter({ hasText: "E2E Tagged Job" })).toBeVisible();
     await page.getByTestId("tag-e2etag").click();
     await expect(page.getByTestId("data-row").filter({ hasText: "E2E Tagged Job" })).toBeVisible();
+  });
+
+  test("Jobs filters: status and last run narrow the list, Clear filters brings it back", async ({ page }) => {
+    await page.request.post("/api/jobs", {
+      data: { name: "E2E Filter Job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" },
+    });
+    await page.goto("/jobs");
+    const row = page.getByTestId("data-row").filter({ hasText: "E2E Filter Job" });
+    await expect(row.getByTestId("job-lifecycle")).toHaveText("Active");
+    await page.getByTestId("job-last-run-filter").selectOption("never");
+    await expect(row).toBeVisible();
+    await page.getByTestId("job-status-filter").selectOption("paused");
+    await expect(row).toHaveCount(0);
+    await page.getByTestId("clear-filters").click();
+    await expect(row).toBeVisible();
   });
 
   test("settings Test Connection reports a result", async ({ page }) => {
@@ -191,79 +222,99 @@ test.describe("Argus — navigation & workflows", () => {
 
   test("settings: create, toggle, and delete a maintenance window", async ({ page }) => {
     await page.goto("/settings");
-    const card = page.getByTestId("maintenance-windows-card");
-    await expect(card).toBeVisible();
+    await page.getByTestId("row-quiet").click();
+    const panel = page.getByTestId("quiet-panel");
+    await expect(panel).toBeVisible();
 
     await page.getByTestId("mw-name").fill("E2E Patch Window");
     await page.getByTestId("mw-add").click();
 
-    const row = card.locator('[data-testid^="mw-row-"]').filter({ hasText: "E2E Patch Window" });
+    const row = panel.locator('[data-testid^="mw-row-"]').filter({ hasText: "E2E Patch Window" });
     await expect(row).toBeVisible();
 
-    await row.getByRole("button", { name: "Enabled" }).click();
-    await expect(row.getByRole("button", { name: "Disabled" })).toBeVisible();
+    await row.getByRole("button", { name: "Pause" }).click();
+    await expect(row.getByRole("button", { name: "Resume" })).toBeVisible();
 
-    await row.getByRole("button", { name: "Delete" }).click();
+    await row.getByRole("button", { name: "Remove" }).click();
     await expect(row).toHaveCount(0);
   });
 
   test("metric_delta condition persists across create and edit", async ({ page }) => {
     await page.goto("/jobs/new?report=secure-score");
     await page.getByTestId("job-name").fill("E2E Metric Delta");
-    await page.getByTestId("job-recipients").fill("e2e@contoso.com");
     await page.getByTestId("job-condition").selectOption("metric_delta");
     await page.getByTestId("job-metric").fill("currentScore");
     await page.getByTestId("job-direction").selectOption("drop");
     await page.getByTestId("job-delta").fill("3");
     await page.getByTestId("submit-job").click();
 
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/jobs$/);
     const card = page.getByTestId("data-row").filter({ hasText: "E2E Metric Delta" });
     await expect(card).toBeVisible();
 
-    await card.getByTestId("edit-job").click();
-    await expect(page).toHaveURL(/\/jobs\/.+\/edit$/);
+    await card.click();
+    await expect(page.getByTestId("report-panel")).toBeVisible();
     await expect(page.getByTestId("job-condition")).toHaveValue("metric_delta");
     await expect(page.getByTestId("job-metric")).toHaveValue("currentScore");
     await expect(page.getByTestId("job-direction")).toHaveValue("drop");
     await expect(page.getByTestId("job-delta")).toHaveValue("3");
   });
 
-  test("H4: a job with no recipients is saved paused with a reason, not silently active", async ({ page }) => {
+  test("short form: the three questions save and come back", async ({ page }) => {
+    await page.goto("/jobs/new?report=risky-users");
+    await page.getByTestId("job-preset").selectOption("weekly");
+    await page.getByTestId("job-condition").selectOption("found");
+    await page.getByTestId("job-name").fill("E2E Short Form");
+    await page.getByTestId("submit-job").click();
+    await expect(page).toHaveURL(/\/jobs$/);
+    await page.getByTestId("data-row").filter({ hasText: "E2E Short Form" }).click();
+    await expect(page.getByTestId("job-preset")).toHaveValue("weekly");
+    await expect(page.getByTestId("job-condition")).toHaveValue("found");
+  });
+
+  test("a job saves active with no recipient fields: alerts decide who gets email", async ({ page }) => {
     await page.goto("/jobs/new?report=secure-score");
     await page.getByTestId("job-name").fill("E2E No Recipients");
     await page.getByTestId("submit-job").click();
-    await expect(page).toHaveURL(/\/jobs\/.+\/edit\?paused=no_recipients$/);
-    await expect(page.getByTestId("job-error")).toContainText("Saved as paused");
+    await expect(page).toHaveURL(/\/jobs$/);
+    const row = page.getByTestId("data-row").filter({ hasText: "E2E No Recipients" });
+    await expect(row.getByTestId("job-lifecycle")).toHaveText("Active");
   });
 
-  test("templates: clone, dirty indicator, and delete custom template", async ({ page }) => {
-    await page.goto("/templates?report=risky-users");
-    await expect(page.getByTestId("preview-subject")).toBeVisible();
-
-    await page.getByTestId("clone-template").click();
-    await expect(page.getByTestId("template-name")).toHaveValue(/\(copy\)$/);
-    await expect(page.getByTestId("delete-template")).toBeVisible();
-
-    await page.getByTestId("template-subject").fill("[Custom] {{reportName}}");
-    await expect(page.getByText("Unsaved")).toBeVisible();
-    await page.getByTestId("save-template").click();
-    await expect(page.getByTestId("template-save-msg")).toContainText("Saved.");
-
-    await page.getByTestId("delete-template").click();
-    await expect(page.getByTestId("delete-template")).toHaveCount(0);
+  test("setup card: opens from the corner button, walks the steps, and shrinks back on Later / Esc", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.getByTestId("setup-pill").click();
+    const card = page.getByTestId("setup-card");
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("heading", { name: "Welcome to Argus" })).toBeVisible();
+    await page.getByTestId("setup-get-started").click();
+    await expect(card.getByRole("heading", { name: "Connect Microsoft 365" })).toBeVisible();
+    // Not connected in e2e: Continue stays off; the deploy runs inside the card (not clicked: it calls Microsoft).
+    await expect(page.getByTestId("setup-next")).toBeDisabled();
+    await expect(page.getByTestId("setup-deploy")).toHaveText("Deploy to Microsoft 365");
+    await expect(card.getByRole("link", { name: "Set it up by hand" })).toHaveAttribute("href", "/settings/integrations/reporting");
+    await page.getByTestId("setup-later").click();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByTestId("setup-pill")).toContainText("Next: Connect Microsoft 365");
+    await page.reload();
+    await expect(page.getByTestId("setup-pill")).toBeVisible();
+    await page.getByTestId("setup-pill").click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("setup-card")).toHaveCount(0);
   });
 
   test("integrations: one-click deploy UI and onboarding checklist at 1440px and 1280px", async ({ page }) => {
     for (const width of [1440, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/dashboard");
-      await expect(page.getByTestId("onboarding-checklist")).toBeVisible();
+      await expect(page.getByTestId("setup-pill")).toBeVisible();
       const overflowDash = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       expect(overflowDash).toBe(false);
 
       await page.goto("/settings/integrations/reporting");
       await expect(page.getByTestId("one-click-deploy")).toBeVisible();
+      await expect(page.getByTestId("mail-scope-panel")).toContainText("Mail access and bounces");
+      await expect(page.getByTestId("mail-scope-apply")).toBeVisible();
       await expect(page.getByTestId("deploy-azure-btn")).toBeVisible();
       await page.getByTestId("seg-advanced").click();
       await expect(page.getByTestId("sender-mailbox-panel")).toBeVisible();
@@ -272,38 +323,34 @@ test.describe("Argus — navigation & workflows", () => {
     }
   });
 
-  test("recipients: create group, attach to job, and toggle sender mailbox strategy", async ({ page }) => {
-    await page.goto("/settings/recipients");
-    await expect(page.getByTestId("recipients-panel")).toBeVisible();
-
-    await page.getByTestId("toggle-create-group").click();
-    await page.getByText("Local Group").click();
-    await page.getByTestId("new-group-name").fill("SecOps E2E Group");
-    await page.getByTestId("new-group-static").fill("soc-e2e@contoso.com");
-    await page.getByTestId("submit-create-group").click();
-
-    await expect(page.getByTestId("group-resolved-emails")).toContainText("soc-e2e@contoso.com");
-
-    await page.goto("/jobs/new?report=risky-users");
-    await page.getByTestId("job-name").fill("Group Attached Job");
-    const grpBtn = page.getByTestId("job-recipient-groups").getByRole("button", { name: /SecOps E2E Group/ });
-    await grpBtn.click();
-    await page.getByTestId("submit-job").click();
-    await expect(page).toHaveURL(/\/dashboard$/);
-
-    const row = page.getByTestId("data-row").filter({ hasText: "Group Attached Job" });
-    await row.getByTestId("edit-job").click();
-    await expect(page).toHaveURL(/\/jobs\/.+\/edit$/);
-    await expect(
-      page.getByTestId("job-recipient-groups").getByRole("button", { name: /SecOps E2E Group/ }),
-    ).toHaveClass(/border-primary/);
-
+  test("integrations: toggle the sender mailbox strategy", async ({ page }) => {
     await page.goto("/settings/integrations/reporting");
     await page.getByTestId("seg-advanced").click();
     const panel = page.getByTestId("sender-mailbox-panel");
-    await panel.getByText("Create dedicated mailbox").click();
+    await panel.getByTestId("m365-mailbox-mode").selectOption("create");
     await expect(page.getByTestId("dedicated-mailbox-address")).toBeVisible();
-    await panel.getByText("Use existing mailbox").click();
+    await panel.getByTestId("m365-mailbox-mode").selectOption("existing");
     await expect(page.getByTestId("existing-mailbox-input")).toBeVisible();
+  });
+
+  test("integrations: the setup script opens in a side panel with a PowerShell / Azure CLI dropdown", async ({ page }) => {
+    await page.route("**/api/integrations/microsoft365/cert", (r) =>
+      r.fulfill({
+        json: {
+          success: true,
+          data: { present: true, thumbprint: "AB12", expiresAt: "2027-12-08T00:00:00Z", certPem: null, scripts: { powerShell: "Connect-MgGraph # ps", azCli: "az login # cli" } },
+        },
+      }),
+    );
+    await page.goto("/settings/integrations/reporting");
+    await page.getByTestId("seg-advanced").click();
+    await expect(page.getByTestId("m365-auth-mode")).toHaveValue("certificate");
+    await page.getByTestId("m365-script").click();
+    const panel = page.getByTestId("m365-script-panel");
+    await expect(panel.getByTestId("m365-script-code")).toContainText("Connect-MgGraph");
+    await panel.getByTestId("m365-script-shell").selectOption("az");
+    await expect(panel.getByTestId("m365-script-code")).toContainText("az login");
+    await panel.getByTestId("m365-script-panel-close").click();
+    await expect(panel).toHaveCount(0);
   });
 });

@@ -3,8 +3,8 @@
 > **What Argus is:** a self-hosted Microsoft 365 reporting and remediation app. Scheduled reports
 > email your team when your rules match; audit-first automations fix what they find, with rollback;
 > AI investigations (experimental) look into the tenant with read-only tools.
-> **Stack:** Bun 1.3 · Next.js 16 (App Router, React 19, `--webpack`) · TypeScript 6.0 strict ·
-> SQLite (WAL) + Drizzle ORM 0.36 · node-cron · Vercel AI SDK for model providers
+> **Stack:** Bun 1.3 · Next.js 16.5 (App Router, React 19.3, `--webpack`) · TypeScript 6.0 strict ·
+> Tailwind CSS 4.3 · SQLite (WAL) + Drizzle ORM 0.45 · Zod 4 · node-cron · Vercel AI SDK 7 for model providers
 
 ---
 
@@ -22,7 +22,7 @@ One image, two processes, one SQLite file.
 │   src/proxy.ts: sign-in, roles, CSRF, /api/v1 mapping            │
 │   pages + /api/* handlers: enqueue runs, read history            │
 └──────────────────────────────────┬───────────────────────────────┘
-                                   │ shared volume /app/data
+                                   │ shared data folder /app/data
                        ┌───────────▼───────────┐
                        │ SQLite (WAL)          │  run_queue, history,
                        │ argus.db + backups/   │  vault (encrypted), …
@@ -36,9 +36,10 @@ One image, two processes, one SQLite file.
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-- `docker-compose.yml` runs both services from `ghcr.io/griffin31-public/argus`. The web container applies
-  migrations on start; the worker starts after the web container is healthy.
-- `ARGUS_PROCESS_ROLE=all` (the default outside Compose) runs the scheduler and worker inside the
+- `docker-compose.yml` builds one image (`argus:local`) from the checkout and runs both services from it
+  (`argus-worker` behind the `worker` profile). The web container applies migrations on start; the
+  worker starts after the web container is healthy.
+- `ARGUS_PROCESS_ROLE=all` (the default) runs the scheduler and worker inside the
   web process, for a single container.
 - A web-only process never runs cron or claims runs. If no worker is alive, a "Run now" call answers
   `503` after a short wait instead of hanging.
@@ -53,11 +54,11 @@ own token cache.
 
 | App | Used by | Graph permissions |
 |---|---|---|
-| **Reporting** (`microsoft365`) | reports, recipient groups, sending email | the read scopes of the report catalog plus `Mail.Send`; `Group.ReadWrite.All` only after the opt-in to manage Entra groups |
+| **Reporting** (`microsoft365`) | reports, sending email | the read scopes of the report catalog plus `Mail.Send` |
 | **Automation** (`microsoft365-automation`) | automation policies | the read and write scopes of the automation catalog. A new app gets every catalog scope; an upgrade adds the scopes of active policies |
 | **AI Agents** (`microsoft365-agents`) | AI investigations | read-only scopes, never a write scope |
 
-Each app is set up on its own page (`/settings/integrations/reporting`, `/automation`, `/ai-agents`):
+Each app opens in its side panel on Settings → Integrations (`/settings/integrations?open=reporting`, `automation`, `ai-agents`):
 a one-click deploy with a device-code sign-in, or the Advanced path with your own app registration.
 
 ---
@@ -72,14 +73,14 @@ schedule fires (worker) or "Run now" (web) → run_queue row
      1. fetch rows from Graph (retry with backoff on 429/5xx)
      2. load the baseline and the previous run's rows
      3. evaluate the condition: always · count_gt · count_changed · anomaly · new_items · metric_delta
-     4. render the template
-     5. deliver: email through Graph sendMail to recipients and recipient groups
+     4. render the report email
+     5. deliver: email through Graph sendMail to matching alerts' people
         (muted during a maintenance window), and webhooks
      6. store the execution, logs, row snapshot and baseline
 ```
 
 A run whose condition does not match is recorded as suppressed, not failed. Repeated failures open
-an alert incident and notify the admin contacts.
+an alert incident and notify alerts set to *Only on failure*.
 
 ### Automation run
 
@@ -138,19 +139,20 @@ tests/            bun test suites · e2e/ Playwright specs
 
 ## Security in one paragraph
 
-Every request passes `src/proxy.ts`: a session cookie (password or Microsoft sign-in), the access key
-for scripts, or an API token on `/api/v1`. Roles are admin, operator and viewer. Credentials are
+Every request passes `src/proxy.ts`: a session cookie (username and password), the access key
+for scripts, or an API token on `/api/v1`. Roles are admin and viewer. Credentials are
 encrypted in the vault with a key derived from `ARGUS_MASTER_KEY` (or `ARGUS_MASTER_KEY_FILE`), which
 is never stored in the database. The container runs non-root with a read-only root filesystem and no
 Linux capabilities. Details in [SECURITY.md](./SECURITY.md).
 
 ## Deployment
 
-- Images: `ghcr.io/griffin31-public/argus:<version>` and `:latest` from `main`, `:dev` from `dev`, for
-  `linux/amd64` and `linux/arm64`.
-- Install, upgrade, backup and restore: [INSTALL.md](../../INSTALL.md).
-- First run: open `https://<host>:8100`, create the first admin with the setup code printed in the
-  container log, then connect Microsoft 365 on Settings → Integrations. See
+- No prebuilt image: `docker compose up -d --build` builds from a checked-out release tag (`v*`) or
+  `main`. Data lives in host folders (`./data`, `./backups`), not Docker volumes.
+- Install and upgrade: [INSTALL.md](../../INSTALL.md). Backup and restore: [BACKUPS.md](../04-Guides/BACKUPS.md).
+- Scaling with a separate worker container: [ADVANCED.md](../04-Guides/ADVANCED.md#scaling-with-a-separate-worker-container).
+- First run: open `https://<host>:8100`, sign in as the admin from `ARGUS_ADMIN_PASSWORD` (or the
+  password printed in the container log), choose your own password, then connect Microsoft 365 on Settings → Integrations. See
   [SETUP.md](../04-Guides/SETUP.md).
 
 ## Diagrams

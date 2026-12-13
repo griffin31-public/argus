@@ -1,6 +1,6 @@
-import { ApiTokensAdmin } from "@/components/api-tokens-admin";
+import { redirect } from "next/navigation";
 
-/** Settings → API: API tokens for outside callers and the OpenAPI reference. */
-export default function ApiSettingsPage() {
-  return <ApiTokensAdmin />;
+/** Old Settings tab: API tokens are a row on Settings. */
+export default function Page() {
+  redirect("/settings");
 }

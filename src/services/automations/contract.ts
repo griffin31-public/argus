@@ -1,3 +1,4 @@
+import { AUTOMATION_TARGET_TYPE_NAMES, isAutomationTargetType } from "./target-types";
 import type { AutomationDefinition, AutomationGraphTransport, AutomationParamField, PlannedAutomationAction } from "./types";
 import { listReports } from "@/services/reports/registry";
 
@@ -162,6 +163,9 @@ export function checkPlannedActions(actions: PlannedAutomationAction[]): string[
     const at = `plan(): action[${i}]`;
     for (const k of ["targetType", "targetId", "targetLabel", "actionType", "reason"] as const) {
       if (typeof a[k] !== "string" || !a[k]) errors.push(`${at}.${k} must be a non-empty string`);
+    }
+    if (a.targetType && !isAutomationTargetType(a.targetType)) {
+      errors.push(`${at}.targetType "${a.targetType}" is not one of: ${AUTOMATION_TARGET_TYPE_NAMES.join(", ")}`);
     }
     if (!a.beforeState || typeof a.beforeState !== "object") errors.push(`${at}.beforeState must be an object`);
     const rb = a.rollbackPayload;

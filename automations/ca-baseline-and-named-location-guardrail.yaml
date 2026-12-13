@@ -1,0 +1,193 @@
+id: ca-baseline-and-named-location-guardrail
+version: 1.1.0
+title: Conditional Access Baseline & Trusted IP Guardrail
+summary: "Prevents configuration drift on mandatory Conditional Access policies (re-enabling any baseline policy left disabled/report-only) and reconciles corporate CIDR ranges on Trusted IP Named Locations."
+category: conditional-access
+riskLevel: high
+service: Microsoft Entra ID
+icon: conditional-access
+permissions: [Policy.Read.All, Policy.ReadWrite.ConditionalAccess, User.Read.All]
+protects: [breakGlass]
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (Conditional Access)"
+schedule: hourly
+recommendedMode: audit
+tags: [conditional-access, named-locations, trusted-ip, drift, zero-trust]
+pairedReport: conditional-access-failures
+params:
+  - key: enforcedEnabledPolicyIds
+    label: Mandatory Enabled CA Policy IDs
+    type: string_list
+    description: Conditional Access policy GUIDs that must remain in state = 'enabled'.
+    placeholder: 11111111-1111-1111-1111-111111111111
+    defaultValue: []
+  - key: breakGlassIds
+    label: Break-Glass User or Group IDs
+    type: string_list
+    description: Object IDs (GUID) of the emergency-access users, or of the group that holds them. A policy for all users or for admin roles is only enabled when every ID here is excluded from it.
+    placeholder: 00000000-0000-0000-0000-000000000000
+    defaultValue: []
+  - key: namedLocationId
+    label: Managed Trusted IP Named Location ID (Optional)
+    type: string
+    description: GUID of an ipNamedLocation in Entra ID to keep synced with Approved CIDRs.
+    placeholder: 22222222-2222-2222-2222-222222222222
+    defaultValue: ""
+  - key: approvedCidrs
+    label: Approved Corporate Egress CIDRs
+    type: string_list
+    description: IPv4 or IPv6 CIDR ranges (e.g. 203.0.113.0/24, 2001:db8::/32) for the managed Named Location.
+    placeholder: 203.0.113.0/24
+    defaultValue: []
+  - key: trustSetting
+    label: Trusted Location Flag
+    type: select
+    description: Leave the location's "Mark as trusted" flag as it is, or keep it on or off. A trusted location can skip MFA in some policies.
+    defaultValue: keep
+    options:
+      - { value: keep, label: Leave as it is }
+      - { value: trusted, label: Keep trusted }
+      - { value: untrusted, label: Keep untrusted }
+inputs:
+  policyIds: { list: enforcedEnabledPolicyIds, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+  breakGlass: { list: breakGlassIds, orBreakGlass: ids, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+  locationId: { string: namedLocationId }
+  cidrs: { list: approvedCidrs }
+  trust: { choice: trustSetting, options: [keep, trusted, untrusted], default: keep }
+plan:
+  collect:
+    # Approved CIDRs must be real ranges, and never the whole internet.
+    cidrCheck:
+      rows: input.cidrs
+      steps:
+        - fail:
+            - when:
+                - { field: value, notMatches: '^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])/(3[0-2]|[12]?[0-9])$' }
+                - { field: value, notMatches: '^[0-9a-fA-F:]*:[0-9a-fA-F:]*/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$' }
+              message: "Approved CIDR {{value}} is not a valid IPv4 or IPv6 CIDR range."
+            - when:
+                - any: [{ field: value, matches: '^[0-9.]+/[0-7]$' }, { field: value, matches: ':.*/([0-9]|1[0-5])$' }]
+              message: "Approved CIDR {{value}} is too broad (IPv4 shorter than /8 or IPv6 shorter than /16): it would trust most of the internet."
+  sources:
+    # Mandatory policies must stay enabled.
+    - rows: input.policyIds
+      steps:
+        - read: { path: "/identity/conditionalAccess/policies/{{value}}?$select=id,displayName,state,conditions", as: pol }
+        - where: [{ field: pol.state, notEquals: enabled }]
+        - derive:
+            - { key: label, fields: [pol.displayName, pol.id] }
+            - { key: includesAll, each: { items: pol.conditions.users.includeUsers, where: [{ field: item, equals: All }], first: true } }
+            # Break-glass IDs that are neither an excluded user nor an excluded group.
+            - key: bgMissing
+              each:
+                items: input.breakGlass
+                where:
+                  - { field: item, notInList: pol.conditions.users.excludeUsers, ignoreCase: true }
+                  - { field: item, notInList: pol.conditions.users.excludeGroups, ignoreCase: true }
+            # Enabling a policy for all users or for admin roles can lock every admin out. It is only
+            # enabled when the configured break-glass accounts are excluded; with none configured,
+            # when it excludes someone at all.
+            - key: lockoutRisk
+              cases:
+                - when:
+                    - any: [{ field: includesAll, notEmpty: true }, { field: pol.conditions.users.includeRoles, notEmpty: true }]
+                    - { field: input.breakGlass, notEmpty: true }
+                    - { field: bgMissing, notEmpty: true }
+                  value: true
+                - when:
+                    - any: [{ field: includesAll, notEmpty: true }, { field: pol.conditions.users.includeRoles, notEmpty: true }]
+                    - { field: input.breakGlass, isEmpty: true }
+                    - { field: pol.conditions.users.excludeUsers, isEmpty: true }
+                    - { field: pol.conditions.users.excludeGroups, isEmpty: true }
+                  value: true
+                - { else: true, value: false }
+      actions:
+        - when: [{ field: lockoutRisk, truthy: true }]
+          reportOnly: true
+          targetType: conditionalAccessPolicy
+          targetId: "{{pol.id}}"
+          targetLabel: "{{label}}"
+          actionType: enable_ca_policy_needs_exclusion
+          reason: 'Mandatory policy is "{{pol.state}}" and targets all users or admin roles without excluding the break-glass accounts. Add the exclusions, then Argus can enable it.'
+          beforeState: { id: { $: { field: pol.id } }, displayName: { $: { field: pol.displayName } }, state: { $: { field: pol.state } } }
+          rollback: null
+        - when: [{ field: lockoutRisk, falsy: true }]
+          targetType: conditionalAccessPolicy
+          targetId: "{{pol.id}}"
+          targetLabel: "{{label}}"
+          actionType: enable_ca_policy
+          reason: 'Mandatory baseline CA policy drifted to state "{{pol.state}}" (expected "enabled")'
+          beforeState: { id: { $: { field: pol.id } }, displayName: { $: { field: pol.displayName } }, state: { $: { field: pol.state } } }
+          plannedAfterState: { id: { $: { field: pol.id } }, displayName: { $: { field: pol.displayName } }, state: enabled }
+          rollback:
+            method: PATCH
+            path: "/identity/conditionalAccess/policies/{{pol.id}}"
+            body: { state: { $: { field: pol.state } } }
+            description: 'Revert CA policy "{{label}}" state to "{{pol.state}}"'
+          meta: { kind: policy }
+    # The managed Trusted IP location keeps exactly the approved CIDRs.
+    - when: [{ field: input.locationId, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }, { field: input.cidrs, notEmpty: true }]
+      readOne: "/identity/conditionalAccess/namedLocations/{{input.locationId}}"
+      derive:
+        - key: current
+          each: { items: ipRanges, derive: [{ key: cidr, field: item.cidrAddress, format: trim }], where: [{ field: cidr, notEmpty: true }], value: { field: cidr }, sort: true }
+        - { key: desired, each: { items: input.cidrs, unique: true, sort: true } }
+        - { key: currentText, each: { items: current, join: ", " } }
+        - { key: desiredText, each: { items: desired, join: ", " } }
+        - { key: label, fields: [displayName, id] }
+        - { key: hasRanges, cases: [{ when: [{ field: ipRanges, exists: true }], value: true }, { else: true, value: false }] }
+        - { key: curTrusted, field: isTrusted, format: truthy }
+        - key: wantTrusted
+          cases:
+            - { when: [{ field: input.trust, equals: trusted }], value: true }
+            - { when: [{ field: input.trust, equals: untrusted }], value: false }
+            - { else: true, field: curTrusted }
+        - key: newRanges
+          each:
+            items: desired
+            shape:
+              "@odata.type": { cases: [{ when: [{ field: item, contains: ":" }], value: "#microsoft.graph.iPv6CidrRange" }, { else: true, value: "#microsoft.graph.iPv4CidrRange" }] }
+              cidrAddress: { field: item }
+      where:
+        - any: [{ field: curTrusted, notSameAs: wantTrusted }, { field: currentText, notSameAs: desiredText }]
+      steps:
+        - fail:
+            - when: [{ field: hasRanges, falsy: true }]
+              message: "Named location {{label}} is not an IP named location (no ipRanges); Argus only manages IP ranges."
+      action:
+        targetType: namedLocation
+        targetId: "{{id}}"
+        targetLabel: "{{label}}"
+        actionType: sync_named_location_cidrs
+        reason: "IP Named Location drifted (isTrusted: {{curTrusted}} -> {{wantTrusted}}; current ranges: [{{currentText||none}}], desired ranges: [{{desiredText}}])"
+        beforeState:
+          id: { $: { field: id } }
+          displayName: { $: { field: displayName } }
+          isTrusted: { $: { field: isTrusted, default: false } }
+          ipRanges: { $: { field: ipRanges, default: [] } }
+        plannedAfterState: { id: { $: { field: id } }, displayName: { $: { field: displayName } }, isTrusted: { $: { field: wantTrusted } }, ipRanges: { $: { field: newRanges } } }
+        rollback:
+          method: PATCH
+          path: "/identity/conditionalAccess/namedLocations/{{id}}"
+          body:
+            "@odata.type": "#microsoft.graph.ipNamedLocation"
+            isTrusted: { $: { field: isTrusted, default: false } }
+            ipRanges: { $: { field: ipRanges, default: [] } }
+          description: 'Restore previous CIDR list on Named Location "{{label}}"'
+        meta: { kind: location, trusted: { $: { field: wantTrusted } }, ipRanges: { $: { field: newRanges } } }
+  summary:
+    cases:
+      - { when: [{ field: evaluated, equals: 0 }], text: Configure mandatory CA Policy IDs or a Managed Named Location ID to monitor for baseline drift. }
+    some: "Detected drift on {{count}} of {{evaluated}} Conditional Access baseline resource(s)."
+    none: "All {{evaluated}} monitored Conditional Access baseline policies and Named Locations match desired state."
+apply:
+  writes:
+    - method: PATCH
+      path: "/identity/conditionalAccess/policies/{{targetId}}"
+      body: { state: enabled }
+      when: [{ field: meta.kind, equals: policy }]
+    - method: PATCH
+      path: "/identity/conditionalAccess/namedLocations/{{targetId}}"
+      body: { "@odata.type": "#microsoft.graph.ipNamedLocation", isTrusted: { $: { field: meta.trusted } }, ipRanges: { $: { field: meta.ipRanges } } }
+      when: [{ field: meta.kind, equals: location }]
+  afterState: { $: { field: plannedAfterState, default: {} } }

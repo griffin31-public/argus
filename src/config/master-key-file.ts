@@ -17,22 +17,31 @@ export function loadMasterKeyFile(
   env: Record<string, string | undefined> = process.env,
   read: (path: string) => string = (p) => readFileSync(p, "utf8"),
 ): void {
+  // An empty value (`ARGUS_MASTER_KEY=` in .env / .env.schema) means unset.
+  if (env.ARGUS_MASTER_KEY === "") delete env.ARGUS_MASTER_KEY;
   const path = env.ARGUS_MASTER_KEY_FILE?.trim();
   if (!path) return;
   if (env.ARGUS_MASTER_KEY) {
     if (env.ARGUS_MASTER_KEY_FROM_FILE === path) return; // loaded on an earlier call
     throw new Error("Set ARGUS_MASTER_KEY or ARGUS_MASTER_KEY_FILE, not both");
   }
-  let key: string;
+  // Validated by the env schema like a key from the environment.
+  env.ARGUS_MASTER_KEY = readSecretFile("ARGUS_MASTER_KEY_FILE", path, read);
+  env.ARGUS_MASTER_KEY_FROM_FILE = path;
+}
+
+/** The trimmed contents of a `*_FILE` secret; `name` is the variable, for the error. */
+export function readSecretFile(
+  name: string,
+  path: string,
+  read: (path: string) => string = (p) => readFileSync(p, "utf8"),
+): string {
   try {
-    key = read(path).trim();
+    return read(path).trim();
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code ?? "read failed";
-    throw new Error(`ARGUS_MASTER_KEY_FILE could not be read (${path}: ${code})`);
+    throw new Error(`${name} could not be read (${path}: ${code})`);
   }
-  // Validated by the env schema like a key from the environment.
-  env.ARGUS_MASTER_KEY = key;
-  env.ARGUS_MASTER_KEY_FROM_FILE = path;
 }
 
 /**

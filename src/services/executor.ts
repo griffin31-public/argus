@@ -3,22 +3,22 @@ import { effectiveSender } from "@/services/graph/capabilities";
 import type { GraphTransport } from "@/services/graph/client";
 import { liveGraphTransport } from "@/services/graph/client";
 import { type EmailTransport, liveEmailTransport } from "@/services/dispatch/email";
-import { onRunFailed, onRunRecovered } from "@/services/dispatch/incidents";
+import { notifyReportFailure, onRunRecovered } from "@/services/dispatch/incidents";
 import { getReport } from "@/services/reports/registry";
 import { detectAnomaly, computeTrend } from "@/services/report-engine/baseline";
 import { evaluateCondition } from "@/services/report-engine/conditions";
 import { isMuted } from "@/services/report-engine/maintenance";
 import { maintenanceWindowsDao } from "@/db/dao/maintenance-windows";
 import { toKeyedRows, diffRows } from "@/services/report-engine/diff";
+import { isIncomplete, notReadByReason } from "@/plugins/yaml-reports";
 import { renderReport, renderSubject, type RenderInput } from "@/services/report-engine/default-template";
-import { templatesDao } from "@/db/dao/templates";
 import { executionsDao } from "@/db/dao/executions";
-import { executionRowsDao } from "@/db/dao/execution-rows";
+import { executionRowsDao, INCOMPLETE_RUN_MARK } from "@/db/dao/execution-rows";
 import { baselinesDao } from "@/db/dao/baselines";
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
 import { webhooksDao } from "@/db/dao/webhooks";
-import { resolveJobRecipients, type ResolvedRecipientsResult } from "@/services/graph/groups";
+import { alertRecipients } from "@/services/alerts/recipients";
 import {
   dispatchWebhooks,
   type WebhookTarget,
@@ -49,14 +49,8 @@ export interface ExecutorDeps {
   deliver?: boolean;
   /** Override webhook dispatch (tests); defaults to live dispatch over enabled targets. */
   dispatchWebhooks?: (targets: WebhookTarget[], payload: import("@/services/dispatch/webhook").WebhookPayload) => Promise<WebhookResult[]>;
-  /** Override recipient expansion (tests); defaults to live Entra + local group resolution. */
-  resolveRecipients?: (opts: {
-    directRecipients: string[];
-    groupIds: string[];
-    globalRecipients: string[];
-    globalGroupIds: string[];
-    syncLive?: boolean;
-  }) => Promise<ResolvedRecipientsResult>;
+  /** Override who gets the email (tests); defaults to the alerts covering the job. */
+  resolveRecipients?: typeof alertRecipients;
 }
 
 /**
@@ -134,25 +128,36 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     const latencyMs = Math.round(performance.now() - fetchStart);
     const summary = report.summarize(rows);
     log("info", `Fetched ${rows.length} record(s); primary metric = ${summary.count}`);
+    // The report could not check everything (a failed or skipped per-row read, or a list cut at the
+    // page limit): its count is only part of the answer and an item missing from it may just not
+    // have been read. Such a run is shown, but never compared, alerted on as a change, or used as
+    // the next run's comparison.
+    const incomplete = isIncomplete(rows);
+    if (incomplete) log("warning", "Some items could not be checked this run: changes since the last run are not evaluated");
+    // The table holds at most 50 rows: the run log names every item that was not checked.
+    for (const { reason, paths } of notReadByReason(rows)) log("warning", `Not checked (${paths.length}): ${reason}: ${paths.join(", ")}`);
 
     // 2. Baseline (non-critical — degrade to warning on error).
     let isAnomaly = false;
     let baselineMean = 0;
     let baselineSnapshot: Record<string, number> | null = null;
-    try {
-      const history = baselinesDao.history(job.id, METRIC);
-      const result = detectAnomaly(summary.count, history);
-      isAnomaly = result.isAnomaly;
-      baselineMean = result.mean;
-      baselineSnapshot = { mean: result.mean, stddev: result.stddev, zScore: result.zScore };
-      if (isAnomaly) log("warning", `Anomaly: z-score ${result.zScore.toFixed(2)} vs baseline`);
-    } catch (err) {
-      log("warning", `Baseline computation failed (degraded): ${errMsg(err)}`);
+    // A partial count says nothing about an anomaly.
+    if (!incomplete) {
+      try {
+        const history = baselinesDao.history(job.id, METRIC);
+        const result = detectAnomaly(summary.count, history);
+        isAnomaly = result.isAnomaly;
+        baselineMean = result.mean;
+        baselineSnapshot = { mean: result.mean, stddev: result.stddev, zScore: result.zScore };
+        if (isAnomaly) log("warning", `Anomaly: z-score ${result.zScore.toFixed(2)} vs baseline`);
+      } catch (err) {
+        log("warning", `Baseline computation failed (degraded): ${errMsg(err)}`);
+      }
     }
 
     // 3. Previous count + trend.
     const previousCount = executionsDao.latestCountForJob(job.id, execution.id);
-    const trend = computeTrend(summary.count, previousCount ?? summary.count);
+    const trend = computeTrend(summary.count, incomplete ? summary.count : (previousCount ?? summary.count));
 
     // 3b. Row-level diff (spec-history-and-diff). When the report returns structured
     // rows, key them by identity and diff against the previous run's snapshot so
@@ -164,13 +169,20 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     let diffRemoved = 0;
     if (summary.rows && summary.rows.length > 0) {
       const keyed = toKeyedRows(report, summary.rows);
-      const priorKeys = executionRowsDao.keysForLatestPriorSnapshot(job.id, execution.id);
-      const diff = diffRows(keyed, priorKeys);
-      newItemCount = diff.added.length;
-      if (priorKeys !== null) {
-        diffAdded = diff.added.length;
-        diffRemoved = diff.removed.length;
+      if (incomplete) {
+        newItemCount = 0;
+        log("warning", "Row diff: not compared, because some items could not be checked this run");
+      } else {
+        const priorKeys = executionRowsDao.keysForLatestPriorSnapshot(job.id, execution.id);
+        const diff = diffRows(keyed, priorKeys);
+        newItemCount = diff.added.length;
+        if (priorKeys !== null) {
+          diffAdded = diff.added.length;
+          diffRemoved = diff.removed.length;
+        }
+        log("info", `Row diff: ${diff.added.length} added, ${diff.removed.length} removed, ${diff.unchanged} unchanged`);
       }
+      // Kept for the run page either way; an incomplete run is never the next run's comparison.
       snapshotRows = keyed.map((k) => ({
         id: crypto.randomUUID(),
         executionId: execution.id,
@@ -178,7 +190,9 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
         rowKey: k.key,
         rowData: k.row,
       }));
-      log("info", `Row diff: ${diff.added.length} added, ${diff.removed.length} removed, ${diff.unchanged} unchanged`);
+    } else if (incomplete) {
+      newItemCount = 0;
+      log("warning", "Row diff: not compared, because some items could not be checked this run");
     }
 
     // 3c. Capture numeric metrics for this run, and resolve the metric_delta rule's
@@ -187,6 +201,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     for (const [k, v] of Object.entries(summary.variables)) {
       if (typeof v === "number" && Number.isFinite(v)) metricsSnapshot[k] = v;
     }
+    if (incomplete) metricsSnapshot[INCOMPLETE_RUN_MARK] = 1;
     let metricValue: number | undefined;
     let previousMetricValue: number | null | undefined;
     if (job.conditionalRules.mode === "metric_delta") {
@@ -200,14 +215,18 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
 
     // 4. Conditional send. A maintenance window overrides any "send" to a mute —
     // the run still executes and persists as suppressed (forensic record, S2/AC6).
-    const baseDecision = evaluateCondition(job.conditionalRules, {
-      count: summary.count,
-      previousCount,
-      isAnomaly,
-      newItemCount,
-      metricValue,
-      previousMetricValue,
-    });
+    const changeRule = ["count_changed", "anomaly", "new_items", "metric_delta"].includes(job.conditionalRules.mode);
+    const baseDecision =
+      incomplete && changeRule
+        ? { send: false, reason: "some items could not be checked this run, so changes were not evaluated" }
+        : evaluateCondition(job.conditionalRules, {
+            count: summary.count,
+            previousCount,
+            isAnomaly,
+            newItemCount,
+            metricValue,
+            previousMetricValue,
+          });
     log("info", `Condition (${job.conditionalRules.mode}): ${baseDecision.reason}`);
     const mute = isMuted(maintenanceWindowsDao.listEnabled(), now(), settingsDao.get().timezone);
     const decision = mute.muted
@@ -215,7 +234,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       : baseDecision;
     if (mute.muted) log("info", `Muted — ${decision.reason}`);
 
-    // 5. Render (critical). Resolve template: job override → report default → built-in.
+    // 5. Render (critical).
     const settings = settingsDao.get();
     const m365 = integrationsDao.findByProvider("microsoft365");
     const organizationName =
@@ -231,9 +250,10 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       category: report.category,
       executionId: execution.id,
       count: summary.count,
-      executiveSummary: `${summary.count} item(s) detected. ${decision.reason}.`,
+      executiveSummary: `${summary.count} item(s) detected.${incomplete ? " Some items could not be checked this run, so changes since the last run are not shown." : ""} ${decision.reason}.`,
       trendPercent: trend.percent,
       trendDirection: trend.direction,
+      ...(incomplete ? { trendNotEvaluated: true } : {}),
       isAnomaly,
       baselineMean,
       variables: summary.variables,
@@ -243,15 +263,14 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       removedCount: diffRemoved,
       totalCount: summary.count,
       timezone: settings.timezone,
+      organizationLogo: settings.organizationLogo,
     };
-    const template = templatesDao.resolve(job.templateId);
-    if (template) log("info", `Using template "${template.name}"`);
-    const html = renderReport(renderInput, template?.htmlBody);
-    const subject = renderSubject(renderInput, template?.subject);
+    const html = renderReport(renderInput);
+    const subject = renderSubject(renderInput);
 
     // 6. Record baseline metric for future runs; prune old data at most once/day
     // (a full scan every execution was wasteful — AC-S4).
-    baselinesDao.record(job.id, METRIC, summary.count);
+    if (!incomplete) baselinesDao.record(job.id, METRIC, summary.count);
     const nowMs = now().getTime();
     if (nowMs - lastPruneAt >= PRUNE_INTERVAL_MS) {
       const retentionDays = settings.retentionDays; // RT-2: configurable window
@@ -260,25 +279,14 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       lastPruneAt = nowMs;
     }
 
-    // 7. Deliver or suppress.
-    const resolve = deps.resolveRecipients ?? resolveJobRecipients;
-    const resolved = await resolve({
-      directRecipients: job.recipients,
-      groupIds: job.recipientGroupIds ?? [],
-      globalRecipients: settings.globalRecipients,
-      globalGroupIds: settings.globalRecipientGroupIds ?? [],
-      syncLive: !deps.transport,
-    });
-    for (const w of resolved.warnings) log("warning", w);
-    if (resolved.groupBreakdown.length > 0) {
-      log(
-        "info",
-        `Expanded ${resolved.groupBreakdown.length} recipient group(s): ${resolved.groupBreakdown.map((g) => `${g.name} (${g.count})`).join(", ")}`,
-      );
-    }
-    const recipients = resolved.emails;
-    // Empty reports: don't email a 0-item run when suppression is on (default). Applies to every report.
-    if (decision.send && summary.count === 0 && settings.suppressEmptyReports) {
+    // 7. Deliver or suppress. Alerts decide who gets the email (DESIGN.md → Alerts):
+    // "every run" alerts get it even when the condition didn't pass.
+    const emptySuppressed = decision.send && summary.count === 0;
+    const found = decision.send && !emptySuppressed;
+    const recipients = mute.muted ? [] : (deps.resolveRecipients ?? alertRecipients)({ kind: "report", id: job.id, found, failed: false });
+    const send = recipients.length > 0;
+    // Every run still receives an empty result.
+    if (emptySuppressed && !send) {
       log("info", "Empty report (0 items) — email suppressed");
       return finalize("suppressed", {
         recordsProcessed: 0,
@@ -290,7 +298,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
         endedAt: now().toISOString(),
       });
     }
-    if (decision.send && job.deliveryMode === "none") {
+    if (job.deliveryMode === "none" && (decision.send || send)) {
       log("info", "Compute-only job — results recorded, no email by design");
       return finalize("success", {
         recordsProcessed: summary.count,
@@ -302,7 +310,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
         endedAt: now().toISOString(),
       });
     }
-    if (decision.send && deps.deliver === false) {
+    if (send && deps.deliver === false) {
       log("info", "Diagnostic run of a paused job — email not sent");
       return finalize("success", {
         recordsProcessed: summary.count,
@@ -315,7 +323,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
         endedAt: now().toISOString(),
       });
     }
-    if (decision.send) {
+    if (send) {
       // Shared preflight (H3): scheduled runs and Run Now make the same decision.
       const preflight = deliveryPreflight(settings);
       const canSend = deps.canSendEmail ?? preflight.canDeliver;
@@ -333,22 +341,9 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
           endedAt: now().toISOString(),
         });
       }
-      if (recipients.length === 0) {
-        log("warning", "No recipients configured (job and global recipients both empty) — email skipped");
-        return finalize("warning", {
-          recordsProcessed: summary.count,
-          graphApiLatencyMs: latencyMs,
-          outputHtml: html,
-          emailSent: false,
-          emailRecipients: [],
-          suppressionReason: "no recipients configured",
-          baselineSnapshot,
-          endedAt: now().toISOString(),
-        });
-      }
       const from = effectiveSender(settings).address ?? ""; // FR-2 — same sender the connection test verifies
       deliveryAttempted = true;
-      await email.send({ from, to: recipients, subject, html, replyTo: settings.replyTo ?? undefined });
+      await email.send({ from, to: recipients, subject, html, replyTo: settings.replyTo ?? undefined, context: { kind: "report", executionId: execution.id } });
       log("info", `Email sent to ${recipients.length} recipient(s)`);
       return finalize("success", {
         recordsProcessed: summary.count,
@@ -361,12 +356,14 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       });
     }
 
-    log("info", `Suppressed: ${decision.reason}`);
+    // Nobody to email: muted, the condition didn't pass, or no alert wants this run.
+    const reason = decision.send ? "no alert covers this job" : decision.reason;
+    log("info", `Suppressed: ${reason}`);
 
-    // Suppressed → notify configured webhooks (non-critical; PRD §4.4).
+    // Suppressed by the condition or a mute → notify configured webhooks (non-critical; PRD §4.4).
     let webhookDelivered = false;
     let webhookError: string | null = null;
-    const targets = webhooksDao.enabledTargets();
+    const targets = decision.send ? [] : webhooksDao.enabledTargets();
     if (targets.length > 0) {
       try {
         const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;
@@ -401,7 +398,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       graphApiLatencyMs: latencyMs,
       outputHtml: html,
       emailSent: false,
-      suppressionReason: decision.reason,
+      suppressionReason: reason,
       baselineSnapshot,
       webhookDelivered,
       webhookError,
@@ -414,9 +411,13 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       endedAt: now().toISOString(),
       deliveryStatus: deliveryAttempted ? "failed" : "not_attempted",
     });
-    await onRunFailed(job, failed, { email, now, canSendEmail: deps.canSendEmail }).catch(() => {
-      /* alert delivery is best-effort — never mask the original failure */
-    });
+    try {
+      if (!isMuted(maintenanceWindowsDao.listEnabled(), now(), settingsDao.get().timezone).muted) {
+        await notifyReportFailure(job, failed, { email, now, canSendEmail: deps.canSendEmail });
+      }
+    } catch {
+      log("warning", "Failure notification could not be sent");
+    }
     return failed;
   }
 }

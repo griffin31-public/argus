@@ -1,11 +1,30 @@
-import { eq, and, ne, desc } from "drizzle-orm";
+import { eq, and, ne, desc, sql } from "drizzle-orm";
 import { getDb, getRawDb } from "../client";
-import { executionRows, type NewExecutionRow } from "../schema";
+import { executionRows, executions, type NewExecutionRow } from "../schema";
+
+/** Key in a run's metrics snapshot: the run could not check everything, so it is never a diff baseline. */
+export const INCOMPLETE_RUN_MARK = "_rowsIncomplete";
+
+/** SQL test: this run checked everything (no incomplete mark), so it may serve as a comparison. */
+export function completeRunOnly() {
+  return sql`coalesce(json_extract(${executions.metricsSnapshot}, ${"$." + INCOMPLETE_RUN_MARK}), 0) = 0`;
+}
 
 export const executionRowsDao = {
   /** Insert a run's keyed snapshot in one statement (batched, AC-DB3 discipline). */
   insertMany(rows: NewExecutionRow[]): void {
     if (rows.length) getDb().insert(executionRows).values(rows).run();
+  },
+
+  /** The rows one run found (run page "Result"), capped at `limit`. */
+  forExecution(executionId: string, limit = 50): Array<Record<string, string | number>> {
+    return getDb()
+      .select({ rowData: executionRows.rowData })
+      .from(executionRows)
+      .where(eq(executionRows.executionId, executionId))
+      .limit(limit)
+      .all()
+      .map((r) => r.rowData);
   },
 
   /**
@@ -18,7 +37,15 @@ export const executionRowsDao = {
     const latest = db
       .select({ executionId: executionRows.executionId })
       .from(executionRows)
-      .where(and(eq(executionRows.jobId, jobId), ne(executionRows.executionId, excludeExecutionId)))
+      .innerJoin(executions, eq(executions.id, executionRows.executionId))
+      .where(
+        and(
+          eq(executionRows.jobId, jobId),
+          ne(executionRows.executionId, excludeExecutionId),
+          // Runs that could not check everything are skipped: compare with the last complete one.
+          completeRunOnly(),
+        ),
+      )
       .orderBy(desc(executionRows.createdAt))
       .limit(1)
       .get();

@@ -7,6 +7,7 @@
  */
 import type { PluginDataSource, PluginIconKey } from "@/services/reports/types";
 import type { AutomationCategory, AutomationRiskLevel } from "@/services/automations/types";
+import { tier0Permissions } from "./tier0-permissions";
 
 export type CatalogItemType = "report" | "automation";
 export type CatalogTypeFilter = "all" | CatalogItemType;
@@ -17,6 +18,11 @@ export type CatalogTypeView = CatalogTypeFilter | "agent";
 export type CatalogCategory = "identity" | "security" | "infrastructure" | "custom";
 export const CATALOG_CATEGORIES: readonly CatalogCategory[] = ["identity", "security", "infrastructure", "custom"];
 
+/** Drop the "Microsoft " prefix for compact labels ("Entra ID"), but keep "Microsoft 365 …" whole. */
+export function shortServiceLabel(service: string): string {
+  return service.replace(/^Microsoft (?!365\b)/, "");
+}
+
 /**
  * What a catalog item currently is for this install (same rule for both types):
  * - "automated": at least one active job (report) / active policy (automation)
@@ -25,6 +31,18 @@ export const CATALOG_CATEGORIES: readonly CatalogCategory[] = ["identity", "secu
  */
 export type CatalogState = "automated" | "paused" | "available";
 export type CatalogStateFilter = "all" | CatalogState;
+
+/**
+ * Where a catalog item comes from: shipped with Argus, a community report
+ * (`community-reports/`), or a custom file the operator added (`data/plugins`).
+ */
+export type CatalogOrigin = "builtin" | "community" | "custom";
+export const CATALOG_ORIGINS: readonly CatalogOrigin[] = ["builtin", "community", "custom"];
+export const CATALOG_ORIGIN_LABEL: Record<CatalogOrigin, string> = {
+  builtin: "Official",
+  community: "Community",
+  custom: "Custom",
+};
 
 /** A job (report) or policy (automation) that runs a catalog item. */
 export type CatalogRunnerRef = {
@@ -49,15 +67,19 @@ export type CatalogReportInput = {
   tags?: string[];
   maturity?: "stable" | "preview";
   recommendedSchedule?: "hourly" | "daily" | "weekly";
-  recommendedGroup?: string;
   usageConcealmentNote?: boolean;
-  source?: "builtin" | "declarative";
+  prerequisites?: string[];
+  source?: "builtin" | "declarative" | "community";
   service?: string;
   icon?: PluginIconKey;
   dataSource?: PluginDataSource;
   metrics?: string[];
   author?: string;
+  /** Community reports: "What it finds" and "How to fix" from the report's `.md`. */
+  guide?: CatalogGuide;
 };
+
+export type CatalogGuide = { finds: string; fix: string[] };
 
 export type CatalogAutomationInput = {
   id: string;
@@ -74,6 +96,8 @@ export type CatalogAutomationInput = {
   dataSource: "graph-v1" | "graph-beta";
   tags: string[];
   pairedReportId: string | null;
+  prerequisites?: string[];
+  protects?: ("users" | "apps" | "breakGlass")[];
 };
 
 /** One row of the unified catalog. `key` is unique across both types. */
@@ -96,10 +120,19 @@ export type CatalogItem = {
   requiredPermissions: string[];
   recommendedSchedule: "hourly" | "daily" | "weekly";
   maturity: "stable" | "preview";
+  /** Licences or services the tenant needs; empty when none are declared. */
+  prerequisites: string[];
+  origin: CatalogOrigin;
   /** Automations only. */
   riskLevel?: AutomationRiskLevel;
+  /** Automations only: permissions that make the automation app tenant-admin grade (see `tier0-permissions.ts`). */
+  tier0Permissions?: string[];
+  /** Automations only: what it keeps off the protected accounts list in Settings. */
+  protects?: ("users" | "apps" | "breakGlass")[];
   recommendedMode?: "audit" | "enforce";
   pairedReportId?: string | null;
+  /** Community reports only. */
+  guide?: CatalogGuide;
 };
 
 export function catalogItemKey(type: CatalogItemType, id: string): string {
@@ -142,6 +175,9 @@ export function reportToCatalogItem(r: CatalogReportInput): CatalogItem {
     requiredPermissions: r.requiredPermissions,
     recommendedSchedule: r.recommendedSchedule ?? "weekly",
     maturity: r.maturity ?? "stable",
+    prerequisites: r.prerequisites ?? [],
+    origin: r.source === "community" ? "community" : r.source === "declarative" ? "custom" : "builtin",
+    ...(r.guide ? { guide: r.guide } : {}),
   };
 }
 
@@ -164,18 +200,26 @@ export function automationToCatalogItem(a: CatalogAutomationInput): CatalogItem 
     requiredPermissions: a.requiredPermissions,
     recommendedSchedule: a.recommendedSchedule,
     maturity: "stable",
+    prerequisites: a.prerequisites ?? [],
+    origin: "builtin",
     riskLevel: a.riskLevel,
+    tier0Permissions: tier0Permissions(a.requiredPermissions),
+    protects: a.protects ?? [],
     recommendedMode: a.recommendedMode,
     pairedReportId: a.pairedReportId,
   };
 }
 
-/** Reports first (registry order), then automations (registry order). */
+/**
+ * Built-in reports, then built-in automations (each in registry order), then
+ * community reports, then custom reports.
+ */
 export function mergeCatalogItems(
   reports: readonly CatalogReportInput[],
   automations: readonly CatalogAutomationInput[],
 ): CatalogItem[] {
-  return [...reports.map(reportToCatalogItem), ...automations.map(automationToCatalogItem)];
+  const all = [...reports.map(reportToCatalogItem), ...automations.map(automationToCatalogItem)];
+  return CATALOG_ORIGINS.flatMap((o) => all.filter((i) => i.origin === o));
 }
 
 export function catalogState(runners: readonly CatalogRunnerRef[] | undefined): CatalogState {
@@ -211,6 +255,7 @@ export type CatalogFilters = {
   type?: CatalogTypeFilter;
   category?: "all" | CatalogCategory;
   service?: string;
+  origin?: "all" | CatalogOrigin;
   state?: CatalogStateFilter;
   /** Restrict to these item keys (an active solution pack). */
   keys?: ReadonlySet<string> | null;
@@ -245,7 +290,9 @@ export function filterCatalogItems(
     if (filters.keys && !filters.keys.has(item.key)) return false;
     if (filters.type && filters.type !== "all" && item.type !== filters.type) return false;
     if (filters.category && filters.category !== "all" && item.category !== filters.category) return false;
-    if (filters.service && filters.service !== "all" && item.service !== filters.service) return false;
+    // Compare short labels: built-ins say "Microsoft Entra ID", community reports say "Entra ID".
+    if (filters.service && filters.service !== "all" && shortServiceLabel(item.service) !== shortServiceLabel(filters.service)) return false;
+    if (filters.origin && filters.origin !== "all" && item.origin !== filters.origin) return false;
     if (filters.previewOnly && item.maturity !== "preview") return false;
     if (filters.state && filters.state !== "all" && stateOf(item) !== filters.state) return false;
     if (q && !catalogSearchText(item).includes(q)) return false;
@@ -274,6 +321,7 @@ export type CatalogCounts = {
   types: Record<CatalogTypeFilter, number>;
   categories: Record<"all" | CatalogCategory, number>;
   states: Record<CatalogState, number>;
+  origins: Record<CatalogOrigin, number>;
 };
 
 export function countCatalogItems(
@@ -284,11 +332,13 @@ export function countCatalogItems(
     types: { all: items.length, report: 0, automation: 0 },
     categories: { all: items.length, identity: 0, security: 0, infrastructure: 0, custom: 0 },
     states: { automated: 0, paused: 0, available: 0 },
+    origins: { builtin: 0, community: 0, custom: 0 },
   };
   for (const item of items) {
     counts.types[item.type] += 1;
     counts.categories[item.category] += 1;
     counts.states[stateOf(item)] += 1;
+    counts.origins[item.origin] += 1;
   }
   return counts;
 }

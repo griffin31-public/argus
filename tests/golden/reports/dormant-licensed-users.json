@@ -1,0 +1,84 @@
+{
+  "requests": [
+    "GET /subscribedSkus?$select=skuId,skuPartNumber",
+    "GET /users?$select=id,displayName,userPrincipalName,accountEnabled,signInActivity,assignedLicenses,licenseAssignmentStates&$top=500"
+  ],
+  "count": 5,
+  "variables": {
+    "licensedUsers": 5,
+    "reviewCandidates": 5,
+    "dormantLicensed": 0,
+    "disabledLicensed": 1,
+    "unknownActivity": 5,
+    "thresholdDays": 45
+  },
+  "rows": [
+    {
+      "id": "u-1",
+      "user": "Active Alice",
+      "account": "alice@contoso.example",
+      "licenses": "SPE_E5",
+      "directLicenses": "—",
+      "groupLicenses": "—",
+      "accountEnabled": "true",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "recommendation": "Verify activity and license need. Missing data is not evidence of disuse."
+    },
+    {
+      "id": "u-2",
+      "user": "Dormant Dan",
+      "account": "dan@contoso.example",
+      "licenses": "SPE_E5, sku-unknown",
+      "directLicenses": "—",
+      "groupLicenses": "—",
+      "accountEnabled": "true",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "recommendation": "Verify activity and license need. Missing data is not evidence of disuse."
+    },
+    {
+      "id": "u-3",
+      "user": "never@contoso.example",
+      "account": "never@contoso.example",
+      "licenses": "SPE_E3",
+      "directLicenses": "—",
+      "groupLicenses": "—",
+      "accountEnabled": "true",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "recommendation": "Verify activity and license need. Missing data is not evidence of disuse."
+    },
+    {
+      "id": "u-4",
+      "user": "Disabled Dora",
+      "account": "dora@contoso.example",
+      "licenses": "SPE_E3",
+      "directLicenses": "—",
+      "groupLicenses": "—",
+      "accountEnabled": "false",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "recommendation": "Verify activity and license need. Missing data is not evidence of disuse."
+    },
+    {
+      "id": "u-6",
+      "user": "Boundary Ben",
+      "account": "ben@contoso.example",
+      "licenses": "SPE_E5",
+      "directLicenses": "—",
+      "groupLicenses": "—",
+      "accountEnabled": "unknown",
+      "activity": "unknown",
+      "lastSignIn": "unknown",
+      "recommendation": "Verify activity and license need. Missing data is not evidence of disuse."
+    }
+  ],
+  "rowKeys": [
+    "u-1",
+    "u-2",
+    "u-3",
+    "u-4",
+    "u-6"
+  ]
+}

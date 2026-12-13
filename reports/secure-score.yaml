@@ -1,0 +1,96 @@
+id: secure-score
+version: 1.1.0
+title: Secure Score Snapshot and Change
+summary: Secure Score and achieved control points from the first snapshot returned by Graph, with change direction when a dated prior snapshot is available. Points do not establish implementation status.
+category: security
+service: Microsoft Defender
+icon: defender
+dataSource: graph-v1
+metrics:
+  - Current vs max score
+  - Change since prior snapshot
+  - Control categories
+permissions:
+  - SecurityEvents.Read.All
+schedule: weekly
+group: Argus - Security Alerts
+tags:
+  - posture
+  - secure-score
+  - control-scores
+graph:
+  path: /security/secureScores
+  top: 7
+# The DSL cannot sort raw snapshots before selecting one or computing summary stats.
+enrich:
+  - { key: snapshotAge, ageDays: createdDateTime }
+unnest:
+  each: controlScores
+  only: first
+count: currentScore
+stats:
+  snapshots: { count: input }
+  _current: { pick: currentScore, from: input, default: unavailable }
+  _max: { pick: maxScore, from: input, default: unavailable }
+  _previous: { pick: currentScore, from: input, index: 1, default: unavailable }
+  _firstAge: { pick: snapshotAge, from: input, default: unavailable }
+  _secondAge: { pick: snapshotAge, from: input, index: 1, default: unavailable }
+  _delta: { difference: [_current, _previous] }
+  _deltaRounded: { difference: [_current, _previous], round: true }
+  currentScore: { pick: currentScore, from: input, default: unavailable, round: true }
+  maxScore: { pick: maxScore, from: input, default: unavailable, round: true }
+  pctOfMax: { percent: [_current, _max] }
+  previousScore: { pick: currentScore, from: input, index: 1, default: unavailable, round: true }
+  # Kept for templates that show the change.
+  scoreDelta:
+    cases:
+      - { when: [{ field: _previous, equals: unavailable }], value: unavailable }
+      - { else: true, field: _deltaRounded }
+  scoreTrend:
+    cases:
+      - { when: [{ field: _previous, equals: unavailable }], value: unavailable }
+      - { when: [{ field: _firstAge, equals: unavailable }], value: unavailable }
+      - { when: [{ field: _secondAge, equals: unavailable }], value: unavailable }
+      - { when: [{ field: _firstAge, atLeast: _secondAge }], value: unavailable }
+      - { when: [{ field: _delta, equals: 0 }], value: flat }
+      - { when: [{ field: _delta, greaterThan: 0 }], value: up }
+      - { else: true, value: down }
+  peerAvg: { pick: "averageComparativeScores[basis=AllTenants].averageScore", from: input, default: unavailable, round: true }
+  identityControls: { sum: score, where: [{ field: controlCategory, equals: Identity }], round: true }
+  dataControls: { sum: score, where: [{ field: controlCategory, equals: Data }], round: true }
+  deviceControls: { sum: score, where: [{ field: controlCategory, equals: Device }], round: true }
+  appsControls: { sum: score, where: [{ field: controlCategory, equals: Apps }], round: true }
+  infrastructureControls: { sum: score, where: [{ field: controlCategory, equals: Infrastructure }], round: true }
+  activeUsers: { pick: activeUserCount, from: input, default: 0 }
+  licensedUsers: { pick: licensedUserCount, from: input, default: 0 }
+  enabledServices: { pick: enabledServices, from: input, default: "—" }
+  snapshotDate: { pick: createdDateTime, from: input, format: date, default: "—" }
+  comparisonDate: { pick: createdDateTime, from: input, index: 1, format: date, default: unavailable }
+display:
+  # Lowest-scoring controls first.
+  sort: [{ field: score }, { field: controlName }]
+columns:
+  - { key: category, field: controlCategory }
+  - { key: control, field: controlName }
+  - { key: score, field: score }
+  - { key: description, field: description, format: text, default: "—", defaultOnEmpty: true }
+rowKey: "{{control}}"
+
+fixture:
+  value:
+    - id: ss-1
+      currentScore: 140
+      maxScore: 200
+      createdDateTime: 2026-11-24T00:00:00Z
+      activeUserCount: 120
+      licensedUserCount: 100
+      enabledServices:
+        - HasExchangeOnline
+      averageComparativeScores:
+        - basis: AllTenants
+          averageScore: 110
+      controlScores:
+        - controlCategory: Identity
+          controlName: RequireMFAForAdmins
+          score: 0
+          description: Review multifactor authentication for privileged roles.

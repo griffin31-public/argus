@@ -1,18 +1,18 @@
 import { describe, test, expect } from "bun:test";
-import {
-  riskyUsersReport,
-  mfaRegistrationReport,
-  licenseUtilizationReport,
-  appSecretsExpiryReport,
-} from "../src/services/reports/catalog";
 import { listReports, getReport } from "../src/services/reports/registry";
 import type { GraphTransport } from "../src/services/graph/client";
+import { requireReport } from "../src/services/reports/registry";
+
+const appSecretsExpiryReport = requireReport("app-secrets-expiry");
+const licenseUtilizationReport = requireReport("license-utilization");
+const mfaRegistrationReport = requireReport("mfa-registration");
+const riskyUsersReport = requireReport("risky-users");
 
 const tx = (rows: unknown[]): GraphTransport => ({ get: async () => ({ value: rows as never[], latencyMs: 1 }) });
 
 describe("registry", () => {
   test("registers the full catalog", () => {
-    expect(listReports().length).toBe(26);
+    expect(listReports().filter((r) => r.source === "builtin").length).toBe(28);
     expect(getReport("risky-users")).toBeDefined();
     expect(getReport("nope")).toBeUndefined();
   });
@@ -48,12 +48,14 @@ describe("mfa-registration", () => {
 describe("license-utilization", () => {
   test("computes available + overprovisioned", () => {
     const s = licenseUtilizationReport.summarize([
-      { skuPartNumber: "E3", prepaidUnits: { enabled: 100 }, consumedUnits: 80 },
-      { skuPartNumber: "E5", prepaidUnits: { enabled: 10 }, consumedUnits: 12 },
+      { skuPartNumber: "E3", appliesTo: "User", capabilityStatus: "Enabled", prepaidUnits: { enabled: 100 }, consumedUnits: 80 },
+      { skuPartNumber: "E5", appliesTo: "User", capabilityStatus: "Enabled", prepaidUnits: { enabled: 10 }, consumedUnits: 12 },
     ]);
     expect(s.variables.totalEnabled).toBe(110);
-    expect(s.variables.available).toBe(18);
-    expect(s.count).toBe(1); // E5 overprovisioned
+    // Headroom per SKU, not netted: E5's shortage doesn't eat E3's free seats.
+    expect(s.variables.available).toBe(20);
+    expect(s.variables.overageSeats).toBe(2);
+    expect(s.count).toBe(1); // E5 over-assigned
   });
 });
 

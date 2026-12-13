@@ -12,7 +12,8 @@ import { getClientIp } from "@/lib/request-origin";
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  currentPassword: z.string().min(1).max(256),
+  // Not needed right after a one-time password sign-in.
+  currentPassword: z.string().max(256).optional(),
   newPassword: z.string().min(1).max(256),
 });
 

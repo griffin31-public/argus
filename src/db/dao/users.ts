@@ -1,6 +1,10 @@
-import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "../client";
+import { isEmailAddress } from "../../lib/email";
+import { alertsDao } from "./alerts";
 import { users, type User, type UserRole } from "../schema";
+
+export { isEmailAddress };
 
 const nowIso = () => new Date().toISOString();
 
@@ -9,21 +13,13 @@ export function normalizeUsername(raw: string): string {
   return raw.trim().toLowerCase();
 }
 
-/** Loose shape check: enough to tell an address from a plain username. */
-export function isEmailAddress(s: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(s);
-}
-
 /** Safe-to-show user fields (never the password hash). */
 export type UserSummary = Omit<User, "passwordHash">;
 
 export interface NewUserOptions {
   role?: UserRole;
-  authSource?: User["authSource"];
-  entraOid?: string | null;
   displayName?: string | null;
   email?: string | null;
-  invitedAt?: string | null;
   mustChangePassword?: boolean;
 }
 
@@ -35,15 +31,10 @@ const summaryColumns = {
   lastLoginAt: users.lastLoginAt,
   role: users.role,
   disabledAt: users.disabledAt,
-  authSource: users.authSource,
-  entraOid: users.entraOid,
   displayName: users.displayName,
   email: users.email,
-  invitedAt: users.invitedAt,
   mustChangePassword: users.mustChangePassword,
   sessionsRevokedAt: users.sessionsRevokedAt,
-  selfResetEnabled: users.selfResetEnabled,
-  recoveryEmail: users.recoveryEmail,
 };
 
 export const usersDao = {
@@ -51,24 +42,20 @@ export const usersDao = {
     return getDb().select({ n: sql<number>`count(*)` }).from(users).get()?.n ?? 0;
   },
 
-  /**
-   * Admins that can actually sign in (enabled, and not a pending Microsoft invitation):
-   * the last one must never be removed, disabled or demoted.
-   */
+  /** Enabled admins: the last one must never be removed, disabled or demoted. */
   countActiveAdmins(): number {
     return (
       getDb()
         .select({ n: sql<number>`count(*)` })
         .from(users)
-        .where(
-          and(
-            eq(users.role, "admin"),
-            isNull(users.disabledAt),
-            or(eq(users.authSource, "local"), isNotNull(users.lastLoginAt)),
-          ),
-        )
+        .where(and(eq(users.role, "admin"), isNull(users.disabledAt)))
         .get()?.n ?? 0
     );
+  },
+
+  /** Has any account ever signed in? (The sign-in page's first-run hint.) */
+  anyoneSignedIn(): boolean {
+    return Boolean(getDb().select({ id: users.id }).from(users).where(isNotNull(users.lastLoginAt)).limit(1).get());
   },
 
   findByUsername(username: string): User | undefined {
@@ -79,15 +66,9 @@ export const usersDao = {
     return getDb().select().from(users).where(eq(users.id, id)).get();
   },
 
-  findByEntraOid(oid: string): User | undefined {
-    return getDb().select().from(users).where(eq(users.entraOid, oid)).get();
-  },
-
   create(username: string, passwordHash: string, opts: NewUserOptions = {}): User {
     const name = normalizeUsername(username);
-    // `email` is the only address Argus mails. A password account named by an address gets it.
-    const isLocal = (opts.authSource ?? "local") === "local";
-    const email = opts.email ?? (isLocal && isEmailAddress(name) ? name : null);
+    const email = opts.email ?? null;
     return getDb()
       .insert(users)
       .values({
@@ -95,11 +76,8 @@ export const usersDao = {
         username: name,
         passwordHash,
         role: opts.role ?? "admin",
-        authSource: opts.authSource ?? "local",
-        entraOid: opts.entraOid ?? null,
         displayName: opts.displayName ?? null,
         email,
-        invitedAt: opts.invitedAt ?? null,
         mustChangePassword: opts.mustChangePassword ?? false,
       })
       .returning()
@@ -108,7 +86,7 @@ export const usersDao = {
 
   update(
     id: string,
-    patch: Partial<Pick<User, "role" | "disabledAt" | "displayName" | "email" | "username" | "invitedAt" | "mustChangePassword" | "selfResetEnabled" | "recoveryEmail">>,
+    patch: Partial<Pick<User, "role" | "disabledAt" | "displayName" | "email" | "username" | "mustChangePassword">>,
   ): User | undefined {
     return getDb()
       .update(users)
@@ -134,9 +112,20 @@ export const usersDao = {
 
   delete(id: string): void {
     getDb().delete(users).where(eq(users.id, id)).run();
+    alertsDao.forgetUser(id);
   },
 
   list(): UserSummary[] {
     return getDb().select(summaryColumns).from(users).orderBy(users.username).all();
+  },
+
+  /** Email of each enabled user with an address, optionally limited to `ids`. */
+  activeEmails(ids?: readonly string[]): Map<string, string> {
+    if (ids && ids.length === 0) return new Map();
+    const filter = ids
+      ? and(inArray(users.id, [...ids]), isNotNull(users.email), isNull(users.disabledAt))
+      : and(isNotNull(users.email), isNull(users.disabledAt));
+    const rows = getDb().select({ id: users.id, email: users.email }).from(users).where(filter).all();
+    return new Map(rows.flatMap((u) => (u.email ? [[u.id, u.email] as [string, string]] : [])));
   },
 };

@@ -1,13 +1,5 @@
-import { AppShell } from "@/components/app-shell";
-import { SettingsNav } from "@/components/settings-nav";
+import { SettingsFrame } from "@/components/settings-frame";
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <AppShell title="Settings">
-      <div className="mx-auto max-w-3xl">
-        <SettingsNav />
-        {children}
-      </div>
-    </AppShell>
-  );
+  return <SettingsFrame>{children}</SettingsFrame>;
 }

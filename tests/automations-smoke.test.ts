@@ -46,22 +46,25 @@ function fakeGraph(fixture: (path: string) => unknown) {
 }
 
 const BG = "22222222-2222-2222-2222-222222222222";
+const BG_2 = "22222222-2222-2222-2222-222222222223";
 const CA1 = "33333333-3333-3333-3333-333333333333";
 const ADMIN_OK = "44444444-4444-4444-4444-444444444444";
+const ADMIN_OK_2 = "44444444-4444-4444-4444-444444444445";
 const GA = "62e90394-69f5-4237-9190-012177145e10";
 
 const PARAM_OVERRIDES: Record<string, Record<string, unknown>> = {
-  "break-glass-ca-exclusion-guardrail": { breakGlassUsers: [BG] },
+  "break-glass-ca-exclusion-guardrail": { breakGlassUsers: [BG, BG_2] },
   "ca-baseline-and-named-location-guardrail": { enforcedEnabledPolicyIds: [CA1] },
-  "privileged-role-drift-guard": { approvedPrincipalIds: [ADMIN_OK] },
+  "privileged-role-drift-guard": { approvedPrincipalIds: [ADMIN_OK, ADMIN_OK_2] },
   "ownerless-m365-group-remediation": { fallbackOwnerUserId: ADMIN_OK },
   "joiner-mover-group-sync": { rules: [`department=Sales => ${GROUP}`] },
   "unsupported-os-lifecycle": { targetGroupId: GROUP },
+  "stale-device-hygiene": { retireIntuneAfterDays: 90 },
 };
 
 const quietDeps = {
   canSendEmail: false,
-  resolveRecipients: async () => ({ emails: [], groups: [], warnings: [] }) as never,
+  resolveRecipients: () => [],
   dispatchWebhooks: async () => [],
 };
 
@@ -101,9 +104,12 @@ describe("automation smoke: every catalog automation through the real engine", (
       expect(enforce.failedCount).toBe(0);
       const enforced = automationActionsDao.forRun(enforce.id);
       expect(enforced).toHaveLength(enforce.plannedCount);
-      expect(enforce.appliedCount).toBe(enforce.plannedCount - enforced.filter((a) =>
-        a.actionType === "report_stale_entra_device" && a.status === "skipped",
-      ).length);
+      for (const a of enforced) {
+        const p = planned.actions.find((x) => x.targetId === a.targetId && x.actionType === a.actionType && x.targetLabel === a.targetLabel);
+        expect(p).toBeDefined();
+        expect(a.status).toBe(p?.reportOnly ? "skipped" : "applied");
+      }
+      expect(enforce.appliedCount).toBe(planned.actions.filter((a) => !a.reportOnly).length);
       expect(g.writes.length).toBeGreaterThan(0);
 
       // 3. Rollback: every reversible change rolls back cleanly.
@@ -132,6 +138,8 @@ const GUEST = {
 
 function FIXTURE(path: string): unknown {
   const p = path.split("?")[0];
+  if (p === `/users/${ADMIN_OK}`) return { id: ADMIN_OK, userPrincipalName: "admin@contoso.com", accountEnabled: true, userType: "Member" };
+  if (p === `/users/${BG}` || p === `/users/${BG_2}`) return { id: p.slice(7), userPrincipalName: "bg@contoso.com", accountEnabled: true };
   if (p === "/identity/conditionalAccess/policies")
     return [{ id: CA1, displayName: "Require MFA", state: "enabled", conditions: { users: { includeUsers: ["All"], excludeUsers: [] } } }];
   if (p.startsWith("/identity/conditionalAccess/policies/")) return { id: CA1, displayName: "Require MFA", state: "disabled" };
@@ -140,13 +148,16 @@ function FIXTURE(path: string): unknown {
   if (p === "/roleManagement/directory/roleAssignments")
     return [
       { id: "ra-ok", principalId: ADMIN_OK, roleDefinitionId: GA },
-      { id: "ra-bad", principalId: "u-member", roleDefinitionId: GA, principal: { userPrincipalName: "m@contoso.com" } },
+      { id: "ra-ok-2", principalId: ADMIN_OK_2, roleDefinitionId: GA },
+      { id: "ra-bad", principalId: "u-rogue", roleDefinitionId: GA, principal: { userPrincipalName: "rogue@contoso.com" } },
     ];
   if (p === "/identityProtection/riskyUsers")
     return [{ id: "u-member", userPrincipalName: "m@contoso.com", riskLevel: "high", riskState: "atRisk" }];
   if (p === "/identityProtection/riskyServicePrincipals")
     return [{ id: "sp-risky", appId: "app-risky", displayName: "Risky SP", riskLevel: "high", riskState: "atRisk" }];
   if (p === "/organization") return [{ id: "org-1", verifiedDomains: [{ name: "contoso.com", isDefault: true }] }];
+  if (p === "/servicePrincipals/sp-risky") return { id: "sp-risky", appId: "app-risky", displayName: "Risky SP", accountEnabled: true, appOwnerOrganizationId: "ext-tenant", servicePrincipalType: "Application" };
+  if (p === "/servicePrincipals/sp-graph") return { id: "sp-graph", appId: "00000003-0000-0000-c000-000000000000", displayName: "Microsoft Graph" };
   if (p === "/oauth2PermissionGrants")
     return [{ id: "grant-1", clientId: "sp-evil", consentType: "Principal", principalId: "u-member", resourceId: "sp-graph", scope: "Mail.ReadWrite Mail.Send Files.ReadWrite.All offline_access" }];
   if (p === "/subscribedSkus") return [{ skuId: "sku-e5", skuPartNumber: "SPE_E5" }, { skuId: "sku-cop", skuPartNumber: "Microsoft_365_Copilot" }];
@@ -181,7 +192,7 @@ describe("stale Entra device deletion safety", () => {
   }
 
   test("existing Enforce policies retire Intune devices and only report Entra findings", async () => {
-    const p = makePolicy({ deleteEntraAfterDays: 120, excludedDeviceNames: ["KIOSK"] });
+    const p = makePolicy({ retireIntuneAfterDays: 90, deleteEntraAfterDays: 120, excludedDeviceNames: ["KIOSK"] });
     const g = fakeGraph((path) => {
       if (!path.startsWith("/devices?")) return FIXTURE(path);
       const stale = { approximateLastSignInDateTime: daysAgo(150) };
@@ -198,7 +209,7 @@ describe("stale Entra device deletion safety", () => {
     const audit = await runAutomationPolicy(p, { ...quietDeps, transport: g.transport, modeOverride: "audit" });
     expect(audit.status).toBe("drift_detected");
     expect(g.writes).toEqual([]);
-    const findings = automationActionsDao.forRun(audit.id).filter((a) => a.targetType === "entraDevice");
+    const findings = automationActionsDao.forRun(audit.id).filter((a) => a.targetType === "device");
     expect(findings.map((a) => a.targetId).sort()).toEqual(["stale-a", "stale-b"]);
     for (const row of findings) {
       expect(row).toMatchObject({ actionType: "report_stale_entra_device", status: "planned", afterState: null, rollbackPayload: null });
@@ -234,7 +245,7 @@ describe("stale Entra device deletion safety", () => {
     const def = getAutomation("stale-device-hygiene")!;
     const g = fakeGraph(FIXTURE);
     await expect(def.apply(g.transport, {
-      targetType: "entraDevice",
+      targetType: "device",
       targetId: "obj-1",
       targetLabel: "Old PC",
       actionType: "delete_stale_entra_device",
@@ -254,7 +265,7 @@ describe("stale Entra device deletion safety", () => {
     const id = crypto.randomUUID();
     const rollbackPayload = { method: "POST" as const, path: "/directory/deletedItems/obj-1/restore", description: "Old unverified restore" };
     automationRunsDao.finalize(run.id, { endedAt: timestamp }, [], [{
-      id, runId: run.id, policyId: p.id, targetType: "entraDevice", targetId: "obj-1", targetLabel: "Old PC",
+      id, runId: run.id, policyId: p.id, targetType: "device", targetId: "obj-1", targetLabel: "Old PC",
       actionType: "delete_stale_entra_device", status: "applied", reason: "Legacy run",
       beforeState: {}, afterState: { deletedToRecycleBin: true }, rollbackPayload, createdAt: timestamp,
     }]);
@@ -286,7 +297,8 @@ describe("queued Enforce interruptions", () => {
         name: "Interruption test", automationType: "inactive-user-disable", mode: "enforce",
         params: {}, scheduleType: "manual", maxActionsPerRun: 3,
       });
-      const g = fakeGraph(() => ["first", "second", "third"].map((id) => ({ ...MEMBER, id })));
+      // Only the user read answers; role and group reads find no admins.
+      const g = fakeGraph((path) => (path.startsWith("/users") ? ["first", "second", "third"].map((id) => ({ ...MEMBER, id })) : []));
       let secondStarted!: () => void;
       let finishSecond!: () => void;
       const inFlight = new Promise<void>((resolve) => { secondStarted = resolve; });

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Segmented, Select, Skeleton, Textarea } from "@/components/ui/primitives";
+import { Input, Label, Select, Skeleton, Textarea } from "@/components/ui/primitives";
+import { PanelSection } from "@/components/ui/side-panel";
+import { CoveringAlerts } from "@/components/alerts/covering-alerts";
 import { useToast } from "@/components/ui/toast";
 import { PRESET_KEYS, describeSchedule } from "@/lib/schedule";
-import { cn } from "@/lib/utils";
 import { agentApi, type Agent, type AgentsIndex, type AgentToolId } from "./shared";
 
 type ScheduleType = "manual" | "preset" | "cron";
@@ -21,9 +21,6 @@ interface FormState {
   scheduleType: ScheduleType;
   schedulePreset: string;
   cronExpression: string;
-  recipients: string;
-  recipientGroupIds: string[];
-  notifyOn: Agent["notifyOn"];
 }
 
 const EMPTY: FormState = {
@@ -37,32 +34,34 @@ const EMPTY: FormState = {
   scheduleType: "manual",
   schedulePreset: "weekly",
   cronExpression: "0 8 * * 1",
-  recipients: "",
-  recipientGroupIds: [],
-  notifyOn: "findings_only",
 };
 
-function chip(selected: boolean) {
-  return cn(
-    "rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
-    selected ? "border-primary bg-primary/15 text-fg" : "border-border/60 bg-surface text-fg-muted hover:border-border hover:text-fg",
-  );
-}
-
-/** Create or edit an investigation. */
-export function AgentForm({ agentId }: { agentId?: string }) {
-  const router = useRouter();
+/**
+ * Create or edit an investigation, inside the side panel (`AgentPanel`). The panel footer's
+ * button submits it through `formId`; `onBusyChange` tells the footer while it saves.
+ */
+export function AgentForm({
+  agentId,
+  formId = "agent-form",
+  onBusyChange,
+  onSaved,
+}: {
+  agentId?: string;
+  formId?: string;
+  onBusyChange?: (busy: boolean) => void;
+  onSaved: (id: string) => void;
+}) {
   const toast = useToast();
   const [meta, setMeta] = useState<AgentsIndex | null>(null);
-  const [groups, setGroups] = useState<{ id: string; name: string; memberCount: number }[]>([]);
   const [v, setV] = useState<FormState>(EMPTY);
   const [loaded, setLoaded] = useState(!agentId);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Alerts ticked before the investigation exists; sent in POST /api/agents on create.
+  const [alertIds, setAlertIds] = useState<string[]>([]);
 
   useEffect(() => {
     void agentApi<AgentsIndex>("/api/agents").then(setMeta).catch(() => undefined);
-    void agentApi<{ id: string; name: string; memberCount: number }[]>("/api/recipient-groups").then(setGroups).catch(() => undefined);
     if (agentId) {
       void agentApi<{ agent: Agent }>(`/api/agents/${agentId}`).then(({ agent: a }) => {
         setV({
@@ -76,14 +75,13 @@ export function AgentForm({ agentId }: { agentId?: string }) {
           scheduleType: a.scheduleType,
           schedulePreset: a.schedulePreset ?? "weekly",
           cronExpression: a.cronExpression ?? "0 8 * * 1",
-          recipients: a.recipients.join(", "),
-          recipientGroupIds: a.recipientGroupIds,
-          notifyOn: a.notifyOn,
         });
         setLoaded(true);
       });
     }
   }, [agentId]);
+
+  useEffect(() => onBusyChange?.(saving), [saving, onBusyChange]);
 
   const set = <K extends keyof FormState>(k: K, val: FormState[K]) => setV((s) => ({ ...s, [k]: val }));
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
@@ -102,9 +100,7 @@ export function AgentForm({ agentId }: { agentId?: string }) {
       scheduleType: v.scheduleType,
       schedulePreset: v.scheduleType === "preset" ? v.schedulePreset : null,
       cronExpression: v.scheduleType === "cron" ? v.cronExpression : null,
-      recipients: v.recipients.split(",").map((s) => s.trim()).filter(Boolean),
-      recipientGroupIds: v.recipientGroupIds,
-      notifyOn: v.notifyOn,
+      ...(!agentId && alertIds.length > 0 ? { alertIds } : {}),
     };
     try {
       const res = await fetch(agentId ? `/api/agents/${agentId}` : "/api/agents", {
@@ -119,22 +115,28 @@ export function AgentForm({ agentId }: { agentId?: string }) {
         return;
       }
       toast.push(agentId ? "Investigation saved" : "Investigation created", "success");
-      router.push(`/agents/${b.data.id}`);
+      onSaved(b.data.id);
     } finally {
       setSaving(false);
     }
   }
 
   if (!loaded || !meta) return <Skeleton className="h-96" />;
-  const err = (k: string) => errors[k] && <p className="mt-1 text-[11px] text-danger">{errors[k]}</p>;
+  const err = (k: string) => errors[k] && <p className="mt-1 text-[12px] text-danger">{errors[k]}</p>;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5" data-testid="agent-form">
-      <Card>
-        <CardHeader>
-          <CardTitle>What to investigate</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+    <form
+      id={formId}
+      className="space-y-6"
+      data-testid="agent-form"
+      aria-label={agentId ? "Edit investigation" : "New investigation"}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!saving) void save();
+      }}
+    >
+      <PanelSection title="What to investigate">
+        <div className="space-y-4">
           <div>
             <Label htmlFor="agent-name">Name</Label>
             <Input id="agent-name" value={v.name} onChange={(e) => set("name", e.target.value)} placeholder="Weekly admin access review" data-testid="agent-name" />
@@ -154,20 +156,17 @@ export function AgentForm({ agentId }: { agentId?: string }) {
               placeholder={"Find admins without MFA and admins who have not signed in for 60 days.\nRank: no MFA = critical, stale = medium."}
               data-testid="agent-instructions"
             />
-            <p className="mt-1 text-[11px] text-fg-muted/60">
+            <p className="mt-1 text-[12px] text-fg-muted/60">
               Write it like a task for a colleague: what to check, which data to use, and how serious each kind of issue is.
             </p>
             {err("instructions")}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </PanelSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Tools</CardTitle>
-          <span className="text-[11px] text-fg-muted">Everything is read-only</span>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <PanelSection title="Tools" className="border-t border-border-subtle pt-5">
+        <p className="text-xs text-fg-muted">Everything is read-only.</p>
+        <div className="space-y-4">
           <div>
             <Label htmlFor="agent-model-connection">Model connection</Label>
             <Select id="agent-model-connection" value={v.modelConnectionId} onChange={(e) => set("modelConnectionId", e.target.value)}>
@@ -188,12 +187,12 @@ export function AgentForm({ agentId }: { agentId?: string }) {
                   type="checkbox"
                   checked={v.tools.includes(t)}
                   onChange={() => set("tools", toggle(v.tools, t))}
-                  className="mt-0.5 h-4 w-4 accent-accent"
+                  className="mt-0.5 h-4 w-4 accent-primary"
                   data-testid={`agent-tool-${t}`}
                 />
                 <span>
                   <span className="text-sm text-fg">{meta.tools[t].label}</span>
-                  <span className="mt-0.5 block text-[11px] text-fg-muted/70">{meta.tools[t].description}</span>
+                  <span className="mt-0.5 block text-[12px] text-fg-muted/70">{meta.tools[t].description}</span>
                 </span>
               </label>
             ))}
@@ -202,12 +201,18 @@ export function AgentForm({ agentId }: { agentId?: string }) {
           {v.tools.includes("run_report") && (
             <div>
               <Label className="mb-1">Reports it may run</Label>
-              <p className="mb-2 text-[11px] text-fg-muted/60">None selected means any report.</p>
-              <div className="flex flex-wrap gap-1.5" data-testid="agent-reports">
+              <p className="mb-2 text-[12px] text-fg-muted/60">None selected means any report.</p>
+              <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-md border border-border-subtle bg-surface px-3 py-2.5" data-testid="agent-reports">
                 {meta.reports.map((r) => (
-                  <button key={r.id} type="button" className={chip(v.reportIds.includes(r.id))} onClick={() => set("reportIds", toggle(v.reportIds, r.id))}>
+                  <label key={r.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-fg">
+                    <input
+                      type="checkbox"
+                      checked={v.reportIds.includes(r.id)}
+                      onChange={() => set("reportIds", toggle(v.reportIds, r.id))}
+                      className="h-4 w-4 accent-primary"
+                    />
                     {r.name}
-                  </button>
+                  </label>
                 ))}
               </div>
             </div>
@@ -223,27 +228,24 @@ export function AgentForm({ agentId }: { agentId?: string }) {
               onChange={(e) => set("maxSteps", Number(e.target.value) || 12)}
             />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </PanelSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Schedule and email</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2.5 rounded-lg border border-border/50 bg-surface-2/30 p-3.5">
-            <div className="flex items-center justify-between">
-              <Label className="mb-0">Schedule</Label>
-              <Segmented<ScheduleType>
+      <PanelSection title="Schedule" className="border-t border-border-subtle pt-5">
+        <div className="space-y-4">
+          <div className="space-y-2.5">
+            <div>
+              <Label htmlFor="agent-schedule-type">Schedule</Label>
+              <Select
+                id="agent-schedule-type"
                 value={v.scheduleType}
-                onChange={(t) => set("scheduleType", t)}
-                testIdPrefix="agent-"
-                options={[
-                  { value: "manual", label: "On demand" },
-                  { value: "preset", label: "Preset" },
-                  { value: "cron", label: "Custom cron" },
-                ]}
-              />
+                onChange={(e) => set("scheduleType", e.target.value as ScheduleType)}
+                data-testid="agent-schedule-type"
+              >
+                <option value="manual">On demand</option>
+                <option value="preset">Preset</option>
+                <option value="cron">Custom cron</option>
+              </Select>
             </div>
             {v.scheduleType === "preset" && (
               <Select value={v.schedulePreset} onChange={(e) => set("schedulePreset", e.target.value)} data-testid="agent-preset">
@@ -264,47 +266,10 @@ export function AgentForm({ agentId }: { agentId?: string }) {
             {err("cronExpression")}
           </div>
 
-          <div>
-            <Label htmlFor="agent-notify">Email the findings</Label>
-            <Select id="agent-notify" value={v.notifyOn} onChange={(e) => set("notifyOn", e.target.value as FormState["notifyOn"])}>
-              <option value="findings_only">Only when something is found (or the run fails)</option>
-              <option value="always">After every run</option>
-              <option value="never">Never</option>
-            </Select>
-          </div>
-          {v.notifyOn !== "never" && (
-            <>
-              <div>
-                <Label htmlFor="agent-recipients">Recipients <span className="text-fg-muted/50">(comma-separated)</span></Label>
-                <Input id="agent-recipients" value={v.recipients} onChange={(e) => set("recipients", e.target.value)} placeholder="secops@contoso.com" />
-                <p className="mt-1 text-[11px] text-fg-muted/60">Empty uses the global default recipients from Settings.</p>
-                {err("recipients")}
-              </div>
-              {groups.length > 0 && (
-                <div>
-                  <Label className="mb-1.5">Recipient groups</Label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {groups.map((g) => (
-                      <button key={g.id} type="button" className={chip(v.recipientGroupIds.includes(g.id))} onClick={() => set("recipientGroupIds", toggle(v.recipientGroupIds, g.id))}>
-                        {g.name} ({g.memberCount})
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
+        </div>
+      </PanelSection>
 
-      <div className="flex items-center gap-2">
-        <Button onClick={() => void save()} disabled={saving} data-testid="agent-save">
-          {saving ? "Saving…" : agentId ? "Save changes" : "Create investigation"}
-        </Button>
-        <Button variant="ghost" onClick={() => router.back()}>
-          Cancel
-        </Button>
-      </div>
-    </div>
+      <CoveringAlerts key={agentId ?? "new"} kind="investigation" id={agentId} picked={alertIds} onPickedChange={setAlertIds} />
+    </form>
   );
 }

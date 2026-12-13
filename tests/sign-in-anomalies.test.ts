@@ -1,5 +1,8 @@
 import { test, expect, describe } from "bun:test";
-import { signInAnomaliesReport, type SignIn } from "../src/services/reports/sign-in-anomalies";
+import { requireReport } from "../src/services/reports/registry";
+
+const signInAnomaliesReport = requireReport("sign-in-anomalies");
+type SignIn = Record<string, unknown>;
 
 describe("sign-in-anomalies summarize", () => {
   const rows: SignIn[] = [
@@ -22,7 +25,7 @@ describe("sign-in-anomalies summarize", () => {
   test("decodes known error codes + recommendation, and never emits placeholder garble", () => {
     const out = signInAnomaliesReport.summarize(rows).rows ?? [];
     const consent = out.find((r) => r.user === "a@x");
-    expect(consent?.reason).toBe("App needs admin consent");
+    expect(consent?.reason).toBe("Consent is required");
     expect(String(consent?.recommendation)).toContain("consent");
     // Unmapped code whose raw reason has a placeholder → clean code reference, not garble.
     const weird = out.find((r) => r.user === "c@x");

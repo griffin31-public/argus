@@ -141,10 +141,13 @@ const EVENT_LABEL: Record<string, string> = {
   "user.enable": "User enabled",
   "user.role_change": "Role changed",
   "user.password_reset": "Password reset",
+  "user.email_change": "Email changed",
+  "user.sessions_revoked": "Signed out everywhere",
+  "auth.first_admin": "Admin account created",
 };
 
 /** "permission_grant" → "Permission grant" for actions without a label. */
-function humanize(action: string): string {
+export function humanize(action: string): string {
   const s = action.replace(/[._]+/g, " ").trim();
   return s ? s[0]!.toUpperCase() + s.slice(1) : action;
 }

@@ -83,13 +83,13 @@ describe("exchangeCodeForToken", () => {
   const errFetch = (async () => ({ ok: false, status: 400, json: async () => ({ error: "invalid_grant", error_description: "bad code" }) })) as unknown as typeof fetch;
 
   test("returns the access token on success", async () => {
-    const t = await exchangeCodeForToken({ tenantId: "t", clientId: "c", clientSecret: "s", code: "x", redirectUri: "r" }, { fetch: okFetch });
+    const t = await exchangeCodeForToken({ tenantId: "t", clientId: "c", clientSecret: "s", code: "x", redirectUri: "r", codeVerifier: "v" }, { fetch: okFetch });
     expect(t).toBe(fixtureToken);
   });
 
   test("throws a clear error on failure", async () => {
     await expect(
-      exchangeCodeForToken({ tenantId: "t", clientId: "c", clientSecret: "s", code: "x", redirectUri: "r" }, { fetch: errFetch }),
+      exchangeCodeForToken({ tenantId: "t", clientId: "c", clientSecret: "s", code: "x", redirectUri: "r", codeVerifier: "v" }, { fetch: errFetch }),
     ).rejects.toThrow(/bad code/);
   });
 });

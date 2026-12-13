@@ -3,38 +3,38 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { IconAlert } from "@/components/icons";
-import { Card, CardContent, CardHeader, CardTitle, Button, Input, Label, Segmented, Select } from "@/components/ui/primitives";
-import { ThemePicker } from "@/components/theme-picker";
-import { BackupImportPreview, type ImportPreviewData } from "@/components/backup-import-preview";
+import { Button, Input, Label, Select } from "@/components/ui/primitives";
+import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
+import { SettingsGroup, SettingsRow } from "@/components/ui/settings-rows";
+import { ApiTokensAdmin } from "@/components/api-tokens-admin";
+import { ProtectedAccountsPanel } from "@/components/protected-accounts-card";
+import { ARGUS_LOGO_PNG } from "@/services/report-engine/argus-logo";
+
+const LOGO_MAX_BYTES = 200 * 1024;
+const LOGO_MIME_TYPES = ["image/png", "image/jpeg", "image/gif"];
 
 interface GeneralState {
-  globalRecipients: string;
-  globalRecipientGroupIds: string[];
-  adminContacts: string;
   timezone: string;
   retentionDays: string;
   fromAddress: string;
   replyTo: string;
   organizationDisplayName: string;
   detectedOrganizationName: string;
+  organizationLogo: string | null;
   alertThreshold: string;
-  suppressEmptyReports: boolean;
   appVersion: string;
   masterKeyPresent: boolean;
 }
 
 const EMPTY: GeneralState = {
-  globalRecipients: "",
-  globalRecipientGroupIds: [],
-  adminContacts: "",
   timezone: "UTC",
   retentionDays: "90",
   fromAddress: "",
   replyTo: "",
   organizationDisplayName: "",
   detectedOrganizationName: "",
+  organizationLogo: null,
   alertThreshold: "0",
-  suppressEmptyReports: true,
   appVersion: "—",
   masterKeyPresent: true,
 };
@@ -90,21 +90,15 @@ function describeWindow(w: MaintenanceWindowRow): string {
   return `${w.startsAt?.slice(0, 16).replace("T", " ") ?? ""} → ${w.endsAt?.slice(0, 16).replace("T", " ") ?? ""}`;
 }
 
-function parseList(s: string): string[] {
-  return s.split(",").map((x) => x.trim()).filter(Boolean);
-}
-
 export default function GeneralSettingsPage() {
   const [state, setState] = useState<GeneralState>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [importMsg, setImportMsg] = useState<string | null>(null);
-  const [pendingImport, setPendingImport] = useState<{ text: string; preview: ImportPreviewData } | null>(null);
-  const [importing, setImporting] = useState(false);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"org" | "email" | "alerts" | "quiet" | "protected" | "api" | null>(null);
 
   const [windows, setWindows] = useState<MaintenanceWindowRow[]>([]);
-  const [groups, setGroups] = useState<Array<{ id: string; name: string; memberCount: number }>>([]);
   const [winKind, setWinKind] = useState<"recurring" | "oneoff">("recurring");
   const [winName, setWinName] = useState("");
   const [winDow, setWinDow] = useState("0");
@@ -122,17 +116,14 @@ export default function GeneralSettingsPage() {
         if (!b.success) return;
         const d = b.data;
         setState({
-          globalRecipients: (d.globalRecipients ?? []).join(", "),
-          globalRecipientGroupIds: Array.isArray(d.globalRecipientGroupIds) ? d.globalRecipientGroupIds : [],
-          adminContacts: (d.adminContacts ?? []).join(", "),
           timezone: d.timezone ?? "UTC",
           retentionDays: String(d.retentionDays ?? 90),
           fromAddress: d.fromAddress ?? "",
           replyTo: d.replyTo ?? "",
           organizationDisplayName: d.organizationDisplayName ?? "",
           detectedOrganizationName: d.detectedOrganizationName ?? "",
+          organizationLogo: d.organizationLogo ?? null,
           alertThreshold: String(d.alertThreshold ?? 0),
-          suppressEmptyReports: d.suppressEmptyReports ?? true,
           appVersion: d.appVersion ?? "—",
           masterKeyPresent: d.masterKeyPresent ?? true,
         });
@@ -142,10 +133,6 @@ export default function GeneralSettingsPage() {
     void fetch("/api/maintenance-windows")
       .then((r) => r.json())
       .then((b) => b.success && setWindows(b.data));
-
-    void fetch("/api/recipient-groups")
-      .then((r) => r.json())
-      .then((b) => b.success && setGroups(b.data));
   }, []);
 
   async function addWindow() {
@@ -215,69 +202,66 @@ export default function GeneralSettingsPage() {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        globalRecipients: parseList(state.globalRecipients),
-        globalRecipientGroupIds: state.globalRecipientGroupIds,
-        adminContacts: parseList(state.adminContacts),
         language: "en",
         timezone: state.timezone,
         retentionDays: Number(state.retentionDays) || 90,
         fromAddress: state.fromAddress.trim() || null,
         replyTo: state.replyTo.trim() || null,
         organizationDisplayName: state.organizationDisplayName.trim() || null,
+        organizationLogo: state.organizationLogo,
         alertThreshold: Number(state.alertThreshold) || 0,
-        suppressEmptyReports: state.suppressEmptyReports,
       }),
     });
     const body = await res.json();
     setMsg(body.success ? "Saved." : `Error: ${body.error?.message ?? "failed"}`);
     setSaving(false);
+    return body.success === true;
   }
 
-  async function doExport() {
-    const res = await fetch("/api/backup");
-    const body = await res.json();
-    if (!body.success) {
-      setMsg("Export failed.");
+  function readOrgLogo(file: File | undefined) {
+    setLogoError(null);
+    if (!file) return;
+    if (!LOGO_MIME_TYPES.includes(file.type)) {
+      setLogoError("Use a PNG, JPEG or GIF image.");
       return;
     }
-    const blob = new Blob([JSON.stringify(body.data, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `argus-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    if (file.size > LOGO_MAX_BYTES) {
+      setLogoError("The image must be 200 KB or smaller.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setState((s) => ({ ...s, organizationLogo: String(reader.result) }));
+    reader.readAsDataURL(file);
   }
 
-  // Step 1: dry-run preview (writes nothing). Step 2: explicit confirm (H6).
-  async function previewImport(file: File) {
-    setImportMsg(null);
-    setPendingImport(null);
-    const text = await file.text();
-    const res = await fetch("/api/backup?mode=preview", { method: "POST", headers: { "content-type": "application/json" }, body: text });
-    const body = await res.json();
-    if (body.success) setPendingImport({ text, preview: body.data.preview });
-    else setImportMsg(`Import error: ${body.error?.message ?? "failed"}`);
+  const close = () => {
+    setPanel(null);
+    setMsg(null);
+    setLogoError(null);
+  };
+  async function saveAndClose() {
+    const ok = await save();
+    if (ok) close();
   }
-
-  async function confirmImport() {
-    if (!pendingImport) return;
-    setImporting(true);
-    const res = await fetch("/api/backup", { method: "POST", headers: { "content-type": "application/json" }, body: pendingImport.text });
-    const body = await res.json();
-    setImporting(false);
-    setPendingImport(null);
-    setImportMsg(
-      body.success
-        ? `Imported ${body.data.imported.jobs} job(s) (paused), ${body.data.imported.templates} template(s)${body.data.imported.maintenanceWindows ? `, ${body.data.imported.maintenanceWindows} window(s)` : ""}. Enable jobs from the dashboard when ready.`
-        : `Import error: ${body.error?.message ?? "failed"}`,
-    );
-  }
+  const browserTz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
+  const activeWindows = windows.filter((w) => w.enabled);
+  const threshold = Number(state.alertThreshold) || 0;
+  const saveBar = (
+    <>
+      {msg && <span className="mr-auto text-xs text-fg-muted">{msg}</span>}
+      <PanelActions onCancel={close}>
+        <Button variant="solid" onClick={() => void saveAndClose()} disabled={saving || !loaded} data-testid="save-general">
+          {saving ? "Saving…" : "Save"}
+        </Button>
+      </PanelActions>
+    </>
+  );
 
   return (
     <div className="space-y-6" data-testid="general-panel">
       {/* Master key status (UX-F2) */}
       {loaded && !state.masterKeyPresent && (
-        <div className="flex items-start gap-3 rounded-lg border border-danger/30 border-l-2 border-l-danger bg-danger/5 p-4" data-testid="master-key-alert">
+        <div className="flex items-start gap-3 rounded-lg border border-danger/30 bg-danger/5 p-4" data-testid="master-key-alert">
           <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
           <div className="space-y-1">
             <p className="text-sm font-semibold text-fg">ARGUS_MASTER_KEY is not set</p>
@@ -288,247 +272,248 @@ export default function GeneralSettingsPage() {
         </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>General</CardTitle>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-fg-muted/60" data-testid="app-version">
-            v{state.appVersion}
-          </span>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div>
-            <Label>Global default recipients <span className="text-fg-muted/50">(comma-separated)</span></Label>
-            <Input
-              value={state.globalRecipients}
-              onChange={(e) => setState((s) => ({ ...s, globalRecipients: e.target.value }))}
-              placeholder="reports@contoso.com"
-              data-testid="global-recipients"
-            />
-            <p className="mt-1 text-[11px] text-fg-muted/60">Fallback when a job has no explicit recipients or groups.</p>
-          </div>
+      <SettingsGroup title="General">
+        <SettingsRow
+          title="Organization"
+          value={`${state.organizationDisplayName || state.detectedOrganizationName || "Name from Microsoft 365"} · ${state.timezone.replace(/_/g, " ")}${state.organizationLogo ? " · Logo set" : ""}`}
+          onOpen={() => {
+            setLogoError(null);
+            setPanel("org");
+          }}
+          testId="row-org"
+        />
+        <SettingsRow
+          title="Email sender"
+          value={`${state.fromAddress || "The connected mailbox"}${state.replyTo ? ` · Reply-To ${state.replyTo}` : ""}`}
+          onOpen={() => setPanel("email")}
+          testId="row-email"
+        />
+        <SettingsRow
+          title="Failure email and history"
+          value={`${threshold ? `After ${threshold} ${threshold === 1 ? "failure" : "failures in a row"}` : "Escalation off"} · keep ${state.retentionDays} days`}
+          onOpen={() => setPanel("alerts")}
+          testId="row-alerts"
+        />
+        <SettingsRow
+          title="Quiet times"
+          value={activeWindows.length ? `${activeWindows.length} active: ${activeWindows.map((w) => w.name).join(", ")}` : "None"}
+          onOpen={() => setPanel("quiet")}
+          testId="row-quiet"
+        />
+        <SettingsRow
+          title="Protected accounts"
+          value="Users, groups and apps no automation changes"
+          onOpen={() => setPanel("protected")}
+          testId="row-protected"
+        />
+      </SettingsGroup>
 
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <Label className="mb-0">Global default recipient groups</Label>
-              <Link href="/settings/recipients" className="text-[11px] font-medium text-primary hover:underline">
-                Manage groups →
-              </Link>
-            </div>
-            {groups.length === 0 ? (
-              <p className="mt-1 text-[11px] text-fg-muted/60">No recipient groups configured yet.</p>
-            ) : (
-              <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="global-recipient-groups">
-                {groups.map((g) => {
-                  const selected = state.globalRecipientGroupIds.includes(g.id);
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() =>
-                        setState((s) => ({
-                          ...s,
-                          globalRecipientGroupIds: selected
-                            ? s.globalRecipientGroupIds.filter((id) => id !== g.id)
-                            : [...s.globalRecipientGroupIds, g.id],
-                        }))
-                      }
-                      className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-                        selected
-                          ? "border-primary bg-primary/15 text-fg"
-                          : "border-border/60 bg-surface text-fg-muted hover:border-border hover:text-fg"
-                      }`}
-                    >
-                      {g.name} ({g.memberCount})
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+      <SettingsGroup title="API">
+        <SettingsRow title="API tokens" value="Access for scripts and other tools" onOpen={() => setPanel("api")} testId="row-api" />
+      </SettingsGroup>
 
-          <div>
-            <Label>Admin contacts <span className="text-fg-muted/50">(comma-separated)</span></Label>
-            <Input
-              value={state.adminContacts}
-              onChange={(e) => setState((s) => ({ ...s, adminContacts: e.target.value }))}
-              placeholder="ops@contoso.com"
-              data-testid="admin-contacts"
-            />
-            <p className="mt-1 text-[11px] text-fg-muted/60">Notified about system-level alerts such as connection failures.</p>
-          </div>
+      <SettingsGroup title="AI">
+        <SettingsRow title="AI investigations" value="Coming soon" testId="ai-coming-soon" />
+      </SettingsGroup>
 
-          <ThemePicker />
+      <p className="text-xs text-fg-muted" data-testid="app-version">Version {state.appVersion}</p>
 
+      {panel === "org" && (
+        <SidePanel testId="org-panel" title="Organization" subtitle="Name, time zone and email logo" onClose={close} footer={saveBar}>
           <div>
-            <Label>Organization display name <span className="text-fg-muted/50">(optional override)</span></Label>
+            <Label>Organization name</Label>
             <Input
               value={state.organizationDisplayName}
               onChange={(e) => setState((s) => ({ ...s, organizationDisplayName: e.target.value }))}
               placeholder={state.detectedOrganizationName || "e.g. Acme Corp"}
               data-testid="organization-display-name"
             />
-            <p className="mt-1 text-[11px] text-fg-muted/60">
-              Shown in report headers and verification emails instead of Entra&apos;s detected tenant name
+            <p className="mt-1 text-[12px] text-fg-muted">
+              Shown in report headers and emails. Empty uses the name from Microsoft 365
               {state.detectedOrganizationName ? ` (${state.detectedOrganizationName})` : ""}.
             </p>
           </div>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <Label className="mb-0">Timezone</Label>
-                {(() => {
-                  const browserTz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
-                  return browserTz && TIMEZONES.includes(browserTz) && browserTz !== state.timezone ? (
-                    <button
-                      type="button"
-                      onClick={() => setState((s) => ({ ...s, timezone: browserTz }))}
-                      className="text-[11px] font-medium text-primary hover:underline"
-                    >
-                      Use {browserTz.replace(/_/g, " ")}
-                    </button>
-                  ) : null;
-                })()}
-              </div>
-              <Select
-                value={state.timezone}
-                onChange={(e) => setState((s) => ({ ...s, timezone: e.target.value }))}
-                data-testid="timezone"
-                className="mt-1.5"
-              >
-                {TIMEZONES.map((tz) => (
-                  <option key={tz} value={tz}>{tz.replace(/_/g, " ")}</option>
-                ))}
-              </Select>
-              <p className="mt-1 text-[11px] text-fg-muted/60">Schedules fire and preview in this zone.</p>
-            </div>
-            <div>
-              <Label>Data retention <span className="text-fg-muted/50">(days)</span></Label>
-              <Input
-                type="number"
-                min={7}
-                value={state.retentionDays}
-                onChange={(e) => setState((s) => ({ ...s, retentionDays: e.target.value }))}
-                data-testid="retention-days"
-              />
-              <p className="mt-1 text-[11px] text-fg-muted/60">Run history older than this is deleted daily (min 7; audit log kept 365+).</p>
-            </div>
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <Label>From address <span className="text-fg-muted/50">(optional)</span></Label>
-              <Input
-                type="email"
-                value={state.fromAddress}
-                onChange={(e) => setState((s) => ({ ...s, fromAddress: e.target.value }))}
-                placeholder="defaults to the shared mailbox"
-                data-testid="from-address"
-              />
-            </div>
-            <div>
-              <Label>Reply-To <span className="text-fg-muted/50">(optional)</span></Label>
-              <Input
-                type="email"
-                value={state.replyTo}
-                onChange={(e) => setState((s) => ({ ...s, replyTo: e.target.value }))}
-                placeholder="noreply@contoso.com"
-                data-testid="reply-to"
-              />
-            </div>
-          </div>
-
           <div>
-            <Label>Failure alert threshold <span className="text-fg-muted/50">(consecutive failures)</span></Label>
-            <Input
-              type="number"
-              min={0}
-              max={50}
-              value={state.alertThreshold}
-              onChange={(e) => setState((s) => ({ ...s, alertThreshold: e.target.value }))}
-              data-testid="alert-threshold"
-            />
-            <p className="mt-1 text-[11px] text-fg-muted/60">Email admin contacts after a job fails this many times in a row. 0 disables alerts.</p>
-          </div>
-
-          <label className="flex items-start gap-2.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={state.suppressEmptyReports}
-              onChange={(e) => setState((s) => ({ ...s, suppressEmptyReports: e.target.checked }))}
-              className="mt-0.5 h-4 w-4 accent-accent"
-              data-testid="suppress-empty"
-            />
-            <span>
-              <span className="text-sm text-fg">Don&apos;t email empty reports</span>
-              <span className="mt-0.5 block text-[11px] text-fg-muted/60">When a run finds 0 items, suppress it instead of sending mail. Applies to every report.</span>
-            </span>
-          </label>
-
-          <div className="flex items-center gap-3 pt-1">
-            <Button variant="primary" onClick={save} disabled={saving || !loaded} data-testid="save-general">
-              {saving ? "Saving…" : "Save"}
-            </Button>
-            {msg && <span className="text-xs text-fg-muted">{msg}</span>}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card data-testid="maintenance-windows-card">
-        <CardHeader>
-          <CardTitle>Maintenance windows</CardTitle>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-fg-muted/60">
-            {windows.filter((w) => w.enabled).length} active
-          </span>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-xs text-fg-muted/80 leading-relaxed">
-            Mute report emails during planned maintenance. Jobs still run and record a suppressed execution (and notify webhooks). Recurring windows use your configured timezone ({state.timezone}).
-          </p>
-
-          {windows.length > 0 && (
-            <div className="divide-y divide-border/40 rounded-lg border border-border/50">
-              {windows.map((w) => (
-                <div key={w.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5" data-testid={`mw-row-${w.id}`}>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-fg">{w.name}</p>
-                    <p className="font-mono text-[11px] text-fg-muted">{describeWindow(w)}</p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Button variant="outline" size="sm" onClick={() => void toggleWindow(w)}>
-                      {w.enabled ? "Enabled" : "Disabled"}
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => void deleteWindow(w.id)}>
-                      Delete
-                    </Button>
-                  </div>
-                </div>
+            <div className="flex items-center justify-between gap-2">
+              <Label className="mb-0">Time zone</Label>
+              {browserTz && TIMEZONES.includes(browserTz) && browserTz !== state.timezone && (
+                <button type="button" onClick={() => setState((s) => ({ ...s, timezone: browserTz }))} className="text-[12px] font-medium text-primary hover:underline">
+                  Use {browserTz.replace(/_/g, " ")}
+                </button>
+              )}
+            </div>
+            <Select value={state.timezone} onChange={(e) => setState((s) => ({ ...s, timezone: e.target.value }))} data-testid="timezone" className="mt-1.5">
+              {TIMEZONES.map((tz) => (
+                <option key={tz} value={tz}>{tz.replace(/_/g, " ")}</option>
               ))}
-            </div>
+            </Select>
+            <p className="mt-1 text-[12px] text-fg-muted">Schedules run and show in this zone.</p>
+          </div>
+          <div>
+            <Label>Organization logo</Label>
+            {state.organizationLogo ? (
+              <div className="space-y-2.5">
+                <div className="rounded-md border border-border bg-white p-3.5" data-testid="org-logo-preview">
+                  <div className="flex min-h-[34px] items-center gap-3.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- static data URL preview */}
+                    <img src={ARGUS_LOGO_PNG} alt="Argus" width={118} height={32} className="block h-8 w-[118px] shrink-0 border-0" />
+                    <span className="h-7 w-px shrink-0 bg-[#e2e8f0]" aria-hidden="true" />
+                    {/* eslint-disable-next-line @next/next/no-img-element -- uploaded organization logo preview */}
+                    <img
+                      src={state.organizationLogo}
+                      alt="Organization logo"
+                      className="block max-h-8 max-w-[180px] h-auto w-auto border-0"
+                    />
+                  </div>
+                  <p className="mt-2.5 border-t border-[#f1f5f9] pt-2 text-[11.5px] text-[#64748b]">
+                    Shown next to the Argus logo in report emails.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg hover:border-border-strong hover:bg-bg-subtle">
+                    Replace logo
+                    <input
+                      type="file"
+                      accept={LOGO_MIME_TYPES.join(",")}
+                      className="sr-only"
+                      data-testid="org-logo-replace"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        readOrgLogo(file);
+                      }}
+                    />
+                  </label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-danger"
+                    data-testid="org-logo-remove"
+                    onClick={() => {
+                      setLogoError(null);
+                      setState((s) => ({ ...s, organizationLogo: null }));
+                    }}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3 rounded-md border border-dashed border-border-strong bg-surface p-3.5">
+                <span className="text-xs text-fg-muted">No logo set — emails show only Argus.</span>
+                <label className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md border border-border bg-surface px-3 text-xs font-medium text-fg hover:border-border-strong hover:bg-bg-subtle">
+                  Upload logo
+                  <input
+                    type="file"
+                    accept={LOGO_MIME_TYPES.join(",")}
+                    className="sr-only"
+                    data-testid="org-logo-upload"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      readOrgLogo(file);
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+            {logoError && (
+              <p className="mt-1.5 text-[12px] text-danger" data-testid="org-logo-error">
+                {logoError}
+              </p>
+            )}
+            <p className="mt-1.5 text-[12px] text-fg-muted">
+              PNG, JPEG or GIF up to 200 KB. Used in report emails only — the app keeps Argus branding.
+            </p>
+          </div>
+        </SidePanel>
+      )}
+
+      {panel === "email" && (
+        <SidePanel testId="email-panel" title="Email sender" subtitle="Who reports come from" onClose={close} footer={saveBar}>
+          <div>
+            <Label>Send from</Label>
+            <Input type="email" value={state.fromAddress} onChange={(e) => setState((s) => ({ ...s, fromAddress: e.target.value }))} placeholder="The connected mailbox" data-testid="from-address" />
+            <p className="mt-1 text-[12px] text-fg-muted">Leave empty to use the mailbox set up under Integrations.</p>
+          </div>
+          <div>
+            <Label>Reply-To</Label>
+            <Input type="email" value={state.replyTo} onChange={(e) => setState((s) => ({ ...s, replyTo: e.target.value }))} placeholder="Optional, e.g. soc@contoso.com" data-testid="reply-to" />
+          </div>
+        </SidePanel>
+      )}
+
+      {panel === "alerts" && (
+        <SidePanel testId="alerts-panel" title="Failure email and history" subtitle="When Argus tells you something is wrong" onClose={close} footer={saveBar}>
+          <div>
+            <Label>Include escalation details after consecutive report failures</Label>
+            <Select value={state.alertThreshold} onChange={(e) => setState((s) => ({ ...s, alertThreshold: e.target.value }))} data-testid="alert-threshold">
+              {[...new Set(["0", "1", "3", "5", "10", state.alertThreshold])].map((v) => (
+                <option key={v} value={v}>{v === "0" ? "Escalation off" : v === "1" ? "After 1 failure" : `After ${v} failures in a row`}</option>
+              ))}
+            </Select>
+            <p className="mt-1 text-[12px] text-fg-muted">
+              Every run and Only on failure still notify immediately, even with escalation off.{" "}
+              <Link href="/alerts" className="text-primary-press hover:underline">Alerts</Link>
+            </p>
+          </div>
+          <div>
+            <Label>Keep run history for</Label>
+            <Select value={state.retentionDays} onChange={(e) => setState((s) => ({ ...s, retentionDays: e.target.value }))} data-testid="retention-days">
+              {[...new Set(["30", "90", "180", "365", state.retentionDays])].map((v) => (
+                <option key={v} value={v}>{v === "365" ? "1 year" : `${v} days`}</option>
+              ))}
+            </Select>
+            <p className="mt-1 text-[12px] text-fg-muted">Older runs are deleted every night. The audit log is kept a year or more.</p>
+          </div>
+        </SidePanel>
+      )}
+
+      {panel === "quiet" && (
+        <SidePanel testId="quiet-panel" title="Quiet times" subtitle="Maintenance windows"
+          onClose={close}
+          footer={
+            <PanelActions onCancel={close} cancelLabel="Close">
+              <Button variant="solid" onClick={() => void addWindow()} disabled={winBusy || !winName.trim()} data-testid="mw-add">
+                {winBusy ? "Adding…" : "Add quiet time"}
+              </Button>
+            </PanelActions>
+          }
+        >
+          <p className="text-xs text-fg-muted">
+            No report emails during these times. Times are in {state.timezone.replace(/_/g, " ")}.
+          </p>
+          {windows.length > 0 && (
+            <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
+              {windows.map((w) => (
+                <li key={w.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5" data-testid={`mw-row-${w.id}`}>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-fg">{w.name}{w.enabled ? "" : " (paused)"}</span>
+                    <span className="block text-[12px] text-fg-muted">{describeWindow(w)}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => void toggleWindow(w)}>{w.enabled ? "Pause" : "Resume"}</Button>
+                    <Button variant="ghost" size="sm" className="text-danger" onClick={() => void deleteWindow(w.id)}>Remove</Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
-
-          <div className="space-y-3 border-t border-border/50 pt-4">
-            <div className="flex items-center justify-between gap-3">
-              <Label className="mb-0">Add window</Label>
-              <Segmented<"recurring" | "oneoff">
-                value={winKind}
-                onChange={setWinKind}
-                options={[{ value: "recurring", label: "Weekly recurring" }, { value: "oneoff", label: "One-off" }]}
-              />
-            </div>
-
+          <PanelSection title="Add a quiet time">
             <div>
               <Label>Name</Label>
-              <Input
-                value={winName}
-                onChange={(e) => setWinName(e.target.value)}
-                placeholder="Sunday patching window"
-                data-testid="mw-name"
-              />
+              <Input value={winName} onChange={(e) => setWinName(e.target.value)} placeholder="Sunday patching" data-testid="mw-name" />
             </div>
-
+            <div>
+              <Label>Repeats</Label>
+              <Select value={winKind} onChange={(e) => setWinKind(e.target.value as "recurring" | "oneoff")} data-testid="mw-kind">
+                <option value="recurring">Every week</option>
+                <option value="oneoff">Once</option>
+              </Select>
+            </div>
             {winKind === "recurring" ? (
-              <div className="grid gap-3 sm:grid-cols-3">
+              <>
                 <div>
                   <Label>Day</Label>
                   <Select value={winDow} onChange={(e) => setWinDow(e.target.value)} data-testid="mw-dow">
@@ -538,77 +523,38 @@ export default function GeneralSettingsPage() {
                   </Select>
                 </div>
                 <div>
-                  <Label>Start</Label>
+                  <Label>From</Label>
                   <Input type="time" value={winStartTime} onChange={(e) => setWinStartTime(e.target.value)} data-testid="mw-start" />
                 </div>
                 <div>
-                  <Label>End</Label>
+                  <Label>To</Label>
                   <Input type="time" value={winEndTime} onChange={(e) => setWinEndTime(e.target.value)} data-testid="mw-end" />
                 </div>
-              </div>
+              </>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <>
                 <div>
-                  <Label>Starts at</Label>
+                  <Label>Starts</Label>
                   <Input type="datetime-local" value={winStartsAt} onChange={(e) => setWinStartsAt(e.target.value)} data-testid="mw-starts-at" />
                 </div>
                 <div>
-                  <Label>Ends at</Label>
+                  <Label>Ends</Label>
                   <Input type="datetime-local" value={winEndsAt} onChange={(e) => setWinEndsAt(e.target.value)} data-testid="mw-ends-at" />
                 </div>
-              </div>
+              </>
             )}
+            {winErr && <p className="text-xs text-danger" data-testid="mw-error">{winErr}</p>}
+          </PanelSection>
+        </SidePanel>
+      )}
 
-            <div className="flex items-center gap-3">
-              <Button variant="outline" size="sm" onClick={() => void addWindow()} disabled={winBusy || !winName.trim()} data-testid="mw-add">
-                {winBusy ? "Adding…" : "Add maintenance window"}
-              </Button>
-              {winErr && <span className="text-xs text-danger" data-testid="mw-error">{winErr}</span>}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {panel === "protected" && <ProtectedAccountsPanel onClose={close} />}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Backup</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-xs text-fg-muted/80 leading-relaxed">
-            Export jobs, templates, and non-secret settings as JSON. Credentials and the master key are never included. Import shows a preview first, upserts by id, keeps settings the file doesn&apos;t carry, and lands every job paused.
-          </p>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={doExport} data-testid="export-backup">Export</Button>
-            <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-border bg-transparent px-4 text-sm font-medium text-fg transition-colors hover:bg-surface-2">
-              Import
-              <input
-                type="file"
-                accept="application/json"
-                className="hidden"
-                data-testid="import-backup"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void previewImport(f);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-          </div>
-          {pendingImport && (
-            <BackupImportPreview
-              preview={pendingImport.preview}
-              busy={importing}
-              onConfirm={() => void confirmImport()}
-              onCancel={() => setPendingImport(null)}
-            />
-          )}
-          {importMsg && (
-            <p className="text-xs text-fg-muted" data-testid="import-result">
-              {importMsg}
-            </p>
-          )}
-        </CardContent>
-      </Card>
+      {panel === "api" && (
+        <SidePanel testId="api-panel" title="API tokens" subtitle="Access for scripts and other tools" onClose={close} wide>
+          <ApiTokensAdmin />
+        </SidePanel>
+      )}
     </div>
   );
 }

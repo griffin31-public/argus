@@ -1,5 +1,7 @@
 import { hasMasterKey } from "@/config/env";
 import { settingsDao } from "@/db/dao/settings";
+import { auditDao } from "@/db/dao/audit";
+import { USER_HEADER } from "@/lib/auth/access";
 import { integrationsDao } from "@/db/dao/integrations";
 import { resolveOrganizationName } from "@/lib/org-name";
 import { rescheduleAll } from "@/services/scheduler";
@@ -31,7 +33,18 @@ export async function GET() {
 export async function PUT(req: Request) {
   try {
     const patch = await parseBody(req, settingsInputSchema);
+    const before = settingsDao.get();
     const updated = settingsDao.update(patch);
+    if (
+      (patch.protectedPrincipals !== undefined && JSON.stringify(patch.protectedPrincipals) !== JSON.stringify(before.protectedPrincipals)) ||
+      (patch.protectedMode !== undefined && patch.protectedMode !== before.protectedMode)
+    ) {
+      auditDao.record({
+        action: "settings.protected-accounts",
+        outcome: "success",
+        detail: { actor: req.headers.get(USER_HEADER) ?? "unknown", entries: updated.protectedPrincipals, mode: updated.protectedMode },
+      });
+    }
     if (patch.timezone !== undefined) rescheduleAll(); // ST-4: re-fire jobs in the new zone
     return ok(updated);
   } catch (err) {

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getReport } from "@/services/reports/registry";
+import { getReport, getYamlReportEntry } from "@/services/reports/registry";
 import { liveGraphTransport, type GraphTransport } from "@/services/graph/client";
 import { vaultService } from "@/services/vault/vault";
 import { ValidationError } from "@/lib/errors";
@@ -18,8 +18,10 @@ function loadFixtureTransport(reportId: string): {
   params: Record<string, unknown>;
   hasFixture: boolean;
 } {
+  // Built-in YAML reports carry their sample data inline (`fixture:`).
+  const yaml = getYamlReportEntry(reportId)?.spec.fixture;
   const fixturePath = join(process.cwd(), "src", "plugins", "reports", reportId, "fixtures.json");
-  if (!existsSync(fixturePath)) {
+  if (!yaml && !existsSync(fixturePath)) {
     return {
       hasFixture: false,
       params: {},
@@ -36,7 +38,9 @@ function loadFixtureTransport(reportId: string): {
       },
     };
   }
-  const raw = JSON.parse(readFileSync(fixturePath, "utf8")) as FixturePayload;
+  const raw: FixturePayload = yaml
+    ? { params: yaml.params, rows: yaml.value, csvRows: yaml.csvRows }
+    : (JSON.parse(readFileSync(fixturePath, "utf8")) as FixturePayload);
   return {
     hasFixture: true,
     params: raw.params ?? {},
@@ -66,6 +70,7 @@ export async function buildSampleRenderInput(opts: {
   jobName?: string;
   executionId?: string;
   timezone?: string;
+  organizationLogo?: string | null;
   dataSource?: "fixture" | "live";
 }): Promise<{ input: RenderInput; pluginVars: string[]; dataMode: "fixture" | "live" }> {
   const executionId = opts.executionId ?? "preview-0000";
@@ -90,6 +95,7 @@ export async function buildSampleRenderInput(opts: {
         addedCount: 2,
         totalCount: 14,
         timezone: opts.timezone,
+        organizationLogo: opts.organizationLogo,
         variables: {
           totalSignIns: 1280,
           failedSignIns: 14,
@@ -167,6 +173,7 @@ export async function buildSampleRenderInput(opts: {
       isFirstRun: dataMode === "live",
       totalCount: count,
       timezone: opts.timezone,
+      organizationLogo: opts.organizationLogo,
       variables: summary.variables,
       rows: summary.rows,
     },

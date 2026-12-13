@@ -1,0 +1,35 @@
+# Used automatically for container/Dockerfile (BuildKit). The context is the repo root.
+.git
+.gitignore
+.github
+.claude
+.interceptor-research
+.vscode
+.idea
+node_modules
+.next
+data
+backups
+secrets
+*.db
+*.db-shm
+*.db-wal
+*.tsbuildinfo
+.env
+.env.*
+logs
+coverage
+docs
+*.md
+# Community reports read their .md at runtime (src/plugins/community.ts).
+!community-reports/*.md
+docker-compose*.yml
+install.sh
+e2e
+tests
+playwright.config.ts
+playwright-report
+test-results
+drizzle.config.ts
+.bun-version
+_project

@@ -1,0 +1,18 @@
+{
+  "params": {
+    "breakGlassUsers": [
+      "00000000-0000-4000-8000-000000000141",
+      "missing@contoso.example"
+    ],
+    "breakGlassGroups": [],
+    "includeReportOnlyPolicies": true,
+    "ignoredPolicyIds": []
+  },
+  "reads": [
+    "GET1 /users/00000000-0000-4000-8000-000000000141?$select=id,userPrincipalName,accountEnabled",
+    "GET1 /users/missing%40contoso.example?$select=id,userPrincipalName,accountEnabled"
+  ],
+  "planError": "Break-glass user missing@contoso.example was not found in the tenant.",
+  "plan": null,
+  "applies": []
+}

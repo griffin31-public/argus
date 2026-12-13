@@ -39,18 +39,24 @@ const envSchema = z.object({
   //   worker — scheduler + queue worker only (`bun run worker`, the argus-worker service)
   ARGUS_PROCESS_ROLE: z.enum(["all", "web", "worker"]).default("all"),
   ARGUS_ENV: z.enum(["production", "staging", "dev"]).default("production"),
-  // Operator access gate (src/proxy.ts). "access-key" (default) requires the
-  // access key derived from ARGUS_MASTER_KEY; "off" is only for a host nobody
-  // else can reach (local dev, isolated CI).
-  ARGUS_AUTH_MODE: z.enum(["access-key", "off"]).default("access-key"),
+  // Sign-in gate (src/proxy.ts). "password" (default) requires a signed-in user
+  // (username + password); "access-key" is the old name for the same
+  // thing. "off" is only for a host nobody else can reach (local dev, isolated CI).
+  ARGUS_AUTH_MODE: z.enum(["password", "access-key", "off"]).default("password"),
   // The machine access key derived from ARGUS_MASTER_KEY (`bun run auth:access-key`).
   // "off" disables it once scripts use revocable API tokens (Settings → API).
   ARGUS_ACCESS_KEY_MODE: z.enum(["on", "off"]).default("on"),
-  // Forgot password without a sender mailbox: write the reset code to the Argus log
-  // (only someone with host access can read it). "off" leaves the host CLI as the only way.
-  ARGUS_RESET_CODE_LOG: z.enum(["on", "off"]).default("on"),
-  // Container name shown in the sign-in page's host commands (docker exec / docker logs).
-  ARGUS_CONTAINER_NAME: z.string().trim().regex(/^[\w.-]{1,128}$/u).default("argus"),
+  // First admin (src/services/auth/first-admin.ts). Used once, while no account exists:
+  // Argus creates this admin on start. Without a password it generates one and prints it
+  // to the log. Later changes here do nothing; use `bun run auth:reset-password`.
+  ARGUS_ADMIN_USERNAME: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().trim().default("admin")),
+  ARGUS_ADMIN_PASSWORD: z.string().optional(),
+  // Read the first admin's password from this file instead (Compose secret).
+  ARGUS_ADMIN_PASSWORD_FILE: z.string().optional(),
+  // Container name for the host commands Argus shows (`docker logs` / `docker exec`). The
+  // Docker image sets it (a Compose file with another container_name overrides it); unset
+  // outside a container, where Argus shows the plain `bun run …` command.
+  ARGUS_CONTAINER_NAME: z.string().trim().regex(/^[\w.-]{1,128}$/u).optional(),
   // Container HTTPS front (scripts/container-start.ts). "on" serves HTTPS on PORT
   // with a self-signed or provided certificate; "off" serves plain HTTP.
   ARGUS_TLS: z.enum(["on", "off"]).default("on"),
@@ -59,11 +65,32 @@ const envSchema = z.object({
   // Use your own certificate instead of the self-signed one (PEM file paths).
   ARGUS_TLS_CERT_FILE: z.string().min(1).optional(),
   ARGUS_TLS_KEY_FILE: z.string().min(1).optional(),
+  // The https:// origin people open Argus at (e.g. https://argus.example.com). When set,
+  // Microsoft sign-in redirects for admin Authorize are built from it instead of
+  // request headers. Must match the redirect URI registered on the Entra app.
+  ARGUS_PUBLIC_ORIGIN: z.string().trim().optional(),
+  // "auto": device-code only to create the first Reporting app, then certificate-backed
+  // Authorization Code + PKCE for later admin setup. Explicit modes keep their
+  // original behavior; "auth-code" never falls back to device-code.
+  ARGUS_M365_SETUP_FLOW: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.enum(["auto", "device-code", "auth-code"]).default("auto"),
+  ),
   // Loopback port `next start` listens on behind the HTTPS front.
   ARGUS_INTERNAL_PORT: z.coerce.number().int().positive().default(8180),
   // Default Ollama server URL in Settings → AI. The image sets
   // http://host.docker.internal:11434/v1 (localhost is the container itself).
   ARGUS_OLLAMA_URL: z.string().optional(),
+  // Twice a day, ask GitHub's public API whether main has newer changes
+  // (src/services/update/check.ts). "off" for servers that must never call out.
+  ARGUS_UPDATE_CHECK: z.enum(["on", "off"]).default("on"),
+  // Build info, set by install.sh as Docker build args (container/Dockerfile).
+  // Empty when the image was built some other way.
+  ARGUS_COMMIT: z.string().optional(),
+  ARGUS_COMMIT_DATE: z.string().optional(),
+  ARGUS_BRANCH: z.string().optional(),
+  // Proxy for the update check's call to GitHub (docker-compose.yml passes the host's HTTPS_PROXY).
+  ARGUS_HTTPS_PROXY: z.string().optional(),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
 });
 

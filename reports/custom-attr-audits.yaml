@@ -1,0 +1,60 @@
+id: custom-attr-audits
+version: 1.0.0
+title: Custom Security Attribute Audit
+summary: Custom security attribute definition and assignment changes from the last seven days (UTC).
+category: infrastructure
+service: Microsoft Entra ID
+icon: entra
+dataSource: graph-beta
+maturity: preview
+metrics:
+  - Attribute mutations
+  - Actor & target
+  - Audit trail
+permissions:
+  - CustomSecAttributeAuditLogs.Read.All
+schedule: weekly
+group: Argus - M365 Operations
+tags:
+  - attributes
+  - audit
+  - beta
+graph:
+  # Beta only, and the endpoint rejects $select. $top is capped at 100; the transport pages the rest.
+  api: beta
+  path: /auditLogs/customSecurityAttributeAudits
+  filter: "activityDateTime ge {{daysAgo:7}} and activityDateTime le {{now}}"
+  top: 100
+count: all
+stats:
+  totalChanges: { count: all }
+  failures: { count: all, where: [{ field: result, equals: failure }] }
+display:
+  from: all
+  sort: [{ field: activityDateTime, desc: true }]
+columns:
+  - { key: id, field: id }
+  - { key: time, field: activityDateTime, format: datetime, default: unknown }
+  - { key: activity, field: activityDisplayName, default: "—" }
+  - { key: by, fields: [initiatedBy.user.userPrincipalName, initiatedBy.app.displayName, initiatedBy.app.servicePrincipalId, initiatedBy.app.appId, initiatedBy.user.id], default: unknown }
+  - key: targets
+    each:
+      items: targetResources
+      value: { fields: [item.displayName, item.userPrincipalName, item.id], default: unknown }
+      join: "; "
+    default: unknown
+    defaultOnEmpty: true
+  - { key: result, field: result, default: "—" }
+rowKey: "{{id}}"
+
+fixture:
+  value:
+    - id: caud-1
+      activityDisplayName: Update custom security attribute definition
+      result: success
+      initiatedBy:
+        user:
+          userPrincipalName: admin@contoso.com
+      activityDateTime: 2026-11-24T09:00:00Z
+      targetResources: [{ id: target-1, displayName: Engineering }]
+    - { id: caud-2, activityDisplayName: Assign attribute, initiatedBy: { app: { servicePrincipalId: sync-app } }, targetResources: [{ id: target-2 }, { userPrincipalName: target@example.test }] }

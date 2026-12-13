@@ -1,0 +1,51 @@
+{
+  "requests": [
+    "GET /auditLogs/directoryAudits?$filter=activityDateTime ge 2026-06-14T12:00:00Z and activityDateTime le 2026-06-15T12:00:00Z&$top=999"
+  ],
+  "count": 4,
+  "variables": {
+    "totalEvents": 4,
+    "failures": 1,
+    "categories": "UserManagement: 2, GroupManagement: 1, other: 1"
+  },
+  "rows": [
+    {
+      "id": "da-1",
+      "time": "unknown",
+      "activity": "Add user",
+      "category": "UserManagement",
+      "by": "admin@contoso.example",
+      "result": "success"
+    },
+    {
+      "id": "da-2",
+      "time": "unknown",
+      "activity": "Update user",
+      "category": "UserManagement",
+      "by": "HR Sync",
+      "result": "failure"
+    },
+    {
+      "id": "da-3",
+      "time": "unknown",
+      "activity": "Add member to group",
+      "category": "GroupManagement",
+      "by": "unknown",
+      "result": "success"
+    },
+    {
+      "id": "da-4",
+      "time": "unknown",
+      "activity": "—",
+      "category": "—",
+      "by": "unknown",
+      "result": "—"
+    }
+  ],
+  "rowKeys": [
+    "da-1",
+    "da-2",
+    "da-3",
+    "da-4"
+  ]
+}

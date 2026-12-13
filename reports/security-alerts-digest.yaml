@@ -1,0 +1,88 @@
+id: security-alerts-digest
+version: 1.1.0
+title: Security Alerts Digest
+summary: Alerts created in the last seven days (UTC) from products connected to Microsoft Defender. By default only open alerts from all sources are listed, highest severity first (up to 50). The job's advanced settings can narrow to one source (for example dataLossPrevention for the Purview DLP view) and include resolved alerts.
+category: security
+service: Microsoft Defender
+icon: defender
+dataSource: graph-v1
+metrics:
+  - Active alerts
+  - Severity breakdown
+  - Detection provider
+permissions:
+  - SecurityAlert.Read.All
+prerequisites:
+  - "An entitled, onboarded source product that sends alerts to Microsoft Defender"
+  - "Microsoft Sentinel onboarded to the Defender portal (for Sentinel alerts)"
+schedule: hourly
+group: Argus - Security Alerts
+tags:
+  - defender
+  - sentinel
+  - alerts
+graph:
+  path: /security/alerts_v2
+  filter: "createdDateTime ge {{daysAgo:7}} and createdDateTime le {{now}}"
+# Source/status selection (consolidation: the DLP view is source=dataLossPrevention
+# with statusMode=all; defaults keep the historical all-sources, open-only behaviour).
+params:
+  source: { type: string, default: all }
+  statusMode: { type: string, default: active }
+enrich:
+  - { key: wantSource, param: source }
+  - { key: wantStatusMode, param: statusMode }
+derive:
+  - key: severityOrder
+    cases:
+      - { when: [{ field: severity, equals: high }], value: 4 }
+      - { when: [{ field: severity, equals: medium }], value: 3 }
+      - { when: [{ field: severity, equals: low }], value: 2 }
+      - { when: [{ field: severity, equals: informational }], value: 1 }
+      - { else: true, value: 0 }
+  - key: sourceOk
+    cases:
+      - { when: [{ field: wantSource, isEmpty: true }], value: true }
+      - { when: [{ field: wantSource, equals: all }], value: true }
+      - { when: [{ field: serviceSource, sameAs: wantSource }], value: true }
+      - { else: true, value: false }
+  - key: statusOk
+    cases:
+      - { when: [{ field: wantStatusMode, equals: all }], value: true }
+      - { when: [{ field: wantStatusMode, isEmpty: true }, { field: status, in: [new, inProgress] }], value: true }
+      - { when: [{ field: wantStatusMode, equals: active }, { field: status, in: [new, inProgress] }], value: true }
+      - { else: true, value: false }
+where:
+  - { field: sourceOk, truthy: true }
+  - { field: statusOk, truthy: true }
+stats:
+  totalAlerts: { count: all }
+  activeAlerts: { count: matched }
+  high: { count: matched, where: [{ field: severity, equals: high }] }
+  medium: { count: matched, where: [{ field: severity, equals: medium }] }
+  low: { count: matched, where: [{ field: severity, equals: low }] }
+display:
+  sort: [{ field: severityOrder, desc: true }, { field: createdDateTime, desc: true }]
+columns:
+  - { key: id, field: id }
+  - { key: title, field: title, default: "—" }
+  - { key: severity, field: severity, default: "—" }
+  - { key: status, field: status, default: "—" }
+  - { key: serviceSource, field: serviceSource, default: unknown }
+  - { key: categories, each: { items: categories, join: ", " }, default: "—", defaultOnEmpty: true }
+  - { key: alertWebUrl, field: alertWebUrl, default: "—" }
+  - { key: created, field: createdDateTime, format: datetime, default: "—" }
+rowKey: "{{id}}"
+
+fixture:
+  value:
+    - id: alert-1
+      title: Suspicious inbox manipulation rule
+      severity: high
+      status: new
+      serviceSource: microsoftDefenderForOffice365
+      categories: [InitialAccess, Persistence]
+      alertWebUrl: https://security.microsoft.com/alerts/alert-1
+      createdDateTime: '2026-11-24T08:00:00Z'
+    - { id: alert-2, title: Low severity alert, severity: low, status: inProgress, serviceSource: microsoftSentinel, categories: [Discovery] }
+    - { id: alert-3, title: Closed alert, severity: high, status: resolved, serviceSource: microsoftSentinel }

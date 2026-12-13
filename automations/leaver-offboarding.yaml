@@ -1,0 +1,91 @@
+id: leaver-offboarding
+version: 1.1.0
+title: Leaver Offboarding (Leave Date)
+summary: "Disables sign-in and revokes all refresh tokens for cloud members whose HR employeeLeaveDateTime has passed (plus optional grace days). Rollback re-enables the account."
+category: identity
+riskLevel: high
+service: Microsoft Entra ID
+icon: entra
+permissions: [User.EnableDisableAccount.All, User.RevokeSessions.All, User.Read.All, User-LifeCycleInfo.Read.All, RoleManagement.Read.Directory, GroupMember.Read.All]
+protects: [users]
+schedule: daily
+recommendedMode: audit
+tags: [lifecycle, leaver, offboarding, users]
+params:
+  - key: graceDays
+    label: Grace Days After Leave Date
+    type: number
+    description: Wait this many days after employeeLeaveDateTime before disabling (0 = same day).
+    defaultValue: 0
+  - key: excludedUserUpns
+    label: Excluded User UPNs
+    type: string_list
+    description: Break-glass, service and shared accounts that must never be touched.
+    defaultValue: []
+inputs:
+  grace: { number: graceDays, default: 0, min: 0 }
+  excluded: { list: excludedUserUpns }
+plan:
+  collect:
+    # Directory role holders are never changed by a bulk lifecycle rule: handle admins by hand.
+    # Standing assignments, PIM-eligible ones, and members of role-assignable groups all count.
+    privileged:
+      read:
+        path: /roleManagement/directory/roleAssignments
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
+    # Needs P2; a tenant without PIM has no eligible assignments.
+    eligible:
+      optional: true
+      read:
+        path: /roleManagement/directory/roleEligibilityScheduleInstances
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
+    roleGroupMembers:
+      read:
+        path: /groups
+        filter: isAssignableToRole eq true
+        select: [id]
+      steps:
+        - read: { path: "/groups/{{id}}/members?$select=id", as: members, list: true }
+      value: { each: { items: members, value: { field: item.id } } }
+      unique: true
+  read:
+    path: /users
+    filter: accountEnabled eq true and userType eq 'Member'
+    select: [id, userPrincipalName, displayName, onPremisesSyncEnabled, employeeLeaveDateTime]
+    top: 999
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: id, notInList: lists.privileged, ignoreCase: true }
+    - { field: id, notInList: lists.eligible, ignoreCase: true }
+    - { field: id, notInList: lists.roleGroupMembers, ignoreCase: true }
+    - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
+    - { field: onPremisesSyncEnabled, falsy: true }
+  derive:
+    - { key: daysPastLeave, ageDays: employeeLeaveDateTime }
+  where:
+    - { field: daysPastLeave, atLeast: input.grace }
+  action:
+    targetType: user
+    targetId: "{{id}}"
+    targetLabel: { $: { fields: [userPrincipalName, id] } }
+    actionType: disable_and_revoke_sessions
+    reason: "Leave date {{employeeLeaveDateTime}} passed {{daysPastLeave}} day(s) ago"
+    beforeState: { accountEnabled: true, employeeLeaveDateTime: { $: { field: employeeLeaveDateTime } } }
+    plannedAfterState: { accountEnabled: false, sessionsRevoked: true }
+    rollback:
+      method: PATCH
+      path: "/users/{{id}}"
+      body: { accountEnabled: true }
+      description: 'Re-enable sign-in for "{{@targetLabel}}"'
+  summary:
+    some: "{{count}} leaver(s) past their leave date still have active accounts."
+    none: "Checked {{evaluated}} enabled cloud member(s); none past a recorded leave date."
+apply:
+  writes:
+    - { method: PATCH, path: "/users/{{targetId}}", body: { accountEnabled: false } }
+    - { method: POST, path: "/users/{{targetId}}/revokeSignInSessions", body: {} }
+  afterState: { accountEnabled: false, sessionsRevoked: true }

@@ -1,0 +1,1 @@
+ALTER TABLE `settings` ADD `template_variables` text DEFAULT '{}' NOT NULL;

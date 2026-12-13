@@ -1,0 +1,65 @@
+{
+  "requests": [
+    "GET /security/secureScores?$top=7"
+  ],
+  "count": 62,
+  "variables": {
+    "snapshots": 2,
+    "currentScore": 62,
+    "maxScore": 120,
+    "pctOfMax": 51,
+    "previousScore": 64,
+    "scoreDelta": -3,
+    "scoreTrend": "down",
+    "peerAvg": 49,
+    "identityControls": 9,
+    "dataControls": 3,
+    "deviceControls": 4,
+    "appsControls": 0,
+    "infrastructureControls": 0,
+    "activeUsers": 42,
+    "licensedUsers": 50,
+    "enabledServices": "HasExchange, HasSharePoint",
+    "snapshotDate": "2026-06-14",
+    "comparisonDate": "2026-06-13"
+  },
+  "rows": [
+    {
+      "category": "Apps",
+      "control": "AdminConsentWorkflow",
+      "score": 0,
+      "description": "—"
+    },
+    {
+      "category": "Identity",
+      "control": "BlockLegacyAuthentication",
+      "score": 0,
+      "description": "—"
+    },
+    {
+      "category": "Data",
+      "control": "DLPEnabled",
+      "score": 2.5,
+      "description": "—"
+    },
+    {
+      "category": "Device",
+      "control": "IntuneCompliance",
+      "score": 4,
+      "description": "—"
+    },
+    {
+      "category": "Identity",
+      "control": "MFARegistrationV2",
+      "score": 9,
+      "description": "—"
+    }
+  ],
+  "rowKeys": [
+    "AdminConsentWorkflow",
+    "BlockLegacyAuthentication",
+    "DLPEnabled",
+    "IntuneCompliance",
+    "MFARegistrationV2"
+  ]
+}

@@ -10,17 +10,15 @@ Client components + in-house SVG icon system. No third-party component or icon l
 |------|---------|
 | `app-shell.tsx` | Persistent sidebar + header layout, nav groups, theme toggle |
 | `icons.tsx` | All SVG icons — 24px grid, 1.7 stroke, `currentColor`, no fill |
-| `job-form.tsx` | Shared create/edit job form (schedule preview, send condition, advanced template) |
-| `create-job-client.tsx` | Creation-page wrapper — quick-setup presets + JobForm |
-| `job-actions.tsx` | Run/disable/delete job actions |
-| `settings-nav.tsx` | Settings sub-navigation |
+| `job-form.tsx` | Shared create/edit report form (schedule preview, condition, covering alerts) |
+| `jobs-client.tsx` | Unified Jobs list page (tabs, search, SidePanel row click, hover Run) |
+| `settings-frame.tsx` | Full-width Settings frame and own-page titles |
 | `ui/` | Primitive components |
 
 ### `ui/` Primitives
 
 | File | Purpose |
 |------|---------|
-| `metric.tsx` | Metric card (label + value + optional delta) |
 | `status-pill.tsx` | Status indicator pill (color-coded) |
 | `primitives.tsx` | Button, input, select, textarea, label, badge |
 

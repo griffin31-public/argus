@@ -1,0 +1,22 @@
+{
+  "requests": [
+    "CSV /reports/getOneDriveUsageAccountDetail(period='D7')"
+  ],
+  "count": 1,
+  "variables": {
+    "totalAccounts": 4,
+    "nearQuota": 1,
+    "unknownUtilization": 2,
+    "knownAccounts": 2
+  },
+  "rows": [
+    {
+      "owner": "Concealed",
+      "usedBytes": 950,
+      "allocatedBytes": 1000,
+      "usedPercent": 95,
+      "activeFiles": "unknown"
+    }
+  ],
+  "rowKeys": null
+}

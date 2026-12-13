@@ -1,0 +1,159 @@
+id: high-risk-user-containment
+version: 1.1.0
+title: High-Risk User Auto-Containment
+summary: "Contains users flagged at risk by Entra ID Protection: blocks sign-in first, revokes all refresh/session tokens, and confirms compromise while never touching protected/break-glass accounts or directory role holders, which are listed for a person to handle. Accounts that are already disabled are skipped."
+category: security
+riskLevel: high
+service: Entra ID Protection
+icon: defender
+permissions: [IdentityRiskyUser.ReadWrite.All, User.EnableDisableAccount.All, User.Read.All, User.RevokeSessions.All, RoleManagement.Read.Directory, GroupMember.Read.All]
+protects: [users]
+prerequisites:
+  - "Microsoft Entra ID P2"
+schedule: hourly
+recommendedMode: audit
+tags: [identity-protection, risky-users, incident-response, containment, tokens]
+pairedReport: risky-users
+params:
+  - key: minRiskLevel
+    label: Minimum Risk Level
+    type: select
+    description: Minimum Entra ID Protection risk level that triggers containment.
+    defaultValue: high
+    options:
+      - { value: high, label: High Risk Only }
+      - { value: medium, label: Medium & High Risk }
+  - key: confirmCompromised
+    label: Confirm User Compromised in ID Protection
+    type: boolean
+    description: Also call riskyUsers/confirmCompromised after blocking sign-in and revoking tokens.
+    defaultValue: false
+  - key: protectedUsers
+    label: Protected / Break-Glass User UPNs or IDs
+    type: string_list
+    description: VIP or Break-Glass user UPNs/GUIDs exempt from automated containment.
+    defaultValue: []
+inputs:
+  minRisk: { choice: minRiskLevel, options: [high, medium], default: high }
+  confirm: { boolean: confirmCompromised, default: false }
+  protected: { list: protectedUsers }
+plan:
+  collect:
+    # Admins are never contained automatically: they are listed for a person to handle.
+    # Standing assignments, PIM-eligible ones, and members of role-assignable groups all count.
+    privileged:
+      read:
+        path: /roleManagement/directory/roleAssignments
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
+    # Needs P2; a tenant without PIM has no eligible assignments.
+    eligible:
+      optional: true
+      read:
+        path: /roleManagement/directory/roleEligibilityScheduleInstances
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
+    roleGroupMembers:
+      read:
+        path: /groups
+        filter: isAssignableToRole eq true
+        select: [id]
+      steps:
+        - read: { path: "/groups/{{id}}/members?$select=id", as: members, list: true }
+      value: { each: { items: members, value: { field: item.id } } }
+      unique: true
+  read:
+    path: /identityProtection/riskyUsers
+    filter: riskState eq 'atRisk'
+    select: [id, userPrincipalName, userDisplayName, riskLevel, riskState, riskDetail, riskLastUpdatedDateTime]
+    top: 500
+  evaluate:
+    - { field: id, notEmpty: true }
+  where:
+    - { field: id, notInList: input.protected, ignoreCase: true }
+    - { field: userPrincipalName, notInList: input.protected, ignoreCase: true }
+    - any:
+        - { field: riskLevel, equals: high, ignoreCase: true }
+        - all: [{ field: input.minRisk, equals: medium }, { field: riskLevel, equals: medium, ignoreCase: true }]
+  # The user's current sign-in state, for the rollback.
+  readEach:
+    path: "/users/{{id}}?$select=id,userPrincipalName,accountEnabled,onPremisesSyncEnabled,signInSessionsValidFromDateTime"
+    as: user
+  steps:
+    # An account that is already disabled is contained: don't disable and revoke it again every hour.
+    - where:
+        - { field: user.accountEnabled, notEquals: false }
+    - derive:
+        - key: privileged
+          cases:
+            - when:
+                - any:
+                    - { field: id, inList: lists.privileged, ignoreCase: true }
+                    - { field: id, inList: lists.eligible, ignoreCase: true }
+                    - { field: id, inList: lists.roleGroupMembers, ignoreCase: true }
+              value: true
+            - { else: true, value: false }
+  actions:
+    # A directory role holder is handled by a person, never disabled by Argus.
+    - when: [{ field: privileged, truthy: true }]
+      reportOnly: true
+      targetType: user
+      targetId: "{{id}}"
+      targetLabel: { $: { fields: [userPrincipalName, userDisplayName, id] } }
+      actionType: contain_privileged_risky_user
+      reason: "{{riskLevel}}-risk user holds or is eligible for a directory role: contain it by hand."
+      beforeState: { id: "{{id}}", riskLevel: "{{riskLevel}}", privileged: true }
+      rollback: null
+    # A synced user re-enables at the next directory sync: contain it on-premises.
+    - when: [{ field: privileged, falsy: true }, { field: user.onPremisesSyncEnabled, truthy: true }]
+      reportOnly: true
+      targetType: user
+      targetId: "{{id}}"
+      targetLabel: { $: { fields: [userPrincipalName, userDisplayName, id] } }
+      actionType: contain_synced_risky_user
+      reason: "{{riskLevel}}-risk user is synced from on-premises AD: disable it there and revoke sessions in Entra."
+      beforeState: { id: "{{id}}", riskLevel: "{{riskLevel}}", onPremisesSyncEnabled: true }
+      rollback: null
+    - when: [{ field: privileged, falsy: true }, { field: user.onPremisesSyncEnabled, falsy: true }]
+      targetType: user
+      targetId: "{{id}}"
+      targetLabel: { $: { fields: [userPrincipalName, userDisplayName, id] } }
+      actionType: contain_risky_user
+      reason: "Entra ID Protection flagged user as {{riskLevel}} risk ({{riskDetail|atRisk}})"
+      beforeState:
+        id: "{{id}}"
+        userPrincipalName: { $: { field: userPrincipalName, default: null } }
+        accountEnabled: { $: { field: user.accountEnabled, default: true } }
+        signInSessionsValidFromDateTime: { $: { field: user.signInSessionsValidFromDateTime, default: null } }
+        riskLevel: "{{riskLevel}}"
+        riskState: "{{riskState|atRisk}}"
+      plannedAfterState:
+        id: "{{id}}"
+        accountEnabled: false
+        sessionsRevoked: true
+        riskState: { $if: [{ field: input.confirm, truthy: true }], then: confirmedCompromised, else: "{{riskState|atRisk}}" }
+      rollback:
+        method: PATCH
+        path: "/users/{{id}}"
+        body: { accountEnabled: { $: { field: user.accountEnabled, default: true } } }
+        description: 'Re-enable sign-in for "{{@targetLabel}}" (also review ID Protection state in Entra)'
+      meta: { confirmCompromised: { $: { field: input.confirm } } }
+  summary:
+    some: "Flagged {{count}} {{input.minRisk}}-risk user(s) for containment (automated block + session revoke where policy allows; privileged and synced users are reported for manual handling)."
+    none: "No {{input.minRisk}}-risk users needing containment detected across {{evaluated}} risky user record(s)."
+apply:
+  # Disable first so no new refresh token can be minted during revocation.
+  writes:
+    - { method: PATCH, path: "/users/{{targetId}}", body: { accountEnabled: false } }
+    - { method: POST, path: "/users/{{targetId}}/revokeSignInSessions", body: {} }
+    - method: POST
+      path: /identityProtection/riskyUsers/confirmCompromised
+      body: { userIds: ["{{targetId}}"] }
+      when: [{ field: meta.confirmCompromised, truthy: true }]
+  afterState:
+    id: "{{targetId}}"
+    accountEnabled: false
+    sessionsRevoked: true
+    confirmedCompromised: { $: { field: meta.confirmCompromised, format: truthy } }

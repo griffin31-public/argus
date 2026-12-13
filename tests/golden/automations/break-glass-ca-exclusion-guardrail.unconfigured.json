@@ -1,0 +1,18 @@
+{
+  "params": {
+    "breakGlassUsers": [],
+    "breakGlassGroups": [
+      "not-a-guid"
+    ],
+    "includeReportOnlyPolicies": true,
+    "ignoredPolicyIds": []
+  },
+  "reads": [],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 0,
+    "summary": "Configure at least one Break-Glass User UPN/ID or Security Group ID in policy parameters to evaluate Conditional Access exclusions.",
+    "actions": []
+  },
+  "applies": []
+}

@@ -6,7 +6,7 @@ import { ok, fail } from "@/lib/api";
 import { decodeCursor, encodeCursor } from "@/lib/cursor";
 import { ValidationError } from "@/lib/errors";
 import { runsQuerySchema } from "@/lib/validation";
-import { executionHref, automationRunHref } from "@/lib/work-items";
+import { runHref } from "@/lib/work-items";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
     const filters: ActivityRunFilters = { source: q.source, outcome: q.outcome, from: q.from, to: q.to };
     const page = activityRunsDao.page(filters, { limit: q.limit, after: q.cursor ? decodeCursor(q.cursor) : null });
     return ok(
-      page.rows.map((r) => ({ ...r, href: r.source === "report" ? executionHref(r.id) : automationRunHref(r.id) })),
+      page.rows.map((r) => ({ ...r, href: runHref(r.id) })),
       {
         total: activityRunsDao.count(filters),
         limit: q.limit,

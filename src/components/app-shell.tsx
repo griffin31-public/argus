@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   IconDashboard,
+  IconJobs,
   IconCatalog,
+  IconBell,
   IconSpark,
   IconLogs,
-  IconTemplate,
   IconSettings,
+  IconPlug,
   IconShield,
+  IconCloud,
   IconMoon,
   IconSun,
   IconMenu,
@@ -19,8 +22,12 @@ import {
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "@/components/command-palette";
+import { EditPanelHost } from "@/components/edit-panel-host";
+import { SetupCard } from "@/components/setup-card/setup-card";
 import { useCurrentUser, type CurrentUser } from "@/lib/use-current-user";
 import { ROLE_LABEL } from "@/lib/auth/roles";
+import { UpdatePanel, updateLineLabel } from "@/components/update-panel";
+import type { UpdateView } from "@/services/update/view";
 
 type IconCmp = (props: React.SVGProps<SVGSVGElement>) => React.ReactElement;
 
@@ -32,31 +39,48 @@ type NavItem = {
   also?: string[];
   /** Only shown to admins. */
   adminOnly?: boolean;
+  /** Only shown once AI is turned on in Settings → AI. */
+  needsAi?: boolean;
+  /** Test id suffix when the href would make a long one (`nav-<testId>`). */
+  testId?: string;
 };
 
+type NavGroup = { label?: string; items: NavItem[] };
+
 /**
- * Organised by what the operator is doing, not by report vs automation:
- * what is set up, what happened, what can be added, how emails look.
- * Settings is pinned to the bottom.
+ * MENU: the work itself. TENANT: what it is connected to and who uses it,
+ * then settings, then what happened (Activity last).
  */
-const NAV_MAIN: NavItem[] = [
-  // Report jobs + automation policies; their edit pages hang off it.
-  { href: "/dashboard", label: "Dashboard", icon: IconDashboard, also: ["/jobs", "/automations"] },
-  // Every report run, automation run, log line and platform event.
-  { href: "/activity", label: "Activity", icon: IconLogs, also: ["/executions", "/automations/runs"] },
-  // One catalog for read-only reports and tenant-changing automations.
-  // AI investigations: agents that read the tenant and report findings.
-  { href: "/agents", label: "Investigations", icon: IconSpark },
-  { href: "/catalog", label: "Catalog", icon: IconCatalog },
-  { href: "/templates", label: "Templates", icon: IconTemplate },
-];
-const NAV_BOTTOM: NavItem[] = [
-  // Who can sign in and what they can do (admins only).
-  { href: "/users", label: "Users", icon: IconShield, adminOnly: true },
-  { href: "/settings", label: "Settings", icon: IconSettings },
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: "Menu",
+    items: [
+      // Morning tenant pulse: exceptions, KPI trends and upcoming runs.
+      { href: "/dashboard", label: "Dashboard", icon: IconDashboard },
+      // Every configured report, automation and future scheduled check.
+      { href: "/jobs", label: "Jobs", icon: IconJobs, also: ["/automations"] },
+      // Who gets email, and when.
+      { href: "/alerts", label: "Alerts", icon: IconBell, testId: "alerts" },
+      // One catalog for read-only reports and tenant-changing automations.
+      { href: "/catalog", label: "Catalog", icon: IconCatalog },
+      // AI investigations: agents that read the tenant and report findings.
+      { href: "/agents", label: "Investigations", icon: IconSpark, needsAi: true },
+    ],
+  },
+  {
+    label: "Tenant",
+    items: [
+      { href: "/settings/integrations", label: "Integrations", icon: IconPlug, testId: "integrations" },
+      { href: "/settings/users", label: "Users", icon: IconShield, testId: "users", also: ["/users"], adminOnly: true },
+      { href: "/backups", label: "Backups", icon: IconCloud, testId: "backups", adminOnly: true },
+      { href: "/settings", label: "Settings", icon: IconSettings },
+      // Every report run, automation run, log line and platform event.
+      { href: "/activity", label: "Activity", icon: IconLogs, also: ["/runs", "/executions", "/automations/runs"] },
+    ],
+  },
 ];
 
-const NAV_ITEMS = [...NAV_MAIN, ...NAV_BOTTOM];
+const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 /** Most specific nav entry for a path (longest matching prefix across hrefs and aliases). */
 function activeNavHref(pathname: string): string | undefined {
@@ -86,13 +110,12 @@ function ThemeToggle() {
       onClick={toggle}
       aria-label="Toggle theme"
       className={cn(
-        "inline-flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-200",
-        "text-sidebar-fg-muted hover:bg-white/5 hover:text-sidebar-fg",
-        "active:scale-95",
+        "inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-fg-2 shadow-sm transition-colors",
+        "hover:border-border-strong hover:text-fg",
         mounted ? "opacity-100" : "opacity-0",
       )}
     >
-      {dark ? <IconSun className="h-3.5 w-3.5" /> : <IconMoon className="h-3.5 w-3.5" />}
+      {dark ? <IconSun className="h-4 w-4" /> : <IconMoon className="h-4 w-4" />}
     </button>
   );
 }
@@ -103,6 +126,46 @@ interface ShellHealth {
   version: string;
   env?: string;
   authEnabled?: boolean;
+  aiEnabled?: boolean;
+}
+
+/** Last health answer, kept across page changes so the sidebar footer does not flash "Checking…". */
+let lastHealth: ShellHealth = { label: "Checking…", dotClass: "bg-sidebar-fg-muted/40", version: "" };
+
+/** Last update view, kept across page changes like `lastHealth`. */
+let lastUpdate: UpdateView | null = null;
+
+/**
+ * "Updated 12 Dec 2026": what this install runs. Admins see when an update waits and
+ * open the update panel from here; everyone else sees the date only.
+ */
+function UpdateLine({ view, onOpen }: { view: UpdateView | null; onOpen: () => void }) {
+  if (!view) return null;
+  const { text, badge } = updateLineLabel(view);
+  if (!view.admin) {
+    return (
+      <p className="text-[12px] text-sidebar-fg-muted/70" data-testid="update-line">
+        {text}
+      </p>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      data-testid="update-line"
+      aria-haspopup="dialog"
+      className="-mx-2 flex h-8 w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-md border border-sidebar-border/60 px-2 text-[12px] text-sidebar-fg-muted transition-colors hover:bg-white/[0.05] hover:text-sidebar-fg"
+    >
+      <span className="truncate">{text}</span>
+      {badge && (
+        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-sidebar-fg" data-testid="update-badge">
+          <span aria-hidden className="h-[7px] w-[7px] rounded-full bg-sidebar-accent" />
+          {badge}
+        </span>
+      )}
+    </button>
+  );
 }
 
 async function signOut() {
@@ -155,11 +218,11 @@ function AccountMenu({ me, onNavigate }: { me: CurrentUser | null; onNavigate?: 
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-medium text-sidebar-fg">{name}</span>
-          <span className="block text-[11px] text-sidebar-fg-muted" data-testid="account-role-label">
+          <span className="block text-[12px] text-sidebar-fg-muted" data-testid="account-role-label">
             {me ? ROLE_LABEL[me.role] : ""}
           </span>
         </span>
-        <span aria-hidden className="text-[10px] text-sidebar-fg-muted">
+        <span aria-hidden className="text-[11px] text-sidebar-fg-muted">
           {open ? "▾" : "▴"}
         </span>
       </button>
@@ -172,48 +235,51 @@ function SidebarBody({
   pathname,
   health,
   me,
+  update,
+  onOpenUpdate,
   onNavigate,
 }: {
   pathname: string;
   health: ShellHealth;
   me: CurrentUser | null;
+  update: UpdateView | null;
+  onOpenUpdate: () => void;
   onNavigate?: () => void;
 }) {
   return (
     <>
       {/* Logo area */}
       <div className="relative z-10 mx-4 mt-5 mb-6 flex items-center gap-3">
-        <ArgusMark className="h-7 w-7 shrink-0" />
-        <div>
-          <p className="text-base font-semibold leading-none tracking-[-0.01em] text-sidebar-fg">Argus</p>
-          <p className="mt-1 text-[9px] uppercase tracking-[0.22em] text-sidebar-fg-muted/70">M365 Notifications</p>
-        </div>
+        <ArgusMark className="h-7 w-7 shrink-0 text-sidebar-fg [--argus-mark-accent:hsl(var(--sidebar-accent))]" />
+        <p className="text-[21px] font-semibold leading-none tracking-[-0.02em] text-sidebar-fg">argus</p>
       </div>
 
       {/* Navigation */}
       <nav className="relative z-10 flex flex-1 flex-col px-3">
-        {[NAV_MAIN, NAV_BOTTOM].map((items, i) => (
-          <div key={i} className={cn("flex flex-col gap-0.5", i === 1 && "mt-auto pb-3")}>
-            {items.filter((n) => !n.adminOnly || me?.role === "admin").map(({ href, label, icon: Icon }) => {
+        {NAV_GROUPS.map((group, i) => (
+          <div key={group.label} className={cn("flex flex-col gap-0.5", i > 0 && "mt-5")}>
+            {group.label && (
+              <p className="px-2.5 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-sidebar-fg-muted">{group.label}</p>
+            )}
+            {group.items.filter((n) => (!n.adminOnly || me?.role === "admin") && (!n.needsAi || health.aiEnabled || pathname.startsWith(n.href))).map(({ href, label, icon: Icon, testId }) => {
               const active = activeNavHref(pathname) === href;
               return (
                 <Link
                   key={href}
                   href={href}
                   onClick={onNavigate}
-                  data-testid={`nav-${href.slice(1).replace(/\//g, "-")}`}
+                  data-testid={`nav-${testId ?? href.slice(1).replace(/\//g, "-")}`}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150",
+                    "group relative flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors duration-150",
                     active
-                      ? "bg-white/[0.04] text-sidebar-fg"
-                      : "text-sidebar-fg-muted hover:bg-white/[0.04] hover:text-sidebar-fg",
+                      ? "bg-sidebar-accent/18 font-medium text-sidebar-fg shadow-[inset_2px_0_0_0_hsl(var(--sidebar-accent))]"
+                      : "text-sidebar-fg-muted hover:bg-white/[0.06] hover:text-sidebar-fg",
                   )}
                 >
-                  {active && <span className="nav-active-indicator" />}
                   <span className={cn(
-                    "flex h-5 w-5 items-center justify-center",
-                    active ? "text-accent" : "text-sidebar-fg-muted group-hover:text-sidebar-fg",
+                    "flex h-4 w-4 items-center justify-center",
+                    active ? "text-sidebar-accent" : "text-sidebar-fg-muted group-hover:text-sidebar-fg",
                   )}>
                     <Icon className="h-4 w-4" />
                   </span>
@@ -232,17 +298,15 @@ function SidebarBody({
             <AccountMenu me={me} onNavigate={onNavigate} />
           </div>
         )}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className={cn("status-dot", health.dotClass)} />
-            <span className="text-[11px] font-medium text-sidebar-fg-muted">{health.label}</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <ThemeToggle />
-          </div>
+        <div className="flex items-center gap-2">
+          <span className={cn("status-dot", health.dotClass)} />
+          <span className="text-[12px] font-medium text-sidebar-fg-muted">{health.label}</span>
+        </div>
+        <div className="mt-2">
+          <UpdateLine view={update} onOpen={onOpenUpdate} />
         </div>
         <div className="mt-1 flex items-center gap-2">
-          {health.version && <p className="font-mono text-[10px] text-sidebar-fg-muted/50">v{health.version}</p>}
+          {!update && health.version && <p className="font-mono text-[11px] text-sidebar-fg-muted/50">v{health.version}</p>}
           {health.env && health.env !== "production" && (
             <span
               data-testid="env-badge"
@@ -257,15 +321,43 @@ function SidebarBody({
   );
 }
 
-export function AppShell({ title, actions, children }: { title: string; actions?: React.ReactNode; children: React.ReactNode }) {
+export function AppShell({
+  title,
+  description,
+  actions,
+  children,
+}: {
+  title: string;
+  /** One plain line under the title: what this page is for. */
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const me = useCurrentUser();
   const [navOpen, setNavOpen] = useState(false);
-  const [health, setHealth] = useState<ShellHealth>({
-    label: "Checking…",
-    dotClass: "bg-sidebar-fg-muted/40",
-    version: "",
-  });
+  const [health, setHealthState] = useState<ShellHealth>(lastHealth);
+  const setHealth = (next: ShellHealth | ((h: ShellHealth) => ShellHealth)) =>
+    setHealthState((h) => (lastHealth = typeof next === "function" ? next(h) : next));
+  const [update, setUpdateState] = useState<UpdateView | null>(lastUpdate);
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const setUpdate = useCallback((v: UpdateView) => {
+    lastUpdate = v;
+    setUpdateState(v);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/system/update", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((b) => {
+        if (active && b.success) setUpdate(b.data as UpdateView);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname, setUpdate]);
 
   useEffect(() => {
     let active = true;
@@ -281,13 +373,14 @@ export function AppShell({ title, actions, children }: { title: string; actions?
         }
         const ver = typeof d.version === "string" ? d.version : "";
         const env = typeof d.env === "string" ? d.env : "production";
-        const authEnabled = d.auth?.mode === "access-key";
+        const authEnabled = d.auth?.mode !== undefined && d.auth.mode !== "off";
+        const aiEnabled = d.ai?.enabled === true;
         if (d.status !== "healthy") {
-          setHealth({ label: "Degraded", dotClass: "bg-danger", version: ver, env, authEnabled });
+          setHealth({ label: "Degraded", dotClass: "bg-danger", version: ver, env, authEnabled, aiEnabled });
         } else if (!d.vault?.masterKeyPresent || !d.vault?.configured || d.integrationStatus !== "connected") {
-          setHealth({ label: "Setup required", dotClass: "bg-warning", version: ver, env, authEnabled });
+          setHealth({ label: "Setup required", dotClass: "bg-warning", version: ver, env, authEnabled, aiEnabled });
         } else {
-          setHealth({ label: "M365 connected", dotClass: "bg-success", version: ver, env, authEnabled });
+          setHealth({ label: "M365 connected", dotClass: "bg-success", version: ver, env, authEnabled, aiEnabled });
         }
       })
       .catch(() => {
@@ -321,7 +414,7 @@ export function AppShell({ title, actions, children }: { title: string; actions?
     <div className="flex min-h-screen bg-bg">
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar-bg md:flex">
-        <SidebarBody pathname={pathname} health={health} me={me} />
+        <SidebarBody pathname={pathname} health={health} me={me} update={update} onOpenUpdate={() => setUpdateOpen(true)} />
       </aside>
 
       {/* Mobile drawer + backdrop */}
@@ -333,7 +426,7 @@ export function AppShell({ title, actions, children }: { title: string; actions?
             className="absolute inset-0 bg-black/50"
           />
           <div className="absolute inset-y-0 left-0 flex w-64 flex-col border-r border-sidebar-border bg-sidebar-bg shadow-elevated animate-slide-in-right">
-            <SidebarBody pathname={pathname} health={health} me={me} onNavigate={() => setNavOpen(false)} />
+            <SidebarBody pathname={pathname} health={health} me={me} update={update} onOpenUpdate={() => { setNavOpen(false); setUpdateOpen(true); }} onNavigate={() => setNavOpen(false)} />
           </div>
         </div>
       )}
@@ -341,7 +434,7 @@ export function AppShell({ title, actions, children }: { title: string; actions?
       {/* Main area */}
       <div className="relative flex min-w-0 flex-1 flex-col">
         {/* Header */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border/60 bg-bg px-4 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border-subtle bg-bg px-4 sm:px-8">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -353,12 +446,12 @@ export function AppShell({ title, actions, children }: { title: string; actions?
             >
               <IconMenu className="h-5 w-5" />
             </button>
-            <h1 className="truncate text-xl font-semibold tracking-[-0.02em] text-fg sm:text-2xl">{title}</h1>
+            <h1 className="truncate text-xl font-semibold tracking-[-0.01em] text-fg sm:text-2xl">{title}</h1>
             {me?.role === "viewer" && (
               <span
                 data-testid="view-only-badge"
-                title="Your role can look but not change anything. Ask an admin for Operator access."
-                className="shrink-0 rounded-full border border-border/70 px-2 py-0.5 text-[11px] font-medium text-fg-muted"
+                title="Your role can look but not change anything. Ask an admin for access."
+                className="shrink-0 rounded-full border border-border-subtle px-2 py-0.5 text-[12px] font-medium text-fg-muted"
               >
                 View only
               </span>
@@ -372,22 +465,36 @@ export function AppShell({ title, actions, children }: { title: string; actions?
               onClick={() =>
                 window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }))
               }
-              className="hidden h-8 items-center gap-1.5 rounded-lg border border-border/70 px-2.5 text-xs text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg sm:inline-flex"
+              className="hidden h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-xs text-fg-muted shadow-sm transition-colors hover:border-border-strong hover:text-fg sm:inline-flex"
             >
               <span>Search</span>
-              <kbd className="rounded border border-border/70 bg-surface-2 px-1 font-mono text-[10px]">⌘K</kbd>
+              <kbd className="rounded-sm border border-border-subtle bg-surface-2 px-1 font-mono text-[11px]">⌘K</kbd>
             </button>
+            <ThemeToggle />
             {actions}
           </div>
         </header>
 
         {/* Page content */}
-        <main className="flex-1 px-4 py-6 sm:px-6">
+        <main className="flex-1 px-4 py-6 sm:px-8">
+          {description && (
+            <p className="mb-6 max-w-3xl text-[15px] text-fg-muted" data-testid="page-description">
+              {description}
+            </p>
+          )}
           {children}
         </main>
       </div>
 
       <CommandPalette />
+
+      <SetupCard autoOpen={pathname === "/dashboard"} />
+      <Suspense fallback={null}>
+        <EditPanelHost />
+      </Suspense>
+      {updateOpen && update?.admin && (
+        <UpdatePanel initial={update} onClose={() => setUpdateOpen(false)} onChange={setUpdate} />
+      )}
     </div>
   );
 }

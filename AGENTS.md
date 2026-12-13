@@ -15,7 +15,7 @@ Self-hosted Microsoft 365 admin notification and reporting system. Bun 1.3 + Nex
 | Framework | Next.js 16 (App Router, React 19, `--webpack`) |
 | Lang | TypeScript 6.0 (`strict`) |
 | DB | SQLite + WAL (`bun:sqlite` via runtime `createRequire`) |
-| ORM | Drizzle ORM 0.36 (`26` tables, migrations `0000`–`0030`) |
+| ORM | Drizzle ORM 0.36 (`25` tables, migrations `0000`–`0038`) |
 | Styling | Tailwind CSS (Operator editorial design system, 5 themes + dark/light) |
 | Icon system | In-house inline SVG (`src/components/icons.tsx`, no icon library) |
 | Scheduler | `node-cron` + bounded run queue (`enqueueRun`) |
@@ -29,31 +29,36 @@ src/
 ├── app/           # Next.js App Router pages + thin API route handlers
 ├── components/    # UI client components + custom SVG icons
 ├── config/        # Zod env parser (uncached for test isolation; ARGUS_ENV, PORT, ARGUS_MASTER_KEY)
-├── db/            # Schema (26 tables) + Drizzle DAOs (19 modules) + client + migrations/seed
+├── db/            # Schema (25 tables) + Drizzle DAOs + client + migrations/seed
 ├── lib/           # Utilities (errors, API helpers, cron, validation, request-origin, graph-consent)
 └── services/      # Business logic (executor, scheduler, run-queue, backup, reports, automations, graph, dispatch, vault)
 tests/             # 87 unit/integration test files (821 tests, bun test)
 e2e/               # Playwright E2E + VR specs (playwright.config.ts)
-drizzle/           # generated SQLite migrations (0000–0030)
+drizzle/           # generated SQLite migrations (0000–0038)
 ```
 
 ## Where To Look
 
 | Task | Location | Notes |
 |------|----------|-------|
-| Report implementations | `src/services/reports/` | 26 built-in reports (JSON + CSV) + custom query |
-| Automations | `src/services/automations/` | `registry.ts`, `engine.ts` (read-only `plan()` guard, enforce, rollback), `provision.ts`, `catalog/` (19 automations incl. `lifecycle.ts`); separate Entra app via `graph/automation-client.ts` |
-| Report engine | `src/services/report-engine/` | baseline, `metric_delta` conditions, maintenance mute, row diff, templates |
+| Report implementations | `reports/*.yaml` | 27 built-in YAML reports on the shared tools in `src/plugins/tools/`; registry in `src/services/reports/` |
+| Automations | `src/services/automations/` | `registry.ts`, `engine.ts` (read-only `plan()` guard, enforce, rollback), `provision.ts`; the 19 built-in automations are `automations/*.yaml`, loaded by `src/plugins/yaml-automations.ts`; separate Entra app via `graph/automation-client.ts` |
+| Report engine | `src/services/report-engine/` | baseline, `metric_delta` conditions, maintenance mute, row diff, email rendering |
 | Graph API transport & setup | `src/services/graph/` | `cert.ts`, `provisioner.ts`, `auth.ts`, `client.ts`, `mailboxes.ts`, `groups.ts`, `connection-test.ts`, `permissions-grant.ts` |
 | Email/webhook dispatch | `src/services/dispatch/` | `email.ts` (`sendMail` retry), `alerts.ts`, `webhook.ts` |
 | Encrypted vault | `src/services/vault/` | AES-256-GCM + cache invalidation |
-| Executor + scheduler | `src/services/executor.ts`, `scheduler.ts`, `run-queue.ts` | recipient group expansion, bounded concurrency, `409` overlap lock |
-| DB schema & DAOs | `src/db/schema.ts`, `src/db/dao/` | 26 tables, 19 DAOs (`automations.ts`, `recipient-groups.ts`, `maintenance-windows.ts`, etc.) |
+| Executor + scheduler | `src/services/executor.ts`, `scheduler.ts`, `run-queue.ts` | alert recipient resolution, bounded concurrency, `409` overlap lock |
+| DB schema & DAOs | `src/db/schema.ts`, `src/db/dao/` | 25 tables, DAOs (`alerts.ts`, `automations.ts`, `maintenance-windows.ts`, etc.) |
 | API routes | `src/app/api/` | Thin handlers using `ok()`/`fail()` & `parseBody()` |
-| Settings & onboarding | `src/app/settings/` | General, Recipients, Integrations (one page per Entra app: reporting, automation, AI agents), AI, Backups, API |
+| Settings & onboarding | `src/app/settings/` | General, Integrations (side panels for reporting, automation, AI agents), AI, Backups, API |
 | AI investigations | `src/services/agents/`, `src/services/ai/` | read-only agent runner, providers, model connections; proposals → Audit-mode policies |
 | Run queue & worker | `src/services/run-queue.ts`, `worker.ts`, `scripts/worker.ts` | durable `run_queue`, leases, `ARGUS_PROCESS_ROLE` web/worker/all |
 | Tests & E2E | `tests/`, `e2e/` | `bun test tests/`, `bun run e2e:app` |
+
+## Contributor vs maintainer work
+
+- **Outside contributors** add only community reports: `community-reports/<id>.yaml` + `<id>.md`, read-only, built with `bun run report:new <id>` and checked with `bun run report:test <id>` and `bun run plugin:validate`. Agents follow `.claude/skills/argus-community-report/SKILL.md`.
+- **Maintainers only:** built-in YAML reports and automations (`reports/`, `automations/`), and anything that changes a tenant (`bun run plugin:new`). Changing a built-in needs a golden scenario in `tests/golden/` (`GOLDEN_UPDATE=1` only for intended changes). PRs from outside contributors that add automations or write actions aren't accepted.
 
 ## Conventions & Anti-Patterns
 
@@ -76,6 +81,6 @@ bun run lint         # eslint src
 bun test tests/      # Unit/integration tests (821 tests across 87 files)
 bun run e2e:app      # Playwright functional specs (48 tests; 62 with VR)
 bun run db:migrate   # Apply Drizzle migrations
-bun run db:seed      # Seed defaults (26 templates + integration)
+bun run db:seed      # Seed defaults (Microsoft 365 integration rows)
 bun run db:generate  # Generate Drizzle migrations
 ```

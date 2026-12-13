@@ -19,6 +19,15 @@ interface ExchangeArgs {
   x5t?: string;
   code: string;
   redirectUri: string;
+  /** PKCE verifier stored with the attempt that produced `code`. */
+  codeVerifier: string;
+  /** Scopes requested at start. Default: the admin Authorize set. */
+  scope?: string;
+}
+
+/** Replace each non-empty secret in `text` (OAuth code, state, verifier) before it is shown or logged. */
+export function redactSecrets(text: string, secrets: ReadonlyArray<string | null | undefined>): string {
+  return secrets.reduce<string>((out, s) => (s ? out.split(s).join("[redacted]") : out), text);
 }
 
 /** Exchange an authorization code for a delegated admin access token (supports cert or secret). */
@@ -29,7 +38,8 @@ export async function exchangeCodeForToken(args: ExchangeArgs, deps: { fetch?: F
     grant_type: "authorization_code",
     code: args.code,
     redirect_uri: args.redirectUri,
-    scope: DELEGATED_ADMIN_SCOPES.join(" "),
+    code_verifier: args.codeVerifier,
+    scope: args.scope ?? DELEGATED_ADMIN_SCOPES.join(" "),
   };
   if (args.privateKeyPem && args.x5t) {
     params.client_assertion_type = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";

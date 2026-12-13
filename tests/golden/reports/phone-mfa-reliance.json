@@ -1,0 +1,93 @@
+{
+  "requests": [
+    "GET /reports/authenticationMethods/userRegistrationDetails?$filter=userType eq 'member'&$select=id,userPrincipalName,userDisplayName,userType,isAdmin,methodsRegistered,userPreferredMethodForSecondaryAuthentication",
+    "GET /users/pm-1/authentication/methods",
+    "GET /users/pm-2/authentication/methods",
+    "GET /users/pm-3/authentication/methods",
+    "GET /users/pm-4/authentication/methods",
+    "GET /users/pm-5/authentication/methods",
+    "GET /users/pm-6/authentication/methods",
+    "GET /users?$filter=accountEnabled eq false&$select=id,accountEnabled&$top=999"
+  ],
+  "count": 3,
+  "variables": {
+    "phoneUsers": 5,
+    "atRisk": 3,
+    "phoneOnlyRegistered": 1,
+    "phoneOnlyInUse": 1,
+    "adminsUsingPhone": 1,
+    "mixedUse": 1,
+    "otherMethodInUse": 1,
+    "noRecentUse": 1,
+    "notChecked": 1,
+    "thresholdDays": 60
+  },
+  "rows": [
+    {
+      "id": "pm-6",
+      "user": "unreadable@contoso.example",
+      "name": "—",
+      "status": "Not checked",
+      "phoneMethods": "—",
+      "phoneLastUsed": "unknown",
+      "otherMethods": "—",
+      "otherLastUsed": "unknown",
+      "undatedMethods": "—",
+      "window": "60 days",
+      "defaultMethod": "—",
+      "admin": "no",
+      "recommendation": "Not checked: golden scenario has no data for /users/pm-6/authentication/methods "
+    },
+    {
+      "id": "pm-3",
+      "user": "admin.voice@contoso.example",
+      "name": "—",
+      "status": "Admin uses phone",
+      "phoneMethods": "alternateMobile",
+      "phoneLastUsed": "2026-05-26",
+      "otherMethods": "fido2",
+      "otherLastUsed": "2026-06-13",
+      "undatedMethods": "—",
+      "window": "60 days",
+      "defaultMethod": "voiceAlternateMobile",
+      "admin": "yes",
+      "recommendation": "Emergency-access accounts: review with their owner and verify recovery access before any change. Other admins: move to a phishing-resistant method (passkey/FIDO2 or Windows Hello), confirm it works, then remove the phone method."
+    },
+    {
+      "id": "pm-1",
+      "user": "sms.only@contoso.example",
+      "name": "Sms Only",
+      "status": "Phone only registered",
+      "phoneMethods": "mobile",
+      "phoneLastUsed": "2026-06-12",
+      "otherMethods": "—",
+      "otherLastUsed": "unknown",
+      "undatedMethods": "—",
+      "window": "60 days",
+      "defaultMethod": "sms",
+      "admin": "no",
+      "recommendation": "Register Microsoft Authenticator or a passkey and confirm it works before phone methods are restricted."
+    },
+    {
+      "id": "pm-2",
+      "user": "phone.habit@contoso.example",
+      "name": "—",
+      "status": "Only phone use observed",
+      "phoneMethods": "mobile",
+      "phoneLastUsed": "2026-06-14",
+      "otherMethods": "microsoftAuthenticator",
+      "otherLastUsed": "2025-08-19",
+      "undatedMethods": "—",
+      "window": "60 days",
+      "defaultMethod": "push",
+      "admin": "no",
+      "recommendation": "Another method is registered but no recent use was seen; confirm it works for the user, make it the default, then retire the phone method."
+    }
+  ],
+  "rowKeys": [
+    "pm-6",
+    "pm-3",
+    "pm-1",
+    "pm-2"
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "requests": [
+    "GET /identityProtection/riskDetections?$top=500&$filter=detectedDateTime ge 2026-06-08T12:00:00.000Z&$select=id,userId,userPrincipalName,userDisplayName,riskEventType,riskLevel,riskState,riskDetail,detectedDateTime,lastUpdatedDateTime,ipAddress,location",
+    "GET /identityProtection/riskyUsers?$top=500&$select=id,riskState,riskLevel"
+  ],
+  "count": 4,
+  "variables": {
+    "totalDetections": 4,
+    "highRisk": 1,
+    "activeEvents": 1,
+    "activeUsers": 0,
+    "types": "unfamiliarFeatures: 1, leakedCredentials: 1, anonymizedIPAddress: 1, impossibleTravel: 1"
+  },
+  "rows": [
+    {
+      "id": "rd-1",
+      "user": "Alice@contoso.example",
+      "type": "unfamiliarFeatures",
+      "level": "high",
+      "eventState": "atRisk",
+      "riskDetail": "none",
+      "currentState": "unknown",
+      "currentLevel": "unknown",
+      "detected": "2026-06-14 12:00:00Z",
+      "eventUpdated": "2026-06-14 12:00:00Z",
+      "ipAddress": "203.0.113.5",
+      "country": "—"
+    },
+    {
+      "id": "rd-4",
+      "user": "dave@contoso.example",
+      "type": "impossibleTravel",
+      "level": "medium",
+      "eventState": "confirmedSafe",
+      "riskDetail": "—",
+      "currentState": "unknown",
+      "currentLevel": "unknown",
+      "detected": "2026-06-13 12:00:00Z",
+      "eventUpdated": "—",
+      "ipAddress": "—",
+      "country": "—"
+    },
+    {
+      "id": "rd-2",
+      "user": "bob@contoso.example",
+      "type": "leakedCredentials",
+      "level": "medium",
+      "eventState": "remediated",
+      "riskDetail": "userPerformedSecuredPasswordReset",
+      "currentState": "unknown",
+      "currentLevel": "unknown",
+      "detected": "2026-06-12 12:00:00Z",
+      "eventUpdated": "2026-06-14 09:15:00Z",
+      "ipAddress": "—",
+      "country": "—"
+    },
+    {
+      "id": "rd-3",
+      "user": "carol@contoso.example",
+      "type": "anonymizedIPAddress",
+      "level": "low",
+      "eventState": "dismissed",
+      "riskDetail": "adminDismissedAllRiskForUser",
+      "currentState": "unknown",
+      "currentLevel": "unknown",
+      "detected": "2026-06-09 12:00:00Z",
+      "eventUpdated": "2026-05-26 12:00:00Z",
+      "ipAddress": "—",
+      "country": "—"
+    }
+  ],
+  "rowKeys": [
+    "rd-1",
+    "rd-4",
+    "rd-2",
+    "rd-3"
+  ]
+}

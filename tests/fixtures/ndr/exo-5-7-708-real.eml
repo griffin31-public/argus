@@ -1,0 +1,476 @@
+Received: from PH7P221MB1030.NAMP221.PROD.OUTLOOK.COM (::1) by
+ LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM with HTTPS; Sun, 6 Dec 2026 15:28:16
+ +0000
+From: Microsoft Outlook
+	<MicrosoftExchange329e71ec88ae4615bbc36ab6ce41109e@contoso.example>
+To: <argus@contoso.example>
+Date: Sun, 6 Dec 2026 15:28:15 +0000
+Content-Type: multipart/report; report-type=delivery-status;
+	boundary="0353204b-5abd-48c2-ae2d-4c4ad48dd114"
+X-MS-Exchange-Organization-SCL: 1
+X-MS-Exchange-Message-Is-Ndr:
+Content-Language: en-US
+Message-ID: <d1e6c11c-9814-4456-a576-9cec341157ce@PH7P221MB1030.NAMP221.PROD.OUTLOOK.COM>
+In-Reply-To: <LV8SPRMB0065C718227EDC707A2745FA82482@LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM>
+References: <LV8SPRMB0065C718227EDC707A2745FA82482@LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM>
+Thread-Topic: Argus marker test
+Thread-Index: AQHdhZYeVWopPK9650eFHTSiKzXS+bdQIaan
+Subject: Undeliverable: Argus marker test
+Auto-Submitted: auto-replied
+X-MS-PublicTrafficType: Email
+X-MS-Exchange-Organization-AuthSource: PH7P221MB1030.NAMP221.PROD.OUTLOOK.COM
+X-MS-Exchange-Organization-AuthAs: Internal
+X-MS-Exchange-Organization-AuthMechanism: 05
+X-MS-Exchange-Organization-Network-Message-Id: 5f82d06d-1849-4beb-2db4-08df53ad8be2
+X-MS-TrafficTypeDiagnostic: PH7P221MB1030:EE_|LV8SPRMB0065:EE_
+X-MS-Exchange-Organization-ExpirationStartTime: 06 Dec 2026 15:28:15.1176
+ (UTC)
+X-MS-Exchange-Organization-ExpirationStartTimeReason: SideEffectMessage
+X-MS-Exchange-Organization-ExpirationInterval: 1:00:00:00.0000000
+X-MS-Exchange-Organization-ExpirationIntervalReason: SideEffectMessage
+X-Microsoft-Antispam: BCL:0;ARA:13230040|366016|6049299003|1930700014|18002099003|22082099003|16102099003|10067099003|261028144727099003|56012099006|260925022911599003|260925021311599003|260925021911599003|261026121527099003|261102123227099003|261026140227099003|261021121427099003|261021123027099003|261022105027099003|261022075727099003|261009223027099003|6133799003|9143799003|13003099007|4013099003|8096899003|12063799003|4133799003|41050700001;
+X-Forefront-Antispam-Report: CIP:255.255.255.255;CTRY:;LANG:en;SCL:1;SRV:;IPV:NLI;SFV:NSPM;H:;PTR:;CAT:NONE;SFS:(13230040)(366016)(6049299003)(1930700014)(18002099003)(22082099003)(16102099003)(10067099003)(261028144727099003)(56012099006)(260925022911599003)(260925021311599003)(260925021911599003)(261026121527099003)(261102123227099003)(261026140227099003)(261021121427099003)(261021123027099003)(261022105027099003)(261022075727099003)(261009223027099003)(6133799003)(9143799003)(13003099007)(4013099003)(8096899003)(12063799003)(4133799003)(41050700001);DIR:INT;
+X-MS-Exchange-CrossTenant-OriginalArrivalTime: 06 Dec 2026 15:28:15.1185
+ (UTC)
+X-MS-Exchange-CrossTenant-FromEntityHeader: Hosted
+X-MS-Exchange-CrossTenant-AuthSource: PH7P221MB1030.NAMP221.PROD.OUTLOOK.COM
+X-MS-Exchange-CrossTenant-AuthAs: Internal
+X-MS-Exchange-CrossTenant-Network-Message-Id: 5f82d06d-1849-4beb-2db4-08df53ad8be2
+X-MS-Exchange-Transport-CrossTenantHeadersStamped: PH7P221MB1030
+X-MS-Exchange-Organization-MessageDirectionality: Originating
+X-MS-Exchange-Transport-EndToEndLatency: 00:00:01.4767412
+X-MS-Exchange-Processed-By-BccFoldering: 15.21.0688.009
+X-Microsoft-Antispam-Mailbox-Delivery:
+	ucf:0;jmr:0;auth:0;dest:I;ENG:(910005)(944506478)(944626604)(4710232)(4711095)(920097)(425001)(930201)(20251009284)(140003);
+X-Microsoft-Antispam-Message-Info:
+	=?us-ascii?Q?7cUoYM8EcDJFv1NvPtYAPUQIx5x1OF9BXJTJsf6eFEKN1Hk3ndnSyu3qUIT0?=
+ =?us-ascii?Q?2KEtaX5LGMY5M5EoKA8CGj7nLNzTNwBCwX/C76N1X0JTeOpo2kAAT4GgiKdw?=
+ =?us-ascii?Q?EfNe9QYuFDQMjB4rqnMDZnxQ0OFL1/4ZjZqdEUlCRN7Dj4Vb2w8vqaEBwB12?=
+ =?us-ascii?Q?IVJaH2F+UnmbvyYTtB95q1qM8y7BATTOfuTzONybFjFzQs8ia7vyuKFlBjtk?=
+ =?us-ascii?Q?8cba1u5caerbySBMlPEC39u85tpqT3H07YYtpjCX3CKI820d17I3r47o8qvu?=
+ =?us-ascii?Q?jsyGYoBw1jktHflbVmQ0WEAVpTIhsoHsl2uB5sFNX+QsJA3Pjb2sHBxZ1IIl?=
+ =?us-ascii?Q?c/48gCrcQ5GHp2V5W2JLHzCRw9ni4japKZEUyBUKmtI9RVqxNWfl6RX45v83?=
+ =?us-ascii?Q?9SemQkYVQDv1iXSF+jPgpfTDR2H1/oP5kVnDzVTWcR+iIawSap6pp6XbZLwH?=
+ =?us-ascii?Q?UA3r5eLJuj6h28WtWUKp5uUs74+R9e6NV5XcB5pA+1tzapfe4b1zUqwiYAj7?=
+ =?us-ascii?Q?zxBJhkmMx4tEk4LPJQ/MkHg+RjImuG1in7MbB06lA/c7mABK48kM7Hv+Tps5?=
+ =?us-ascii?Q?9hKto7FEmE4bqF8+2FGYX8I05IC9TDnT2Lt3XfyX0OsDJQYdW6IPR+UtPVac?=
+ =?us-ascii?Q?TMfMc+PeUdkjLSl5dz3Ppl6YJ9VSsYxsZbSKWXPj9w3nlMav0HeokrecHNaQ?=
+ =?us-ascii?Q?2HhTe5jfZTqsu99NBsx7/Q+953W9aFAXtF24eCuTmAXryYJVgHmM3CqmxIql?=
+ =?us-ascii?Q?Rn2mdN9+7DKDLycRYoQJsQXzvo6/75Kc+jXbTeQHtnl0B6zLxGzwyOx9emDk?=
+ =?us-ascii?Q?wBBa5EEe6zQRMlgTPvuG3CYR5BzwOox8xrQwbxoCOzByYq4D1rNNFqom1fpl?=
+ =?us-ascii?Q?pG9RrAiITyBED9v08tM/A1WW1muOk0k5UFI+IDHvLhHvZ99vN0yyQyJz8zGn?=
+ =?us-ascii?Q?/qMAsiQBjVZbOXXap8FaofX3fH4pAqPHU1feGovpAkY=3D?=
+MIME-Version: 1.0
+
+--0353204b-5abd-48c2-ae2d-4c4ad48dd114
+Content-Type: multipart/alternative; differences=Content-Type;
+	boundary="a2263006-42a0-4faf-8aba-1f9a9f94d42e"
+
+--a2263006-42a0-4faf-8aba-1f9a9f94d42e
+Content-Type: text/plain; charset="us-ascii"
+Content-Transfer-Encoding: quoted-printable
+
+Delivery has failed to these recipients or groups:
+
+someone@fabrikam.example (someone@fabrikam.example)<mailto:someone@fabrikam.example>
+Your message wasn't delivered. Please try resending the message.
+
+
+
+
+
+
+
+
+Diagnostic information for administrators:
+
+Generating server: PH7P221MB1030.NAMP221.PROD.OUTLOOK.COM
+
+someone@fabrikam.example
+Remote server returned '550 5.7.708 Service unavailable. Access denied, tra=
+ffic not accepted from this IP. For more information please go to http://go=
+.microsoft.com/fwlink/?LinkId=3D526653 AS(7910)'
+
+Original message headers:
+
+Received: from LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM (2603:10b6:408:242::20=
+)
+ by PH7P221MB1030.NAMP221.PROD.OUTLOOK.COM (2603:10b6:510:1b9::11) with
+ Microsoft SMTP Server (version=3DTLS1_2,
+ cipher=3DTLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384) id 15.21.688.15; Sun, 6 De=
+c
+ 2026 15:26:09 +0000
+Received: from LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM
+ ([fe80::4ab5:db3c:7d93:fb07]) by LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM
+ ([fe80::4ab5:db3c:7d93:fb07%4]) with mapi id 15.21.0688.009; Sun, 6 Dec 20=
+26
+ 15:26:08 +0000
+From: Argus Reports <argus@contoso.example>
+To: "someone@fabrikam.example" <someone@fabrikam.example>
+Subject: Argus marker test
+Thread-Topic: Argus marker test
+Thread-Index: AQHdhZYeVWopPK9650eFHTSiKzXS+Q=3D=3D
+Date: Sun, 6 Dec 2026 15:26:08 +0000
+Message-ID: <LV8SPRMB0065C718227EDC707A2745FA82482@LV8SPRMB0065.NAMP221.PRO=
+D.OUTLOOK.COM>
+Accept-Language: en-US
+Content-Language: en-US
+X-MS-Has-Attach:
+X-MS-TNEF-Correlator:
+x-argus-id: eeeeeeee-1111-4222-8333-ffffffffffff
+authentication-results: mx.microsoft.com 1; dkim=3Dnone (message not signed=
+)
+ header.d=3Dnone;dmarc=3Dnone action=3Dnone header.from=3Dcontoso.example;
+x-ms-publictraffictype: Email
+x-ms-traffictypediagnostic: LV8SPRMB0065:EE_|PH7P221MB1030:EE_
+x-ms-office365-filtering-correlation-id: ab601330-ad57-4906-c97f-08df53ad40=
+8f
+x-ms-exchange-senderadcheck: 1
+x-ms-exchange-antispam-relay: 0
+x-microsoft-antispam: BCL:0;ARA:13230040|23010399003|366016|41320700013|180=
+0799024|376014|586017|34036016|18002099003|38070700021|10067099003|56012099=
+006|261019143827099003|261009223027099003|8096899003;
+x-microsoft-antispam-message-info: wmUUdI8b35qI9Rtn+itpf+fw2Qp2/EWlQ5gQRGOp=
+oJeUNtTq67bcHmOp5bdg8ujsuQXX9QGHNOyBxtjHdoK21as54S2+R542EKsrPzG4AC5zHQ4Jz3W=
+3GxgVgNcw61ST5LmCguOMQ7IsACrwSy/I+PiLE9M2nh91TPH2tge29fjPOerET6wLmmuuwfUfyy=
+FLIkFCg6Pt8GUu2IOYgrUlN8XMEyqHd1QEheEkYU4LscwFUn1MwaMFFle5NVAFz4w4zijtZmS54=
+h+HAoS9GVqHggCCQ1pfV8IHe0gOg6DGJW8jO6Fhj1p4HmGaRxbxWuDyMrF8a8GuLP9+Sk/YqLVN=
+eY+gcSgDwi3oYsJ+DpxVi01ghRd6ZhZlp40/NXG6dFjxRdmwlAEtG+OSbd7PzaN37oNH1W5a/XD=
+4BXSam/T1Ne5KncOoh+I4se934MUwpYIFrcpUp1mwHFsPwFIEv9HTPtb/Wzl2hcarhLOHpfsQin=
+lRJ02nYtgfAi2ZMI3uQU6VhJ4yzCyLJQU20Nb4nUW4/xKtNA1U3m6EZD+HN+mfThQDfVyEiw+4O=
+7uK6LhTYoOPfiN6gAFE22wv26u6XcqW8NvqSDBICFC+HMKxVT/KFJWTbWEdCUnVktdp1Y+dFEea=
+rsuRsT0gsTQRpNGFFGaJ/Vp7UbMH4/5X4J8G3Lqk9630rHbpsl/87uds/FM9w8Jl5ZnzL2meRes=
+ARIIrNr+j/w=3D=3D
+x-forefront-antispam-report: CIP:255.255.255.255;CTRY:;LANG:en;SCL:1;SRV:;I=
+PV:NLI;SFV:NSPM;H:LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM;PTR:;CAT:NONE;SFS:(=
+13230040)(23010399003)(366016)(41320700013)(1800799024)(376014)(586017)(340=
+36016)(18002099003)(38070700021)(10067099003)(56012099006)(2610191438270990=
+03)(261009223027099003)(8096899003);DIR:OUT;SFP:1102;
+x-ms-exchange-antispam-messagedata-chunkcount: 1
+x-ms-exchange-antispam-messagedata-0: =3D?us-ascii?Q?Zx4wXHj90FnFCHzlFAOJzi=
+GBONydYV8nY1hFpNREAapdQdHzo8odhdhsNXup?=3D
+ =3D?us-ascii?Q?kXrfllAFatWHiss6jfAUxZ6klTKbFh+ixeBBPGV3UgIOF801DSYvFc+nRjG=
+P?=3D
+ =3D?us-ascii?Q?1FC/NuVWe0TrvPtcj1Z4TCno4q7w0KbFT1yQVm1WoWBs0t5HO8kTpOwduP4=
+n?=3D
+ =3D?us-ascii?Q?SBj7nAqgPPAzbRebY1zLpPAYmLw0K7/60EedoMtch019txr+6lyi4HbW/6k=
+b?=3D
+ =3D?us-ascii?Q?n6J/0xwcACz6EWiUJhqk2aIQ+1E+1Kf1NHQbT4lOsK83jaOnHKYl7LSUFPU=
+t?=3D
+ =3D?us-ascii?Q?WYiEvjMkA8xdHtP6WRp7eEYnGgykIGS3pBdCN9CL+stOF6GJcHk7VJ9UxG2=
+a?=3D
+ =3D?us-ascii?Q?bC6T0WSvd3mFKHuGaaudY7RlpWwaY1Fk8ucq9osUZ8lST2Q7oQNVJFaVsXF=
+A?=3D
+ =3D?us-ascii?Q?sBR8eXBgKUg0edWk7SsHyr6iF43tT/rVpyWLp3u9ndEe8dacUG9HGUcIVCC=
+0?=3D
+ =3D?us-ascii?Q?EoScIWslMqj3EOZt5w4HevklII44/d66Udur3b2yPIP4+1QVRhPqZ8WtAyC=
+s?=3D
+ =3D?us-ascii?Q?ZSt1YU/fiTTQOaFUjlKGdXCFkDSI0U83Ist4oeUZEg2rOW/Ig771xCWyMU5=
+9?=3D
+ =3D?us-ascii?Q?IGqjaU/6gK2BNMRWHtkJHYoIqnt4BRe5qU4C87Yg5DOu1EjyjYZwfK1Auo8=
+L?=3D
+ =3D?us-ascii?Q?culHe+LgR+1rM2kQ4niwqRYRMamsvVAel70+oz2puG1VoLVSKLGm0GIqkoC=
+z?=3D
+ =3D?us-ascii?Q?9GoKnDm2a0fC4xtxajZ3wAnHfXEQJYfJwZjBQaCZRM7bCm8e3jtLkN6SlOJ=
+o?=3D
+ =3D?us-ascii?Q?Biz3Lgl4yQ61hsOR6iGu0WBi1B0hHoC1PHaGOyZbnXLifOdU+mkTKyRWcEV=
+i?=3D
+ =3D?us-ascii?Q?elRD5nSoNPbvoTG3UgaheHcI2GoFbITLxwr0ftSJvyFXmYCnHbRMliYNgnA=
+f?=3D
+ =3D?us-ascii?Q?/m2TyHKgH/978brTBAzE0b8kvn/A84wXcfpY6Asw8KDA2dPo8fpPxBXKR6C=
+N?=3D
+ =3D?us-ascii?Q?CTIgWCeNPZ6sf6oWn30fqizY/Ezp7Mtvu7x2l8vm1HbqAvDchQPdqqavtAt=
+9?=3D
+ =3D?us-ascii?Q?MmC/M3UXevctvRzfhMwPZ7gUtzzl/QH9RZoA5JCjA+V6aRtEZ6DksCmYO/r=
+2?=3D
+ =3D?us-ascii?Q?YrEQrABYeXAF1XDLVOoy/9/DC81QUUDgbqtU0IiEt4WzlP/2zTq/aUHmmls=
+U?=3D
+ =3D?us-ascii?Q?GGj/aCdNQfzUVWKLC4wg0Nk5BADxMhV6AocQs629VeYHS9q7CepgCQgJTuq=
+h?=3D
+ =3D?us-ascii?Q?oUDSdyp5mu4TTVhYu2hquSzQ9EWPH8T7NTlikAGWw/4Rcv/vM//CaqSTy0p=
+I?=3D
+ =3D?us-ascii?Q?TyOkB7HLMoAA9cnXKQa9rq9Ug+n/kyFauA03ge7LfpPAlsFDo3OQ8ktR7nZ=
+Y?=3D
+ =3D?us-ascii?Q?TG31sLTa93Rdef6Zkjz1XbPXI34cxxttRt8e8DcQMmIkpX+/MPwyP1FPyd0=
+m?=3D
+ =3D?us-ascii?Q?0dW7ULViKEQV+js/omLD4srvTFTdly1RJTbjlWLMdYoJyMSq4nAkHoVsRaW=
+M?=3D
+ =3D?us-ascii?Q?R6hkNmoYgyRTMeidrVOhBOk8wQ9oisEf4YiGYZzTdIzmAUuDPs5QYINb+ml=
+x?=3D
+ =3D?us-ascii?Q?H13hF4Ls8eFrPeRdbsbUgkR+pBFe1FjEBQP6C1lSmfqf+/Ikqay9QyY0T9R=
+1?=3D
+ =3D?us-ascii?Q?YnoUgjI087TLIM78RlTUtpBlMMln8bjM7lVWLyRRJNI4/QnHyBB1NaS3+0+=
+l?=3D
+ =3D?us-ascii?Q?tSpVA05WIjSSgziDNcbqI/Dkjih3uj+zGWr1ar/V/g8pJ9WAMYgMs/boiHI=
+X?=3D
+ =3D?us-ascii?Q?aHAOOe8PIF6EFbTKSN0QGVXiouQ6Sk5C2SvQEnz7nvbtWN7te6rRVvWEB9k=
+B?=3D
+ =3D?us-ascii?Q?RvuHWQDbfg=3D3D=3D3D?=3D
+Content-Type: multipart/alternative;
+        boundary=3D"_000_LV8SPRMB0065C718227EDC707A2745FA82482LV8SPRMB0065N=
+AMP22_"
+MIME-Version: 1.0
+
+
+--a2263006-42a0-4faf-8aba-1f9a9f94d42e
+Content-Type: text/html; charset="us-ascii"
+Content-Transfer-Encoding: quoted-printable
+
+<html><head>
+<meta http-equiv=3D"Content-Type" content=3D"text/html; charset=3Dus-ascii"=
+></head><body>
+<p><b><font color=3D"#000066" size=3D"3" face=3D"Arial">Delivery has failed=
+ to these recipients or groups:</font></b></p>
+<font color=3D"#000000" size=3D"2" face=3D"Tahoma"><p><a href=3D"mailto:someone@fabrikam.example">someone@fabrikam.example (someone@fabrikam.example)</a><br>
+</font>
+<font color=3D"#000000" size=3D"3" face=3D"Arial">Your message wasn't deliv=
+ered. Please try resending the message.<br>
+</font>
+<font color=3D"#000000" size=3D"2" face=3D"Tahoma"><br>
+</p>
+</font>
+<br><br><br><br><br><br>
+<font color=3D"#808080" size=3D"2" face=3D"Tahoma"><p><b>Diagnostic informa=
+tion for administrators:</b></p>
+<p>Generating server: PH7P221MB1030.NAMP221.PROD.OUTLOOK.COM<br>
+</p>
+<p>someone@fabrikam.example<br>
+Remote server  returned '550 5.7.708 Service unavailable. Access denied, tr=
+affic not accepted from this IP. For more information please go to http://g=
+o.microsoft.com/fwlink/?LinkId=3D526653 AS(7910)'<br>
+</p>
+<p>Original message headers:</p>
+<pre>Received: from LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM (2603:10b6:408:24=
+2::20)
+ by PH7P221MB1030.NAMP221.PROD.OUTLOOK.COM (2603:10b6:510:1b9::11) with
+ Microsoft SMTP Server (version=3DTLS1_2,
+ cipher=3DTLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384) id 15.21.688.15; Sun, 6 De=
+c
+ 2026 15:26:09 +0000
+Received: from LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM
+ ([fe80::4ab5:db3c:7d93:fb07]) by LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM
+ ([fe80::4ab5:db3c:7d93:fb07%4]) with mapi id 15.21.0688.009; Sun, 6 Dec 20=
+26
+ 15:26:08 +0000
+From: Argus Reports &lt;argus@contoso.example&gt;
+To: &quot;someone@fabrikam.example&quot; &lt;someone@fabrikam.example&gt;
+Subject: Argus marker test
+Thread-Topic: Argus marker test
+Thread-Index: AQHdhZYeVWopPK9650eFHTSiKzXS+Q=3D=3D
+Date: Sun, 6 Dec 2026 15:26:08 +0000
+Message-ID: &lt;LV8SPRMB0065C718227EDC707A2745FA82482@LV8SPRMB0065.NAMP221.=
+PROD.OUTLOOK.COM&gt;
+Accept-Language: en-US
+Content-Language: en-US
+X-MS-Has-Attach:
+X-MS-TNEF-Correlator:
+x-argus-id: eeeeeeee-1111-4222-8333-ffffffffffff
+authentication-results: mx.microsoft.com 1; dkim=3Dnone (message not signed=
+)
+ header.d=3Dnone;dmarc=3Dnone action=3Dnone header.from=3Dcontoso.example;
+x-ms-publictraffictype: Email
+x-ms-traffictypediagnostic: LV8SPRMB0065:EE_|PH7P221MB1030:EE_
+x-ms-office365-filtering-correlation-id: ab601330-ad57-4906-c97f-08df53ad40=
+8f
+x-ms-exchange-senderadcheck: 1
+x-ms-exchange-antispam-relay: 0
+x-microsoft-antispam: BCL:0;ARA:13230040|23010399003|366016|41320700013|180=
+0799024|376014|586017|34036016|18002099003|38070700021|10067099003|56012099=
+006|261019143827099003|261009223027099003|8096899003;
+x-microsoft-antispam-message-info: wmUUdI8b35qI9Rtn+itpf+fw2Qp2/EWlQ5gQRGOp=
+oJeUNtTq67bcHmOp5bdg8ujsuQXX9QGHNOyBxtjHdoK21as54S2+R542EKsrPzG4AC5zHQ4Jz3W=
+3GxgVgNcw61ST5LmCguOMQ7IsACrwSy/I+PiLE9M2nh91TPH2tge29fjPOerET6wLmmuuwfUfyy=
+FLIkFCg6Pt8GUu2IOYgrUlN8XMEyqHd1QEheEkYU4LscwFUn1MwaMFFle5NVAFz4w4zijtZmS54=
+h+HAoS9GVqHggCCQ1pfV8IHe0gOg6DGJW8jO6Fhj1p4HmGaRxbxWuDyMrF8a8GuLP9+Sk/YqLVN=
+eY+gcSgDwi3oYsJ+DpxVi01ghRd6ZhZlp40/NXG6dFjxRdmwlAEtG+OSbd7PzaN37oNH1W5a/XD=
+4BXSam/T1Ne5KncOoh+I4se934MUwpYIFrcpUp1mwHFsPwFIEv9HTPtb/Wzl2hcarhLOHpfsQin=
+lRJ02nYtgfAi2ZMI3uQU6VhJ4yzCyLJQU20Nb4nUW4/xKtNA1U3m6EZD+HN+mfThQDfVyEiw+4O=
+7uK6LhTYoOPfiN6gAFE22wv26u6XcqW8NvqSDBICFC+HMKxVT/KFJWTbWEdCUnVktdp1Y+dFEea=
+rsuRsT0gsTQRpNGFFGaJ/Vp7UbMH4/5X4J8G3Lqk9630rHbpsl/87uds/FM9w8Jl5ZnzL2meRes=
+ARIIrNr+j/w=3D=3D
+x-forefront-antispam-report: CIP:255.255.255.255;CTRY:;LANG:en;SCL:1;SRV:;I=
+PV:NLI;SFV:NSPM;H:LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM;PTR:;CAT:NONE;SFS:(=
+13230040)(23010399003)(366016)(41320700013)(1800799024)(376014)(586017)(340=
+36016)(18002099003)(38070700021)(10067099003)(56012099006)(2610191438270990=
+03)(261009223027099003)(8096899003);DIR:OUT;SFP:1102;
+x-ms-exchange-antispam-messagedata-chunkcount: 1
+x-ms-exchange-antispam-messagedata-0: =3D?us-ascii?Q?Zx4wXHj90FnFCHzlFAOJzi=
+GBONydYV8nY1hFpNREAapdQdHzo8odhdhsNXup?=3D
+ =3D?us-ascii?Q?kXrfllAFatWHiss6jfAUxZ6klTKbFh+ixeBBPGV3UgIOF801DSYvFc+nRjG=
+P?=3D
+ =3D?us-ascii?Q?1FC/NuVWe0TrvPtcj1Z4TCno4q7w0KbFT1yQVm1WoWBs0t5HO8kTpOwduP4=
+n?=3D
+ =3D?us-ascii?Q?SBj7nAqgPPAzbRebY1zLpPAYmLw0K7/60EedoMtch019txr+6lyi4HbW/6k=
+b?=3D
+ =3D?us-ascii?Q?n6J/0xwcACz6EWiUJhqk2aIQ+1E+1Kf1NHQbT4lOsK83jaOnHKYl7LSUFPU=
+t?=3D
+ =3D?us-ascii?Q?WYiEvjMkA8xdHtP6WRp7eEYnGgykIGS3pBdCN9CL+stOF6GJcHk7VJ9UxG2=
+a?=3D
+ =3D?us-ascii?Q?bC6T0WSvd3mFKHuGaaudY7RlpWwaY1Fk8ucq9osUZ8lST2Q7oQNVJFaVsXF=
+A?=3D
+ =3D?us-ascii?Q?sBR8eXBgKUg0edWk7SsHyr6iF43tT/rVpyWLp3u9ndEe8dacUG9HGUcIVCC=
+0?=3D
+ =3D?us-ascii?Q?EoScIWslMqj3EOZt5w4HevklII44/d66Udur3b2yPIP4+1QVRhPqZ8WtAyC=
+s?=3D
+ =3D?us-ascii?Q?ZSt1YU/fiTTQOaFUjlKGdXCFkDSI0U83Ist4oeUZEg2rOW/Ig771xCWyMU5=
+9?=3D
+ =3D?us-ascii?Q?IGqjaU/6gK2BNMRWHtkJHYoIqnt4BRe5qU4C87Yg5DOu1EjyjYZwfK1Auo8=
+L?=3D
+ =3D?us-ascii?Q?culHe+LgR+1rM2kQ4niwqRYRMamsvVAel70+oz2puG1VoLVSKLGm0GIqkoC=
+z?=3D
+ =3D?us-ascii?Q?9GoKnDm2a0fC4xtxajZ3wAnHfXEQJYfJwZjBQaCZRM7bCm8e3jtLkN6SlOJ=
+o?=3D
+ =3D?us-ascii?Q?Biz3Lgl4yQ61hsOR6iGu0WBi1B0hHoC1PHaGOyZbnXLifOdU+mkTKyRWcEV=
+i?=3D
+ =3D?us-ascii?Q?elRD5nSoNPbvoTG3UgaheHcI2GoFbITLxwr0ftSJvyFXmYCnHbRMliYNgnA=
+f?=3D
+ =3D?us-ascii?Q?/m2TyHKgH/978brTBAzE0b8kvn/A84wXcfpY6Asw8KDA2dPo8fpPxBXKR6C=
+N?=3D
+ =3D?us-ascii?Q?CTIgWCeNPZ6sf6oWn30fqizY/Ezp7Mtvu7x2l8vm1HbqAvDchQPdqqavtAt=
+9?=3D
+ =3D?us-ascii?Q?MmC/M3UXevctvRzfhMwPZ7gUtzzl/QH9RZoA5JCjA+V6aRtEZ6DksCmYO/r=
+2?=3D
+ =3D?us-ascii?Q?YrEQrABYeXAF1XDLVOoy/9/DC81QUUDgbqtU0IiEt4WzlP/2zTq/aUHmmls=
+U?=3D
+ =3D?us-ascii?Q?GGj/aCdNQfzUVWKLC4wg0Nk5BADxMhV6AocQs629VeYHS9q7CepgCQgJTuq=
+h?=3D
+ =3D?us-ascii?Q?oUDSdyp5mu4TTVhYu2hquSzQ9EWPH8T7NTlikAGWw/4Rcv/vM//CaqSTy0p=
+I?=3D
+ =3D?us-ascii?Q?TyOkB7HLMoAA9cnXKQa9rq9Ug+n/kyFauA03ge7LfpPAlsFDo3OQ8ktR7nZ=
+Y?=3D
+ =3D?us-ascii?Q?TG31sLTa93Rdef6Zkjz1XbPXI34cxxttRt8e8DcQMmIkpX+/MPwyP1FPyd0=
+m?=3D
+ =3D?us-ascii?Q?0dW7ULViKEQV+js/omLD4srvTFTdly1RJTbjlWLMdYoJyMSq4nAkHoVsRaW=
+M?=3D
+ =3D?us-ascii?Q?R6hkNmoYgyRTMeidrVOhBOk8wQ9oisEf4YiGYZzTdIzmAUuDPs5QYINb+ml=
+x?=3D
+ =3D?us-ascii?Q?H13hF4Ls8eFrPeRdbsbUgkR+pBFe1FjEBQP6C1lSmfqf+/Ikqay9QyY0T9R=
+1?=3D
+ =3D?us-ascii?Q?YnoUgjI087TLIM78RlTUtpBlMMln8bjM7lVWLyRRJNI4/QnHyBB1NaS3+0+=
+l?=3D
+ =3D?us-ascii?Q?tSpVA05WIjSSgziDNcbqI/Dkjih3uj+zGWr1ar/V/g8pJ9WAMYgMs/boiHI=
+X?=3D
+ =3D?us-ascii?Q?aHAOOe8PIF6EFbTKSN0QGVXiouQ6Sk5C2SvQEnz7nvbtWN7te6rRVvWEB9k=
+B?=3D
+ =3D?us-ascii?Q?RvuHWQDbfg=3D3D=3D3D?=3D
+Content-Type: multipart/alternative;
+	boundary=3D&quot;_000_LV8SPRMB0065C718227EDC707A2745FA82482LV8SPRMB0065NAM=
+P22_&quot;
+MIME-Version: 1.0
+</pre>
+</font>
+</body>
+</html>=
+
+--a2263006-42a0-4faf-8aba-1f9a9f94d42e--
+
+--0353204b-5abd-48c2-ae2d-4c4ad48dd114
+Content-Type: message/delivery-status
+
+Reporting-MTA: dns;PH7P221MB1030.NAMP221.PROD.OUTLOOK.COM
+Received-From-MTA: dns;LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM
+Arrival-Date: Sun, 6 Dec 2026 15:26:09 +0000
+
+Final-Recipient: rfc822;someone@fabrikam.example
+Action: failed
+Status: 5.7.708
+Diagnostic-Code: smtp;550 5.7.708 Service unavailable. Access denied, traffic not accepted from this IP. For more information please go to http://go.microsoft.com/fwlink/?LinkId=526653 AS(7910)
+X-Display-Name: someone@fabrikam.example
+
+
+--0353204b-5abd-48c2-ae2d-4c4ad48dd114
+Content-Type: message/rfc822
+
+Received: from LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM (2603:10b6:408:242::20)
+ by PH7P221MB1030.NAMP221.PROD.OUTLOOK.COM (2603:10b6:510:1b9::11) with
+ Microsoft SMTP Server (version=TLS1_2,
+ cipher=TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384) id 15.21.688.15; Sun, 6 Dec
+ 2026 15:26:09 +0000
+Received: from LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM
+ ([fe80::4ab5:db3c:7d93:fb07]) by LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM
+ ([fe80::4ab5:db3c:7d93:fb07%4]) with mapi id 15.21.0688.009; Sun, 6 Dec 2026
+ 15:26:08 +0000
+From: Argus Reports <argus@contoso.example>
+To: "someone@fabrikam.example" <someone@fabrikam.example>
+Subject: Argus marker test
+Thread-Topic: Argus marker test
+Thread-Index: AQHdhZYeVWopPK9650eFHTSiKzXS+Q==
+Date: Sun, 6 Dec 2026 15:26:08 +0000
+Message-ID: <LV8SPRMB0065C718227EDC707A2745FA82482@LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM>
+Accept-Language: en-US
+Content-Language: en-US
+X-MS-Has-Attach:
+X-MS-TNEF-Correlator:
+x-argus-id: eeeeeeee-1111-4222-8333-ffffffffffff
+authentication-results: mx.microsoft.com 1; dkim=none (message not signed)
+ header.d=none;dmarc=none action=none header.from=contoso.example;
+x-ms-publictraffictype: Email
+x-ms-traffictypediagnostic: LV8SPRMB0065:EE_|PH7P221MB1030:EE_
+x-ms-office365-filtering-correlation-id: ab601330-ad57-4906-c97f-08df53ad408f
+x-ms-exchange-senderadcheck: 1
+x-ms-exchange-antispam-relay: 0
+x-microsoft-antispam: BCL:0;ARA:13230040|23010399003|366016|41320700013|1800799024|376014|586017|34036016|18002099003|38070700021|10067099003|56012099006|261019143827099003|261009223027099003|8096899003;
+x-microsoft-antispam-message-info: wmUUdI8b35qI9Rtn+itpf+fw2Qp2/EWlQ5gQRGOpoJeUNtTq67bcHmOp5bdg8ujsuQXX9QGHNOyBxtjHdoK21as54S2+R542EKsrPzG4AC5zHQ4Jz3W3GxgVgNcw61ST5LmCguOMQ7IsACrwSy/I+PiLE9M2nh91TPH2tge29fjPOerET6wLmmuuwfUfyyFLIkFCg6Pt8GUu2IOYgrUlN8XMEyqHd1QEheEkYU4LscwFUn1MwaMFFle5NVAFz4w4zijtZmS54h+HAoS9GVqHggCCQ1pfV8IHe0gOg6DGJW8jO6Fhj1p4HmGaRxbxWuDyMrF8a8GuLP9+Sk/YqLVNeY+gcSgDwi3oYsJ+DpxVi01ghRd6ZhZlp40/NXG6dFjxRdmwlAEtG+OSbd7PzaN37oNH1W5a/XD4BXSam/T1Ne5KncOoh+I4se934MUwpYIFrcpUp1mwHFsPwFIEv9HTPtb/Wzl2hcarhLOHpfsQinlRJ02nYtgfAi2ZMI3uQU6VhJ4yzCyLJQU20Nb4nUW4/xKtNA1U3m6EZD+HN+mfThQDfVyEiw+4O7uK6LhTYoOPfiN6gAFE22wv26u6XcqW8NvqSDBICFC+HMKxVT/KFJWTbWEdCUnVktdp1Y+dFEearsuRsT0gsTQRpNGFFGaJ/Vp7UbMH4/5X4J8G3Lqk9630rHbpsl/87uds/FM9w8Jl5ZnzL2meResARIIrNr+j/w==
+x-forefront-antispam-report: CIP:255.255.255.255;CTRY:;LANG:en;SCL:1;SRV:;IPV:NLI;SFV:NSPM;H:LV8SPRMB0065.NAMP221.PROD.OUTLOOK.COM;PTR:;CAT:NONE;SFS:(13230040)(23010399003)(366016)(41320700013)(1800799024)(376014)(586017)(34036016)(18002099003)(38070700021)(10067099003)(56012099006)(261019143827099003)(261009223027099003)(8096899003);DIR:OUT;SFP:1102;
+x-ms-exchange-antispam-messagedata-chunkcount: 1
+x-ms-exchange-antispam-messagedata-0: =?us-ascii?Q?Zx4wXHj90FnFCHzlFAOJziGBONydYV8nY1hFpNREAapdQdHzo8odhdhsNXup?=
+ =?us-ascii?Q?kXrfllAFatWHiss6jfAUxZ6klTKbFh+ixeBBPGV3UgIOF801DSYvFc+nRjGP?=
+ =?us-ascii?Q?1FC/NuVWe0TrvPtcj1Z4TCno4q7w0KbFT1yQVm1WoWBs0t5HO8kTpOwduP4n?=
+ =?us-ascii?Q?SBj7nAqgPPAzbRebY1zLpPAYmLw0K7/60EedoMtch019txr+6lyi4HbW/6kb?=
+ =?us-ascii?Q?n6J/0xwcACz6EWiUJhqk2aIQ+1E+1Kf1NHQbT4lOsK83jaOnHKYl7LSUFPUt?=
+ =?us-ascii?Q?WYiEvjMkA8xdHtP6WRp7eEYnGgykIGS3pBdCN9CL+stOF6GJcHk7VJ9UxG2a?=
+ =?us-ascii?Q?bC6T0WSvd3mFKHuGaaudY7RlpWwaY1Fk8ucq9osUZ8lST2Q7oQNVJFaVsXFA?=
+ =?us-ascii?Q?sBR8eXBgKUg0edWk7SsHyr6iF43tT/rVpyWLp3u9ndEe8dacUG9HGUcIVCC0?=
+ =?us-ascii?Q?EoScIWslMqj3EOZt5w4HevklII44/d66Udur3b2yPIP4+1QVRhPqZ8WtAyCs?=
+ =?us-ascii?Q?ZSt1YU/fiTTQOaFUjlKGdXCFkDSI0U83Ist4oeUZEg2rOW/Ig771xCWyMU59?=
+ =?us-ascii?Q?IGqjaU/6gK2BNMRWHtkJHYoIqnt4BRe5qU4C87Yg5DOu1EjyjYZwfK1Auo8L?=
+ =?us-ascii?Q?culHe+LgR+1rM2kQ4niwqRYRMamsvVAel70+oz2puG1VoLVSKLGm0GIqkoCz?=
+ =?us-ascii?Q?9GoKnDm2a0fC4xtxajZ3wAnHfXEQJYfJwZjBQaCZRM7bCm8e3jtLkN6SlOJo?=
+ =?us-ascii?Q?Biz3Lgl4yQ61hsOR6iGu0WBi1B0hHoC1PHaGOyZbnXLifOdU+mkTKyRWcEVi?=
+ =?us-ascii?Q?elRD5nSoNPbvoTG3UgaheHcI2GoFbITLxwr0ftSJvyFXmYCnHbRMliYNgnAf?=
+ =?us-ascii?Q?/m2TyHKgH/978brTBAzE0b8kvn/A84wXcfpY6Asw8KDA2dPo8fpPxBXKR6CN?=
+ =?us-ascii?Q?CTIgWCeNPZ6sf6oWn30fqizY/Ezp7Mtvu7x2l8vm1HbqAvDchQPdqqavtAt9?=
+ =?us-ascii?Q?MmC/M3UXevctvRzfhMwPZ7gUtzzl/QH9RZoA5JCjA+V6aRtEZ6DksCmYO/r2?=
+ =?us-ascii?Q?YrEQrABYeXAF1XDLVOoy/9/DC81QUUDgbqtU0IiEt4WzlP/2zTq/aUHmmlsU?=
+ =?us-ascii?Q?GGj/aCdNQfzUVWKLC4wg0Nk5BADxMhV6AocQs629VeYHS9q7CepgCQgJTuqh?=
+ =?us-ascii?Q?oUDSdyp5mu4TTVhYu2hquSzQ9EWPH8T7NTlikAGWw/4Rcv/vM//CaqSTy0pI?=
+ =?us-ascii?Q?TyOkB7HLMoAA9cnXKQa9rq9Ug+n/kyFauA03ge7LfpPAlsFDo3OQ8ktR7nZY?=
+ =?us-ascii?Q?TG31sLTa93Rdef6Zkjz1XbPXI34cxxttRt8e8DcQMmIkpX+/MPwyP1FPyd0m?=
+ =?us-ascii?Q?0dW7ULViKEQV+js/omLD4srvTFTdly1RJTbjlWLMdYoJyMSq4nAkHoVsRaWM?=
+ =?us-ascii?Q?R6hkNmoYgyRTMeidrVOhBOk8wQ9oisEf4YiGYZzTdIzmAUuDPs5QYINb+mlx?=
+ =?us-ascii?Q?H13hF4Ls8eFrPeRdbsbUgkR+pBFe1FjEBQP6C1lSmfqf+/Ikqay9QyY0T9R1?=
+ =?us-ascii?Q?YnoUgjI087TLIM78RlTUtpBlMMln8bjM7lVWLyRRJNI4/QnHyBB1NaS3+0+l?=
+ =?us-ascii?Q?tSpVA05WIjSSgziDNcbqI/Dkjih3uj+zGWr1ar/V/g8pJ9WAMYgMs/boiHIX?=
+ =?us-ascii?Q?aHAOOe8PIF6EFbTKSN0QGVXiouQ6Sk5C2SvQEnz7nvbtWN7te6rRVvWEB9kB?=
+ =?us-ascii?Q?RvuHWQDbfg=3D=3D?=
+Content-Type: multipart/alternative;
+	boundary="_000_LV8SPRMB0065C718227EDC707A2745FA82482LV8SPRMB0065NAMP22_"
+MIME-Version: 1.0
+
+--_000_LV8SPRMB0065C718227EDC707A2745FA82482LV8SPRMB0065NAMP22_
+Content-Type: text/plain; charset="us-ascii"
+Content-Transfer-Encoding: quoted-printable
+
+Marker test.
+
+argus-ref:cccccccc-1111-4222-8333-dddddddddddd
+
+--_000_LV8SPRMB0065C718227EDC707A2745FA82482LV8SPRMB0065NAMP22_
+Content-Type: text/html; charset="us-ascii"
+Content-Transfer-Encoding: quoted-printable
+
+<html><head>
+<meta http-equiv=3D"Content-Type" content=3D"text/html; charset=3Dus-ascii"=
+>
+</head>
+<body>
+<p>Marker test.</p>
+<!-- argus-id:aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb --><span style=3D"displa=
+y:none" data-argus-id=3D"cccccccc-1111-4222-8333-dddddddddddd">argus-ref:cc=
+cccccc-1111-4222-8333-dddddddddddd</span>
+</body>
+</html>
+
+--_000_LV8SPRMB0065C718227EDC707A2745FA82482LV8SPRMB0065NAMP22_--
+
+--0353204b-5abd-48c2-ae2d-4c4ad48dd114--

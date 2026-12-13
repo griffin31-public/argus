@@ -1,4 +1,4 @@
-import { listReports, getQuarantinedPlugins } from "@/services/reports/registry";
+import { listCatalogReports, getQuarantinedPlugins } from "@/services/reports/registry";
 import {
   AUTOMATION_SOLUTION_PACKS,
   defaultParamsForAutomation,
@@ -6,13 +6,13 @@ import {
 } from "@/services/automations/registry";
 import { jobsDao } from "@/db/dao/jobs";
 import { automationPoliciesDao } from "@/db/dao/automations";
-import { recipientGroupsDao } from "@/db/dao/recipient-groups";
 import { describeSchedule } from "@/lib/schedule";
 import { AppShell } from "@/components/app-shell";
 import { CatalogPermissionsBanner } from "@/components/catalog-permissions-banner";
 import { CatalogClient, type CatalogJobRef, type CatalogReport } from "@/components/catalog-client";
 import type { CatalogAutomationItem } from "@/components/automations-client";
-import { automationIntegrationInfo } from "@/app/automations/view";
+import { automationIntegrationInfo } from "@/services/automations/integration-info";
+import { readCommunityGuide } from "@/plugins/community";
 import { parseCatalogTypeParam, type CatalogRunnerRef } from "@/lib/catalog-items";
 import { aiConfigService } from "@/services/ai/config";
 import { AGENT_TEMPLATES } from "@/services/agents/templates";
@@ -27,7 +27,7 @@ export default async function CatalogPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const initialType = parseCatalogTypeParam(params.type);
 
-  const reports: CatalogReport[] = listReports().map((r) => ({
+  const reports: CatalogReport[] = listCatalogReports().map((r) => ({
     id: r.id,
     version: r.version ?? "1.0.0",
     name: r.name,
@@ -38,14 +38,15 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     tags: r.tags,
     maturity: r.maturity,
     recommendedSchedule: r.recommendedSchedule,
-    recommendedGroup: r.recommendedGroup,
     usageConcealmentNote: r.usageConcealmentNote,
+    prerequisites: r.prerequisites,
     source: r.source,
     service: r.service ?? "Microsoft 365",
     icon: r.icon ?? "graph",
     dataSource: r.dataSource ?? "graph-v1",
     metrics: r.metrics ?? [],
     author: r.author ?? "Argus Official",
+    ...(r.source === "community" ? { guide: readCommunityGuide(r.id) ?? undefined } : {}),
   }));
 
   const jobsByReport: Record<string, CatalogJobRef[]> = {};
@@ -74,6 +75,8 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     dataSource: a.dataSource,
     tags: a.tags,
     pairedReportId: a.pairedReportId ?? null,
+    protects: a.protects ?? [],
+    prerequisites: a.prerequisites,
     paramSchema: a.paramSchema,
     defaultParams: defaultParamsForAutomation(a),
   }));
@@ -91,7 +94,6 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     });
   }
 
-  const recipientGroups = recipientGroupsDao.findAll().map((g) => ({ id: g.id, name: g.name }));
   const quarantinedCount = getQuarantinedPlugins().length;
 
   // Built-in AI investigations: mixed into "Everything" once AI is on; the Investigations type explains how to turn it on.
@@ -124,7 +126,6 @@ export default async function CatalogPage({ searchParams }: PageProps) {
         policiesByAutomation={policiesByAutomation}
         automationPacks={AUTOMATION_SOLUTION_PACKS.map((p) => ({ ...p, automationIds: [...p.automationIds] }))}
         automationIntegration={automationIntegrationInfo()}
-        recipientGroups={recipientGroups}
         initialType={initialType}
         firstInvestigation={params.firstRun === "1"}
         quarantinedCount={quarantinedCount}

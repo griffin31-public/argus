@@ -1,5 +1,5 @@
 import { getSharedGraphClient, requestIdFromError } from "./client";
-import { liveEmailTransport, type EmailTransport } from "@/services/dispatch/email";
+import { liveEmailTransport, type EmailTransport, type SendProof } from "@/services/dispatch/email";
 import { escapeHtml } from "@/services/report-engine/template";
 import { GraphApiError } from "@/lib/errors";
 
@@ -181,11 +181,12 @@ export function buildSharedMailboxScript(opts: {
 export async function sendMailboxVerificationEmail(
   opts: { from: string; to: string; orgName?: string },
   deps: MailboxGraphDeps = {},
-): Promise<void> {
+): Promise<SendProof | undefined> {
   const transport = deps.transport ?? liveEmailTransport;
   const org = opts.orgName?.trim() || "your tenant";
   const from = opts.from.trim();
-  await transport.send({
+  const proofs = await transport.send({
+    context: { kind: "test" },
     from,
     to: [opts.to.trim()],
     subject: "[Argus] Sender mailbox verification",
@@ -197,4 +198,5 @@ export async function sendMailboxVerificationEmail(
       `</div>`,
     ].join(""),
   });
+  return proofs ? proofs[0] : undefined;
 }

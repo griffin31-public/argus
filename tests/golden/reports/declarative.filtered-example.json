@@ -1,0 +1,39 @@
+{
+  "requests": [
+    "GET /groups?$select=id,displayName,mailEnabled,securityEnabled&$top=999"
+  ],
+  "metadata": {
+    "apiVersion": "argus.report/v1",
+    "id": "filtered-example",
+    "version": "2.0.0",
+    "name": "Filtered example",
+    "category": "custom",
+    "description": "Declarative plugin with filters and a row limit.",
+    "requiredPermissions": [
+      "Group.Read.All"
+    ],
+    "baselineSupport": true,
+    "source": "declarative",
+    "service": "Microsoft Graph",
+    "icon": "graph",
+    "dataSource": "graph-v1",
+    "author": "Custom Plugin"
+  },
+  "count": 3,
+  "variables": {
+    "totalRecords": 5,
+    "matchedRecords": 3,
+    "columns": "displayName, id"
+  },
+  "rows": [
+    {
+      "displayName": "One",
+      "id": "g1"
+    },
+    {
+      "displayName": "Three",
+      "id": "g3"
+    }
+  ],
+  "rowKeys": null
+}

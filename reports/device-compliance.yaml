@@ -1,0 +1,57 @@
+id: device-compliance
+version: 1.1.0
+title: Device Compliance (Intune)
+summary: Intune managed-device compliance by reported state, with OS version and last sync for noncompliant devices. Other states are not treated as noncompliant.
+category: infrastructure
+service: Microsoft Intune
+icon: intune
+dataSource: graph-v1
+metrics:
+  - Non-compliant devices
+  - OS breakdown
+  - Last sync age
+permissions:
+  - DeviceManagementManagedDevices.Read.All
+prerequisites:
+  - "An active Microsoft Intune licence"
+schedule: daily
+group: Argus - M365 Operations
+tags:
+  - intune
+  - devices
+  - compliance
+graph:
+  path: /deviceManagement/managedDevices
+  top: 999
+  select: [id, deviceName, complianceState, operatingSystem, osVersion, lastSyncDateTime]
+where:
+  - { field: complianceState, equals: noncompliant }
+stats:
+  totalDevices: { count: all }
+  nonCompliant: { count: matched }
+  compliant: { count: all, where: [{ field: complianceState, equals: compliant }] }
+  unknownCompliance: { count: all, where: [{ any: [{ field: complianceState, isEmpty: true }, { field: complianceState, in: [unknown, unknownFutureValue] }] }] }
+  otherCompliance: { count: all, where: [{ field: complianceState, notEmpty: true }, { field: complianceState, notIn: [compliant, noncompliant, unknown, unknownFutureValue] }] }
+  osBreakdown: { breakdown: operatingSystem, default: unknown }
+columns:
+  - { key: id, field: id }
+  - { key: device, field: deviceName, default: "—" }
+  - { key: os, template: "{{operatingSystem|?}} {{osVersion|}}", format: trim }
+  - { key: state, field: complianceState, default: unknown }
+  - { key: lastSync, field: lastSyncDateTime, format: datetime, default: unknown }
+  - { key: daysSinceSync, ageDays: lastSyncDateTime, default: unknown }
+rowKey: "{{id}}"
+display:
+  # Oldest sync first: a noncompliant device that has not reported in a long time needs attention before a fresh one.
+  sort: [{ field: lastSyncDateTime }]
+
+fixture:
+  value:
+    - id: dev-1
+      deviceName: CORP-LAPTOP-042
+      complianceState: noncompliant
+      operatingSystem: Windows
+      osVersion: 10.0.22631
+      lastSyncDateTime: '2026-11-24T09:00:00Z'
+    - { id: dev-2, deviceName: CORP-LAPTOP-042, complianceState: inGracePeriod }
+    - { id: dev-3, deviceName: Unknown state }

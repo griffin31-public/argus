@@ -1,0 +1,11 @@
+# Installed by ./install.sh updater on. Starts @UNIT@.service when an admin
+# presses Update now in the portal, which writes data/update/update-request.json.
+[Unit]
+Description=Argus updater: watch for an update request
+
+[Path]
+PathExists=@ROOT@/data/update/update-request.json
+Unit=@UNIT@.service
+
+[Install]
+WantedBy=multi-user.target

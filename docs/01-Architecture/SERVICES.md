@@ -11,8 +11,8 @@ so tests inject fakes and production uses the live implementations (`live…`).
 
 | Area | Files | What it does |
 |---|---|---|
-| Reports | `reports/` | 26 report plugins (`registry.generated.ts`), each a `ReportDefinition` with metadata, required Graph scopes and a `fetch()`; `plugin-contract.ts` is the CI contract |
-| Report engine | `report-engine/` | conditions (`conditions.ts`), baselines, row diff, template rendering and the managed default templates |
+| Reports | `reports/` | Registry for the 26 built-in YAML reports (root `reports/*.yaml`, loaded by `src/plugins/yaml-reports.ts`), community reports (`community-reports/`) and runtime `data/plugins` files; all three compile into the same shared-tools pipeline (`buildReportRuntime`); `plugin-contract.ts` is the CI contract |
+| Report engine | `report-engine/` | conditions (`conditions.ts`), baselines, row diff, and built-in Markdown/email rendering |
 | Executor | `executor.ts` | one report run: fetch → baseline → condition → render → deliver → store |
 | Automations | `automations/` | 19 automations in `catalog/`, `engine.ts` (plan, circuit breaker, enforce, rollback), `contract.ts`, `provision.ts`, `safety.ts` |
 | AI investigations | `agents/`, `ai/` | `agents/runner.ts` runs one investigation with read-only tools (`tools.ts`); `ai/` holds providers, model connections and live model lists |
@@ -21,7 +21,7 @@ so tests inject fakes and production uses the live implementations (`live…`).
 | Scheduler | `scheduler.ts` | node-cron for jobs, automation policies and investigations; a fire only enqueues. Runs where `ARGUS_PROCESS_ROLE` is `worker` or `all` |
 | Graph | `graph/` | token and client per Entra app (`entra-app-client.ts`), one-click provisioners, permission grants, groups, mailboxes, Exchange setup |
 | Dispatch | `dispatch/` | email through Graph `sendMail` with retry, webhooks with retry and an outbound-URL guard, failure-alert incidents |
-| Auth | `auth/` | password accounts (argon2id), Microsoft sign-in, API tokens, password reset by email |
+| Auth | `auth/` | password accounts (argon2id), the first admin from the host, users and roles, API tokens |
 | Vault | `vault/` | AES-256-GCM encryption of every stored credential |
 | Backups | `maintenance.ts`, `db-backup.ts`, `backup-remote/`, `retention.ts`, `backup.ts` | daily snapshot, off-server copies, history pruning, and the settings export/import |
 | TLS | `tls/` | self-signed or provided certificate and the HTTPS front in the container |
@@ -95,7 +95,7 @@ app a new app gets every catalog scope by default and an upgrade adds the active
   `Retry-After`). Every URL passes `src/lib/outbound-url.ts`, which refuses loopback, private,
   link-local and cloud-metadata addresses unless listed in `ARGUS_ALLOWED_PRIVATE_HOSTS`.
 - **Failure alerts:** `incidents.ts` opens an incident when a job fails the threshold number of times
-  in a row, emails the admin contacts, retries delivery, and closes it when the job recovers.
+  in a row, emails alerts set to *Only on failure*, retries delivery, and closes it when the job recovers.
 
 ## Vault
 
@@ -113,7 +113,7 @@ app's cached token.
 - `retention.ts`: `pruneHistory()` deletes history older than the retention setting after the
   snapshot, keeping anything still needed (unfinished runs, the newest run per job, rollback-able
   automation runs, investigations with a pending proposal).
-- `backup.ts`: the JSON export/import of jobs, templates and non-secret settings (`/api/backup`).
+- `backup.ts`: the JSON export/import of jobs and non-secret settings (`/api/backup`).
 
 ---
 
@@ -121,8 +121,8 @@ app's cached token.
 
 - Throw typed `ArgusError`s (`src/lib/errors.ts`); routes turn them into HTTP statuses.
 - Inject dependencies for tests instead of mocking modules.
-- New report: add a plugin and run `bun run plugin:validate`. New automation: add a definition to
-  `automations/catalog/`, register it, and make the contract and smoke tests pass.
+- New report or automation: `bun run plugin:new <id> [--kind=automation]` scaffolds `reports/<id>.yaml` or
+  `automations/<id>.yaml`; add a golden scenario, then make `bun run plugin:validate` and the tests pass.
 
 ---
 

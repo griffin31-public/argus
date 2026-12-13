@@ -1,0 +1,14 @@
+{
+  "requests": [
+    "GET /security/alerts_v2?$filter=serviceSource eq 'dataLossPrevention' and createdDateTime ge 2026-06-08T12:00:00Z"
+  ],
+  "count": 0,
+  "variables": {
+    "dlpAlerts": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0
+  },
+  "rows": [],
+  "rowKeys": []
+}

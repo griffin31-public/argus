@@ -5,6 +5,7 @@ import { settingsDao } from "@/db/dao/settings";
 import { auditDao } from "@/db/dao/audit";
 import { effectiveSender } from "@/services/graph/capabilities";
 import { deliveryPreflight } from "@/services/job-readiness";
+import { alertRecipients, failureRecipients } from "@/services/alerts/recipients";
 import { buildFailureAlertEmail, consecutiveFailures } from "./alerts";
 import type { EmailTransport } from "./email";
 
@@ -39,10 +40,26 @@ export type IncidentOutcome =
   | { action: "opened" | "retried"; notify: "accepted" | "failed" | "suppressed" | "pending" };
 
 /** Call after a run finalizes as failed. */
-export async function onRunFailed(job: Job, failed: Execution, deps: IncidentDeps): Promise<IncidentOutcome> {
+export async function notifyReportFailure(job: Job, failed: Execution, deps: IncidentDeps): Promise<void> {
+  const recipients = alertRecipients({ kind: "report", id: job.id, found: false, failed: true });
+  if (!recipients.length) return;
+  // Escalation replaces this run's notice, never sends a second copy.
+  const outcome = await onRunFailed(job, failed, deps, recipients);
+  if (outcome.action !== "none" && outcome.notify !== "suppressed") return;
+  const settings = settingsDao.get();
+  if (!(deps.canSendEmail ?? deliveryPreflight(settings).canDeliver)) return;
+  await deps.email.send(buildFailureAlertEmail({
+    jobName: job.name, recipients, from: effectiveSender(settings).address ?? "",
+    consecutiveFailures: outcome.action === "opened" ? settings.alertThreshold : undefined,
+    replyTo: settings.replyTo ?? undefined,
+  }));
+}
+
+export async function onRunFailed(job: Job, failed: Execution, deps: IncidentDeps, recipients = failureRecipients("report", job.id)): Promise<IncidentOutcome> {
   const settings = settingsDao.get();
   const threshold = settings.alertThreshold;
-  if (threshold <= 0 || settings.adminContacts.length === 0) return { action: "none" };
+  if (threshold <= 0) return { action: "none" };
+  if (recipients.length === 0) return { action: "none" };
 
   const now = (deps.now ?? (() => new Date()))();
   const streak = consecutiveFailures(executionsDao.recentStatusesForJob(job.id, 50));
@@ -61,13 +78,13 @@ export async function onRunFailed(job: Job, failed: Execution, deps: IncidentDep
       alertIncidentsDao.update(incident.id, { notifyStatus: "suppressed", suppressionReason: "cooldown: alerted for this job within the last hour" });
       return { action: "opened", notify: "suppressed" };
     }
-    return { action: "opened", notify: await attempt(job, incident.id, streak, failed, deps, now, 0) };
+    return { action: "opened", notify: await attempt(job, incident.id, streak, failed, deps, now, 0, settings, recipients) };
   }
 
   alertIncidentsDao.update(incident.id, { failureCount: streak, lastExecutionId: failed.id });
   const due = incident.nextAttemptAt ? now.getTime() >= new Date(incident.nextAttemptAt).getTime() : true;
   if ((incident.notifyStatus === "failed" || incident.notifyStatus === "pending") && due) {
-    return { action: "retried", notify: await attempt(job, incident.id, streak, failed, deps, now, incident.notifyAttempts) };
+    return { action: "retried", notify: await attempt(job, incident.id, streak, failed, deps, now, incident.notifyAttempts, settings, recipients) };
   }
   return { action: "none" };
 }
@@ -93,8 +110,9 @@ async function attempt(
   deps: IncidentDeps,
   now: Date,
   priorAttempts: number,
+  settings: ReturnType<typeof settingsDao.get>,
+  recipients: string[],
 ): Promise<"accepted" | "failed" | "pending"> {
-  const settings = settingsDao.get();
   const canSend = deps.canSendEmail ?? deliveryPreflight(settings).canDeliver;
   if (!canSend) {
     alertIncidentsDao.update(incidentId, {
@@ -109,8 +127,8 @@ async function attempt(
       buildFailureAlertEmail({
         jobName: job.name,
         consecutiveFailures: streak,
-        errorMessage: failed.errorMessage,
-        recipients: settings.adminContacts,
+        // Report subscribers are not necessarily administrators; keep diagnostics in Argus.
+        recipients,
         from: effectiveSender(settings).address ?? "",
         replyTo: settings.replyTo ?? undefined,
       }),

@@ -1,14 +1,6 @@
-import { AppShell } from "@/components/app-shell";
-import { UsersAdmin } from "@/components/users-admin";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default function UsersPage() {
-  return (
-    <AppShell title="Users">
-      <div className="mx-auto max-w-4xl">
-        <UsersAdmin />
-      </div>
-    </AppShell>
-  );
+/** Users is a Settings tab now. */
+export default function OldUsersPage() {
+  redirect("/settings/users");
 }

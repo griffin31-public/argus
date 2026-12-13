@@ -1,0 +1,64 @@
+id: mfa-registration
+version: 1.1.0
+title: MFA Registration Status
+summary: MFA registration and capability for member users in the authentication methods registration report; guests are left out. Neither metric shows MFA enforcement or bypass.
+category: identity
+service: Microsoft Entra ID
+icon: entra
+dataSource: graph-v1
+metrics:
+  - MFA registration percentage
+  - Unregistered users
+  - MFA capability
+permissions:
+  - AuditLog.Read.All
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (authentication methods registration report)"
+schedule: weekly
+kpi: { metric: registeredPercent, label: MFA coverage, unit: "%", good: up }
+group: Argus - Identity & Access
+tags:
+  - mfa
+  - authentication
+  - coverage
+graph:
+  path: /reports/authenticationMethods/userRegistrationDetails
+  filter: userType eq 'member'
+# Disabled accounts are matched here and left out of the report (and its denominators);
+# the registration report itself carries no accountEnabled field. Same pattern as phone-mfa-reliance.
+join:
+  graph:
+    path: /users
+    filter: accountEnabled eq false
+    select: [id, accountEnabled]
+    top: 999
+  on: [{ left: id, right: id }]
+  ignoreCase: true
+  set:
+    - { key: accountEnabled, field: other.accountEnabled, default: true }
+keep:
+  - { field: accountEnabled, notEquals: false }
+where:
+  - { field: isMfaRegistered, equals: false }
+stats:
+  totalUsers: { count: all }
+  registered: { count: all, where: [{ field: isMfaRegistered, equals: true }] }
+  capable: { count: all, where: [{ field: isMfaCapable, equals: true }] }
+  unknownRegistration: { count: all, where: [{ field: isMfaRegistered, isEmpty: true }] }
+  notRegistered: { count: matched }
+  knownRegistration: { count: all, where: [{ field: isMfaRegistered, in: [true, false] }] }
+  registeredPercent: { percent: [registered, knownRegistration] }
+columns:
+  - { key: user, field: userPrincipalName }
+  - { key: registered, field: isMfaRegistered, default: unknown }
+  - { key: capable, field: isMfaCapable, default: unknown }
+rowKey: "{{user}}"
+
+fixture:
+  value:
+    - userPrincipalName: carol@contoso.com
+      isMfaRegistered: false
+      isMfaCapable: false
+    - { userPrincipalName: registered@example.test, isMfaRegistered: true, isMfaCapable: false }
+    - { userPrincipalName: capable@example.test, isMfaRegistered: true, isMfaCapable: true }
+    - { userPrincipalName: unknown@example.test }

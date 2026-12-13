@@ -1,54 +1,49 @@
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, existsSync, readdirSync } from "node:fs";
 import {
-  BUILTIN_PLUGINS_DIR,
   DECLARATIVE_EXAMPLES_DIR,
-  checkBuiltinFolder,
   collectDeclarativeDirTargets,
   collectRegistryTargets,
-  listBuiltinPluginFolders,
   runContracts,
   type PluginContractResult,
 } from "@/services/reports/plugin-contract";
 import { listReports } from "@/services/reports/registry";
-import { listAutomations } from "@/services/automations/registry";
+import { COMMUNITY_REPORTS_DIR } from "@/plugins/community";
+import { loadYamlReports } from "@/plugins/yaml-reports";
+import { getQuarantinedAutomations, listAutomations } from "@/services/automations/registry";
 import { runAutomationContracts } from "@/services/automations/contract";
-import { generateRegistrySource } from "./generate-plugin-registry";
+import { checkGraphFieldsInDirs } from "@/plugins/graph-schema/check";
 
 /**
  * CI plugin gate (`bun run plugin:validate`). Every rule lives in the shared
  * `src/services/reports/plugin-contract.ts` module (also used by
  * `tests/plugin-contract.test.ts`). Covers:
- *  - registry.generated.ts drift + built-in folder ↔ registry parity,
- *  - source security scan for each built-in folder,
+ *  - built-in YAML reports in ./reports (schema; a bad file is quarantined and fails here),
  *  - the fixture contract for EVERY report the runtime registry exposes
  *    (built-ins + declarative plugins from ARGUS_PLUGINS_DIR / ./data/plugins),
- *  - the shipped declarative examples in ./examples/plugins.
+ *  - community YAML reports in ./community-reports (schema, read list, .md doc, fixture),
+ *  - the shipped declarative examples in ./examples/plugins,
+ *  - every Graph read and write in those YAML folders against Microsoft's Graph types (src/plugins/graph-schema).
  */
-
-const GENERATED_REGISTRY = join(process.cwd(), "src", "services", "reports", "registry.generated.ts");
 
 async function main() {
   const errors: string[] = [];
 
-  // 1. registry.generated.ts has zero drift
-  const { folders: registryFolders, source } = generateRegistrySource();
-  const currentRegistry = existsSync(GENERATED_REGISTRY) ? readFileSync(GENERATED_REGISTRY, "utf8") : "";
-  if (currentRegistry !== source) {
-    errors.push("registry.generated.ts is out of sync with src/plugins/reports/* (run `bun run plugin:sync`)");
-  }
+  const builtinIds = new Set(
+    listReports()
+      .filter((r) => (r.source ?? "builtin") === "builtin")
+      .map((r) => r.id),
+  );
 
-  if (!existsSync(BUILTIN_PLUGINS_DIR)) {
-    console.error("[plugins] Missing directory:", BUILTIN_PLUGINS_DIR);
-    process.exit(1);
-  }
-
-  // 2. Built-in folder files + security scan; every folder must be a registered built-in
-  const folders = listBuiltinPluginFolders();
-  const builtinIds = new Set(listReports().filter((r) => r.source !== "declarative").map((r) => r.id));
-  for (const folder of folders) {
-    errors.push(...checkBuiltinFolder(folder));
-    if (!builtinIds.has(folder)) errors.push(`${folder}: not exposed by the runtime registry (id must match folder name)`);
+  // 2b. Community reports: every <id>.md needs its <id>.yaml (the loader checks the reverse)
+  if (existsSync(COMMUNITY_REPORTS_DIR)) {
+    const files = readdirSync(COMMUNITY_REPORTS_DIR);
+    for (const f of files) {
+      if (!f.endsWith(".md") || f === "README.md") continue;
+      const stem = f.slice(0, -3);
+      if (!files.includes(`${stem}.yaml`) && !files.includes(`${stem}.yml`)) {
+        errors.push(`community-reports/${f}: no matching ${stem}.yaml`);
+      }
+    }
   }
 
   // 3. Contract for every registered report (built-in + runtime declarative)
@@ -71,7 +66,8 @@ async function main() {
 
   console.log(
     `[plugins] Validated ${results.length} report plugin(s) ` +
-      `(built-in registry entries: ${registryFolders.length}, declarative examples: ${exampleRun.results.length}).`,
+      `(built-in YAML: ${loadYamlReports().entries.length}, ` +
+      `declarative examples: ${exampleRun.results.length}).`,
   );
   for (const r of results) {
     const scopes = r.requiredPermissions.join(", ") || "none";
@@ -97,6 +93,7 @@ async function main() {
   }
 
   // Automation plugins: the same idea — one shared contract (src/services/automations/contract.ts).
+  for (const q of getQuarantinedAutomations()) errors.push(`${q.file ?? q.id}: quarantined (${q.errors.join("; ")})`);
   const automationResults = await runAutomationContracts(listAutomations());
   console.log(`\n[plugins] ${automationResults.length} automation plugin(s):`);
   for (const r of automationResults) {
@@ -117,6 +114,12 @@ async function main() {
       "utf8",
     );
   }
+
+  // Graph fields: every select, and every write body, in reports/, automations/ and community-reports/
+  // must exist on its Graph type (beta types for `api: beta`).
+  const graphCheck = checkGraphFieldsInDirs(process.cwd());
+  console.log(`\n[plugins] ${graphCheck.reads} Graph read(s) and ${graphCheck.writes} write(s) checked against Microsoft Graph types.`);
+  errors.push(...graphCheck.errors);
 
   if (errors.length > 0) {
     console.error("\n[plugins] Validation FAILED:");

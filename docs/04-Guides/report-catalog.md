@@ -68,17 +68,18 @@ against a live tenant. Updated as we work through them.
 <!-- BEGIN GENERATED: report-catalog (bun run docs:catalog) -->
 <!-- Do not edit by hand: regenerate with `bun run docs:catalog`. -->
 
-**26 built-in reports** registered and contract-tested (`bun run plugin:validate`).
+**28 built-in reports** registered and contract-tested (`bun run plugin:validate`).
 
-### Identity (5)
+### Identity (6)
 
 | Report | id | Data source | Maturity | Required Graph permissions |
 |---|---|---|---|---|
-| Daily Sign-in Anomalies | `sign-in-anomalies` | graph-v1 | stable | `AuditLog.Read.All` |
+| Daily Interactive Sign-in Failures and Legacy Clients | `sign-in-anomalies` | graph-v1 | stable | `AuditLog.Read.All` |
 | Risky Users Report | `risky-users` | graph-v1 | stable | `IdentityRiskyUser.Read.All` |
-| MFA Registration Status | `mfa-registration` | graph-v1 | stable | `AuditLog.Read.All`, `UserAuthenticationMethod.Read.All` |
-| Inactive Guest Users | `inactive-guest-users` | graph-v1 | stable | `User.Read.All`, `AuditLog.Read.All` |
-| License Reclamation | `dormant-licensed-users` | graph-v1 | stable | `User.Read.All`, `AuditLog.Read.All`, `Organization.Read.All` |
+| MFA Registration Status | `mfa-registration` | graph-v1 | stable | `AuditLog.Read.All` |
+| Users Relying on Phone (SMS/Voice) MFA | `phone-mfa-reliance` | graph-v1 | stable | `AuditLog.Read.All`, `UserAuthenticationMethod.Read.All`, `User.Read.All` |
+| Guest Sign-in Activity Review | `inactive-guest-users` | graph-v1 | stable | `User.Read.All`, `AuditLog.Read.All` |
+| Dormant and Disabled Licensed Users | `dormant-licensed-users` | graph-v1 | stable | `User.Read.All`, `AuditLog.Read.All`, `LicenseAssignment.Read.All` |
 
 ### Security (8)
 
@@ -87,28 +88,29 @@ against a live tenant. Updated as we work through them.
 | Security Alerts Digest | `security-alerts-digest` | graph-v1 | stable | `SecurityAlert.Read.All` |
 | DLP Alerts | `dlp-alerts` | graph-v1 | stable | `SecurityAlert.Read.All` |
 | Conditional Access Failures | `conditional-access-failures` | graph-v1 | stable | `AuditLog.Read.All`, `Policy.Read.ConditionalAccess` |
-| Secure Score Trend | `secure-score` | graph-v1 | stable | `SecurityEvents.Read.All` |
+| Secure Score Snapshot and Change | `secure-score` | graph-v1 | stable | `SecurityEvents.Read.All` |
 | Risky Service Principals | `risky-service-principals` | graph-v1 | stable | `IdentityRiskyServicePrincipal.Read.All` |
 | User Risk Detections | `risk-detections` | graph-v1 | stable | `IdentityRiskEvent.Read.All`, `IdentityRiskyUser.Read.All` |
-| Service Principal Risk Detections | `sp-risk-detections` | graph-v1 | stable | `IdentityRiskyServicePrincipal.Read.All` |
-| Service Principal Sign-Ins | `sp-sign-ins` | graph-beta | stable | `AuditLog.Read.All` |
+| Service Principal Risk Detections | `sp-risk-detections` | graph-v1 | stable | `IdentityRiskEvent.Read.All`, `IdentityRiskyServicePrincipal.Read.All` |
+| Service Principal Sign-Ins | `sp-sign-ins` | graph-beta | preview | `AuditLog.Read.All` |
 
-### Infrastructure (12)
+### Infrastructure (13)
 
 | Report | id | Data source | Maturity | Required Graph permissions |
 |---|---|---|---|---|
-| License Utilization | `license-utilization` | graph-v1 | stable | `Organization.Read.All` |
+| License Utilization | `license-utilization` | graph-v1 | stable | `LicenseAssignment.Read.All` |
 | App Secrets / Certificates Expiry | `app-secrets-expiry` | graph-v1 | stable | `Application.Read.All` |
 | Device Compliance (Intune) | `device-compliance` | graph-v1 | stable | `DeviceManagementManagedDevices.Read.All` |
-| Audit Log Summary | `audit-log-summary` | graph-v1 | stable | `AuditLog.Read.All` |
+| Entra Directory Audit Summary | `audit-log-summary` | graph-v1 | stable | `AuditLog.Read.All` |
 | Provisioning Log Summary | `provisioning-summary` | graph-v1 | stable | `AuditLog.Read.All`, `Directory.Read.All` |
 | Teams User Activity | `teams-user-activity` | usage-csv | stable | `Reports.Read.All` |
 | Mailbox Quota Status | `mailbox-quota` | usage-csv | stable | `Reports.Read.All` |
 | M365 Groups Activity | `m365-groups-activity` | usage-csv | stable | `Reports.Read.All` |
+| Microsoft 365 Groups and SharePoint Sites Activity | `groups-and-sites-activity` | usage-csv | stable | `Reports.Read.All` |
 | OneDrive Storage & Quota | `onedrive-usage` | usage-csv | stable | `Reports.Read.All` |
 | SharePoint Site Usage | `sharepoint-site-usage` | usage-csv | stable | `Reports.Read.All` |
 | Active Users per Service | `active-users-counts` | usage-csv | stable | `Reports.Read.All` |
-| Custom Security Attribute Audit | `custom-attr-audits` | graph-beta | stable | `CustomSecAttributeAuditLogs.Read.All` |
+| Custom Security Attribute Audit | `custom-attr-audits` | graph-beta | preview | `CustomSecAttributeAuditLogs.Read.All` |
 
 ### Custom (1)
 
@@ -116,26 +118,35 @@ against a live tenant. Updated as we work through them.
 |---|---|---|---|---|
 | Manual Graph Query | `manual-graph-query` | graph-v1 | stable | `(depends on endpoint)` |
 
+### Community reports (2)
+
+Read-only YAML reports from `community-reports/` (see [write-a-report.md](write-a-report.md)).
+
+| Report | id | Product | Severity | Author | Required Graph permissions |
+|---|---|---|---|---|---|
+| [Guest accounts created in the last 7 days](../../community-reports/guests-invited-last-7-days.md) | `guests-invited-last-7-days` | Entra ID | medium | @argus-maintainers | `User.Read.All` |
+| [Users without a manager](../../community-reports/users-without-manager.md) | `users-without-manager` | Entra ID | low | @argus-maintainers | `User.Read.All` |
+
 ### Application permissions (union)
 
 Read-only Microsoft Graph **application** permissions needed to run every built-in report
 (dispatch additionally needs `Mail.Send` — see SETUP.md):
 
 - `Application.Read.All` — `app-secrets-expiry`
-- `AuditLog.Read.All` — `sign-in-anomalies`, `mfa-registration`, `inactive-guest-users`, `dormant-licensed-users`, `conditional-access-failures`, `audit-log-summary`, `provisioning-summary`, `sp-sign-ins`
+- `AuditLog.Read.All` — `sign-in-anomalies`, `mfa-registration`, `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`, `conditional-access-failures`, `audit-log-summary`, `provisioning-summary`, `sp-sign-ins`
 - `CustomSecAttributeAuditLogs.Read.All` — `custom-attr-audits`
 - `DeviceManagementManagedDevices.Read.All` — `device-compliance`
 - `Directory.Read.All` — `provisioning-summary`
-- `IdentityRiskEvent.Read.All` — `risk-detections`
+- `IdentityRiskEvent.Read.All` — `risk-detections`, `sp-risk-detections`
 - `IdentityRiskyServicePrincipal.Read.All` — `risky-service-principals`, `sp-risk-detections`
 - `IdentityRiskyUser.Read.All` — `risky-users`, `risk-detections`
-- `Organization.Read.All` — `dormant-licensed-users`, `license-utilization`
+- `LicenseAssignment.Read.All` — `dormant-licensed-users`, `license-utilization`
 - `Policy.Read.ConditionalAccess` — `conditional-access-failures`
-- `Reports.Read.All` — `teams-user-activity`, `mailbox-quota`, `m365-groups-activity`, `onedrive-usage`, `sharepoint-site-usage`, `active-users-counts`
+- `Reports.Read.All` — `teams-user-activity`, `mailbox-quota`, `m365-groups-activity`, `groups-and-sites-activity`, `onedrive-usage`, `sharepoint-site-usage`, `active-users-counts`
 - `SecurityAlert.Read.All` — `security-alerts-digest`, `dlp-alerts`
 - `SecurityEvents.Read.All` — `secure-score`
-- `User.Read.All` — `inactive-guest-users`, `dormant-licensed-users`
-- `UserAuthenticationMethod.Read.All` — `mfa-registration`
+- `User.Read.All` — `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`
+- `UserAuthenticationMethod.Read.All` — `phone-mfa-reliance`
 
 <!-- END GENERATED: report-catalog -->
 

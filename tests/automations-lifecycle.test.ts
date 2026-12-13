@@ -1,15 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import type { AutomationGraphTransport } from "@/services/automations/types";
-import {
-  compareVersions,
-  disabledUserCleanupAutomation,
-  inactiveUserDisableAutomation,
-  joinerMoverGroupSyncAutomation,
-  leaverOffboardingAutomation,
-  parseGroupSyncRules,
-  unsupportedOsLifecycleAutomation,
-} from "@/services/automations/catalog/lifecycle";
-import { listAutomations } from "@/services/automations/registry";
+import { compareVersions } from "@/plugins/tools";
+import { getAutomation, listAutomations } from "@/services/automations/registry";
+
+// Defined in automations/*.yaml.
+const joinerMoverGroupSyncAutomation = getAutomation("joiner-mover-group-sync")!;
+const unsupportedOsLifecycleAutomation = getAutomation("unsupported-os-lifecycle")!;
+const leaverOffboardingAutomation = getAutomation("leaver-offboarding")!;
+const inactiveUserDisableAutomation = getAutomation("inactive-user-disable")!;
+const disabledUserCleanupAutomation = getAutomation("disabled-user-cleanup")!;
 
 const GROUP = "11111111-1111-1111-1111-111111111111";
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
@@ -19,6 +18,9 @@ function fakeTransport(routes: Record<string, unknown[] | Record<string, unknown
   const writes: Array<{ method: string; path: string; body?: unknown }> = [];
   const find = (path: string) => {
     const key = Object.keys(routes).sort((a, b) => b.length - a.length).find((k) => path.startsWith(k));
+    // No directory role holders unless a test says so.
+    if (!key && path.startsWith("/roleManagement/directory/")) return [];
+    if (!key && path.startsWith("/groups?$filter=isAssignableToRole")) return [];
     if (!key) throw new Error(`unexpected GET ${path}`);
     return routes[key];
   };
@@ -40,12 +42,11 @@ describe("lifecycle helpers", () => {
     expect(compareVersions("17.2.1", "17.0")).toBeGreaterThan(0);
   });
 
-  test("parseGroupSyncRules parses and rejects bad rules", () => {
-    expect(parseGroupSyncRules([`Department = Sales => ${GROUP}`])).toEqual([
-      { attribute: "department", value: "Sales", groupId: GROUP },
-    ]);
-    expect(() => parseGroupSyncRules(["department=Sales"])).toThrow(/Invalid rule/);
-    expect(() => parseGroupSyncRules([`manager=x => ${GROUP}`])).toThrow(/Unsupported attribute/);
+  test("group sync rules: bad rules fail the plan before any read", async () => {
+    const { transport } = fakeTransport({});
+    const plan = (rules: string[]) => joinerMoverGroupSyncAutomation.plan(transport, { rules });
+    await expect(plan(["department=Sales"])).rejects.toThrow(/Invalid rule/);
+    await expect(plan([`manager=x => ${GROUP}`])).rejects.toThrow(/Unsupported attribute "manager"/);
   });
 
   test("registry ids are unique and include lifecycle automations", () => {
@@ -108,7 +109,7 @@ describe("user lifecycle", () => {
         { id: "mover", userPrincipalName: "m@x.com", department: "Finance" },
       ],
     });
-    const plan = await joinerMoverGroupSyncAutomation.plan(transport, { rules: [`department=Sales => ${GROUP}`] });
+    const plan = await joinerMoverGroupSyncAutomation.plan(transport, { rules: [`department=Sales => ${GROUP}`], removeNonMatching: true });
     expect(plan.actions.map((a) => `${a.actionType}:${a.targetId}`).sort()).toEqual([
       "add_group_member:joiner",
       "remove_group_member:mover",

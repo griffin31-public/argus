@@ -65,7 +65,6 @@ New reports and automations must pass these before they ship.
 | `auth.spec.ts` | anonymous API rejection, first-run setup, sign-in and sign-out |
 | `ai-settings.spec.ts` | AI setup after the notice, models loading automatically |
 | `integration-settings.spec.ts` | integration cards and the per-integration pages |
-| `theme.spec.ts` | theme switching |
 | `vr.spec.ts` | visual baselines, desktop and mobile |
 
 ## CI (`.github/workflows/ci.yml`)

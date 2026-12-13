@@ -10,6 +10,7 @@ import {
   type NewLog,
   type NewExecutionRow,
 } from "../schema";
+import { completeRunOnly } from "./execution-rows";
 
 export type ExecutionSummary = Omit<Execution, "outputHtml">;
 
@@ -75,6 +76,17 @@ export const executionsDao = {
   forJob(jobId: string, limit = 50): Execution[] {
     return getDb()
       .select()
+      .from(executions)
+      .where(eq(executions.jobId, jobId))
+      .orderBy(desc(executions.startedAt))
+      .limit(limit)
+      .all();
+  },
+
+  /** Like forJob, without the stored report HTML (for run history lists). */
+  summariesForJob(jobId: string, limit = 50): ExecutionSummary[] {
+    return getDb()
+      .select(SUMMARY_COLUMNS)
       .from(executions)
       .where(eq(executions.jobId, jobId))
       .orderBy(desc(executions.startedAt))
@@ -152,12 +164,24 @@ export const executionsDao = {
           ne(executions.id, excludeExecutionId),
           // Interrupted runs never finished counting; don't let them skew trends.
           ne(executions.status, "interrupted"),
+          // Nor do runs that could not check everything.
+          completeRunOnly(),
         ),
       )
       .orderBy(desc(executions.startedAt))
       .limit(1)
       .get();
     return row ? row.recordsProcessed : null;
+  },
+
+  /** Metric snapshots for a job since `sinceIso`, oldest first (dashboard trend). */
+  metricHistory(jobId: string, sinceIso: string): Array<{ startedAt: string; metricsSnapshot: Record<string, number> | null }> {
+    return getDb()
+      .select({ startedAt: executions.startedAt, metricsSnapshot: executions.metricsSnapshot })
+      .from(executions)
+      .where(and(eq(executions.jobId, jobId), gte(executions.startedAt, sinceIso), isNotNull(executions.metricsSnapshot)))
+      .orderBy(executions.startedAt)
+      .all();
   },
 
   /** Most recent prior value of `metric` from metricsSnapshot (skips runs without snapshots and omits outputHtml). */
@@ -170,6 +194,7 @@ export const executionsDao = {
           eq(executions.jobId, jobId),
           ne(executions.id, excludeExecutionId),
           isNotNull(executions.metricsSnapshot),
+          completeRunOnly(),
         ),
       )
       .orderBy(desc(executions.startedAt))

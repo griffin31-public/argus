@@ -11,6 +11,7 @@ const { exportBackup, importBackup, previewImport } = await import("../src/servi
 const { jobsDao } = await import("../src/db/dao/jobs");
 const { maintenanceWindowsDao } = await import("../src/db/dao/maintenance-windows");
 const { settingsDao } = await import("../src/db/dao/settings");
+const { alertsDao } = await import("../src/db/dao/alerts");
 const { runMigrations } = await import("../src/db/migrate");
 const { stopScheduler } = await import("../src/services/scheduler");
 const { closeDb } = await import("../src/db/client");
@@ -48,11 +49,22 @@ describe("backup (P5)", () => {
 
   test("rejects a malformed payload without writing", () => {
     expect(() => importBackup({ version: 2 })).toThrow();
-    expect(() => importBackup({ version: 1, jobs: "nope", templates: [] })).toThrow();
+    expect(() => importBackup({ version: 1, jobs: "nope" })).toThrow();
+  });
+
+  test("round-trips organizationLogo", () => {
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    settingsDao.update({ organizationLogo: png });
+    const snapshot = exportBackup();
+    expect(snapshot.settings.organizationLogo).toBe(png);
+
+    settingsDao.update({ organizationLogo: null });
+    importBackup(snapshot);
+    expect(settingsDao.get().organizationLogo).toBe(png);
   });
 
   test("round-trips maintenance windows and alerting settings", () => {
-    settingsDao.update({ alertThreshold: 3, suppressEmptyReports: false });
+    settingsDao.update({ alertThreshold: 3 });
     const win = maintenanceWindowsDao.create({
       name: "Weekly Patch",
       kind: "recurring",
@@ -65,16 +77,16 @@ describe("backup (P5)", () => {
     const snapshot = exportBackup();
     expect(snapshot.maintenanceWindows?.some((w) => w.id === win.id)).toBe(true);
     expect(snapshot.settings.alertThreshold).toBe(3);
-    expect(snapshot.settings.suppressEmptyReports).toBe(false);
+    expect(snapshot.settings).not.toHaveProperty("suppressEmptyReports");
 
     maintenanceWindowsDao.delete(win.id);
-    settingsDao.update({ alertThreshold: 0, suppressEmptyReports: true });
+    settingsDao.update({ alertThreshold: 0 });
 
     const res = importBackup(snapshot);
     expect(res.maintenanceWindows).toBeGreaterThanOrEqual(1);
     expect(maintenanceWindowsDao.findById(win.id)?.name).toBe("Weekly Patch");
     expect(settingsDao.get().alertThreshold).toBe(3);
-    expect(settingsDao.get().suppressEmptyReports).toBe(false);
+    expect(settingsDao.get()).not.toHaveProperty("suppressEmptyReports");
   });
 
   test("rolls back atomically if an imported maintenance window is invalid", () => {
@@ -94,8 +106,6 @@ describe("backup (P5)", () => {
             schedulePreset: "daily",
             cronExpression: null,
             templateId: null,
-            recipients: [],
-            recipientGroupIds: [],
             conditionalRules: { mode: "always" },
             tags: [],
             status: "active",
@@ -163,9 +173,6 @@ describe("backup import safety (H6)", () => {
           scheduleType: "preset" as const,
           schedulePreset: "daily",
           cronExpression: null,
-          templateId: null as string | null,
-          recipients: [] as string[],
-          recipientGroupIds: [] as string[],
           conditionalRules: { mode: "always" as const },
           tags: [] as string[],
           status: "active" as "active" | "disabled",
@@ -179,7 +186,7 @@ describe("backup import safety (H6)", () => {
   }
 
   test("preview writes nothing and reports plan + integration context", () => {
-    const bundle = bundleWithActiveJob("h6-preview-job", { templateId: "tpl-does-not-exist", recipientGroupIds: ["grp-missing"] });
+    const bundle = bundleWithActiveJob("h6-preview-job");
     bundle.settings = { ...bundle.settings, timezone: "Asia/Jerusalem" };
     const jobsBefore = jobsDao.findAll().length;
     const settingsBefore = JSON.stringify(settingsDao.get());
@@ -197,13 +204,6 @@ describe("backup import safety (H6)", () => {
     expect(item?.importedStatus).toBe("disabled");
     expect(p.jobs.scheduled).toBeGreaterThanOrEqual(1);
     expect(p.settingsChanges).toContain("timezone");
-    expect(p.missingReferences).toContainEqual({
-      ownerId: "h6-preview-job",
-      ownerName: "Imported h6-preview-job",
-      kind: "template",
-      refId: "tpl-does-not-exist",
-    });
-    expect(p.missingReferences.some((m) => m.kind === "recipientGroup" && m.refId === "grp-missing")).toBe(true);
     expect(p.integration.provider).toBe("microsoft365");
     expect(p.integration.connected).toBe(false);
     expect(JSON.stringify(p)).not.toContain("clientSecret");
@@ -249,7 +249,6 @@ describe("backup import safety (H6)", () => {
     settingsDao.update({
       fromAddress: "reports@target.example",
       replyTo: "ops@target.example",
-      adminContacts: ["admin@target.example"],
       retentionDays: 45,
       timezone: "UTC",
     });
@@ -257,7 +256,6 @@ describe("backup import safety (H6)", () => {
     bundle.settings = {
       // Only a subset is carried; empty/null values must not clear the target.
       fromAddress: null,
-      adminContacts: [],
       alertThreshold: 5,
     } as unknown as typeof bundle.settings;
     const { calls, deps } = spyDeps();
@@ -267,7 +265,6 @@ describe("backup import safety (H6)", () => {
     const s = settingsDao.get();
     expect(s.fromAddress).toBe("reports@target.example");
     expect(s.replyTo).toBe("ops@target.example");
-    expect(s.adminContacts).toEqual(["admin@target.example"]);
     expect(s.retentionDays).toBe(45);
     expect(s.timezone).toBe("UTC");
     expect(s.alertThreshold).toBe(5);
@@ -282,10 +279,19 @@ describe("backup import safety (H6)", () => {
     expect(settingsDao.get().masterKeyHash).toBe(before);
   });
 
-  test("import with a missing template is rejected without writing", () => {
-    const bundle = bundleWithActiveJob("h6-missing-tpl", { templateId: "nope-template" });
-    expect(() => importBackup(bundle, {}, spyDeps().deps)).toThrow(/missing template/);
-    expect(jobsDao.findById("h6-missing-tpl")).toBeUndefined();
+  test("legacy backup ignores templates/templateId and migrates templateVariables.logo", () => {
+    settingsDao.update({ organizationLogo: null });
+    const legacyLogo = "data:image/png;base64,iVBORw0KGgo=";
+    const bundle = bundleWithActiveJob("h6-legacy-tpl", { templateId: "old-tpl-id" });
+    (bundle as unknown as Record<string, unknown>).templates = [{ id: "old-tpl-id", name: "Old" }];
+    (bundle.settings as unknown as Record<string, unknown>).templateVariables = {
+      logo: legacyLogo,
+      contact_email: "ops@acme.com",
+    };
+    const res = importBackup(bundle, {}, spyDeps().deps);
+    expect(res.jobs).toBe(1);
+    expect(jobsDao.findById("h6-legacy-tpl")?.name).toBe("Imported h6-legacy-tpl");
+    expect(settingsDao.get().organizationLogo).toBe(legacyLogo);
   });
 
   test("POST /api/backup?mode=preview returns a preview and writes nothing", async () => {
@@ -301,5 +307,57 @@ describe("backup import safety (H6)", () => {
 
     const bad = await POST(new Request("http://localhost/api/backup?mode=bogus", { method: "POST", body: "{}" }));
     expect(bad.status).toBe(400);
+  });
+});
+
+describe("backup alerts", () => {
+  const noopDeps = { addOrReplaceJob: () => {}, removeJob: () => {}, rescheduleAll: () => {} };
+  const covers = (report: string[]) => ({ all: false, kinds: [], ids: { report, automation: [], investigation: [] } });
+
+  test("alerts round-trip through export and import", () => {
+    const job = jobsDao.create({ name: "Alerted job", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" });
+    const alert = alertsDao.create({ name: "Round trip", covers: covers([job.id]), userIds: [], emails: ["rt@contoso.com"], when: "found" });
+    const snapshot = exportBackup();
+    expect(snapshot.alerts?.some((a) => a.id === alert.id)).toBe(true);
+
+    alertsDao.delete(alert.id);
+    importBackup(snapshot, {}, noopDeps as never);
+    const back = alertsDao.findById(alert.id);
+    expect(back?.emails).toEqual(["rt@contoso.com"]);
+    expect(back?.covers.ids.report).toEqual([job.id]);
+  });
+
+  test("an old bundle's per-job recipients become an alert covering that job", () => {
+    const now = new Date().toISOString();
+    const legacy = {
+      version: 1,
+      exportedAt: now,
+      templates: [],
+      jobs: [
+        {
+          id: "legacy-job-1",
+          name: "Legacy job",
+          description: "",
+          reportType: "sign-in-anomalies",
+          params: {},
+          scheduleType: "preset",
+          schedulePreset: "daily",
+          cronExpression: null,
+          templateId: null,
+          recipients: ["Legacy@Contoso.com"],
+          recipientGroupIds: [],
+          conditionalRules: { mode: "always" },
+          tags: [],
+          status: "active",
+          snoozedUntil: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+    };
+    importBackup(legacy as never, {}, noopDeps as never);
+    const covering = alertsDao.covering("report", "legacy-job-1");
+    expect(covering.length).toBeGreaterThan(0);
+    expect(covering.flatMap((a) => a.emails)).toContain("legacy@contoso.com");
   });
 });

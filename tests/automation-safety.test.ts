@@ -12,10 +12,8 @@ const { closeDb } = await import("../src/db/client");
 const { seed } = await import("../src/db/seed");
 const { automationPoliciesDao, automationRunsDao } = await import("../src/db/dao/automations");
 const { auditDao } = await import("../src/db/dao/audit");
-const { templatesDao } = await import("../src/db/dao/templates");
 const { listAutomations } = await import("../src/services/automations/registry");
 const { renderAutomationRunHtml } = await import("../src/services/automations/helpers");
-const { AUTOMATION_TEMPLATE_TYPE } = await import("../src/services/report-engine/automation-template");
 const createRoute = await import("../src/app/api/automations/route");
 const policyRoute = await import("../src/app/api/automations/[id]/route");
 const runRoute = await import("../src/app/api/automations/[id]/run/route");
@@ -106,6 +104,21 @@ describe("switching to enforce", () => {
     expect(body.data.notice).toMatch(/back in audit mode/);
   });
 
+  test("Pause and Resume keep the audit; a settings change voids it", async () => {
+    const p = makePolicy();
+    addRun(p.id, "audit", "success", p.updatedAt);
+    await Bun.sleep(5);
+    await policyRoute.PUT(req("PUT", { status: "disabled" }), ctx(p.id));
+    await policyRoute.PUT(req("PUT", { status: "active" }), ctx(p.id));
+    expect(automationPoliciesDao.findById(p.id)!.updatedAt).toBe(p.updatedAt);
+    const ok = await policyRoute.PUT(req("PUT", { mode: "enforce", confirmEnforce: true }), ctx(p.id));
+    expect(ok.status).toBe(200);
+
+    await Bun.sleep(5);
+    await policyRoute.PUT(req("PUT", { maxActionsPerRun: 7 }), ctx(p.id));
+    expect(automationPoliciesDao.findById(p.id)!.updatedAt > p.updatedAt).toBe(true);
+  });
+
   test("a one-off enforce run of an audit policy needs the same review", async () => {
     const p = makePolicy();
     const res = await runRoute.POST(req("POST", { mode: "enforce" }), ctx(p.id));
@@ -113,37 +126,28 @@ describe("switching to enforce", () => {
   });
 });
 
-describe("automation emails use the template system", () => {
-  test("seed creates a managed automation template", () => {
-    const t = templatesDao.sharedDefault("en", AUTOMATION_TEMPLATE_TYPE)!;
-    expect(t.managed).toBe(true);
-    expect(t.htmlBody).toContain("{{actionsTable}}");
-  });
-
-  test("rendering uses the operator's template and escapes values", () => {
-    const out = renderAutomationRunHtml(
-      {
-        organizationName: "Contoso <b>",
-        policyName: "Guests",
-        definition: def,
-        run: {
-          id: "r1",
-          mode: "audit",
-          status: "drift_detected",
-          startedAt: "2026-01-01T00:00:00.000Z",
-          evaluatedCount: 10,
-          plannedCount: 2,
-          appliedCount: 0,
-          failedCount: 0,
-          summaryText: "2 stale guests",
-        },
-        actions: [
-          { targetType: "user", targetLabel: "g@x.com", actionType: "disable", status: "planned", reason: "stale", errorMessage: null },
-        ],
+describe("automation emails use the built-in layout", () => {
+  test("rendering uses the built-in layout and escapes values", () => {
+    const out = renderAutomationRunHtml({
+      organizationName: "Contoso <b>",
+      policyName: "Guests",
+      definition: def,
+      run: {
+        id: "r1",
+        mode: "audit",
+        status: "drift_detected",
+        startedAt: "2026-01-01T00:00:00.000Z",
+        evaluatedCount: 10,
+        plannedCount: 2,
+        appliedCount: 0,
+        failedCount: 0,
+        summaryText: "2 stale guests",
       },
-      { subject: "Custom {{policyName}} {{outcomeLabel}}", htmlBody: "<p>{{organization_name}}</p>{{actionsTable}}", textBody: null },
-    );
-    expect(out.subject).toBe("Custom Guests 2 drift item(s)");
+      actions: [
+        { targetType: "user", targetLabel: "g@x.com", actionType: "disable", status: "planned", reason: "stale", errorMessage: null },
+      ],
+    });
+    expect(out.subject).toBe("[Argus AUDIT (DRY-RUN)] Guests — 2 drift item(s)");
     expect(out.html).toContain("Contoso &lt;b&gt;");
     expect(out.html).toContain("g@x.com");
     expect(out.text).toContain("[PLANNED] g@x.com");

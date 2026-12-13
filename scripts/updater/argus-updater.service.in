@@ -1,0 +1,16 @@
+# Installed by ./install.sh updater on. Runs the same update as
+# ./install.sh update, as the user who owns the Argus folder. The request
+# only says "go": the update goes to main's newest commit and nothing else.
+[Unit]
+Description=Argus updater: update Argus to the newest main
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@ROOT@
+ExecStart=@ROOT@/install.sh update --yes --from-portal
+TimeoutStartSec=3600
+NoNewPrivileges=true

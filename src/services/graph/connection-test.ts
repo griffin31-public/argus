@@ -4,7 +4,6 @@ import { vaultService } from "@/services/vault/vault";
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
 import {
-  directoryWritesEnabled,
   effectiveSender,
   evaluateCapabilities,
   scopesFor,
@@ -37,13 +36,9 @@ export interface ConnectionTestResult {
   capabilities?: CapabilityReport;
 }
 
-/**
- * Application permissions Argus requests: every report's read scopes plus
- * `Mail.Send`, and `Group.ReadWrite.All` only when the operator opted in to
- * directory writes (see capabilities.ts). Defaults to the stored opt-in.
- */
-export function requiredScopes(opts?: { directoryWrites?: boolean }): string[] {
-  return scopesFor({ directoryWrites: opts?.directoryWrites ?? directoryWritesEnabled() });
+/** Application permissions Argus requests: every report's read scopes plus `Mail.Send` (see capabilities.ts). */
+export function requiredScopes(): string[] {
+  return scopesFor();
 }
 
 /** Pure set-difference so the contract is unit-testable without Graph. */
@@ -232,7 +227,6 @@ export async function testConnection(deps: TestConnectionDeps = {}): Promise<Con
   };
   const capabilities = evaluateCapabilities({
     granted: permissions.readable ? permissions.granted : null,
-    directoryWrites: directoryWritesEnabled(),
     sender,
   });
 

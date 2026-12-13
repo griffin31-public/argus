@@ -70,4 +70,10 @@ describe("ARGUS_MASTER_KEY_FILE", () => {
     expect(childEnv(fromFile)).toEqual({ ARGUS_MASTER_KEY_FILE: keyPath, PORT: "8100" });
     expect(childEnv({ ARGUS_MASTER_KEY: KEY })).toEqual({ ARGUS_MASTER_KEY: KEY });
   });
+
+  test("an empty ARGUS_MASTER_KEY (e.g. `ARGUS_MASTER_KEY=` in .env) counts as unset", () => {
+    const env: Record<string, string | undefined> = { ARGUS_MASTER_KEY: "", ARGUS_MASTER_KEY_FILE: keyPath };
+    loadMasterKeyFile(env);
+    expect(env.ARGUS_MASTER_KEY).toBe(KEY);
+  });
 });

@@ -87,6 +87,16 @@ export interface GraphPage<T> {
   truncated?: boolean;
 }
 
+/** A `@odata.nextLink` Argus will follow: HTTPS on Microsoft Graph, nothing else. */
+export function isGraphNextLink(link: string): boolean {
+  try {
+    const u = new URL(link);
+    return u.protocol === "https:" && u.hostname === "graph.microsoft.com";
+  } catch {
+    return false;
+  }
+}
+
 /** Graph error shape after a `@odata.nextLink` page or a failed request. */
 interface GraphListResponse<T> {
   value?: T[];
@@ -229,6 +239,9 @@ export const liveGraphTransport: GraphTransport = {
       );
       if (res.value?.length) value.push(...res.value);
       nextUrl = res["@odata.nextLink"];
+      if (nextUrl && !isGraphNextLink(nextUrl)) {
+        throw new GraphApiError(`Refusing to follow a paging link outside Microsoft Graph for ${path}`);
+      }
       pages++;
     }
 

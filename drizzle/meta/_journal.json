@@ -225,6 +225,62 @@
       "when": 1796029744685,
       "tag": "0031_known_corsair",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1796637554093,
+      "tag": "0032_cool_wind_dancer",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1796644841650,
+      "tag": "0033_married_lockheed",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796895995616,
+      "tag": "0034_tired_midnight",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1796934359967,
+      "tag": "0035_abnormal_toro",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1797165701803,
+      "tag": "0036_giant_legion",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1797175246361,
+      "tag": "0037_fantastic_carmella_unuscione",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1797177901932,
+      "tag": "0038_many_storm",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1797185957866,
+      "tag": "0039_alert_review",
+      "breakpoints": true
     }
   ]
 }

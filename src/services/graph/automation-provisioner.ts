@@ -1,4 +1,3 @@
-import { getPublicOrigin } from "@/lib/request-origin";
 import { hasMasterKey } from "@/config/env";
 import { vaultService } from "@/services/vault/vault";
 import { generateSelfSignedCert } from "./cert";
@@ -9,6 +8,7 @@ import { appVaultKeys } from "./entra-apps";
 import { auditDao } from "@/db/dao/audit";
 import { AUTHORIZE_CALLBACK_PATH, isAlreadyAssignedError } from "@/lib/graph-consent";
 import { GraphApiError, NotFoundError, VaultError, ValidationError } from "@/lib/errors";
+import { setupFlow, authorizeOrigin } from "./authorize-attempts";
 
 const AZURE_PUBLIC_CLIENT_ID = "14d82eec-204b-4c2f-b7e8-296a70dab67e";
 const DEPLOY_SCOPES = [
@@ -18,6 +18,17 @@ const DEPLOY_SCOPES = [
   "Directory.Read.All",
   "offline_access",
 ].join(" ");
+
+/**
+ * Delegated scopes for the Authorization Code sign-in (through the Reporting app):
+ * the Device Code set without a refresh token.
+ */
+export const AUTH_CODE_DEPLOY_SCOPES = DEPLOY_SCOPES.split(" ")
+  .filter((s) => s !== "offline_access")
+  .join(" ");
+
+/** Sign-in window for an Authorization Code deploy (matches the attempt lifetime). */
+const AUTH_CODE_LOGIN_MS = 10 * 60_000;
 
 const SESSION_TTL_MS = 15 * 60_000;
 
@@ -48,7 +59,10 @@ export interface AutomationDeploySnapshot {
   id: string;
   mode: "create" | "upgrade";
   phase: "awaiting_login" | "running" | "succeeded" | "failed";
+  /** How the admin signs in for this session (ARGUS_M365_SETUP_FLOW at start). */
+  authFlow: "device-code" | "auth-code";
   steps: AutomationDeployStep[];
+  authorizeUrl?: string;
   deviceCode?: {
     userCode: string;
     verificationUri: string;
@@ -135,7 +149,9 @@ function toSnapshot(s: InternalAutomationDeploySession): AutomationDeploySnapsho
     id: s.id,
     mode: s.mode,
     phase: s.phase,
+    authFlow: s.authFlow,
     steps: s.steps.map((x) => ({ ...x })),
+    ...(s.phase === "awaiting_login" && s.authorizeUrl ? { authorizeUrl: s.authorizeUrl } : {}),
     ...(s.deviceCode ? { deviceCode: { ...s.deviceCode } } : {}),
     ...(s.result ? { result: { ...s.result } } : {}),
     ...(s.error ? { error: s.error } : {}),
@@ -183,9 +199,12 @@ export async function startAutomationDeploySession(
     throw new ValidationError(`No existing ${app.profile.label} Client ID in vault to upgrade`);
   }
 
-  const origin = opts.origin ?? (opts.req ? getPublicOrigin(opts.req) : "http://localhost:8100");
+  const origin = opts.origin ?? (opts.req ? authorizeOrigin(opts.req) : "http://localhost:8100");
   const redirectUri = `${origin}${AUTHORIZE_CALLBACK_PATH}`;
   const appName = opts.appName?.trim() || app.profile.defaultAppName;
+  if (setupFlow() !== "device-code") {
+    return startAuthCodeSession({ app, mode, appName, scopeMode: opts.scopeMode, redirectUri });
+  }
   const f = deps.fetch ?? fetch;
 
   let res: Response;
@@ -225,6 +244,7 @@ export async function startAutomationDeploySession(
     id: crypto.randomUUID(),
     mode,
     phase: "awaiting_login",
+    authFlow: "device-code",
     steps: initialSteps(mode, app),
     deviceCode: {
       userCode: body.user_code,
@@ -242,6 +262,89 @@ export async function startAutomationDeploySession(
   };
   store().set(session.id, session);
   return toSnapshot(session);
+}
+
+/**
+ * Authorization Code variant. The admin signs in through the Reporting app (its
+ * certificate, its registered callback); the delegated token is the setup authority
+ * for this one dedicated app only. The dedicated app keeps its own certificate and
+ * grants; no private key crosses between the two.
+ */
+function startAuthCodeSession(opts: {
+  app: EntraAppClient;
+  mode: "create" | "upgrade";
+  appName: string;
+  scopeMode?: "all" | "active";
+  redirectUri: string;
+}): AutomationDeploySnapshot {
+  if (!vaultService.get("tenantId") || !vaultService.get("clientId")) {
+    throw new ValidationError(
+      `Connect Microsoft 365 (the Reporting app) first: ${opts.app.profile.label} setup signs in through it`,
+    );
+  }
+  if (!vaultService.get("clientPrivateKey") || !vaultService.get("certThumbprintX5t")) {
+    throw new ValidationError(
+      "Authorization Code sign-in needs the Reporting app's certificate, and this install only has a client secret. Add a certificate first.",
+    );
+  }
+  const now = Date.now();
+  const steps = initialSteps(opts.mode, opts.app);
+  steps[0] = { ...steps[0], detail: "Waiting for Microsoft sign-in" };
+  const session: InternalAutomationDeploySession = {
+    id: crypto.randomUUID(),
+    mode: opts.mode,
+    phase: "awaiting_login",
+    authFlow: "auth-code",
+    steps,
+    app: opts.app,
+    appName: opts.appName,
+    scopeMode: opts.scopeMode ?? defaultScopeMode(opts.mode),
+    redirectUri: opts.redirectUri,
+    deviceCodeSecret: "",
+    createdAtMs: now,
+    expiresAtMs: now + AUTH_CODE_LOGIN_MS,
+  };
+  store().set(session.id, session);
+  return toSnapshot(session);
+}
+
+/** Retain the public sign-in URL for setup-card reload recovery. */
+export function setAutomationDeployAuthorizeUrl(sessionId: string, url: string): void {
+  const session = store().get(sessionId);
+  if (session?.authFlow === "auth-code" && session.phase === "awaiting_login") session.authorizeUrl = url;
+}
+
+/** The Authorization Code callback verified the admin: run the pipeline with their token. */
+export async function completeAutomationDeployLogin(
+  sessionId: string,
+  accessToken: string,
+  deps: AutomationProvisionerDeps = {},
+): Promise<AutomationDeploySnapshot> {
+  const session = store().get(sessionId);
+  if (!session) throw new NotFoundError(`Deploy session ${sessionId} not found`);
+  if (session.authFlow !== "auth-code" || session.phase !== "awaiting_login" || session.pipelineStarted) {
+    throw new ValidationError("This deployment is not waiting for a Microsoft sign-in");
+  }
+  if (Date.now() > session.expiresAtMs) {
+    failAutomationDeployLogin(sessionId, "Microsoft sign-in took too long. Start again.");
+    throw new ValidationError("Microsoft sign-in took too long. Start again.");
+  }
+  setStep(session, "login", { status: "done", detail: "Admin sign-in verified" });
+  session.phase = "running";
+  session.pipelineStarted = true;
+  const p = runAutomationProvisioningPipeline(session, accessToken, deps);
+  if (deps.waitForPipeline) await p;
+  else void p;
+  return toSnapshot(session);
+}
+
+/** The Authorization Code sign-in failed (denied, bad code, exchange error). */
+export function failAutomationDeployLogin(sessionId: string, message: string): void {
+  const session = store().get(sessionId);
+  if (!session || session.phase !== "awaiting_login") return;
+  session.phase = "failed";
+  session.error = message;
+  setStep(session, "login", { status: "error", detail: message });
 }
 
 class GraphStepError extends Error {
@@ -528,6 +631,11 @@ export async function pollAutomationDeploySession(
   if (!session) throw new NotFoundError(`Deploy session ${sessionId} not found`);
 
   if (session.phase !== "awaiting_login") {
+    return toSnapshot(session);
+  }
+  if (session.authFlow === "auth-code") {
+    // Completion comes from the web callback only; polling just reports progress.
+    if (Date.now() > session.expiresAtMs) failAutomationDeployLogin(sessionId, "Microsoft sign-in took too long. Start again.");
     return toSnapshot(session);
   }
   if (Date.now() > session.expiresAtMs) {

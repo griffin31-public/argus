@@ -196,8 +196,8 @@ describe("GET /api/logs merges report and automation logs", () => {
     const rep: Entry[] = body.data.filter((r: Entry) => r.source === "report");
     expect(auto.length).toBe(AUTO);
     expect(rep.length).toBe(TOTAL);
-    expect(auto.every((r) => r.runId === runId && r.executionId === null && r.href === `/automations/runs/${runId}`)).toBe(true);
-    expect(rep.every((r) => r.executionId === execId && r.runId === null && r.href === `/executions/${execId}`)).toBe(true);
+    expect(auto.every((r) => r.runId === runId && r.executionId === null && r.href === `/runs/${runId}`)).toBe(true);
+    expect(rep.every((r) => r.executionId === execId && r.runId === null && r.href === `/runs/${execId}`)).toBe(true);
   });
 
   test("merged order is (timestamp DESC, id DESC) across sources", async () => {

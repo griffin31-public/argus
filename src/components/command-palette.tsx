@@ -55,16 +55,16 @@ export function CommandPalette() {
       localStorage.setItem("argus-theme", next ? "dark" : "light");
     };
     return [
-      { id: "nav-dashboard", label: "Dashboard", group: "Navigate", run: go("/dashboard") },
+      { id: "nav-dashboard", label: "Dashboard", hint: "Tenant pulse & exceptions", group: "Navigate", run: go("/dashboard") },
+      { id: "nav-jobs", label: "Jobs", hint: "Configured reports & automations", group: "Navigate", run: go("/jobs") },
+      { id: "nav-alerts", label: "Alerts", hint: "Who gets email, and when", group: "Navigate", run: go("/alerts") },
       { id: "nav-catalog", label: "Catalog", hint: "Reports & automations", group: "Navigate", run: go("/catalog") },
-      { id: "nav-automations", label: "Automation policies", hint: "Guardrails & Remediation", group: "Navigate", run: go("/automations") },
-      { id: "nav-automations-settings", label: "Automation integration", hint: "Settings → Integrations", group: "Navigate", run: go("/settings/integrations/automation") },
-      { id: "nav-activity", label: "Activity", hint: "Runs, logs & events", group: "Navigate", run: go("/activity") },
-      { id: "nav-logs", label: "Logs & events", group: "Navigate", run: go("/activity?tab=logs") },
-      { id: "nav-templates", label: "Templates", group: "Navigate", run: go("/templates") },
+      { id: "nav-automations-settings", label: "Automation integration", hint: "Settings → Integrations", group: "Navigate", run: go("/settings/integrations?open=automation") },
+      { id: "nav-activity", label: "Activity", hint: "Runs, mail delivery & audit events", group: "Navigate", run: go("/activity") },
+      { id: "nav-events", label: "Audit events", hint: "Activity → Events", group: "Navigate", run: go("/activity?area=events") },
       { id: "nav-settings", label: "Settings", group: "Navigate", run: go("/settings") },
       { id: "act-new-job", label: "New job", hint: "Browse catalog", group: "Actions", run: go("/catalog") },
-      { id: "act-new-automation", label: "New automation policy", hint: "Catalog → Automations", group: "Actions", run: go("/catalog?type=automation") },
+      { id: "act-new-automation", label: "New automation", hint: "Catalog → Automations", group: "Actions", run: go("/catalog?type=automation") },
       { id: "act-theme", label: "Toggle dark / light", group: "Actions", run: toggleTheme },
     ];
   }, [router]);
@@ -126,7 +126,7 @@ export function CommandPalette() {
           onKeyDown={onKeyDown}
           placeholder="Search commands…"
           data-testid="command-input"
-          className="w-full border-b border-border/60 bg-transparent px-4 py-3.5 text-sm text-fg placeholder:text-fg-muted/60 focus:outline-none"
+          className="w-full border-b border-border-subtle bg-transparent px-4 py-3.5 text-sm text-fg placeholder:text-fg-muted/60 focus:outline-none"
         />
         <ul className="max-h-80 overflow-auto p-1.5">
           {results.length === 0 ? (
@@ -145,7 +145,7 @@ export function CommandPalette() {
                   )}
                 >
                   <span className="text-fg">{c.label}</span>
-                  <span className="text-[10px] uppercase tracking-wider text-fg-muted/60">{c.hint ?? c.group}</span>
+                  <span className="text-[11px] uppercase tracking-wider text-fg-muted/60">{c.hint ?? c.group}</span>
                 </button>
               </li>
             ))

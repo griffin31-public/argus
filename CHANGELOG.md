@@ -6,6 +6,126 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-13
+
+**Before upgrading from 0.6.3**, stop the app and worker and back up the database, configuration,
+master key and secrets together. Migrations 0032–0039 run on first start. For an older Docker
+volume, follow [Moving from an older install](INSTALL.md#moving-from-an-older-install-docker-volume).
+Verify your existing data before resuming scheduled jobs. To roll back, stop the new version and
+restore the old code, configuration, key and matching pre-upgrade database together. Do not run
+0.6.3 against the migrated database.
+
+**Upgrading: Templates removed & Organization logo moved.** Migration 0037 removes the `/templates` studio, custom email templates, and Template variables. Any `logo` image previously saved in Template variables is migrated automatically to **Settings → Organization** and shown alongside the Argus logo in report emails. All report and automation emails now use Argus's built-in layout.
+
+**Upgrading: sign-in changes.** Migration 0035 runs on the first start and changes who can sign in.
+Read this before you update.
+
+- **Accounts that signed in with Microsoft are disabled** and signed out, because they have no
+  password. If your only admin signed in with Microsoft, nobody can sign in after the update. Run
+  `docker compose exec argus bun run auth:reset-password <username>` on the host (without Docker:
+  `bun run auth:reset-password <username>`). It prints a new password, enables the account and makes it
+  an Admin; a username that doesn't exist yet creates a new Admin. The printed password works once:
+  signing in with it asks only for a new password.
+- **Other Microsoft accounts** stay disabled until an Admin enables each one under Users & roles and resets
+  its password. Argus shows a one-time password to pass on; nothing is emailed.
+- **Operators become Viewers**, both users and API tokens. A Viewer can only read, so a script whose
+  Operator token ran reports or automations now gets `403`: create a new token with the Admin role under
+  Settings → API tokens and revoke the old one. Give a person who still makes changes the Admin role under
+  Users & roles.
+- **Invitations and forgot-password emails are gone.** Links already sent no longer work.
+
+### Added
+- **Alerts** centralize report email delivery and notification rules. Review held recipients
+  after migration: addresses associated with disabled accounts are not sent to automatically.
+- **General redesign** of the dashboard, catalog, settings and report editing experience.
+- **Microsoft 365 integration** uses Authorization Code with PKCE for delegated admin authorization.
+  This is separate from signing in to Argus.
+- **Updates from the terminal and the portal** — `./install.sh update` updates to the newest `main`: it
+  checks `.env` against the new settings, builds while Argus runs, copies the database during a short stop,
+  starts the new version and goes back to the old one and the copy if it doesn't come up. `./install.sh
+  rollback` goes back by hand. The sidebar shows **Updated &lt;date&gt;** and opens an update panel with
+  what's new on GitHub (checked twice a day, `ARGUS_UPDATE_CHECK=off` to stop) and, for admins on a Linux
+  server where `./install.sh updater on` was run, an **Update now** button.
+- **Email theme file** — put an `email-theme.css` next to the database (`data/` in Docker) to change how
+  Markdown emails look, with no code change; it is read again when it changes. Without a theme file, emails
+  are byte-for-byte the same as before, and new golden tests keep it that way.
+- **Graph check covers writes, rollbacks and beta** — `bun run plugin:validate` now also checks every Graph
+  write in the YAML automations (`apply.writes` and each action's rollback): the call must be a known route,
+  every body key a real field of its Graph type, and a literal value must fit the field (true/false, text,
+  an enum value, a list). Reads with `api: beta` are checked against Microsoft's beta Graph types. All 19
+  built-in automations pass.
+- **Licence prerequisites** — reports and automations declare the licences they need (Entra ID P1/P2,
+  Workload ID Premium, Intune, Exchange Online…) in YAML; the catalog shows them under **Requires**.
+- **Protected accounts** — one list in Settings of users, groups and apps that no automation changes
+  (break-glass, service accounts). Every run resolves it first and stops on an entry it can't find. Choose
+  whether a protected target shows as a skipped line or is skipped quietly. Break-glass entries are the
+  default for the Conditional Access guardrails. Dormant licence reclaim and mailbox forwarding now also
+  ask for `GroupMember.Read.All`, and the CA baseline guardrail for `User.Read.All`.
+
+### Changed
+- **Simpler sign-in and users** — the host decides who runs Argus, like pgAdmin. The first admin comes
+  from `ARGUS_ADMIN_USERNAME` / `ARGUS_ADMIN_PASSWORD` (or `_FILE`), or Argus generates a password and
+  prints it to its log; this replaces the setup code. Either way that password works for the first sign-in
+  only: the admin then chooses their own. Admins add users and reset passwords on the Users
+  page, and Argus shows a one-time password once instead of emailing it. Two roles: Admin and Viewer.
+  Docker Compose now publishes the port on `127.0.0.1` by default; set `ARGUS_BIND=0.0.0.0` to reach
+  Argus from other machines.
+- **Docker: built locally, no published image** — Argus no longer pushes images to GHCR; the
+  `ghcr.io/griffin31-public/argus` tags stay at their last version. One `docker-compose.yml` builds
+  `argus:local` from `container/Dockerfile` (the dev and worker Compose files are gone; the worker is
+  the optional `worker` profile) and keeps data and backups in the host folders `./data` and
+  `./backups`. The master key moves from `.env` to `secrets/argus_master_key`, a Compose secret, so it
+  no longer shows in `docker inspect`; `install.sh` moves it for you. Upgrading: run `./install.sh`. While
+  `./data` has no database, it copies your data out of the old `argus_argus-data` volume (never over an
+  existing database), and Argus warns at start when it creates a new, empty database.
+- **First admin password as a Compose secret** — Docker Compose reads it from `secrets/argus_admin_password`
+  (`ARGUS_ADMIN_PASSWORD_FILE`) instead of the environment, so it no longer shows in `docker inspect`.
+  `install.sh` creates the file empty (Argus then generates a password) or moves `ARGUS_ADMIN_PASSWORD` from
+  `.env` into it. An empty password file now means a generated password (before, it stopped Argus from
+  creating the first admin).
+- **Tier-0 automations are marked** — the catalog and the automation integration page warn when an automation
+  needs a permission that lets the app grant itself more access (`Application.ReadWrite.All`,
+  `RoleManagement.ReadWrite.Directory`), with steps to protect the app.
+- **OAuth consent revocation checks read scopes** — `Mail.Read`, `Files.Read.All`, `Sites.Read.All`,
+  `Notes.Read.All` and `Contacts.Read` are in the default high-risk list. Existing policies keep their own list.
+- **Irreversible changes need a reviewed audit** — Enforce applies a change Argus can't undo only to
+  targets the latest audit of the current settings listed; new targets are held and the run ends in warning.
+- **Partly applied actions can be rolled back** — when a later write of an action fails, the writes that
+  landed are recorded and the action stays rollbackable.
+- **Narrower automation scopes** — user writes use `User.EnableDisableAccount.All`, `User.RevokeSessions.All`,
+  `User.DeleteRestore.All` and `LicenseAssignment.ReadWrite.All` instead of `User.ReadWrite.All`. Existing
+  automation apps need a re-grant.
+- **Safer defaults** — Intune retire, joiner/mover member removal, disabled-user group removal and compromise
+  confirmation (risky users and workload identities) are now opt-in.
+
+### Removed
+- **Forgot password by email**, recovery emails, invitation emails and **Sign in with Microsoft**.
+  Admins reset passwords on the Users page; `bun run auth:reset-password` recovers any account.
+- **The Operator role.** Upgrading turns Operators (users and API tokens) into Viewers. Accounts that
+  signed in with Microsoft are disabled; an admin can enable one and give it a password.
+
+### Fixed
+- The first-admin password hint on the sign-in page and the "Lost it?" log line give a command
+  that works where Argus runs: `docker logs` / `docker exec` with the right container name
+  (`argus-dev` in `docker-compose.dev.yml`), or the plain `bun run auth:reset-password` without Docker.
+- Failure alerts now notify once per run independently of the consecutive-failure threshold.
+  Findings-only alerts skip empty results. The old empty-report override has been removed.
+- The Docker build now requires patched Alpine packages for BusyBox, musl, OpenSSL and zlib
+  in both build and runtime stages.
+- Catalog review fixes for all 19 automations and the built-in reports (see `docs/04-Guides/automations.md`):
+  admins skipped by lifecycle automations, break-glass users verified, CA lockout and CIDR checks, two
+  Global Admins kept, unread mailboxes and OAuth clients reported instead of treated as clean, valid
+  authorization-policy values only, and more.
+- Second catalog review: PIM-eligible admins and members of role-assignable groups count as admins in the
+  lifecycle automations and high-risk containment; containment skips accounts already disabled; the CA baseline
+  checks break-glass exclusions before enabling a policy; guest delete waits past the disable threshold;
+  disabled-user group removal skips mail-enabled groups. Guest cleanup, device hygiene, licence reclaim and app
+  secret hygiene ask for narrower scopes. DLP alerts, provisioning and custom attribute audit reports read a
+  fixed time window; sign-in interrupts (MFA prompts) are no longer counted as failures; risky user and app
+  `atRisk` counts no longer include confirmed compromises; MFA registration leaves guests out.
+- **Manual Graph Query** only sends relative Graph paths, and paging only follows Graph nextLinks.
+- A missing built-in `reports/` or `automations/` folder is reported instead of loading an empty catalog.
+
 ## [0.6.3] — 2026-12-03
 
 ### Changed

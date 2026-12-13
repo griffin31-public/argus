@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { daysSinceIso } from "../src/services/automations/helpers";
+import { columnSchema, deriveFields } from "../src/plugins/tools";
 import { getAutomation } from "../src/services/automations/registry";
 import type { AutomationGraphTransport } from "../src/services/automations/types";
 
@@ -12,7 +12,8 @@ function readOnlyGraph(fixture: (path: string) => unknown[]): AutomationGraphTra
     throw new Error("plan() must not write");
   };
   return {
-    get: async <T,>(path: string) => ({ value: fixture(path) as T[], latencyMs: 1 }),
+    // Role and group reads find no admins; everything else comes from the fixture.
+    get: async <T,>(path: string) => ({ value: (/^\/(roleManagement|groups)\b/.test(path) ? [] : fixture(path)) as T[], latencyMs: 1 }),
     getOne: async <T,>() => ({ data: {} as T, latencyMs: 1 }),
     post: refuse,
     patch: refuse,
@@ -20,16 +21,17 @@ function readOnlyGraph(fixture: (path: string) => unknown[]): AutomationGraphTra
   };
 }
 
-describe("daysSinceIso: Graph's never-set sentinel is unknown, not ancient", () => {
+describe("ageDays: Graph's never-set sentinel is unknown, not ancient", () => {
+  const age = (iso: string, now = new Date()) => deriveFields([columnSchema.parse({ key: "d", ageDays: "at" })], { at: iso }, now).d;
   test("0001-01-01 is null", () => {
-    expect(daysSinceIso(NEVER)).toBeNull();
+    expect(age(NEVER)).toBeNull();
   });
   test("any pre-1970 date is null", () => {
-    expect(daysSinceIso("1601-01-01T00:00:00Z")).toBeNull();
-    expect(daysSinceIso("1969-12-31T23:59:59Z")).toBeNull();
+    expect(age("1601-01-01T00:00:00Z")).toBeNull();
+    expect(age("1969-12-31T23:59:59Z")).toBeNull();
   });
   test("a real date still counts days", () => {
-    expect(daysSinceIso("2026-11-01T00:00:00Z", Date.parse("2026-11-11T00:00:00Z"))).toBe(10);
+    expect(age("2026-11-01T00:00:00Z", new Date("2026-11-11T00:00:00Z"))).toBe(10);
   });
 });
 

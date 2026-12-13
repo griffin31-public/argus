@@ -22,7 +22,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   }
 }
 
-/** PUT /api/agents/:id — edit. Operator+. */
+/** PUT /api/agents/:id — edit. Admin only. */
 export async function PUT(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
@@ -33,7 +33,7 @@ export async function PUT(req: Request, { params }: Ctx) {
   }
 }
 
-/** DELETE /api/agents/:id — delete with its runs. Operator+. */
+/** DELETE /api/agents/:id — delete with its runs. Admin only. */
 export async function DELETE(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;

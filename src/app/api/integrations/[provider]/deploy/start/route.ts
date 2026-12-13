@@ -1,6 +1,13 @@
 import { z } from "zod";
-import { startDeploySession } from "@/services/graph/provisioner";
-import { startAutomationDeploySession } from "@/services/graph/automation-provisioner";
+import { authCodeDeployScopes, failDeployLogin, startDeploySession, setDeployAuthorizeUrl } from "@/services/graph/provisioner";
+import { beginAuthorize, type AttemptPurpose } from "@/services/graph/authorize-attempts";
+import { vaultService } from "@/services/vault/vault";
+import {
+  AUTH_CODE_DEPLOY_SCOPES,
+  failAutomationDeployLogin,
+  startAutomationDeploySession,
+  setAutomationDeployAuthorizeUrl,
+} from "@/services/graph/automation-provisioner";
 import { dedicatedApp } from "@/services/graph/dedicated-apps";
 import { ok, fail } from "@/lib/api";
 import { ValidationError } from "@/lib/errors";
@@ -8,7 +15,7 @@ import { ValidationError } from "@/lib/errors";
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
-  mode: z.enum(["create", "upgrade"]).default("create"),
+  mode: z.enum(["create", "upgrade", "scope"]).default("create"),
   appName: z.string().min(1).max(80).optional(),
   mailbox: z.string().email().optional().or(z.literal("")),
   mailboxMode: z.enum(["existing", "create"]).default("existing"),
@@ -30,6 +37,8 @@ export async function POST(req: Request, { params }: Ctx) {
 
     const app = dedicatedApp(provider);
     if (app) {
+      // The sender-mailbox limit is a Reporting app setting only.
+      if (parsed.data.mode === "scope") throw new ValidationError("The sender-mailbox limit applies to the Reporting app");
       const session = await startAutomationDeploySession({
         app,
         mode: parsed.data.mode,
@@ -37,7 +46,10 @@ export async function POST(req: Request, { params }: Ctx) {
         scopeMode: parsed.data.scopeMode,
         req,
       });
-      return ok(session);
+      if (session.authFlow !== "auth-code") return ok(session);
+      return withSignIn(req, session, { kind: "dedicated-deploy", sessionId: session.id }, AUTH_CODE_DEPLOY_SCOPES, () =>
+        failAutomationDeployLogin(session.id, "Could not start the Microsoft sign-in."),
+      );
     }
 
     if (provider !== "microsoft365") {
@@ -53,8 +65,38 @@ export async function POST(req: Request, { params }: Ctx) {
       mailboxMode: parsed.data.mailboxMode,
       req,
     });
-    return ok(session);
+    if (session.authFlow !== "auth-code") return ok(session);
+    return withSignIn(req, session, { kind: "deploy", sessionId: session.id }, authCodeDeployScopes(parsed.data.mode), () =>
+      failDeployLogin(session.id, "Could not start the Microsoft sign-in."),
+    );
   } catch (err) {
     return fail(err);
+  }
+}
+
+/**
+ * Authorization Code: the admin signs in through Argus's own (Reporting) app and the
+ * callback completes this session. The URL is single use and bound to this browser.
+ */
+function withSignIn<T extends { id: string }>(
+  req: Request,
+  session: T,
+  purpose: AttemptPurpose,
+  scope: string,
+  onError: () => void,
+) {
+  try {
+    const attempt = beginAuthorize(req, {
+      tenantId: vaultService.get("tenantId") ?? "",
+      clientId: vaultService.get("clientId") ?? "",
+      purpose,
+      scope,
+    });
+    if (purpose.kind === "deploy") setDeployAuthorizeUrl(session.id, attempt.url);
+    else if (purpose.kind === "dedicated-deploy") setAutomationDeployAuthorizeUrl(session.id, attempt.url);
+    return attempt.attach(ok({ ...session, authorizeUrl: attempt.url }));
+  } catch (err) {
+    onError();
+    throw err;
   }
 }

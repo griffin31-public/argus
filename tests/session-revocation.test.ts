@@ -44,7 +44,7 @@ const PW = "correct horse battery";
 const HOUR = 60 * 60_000;
 
 /** A password user whose account was created an hour ago (so earlier sessions are plausible). */
-async function seasoned(username: string, role: "admin" | "operator" | "viewer" = "admin") {
+async function seasoned(username: string, role: "admin" | "viewer" = "admin") {
   const u = usersDao.create(username, await accounts.hashPassword(PW), { role });
   getRawDb().run("UPDATE users SET created_at = ? WHERE id = ?", [new Date(Date.now() - HOUR).toISOString(), u.id]);
   return usersDao.findById(u.id)!;
@@ -168,7 +168,7 @@ describe("sign out other sessions (self)", () => {
 describe("admin actions", () => {
   test("Sign out everywhere ends the user's sessions (admin only)", async () => {
     await seasoned("admin");
-    const target = await seasoned("frank", "operator");
+    const target = await seasoned("frank", "viewer");
     const token = await sessionToken("frank");
 
     const forbidden = await proxy(
@@ -200,13 +200,13 @@ describe("admin actions", () => {
   test("resetting a password signs the user out", async () => {
     const u = await seasoned("gina@contoso.com", "viewer");
     const token = await sessionToken("gina@contoso.com");
-    await users.resetUserPassword(u.id, "admin", "http://localhost:8100");
+    await users.resetUserPassword(u.id, "admin");
     expect((await viaProxy(token)).status).toBe(401);
   });
 
   test("disabling and re-enabling does not revive old sessions", async () => {
     await seasoned("admin");
-    const u = await seasoned("hank", "operator");
+    const u = await seasoned("hank", "viewer");
     const token = await sessionToken("hank");
     users.updateUser(u.id, { disabled: true }, "admin");
     users.updateUser(u.id, { disabled: false }, "admin");

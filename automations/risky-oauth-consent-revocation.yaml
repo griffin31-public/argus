@@ -1,0 +1,127 @@
+id: risky-oauth-consent-revocation
+version: 1.0.0
+title: Unverified OAuth2 Phishing Consent Revocation
+summary: "Neutralizes illicit consent-phishing grants by revoking delegated oauth2PermissionGrants from unverified external publishers holding high-impact mail, files, or directory scopes, read-only ones included."
+category: security
+riskLevel: medium
+service: Microsoft Entra ID
+icon: defender
+permissions: [DelegatedPermissionGrant.ReadWrite.All, Application.Read.All, Organization.Read.All]
+protects: [apps]
+schedule: daily
+recommendedMode: audit
+tags: [oauth, consent-phishing, permissions, shadow-it, security]
+params:
+  - key: highRiskScopes
+    label: High-Risk Delegated Scopes
+    type: string_list
+    description: Delegated scopes that trigger revocation on unverified external apps.
+    # Read scopes too: consent phishing usually asks only to read mail or files (with offline_access).
+    defaultValue:
+      - Mail.Read
+      - Mail.ReadWrite
+      - Mail.Send
+      - MailboxSettings.ReadWrite
+      - Contacts.Read
+      - Notes.Read.All
+      - Files.Read.All
+      - Files.ReadWrite.All
+      - Sites.Read.All
+      - Sites.ReadWrite.All
+      - Directory.AccessAsUser.All
+      - RoleManagement.ReadWrite.Directory
+  - key: onlyUserConsented
+    label: Only User-Consented Grants (consentType = Principal)
+    type: boolean
+    description: Skip tenant-wide admin-consented grants (consentType = AllPrincipals).
+    defaultValue: true
+  - key: approvedClientAppIds
+    label: Approved Client App IDs
+    type: string_list
+    description: Third-party client appIds explicitly approved for delegated scopes.
+    defaultValue: []
+inputs:
+  riskyScopes: { list: highRiskScopes }
+  onlyUserConsented: { boolean: onlyUserConsented, default: true }
+  approved: { list: approvedClientAppIds }
+plan:
+  collect:
+    # Apps owned by this tenant are its own, not consent phishing.
+    tenant: { read: { path: /organization, select: [id] }, value: { field: id } }
+  read: { path: /oauth2PermissionGrants, top: 999 }
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: clientId, notEmpty: true }
+  where:
+    - any: [{ field: input.onlyUserConsented, falsy: true }, { field: consentType, equals: Principal }]
+  steps:
+    - derive:
+        - { key: scopes, split: { field: scope, pattern: "\\s+" } }
+        - key: matchedScopes
+          each: { items: scopes, where: [{ field: item, inList: input.riskyScopes, ignoreCase: true }] }
+    - where: [{ field: matchedScopes, notEmpty: true }]
+    # The API the scopes are for: only Microsoft Graph and Exchange Online scopes are judged.
+    - read:
+        path: "/servicePrincipals/{{resourceId}}?$select=id,appId,displayName"
+        as: resource
+        onError: skip
+        cache: true
+    - where:
+        - { field: resource.appId, in: ["00000003-0000-0000-c000-000000000000", "00000002-0000-0ff1-ce00-000000000000"] }
+    # The client app, read once per app. A failed read is reported, never revoked.
+    - read:
+        path: "/servicePrincipals/{{clientId}}?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher"
+        as: sp
+        onError: mark
+    - where:
+        - { field: sp.appOwnerOrganizationId, notEquals: f8cdef31-a31e-4b4a-93e4-5f571e91255a }
+        - { field: sp.appOwnerOrganizationId, notInList: lists.tenant }
+        - { field: sp.appId, notInList: input.approved, ignoreCase: true }
+        - { field: sp.verifiedPublisher.verifiedPublisherId, falsy: true }
+    - derive:
+        - { key: appLabel, fields: [sp.displayName, sp.appId, clientId] }
+        - { key: matchedText, each: { items: matchedScopes, join: ", " } }
+  actions:
+    - when: [{ field: spError, notEmpty: true }]
+      reportOnly: true
+      targetType: oauth2PermissionGrant
+      targetId: "{{id}}"
+      targetLabel: "{{clientId}} ({{consentType|Principal}})"
+      actionType: oauth2_grant_not_checked
+      reason: "Client app could not be read ({{spError}}); grant with [{{matchedText}}] not checked"
+      beforeState: { id: "{{id}}", clientId: "{{clientId}}", scope: { $: { field: scope, default: "" } } }
+      rollback: null
+    - when: [{ field: spError, isEmpty: true }]
+      targetType: oauth2PermissionGrant
+      targetId: "{{id}}"
+      targetLabel: "{{appLabel}} ({{consentType|Principal}})"
+      principals: ["{{clientId}}", "{{sp.appId}}"]
+      actionType: revoke_oauth2_grant
+      reason: "Unverified external app holds high-risk delegated scope(s): [{{matchedText}}]"
+      beforeState:
+        id: "{{id}}"
+        clientId: "{{clientId}}"
+        clientAppId: { $: { field: sp.appId, default: null } }
+        clientDisplayName: "{{appLabel}}"
+        consentType: "{{consentType|Principal}}"
+        principalId: { $: { field: principalId, default: null } }
+        resourceId: "{{resourceId}}"
+        scope: { $: { field: scope, default: "" } }
+      plannedAfterState: { revoked: true }
+      rollback:
+        method: POST
+        path: /oauth2PermissionGrants
+        body:
+          clientId: "{{clientId}}"
+          consentType: "{{consentType|Principal}}"
+          principalId: { $: { cases: [{ when: [{ field: principalId, truthy: true }], field: principalId }] } }
+          resourceId: "{{resourceId}}"
+          scope: { $: { field: scope, default: "" } }
+        description: 'Recreate delegated OAuth2 grant for "{{appLabel}}"'
+  summary:
+    some: "Detected {{count}} unverified high-risk OAuth2 consent grant(s) to revoke."
+    none: "Evaluated {{evaluated}} OAuth2 permission grant(s); zero unverified high-risk grants detected."
+apply:
+  writes:
+    - { method: DELETE, path: "/oauth2PermissionGrants/{{targetId}}" }
+  afterState: { revoked: true }

@@ -1,0 +1,41 @@
+{
+  "requests": [
+    "GET /beta/auditLogs/customSecurityAttributeAudits?$filter=activityDateTime ge 2026-06-08T12:00:00Z and activityDateTime le 2026-06-15T12:00:00Z&$top=100"
+  ],
+  "count": 3,
+  "variables": {
+    "totalChanges": 3,
+    "failures": 1
+  },
+  "rows": [
+    {
+      "id": "csa-1",
+      "time": "2026-06-14 12:00:00Z",
+      "activity": "Update attribute values assigned to a user",
+      "by": "admin@contoso.example",
+      "targets": "unknown",
+      "result": "success"
+    },
+    {
+      "id": "csa-2",
+      "time": "2026-06-13 12:00:00Z",
+      "activity": "Add custom security attribute definition",
+      "by": "Sync",
+      "targets": "unknown",
+      "result": "failure"
+    },
+    {
+      "id": "csa-3",
+      "time": "unknown",
+      "activity": "—",
+      "by": "unknown",
+      "targets": "unknown",
+      "result": "—"
+    }
+  ],
+  "rowKeys": [
+    "csa-1",
+    "csa-2",
+    "csa-3"
+  ]
+}

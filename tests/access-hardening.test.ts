@@ -11,7 +11,6 @@ process.env.ARGUS_MASTER_KEY = MASTER;
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
 const accounts = await import("../src/services/auth/accounts");
-const { deriveSetupCode, verifySetupCode } = await import("../src/lib/auth/access");
 const { assertOutboundUrl, isPrivateAddress, isLinkLocalAddress } = await import("../src/lib/outbound-url");
 const { isCrossSiteWrite } = await import("../src/proxy");
 const { getClientIp } = await import("../src/lib/request-origin");
@@ -29,17 +28,6 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 afterEach(() => accounts.resetAuthState());
-
-describe("setup code", () => {
-  test("is stable per master key, grouped, and compared loosely", async () => {
-    const code = await deriveSetupCode(MASTER);
-    expect(code).toMatch(/^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/u);
-    expect(await deriveSetupCode(MASTER)).toBe(code);
-    expect(await deriveSetupCode("b2".repeat(32))).not.toBe(code);
-    expect(await verifySetupCode(MASTER, code.toLowerCase().replaceAll("-", " "))).toBe(true);
-    expect(await verifySetupCode(MASTER, "")).toBe(false);
-  });
-});
 
 describe("sign-in throttling", () => {
   const t0 = Date.parse("2026-11-28T12:00:00Z");

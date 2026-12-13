@@ -38,6 +38,28 @@ export interface AutomationGraphTransport {
 
 export const LEGACY_ENTRA_DEVICE_DELETE_ACTION = "delete_stale_entra_device";
 
+/**
+ * apply() failed after at least one of its writes reached Graph. The tenant has
+ * changed, so the engine records what landed and keeps the rollback available.
+ */
+export class PartialApplyError extends Error {
+  readonly completedWrites: string[];
+  readonly failedWrite: string;
+
+  constructor(completedWrites: string[], failedWrite: string, cause: unknown) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    super(`Partially applied: ${completedWrites.join(", ")} succeeded; ${failedWrite} failed: ${reason}`, { cause });
+    this.name = "PartialApplyError";
+    this.completedWrites = completedWrites;
+    this.failedWrite = failedWrite;
+  }
+}
+
+/** A failed action whose first write(s) reached Graph before a later one failed: it can still be rolled back. */
+export function isPartiallyApplied(action: { status: string; afterState: unknown }): boolean {
+  return action.status === "failed" && (action.afterState as { partial?: unknown } | null)?.partial === true;
+}
+
 export interface PlannedAutomationAction {
   targetType: string;
   targetId: string;
@@ -59,6 +81,29 @@ export interface PlannedAutomationAction {
   rollbackPayload?: AutomationRollbackSpec | null;
   /** Arbitrary internal metadata passed from `plan()` to `apply()`. */
   meta?: Record<string, unknown>;
+}
+
+/** What an automation keeps off the tenant-wide protected accounts list (Settings → Automations). */
+export type ProtectsKind = "users" | "apps" | "breakGlass";
+
+/** The protected accounts list, resolved against the tenant before a plan. */
+export interface ProtectedAccounts {
+  /** "report": a protected target shows as a skipped, report-only line. "skip": it only counts in the summary. */
+  mode: "report" | "skip";
+  /** Lower-cased object IDs and UPNs of protected users, their groups' members and the groups themselves. */
+  users: string[];
+  /** Lower-cased appIds and the service principal / app registration object IDs of protected apps. */
+  apps: string[];
+  /** Break-glass user entries as typed (UPN or object ID). */
+  breakGlassUsers: string[];
+  /** Object IDs of break-glass users. */
+  breakGlassUserIds: string[];
+  /** Object IDs of break-glass groups. */
+  breakGlassGroupIds: string[];
+}
+
+export interface AutomationPlanContext {
+  protected?: ProtectedAccounts;
 }
 
 export interface AutomationPlanResult {
@@ -89,9 +134,13 @@ export interface AutomationDefinition {
   icon: PluginIconKey;
   dataSource: "graph-v1" | "graph-beta";
   tags: string[];
+  /** Licences or services the tenant needs (e.g. "Microsoft Entra ID P1"). */
+  prerequisites?: string[];
   /** Paired read-only report id in `/catalog`, if applicable. */
   pairedReportId?: string;
   paramSchema: AutomationParamField[];
+  /** What it keeps off the protected accounts list in Settings (resolved before each plan). */
+  protects?: ProtectsKind[];
   /**
    * Read-only discovery phase (`Audit / What-If` AND pre-flight for `Enforce`).
    * MUST NOT mutate tenant state — only calls `transport.get` / `transport.getOne`.
@@ -99,6 +148,7 @@ export interface AutomationDefinition {
   plan(
     transport: AutomationGraphTransport,
     params: Record<string, unknown>,
+    context?: AutomationPlanContext,
   ): Promise<AutomationPlanResult>;
   /**
    * Live remediation phase for a single planned action (only invoked in `enforce` mode

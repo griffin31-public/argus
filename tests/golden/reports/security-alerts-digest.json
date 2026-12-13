@@ -1,0 +1,61 @@
+{
+  "requests": [
+    "GET /security/alerts_v2?$filter=createdDateTime ge 2026-06-08T12:00:00Z and createdDateTime le 2026-06-15T12:00:00Z"
+  ],
+  "count": 4,
+  "variables": {
+    "totalAlerts": 5,
+    "activeAlerts": 4,
+    "high": 1,
+    "medium": 1,
+    "low": 1
+  },
+  "rows": [
+    {
+      "id": "al-1",
+      "title": "Suspicious inbox rule",
+      "severity": "high",
+      "status": "new",
+      "serviceSource": "unknown",
+      "categories": "—",
+      "alertWebUrl": "—",
+      "created": "2026-06-14 12:00:00Z"
+    },
+    {
+      "id": "al-2",
+      "title": "Impossible travel",
+      "severity": "medium",
+      "status": "inProgress",
+      "serviceSource": "unknown",
+      "categories": "—",
+      "alertWebUrl": "—",
+      "created": "2026-06-13 12:00:00Z"
+    },
+    {
+      "id": "al-3",
+      "title": "Mass download",
+      "severity": "low",
+      "status": "new",
+      "serviceSource": "unknown",
+      "categories": "—",
+      "alertWebUrl": "—",
+      "created": "2026-06-12 12:00:00Z"
+    },
+    {
+      "id": "al-5",
+      "title": "—",
+      "severity": "informational",
+      "status": "new",
+      "serviceSource": "unknown",
+      "categories": "—",
+      "alertWebUrl": "—",
+      "created": "—"
+    }
+  ],
+  "rowKeys": [
+    "al-1",
+    "al-2",
+    "al-3",
+    "al-5"
+  ]
+}

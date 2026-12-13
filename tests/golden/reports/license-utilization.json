@@ -1,0 +1,90 @@
+{
+  "requests": [
+    "GET /subscribedSkus?$select=skuId,skuPartNumber,capabilityStatus,prepaidUnits,consumedUnits,appliesTo"
+  ],
+  "count": 6,
+  "variables": {
+    "skus": 6,
+    "totalEnabled": 0,
+    "totalConsumed": 0,
+    "available": 0,
+    "overageSeats": 0,
+    "needsAttention": 6
+  },
+  "rows": [
+    {
+      "sku": "SPE_E5",
+      "status": "unknown",
+      "appliesTo": "unknown",
+      "enabled": 100,
+      "consumed": 60,
+      "available": "unavailable",
+      "overage": "unavailable",
+      "utilizationPercent": 60,
+      "recommendation": "Usable headroom is unavailable. Review SKU status and counts."
+    },
+    {
+      "sku": "SPE_E3",
+      "status": "unknown",
+      "appliesTo": "unknown",
+      "enabled": 50,
+      "consumed": 55,
+      "available": "unavailable",
+      "overage": "unavailable",
+      "utilizationPercent": 110,
+      "recommendation": "Usable headroom is unavailable. Review SKU status and counts."
+    },
+    {
+      "sku": "POWER_BI_STANDARD_FREE",
+      "status": "unknown",
+      "appliesTo": "unknown",
+      "enabled": 1000000,
+      "consumed": 4,
+      "available": "unavailable",
+      "overage": "unavailable",
+      "utilizationPercent": 0,
+      "recommendation": "Usable headroom is unavailable. Review SKU status and counts."
+    },
+    {
+      "sku": "VISIOCLIENT",
+      "status": "unknown",
+      "appliesTo": "unknown",
+      "enabled": 10,
+      "consumed": 9,
+      "available": "unavailable",
+      "overage": "unavailable",
+      "utilizationPercent": 90,
+      "recommendation": "Usable headroom is unavailable. Review SKU status and counts."
+    },
+    {
+      "sku": "PROJECTPROFESSIONAL",
+      "status": "unknown",
+      "appliesTo": "unknown",
+      "enabled": 20,
+      "consumed": 15,
+      "available": "unavailable",
+      "overage": "unavailable",
+      "utilizationPercent": 75,
+      "recommendation": "Usable headroom is unavailable. Review SKU status and counts."
+    },
+    {
+      "sku": "NO_UNITS",
+      "status": "unknown",
+      "appliesTo": "unknown",
+      "enabled": "unknown",
+      "consumed": "unknown",
+      "available": "unavailable",
+      "overage": "unavailable",
+      "utilizationPercent": "unavailable",
+      "recommendation": "Usable headroom is unavailable. Review SKU status and counts."
+    }
+  ],
+  "rowKeys": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+  ]
+}

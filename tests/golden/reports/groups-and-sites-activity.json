@@ -1,0 +1,75 @@
+{
+  "requests": [
+    "CSV /reports/getOffice365GroupsActivityDetail(period='D7')",
+    "CSV /reports/getSharePointSiteUsageDetail(period='D7')"
+  ],
+  "count": 2,
+  "variables": {
+    "groups": 3,
+    "sites": 2,
+    "inactive": 2,
+    "withGuests": 1,
+    "unknownActivity": 1,
+    "checked": 5
+  },
+  "rows": [
+    {
+      "kind": "Site",
+      "name": "https://contoso.sharepoint.com/sites/hr",
+      "members": 0,
+      "guestCount": "—",
+      "template": "Team Site",
+      "lastActivity": "2026-04-16",
+      "daysInactive": 59,
+      "activeFiles": "7",
+      "storageUsedBytes": "2048",
+      "pageViews": "0",
+      "reportDate": "2026-06-14"
+    },
+    {
+      "kind": "Group",
+      "name": "Finance",
+      "members": 12,
+      "guestCount": "0",
+      "template": "Group",
+      "lastActivity": "2026-05-06",
+      "daysInactive": 39,
+      "activeFiles": "unknown",
+      "storageUsedBytes": "unknown",
+      "pageViews": "unknown",
+      "reportDate": "2026-06-14"
+    },
+    {
+      "kind": "Group",
+      "name": "Active project",
+      "members": 5,
+      "guestCount": "1",
+      "template": "—",
+      "lastActivity": "2026-06-14",
+      "daysInactive": 0,
+      "activeFiles": "unknown",
+      "storageUsedBytes": "unknown",
+      "pageViews": "unknown",
+      "reportDate": "2026-06-14"
+    },
+    {
+      "kind": "Group",
+      "name": "Unknown group",
+      "members": 3,
+      "guestCount": "0",
+      "template": "—",
+      "lastActivity": "unknown",
+      "daysInactive": "unknown",
+      "activeFiles": "unknown",
+      "storageUsedBytes": "unknown",
+      "pageViews": "unknown",
+      "reportDate": "2026-06-14"
+    }
+  ],
+  "rowKeys": [
+    "Site|https://contoso.sharepoint.com/sites/hr",
+    "Group|Finance",
+    "Group|Active project",
+    "Group|Unknown group"
+  ]
+}

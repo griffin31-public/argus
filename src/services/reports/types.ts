@@ -1,4 +1,5 @@
 import type { GraphTransport } from "@/services/graph/client";
+import type { ConditionalRules } from "@/db/schema";
 
 export type ReportCategory = "identity" | "security" | "infrastructure" | "custom";
 export type RecommendedSchedule = "hourly" | "daily" | "weekly";
@@ -19,6 +20,14 @@ export type PluginIconKey =
 export type PluginDataSource = "graph-v1" | "graph-beta" | "usage-csv";
 
 /** A built-in or plugin-provided report type from the Catalog (PRD §10). */
+export interface ReportKpi {
+  metric: string;
+  label: string;
+  unit?: "%";
+  /** Which direction is an improvement (colours the change arrow). */
+  good: "up" | "down";
+}
+
 export interface ReportDefinition<Row = Record<string, unknown>> {
   /** Stable identifier stored on jobs.reportType. */
   id: string;
@@ -32,18 +41,35 @@ export interface ReportDefinition<Row = Record<string, unknown>> {
   tags?: string[];
   /** Optional maturity; unset/missing is treated as stable in the catalog UI. */
   maturity?: "stable" | "preview";
-  /** Plugin contract metadata (populated by `defineReportPlugin` & declarative loader). */
+  /**
+   * Retired from the new-job catalog: still registered and resolvable so saved
+   * jobs keep working, but never offered for new jobs (catalog page, jobs/new,
+   * quick-enable). Set only with a recorded retirement decision + hard-delete gate.
+   */
+  hidden?: boolean;
+  /** Licences or services the tenant needs (e.g. "Microsoft Entra ID P1"). */
+  prerequisites?: string[];
+  /** Plugin contract metadata (set by the YAML report loaders). */
   apiVersion?: "argus.report/v1";
   version?: string;
   recommendedSchedule?: RecommendedSchedule;
-  recommendedGroup?: string;
   usageConcealmentNote?: boolean;
-  source?: "builtin" | "declarative";
+  source?: "builtin" | "declarative" | "community";
   service?: string;
   icon?: PluginIconKey;
   dataSource?: PluginDataSource;
   metrics?: string[];
   author?: string;
+  /** Community reports: how serious a finding is (info → critical). */
+  severity?: "info" | "low" | "medium" | "high" | "critical";
+  /** Community reports: the Microsoft licence the tenant needs for this data. */
+  license?: string;
+  /** Community reports: repo path of the companion doc (what it finds, why, how to fix). */
+  docsPath?: string;
+  /** Default send rule applied when the report is enabled from the catalog. */
+  recommendedRule?: ConditionalRules;
+  /** Headline number for the dashboard trend chart: a key of `summary.variables`, or "count". */
+  kpi?: ReportKpi;
   /** Fetch the raw rows via the injected transport. */
   fetch(transport: GraphTransport, params: Record<string, unknown>): Promise<Row[]>;
   /** Derive template variables from the fetched rows. */

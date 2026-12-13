@@ -1,0 +1,38 @@
+# container/
+
+Everything that builds the Argus image. The image is always built locally from this checkout; nothing is published to a registry. Most people never need this folder: run `./install.sh` in the repo root (see [INSTALL.md](../INSTALL.md)).
+
+| File | What it does |
+|------|--------------|
+| `Dockerfile` | Two stages. `build` installs every dependency and runs `next build`; `runtime` installs production dependencies only and takes the built `.next`. The Bun base image is pinned by digest (Dependabot opens the bump PR). `tini` runs as PID 1. |
+| `Dockerfile.dockerignore` | What stays out of the build context. BuildKit picks it up automatically because it sits next to the Dockerfile. |
+| `entrypoint.sh` | Stops with a clear message when no master key is set, applies database migrations and seeds (not in the worker), then runs the command. |
+| `healthcheck.ts` | Docker's health check: exits 0 when `/api/health` answers on the loopback app port. |
+
+## Building and running without Compose
+
+Run from the repo root (the build context is the whole checkout):
+
+```bash
+docker build -f container/Dockerfile -t argus:local .
+
+mkdir -p data backups secrets
+(umask 077; openssl rand -hex 32 > secrets/argus_master_key)
+# Linux only: the container runs as uid 1000
+sudo chown 1000:1000 data backups secrets/argus_master_key
+
+docker run -d --name argus \
+  --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+  --tmpfs /tmp:size=256m,mode=1777,noexec,nosuid,nodev \
+  --tmpfs /app/.next/cache:size=256m,uid=1000,gid=1000,noexec,nosuid,nodev \
+  -p 127.0.0.1:8100:8100 \
+  -v "$PWD/data":/app/data \
+  -v "$PWD/backups":/app/backups \
+  -v "$PWD/secrets/argus_master_key":/run/secrets/argus_master_key:ro \
+  -e ARGUS_MASTER_KEY_FILE=/run/secrets/argus_master_key \
+  argus:local
+```
+
+Then open `https://localhost:8100`. The first admin's password is in `docker logs argus 2>&1 | grep "Admin password"`.
+
+Mount both folders: without `-v`, the database lives only inside the container and is lost when it is removed.

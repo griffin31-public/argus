@@ -1,0 +1,95 @@
+id: inactive-user-disable
+version: 1.1.0
+title: Inactive Member Account Disable
+summary: "Blocks sign-in for cloud member accounts with no interactive or non-interactive sign-in for N days. Skips AD-synced and excluded accounts. Rollback re-enables."
+category: identity
+riskLevel: high
+service: Microsoft Entra ID
+icon: entra
+permissions: [User.EnableDisableAccount.All, User.Read.All, AuditLog.Read.All, RoleManagement.Read.Directory, GroupMember.Read.All]
+protects: [users]
+prerequisites:
+  - "Microsoft Entra ID P1 or P2 (signInActivity)"
+schedule: weekly
+recommendedMode: audit
+tags: [lifecycle, inactive-users, zero-trust, users]
+pairedReport: dormant-licensed-users
+params:
+  - key: inactivityDays
+    label: Inactivity Threshold (Days)
+    type: number
+    description: Days without any sign-in before the account is disabled (minimum 30).
+    defaultValue: 90
+  - key: excludedUserUpns
+    label: Excluded User UPNs
+    type: string_list
+    description: Break-glass, service and shared accounts that must never be touched.
+    defaultValue: []
+inputs:
+  days: { number: inactivityDays, default: 90, min: 30 }
+  excluded: { list: excludedUserUpns }
+plan:
+  collect:
+    # Directory role holders are never changed by a bulk lifecycle rule: handle admins by hand.
+    # Standing assignments, PIM-eligible ones, and members of role-assignable groups all count.
+    privileged:
+      read:
+        path: /roleManagement/directory/roleAssignments
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
+    # Needs P2; a tenant without PIM has no eligible assignments.
+    eligible:
+      optional: true
+      read:
+        path: /roleManagement/directory/roleEligibilityScheduleInstances
+        select: [principalId]
+      value: { field: principalId }
+      unique: true
+    roleGroupMembers:
+      read:
+        path: /groups
+        filter: isAssignableToRole eq true
+        select: [id]
+      steps:
+        - read: { path: "/groups/{{id}}/members?$select=id", as: members, list: true }
+      value: { each: { items: members, value: { field: item.id } } }
+      unique: true
+  read:
+    path: /users
+    filter: accountEnabled eq true and userType eq 'Member'
+    select: [id, userPrincipalName, onPremisesSyncEnabled, createdDateTime, signInActivity]
+    top: 999
+  # Cloud accounts only, never an excluded one.
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: id, notInList: lists.privileged, ignoreCase: true }
+    - { field: id, notInList: lists.eligible, ignoreCase: true }
+    - { field: id, notInList: lists.roleGroupMembers, ignoreCase: true }
+    - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
+    - { field: onPremisesSyncEnabled, falsy: true }
+  derive:
+    - { key: lastActivity, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime] }
+    - { key: idleDays, ageDays: lastActivity }
+  where:
+    - { field: idleDays, atLeast: input.days }
+  action:
+    targetType: user
+    targetId: "{{id}}"
+    targetLabel: { $: { fields: [userPrincipalName, id] } }
+    actionType: disable_inactive_user
+    reason: "No sign-in for {{idleDays}} days (threshold {{input.days}}d)"
+    beforeState: { accountEnabled: true, lastActivity: { $: { field: lastActivity } } }
+    plannedAfterState: { accountEnabled: false }
+    rollback:
+      method: PATCH
+      path: "/users/{{id}}"
+      body: { accountEnabled: true }
+      description: 'Re-enable sign-in for "{{@targetLabel}}"'
+  summary:
+    some: "{{count}} member account(s) inactive ≥ {{input.days}} days."
+    none: "No evaluated member account(s) with recorded sign-in inactivity ≥ {{input.days}} days (accounts without sign-in evidence are left alone)."
+apply:
+  writes:
+    - { method: PATCH, path: "/users/{{targetId}}", body: { accountEnabled: false } }
+  afterState: { accountEnabled: false }

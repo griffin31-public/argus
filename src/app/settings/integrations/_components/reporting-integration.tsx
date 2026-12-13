@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CapabilityPanel } from "@/components/capability-panel";
+import { isEmailAddress } from "@/lib/email";
+import { GUID_RE } from "@/lib/validation";
 import {
   IconTrash,
   IconSend,
@@ -19,12 +21,15 @@ import {
   Label,
   Badge,
   LinkButton,
-  Segmented,
   Select,
 } from "@/components/ui/primitives";
 import { GraphConsent } from "@/components/graph-consent";
 import { useToast } from "@/components/ui/toast";
 import { ConnectionPanel } from "./integration-layout";
+import { MailScopePanel } from "./mail-scope-panel";
+import { SetupScriptButton } from "./setup-script-panel";
+import { PanelButton } from "@/components/ui/panel-button";
+import { authorizeWindow, openAuthorizeWindow } from "@/lib/authorize-popup";
 
 interface Webhook {
   id: string;
@@ -76,6 +81,7 @@ interface DeploySession {
   id: string;
   mode: "create" | "upgrade";
   phase: "awaiting_login" | "running" | "succeeded" | "failed";
+  authFlow?: "device-code" | "auth-code";
   steps: DeployStep[];
   deviceCode?: {
     userCode: string;
@@ -100,7 +106,6 @@ interface DeploySession {
     dedicatedMailboxExists?: boolean;
     sharedMailboxScript?: string;
     candidateMailboxes?: Array<{ displayName: string; address: string }>;
-    provisionedGroups?: Array<{ id: string; name: string; entraLinked: boolean }>;
     grantedCount: number;
     missingScopes: string[];
   };
@@ -137,8 +142,6 @@ interface CertInfo {
 type ConnStatus = "connected" | "disconnected" | "error";
 
 const PROVIDER = "microsoft365";
-const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const PERM_TONE: Record<string, string> = {
   ok: "bg-success/10 text-success border-success/20",
@@ -162,7 +165,7 @@ const STEP_TONE: Record<DeployStep["status"], string> = {
 
 function StepNumber({ n }: { n: number }) {
   return (
-    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/70 bg-surface-2 font-mono text-[11px] font-semibold text-fg">
+    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border-subtle bg-surface-2 font-mono text-[12px] font-semibold text-fg">
       {n}
     </span>
   );
@@ -197,14 +200,12 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
   const toast = useToast();
   const [deployBusy, setDeployBusy] = useState(false);
   const [deploySession, setDeploySession] = useState<DeploySession | null>(null);
+  const [authorizeUrl, setAuthorizeUrl] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [starterMsg, setStarterMsg] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Advanced progressive disclosure + mailbox + certificate
-  const [showCertScript, setShowCertScript] = useState(false);
-  const [showMailboxScript, setShowMailboxScript] = useState(false);
-  const [showAuditLog, setShowAuditLog] = useState(false);
   const [mailboxData, setMailboxData] = useState<MailboxWorkspaceState | null>(null);
   const [mailboxMode, setMailboxMode] = useState<"existing" | "create">("existing");
   const [selectedExistingMailbox, setSelectedExistingMailbox] = useState("");
@@ -216,10 +217,8 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
   const [testEmailTo, setTestEmailTo] = useState("");
   const [testEmailBusy, setTestEmailBusy] = useState(false);
   const [testEmailMsg, setTestEmailMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [copiedScript, setCopiedScript] = useState(false);
   const [certInfo, setCertInfo] = useState<CertInfo | null>(null);
   const [certBusy, setCertBusy] = useState(false);
-  const [scriptTab, setScriptTab] = useState<"az" | "ps">("az");
 
   // Permissions & audit
   const [permStatus, setPermStatus] = useState("…");
@@ -348,6 +347,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
   }, [deploySession, refreshAll]);
 
   async function startDeploy(mode: "create" | "upgrade") {
+    const popup = authorizeWindow();
     setDeployBusy(true);
     setStarterMsg(null);
     try {
@@ -357,12 +357,16 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
         body: JSON.stringify({ mode }),
       });
       const body = await res.json();
-      if (body.success) setDeploySession(body.data);
-      else toast.push(body.error?.message ?? "Failed to start deployment", "danger");
+      if (body.success) {
+        setDeploySession(body.data);
+        setAuthorizeUrl(body.data.authorizeUrl ?? null);
+        if (body.data.authorizeUrl) popup.go(body.data.authorizeUrl);
+      } else toast.push(body.error?.message ?? "Failed to start deployment", "danger");
     } catch (e) {
       toast.push(e instanceof Error ? e.message : String(e), "danger");
     } finally {
       setDeployBusy(false);
+      popup.done();
     }
   }
 
@@ -373,7 +377,6 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
       const body = await res.json();
       if (body.success) {
         setCertInfo(body.data);
-        setShowCertScript(true);
         await loadVault();
       }
     } finally {
@@ -385,13 +388,13 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
     const res = await fetch("/api/onboarding/starter-pack", { method: "POST" });
     const body = await res.json();
     if (body.success) {
-      setStarterMsg(`Deployed ${body.data.createdCount} starter job(s) (${body.data.skippedCount} already existed).` + (body.data.pausedCount ? ` ${body.data.pausedCount} paused until they have recipients — see Settings → Recipients.` : ""));
+      setStarterMsg(`Deployed ${body.data.createdCount} starter job(s) (${body.data.skippedCount} already existed).`);
     }
   }
 
   async function saveSelectedMailbox(address: string) {
     const target = address.trim();
-    if (!EMAIL_RE.test(target)) {
+    if (!isEmailAddress(target)) {
       setMailboxMsg({ ok: false, text: "Enter a valid sender email address." });
       return;
     }
@@ -432,7 +435,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
 
   async function verifyDedicatedMailbox() {
     const target = dedicatedAddress.trim();
-    if (!EMAIL_RE.test(target)) {
+    if (!isEmailAddress(target)) {
       setMailboxMsg({ ok: false, text: "Enter a valid email address for the dedicated mailbox." });
       return;
     }
@@ -454,12 +457,11 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
         return;
       }
       if (body.data.script) setGeneratedMailboxScript(body.data.script);
-      if (!body.data.exists) setShowMailboxScript(true);
       setMailboxMsg({
         ok: Boolean(body.data.exists),
         text: body.data.exists
           ? `${body.data.note} Activated as Argus sender mailbox.`
-          : `${body.data.note} Run the Exchange PowerShell script below, then click Verify again.`,
+          : `${body.data.note} Open View setup script, run it in Exchange Online PowerShell, then click Verify again.`,
       });
       if (body.data.exists) await refreshAll();
     } finally {
@@ -469,7 +471,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
 
   async function sendTestEmail() {
     const to = testEmailTo.trim();
-    if (!EMAIL_RE.test(to)) {
+    if (!isEmailAddress(to)) {
       setTestEmailMsg({ ok: false, text: "Enter a valid recipient email for the test send." });
       return;
     }
@@ -501,7 +503,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
     const v = raw.trim();
     if (!v) return null;
     if ((key === "tenantId" || key === "clientId") && !GUID_RE.test(v)) return "Must be a valid UUID/GUID";
-    if (key === "mailbox" && !EMAIL_RE.test(v)) return "Must be a valid email address";
+    if (key === "mailbox" && !isEmailAddress(v)) return "Must be a valid email address";
     return null;
   }
 
@@ -640,7 +642,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
             <span className={testSteps.auth?.ok ? "text-success" : "text-danger"}>
               {testSteps.auth?.ok ? `✓ 1. Entra Auth (${testSteps.auth.latencyMs} ms)` : `✕ 1. Entra Auth: ${testSteps.auth?.error}`}
             </span>
-            {testSteps.auth?.requestId && <span className="font-mono text-[10px] text-fg-muted">req: {testSteps.auth.requestId}</span>}
+            {testSteps.auth?.requestId && !testSteps.auth.ok && <span className="font-mono text-[11px] text-fg-muted">req: {testSteps.auth.requestId}</span>}
           </div>
           <div className="flex items-center justify-between">
             <span className={testSteps.permissions?.ok ? "text-success" : "text-warning"}>
@@ -648,14 +650,14 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                 ? `✓ 2. Permissions (${testSteps.permissions.granted.length} verified)`
                 : `! 2. Permissions: ${testSteps.permissions?.error ?? `${testSteps.permissions?.missing.length ?? 0} missing`}`}
             </span>
-            {testSteps.permissions?.requestId && <span className="font-mono text-[10px] text-fg-muted">req: {testSteps.permissions.requestId}</span>}
+            {testSteps.permissions?.requestId && !testSteps.permissions.ok && <span className="font-mono text-[11px] text-fg-muted">req: {testSteps.permissions.requestId}</span>}
           </div>
           <div className={testSteps.mailbox?.ok ? "text-success" : "text-warning"}>
             {testSteps.mailbox?.ok ? `✓ 3. Mailbox (${testSteps.mailbox.note})` : `! 3. Mailbox: ${testSteps.mailbox?.note}`}
           </div>
           {testSteps.ok && (
             <div className="pt-1">
-              <Link href="/dashboard" className="text-[11px] font-medium text-primary hover:underline">
+              <Link href="/dashboard" className="text-[12px] font-medium text-primary hover:underline">
                 Continue to Dashboard →
               </Link>
             </div>
@@ -680,7 +682,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
       </ConnectionPanel>
 
       <Card>
-        <CardContent className="divide-y divide-border/50 p-0">
+        <CardContent className="divide-y divide-border-subtle p-0">
               <div className="space-y-4 p-5" data-testid="one-click-deploy">
                 <h3 className="text-sm font-semibold text-fg">{configured ? "Manage connection" : "Set up connection"}</h3>
                 {configured && !deploySession ? (
@@ -712,27 +714,27 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       </div>
                     </div>
 
-                    <div className="grid gap-3 rounded-lg border border-border/50 bg-surface-2/20 p-3.5 text-xs sm:grid-cols-3">
+                    <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface-2/20 p-3.5 text-xs">
                       <div>
-                        <p className="text-[10px] uppercase tracking-wider text-fg-muted/70">Domain</p>
+                        <p className="text-xs text-fg-muted">Domain</p>
                         <p className="mt-0.5 font-mono text-fg">{primaryDomain ?? "—"}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] uppercase tracking-wider text-fg-muted/70">Sender mailbox</p>
+                        <p className="text-xs text-fg-muted">Sender mailbox</p>
                         <div className="mt-0.5 flex items-center gap-2">
                           <p className="truncate font-mono text-fg">{mailboxData?.configuredMailbox ?? "Not configured"}</p>
                           <button
                             type="button"
-                            onClick={() => { setAdvanced(true); requestAnimationFrame(() => document.getElementById("reporting-advanced")?.scrollIntoView({ block: "start" })); }}
-                            className="shrink-0 text-[11px] font-medium text-primary hover:underline"
+                            onClick={() => { setAdvanced(true); setTimeout(() => document.querySelector('[data-testid="sender-mailbox-panel"]')?.scrollIntoView({ block: "start" }), 50); }}
+                            className="shrink-0 text-[12px] font-medium text-primary hover:underline"
                           >
                             {mailboxData?.configuredMailbox ? "Change / create" : "Configure"}
                           </button>
                         </div>
                       </div>
                       <div>
-                        <p className="text-[10px] uppercase tracking-wider text-fg-muted/70">Permissions</p>
-                        <p className="mt-0.5 font-medium uppercase text-fg">{permStatus}</p>
+                        <p className="text-xs text-fg-muted">Permissions</p>
+                        <p className="mt-0.5 font-medium capitalize text-fg">{permStatus}</p>
                       </div>
                     </div>
 
@@ -741,9 +743,6 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       <Button type="button" variant="outline" size="sm" onClick={() => void deployStarterPack()} data-testid="deploy-starter-pack">
                         Deploy 4 Starter Reports
                       </Button>
-                      <LinkButton href="/settings/recipients" variant="outline" size="sm">
-                        Manage Recipient Groups
-                      </LinkButton>
                     </div>
                     {starterMsg && <p className="text-xs text-fg-muted">{starterMsg}</p>}
                   </>
@@ -753,12 +752,12 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       <div className="space-y-1">
                         <p className="text-sm font-semibold text-fg">Deploy Argus to Microsoft 365</p>
                         <p className="text-xs text-fg-muted leading-relaxed">
-                          Sign in with a Microsoft device code to register the Reporting app and set up a certificate. Review the permissions below before you start.
+                          Sign in with Microsoft to register the Reporting app and set up a certificate. Review the permissions below before you start.
                         </p>
                       </div>
                       <Button
                         type="button"
-                        variant="primary"
+                        variant="solid"
                         onClick={() => void startDeploy("create")}
                         disabled={deployBusy || keyMissing}
                         data-testid="deploy-azure-btn"
@@ -768,9 +767,17 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                     </div>}
 
                     {deploySession && (
-                      <div className="space-y-3 rounded-lg border border-border/60 bg-surface-2/30 p-4" data-testid="deploy-progress">
+                      <div className="space-y-3 rounded-lg border border-border-subtle bg-surface-2/30 p-4" data-testid="deploy-progress">
+                        {deploySession.phase === "awaiting_login" && deploySession.authFlow === "auth-code" && authorizeUrl && (
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
+                            <p className="text-xs font-semibold text-fg">Sign in as an administrator in the Microsoft window.</p>
+                            <Button type="button" variant="outline" size="sm" onClick={() => openAuthorizeWindow(authorizeUrl)}>
+                              Open Microsoft sign-in again
+                            </Button>
+                          </div>
+                        )}
                         {deploySession.phase === "awaiting_login" && deploySession.deviceCode && (
-                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3">
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
                             <div className="space-y-1">
                               <p className="text-xs font-semibold text-fg">Enter this code at Microsoft Device Login</p>
                               <div className="flex items-center gap-2">
@@ -809,19 +816,19 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                                 <span className={`font-mono font-semibold ${STEP_TONE[s.status]}`}>{STEP_MARK[s.status]}</span>
                                 <div>
                                   <span className="font-medium text-fg">{s.label}</span>
-                                  {s.detail && <p className="text-[11px] text-fg-muted">{s.detail}</p>}
+                                  {s.detail && <p className="text-[12px] text-fg-muted">{s.detail}</p>}
                                   {s.correlationId && (
-                                    <p className="font-mono text-[10px] text-fg-muted/70">Correlation ID: {s.correlationId}</p>
+                                    <p className="font-mono text-[11px] text-fg-muted/70">Correlation ID: {s.correlationId}</p>
                                   )}
                                 </div>
                               </div>
-                              <span className={`font-mono text-[10px] uppercase ${STEP_TONE[s.status]}`}>{s.status}</span>
+                              <span className={`font-mono text-[11px] uppercase ${STEP_TONE[s.status]}`}>{s.status}</span>
                             </li>
                           ))}
                         </ul>
 
                         {deploySession.phase === "failed" && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
                             <span className="text-xs text-danger">{deploySession.error}</span>
                             <Button type="button" variant="outline" size="sm" onClick={() => void startDeploy(deploySession.mode)}>
                               Retry deployment
@@ -830,37 +837,16 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                         )}
 
                         {deploySession.phase === "succeeded" && deploySession.result && (
-                          <div className="space-y-4 border-t border-border/50 pt-3">
+                          <div className="space-y-4 border-t border-border-subtle pt-3">
                             <p className="text-xs font-semibold text-success">
                               ✓ Connected to {deploySession.result.tenantDisplayName} ({deploySession.result.grantedCount} scopes granted)
                             </p>
 
-                            {deploySession.result.provisionedGroups && deploySession.result.provisionedGroups.length > 0 && (
-                              <div className="space-y-1.5 rounded-lg border border-border/50 bg-surface p-3">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="text-xs font-medium text-fg">
-                                    Entra ID recipient groups provisioned ({deploySession.result.provisionedGroups.filter((g) => g.entraLinked).length}/{deploySession.result.provisionedGroups.length})
-                                  </span>
-                                  <Link href="/settings/recipients" className="text-[11px] font-medium text-primary hover:underline">
-                                    Manage members →
-                                  </Link>
-                                </div>
-                                <div className="flex flex-wrap gap-1.5">
-                                  {deploySession.result.provisionedGroups.map((g) => (
-                                    <Badge key={g.id}>
-                                      {g.entraLinked ? "Entra · " : "Local · "}
-                                      {g.name}
-                                    </Badge>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-
-                            <div className="space-y-3 rounded-lg border border-border/50 bg-surface p-3.5" data-testid="deploy-mailbox-setup">
+                            <div className="space-y-3 rounded-lg border border-border-subtle bg-surface p-3.5" data-testid="deploy-mailbox-setup">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                   <p className="text-xs font-semibold text-fg">Sender mailbox (Mail.Send)</p>
-                                  <p className="text-[11px] text-fg-muted">
+                                  <p className="text-[12px] text-fg-muted">
                                     Active:{" "}
                                     <code className="font-mono text-fg">
                                       {mailboxData?.configuredMailbox ?? deploySession.result.mailbox ?? "Not configured"}
@@ -878,8 +864,8 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                                   {!deploySession.result.dedicatedMailboxExists && (
                                     <button
                                       type="button"
-                                      onClick={() => { setAdvanced(true); requestAnimationFrame(() => document.getElementById("reporting-advanced")?.scrollIntoView({ block: "start" })); }}
-                                      className="text-[11px] font-medium text-primary hover:underline"
+                                      onClick={() => { setAdvanced(true); setTimeout(() => document.querySelector('[data-testid="sender-mailbox-panel"]')?.scrollIntoView({ block: "start" }), 50); }}
+                                      className="text-[12px] font-medium text-primary hover:underline"
                                     >
                                       Configure in Advanced →
                                     </button>
@@ -888,7 +874,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               </div>
 
                               {deploySession.result.mailboxNote && !deploySession.result.dedicatedMailboxExists && (
-                                <p className="text-[11px] text-fg-muted">{deploySession.result.mailboxNote}</p>
+                                <p className="text-[12px] text-fg-muted">{deploySession.result.mailboxNote}</p>
                               )}
 
                               <div className="flex flex-wrap items-center gap-2">
@@ -910,7 +896,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               </div>
 
                               {testEmailMsg && (
-                                <p className={`text-[11px] ${testEmailMsg.ok ? "text-success" : "text-danger"}`}>
+                                <p className={`text-[12px] ${testEmailMsg.ok ? "text-success" : "text-danger"}`}>
                                   {testEmailMsg.ok ? "✓ " : "✕ "}
                                   {testEmailMsg.text}
                                 </p>
@@ -918,12 +904,9 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
-                              <Button type="button" variant="primary" size="sm" onClick={() => void deployStarterPack()} data-testid="deploy-starter-pack">
+                              <Button type="button" variant="solid" size="sm" onClick={() => void deployStarterPack()} data-testid="deploy-starter-pack">
                                 Deploy 4 Starter Reports
                               </Button>
-                              <LinkButton href="/settings/recipients" variant="outline" size="sm">
-                                Manage Recipient Groups
-                              </LinkButton>
                               <LinkButton href="/dashboard" variant="outline" size="sm">
                                 Open Dashboard →
                               </LinkButton>
@@ -939,10 +922,9 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
         </CardContent>
       </Card>
       <CapabilityPanel />
-      <Card>
-        <details id="reporting-advanced" open={advanced} onToggle={(e) => setAdvanced(e.currentTarget.open)}>
-          <summary data-testid="seg-advanced" className="cursor-pointer px-5 py-4 text-sm font-semibold text-fg">Advanced settings</summary>
-          {configured && <div className="space-y-2 border-t border-border/50 px-5 py-3">
+      <div>
+        <PanelButton label="Advanced settings" subtitle="App registration, Graph permissions and sender mailbox" testId="seg-advanced" open={advanced} onOpenChange={setAdvanced}>
+          {configured && <div className="space-y-2">
             {!replaceApp ? <Button variant="outline" size="sm" onClick={() => setReplaceApp(true)}>Replace app…</Button> : <>
               <p className="text-xs text-warning">This creates a new Entra app and replaces the connection when setup finishes.</p>
               <div className="flex flex-wrap gap-2">
@@ -952,39 +934,41 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
               </div>
             </>}
           </div>}
-          <CardContent className="divide-y divide-border/50 border-t border-border/50 p-0">
+          <CardContent className="-mx-5 divide-y divide-border-subtle p-0">
               <>
                 {/* Advanced Step 1: App registration, certificate/secret & Tenant/Client IDs */}
                 <div className="space-y-4 p-5" data-testid="manual-creds-panel">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <StepNumber n={1} />
-                      <div>
-                        <p className="text-sm font-semibold text-fg">App registration &amp; authentication</p>
-                        <p className="text-xs text-fg-muted">
-                          Choose certificate or secret auth, save your Entra IDs (encrypted via AES-256-GCM), then test auth.
-                        </p>
-                      </div>
+                  <div className="flex items-center gap-2.5">
+                    <StepNumber n={1} />
+                    <div>
+                      <p className="text-sm font-semibold text-fg">App registration &amp; authentication</p>
+                      <p className="text-xs text-fg-muted">
+                        Choose certificate or secret auth, save your Entra IDs (encrypted via AES-256-GCM), then test auth.
+                      </p>
                     </div>
-                    <Segmented<"certificate" | "secret">
+                  </div>
+                  <div className="max-w-xs">
+                    <Label htmlFor="m365-auth-mode">Sign-in method</Label>
+                    <Select
+                      id="m365-auth-mode"
                       value={advAuthMode}
-                      onChange={setAdvAuthMode}
-                      options={[
-                        { value: "certificate", label: "X.509 Certificate" },
-                        { value: "secret", label: "Client Secret" },
-                      ]}
-                    />
+                      onChange={(e) => setAdvAuthMode(e.target.value as "certificate" | "secret")}
+                      data-testid="m365-auth-mode"
+                    >
+                      <option value="certificate">Certificate (recommended)</option>
+                      <option value="secret">Client secret</option>
+                    </Select>
                   </div>
 
                   {advAuthMode === "certificate" && (
-                    <div className="space-y-2.5 rounded-lg border border-border/60 bg-surface-2/20 p-3.5" data-testid="advanced-cert-panel">
+                    <div className="space-y-2.5 rounded-lg border border-border-subtle bg-surface-2/20 p-3.5" data-testid="advanced-cert-panel">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="text-xs">
                           <span className="font-medium text-fg">
                             {certInfo?.present ? "Local X.509 certificate ready" : "Generate local RSA-2048 X.509 certificate"}
                           </span>
                           {certInfo?.present && certInfo.thumbprint && (
-                            <p className="font-mono text-[10px] text-fg-muted">
+                            <p className="font-mono text-[11px] text-fg-muted">
                               Thumbprint: {certInfo.thumbprint} · Expires {certInfo.expiresAt?.slice(0, 10)}
                             </p>
                           )}
@@ -1002,43 +986,23 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               >
                                 Download .cer
                               </a>
-                              <Button type="button" variant="ghost" size="sm" onClick={() => setShowCertScript((s) => !s)}>
-                                {showCertScript ? "Hide script" : "Show CLI script"}
-                              </Button>
+                              {certInfo.scripts && <SetupScriptButton scripts={certInfo.scripts} appName="Microsoft 365 reporting app" testId="m365-script" />}
                             </>
                           )}
                         </div>
                       </div>
 
-                      {showCertScript && certInfo?.present && certInfo.scripts && (
-                        <div className="space-y-2 border-t border-border/50 pt-2.5">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] text-fg-muted">Creates the Entra app, uploads the public <code className="font-mono">.cer</code>, and grants scopes:</span>
-                            <div className="flex gap-1">
-                              <Button type="button" variant={scriptTab === "az" ? "secondary" : "ghost"} size="sm" onClick={() => setScriptTab("az")}>
-                                az CLI
-                              </Button>
-                              <Button type="button" variant={scriptTab === "ps" ? "secondary" : "ghost"} size="sm" onClick={() => setScriptTab("ps")}>
-                                PowerShell
-                              </Button>
-                            </div>
-                          </div>
-                          <pre className="max-h-48 overflow-auto rounded-md bg-sidebar-bg p-3 font-mono text-[10px] leading-relaxed text-sidebar-fg">
-                            {scriptTab === "az" ? certInfo.scripts.azCli : certInfo.scripts.powerShell}
-                          </pre>
-                        </div>
-                      )}
                     </div>
                   )}
 
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="flex flex-col gap-4">
                     {visibleCredFields.map((f) => {
                       const current = vault?.entries.find((e) => e.key === f.key);
                       return (
                         <div key={f.key}>
                           <Label>
                             {f.label}
-                            {current && <span className="ml-2 font-mono text-[10px] text-fg-muted/60">stored: {current.masked}</span>}
+                            {current && <span className="ml-2 font-mono text-[11px] text-fg-muted/60">stored: {current.masked}</span>}
                           </Label>
                           <div className="relative">
                             <Input
@@ -1078,14 +1042,14 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                               </button>
                             )}
                           </div>
-                          {fieldErrors[f.key] && <p className="mt-1 text-[11px] text-danger">{fieldErrors[f.key]}</p>}
+                          {fieldErrors[f.key] && <p className="mt-1 text-[12px] text-danger">{fieldErrors[f.key]}</p>}
                         </div>
                       );
                     })}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
-                    <Button variant="primary" size="sm" onClick={() => void saveCreds()} disabled={savingCreds || keyMissing} data-testid="save-creds">
+                    <Button variant="solid" size="sm" onClick={() => void saveCreds()} disabled={savingCreds || keyMissing} data-testid="save-creds">
                       {savingCreds ? "Saving…" : "Save credentials"}
                     </Button>
                     {credMsg && <span className={`text-xs ${credMsg.startsWith("Error") ? "text-danger" : "text-fg-muted"}`}>{credMsg}</span>}
@@ -1106,8 +1070,8 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       </div>
                     </div>
                     <span
-                      className={`rounded-md border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                        PERM_TONE[permStatus] ?? "bg-surface-2 text-fg-muted border-border/40"
+                      className={`rounded-md border px-2.5 py-0.5 text-[12px] font-medium capitalize ${
+                        PERM_TONE[permStatus] ?? "bg-surface-2 text-fg-muted border-border-subtle"
                       }`}
                     >
                       {permStatus}
@@ -1116,33 +1080,24 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
 
                   <GraphConsent variant="full" refreshKey={syncSeq} onSynced={onConsentSynced} />
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3 text-xs">
                     <span className="text-fg-muted">
                       Last checked: <span className="tabular-nums text-fg">{permLastCheck ? new Date(permLastCheck).toLocaleString() : "never"}</span>
                     </span>
-                    {auditLog.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowAuditLog((s) => !s)}
-                        className="text-xs text-fg-muted underline-offset-2 hover:text-fg hover:underline"
-                      >
-                        {showAuditLog ? "Hide activity log" : `Activity log (${auditLog.length})`}
-                      </button>
-                    )}
                   </div>
 
-                  {showAuditLog && auditLog.length > 0 && (
+                  {auditLog.length > 0 && (
                     <div data-testid="audit-log">
-                      <ul className="divide-y divide-border/40 rounded-lg border border-border/50">
+                      <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
                         {auditLog.map((a) => {
                           const errText = typeof a.detail?.error === "string" ? a.detail.error : null;
                           return (
-                            <li key={a.id} className="px-3 py-2 text-[11px]">
+                            <li key={a.id} className="px-3 py-2 text-[12px]">
                               <div className="flex items-center justify-between gap-3">
                                 <span className="font-mono text-fg-muted/80">{new Date(a.createdAt).toLocaleString()}</span>
                                 <span className="truncate font-medium text-fg">{a.action}</span>
                                 <span
-                                  className={`rounded-md border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${
+                                  className={`rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${
                                     a.outcome === "success"
                                       ? "bg-success/10 text-success border-success/20"
                                       : a.outcome === "partial"
@@ -1153,7 +1108,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                                   {a.outcome}
                                 </span>
                               </div>
-                              {errText && <p className="mt-1 text-[10px] text-danger">{errText}</p>}
+                              {errText && <p className="mt-1 text-[11px] text-danger">{errText}</p>}
                             </li>
                           );
                         })}
@@ -1164,38 +1119,40 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
 
                 {/* Advanced Step 3: Sender Mailbox & Delivery Verification */}
                 <div className="space-y-4 p-5" data-testid="sender-mailbox-panel">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <StepNumber n={3} />
-                      <div>
-                        <p className="text-sm font-semibold text-fg">Sender mailbox (Graph Mail.Send)</p>
-                        <p className="text-xs text-fg-muted">
-                          Pick an existing M365 mailbox or provision a dedicated Shared Mailbox scoped by Exchange RBAC.{" "}
-                          {mailboxData?.configuredMailbox && (
-                            <span className="font-mono text-fg">Active: {mailboxData.configuredMailbox}</span>
-                          )}
-                        </p>
-                      </div>
+                  <div className="flex items-center gap-2.5">
+                    <StepNumber n={3} />
+                    <div>
+                      <p className="text-sm font-semibold text-fg">Sender mailbox (Graph Mail.Send)</p>
+                      <p className="text-xs text-fg-muted">
+                        Pick an existing M365 mailbox or provision a dedicated Shared Mailbox scoped by Exchange RBAC.{" "}
+                        {mailboxData?.configuredMailbox && (
+                          <span className="font-mono text-fg">Active: {mailboxData.configuredMailbox}</span>
+                        )}
+                      </p>
                     </div>
-                    <Segmented<"existing" | "create">
+                  </div>
+                  <div className="max-w-xs">
+                    <Label htmlFor="m365-mailbox-mode">Sender mailbox</Label>
+                    <Select
+                      id="m365-mailbox-mode"
                       value={mailboxMode}
-                      onChange={setMailboxMode}
-                      options={[
-                        { value: "existing", label: "Use existing mailbox" },
-                        { value: "create", label: "Create dedicated mailbox" },
-                      ]}
-                    />
+                      onChange={(e) => setMailboxMode(e.target.value as "existing" | "create")}
+                      data-testid="m365-mailbox-mode"
+                    >
+                      <option value="existing">Use an existing mailbox</option>
+                      <option value="create">Create a dedicated shared mailbox</option>
+                    </Select>
                   </div>
 
                   {mailboxMode === "existing" ? (
-                    <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                    <div className="flex flex-col gap-3">
                       <div>
                         <div className="flex items-center justify-between">
                           <Label>Tenant mailboxes</Label>
                           <button
                             type="button"
                             onClick={() => void loadMailboxes()}
-                            className="mb-1 inline-flex items-center gap-1 text-[11px] text-fg-muted hover:text-fg"
+                            className="mb-1 inline-flex items-center gap-1 text-[12px] text-fg-muted hover:text-fg"
                           >
                             <IconRefresh className="h-3 w-3" /> Refresh
                           </button>
@@ -1228,8 +1185,9 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       </div>
                       <Button
                         type="button"
-                        variant="primary"
+                        variant="solid"
                         size="sm"
+                        className="self-start"
                         disabled={mailboxBusy || keyMissing || !selectedExistingMailbox.trim()}
                         onClick={() => void saveSelectedMailbox(selectedExistingMailbox)}
                         data-testid="save-existing-mailbox"
@@ -1239,7 +1197,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      <div className="grid gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-end">
+                      <div className="flex flex-col gap-3">
                         <div>
                           <Label>Dedicated shared mailbox address</Label>
                           <Input
@@ -1260,8 +1218,9 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                         </div>
                         <Button
                           type="button"
-                          variant="primary"
+                          variant="solid"
                           size="sm"
+                          className="self-start"
                           disabled={mailboxBusy || keyMissing || !dedicatedAddress.trim()}
                           onClick={() => void verifyDedicatedMailbox()}
                           data-testid="verify-dedicated-mailbox"
@@ -1271,35 +1230,20 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                       </div>
 
                       {(generatedMailboxScript || mailboxData?.sharedMailboxScript) && (
-                        <div className="space-y-2 rounded-lg border border-border/60 bg-surface-2/20 p-3">
+                        <div className="space-y-2 rounded-lg border border-border-subtle bg-surface-2/20 p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-xs text-fg-muted">
                               Exchange Online PowerShell creates the free Shared Mailbox and scopes <code className="font-mono text-fg">Mail.Send</code> to it.
                             </p>
                             <div className="flex items-center gap-2">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  const txt = generatedMailboxScript ?? mailboxData?.sharedMailboxScript ?? "";
-                                  void navigator.clipboard.writeText(txt);
-                                  setCopiedScript(true);
-                                  setTimeout(() => setCopiedScript(false), 1500);
-                                }}
-                              >
-                                {copiedScript ? "Copied" : "Copy script"}
-                              </Button>
-                              <Button type="button" variant="ghost" size="sm" onClick={() => setShowMailboxScript((s) => !s)}>
-                                {showMailboxScript ? "Hide script" : "Show script"}
-                              </Button>
+                              <SetupScriptButton
+                                scripts={{ powerShell: generatedMailboxScript ?? mailboxData?.sharedMailboxScript ?? "" }}
+                                appName="Sender shared mailbox"
+                                testId="mailbox-script"
+                                description="Run it in Exchange Online PowerShell. It creates the free shared mailbox and lets Argus send only from it."
+                              />
                             </div>
                           </div>
-                          {showMailboxScript && (
-                            <pre className="max-h-44 overflow-auto rounded bg-sidebar-bg p-3 font-mono text-[10px] leading-relaxed text-sidebar-fg">
-                              {generatedMailboxScript ?? mailboxData?.sharedMailboxScript}
-                            </pre>
-                          )}
                         </div>
                       )}
                     </div>
@@ -1311,7 +1255,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                     </p>
                   )}
 
-                  <div className="flex flex-wrap items-end gap-3 border-t border-border/40 pt-3">
+                  <div className="flex flex-wrap items-end gap-3 border-t border-border-subtle pt-3">
                     <div className="min-w-[220px] flex-1">
                       <Label>Send verification email</Label>
                       <Input
@@ -1341,12 +1285,14 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                 </div>
               </>
           </CardContent>
-        </details>
-      </Card>
-      <Card>
+        </PanelButton>
+      </div>
+      <MailScopePanel />
+      <div>
+        <PanelButton label="Webhooks" subtitle="Optional: post run results to Teams, Slack or any URL" testId="webhooks-advanced">
         <CardContent className="p-0">
             {/* Webhooks */}
-            <div className="space-y-4 p-5">
+            <div className="space-y-4">
               <div>
                 <p className="text-sm font-semibold text-fg">Webhooks</p>
                 <p className="mt-0.5 text-xs text-fg-muted leading-relaxed">
@@ -1367,7 +1313,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                 </Button>
               </div>
               {hookMsg && <p className="text-xs text-fg-muted">{hookMsg}</p>}
-              <div className="divide-y divide-border/50 rounded-lg border border-border/50">
+              <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
                 {webhooks.length === 0 ? (
                   <p className="px-4 py-6 text-center text-xs text-fg-muted/60">No webhooks configured yet.</p>
                 ) : (
@@ -1375,12 +1321,12 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                     <div key={w.id} className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-surface-2/30">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-fg">{w.name}</p>
-                        <p className="truncate font-mono text-[11px] text-fg-muted/60">{w.url}</p>
+                        <p className="truncate font-mono text-[12px] text-fg-muted/60">{w.url}</p>
                       </div>
                       <div className="flex items-center gap-1">
                         {w.lastDeliveryStatus && (
                           <span
-                            className={`rounded-md border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${
+                            className={`rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${
                               w.lastDeliveryStatus === "success"
                                 ? "bg-success/10 text-success border-success/20"
                                 : "bg-danger/10 text-danger border-danger/20"
@@ -1402,7 +1348,8 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
               </div>
             </div>
         </CardContent>
-      </Card>
+        </PanelButton>
+      </div>
     </>
   );
 }

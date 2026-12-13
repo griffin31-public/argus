@@ -17,7 +17,7 @@ import { integrationsDao } from "@/db/dao/integrations";
 import { webhooksDao } from "@/db/dao/webhooks";
 import { maintenanceWindowsDao } from "@/db/dao/maintenance-windows";
 import { isMuted } from "@/services/report-engine/maintenance";
-import { resolveJobRecipients, type ResolvedRecipientsResult } from "@/services/graph/groups";
+import { alertRecipients } from "@/services/alerts/recipients";
 import { type EmailTransport, liveEmailTransport } from "@/services/dispatch/email";
 import {
   dispatchWebhooks,
@@ -32,12 +32,12 @@ import {
 import { resolveOrganizationName } from "@/lib/org-name";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getAutomation } from "./registry";
+import { resolveProtectedAccounts } from "./protected-accounts";
+import { lastAuditSinceChange } from "./safety";
 import { renderAutomationRunHtml } from "./helpers";
-import { templatesDao } from "@/db/dao/templates";
-import { AUTOMATION_TEMPLATE_TYPE } from "@/services/report-engine/automation-template";
 import { effectiveSender } from "@/services/graph/capabilities";
 import { deliveryPreflight } from "@/services/job-readiness";
-import { LEGACY_ENTRA_DEVICE_DELETE_ACTION, type AutomationGraphTransport, type PlannedAutomationAction } from "./types";
+import { LEGACY_ENTRA_DEVICE_DELETE_ACTION, PartialApplyError, isPartiallyApplied, type AutomationGraphTransport, type PlannedAutomationAction } from "./types";
 
 export interface EnforceLease {
   arm(runId: string): boolean;
@@ -52,13 +52,8 @@ export interface AutomationEngineDeps {
   canSendEmail?: boolean;
   modeOverride?: "audit" | "enforce";
   trigger?: "manual" | "schedule";
-  resolveRecipients?: (opts: {
-    directRecipients: string[];
-    groupIds: string[];
-    globalRecipients: string[];
-    globalGroupIds: string[];
-    syncLive?: boolean;
-  }) => Promise<ResolvedRecipientsResult>;
+  /** Override who gets the run email (tests); defaults to the alerts covering the policy. */
+  resolveRecipients?: typeof alertRecipients;
   dispatchWebhooks?: (
     targets: WebhookTarget[],
     payload: WebhookPayload,
@@ -73,6 +68,22 @@ export interface AutomationEngineDeps {
 function isIrreversible(planned: PlannedAutomationAction): boolean {
   return !planned.reportOnly && !planned.rollbackPayload;
 }
+
+const reviewKey = (a: { actionType: string; targetId: string }) => `${a.actionType}|${a.targetId}`;
+
+/**
+ * Irreversible changes the latest finished audit run of the current settings listed.
+ * Enforce applies an irreversible change only to these targets: nobody approves a
+ * deletion or a secret removal for an object they never saw in a preview.
+ */
+function reviewedIrreversibleChanges(policy: Pick<AutomationPolicy, "id" | "updatedAt">): Set<string> {
+  const audit = lastAuditSinceChange(policy);
+  if (!audit) return new Set();
+  return new Set(automationActionsDao.forRun(audit.id).filter((a) => a.status === "planned" && a.irreversible).map(reviewKey));
+}
+
+export const UNREVIEWED_IRREVERSIBLE_MESSAGE =
+  "Held: Argus cannot undo this change and the last audit run did not list it. Run audit, review the plan, then enforce.";
 
 function createReadOnlyPlanGuard(inner: AutomationGraphTransport): AutomationGraphTransport {
   const deny = (method: string) => () => {
@@ -137,6 +148,27 @@ export async function runAutomationPolicy(
     });
   };
 
+  /** The journal row for one planned change; `fields` sets its status and what differs. */
+  const actionRow = (
+    planned: PlannedAutomationAction,
+    fields: Pick<NewAutomationAction, "status"> & Partial<NewAutomationAction>,
+  ): NewAutomationAction => ({
+    id: crypto.randomUUID(),
+    runId: runRow.id,
+    policyId: policy.id,
+    targetType: planned.targetType,
+    targetId: planned.targetId,
+    targetLabel: planned.targetLabel,
+    actionType: planned.actionType,
+    reason: planned.reason,
+    beforeState: planned.beforeState,
+    afterState: planned.plannedAfterState ?? null,
+    rollbackPayload: planned.rollbackPayload ?? null,
+    irreversible: isIrreversible(planned),
+    createdAt: now().toISOString(),
+    ...fields,
+  });
+
   const finalize = (
     status: AutomationRun["status"],
     patch: Partial<NewAutomationRun>,
@@ -163,8 +195,16 @@ export async function runAutomationPolicy(
 
     // 1. Read-Only Plan Phase (protected by ReadOnlyGuardTransport).
     const planStart = performance.now();
-    const planResult = await def
-      .plan(createReadOnlyPlanGuard(transport), policy.params)
+    const planTransport = createReadOnlyPlanGuard(transport);
+    // The protected accounts list in Settings, resolved before the plan (an unknown entry fails it).
+    const protects = def.protects ?? [];
+    const protectedSettings = protects.length ? settingsDao.get() : undefined;
+    const planResult = await (async () => {
+      const protectedAccounts = protectedSettings
+        ? await resolveProtectedAccounts(planTransport, protectedSettings.protectedPrincipals ?? [], protectedSettings.protectedMode ?? "report", protects)
+        : undefined;
+      return def.plan(planTransport, policy.params, protectedAccounts ? { protected: protectedAccounts } : undefined);
+    })()
       .catch((err: unknown) => {
         const e = err as { graphStatus?: number; message?: string };
         if (e?.graphStatus === 403) {
@@ -188,23 +228,10 @@ export async function runAutomationPolicy(
       const msg = `Circuit breaker halted ENFORCE run: ${enforceableCount} planned actions exceed policy maxActionsPerRun (${maxActions}). Review the planned snapshot or raise maxActionsPerRun.`;
       log("error", msg);
       for (const planned of planResult.actions) {
-        actionBuffer.push({
-          id: crypto.randomUUID(),
-          runId: runRow.id,
-          policyId: policy.id,
-          targetType: planned.targetType,
-          targetId: planned.targetId,
-          targetLabel: planned.targetLabel,
-          actionType: planned.actionType,
+        actionBuffer.push(actionRow(planned, {
           status: "skipped",
-          reason: planned.reason,
-          beforeState: planned.beforeState,
-          afterState: planned.plannedAfterState ?? null,
-          rollbackPayload: planned.rollbackPayload ?? null,
-          irreversible: isIrreversible(planned),
           errorMessage: planned.reportOnly ? null : "Halted by maxActionsPerRun circuit breaker",
-          createdAt: now().toISOString(),
-        });
+        }));
       }
       return finalize("halted", {
         evaluatedCount: planResult.evaluatedCount,
@@ -220,25 +247,11 @@ export async function runAutomationPolicy(
     // 3. Mode Gate: Audit (Dry-Run) vs Enforce (Live Remediation).
     let appliedCount = 0;
     let failedCount = 0;
+    let heldCount = 0;
 
     if (effectiveMode === "audit") {
       for (const planned of planResult.actions) {
-        actionBuffer.push({
-          id: crypto.randomUUID(),
-          runId: runRow.id,
-          policyId: policy.id,
-          targetType: planned.targetType,
-          targetId: planned.targetId,
-          targetLabel: planned.targetLabel,
-          actionType: planned.actionType,
-          status: "planned",
-          reason: planned.reason,
-          beforeState: planned.beforeState,
-          afterState: planned.plannedAfterState ?? null,
-          rollbackPayload: planned.rollbackPayload ?? null,
-          irreversible: isIrreversible(planned),
-          createdAt: now().toISOString(),
-        });
+        actionBuffer.push(actionRow(planned, { status: "planned" }));
       }
       if (planResult.actions.length > 0) {
         log(
@@ -255,23 +268,20 @@ export async function runAutomationPolicy(
       }
     } else {
       // ENFORCE mode: apply each planned action sequentially, recording before/after + rollback payloads.
+      const reviewed = reviewedIrreversibleChanges(policy);
       for (const planned of planResult.actions) {
-        if (planned.reportOnly) {
-          actionBuffer.push({
-            id: crypto.randomUUID(),
-            runId: runRow.id,
-            policyId: policy.id,
-            targetType: planned.targetType,
-            targetId: planned.targetId,
-            targetLabel: planned.targetLabel,
-            actionType: planned.actionType,
+        const held = isIrreversible(planned) && !reviewed.has(reviewKey(planned));
+        if (planned.reportOnly || held) {
+          actionBuffer.push(actionRow(planned, {
             status: "skipped",
-            reason: planned.reason,
-            beforeState: planned.beforeState,
             afterState: null,
             rollbackPayload: null,
-            createdAt: now().toISOString(),
-          });
+            ...(held ? { errorMessage: UNREVIEWED_IRREVERSIBLE_MESSAGE } : {}),
+          }));
+          if (held) {
+            heldCount++;
+            log("warning", `Held ${planned.actionType} on "${planned.targetLabel}": not in the last reviewed audit run.`);
+          }
           continue;
         }
         // Disable replay before the first possible Graph mutation. Any crash
@@ -288,23 +298,11 @@ export async function runAutomationPolicy(
           });
         }
         assertEnforceLease();
-        const intent = automationActionsDao.create({
-          id: crypto.randomUUID(),
-          runId: runRow.id,
-          policyId: policy.id,
-          targetType: planned.targetType,
-          targetId: planned.targetId,
-          targetLabel: planned.targetLabel,
-          actionType: planned.actionType,
+        const intent = automationActionsDao.create(actionRow(planned, {
           status: "unconfirmed",
-          reason: planned.reason,
-          beforeState: planned.beforeState,
           afterState: null,
-          rollbackPayload: planned.rollbackPayload ?? null,
-          irreversible: isIrreversible(planned),
           errorMessage: "Graph outcome not recorded. Verify the target in Microsoft 365 before retrying or restoring it.",
-          createdAt: now().toISOString(),
-        });
+        }));
 
         const applyStart = performance.now();
         // Do not catch journal persistence errors as if they were Graph errors.
@@ -330,7 +328,11 @@ export async function runAutomationPolicy(
           // A stale worker cannot tell whether the request it lost was accepted.
           assertEnforceLease();
           const message = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
-          const saved = automationActionsDao.recordApplyOutcome(intent.id, "failed", { errorMessage: message });
+          // Some writes landed: keep the rollback so the half-done change can be undone.
+          const partial = outcome.error instanceof PartialApplyError
+            ? { afterState: { partial: true, completedWrites: outcome.error.completedWrites, failedWrite: outcome.error.failedWrite } }
+            : {};
+          const saved = automationActionsDao.recordApplyOutcome(intent.id, "failed", { errorMessage: message, ...partial });
           if (!saved) throw new Error("Could not save the failed automation action.");
           actionBuffer.push(saved);
           failedCount++;
@@ -359,129 +361,125 @@ export async function runAutomationPolicy(
     const terminalStatus: AutomationRun["status"] =
       failedCount > 0 && appliedCount === 0
         ? "failed"
-        : failedCount > 0
+        : failedCount > 0 || heldCount > 0
           ? "warning"
           : effectiveMode === "audit" && planResult.actions.length > 0
             ? "drift_detected"
             : "success";
 
-    const s = settingsDao.get();
-    const m365 = integrationsDao.findByProvider("microsoft365");
-    const m365Config = (m365?.config ?? {}) as { tenantDisplayName?: unknown; primaryDomain?: unknown };
-    const orgName = resolveOrganizationName({
-      settingsOrgName: s.organizationDisplayName,
-      tenantDisplayName: m365Config.tenantDisplayName,
-      primaryDomain: m365Config.primaryDomain,
-    });
-
-    // Same template system as reports: the operator-editable automation template (H9 ownership rules).
-    const template = templatesDao.sharedDefault("en", AUTOMATION_TEMPLATE_TYPE);
-    const rendered = renderAutomationRunHtml({
-      organizationName: orgName,
-      policyName: policy.name,
-      definition: def,
-      run: {
-        id: runRow.id,
-        mode: effectiveMode,
-        status: terminalStatus,
-        startedAt,
-        evaluatedCount: planResult.evaluatedCount,
-        plannedCount: planResult.actions.length,
-        appliedCount,
-        failedCount,
-        summaryText: planResult.summary,
-      },
-      actions: actionBuffer.map((a) => ({
-        targetType: a.targetType,
-        targetLabel: a.targetLabel,
-        actionType: a.actionType,
-        status: a.status as AutomationAction["status"],
-        reason: a.reason,
-        errorMessage: a.errorMessage ?? null,
-      })),
-    }, template);
-
-    // 4. Optional Notification Dispatch (respects notifyOn + maintenance windows).
-    const shouldNotify =
-      policy.notifyOn === "always" ||
-      (policy.notifyOn === "changes_only" && (planResult.actions.length > 0 || failedCount > 0)) ||
-      (policy.notifyOn === "failures_only" && failedCount > 0);
-
+    // Reporting runs after the writes. A failure here (template, recipients, email, webhooks)
+    // is logged and must not turn applied changes into a failed or interrupted run.
+    let outputHtml: string | undefined;
     let emailSent = false;
     let emailRecipients: string[] | null = null;
     let webhookDelivered = false;
     let webhookError: string | null = null;
-
-    // isMuted returns { muted, reason }; testing the object itself muted every notification.
-    const mute = isMuted(maintenanceWindowsDao.list(), now(), s.timezone || "UTC");
-    if (shouldNotify && mute.muted) log("info", `Notification muted by maintenance window "${mute.reason}"`);
-    if (shouldNotify && !mute.muted) {
-      const resolver = deps.resolveRecipients ?? resolveJobRecipients;
-      const resolved = await resolver({
-        directRecipients: policy.recipients,
-        groupIds: policy.recipientGroupIds,
-        globalRecipients: s.globalRecipients,
-        globalGroupIds: s.globalRecipientGroupIds,
-        syncLive: false,
+    try {
+      const s = settingsDao.get();
+      const m365 = integrationsDao.findByProvider("microsoft365");
+      const m365Config = (m365?.config ?? {}) as { tenantDisplayName?: unknown; primaryDomain?: unknown };
+      const orgName = resolveOrganizationName({
+        settingsOrgName: s.organizationDisplayName,
+        tenantDisplayName: m365Config.tenantDisplayName,
+        primaryDomain: m365Config.primaryDomain,
       });
-      // Same sender and send check as report jobs (H2/H3): one identity, one preflight.
-      const senderMailbox = effectiveSender(s).address ?? "";
-      const preflight = deliveryPreflight(s);
-      const canSend = deps.canSendEmail ?? preflight.canDeliver;
-      if (!canSend) log("warning", `Notification blocked: ${preflight.reason ?? "delivery is not ready"}`);
-      else if (resolved.emails.length === 0) log("warning", "Notification skipped: no recipients (policy and global lists are empty)");
 
-      if (canSend && resolved.emails.length > 0 && senderMailbox) {
-        try {
-          await email.send({
-            from: senderMailbox,
-            replyTo: s.replyTo ?? undefined,
-            to: resolved.emails,
-            subject: rendered.subject,
-            html: rendered.html,
-          });
-          emailSent = true;
-          emailRecipients = resolved.emails;
-          log("info", `Dispatched notification email to ${resolved.emails.length} recipient(s)`);
-        } catch (err) {
-          log("warning", `Notification email failed: ${err instanceof Error ? err.message : String(err)}`);
+      const rendered = renderAutomationRunHtml({
+        organizationName: orgName,
+        policyName: policy.name,
+        definition: def,
+        run: {
+          id: runRow.id,
+          mode: effectiveMode,
+          status: terminalStatus,
+          startedAt,
+          evaluatedCount: planResult.evaluatedCount,
+          plannedCount: planResult.actions.length,
+          appliedCount,
+          failedCount,
+          summaryText: planResult.summary,
+        },
+        actions: actionBuffer.map((a) => ({
+          targetType: a.targetType,
+          targetLabel: a.targetLabel,
+          actionType: a.actionType,
+          status: a.status as AutomationAction["status"],
+          reason: a.reason,
+          errorMessage: a.errorMessage ?? null,
+        })),
+      });
+      outputHtml = rendered.html;
+
+      // 4. Notification: alerts covering the policy decide who gets it (DESIGN.md → Alerts);
+      // webhooks fire when the run changed something or failed. Maintenance windows mute both.
+      const found = planResult.actions.length > 0;
+      const failed = failedCount > 0;
+      // isMuted returns { muted, reason }; testing the object itself muted every notification.
+      const mute = isMuted(maintenanceWindowsDao.list(), now(), s.timezone || "UTC");
+      const recipients = mute.muted ? [] : (deps.resolveRecipients ?? alertRecipients)({ kind: "automation", id: policy.id, found, failed });
+      if ((found || failed) && mute.muted) log("info", `Notification muted by maintenance window "${mute.reason}"`);
+      if (!mute.muted) {
+        // Same sender and send check as report jobs (H2/H3): one identity, one preflight.
+        const senderMailbox = effectiveSender(s).address ?? "";
+        const preflight = deliveryPreflight(s);
+        const canSend = deps.canSendEmail ?? preflight.canDeliver;
+        if (recipients.length > 0 && !canSend) log("warning", `Notification blocked: ${preflight.reason ?? "delivery is not ready"}`);
+
+        if (canSend && recipients.length > 0 && senderMailbox) {
+          try {
+            await email.send({
+              context: { kind: "alert" },
+              from: senderMailbox,
+              replyTo: s.replyTo ?? undefined,
+              to: recipients,
+              subject: rendered.subject,
+              html: rendered.html,
+            });
+            emailSent = true;
+            emailRecipients = recipients;
+            log("info", `Dispatched notification email to ${recipients.length} recipient(s)`);
+          } catch (err) {
+            log("warning", `Notification email failed: ${err instanceof Error ? err.message : String(err)}`);
+          }
+        }
+
+        const hooks = found || failed ? webhooksDao.enabledTargets() : [];
+        if (hooks.length > 0) {
+          try {
+            const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;
+            const results = await dispatch(hooks, {
+              executionId: runRow.id,
+              jobId: policy.id,
+              jobName: policy.name,
+              suppressionReason: `automation:${effectiveMode}:${terminalStatus}`,
+              timestamp: now().toISOString(),
+              recordsProcessed: effectiveMode === "enforce" ? appliedCount : planResult.actions.length,
+              baselineSnapshot: null,
+              metadata: {
+                source: "automation",
+                automationType: policy.automationType,
+                status: terminalStatus,
+                mode: effectiveMode,
+                evaluated: planResult.evaluatedCount,
+                planned: planResult.actions.length,
+                applied: appliedCount,
+                failed: failedCount,
+                graphApiLatencyMs: totalLatencyMs,
+              },
+              fullHtml: rendered.html,
+            });
+            for (const r of results) webhooksDao.recordDelivery(r.webhookId, r.status);
+            const failures = results.filter((r) => r.status === "failed");
+            webhookDelivered = failures.length < results.length;
+            if (failures.length) webhookError = failures.map((f) => `${f.webhookId}: ${f.error}`).join("; ");
+          } catch (err) {
+            webhookError = err instanceof Error ? err.message : String(err);
+            log("warning", `Webhook dispatch failed (degraded): ${webhookError}`);
+          }
         }
       }
-
-      const hooks = webhooksDao.enabledTargets();
-      if (hooks.length > 0) {
-        try {
-          const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;
-          const results = await dispatch(hooks, {
-            executionId: runRow.id,
-            jobId: policy.id,
-            jobName: policy.name,
-            suppressionReason: `automation:${effectiveMode}:${terminalStatus}`,
-            timestamp: now().toISOString(),
-            recordsProcessed: effectiveMode === "enforce" ? appliedCount : planResult.actions.length,
-            baselineSnapshot: null,
-            metadata: {
-              source: "automation",
-              automationType: policy.automationType,
-              status: terminalStatus,
-              mode: effectiveMode,
-              evaluated: planResult.evaluatedCount,
-              planned: planResult.actions.length,
-              applied: appliedCount,
-              failed: failedCount,
-              graphApiLatencyMs: totalLatencyMs,
-            },
-            fullHtml: rendered.html,
-          });
-          for (const r of results) webhooksDao.recordDelivery(r.webhookId, r.status);
-          const failures = results.filter((r) => r.status === "failed");
-          webhookDelivered = failures.length < results.length;
-          if (failures.length) webhookError = failures.map((f) => `${f.webhookId}: ${f.error}`).join("; ");
-        } catch (err) {
-          webhookError = err instanceof Error ? err.message : String(err);
-          log("warning", `Webhook dispatch failed (degraded): ${webhookError}`);
-        }
-      }
+    } catch (err) {
+      log("warning", `Run report or notification failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return finalize(terminalStatus, {
@@ -490,8 +488,10 @@ export async function runAutomationPolicy(
       appliedCount,
       failedCount,
       graphApiLatencyMs: totalLatencyMs,
-      summaryText: planResult.summary,
-      outputHtml: rendered.html,
+      summaryText: heldCount > 0
+        ? `${planResult.summary} ${heldCount} irreversible change(s) held: run audit and review them before enforcing.`
+        : planResult.summary,
+      outputHtml,
       emailSent,
       emailRecipients,
       webhookDelivered,
@@ -528,8 +528,8 @@ export async function rollbackAutomationAction(
   if (!sourceRun?.endedAt) {
     throw new ConflictError("Wait for the automation run to finish before rolling back its actions.");
   }
-  if (action.status !== "applied") {
-    throw new ConflictError(`Only "applied" actions can be rolled back (current status: ${action.status})`);
+  if (action.status !== "applied" && !isPartiallyApplied(action)) {
+    throw new ConflictError(`Only "applied" or partially applied actions can be rolled back (current status: ${action.status})`);
   }
   // Old device deletes recorded a restore instruction without verifying a soft delete.
   if (action.actionType === LEGACY_ENTRA_DEVICE_DELETE_ACTION) {

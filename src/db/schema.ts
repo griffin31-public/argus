@@ -1,5 +1,7 @@
 import { sqliteTable, text, integer, real, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
+import type { AlertCovers, AlertKind, AlertWhen } from "../lib/alerts";
+export type { AlertCovers, AlertKind, AlertWhen };
 
 /**
  * Argus schema (PRD §7). Conventions:
@@ -12,13 +14,44 @@ import { sql } from "drizzle-orm";
 const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
 export type Recipients = string[];
-export type Tags = string[];
-export interface CachedGroupMember {
-  id?: string;
-  displayName: string;
-  email: string;
-  source: "entra" | "static";
+
+/** One entry of the tenant-wide protected accounts list (Settings → Automations). */
+export interface ProtectedPrincipal {
+  /** A user (UPN or object ID), a group (object ID, its members are protected) or an app (appId). */
+  kind: "user" | "group" | "app";
+  value: string;
+  note?: string;
+  /** Break-glass account or group: the default for the Conditional Access guardrails. */
+  breakGlass?: boolean;
 }
+/** The last answer of the update check against GitHub's main (src/services/update/check.ts). */
+export interface UpdateCheckResult {
+  /** When Argus last asked GitHub (ISO). */
+  checkedAt: string;
+  /** The running commit that was compared with main. */
+  commit: string;
+  /**
+   * up-to-date: main has nothing newer · available: main has newer changes ·
+   * custom: the commit isn't on main (a fork or local changes) · unreachable: GitHub didn't answer.
+   */
+  state: "up-to-date" | "available" | "custom" | "unreachable";
+  /** available: how many changes main has that this install doesn't. */
+  behindBy?: number;
+  /** available: the newest commit on main and its date (ISO). */
+  latestCommit?: string;
+  latestDate?: string;
+  /** available: the newest change titles, newest first (at most 10). */
+  changes?: { sha: string; title: string; date: string }[];
+  /** available: database migrations among the changes. */
+  migrations?: number;
+  /** available: the "Upgrading" notes added to CHANGELOG.md, as Markdown. */
+  upgradeNotes?: string;
+  /** available: GitHub truncated the compare commits or files list, so notes/migrations may be incomplete. */
+  truncated?: boolean;
+  /** unreachable: a short reason. */
+  error?: string;
+}
+export type Tags = string[];
 export type ConditionalRules = {
   mode: "always" | "count_gt" | "count_changed" | "anomaly" | "new_items" | "metric_delta";
   threshold?: number;
@@ -40,9 +73,6 @@ export const jobs = sqliteTable("jobs", {
   scheduleType: text("schedule_type", { enum: ["preset", "cron"] }).notNull(),
   schedulePreset: text("schedule_preset"),
   cronExpression: text("cron_expression"),
-  templateId: text("template_id").references(() => templates.id),
-  recipients: text("recipients", { mode: "json" }).$type<Recipients>().notNull().default([]),
-  recipientGroupIds: text("recipient_group_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
   conditionalRules: text("conditional_rules", { mode: "json" })
     .$type<ConditionalRules>()
     .notNull()
@@ -54,6 +84,25 @@ export const jobs = sqliteTable("jobs", {
   deliveryMode: text("delivery_mode", { enum: ["email", "none"] }).notNull().default("email"),
   // When set and in the future, the scheduler skips this job's fires until it passes (auto-resume).
   snoozedUntil: text("snoozed_until"),
+  createdAt: text("created_at").notNull().default(nowIso),
+  updatedAt: text("updated_at").notNull().default(nowIso),
+});
+
+/**
+ * Who gets email, and when (owner decision, DESIGN.md → Alerts). People are Argus users
+ * (sent to their account's email) and/or any email address.
+ */
+export const alerts = sqliteTable("alerts", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  covers: text("covers", { mode: "json" })
+    .$type<AlertCovers>()
+    .notNull()
+    .default({ all: false, kinds: [], ids: { report: [], automation: [], investigation: [] } }),
+  pendingEmails: text("pending_emails", { mode: "json" }).$type<string[]>().notNull().default([]),
+  userIds: text("user_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
+  emails: text("emails", { mode: "json" }).$type<Recipients>().notNull().default([]),
+  when: text("when", { enum: ["every_run", "found", "failed"] }).$type<AlertWhen>().notNull().default("found"),
   createdAt: text("created_at").notNull().default(nowIso),
   updatedAt: text("updated_at").notNull().default(nowIso),
 });
@@ -194,39 +243,6 @@ export const maintenanceWindows = sqliteTable("maintenance_windows", {
   updatedAt: text("updated_at").notNull().default(nowIso),
 });
 
-export const templates = sqliteTable("templates", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  reportType: text("report_type").notNull().default("generic"),
-  subject: text("subject").notNull(),
-  htmlBody: text("html_body").notNull(),
-  textBody: text("text_body"), // plain-text alternative (multipart email)
-  isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
-  language: text("language", { enum: ["en", "he"] }).notNull().default("en"),
-  // Ownership: true = Argus-managed seeded default (seed may auto-upgrade it while
-  // its content still hashes to sourceHash); false = operator-owned (never touched
-  // by seed); NULL = not yet classified (backfilled by classifyTemplateOwnership()).
-  managed: integer("managed", { mode: "boolean" }),
-  // sha256 of the Argus default content (subject/html/text) this row was seeded or
-  // last upgraded from. Kept after an operator edit so "update available" is cheap.
-  sourceHash: text("source_hash"),
-});
-
-export const templateVersions = sqliteTable("template_versions", {
-  id: text("id").primaryKey(),
-  templateId: text("template_id")
-    .notNull()
-    .references(() => templates.id, { onDelete: "cascade" }),
-  version: integer("version").notNull(), // 1-based, monotonic per template
-  subject: text("subject").notNull(),
-  htmlBody: text("html_body").notNull(),
-  textBody: text("text_body"),
-  createdAt: text("created_at").notNull().default(nowIso),
-}, (t) => ({
-  // templateVersionsDao.list (by template, newest version first).
-  template: index("idx_template_versions_template").on(t.templateId, t.version),
-}));
-
 export const vault = sqliteTable("vault", {
   id: text("id").primaryKey(),
   key: text("key").notNull().unique(),
@@ -270,18 +286,6 @@ export const webhooks = sqliteTable("webhooks", {
 export const settings = sqliteTable("settings", {
   id: text("id").primaryKey(), // singleton: "singleton"
   masterKeyHash: text("master_key_hash"),
-  globalRecipients: text("global_recipients", { mode: "json" })
-    .$type<Recipients>()
-    .notNull()
-    .default([]),
-  globalRecipientGroupIds: text("global_recipient_group_ids", { mode: "json" })
-    .$type<string[]>()
-    .notNull()
-    .default([]),
-  adminContacts: text("admin_contacts", { mode: "json" })
-    .$type<Recipients>()
-    .notNull()
-    .default([]),
   lastPermissionCheck: text("last_permission_check"),
   permissionStatus: text("permission_status", { enum: ["ok", "missing", "error"] })
     .notNull()
@@ -292,14 +296,21 @@ export const settings = sqliteTable("settings", {
   fromAddress: text("from_address"),
   replyTo: text("reply_to"),
   organizationDisplayName: text("organization_display_name"),
+  // Optional PNG/JPEG/GIF data URL shown alongside the Argus logo in report emails.
+  organizationLogo: text("organization_logo"),
   missingPermissions: text("missing_permissions", { mode: "json" }).$type<string[]>().notNull().default([]),
-  // Failure alerts: notify adminContacts after this many consecutive failures (0 = off).
+  // Escalation details after consecutive failures (0 disables escalation only).
   alertThreshold: integer("alert_threshold").notNull().default(0),
-  // When true (default), a report run with 0 items is suppressed instead of emailed.
-  suppressEmptyReports: integer("suppress_empty_reports", { mode: "boolean" }).notNull().default(true),
+  // Accounts and apps no automation may change, and how runs show them ("report": a skipped line, "skip": only a count).
+  protectedPrincipals: text("protected_principals", { mode: "json" }).$type<ProtectedPrincipal[]>().notNull().default([]),
+  protectedMode: text("protected_mode", { enum: ["report", "skip"] }).notNull().default("report"),
+  // Twice a day, ask GitHub whether main has newer changes (Settings switch; ARGUS_UPDATE_CHECK=off wins).
+  updateCheckEnabled: integer("update_check_enabled", { mode: "boolean" }).notNull().default(true),
+  // The last answer of that check (src/services/update/check.ts), read by every page instead of GitHub.
+  updateCheck: text("update_check", { mode: "json" }).$type<UpdateCheckResult>(),
 });
 
-/** Operator accounts (username + password). Passwords are argon2id hashes (Bun.password). */
+/** User accounts (username + password). Passwords are argon2id hashes (Bun.password). */
 export const users = sqliteTable("users", {
   id: text("id").primaryKey(),
   username: text("username").notNull().unique(),
@@ -307,25 +318,16 @@ export const users = sqliteTable("users", {
   createdAt: text("created_at").notNull().default(nowIso),
   updatedAt: text("updated_at").notNull().default(nowIso),
   lastLoginAt: text("last_login_at"),
-  // admin: everything · operator: jobs + automations in Audit only · viewer: read-only.
-  role: text("role", { enum: ["admin", "operator", "viewer"] }).notNull().default("admin"),
+  // admin: everything · viewer: read-only.
+  role: text("role", { enum: ["admin", "viewer"] }).notNull().default("admin"),
   // Set when an admin disables the account; disabled users are signed out on their next request.
   disabledAt: text("disabled_at"),
-  // "local" signs in with a password; "entra" with Microsoft (must be invited first).
-  authSource: text("auth_source", { enum: ["local", "entra"] }).notNull().default("local"),
-  entraOid: text("entra_oid").unique(),
   displayName: text("display_name"),
   email: text("email"),
-  // When an Entra user was invited; they are "Invited" until their first Microsoft sign-in.
-  invitedAt: text("invited_at"),
   // Set when the password is a one-time password from an admin; cleared when the user sets their own.
   mustChangePassword: integer("must_change_password", { mode: "boolean" }).notNull().default(false),
   // Sessions issued before this time are signed out (password change/reset, disable, "sign out everywhere").
   sessionsRevokedAt: text("sessions_revoked_at"),
-  // Optional second address (often outside the tenant). Reset codes go here first.
-  recoveryEmail: text("recovery_email"),
-  // Admin opt-in: this password user may reset a forgotten password with an emailed code.
-  selfResetEnabled: integer("self_reset_enabled", { mode: "boolean" }).notNull().default(false),
 });
 
 export type User = typeof users.$inferSelect;
@@ -342,7 +344,7 @@ export const apiTokens = sqliteTable("api_tokens", {
   // First characters of the token (e.g. "argus_pat_Ab12Cd34"), safe to show for identification.
   prefix: text("prefix").notNull(),
   tokenHash: text("token_hash").notNull().unique(),
-  role: text("role", { enum: ["admin", "operator", "viewer"] }).notNull().default("viewer"),
+  role: text("role", { enum: ["admin", "viewer"] }).notNull().default("viewer"),
   createdBy: text("created_by"),
   createdAt: text("created_at").notNull().default(nowIso),
   // Null = never expires.
@@ -369,27 +371,36 @@ export const audit = sqliteTable("audit", {
 }));
 
 /**
- * Managed recipient groups (Entra ID Security Groups or local distribution groups).
- * Jobs can reference groups by ID; at delivery time Argus expands static + Entra
- * transitive members into deduplicated email addresses.
+ * One row per Graph sendMail call: proof Microsoft accepted it (request ids, app, auth mode)
+ * and, when a bounce (NDR) comes back to the sender mailbox, why it was not delivered.
+ * `id` is the x-argus-id header Argus puts on the message, so a bounce can be matched to it.
  */
-export const recipientGroups = sqliteTable("recipient_groups", {
+export const mailSends = sqliteTable("mail_sends", {
   id: text("id").primaryKey(),
-  name: text("name").notNull().unique(),
-  description: text("description").notNull().default(""),
-  entraGroupId: text("entra_group_id"),
-  entraDisplayName: text("entra_display_name"),
-  managedByArgus: integer("managed_by_argus", { mode: "boolean" }).notNull().default(false),
-  staticMembers: text("static_members", { mode: "json" }).$type<Recipients>().notNull().default([]),
-  cachedEntraMembers: text("cached_entra_members", { mode: "json" })
-    .$type<CachedGroupMember[]>()
-    .notNull()
-    .default([]),
-  lastSyncedAt: text("last_synced_at"),
-  lastSyncError: text("last_sync_error"),
+  kind: text("kind", { enum: ["report", "test", "alert", "auth", "other"] }).notNull().default("other"),
+  executionId: text("execution_id").references(() => executions.id, { onDelete: "cascade" }),
+  sender: text("sender").notNull(),
+  recipients: text("recipients", { mode: "json" }).$type<Recipients>().notNull(),
+  subject: text("subject").notNull(),
+  clientRequestId: text("client_request_id"),
+  graphRequestId: text("graph_request_id"),
+  graphStatus: integer("graph_status"),
+  appId: text("app_id"),
+  authMode: text("auth_mode"),
+  status: text("status", { enum: ["accepted", "bounced"] }).notNull().default("accepted"),
+  bouncedAt: text("bounced_at"),
+  bounceRecipient: text("bounce_recipient"),
+  bounceCode: text("bounce_code"),
+  bounceDiagnostic: text("bounce_diagnostic"),
   createdAt: text("created_at").notNull().default(nowIso),
-  updatedAt: text("updated_at").notNull().default(nowIso),
-});
+}, (t) => ({
+  created: index("idx_mail_sends_created").on(t.createdAt),
+  execution: index("idx_mail_sends_execution").on(t.executionId),
+}));
+
+export type MailSend = typeof mailSends.$inferSelect;
+export type NewMailSend = typeof mailSends.$inferInsert;
+
 
 export interface AutomationRollbackSpec {
   method: "POST" | "PATCH" | "DELETE";
@@ -413,11 +424,6 @@ export const automationPolicies = sqliteTable("automation_policies", {
   scheduleType: text("schedule_type", { enum: ["manual", "preset", "cron"] }).notNull().default("preset"),
   schedulePreset: text("schedule_preset"),
   cronExpression: text("cron_expression"),
-  recipients: text("recipients", { mode: "json" }).$type<Recipients>().notNull().default([]),
-  recipientGroupIds: text("recipient_group_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
-  notifyOn: text("notify_on", { enum: ["always", "changes_only", "failures_only"] })
-    .notNull()
-    .default("changes_only"),
   maxActionsPerRun: integer("max_actions_per_run").notNull().default(25),
   tags: text("tags", { mode: "json" }).$type<Tags>().notNull().default([]),
   status: text("status", { enum: ["active", "disabled"] }).notNull().default("active"),
@@ -542,9 +548,6 @@ export const agents = sqliteTable("agents", {
   scheduleType: text("schedule_type", { enum: ["manual", "preset", "cron"] }).notNull().default("manual"),
   schedulePreset: text("schedule_preset"),
   cronExpression: text("cron_expression"),
-  recipients: text("recipients", { mode: "json" }).$type<Recipients>().notNull().default([]),
-  recipientGroupIds: text("recipient_group_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
-  notifyOn: text("notify_on", { enum: ["always", "findings_only", "never"] }).notNull().default("findings_only"),
   status: text("status", { enum: ["active", "disabled"] }).notNull().default("active"),
   createdBy: text("created_by"),
   createdAt: text("created_at").notNull().default(nowIso),
@@ -599,6 +602,8 @@ export const agentProposals = sqliteTable("agent_proposals", {
 
 // Inferred row types for use across services/DAOs.
 export type Job = typeof jobs.$inferSelect;
+export type Alert = typeof alerts.$inferSelect;
+export type NewAlert = typeof alerts.$inferInsert;
 export type NewJob = typeof jobs.$inferInsert;
 export type Execution = typeof executions.$inferSelect;
 export type NewExecution = typeof executions.$inferInsert;
@@ -609,8 +614,6 @@ export type NewMaintenanceWindow = typeof maintenanceWindows.$inferInsert;
 export type ExecutionRow = typeof executionRows.$inferSelect;
 export type NewExecutionRow = typeof executionRows.$inferInsert;
 export type Baseline = typeof baselines.$inferSelect;
-export type Template = typeof templates.$inferSelect;
-export type TemplateVersion = typeof templateVersions.$inferSelect;
 export type VaultRow = typeof vault.$inferSelect;
 export type Integration = typeof integrations.$inferSelect;
 export type Webhook = typeof webhooks.$inferSelect;
@@ -618,8 +621,6 @@ export type NewWebhook = typeof webhooks.$inferInsert;
 export type Settings = typeof settings.$inferSelect;
 export type Audit = typeof audit.$inferSelect;
 export type NewAudit = typeof audit.$inferInsert;
-export type RecipientGroup = typeof recipientGroups.$inferSelect;
-export type NewRecipientGroup = typeof recipientGroups.$inferInsert;
 export type AutomationPolicy = typeof automationPolicies.$inferSelect;
 export type NewAutomationPolicy = typeof automationPolicies.$inferInsert;
 export type AutomationRun = typeof automationRuns.$inferSelect;

@@ -1,0 +1,20 @@
+{
+  "params": {
+    "breakGlassUsers": [
+      "00000000-0000-4000-8000-000000000141"
+    ],
+    "breakGlassGroups": [],
+    "includeReportOnlyPolicies": true,
+    "ignoredPolicyIds": []
+  },
+  "reads": [
+    "GET1 /users/00000000-0000-4000-8000-000000000141?$select=id,userPrincipalName,accountEnabled"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 0,
+    "summary": "Configure at least two break-glass users (Microsoft's emergency-access guidance) before Argus changes Conditional Access exclusions.",
+    "actions": []
+  },
+  "applies": []
+}

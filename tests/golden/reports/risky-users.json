@@ -1,0 +1,39 @@
+{
+  "requests": [
+    "GET /identityProtection/riskyUsers?$top=500&$select=id,userPrincipalName,isDeleted,riskLevel,riskState"
+  ],
+  "count": 3,
+  "variables": {
+    "totalFlagged": 3,
+    "highRisk": 2,
+    "atRisk": 2,
+    "mediumRisk": 1,
+    "compromised": 1,
+    "topRiskUsers": "high.atrisk@contoso.example, high.old@contoso.example"
+  },
+  "rows": [
+    {
+      "id": "ru-1",
+      "user": "high.atrisk@contoso.example",
+      "level": "high",
+      "state": "atRisk"
+    },
+    {
+      "id": "ru-6",
+      "user": "high.old@contoso.example",
+      "level": "high",
+      "state": "atRisk"
+    },
+    {
+      "id": "ru-2",
+      "user": "med.compromised@contoso.example",
+      "level": "medium",
+      "state": "confirmedCompromised"
+    }
+  ],
+  "rowKeys": [
+    "ru-1",
+    "ru-6",
+    "ru-2"
+  ]
+}

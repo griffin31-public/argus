@@ -35,7 +35,7 @@ function bearer(url: string, token: string, method = "GET") {
   return proxy(new NextRequest(`http://localhost:8100${url}`, { method, headers: { authorization: `Bearer ${token}` } }));
 }
 
-async function make(role: "admin" | "operator" | "viewer" = "viewer", expiresInDays: number | null = 30) {
+async function make(role: "admin" | "viewer" = "viewer", expiresInDays: number | null = 30) {
   return tokens.createApiToken({ name: `t-${role}`, role, expiresInDays }, "ada");
 }
 
@@ -53,9 +53,9 @@ describe("API token service", () => {
   });
 
   test("resolves to the token's role and records last use", async () => {
-    const { token, apiToken } = await make("operator");
+    const { token, apiToken } = await make("admin");
     const id = await tokens.resolveApiToken(token);
-    expect(id).toEqual({ username: `token:${apiToken.prefix}`, role: "operator", mustChangePassword: false });
+    expect(id).toEqual({ username: `token:${apiToken.prefix}`, role: "admin", mustChangePassword: false });
     expect(apiTokensDao.findById(apiToken.id)?.lastUsedAt).not.toBeNull();
     expect(await tokens.resolveApiToken(token.slice(0, -1) + "x")).toBeNull();
     expect(await tokens.resolveApiToken("argus_nope")).toBeNull();
@@ -110,8 +110,8 @@ describe("proxy: /api/v1 and API tokens", () => {
   test("the token's role is enforced", async () => {
     const viewer = await make("viewer");
     expect((await bearer("/api/v1/jobs", viewer.token, "POST")).status).toBe(403);
-    const operator = await make("operator");
-    expect((await bearer("/api/v1/jobs", operator.token, "POST")).headers.get("x-middleware-rewrite")).not.toBeNull();
+    const writer = await make("admin");
+    expect((await bearer("/api/v1/jobs", writer.token, "POST")).headers.get("x-middleware-rewrite")).not.toBeNull();
   });
 
   test("revoked, expired or unknown tokens get 401", async () => {
@@ -164,7 +164,7 @@ describe("API token routes", () => {
   }
 
   test("create returns the secret once; list never does", async () => {
-    const res = await listRoute.POST(req("POST", { name: "CI", role: "operator", expiresInDays: 90 }));
+    const res = await listRoute.POST(req("POST", { name: "CI", role: "viewer", expiresInDays: 90 }));
     const body = await res.json();
     expect(body.success).toBe(true);
     expect(body.data.token).toMatch(/^argus_pat_/u);

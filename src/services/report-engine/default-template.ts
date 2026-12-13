@@ -1,80 +1,11 @@
+import { ARGUS_LOGO_PNG } from "./argus-logo";
+import { STARTER_MARKDOWN_TEMPLATE } from "@/lib/markdown-template";
 import { render, renderPlain, escapeHtml, type TemplateVars } from "./template";
+import { inlineTheme, markdownToEmailHtml, parseMarkdownTemplate } from "./markdown";
+import { loadEmailRules } from "./email-theme";
 
-/** Pre-0.5.0 HTML body preserved so idempotent seeding upgrades untouched defaults in place. */
-export const LEGACY_TEMPLATE_HTML = `
-<div style="font-family:Segoe UI,Arial,sans-serif;max-width:680px;margin:0 auto;color:#1a202c">
-  <h1 style="font-size:20px;margin:0 0 4px">{{reportName}}</h1>
-  <p style="color:#718096;font-size:13px;margin:0 0 16px">{{categoryLabel}} · {{timestamp}}</p>
-  {{anomalyBanner}}
-  <p style="font-size:14px;line-height:1.5">{{executiveSummary}}</p>
-  <table role="presentation" style="width:100%;border-collapse:collapse;margin:16px 0">
-    <tr>
-      <td style="padding:12px;background:#f7fafc;border-radius:8px;text-align:center">
-        <div style="font-size:28px;font-weight:700">{{count}}</div>
-        <div style="font-size:12px;color:#718096">primary metric</div>
-      </td>
-      <td style="width:12px"></td>
-      <td style="padding:12px;background:#f7fafc;border-radius:8px;text-align:center">
-        <div style="font-size:28px;font-weight:700">{{trendArrow}} {{trendPercent}}%</div>
-        <div style="font-size:12px;color:#718096">vs. previous run</div>
-      </td>
-    </tr>
-  </table>
-  {{detailsTable}}
-  <p style="font-size:12px;color:#a0aec0;margin-top:24px">Sent by Argus · execution {{executionId}}</p>
-</div>`;
-
-/**
- * Default report email (PRD §11 anti-slop structure): executive summary, key
- * metrics, optional anomaly & diff banners, details table. Table-based + inline
- * CSS for Outlook Desktop, Gmail, Apple Mail, and WCAG AA light-canvas contrast.
- */
-/** reportType of templates that apply to every report (the shared default and its clones). */
-export const SHARED_TEMPLATE_TYPE = "*";
-
-export const DEFAULT_TEMPLATE_HTML = `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1a202c">
-  <tr>
-    <td style="padding:24px 24px 20px">
-      <h1 style="font-size:20px;line-height:1.3;margin:0 0 4px;color:#0f172a">{{reportName}}</h1>
-      <p style="color:#475569;font-size:13px;margin:0 0 16px">{{organization_name}} · {{categoryLabel}} · {{timestamp}}</p>
-      {{anomalyBanner}}
-      {{diffBanner}}
-      <p style="font-size:14px;line-height:1.55;margin:0 0 16px;color:#1e293b">{{executiveSummary}}</p>
-      <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="width:100%;border-collapse:collapse;margin:16px 0">
-        <tr>
-          <td width="48%" style="width:48%;padding:14px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;text-align:center;vertical-align:top">
-            <div style="font-size:28px;font-weight:700;line-height:1.2;color:#0f172a">{{count}}</div>
-            <div style="font-size:12px;color:#475569;margin-top:4px">primary metric</div>
-          </td>
-          <td width="4%" style="width:4%"></td>
-          <td width="48%" style="width:48%;padding:14px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;text-align:center;vertical-align:top">
-            <div style="font-size:24px;font-weight:700;line-height:1.35;color:#0f172a">{{trendArrow}} {{trendDisplay}}</div>
-            <div style="font-size:12px;color:#475569;margin-top:4px">{{trendCaption}}</div>
-          </td>
-        </tr>
-      </table>
-      {{detailsTable}}
-      <p style="font-size:12px;color:#64748b;margin:20px 0 0;border-top:1px solid #e2e8f0;padding-top:12px">Sent by Argus · {{organization_name}} · execution {{executionId}}</p>
-    </td>
-  </tr>
-</table>`;
-
+/** Default report email subject and plain-text alternative. */
 export const DEFAULT_SUBJECT = "[Argus · {{categoryLabel}}] {{reportName}} — {{organization_name}}";
-
-/** Previous default subjects upgraded automatically when untouched. */
-export const LEGACY_SUBJECT = "[Argus] {{reportName}} — {{organization_name}}";
-export const LEGACY_CATEGORY_SUBJECT = "[Argus · {{categoryLabel}}] {{reportName}}";
-
-export const LEGACY_TEXT_TEMPLATE = `{{reportName}}
-{{categoryLabel}} · {{timestamp}}
-
-{{executiveSummary}}
-
-Primary metric: {{count}}
-Trend vs. previous run: {{trendArrow}} {{trendPercent}}%
-Baseline average: {{baselineAvg}}
-
-— Sent by Argus (execution {{executionId}})`;
 
 /** Default plain-text body (text/plain alternative). */
 export const DEFAULT_TEXT_TEMPLATE = `{{reportName}}
@@ -98,6 +29,8 @@ export interface RenderInput {
   executiveSummary: string;
   trendPercent: number;
   trendDirection: "up" | "down" | "flat";
+  /** The run could not check everything: no trend is shown instead of a misleading 0%. */
+  trendNotEvaluated?: boolean;
   isAnomaly: boolean;
   baselineMean: number;
   variables: TemplateVars;
@@ -107,6 +40,8 @@ export interface RenderInput {
   removedCount?: number;
   totalCount?: number;
   timezone?: string;
+  /** Optional organization logo (PNG/JPEG/GIF data URL) shown next to the Argus logo. */
+  organizationLogo?: string | null;
 }
 
 const ARROWS = { up: "▲", down: "▼", flat: "■" } as const;
@@ -134,7 +69,9 @@ function formatReportTimestamp(timezone?: string): string {
   const now = new Date();
   const tz = timezone && timezone.trim() ? timezone.trim() : "UTC";
   try {
-    const formatted = new Intl.DateTimeFormat("en-US", {
+    // Built from parts: the joining words of `format()` change between ICU versions
+    // ("Jun 15, 2026, 12:00" vs "Jun 15, 2026 at 12:00").
+    const parts = new Intl.DateTimeFormat("en-US", {
       timeZone: tz,
       year: "numeric",
       month: "short",
@@ -143,8 +80,9 @@ function formatReportTimestamp(timezone?: string): string {
       minute: "2-digit",
       hour12: false,
       timeZoneName: "short",
-    }).format(now);
-    return formatted;
+    }).formatToParts(now);
+    const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));
+    return `${p.month} ${p.day}, ${p.year}, ${p.hour}:${p.minute} ${p.timeZoneName}`;
   } catch {
     return now.toISOString();
   }
@@ -223,6 +161,19 @@ function detailsTable(rows?: Record<string, string | number>[], totalCount?: num
   return `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px"><table style="width:100%;border-collapse:collapse"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${truncatedNote}</div>`;
 }
 
+/** The details table with no colors of its own, styled by the Markdown email style. */
+function plainDetailsTable(rows?: Record<string, string | number>[], totalCount?: number): string {
+  if (!rows || rows.length === 0) return detailsTable(rows, totalCount);
+  const headers = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+  const head = headers.map((h) => `<th>${escapeHtml(humanizeHeader(h))}</th>`).join("");
+  const body = rows.map((r) => `<tr>${headers.map((h) => `<td>${escapeHtml(r[h] ?? "—")}</td>`).join("")}</tr>`).join("");
+  const more =
+    typeof totalCount === "number" && totalCount > rows.length
+      ? `<p>Showing ${escapeHtml(rows.length)} of ${escapeHtml(totalCount)} total items.</p>`
+      : "";
+  return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}`;
+}
+
 function detailsText(rows?: Record<string, string | number>[], totalCount?: number): string {
   if (!rows || rows.length === 0) return "\nDetails: No matching items recorded in this run.\n";
   const slice = rows.slice(0, 25);
@@ -243,8 +194,8 @@ function detailsText(rows?: Record<string, string | number>[], totalCount?: numb
 export function buildVars(input: RenderInput): TemplateVars {
   const isFirst = Boolean(input.isFirstRun);
   const pct = Math.abs(input.trendPercent);
-  const trendDisplay = isFirst ? "First run" : `${pct}%`;
-  const trendCaption = isFirst ? "baseline initialized" : "vs. previous run";
+  const trendDisplay = isFirst ? "First run" : input.trendNotEvaluated ? "Not evaluated" : `${pct}%`;
+  const trendCaption = input.trendNotEvaluated ? "some items could not be checked" : isFirst ? "baseline initialized" : "vs. previous run";
   const add = input.addedCount ?? 0;
   const rem = input.removedCount ?? 0;
   const anomalyText = input.isAnomaly
@@ -279,23 +230,47 @@ export function buildVars(input: RenderInput): TemplateVars {
   };
 }
 
+const ORG_LOGO_PATTERN = /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+\/]+=*$/;
+
+/** {{logo}} when no organization logo is set: the Argus logo alone. */
+const DEFAULT_LOGO = `<img src="${ARGUS_LOGO_PNG}" alt="Argus" width="118" height="32" style="display:block;height:32px;width:118px;border:0;margin:0 0 16px">`;
+
+/** Build the report email header logo: Argus alone, or Argus + vertical divider + org logo. */
+export function buildLogoHtml(organizationLogo?: string | null): string {
+  if (!organizationLogo || !ORG_LOGO_PATTERN.test(organizationLogo)) return DEFAULT_LOGO;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0 0 16px"><tr><td style="vertical-align:middle;padding:0;border:0"><img src="${ARGUS_LOGO_PNG}" alt="Argus" width="118" height="32" style="display:block;height:32px;width:118px;border:0"></td><td style="vertical-align:middle;padding:0 14px;border:0"><div style="width:1px;height:28px;background:#e2e8f0"></div></td><td style="vertical-align:middle;padding:0;border:0"><img src="${organizationLogo}" alt="Organization logo" style="display:block;max-height:32px;max-width:180px;width:auto;height:auto;border:0"></td></tr></table>`;
+}
+
 /** Raw (unescaped) HTML fragments available to every template. */
 export function buildRawFragments(input: RenderInput): Record<string, string> {
   return {
+    logo: buildLogoHtml(input.organizationLogo),
     anomalyBanner: anomalyBanner(input.isAnomaly, input.baselineMean, input.count),
     diffBanner: diffBanner(input.addedCount, input.removedCount),
     detailsTable: detailsTable(input.rows, input.totalCount),
   };
 }
 
-/** Signature tagline appended under every rendered report (any template). */
+/** Signature tagline appended under every rendered report. */
 export const TAGLINE = "Powered by caffeine and questionable life choices.";
 
-/** Render a report inside a light-safe HTML document wrapper. Uses custom template body if provided. */
+/** Render a report inside a light-safe HTML document wrapper using the built-in Markdown layout. */
 export function renderReport(input: RenderInput, templateHtml?: string): string {
   const vars = buildVars(input);
   const raw = buildRawFragments(input);
-  const body = render(templateHtml ?? DEFAULT_TEMPLATE_HTML, vars, raw);
+  const source = templateHtml ?? STARTER_MARKDOWN_TEMPLATE;
+  // A Markdown template (front matter first) becomes themed HTML; {{tokens}} are filled in below.
+  const markdown = parseMarkdownTemplate(source);
+  let body: string;
+  if (markdown) {
+    // The email style (defaults plus any theme file) covers the Markdown and the details
+    // table; the banners keep their own colors.
+    const rules = loadEmailRules();
+    const styledRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), rules) };
+    body = render(markdownToEmailHtml(markdown, rules), vars, styledRaw);
+  } else {
+    body = render(source, vars, raw);
+  }
   const taglineHtml = `<p style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:680px;margin:12px auto 0;text-align:center;font-size:11px;font-style:italic;color:#64748b">${escapeHtml(TAGLINE)}</p>`;
 
   if (/<\/body>/i.test(body)) {

@@ -1,0 +1,68 @@
+{
+  "requests": [
+    "GET /beta/users?$filter=createdDateTime ge 2026-05-16T12:00:00Z and createdDateTime le 2026-06-15T12:00:00Z&$select=id,displayName,kind,enabled,createdDateTime,lastSeen,note&$expand=manager($select=id)&$top=25"
+  ],
+  "metadata": {
+    "apiVersion": "argus.report/v1",
+    "id": "every-test-report",
+    "version": "1.2.3",
+    "name": "Every test",
+    "category": "security",
+    "description": "Exercises every where test the community format has.",
+    "requiredPermissions": [
+      "User.Read.All"
+    ],
+    "baselineSupport": true,
+    "maturity": "stable",
+    "tags": [
+      "community",
+      "one",
+      "two"
+    ],
+    "recommendedSchedule": "daily",
+    "source": "community",
+    "service": "Exchange Online",
+    "icon": "exchange",
+    "dataSource": "graph-beta",
+    "author": "@octocat",
+    "severity": "high",
+    "license": "Microsoft 365 E3",
+    "recommendedRule": {
+      "mode": "count_gt",
+      "threshold": 3
+    },
+    "docsPath": "community-reports/every-test-report.md"
+  },
+  "count": 3,
+  "variables": {
+    "totalRecords": 10,
+    "matchedRecords": 3,
+    "severity": "high",
+    "author": "@octocat"
+  },
+  "rows": [
+    {
+      "Name": "Pass",
+      "kind": "member",
+      "Manager": "m1",
+      "enabled": "true"
+    },
+    {
+      "Name": "Pass no manager",
+      "kind": "member",
+      "Manager": "—",
+      "enabled": "—"
+    },
+    {
+      "Name": "Has note",
+      "kind": "member",
+      "Manager": "—",
+      "enabled": "—"
+    }
+  ],
+  "rowKeys": [
+    "Pass",
+    "Pass no manager",
+    "Has note"
+  ]
+}

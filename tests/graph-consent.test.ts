@@ -74,7 +74,7 @@ describe("buildConsentSetupSnippet", () => {
 
 describe("buildAdminAuthorizeUrl", () => {
   test("builds a v2 authorize URL with the delegated scopes and CSRF state", () => {
-    const u = new URL(buildAdminAuthorizeUrl("tenant-1", "client-1", "https://argus.local/cb", "st-123"));
+    const u = new URL(buildAdminAuthorizeUrl("tenant-1", "client-1", "https://argus.local/cb", "st-123", "chal"));
     expect(u.host).toBe("login.microsoftonline.com");
     expect(u.pathname).toBe("/tenant-1/oauth2/v2.0/authorize");
     expect(u.searchParams.get("response_type")).toBe("code");

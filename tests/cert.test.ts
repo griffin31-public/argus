@@ -51,8 +51,17 @@ describe("X.509 certificate generator & client_assertion signer", () => {
       appName: "Argus M365",
       certPem: generated.certPem,
       scopes: ["Mail.Send", "User.Read.All"],
-      redirectUri: "https://argus.example.com/api/integrations/microsoft365/authorize/callback",
+      redirectUris: [
+        "https://argus.example.com/api/integrations/microsoft365/authorize/callback",
+        "https://argus.example.com/api/auth/microsoft/callback",
+      ],
     });
+    for (const script of [scripts.azCli, scripts.powerShell]) {
+      expect(script).toContain("https://argus.example.com/api/auth/microsoft/callback");
+      expect(script).toContain("AzureADMyOrg");
+    }
+    expect(scripts.azCli).toContain("--is-fallback-public-client false");
+    expect(scripts.powerShell).toContain("-IsFallbackPublicClient:$false");
     expect(scripts.azCli).toContain("az ad app create");
     expect(scripts.powerShell).toContain("New-MgApplication");
     expect(scripts.azCli).not.toContain("PRIVATE KEY");

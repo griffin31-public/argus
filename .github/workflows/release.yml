@@ -22,14 +22,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          VERSION="${TAG#v}"
           NOTES_FILE="$(mktemp)"
           {
-            echo "### Container Images (\`linux/amd64\`, \`linux/arm64\`)"
+            echo "### Install or update"
             echo ""
             echo "\`\`\`bash"
-            echo "docker pull ghcr.io/griffin31-public/argus:${VERSION}"
+            echo "./install.sh update"
             echo "\`\`\`"
+            echo ""
+            echo "Read the upgrade notes for ${TAG} in [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md) before you update."
             echo ""
           } > "$NOTES_FILE"
 

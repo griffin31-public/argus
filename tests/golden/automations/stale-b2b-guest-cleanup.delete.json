@@ -1,0 +1,77 @@
+{
+  "params": {
+    "unredeemedInviteDays": 30,
+    "inactiveSignInDays": 90,
+    "remediationAction": "delete",
+    "deleteWaitDays": 30,
+    "excludedDomains": [
+      "partner.example"
+    ],
+    "excludedGuestUpns": [
+      "keep@vendor.example"
+    ]
+  },
+  "reads": [
+    "GET /roleManagement/directory/roleAssignments?$select=principalId",
+    "GET /roleManagement/directory/roleEligibilityScheduleInstances?$select=principalId",
+    "GET /groups?$filter=isAssignableToRole eq true&$select=id",
+    "GET /users?$filter=userType eq 'Guest'&$select=id,userPrincipalName,mail,displayName,accountEnabled,externalUserState,externalUserStateChangeDateTime,createdDateTime,signInActivity&$top=999"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 1,
+    "summary": "Identified 1 stale/unredeemed B2B guest account(s) for delete.",
+    "actions": [
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000035",
+        "targetLabel": "off@vendor.example",
+        "actionType": "delete_stale_guest",
+        "reason": "No B2B guest sign-in activity for 300 days (threshold: 120d)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000035",
+          "userPrincipalName": "off#EXT#@contoso.example",
+          "mail": "off@vendor.example",
+          "accountEnabled": false,
+          "externalUserState": "Accepted",
+          "lastActivityIso": "2025-08-19T12:00:00.000Z"
+        },
+        "plannedAfterState": {
+          "deletedToRecycleBin": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/directory/deletedItems/00000000-0000-4000-8000-000000000035/restore",
+          "body": {},
+          "description": "Restore soft-deleted guest \"off@vendor.example\" from Entra recycle bin"
+        },
+        "meta": {
+          "actionMode": "delete"
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000035",
+      "actionType": "delete_stale_guest",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/users/00000000-0000-4000-8000-000000000035"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "deletedToRecycleBin": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/directory/deletedItems/00000000-0000-4000-8000-000000000035/restore",
+          "body": {},
+          "description": "Restore soft-deleted guest \"off@vendor.example\" from Entra recycle bin"
+        }
+      }
+    }
+  ]
+}

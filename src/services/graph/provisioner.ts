@@ -1,38 +1,54 @@
-import { SIGNIN_CALLBACK_PATH } from "@/lib/auth/paths";
-import { getPublicOrigin } from "@/lib/request-origin";
 import { hasMasterKey } from "@/config/env";
 import { vaultService } from "@/services/vault/vault";
 import { clearTokenCache } from "./auth";
 import { resetGraphClient } from "./client";
-import { generateSelfSignedCert } from "./cert";
+import { generateSelfSignedCert, type GeneratedCert } from "./cert";
 import { buildSharedMailboxScript } from "./mailboxes";
 import { requiredScopes, testConnection } from "./connection-test";
 import { mapScopesToRoleIds, buildRequiredResourceAccess, GRAPH_APP_ID } from "./permissions-grant";
 import { auditDao } from "@/db/dao/audit";
-import { recipientGroupsDao } from "@/db/dao/recipient-groups";
 import { settingsDao } from "@/db/dao/settings";
-import { STANDARD_RECIPIENT_GROUPS } from "./groups";
-import { directoryWritesEnabled } from "./capabilities";
 import { provisionSharedMailboxViaExo } from "./exchange-admin";
 import { AUTHORIZE_CALLBACK_PATH, isAlreadyAssignedError } from "@/lib/graph-consent";
 import { GraphApiError, NotFoundError, VaultError, ValidationError } from "@/lib/errors";
+import { applySenderScope, graphBetaCall, type SenderScopeResult } from "./sender-scope";
+import { configuredSenders } from "@/services/bounce/watcher";
+import { integrationsDao } from "@/db/dao/integrations";
+import { setupFlow, authorizeOrigin } from "./authorize-attempts";
 
 // Microsoft's well-known first-party public client ID (Microsoft Graph Command Line Tools)
 // used for one-time delegated Device Code sign-in to provision Argus's own app registration.
 const AZURE_PUBLIC_CLIENT_ID = "14d82eec-204b-4c2f-b7e8-296a70dab67e";
-/** Delegated scopes for the one-time Device Code sign-in. Group writes only when opted in (H2). */
-export function deployScopes(directoryWrites: boolean): string {
+/** Delegated scopes for the one-time Device Code sign-in. */
+export function deployScopes(): string {
   return [
     "Application.ReadWrite.All",
     "AppRoleAssignment.ReadWrite.All",
     "RoleManagement.ReadWrite.Directory",
-    ...(directoryWrites ? ["Group.ReadWrite.All"] : []),
+    // Exchange RBAC for Applications: limits Argus to its sender mailbox(es). Delegated, deploy only.
+    "RoleManagement.ReadWrite.Exchange",
     "Organization.Read.All",
     "User.Read.All",
     "Directory.Read.All",
     "offline_access",
   ].join(" ");
 }
+
+/**
+ * Delegated scopes for the Authorization Code sign-in, per mode. The mail limit only
+ * reads the service principal and mailboxes and writes Exchange role assignments.
+ * Other modes: the Device Code set without a refresh token (narrowed in Phase 2).
+ */
+export function authCodeDeployScopes(mode: "create" | "upgrade" | "scope"): string {
+  if (mode === "scope") return ["Application.Read.All", "User.Read.All", "RoleManagement.ReadWrite.Exchange"].join(" ");
+  return deployScopes()
+    .split(" ")
+    .filter((s) => s !== "offline_access")
+    .join(" ");
+}
+
+/** Sign-in window for an Authorization Code deploy (matches the attempt lifetime). */
+const AUTH_CODE_LOGIN_MS = 10 * 60_000;
 
 const SESSION_TTL_MS = 15 * 60_000;
 
@@ -43,9 +59,9 @@ export type DeployStepId =
   | "app"
   | "sp"
   | "grants"
-  | "groups"
   | "mailbox"
-  | "vault";
+  | "vault"
+  | "mailscope";
 export type DeployStepStatus = "pending" | "running" | "done" | "error";
 
 export interface DeployStep {
@@ -75,14 +91,17 @@ export interface DeployResult {
   grantedCount: number;
   missingScopes: string[];
   candidateMailboxes: Array<{ displayName: string; address: string }>;
-  provisionedGroups: Array<{ id: string; name: string; entraLinked: boolean }>;
 }
 
 export interface DeploySessionSnapshot {
   id: string;
-  mode: "create" | "upgrade";
+  mode: "create" | "upgrade" | "scope";
   phase: "awaiting_login" | "running" | "succeeded" | "failed";
+  /** How the admin signs in for this session (ARGUS_M365_SETUP_FLOW at start). */
+  authFlow: "device-code" | "auth-code";
   steps: DeployStep[];
+  /** Safe browser URL used to resume the pending sign-in after a reload. */
+  authorizeUrl?: string;
   deviceCode?: {
     userCode: string;
     verificationUri: string;
@@ -104,6 +123,11 @@ interface InternalDeploySession extends DeploySessionSnapshot {
   expiresAtMs: number;
   lastPollMs: number;
   pipelineStarted?: boolean;
+  /**
+   * First-time setup with an app the operator already created (Authorization Code):
+   * keep its certificate and app, grant and finish setup instead of creating a second app.
+   */
+  adopt?: boolean;
 }
 
 export interface ProvisionerDeps {
@@ -123,16 +147,13 @@ function store(): Map<string, InternalDeploySession> {
   return g.__argusDeploySessions;
 }
 
-function toMailNickname(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-  return `${base || "argus-group"}-${crypto.randomUUID().slice(0, 6)}`;
-}
-
-function initialSteps(mode: "create" | "upgrade"): DeployStep[] {
+function initialSteps(mode: "create" | "upgrade" | "scope"): DeployStep[] {
+  if (mode === "scope") {
+    return [
+      { id: "login", label: "Sign in to Microsoft 365", status: "running", detail: "Waiting for device code authentication" },
+      { id: "mailscope", label: "Limit Argus to its sender mailbox", status: "pending" },
+    ];
+  }
   return [
     { id: "login", label: "Sign in to Microsoft 365", status: "running", detail: "Waiting for device code authentication" },
     { id: "tenant", label: "Discover tenant & mailboxes", status: "pending" },
@@ -140,9 +161,9 @@ function initialSteps(mode: "create" | "upgrade"): DeployStep[] {
     { id: "app", label: mode === "upgrade" ? "Attach certificate to existing App Registration" : "Create Entra ID App Registration", status: "pending" },
     { id: "sp", label: "Provision Enterprise Service Principal", status: "pending" },
     { id: "grants", label: "Grant Microsoft Graph permissions", status: "pending" },
-    { id: "groups", label: "Provision Entra ID recipient groups", status: "pending" },
     { id: "mailbox", label: "Create & configure sender mailbox", status: "pending" },
     { id: "vault", label: "Store encrypted keys & verify connection", status: "pending" },
+    { id: "mailscope", label: "Limit Argus to its sender mailbox", status: "pending" },
   ];
 }
 
@@ -156,7 +177,9 @@ function toSnapshot(s: InternalDeploySession): DeploySessionSnapshot {
     id: s.id,
     mode: s.mode,
     phase: s.phase,
+    authFlow: s.authFlow,
     steps: s.steps.map((x) => ({ ...x })),
+    ...(s.phase === "awaiting_login" && s.authorizeUrl ? { authorizeUrl: s.authorizeUrl } : {}),
     ...(s.deviceCode ? { deviceCode: { ...s.deviceCode } } : {}),
     ...(s.result ? { result: { ...s.result } } : {}),
     ...(s.error ? { error: s.error } : {}),
@@ -166,7 +189,7 @@ function toSnapshot(s: InternalDeploySession): DeploySessionSnapshot {
 
 export async function startDeploySession(
   opts: {
-    mode?: "create" | "upgrade";
+    mode?: "create" | "upgrade" | "scope";
     appName?: string;
     mailbox?: string;
     mailboxMode?: "existing" | "create";
@@ -179,13 +202,21 @@ export async function startDeploySession(
     throw new VaultError("ARGUS_MASTER_KEY must be set before deploying to Microsoft 365");
   }
   const mode = opts.mode ?? "create";
+  if (mode === "scope" && !vaultService.get("clientId")) {
+    throw new ValidationError("Connect Microsoft 365 first: Argus has no app to limit yet");
+  }
   if (mode === "upgrade" && !vaultService.get("clientId")) {
     throw new ValidationError("No existing Client ID in vault to upgrade");
   }
 
-  const origin = opts.origin ?? (opts.req ? getPublicOrigin(opts.req) : "http://localhost:8100");
+  const origin = opts.origin ?? (opts.req ? authorizeOrigin(opts.req) : "http://localhost:8100");
   const redirectUri = `${origin}${AUTHORIZE_CALLBACK_PATH}`;
   const appName = opts.appName?.trim() || "Argus M365";
+  const flow = setupFlow();
+  const firstApp = mode === "create" && !vaultService.get("tenantId") && !vaultService.get("clientId");
+  if (flow === "auth-code" || (flow === "auto" && !firstApp)) {
+    return startAuthCodeSession({ mode, appName, mailbox: opts.mailbox, mailboxMode: opts.mailboxMode, redirectUri });
+  }
   const f = deps.fetch ?? fetch;
 
   let res: Response;
@@ -195,7 +226,7 @@ export async function startDeploySession(
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         client_id: AZURE_PUBLIC_CLIENT_ID,
-        scope: deployScopes(directoryWritesEnabled()),
+        scope: deployScopes(),
       }),
     });
   } catch (err) {
@@ -226,6 +257,7 @@ export async function startDeploySession(
     id: crypto.randomUUID(),
     mode,
     phase: "awaiting_login",
+    authFlow: "device-code",
     steps: initialSteps(mode),
     deviceCode: {
       userCode: body.user_code,
@@ -246,12 +278,128 @@ export async function startDeploySession(
   return toSnapshot(session);
 }
 
+/**
+ * Authorization Code variant: no Microsoft call here. The route starts a bound PKCE
+ * attempt for this session; the callback hands the admin's token to
+ * completeDeployLogin(). Only modes that reuse Argus's own app (and its certificate)
+ * are supported; anything else is refused, never switched to Device Code.
+ */
+function startAuthCodeSession(opts: {
+  mode: "create" | "upgrade" | "scope";
+  appName: string;
+  mailbox?: string;
+  mailboxMode?: "existing" | "create";
+  redirectUri: string;
+}): DeploySessionSnapshot {
+  if (!vaultService.get("tenantId") || !vaultService.get("clientId")) {
+    throw new ValidationError(
+      opts.mode === "create"
+        ? "First create Argus's app in Entra ID: generate the certificate, run the setup script, then save the Tenant ID and Client ID it prints."
+        : "Connect Microsoft 365 first: Authorization Code sign-in uses Argus's own app",
+    );
+  }
+  if (!vaultService.get("clientPrivateKey") || !vaultService.get("certThumbprintX5t")) {
+    throw new ValidationError(
+      "Authorization Code sign-in needs Argus's app certificate, and this install only has a client secret. Add a certificate first.",
+    );
+  }
+  const now = Date.now();
+  const steps = initialSteps(opts.mode);
+  steps[0] = { ...steps[0], detail: "Waiting for Microsoft sign-in" };
+  const session: InternalDeploySession = {
+    id: crypto.randomUUID(),
+    mode: opts.mode,
+    phase: "awaiting_login",
+    authFlow: "auth-code",
+    steps,
+    appName: opts.appName,
+    mailbox: opts.mailbox?.trim() || undefined,
+    mailboxMode: opts.mailboxMode ?? "existing",
+    redirectUri: opts.redirectUri,
+    deviceCodeSecret: "",
+    createdAtMs: now,
+    expiresAtMs: now + AUTH_CODE_LOGIN_MS,
+    lastPollMs: 0,
+    adopt: opts.mode === "create",
+  };
+  store().set(session.id, session);
+  return toSnapshot(session);
+}
+
+/** Retain only the public sign-in URL, never the PKCE verifier or access token. */
+export function setDeployAuthorizeUrl(sessionId: string, url: string): void {
+  const session = store().get(sessionId);
+  if (session?.authFlow === "auth-code" && session.phase === "awaiting_login") session.authorizeUrl = url;
+}
+
+/** The Authorization Code callback verified the admin: run the pipeline with their token. */
+export async function completeDeployLogin(
+  sessionId: string,
+  accessToken: string,
+  deps: ProvisionerDeps = {},
+): Promise<DeploySessionSnapshot> {
+  const session = store().get(sessionId);
+  if (!session) throw new NotFoundError(`Deploy session ${sessionId} not found`);
+  if (session.authFlow !== "auth-code" || session.phase !== "awaiting_login" || session.pipelineStarted) {
+    throw new ValidationError("This deployment is not waiting for a Microsoft sign-in");
+  }
+  if (Date.now() > session.expiresAtMs) {
+    failDeployLogin(sessionId, "Microsoft sign-in took too long. Start again.");
+    throw new ValidationError("Microsoft sign-in took too long. Start again.");
+  }
+  setStep(session, "login", { status: "done", detail: "Admin sign-in verified" });
+  session.phase = "running";
+  session.pipelineStarted = true;
+  const p = runProvisioningPipeline(session, accessToken, deps);
+  if (deps.waitForPipeline) await p;
+  else void p;
+  return toSnapshot(session);
+}
+
+/** The Authorization Code sign-in failed (denied, bad code, exchange error). */
+export function failDeployLogin(sessionId: string, message: string): void {
+  const session = store().get(sessionId);
+  if (!session || session.phase !== "awaiting_login") return;
+  session.phase = "failed";
+  session.error = message;
+  setStep(session, "login", { status: "error", detail: message });
+}
+
+/** The certificate already in the vault (adopt), shaped like a freshly generated one. */
+function vaultCert(): GeneratedCert {
+  const privateKeyPem = vaultService.get("clientPrivateKey");
+  const x5t = vaultService.get("certThumbprintX5t");
+  const certPem = vaultService.get("certPublicPem");
+  if (!privateKeyPem || !x5t || !certPem) {
+    throw new GraphStepError("Argus's app certificate is missing from the vault. Generate it again and re-run the setup script.");
+  }
+  const der = Buffer.from(certPem.replace(/-----[^-]+-----|\s/g, ""), "base64");
+  return {
+    privateKeyPem,
+    certPem,
+    certDerBase64: der.toString("base64"),
+    thumbprintSha1Hex: vaultService.get("certThumbprint") ?? "",
+    x5t,
+    x5tS256: "",
+    keyId: "",
+    notBeforeIso: "",
+    notAfterIso: vaultService.get("certExpiresAt") ?? "",
+  };
+}
+
 class GraphStepError extends Error {
   readonly correlationId?: string;
   constructor(message: string, correlationId?: string) {
     super(message);
     this.correlationId = correlationId;
   }
+}
+
+/** Remember what was applied (shown on the Microsoft 365 page) and audit it. */
+function saveMailScope(scope: SenderScopeResult): void {
+  const cfg = (integrationsDao.findByProvider("microsoft365")?.config ?? {}) as Record<string, unknown>;
+  integrationsDao.upsert("microsoft365", { config: { ...cfg, mailScope: { ...scope, appliedAt: new Date().toISOString() } } });
+  auditDao.record({ action: "mail_scope_applied", provider: "microsoft365", outcome: "success", detail: { ...scope } });
 }
 
 async function graphReq(
@@ -294,6 +442,20 @@ async function runProvisioningPipeline(
 
   let activeStep: DeployStepId = "tenant";
   try {
+    if (session.mode === "scope") {
+      // Existing install or a changed sender: only (re)apply the sender-mailbox limit.
+      activeStep = "mailscope";
+      setStep(session, "mailscope", { status: "running" });
+      const appId = vaultService.get("clientId") ?? "";
+      const sp = await must(`/servicePrincipals?$filter=appId eq '${appId}'&$select=id`);
+      const spId = (sp.json.value as Array<{ id: string }> | undefined)?.[0]?.id;
+      if (!spId) throw new GraphStepError("Argus's app has no service principal in this tenant");
+      const scope = await applySenderScope(graphBetaCall(accessToken, f), { spId, senders: configuredSenders() });
+      saveMailScope(scope);
+      setStep(session, "mailscope", { status: "done", detail: `Limited to ${scope.senders.join(", ")} (active within 2 hours)` });
+      session.phase = "succeeded";
+      return;
+    }
     // 1. Discover tenant + signed-in admin + candidate mailboxes
     setStep(session, "tenant", { status: "running" });
     const orgRes = await must("/organization?$select=id,displayName,verifiedDomains");
@@ -312,6 +474,10 @@ async function runProvisioningPipeline(
     const onmicrosoftDomain =
       org.verifiedDomains?.find((d) => d.isInitial)?.name ??
       org.verifiedDomains?.find((d) => d.name.toLowerCase().endsWith(".onmicrosoft.com"))?.name;
+
+    if (session.authFlow === "auth-code" && org.id !== vaultService.get("tenantId")) {
+      throw new GraphStepError(`Signed in to tenant ${org.id}, but Argus's app belongs to ${vaultService.get("tenantId")}`);
+    }
 
     const meRes = await graphReq(f, accessToken, "/me?$select=id,displayName,mail,userPrincipalName");
     const me = meRes.json as { id?: string; displayName?: string; mail?: string; userPrincipalName?: string };
@@ -343,10 +509,10 @@ async function runProvisioningPipeline(
     // 2. Generate X.509 certificate locally
     activeStep = "cert";
     setStep(session, "cert", { status: "running" });
-    const cert = generateSelfSignedCert({ commonName: session.appName });
+    const cert = session.adopt ? vaultCert() : generateSelfSignedCert({ commonName: session.appName });
     setStep(session, "cert", {
       status: "done",
-      detail: `SHA-1 ${cert.thumbprintSha1Hex.slice(0, 12)}… · expires ${cert.notAfterIso.slice(0, 10)}`,
+      detail: `${session.adopt ? "Using the app's certificate · " : ""}SHA-1 ${cert.thumbprintSha1Hex.slice(0, 12)}… · expires ${cert.notAfterIso.slice(0, 10)}`,
     });
 
     // 3. Create or upgrade Entra App Registration
@@ -367,7 +533,7 @@ async function runProvisioningPipeline(
 
     let appId = "";
     let appDisplayName = session.appName;
-    if (session.mode === "upgrade") {
+    if (session.mode === "upgrade" || session.adopt) {
       const existingClientId = (vaultService.get("clientId") ?? "").trim().replace(/'/g, "''");
       const existingRes = await must(`/applications?$filter=appId eq '${existingClientId}'&$select=id,appId,displayName,keyCredentials,requiredResourceAccess`);
       const existing = (existingRes.json.value as Array<{
@@ -386,8 +552,9 @@ async function runProvisioningPipeline(
       );
       await must(`/applications/${existing.id}`, {
         method: "PATCH",
+        // Adopt keeps the operator's certificate as is; upgrade adds the new one.
         body: JSON.stringify({
-          keyCredentials: [...(existing.keyCredentials ?? []), keyCredential],
+          ...(session.adopt ? {} : { keyCredentials: [...(existing.keyCredentials ?? []), keyCredential] }),
           requiredResourceAccess: mergedRra,
         }),
       });
@@ -399,8 +566,8 @@ async function runProvisioningPipeline(
         body: JSON.stringify({
           displayName: session.appName,
           signInAudience: "AzureADMyOrg",
-          // Admin-consent callback + Microsoft sign-in callback (same origin).
-          web: { redirectUris: [session.redirectUri, session.redirectUri.replace(AUTHORIZE_CALLBACK_PATH, SIGNIN_CALLBACK_PATH)] },
+          // Admin-consent callback.
+          web: { redirectUris: [session.redirectUri] },
           keyCredentials: [keyCredential],
           requiredResourceAccess: buildRequiredResourceAccess([], GRAPH_APP_ID, roles.map((r) => r.id)),
         }),
@@ -462,117 +629,7 @@ async function runProvisioningPipeline(
       detail: `${granted.length}/${scopes.length} Graph permissions granted`,
     });
 
-    // 6. Seed recipient_groups in SQLite. Entra Security Groups are created/linked
-    // only when the operator opted in to directory writes (H2); otherwise local.
-    activeStep = "groups";
-    setStep(session, "groups", { status: "running" });
-    const allowDirectoryWrites = directoryWritesEnabled();
-    const existingEntraByName = new Map<string, { id: string; displayName: string }>();
-    const existingGroupsRes = allowDirectoryWrites
-      ? await graphReq(f, accessToken, "/groups?$select=id,displayName&$top=100")
-      : { ok: false, status: 0, json: {} as Record<string, unknown>, correlationId: undefined };
-    if (existingGroupsRes.ok && Array.isArray(existingGroupsRes.json.value)) {
-      for (const g of existingGroupsRes.json.value as Array<{ id?: string; displayName?: string }>) {
-        if (g.id && g.displayName) {
-          existingEntraByName.set(g.displayName.toLowerCase(), { id: g.id, displayName: g.displayName });
-        }
-      }
-    }
-
-    const provisionedGroups: Array<{ id: string; name: string; entraLinked: boolean }> = [];
-    for (const spec of STANDARD_RECIPIENT_GROUPS) {
-      let entraGroupId: string | null = existingEntraByName.get(spec.name.toLowerCase())?.id ?? null;
-      let entraDisplayName: string | null = existingEntraByName.get(spec.name.toLowerCase())?.displayName ?? null;
-      let groupErr: string | null = null;
-
-      if (!entraGroupId && allowDirectoryWrites) {
-        const createdGroupRes = await graphReq(f, accessToken, "/groups", {
-          method: "POST",
-          body: JSON.stringify({
-            displayName: spec.name,
-            description: spec.description,
-            mailEnabled: false,
-            securityEnabled: true,
-            mailNickname: toMailNickname(spec.name),
-          }),
-        });
-        if (createdGroupRes.ok && typeof createdGroupRes.json.id === "string") {
-          entraGroupId = createdGroupRes.json.id;
-          entraDisplayName =
-            typeof createdGroupRes.json.displayName === "string" ? createdGroupRes.json.displayName : spec.name;
-        } else {
-          const errObj = createdGroupRes.json.error as { message?: string } | undefined;
-          groupErr = errObj?.message ?? `Entra group creation returned HTTP ${createdGroupRes.status}`;
-        }
-      }
-
-      if (entraGroupId && me.id && allowDirectoryWrites) {
-        const addMemberRes = await graphReq(
-          f,
-          accessToken,
-          `/groups/${encodeURIComponent(entraGroupId)}/members/$ref`,
-          {
-            method: "POST",
-            body: JSON.stringify({
-              "@odata.id": `https://graph.microsoft.com/v1.0/directoryObjects/${me.id}`,
-            }),
-          },
-        );
-        const addErr = (addMemberRes.json.error as { message?: string } | undefined)?.message;
-        if (!addMemberRes.ok && !isAlreadyAssignedError(addMemberRes.status, addErr)) {
-          groupErr = addErr ?? `Could not add signed-in admin to group (${addMemberRes.status})`;
-        }
-      }
-
-      const adminMember =
-        entraGroupId && meAddress.includes("@")
-          ? [{ id: me.id, displayName: me.displayName ?? meAddress, email: meAddress, source: "entra" as const }]
-          : [];
-      const localExisting = recipientGroupsDao.findByName(spec.name);
-      const saved = localExisting
-        ? (recipientGroupsDao.update(localExisting.id, {
-            ...(entraGroupId
-              ? {
-                  entraGroupId,
-                  entraDisplayName: entraDisplayName ?? spec.name,
-                  managedByArgus: localExisting.managedByArgus || Boolean(entraGroupId),
-                  lastSyncedAt: new Date().toISOString(),
-                  lastSyncError: null,
-                }
-              : { lastSyncError: groupErr }),
-            ...(entraGroupId && localExisting.cachedEntraMembers.length === 0 && adminMember.length > 0
-              ? { cachedEntraMembers: adminMember }
-              : {}),
-          }) ?? localExisting)
-        : recipientGroupsDao.create({
-            name: spec.name,
-            description: spec.description,
-            entraGroupId,
-            entraDisplayName,
-            managedByArgus: Boolean(entraGroupId),
-            staticMembers: [],
-            cachedEntraMembers: adminMember,
-            lastSyncedAt: entraGroupId ? new Date().toISOString() : null,
-            lastSyncError: groupErr,
-          });
-      provisionedGroups.push({
-        id: saved.id,
-        name: saved.name,
-        entraLinked: Boolean(entraGroupId),
-      });
-    }
-    const entraGroupCount = provisionedGroups.filter((g) => g.entraLinked).length;
-    setStep(session, "groups", {
-      status: "done",
-      detail:
-        entraGroupCount > 0
-          ? `${entraGroupCount}/${provisionedGroups.length} Entra ID groups ready${me.id ? " (signed-in admin added)" : ""}`
-          : allowDirectoryWrites
-            ? `${provisionedGroups.length} local recipient groups ready (Entra group sync skipped)`
-            : `${provisionedGroups.length} local recipient groups ready (Manage Entra groups is off)`,
-    });
-
-    // 7. Create or activate dedicated Exchange Shared Mailbox automatically (fallback to admin mailbox if blocked)
+    // 6. Create or activate dedicated Exchange Shared Mailbox automatically (fallback to admin mailbox if blocked)
     activeStep = "mailbox";
     setStep(session, "mailbox", { status: "running" });
     let resolvedMailbox = "";
@@ -645,7 +702,7 @@ async function runProvisioningPipeline(
         })
       : undefined;
 
-    // 8. Store encrypted keys in vault + verify live cert auth (retry for key propagation)
+    // 7. Store encrypted keys in vault + verify live cert auth (retry for key propagation)
     activeStep = "vault";
     setStep(session, "vault", { status: "running" });
     vaultService.set("tenantId", org.id);
@@ -657,10 +714,7 @@ async function runProvisioningPipeline(
     vaultService.set("certExpiresAt", cert.notAfterIso);
     if (resolvedMailbox) vaultService.set("mailbox", resolvedMailbox);
     const currentSettings = settingsDao.get();
-    const settingsPatch: { globalRecipients?: string[]; fromAddress?: string } = {};
-    if (meAddress.includes("@") && currentSettings.globalRecipients.length === 0) {
-      settingsPatch.globalRecipients = [meAddress];
-    }
+    const settingsPatch: { fromAddress?: string } = {};
     if (resolvedMailbox && (!currentSettings.fromAddress || mailboxCreated)) {
       settingsPatch.fromAddress = resolvedMailbox;
     }
@@ -683,7 +737,7 @@ async function runProvisioningPipeline(
     }
 
     auditDao.record({
-      action: session.mode === "upgrade" ? "azure_cert_upgrade" : "azure_one_click_deploy",
+      action: session.mode === "upgrade" ? "azure_cert_upgrade" : session.adopt ? "azure_app_adopted" : "azure_one_click_deploy",
       provider: "microsoft365",
       outcome: missingScopes.length === 0 ? "success" : "partial",
       detail: {
@@ -691,7 +745,6 @@ async function runProvisioningPipeline(
         clientId: appId,
         certThumbprint: cert.thumbprintSha1Hex,
         grantedCount: granted.length,
-        entraGroupsCount: entraGroupCount,
         mailbox: resolvedMailbox || null,
         mailboxCreated,
         ...(mailboxNote ? { mailboxNote } : {}),
@@ -706,6 +759,20 @@ async function runProvisioningPipeline(
         ? "Encrypted keys saved & certificate auth verified live"
         : "Saved encrypted keys (Entra key propagation may take a few seconds)",
     });
+
+    // 8. Limit the app to its sender mailbox(es): read bounces there, nowhere else.
+    // Not fatal: the deploy works without it, and the Microsoft 365 page offers it again.
+    activeStep = "mailscope";
+    setStep(session, "mailscope", { status: "running" });
+    try {
+      const scope = await applySenderScope(graphBetaCall(accessToken, f), { spId, senders: configuredSenders() });
+      saveMailScope(scope);
+      setStep(session, "mailscope", { status: "done", detail: `Limited to ${scope.senders.join(", ")} (active within 2 hours)` });
+    } catch (scopeErr) {
+      const msg = scopeErr instanceof Error ? scopeErr.message : String(scopeErr);
+      auditDao.record({ action: "mail_scope_applied", provider: "microsoft365", outcome: "error", detail: { error: msg } });
+      setStep(session, "mailscope", { status: "done", detail: `Skipped: ${msg}. You can apply it later on the Microsoft 365 page.` });
+    }
 
     const mailboxExists = Boolean(
       resolvedMailbox &&
@@ -732,7 +799,6 @@ async function runProvisioningPipeline(
       grantedCount: granted.length,
       missingScopes,
       candidateMailboxes,
-      provisionedGroups,
     };
     session.phase = "succeeded";
   } catch (err) {
@@ -743,7 +809,7 @@ async function runProvisioningPipeline(
     session.error = message;
     session.correlationId = cid;
     auditDao.record({
-      action: session.mode === "upgrade" ? "azure_cert_upgrade" : "azure_one_click_deploy",
+      action: session.mode === "upgrade" ? "azure_cert_upgrade" : session.adopt ? "azure_app_adopted" : "azure_one_click_deploy",
       provider: "microsoft365",
       outcome: "error",
       detail: { step: activeStep, error: message, ...(cid ? { correlationId: cid } : {}) },
@@ -759,6 +825,11 @@ export async function pollDeploySession(
   if (!session) throw new NotFoundError(`Deploy session ${sessionId} not found`);
 
   if (session.phase !== "awaiting_login") {
+    return toSnapshot(session);
+  }
+  if (session.authFlow === "auth-code") {
+    // Completion comes from the web callback only; polling just reports progress.
+    if (Date.now() > session.expiresAtMs) failDeployLogin(sessionId, "Microsoft sign-in took too long. Start again.");
     return toSnapshot(session);
   }
   if (Date.now() > session.expiresAtMs) {

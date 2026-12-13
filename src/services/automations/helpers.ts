@@ -7,67 +7,6 @@ import {
   AUTOMATION_DEFAULT_TEXT,
 } from "@/services/report-engine/automation-template";
 
-export const MICROSOFT_TENANT_APP_OWNER_ID = "f8cdef31-a31e-4b4a-93e4-5f571e91255a";
-export const GLOBAL_ADMIN_ROLE_TEMPLATE_ID = "62e90394-69f5-4237-9190-012177145e10";
-
-export function asStringList(val: unknown, fallback: string[] = []): string[] {
-  if (Array.isArray(val)) {
-    return val
-      .map((x) => String(x ?? "").trim())
-      .filter(Boolean);
-  }
-  if (typeof val === "string") {
-    return val
-      .split(/[\n,;]+/)
-      .map((x) => x.trim())
-      .filter(Boolean);
-  }
-  return fallback;
-}
-
-export function asNumber(val: unknown, fallback: number, min = 0): number {
-  const n = typeof val === "number" ? val : Number(val);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.max(min, Math.round(n));
-}
-
-export function asBoolean(val: unknown, fallback: boolean): boolean {
-  if (typeof val === "boolean") return val;
-  if (val === "true") return true;
-  if (val === "false") return false;
-  return fallback;
-}
-
-export function asString(val: unknown, fallback = ""): string {
-  return typeof val === "string" && val.trim() ? val.trim() : fallback;
-}
-
-/**
- * Whole days since `iso`, or null when the date is unknown. Graph reports a never-set
- * DateTimeOffset as "0001-01-01T00:00:00Z" (e.g. an Intune device that has never synced),
- * so any pre-1970 date is treated as unknown. Callers must read null as "don't act".
- */
-export function daysSinceIso(iso: string | null | undefined, nowMs = Date.now()): number | null {
-  if (!iso) return null;
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts) || ts < 0) return null;
-  return Math.floor((nowMs - ts) / 86_400_000);
-}
-
-export function latestIso(...dates: Array<string | null | undefined>): string | null {
-  let best: string | null = null;
-  let bestMs = -Infinity;
-  for (const d of dates) {
-    if (!d) continue;
-    const ms = Date.parse(d);
-    if (!Number.isNaN(ms) && ms > bestMs) {
-      bestMs = ms;
-      best = d;
-    }
-  }
-  return best;
-}
-
 export function escapeHtml(raw: string): string {
   return raw
     .replace(/&/g, "&amp;")
@@ -102,8 +41,6 @@ export function renderAutomationRunHtml(
       Pick<AutomationAction, "targetType" | "targetLabel" | "actionType" | "status" | "reason" | "errorMessage">
     >;
   },
-  /** The operator-editable automation template; the shipped default when omitted. */
-  template?: { subject: string; htmlBody: string; textBody: string | null },
 ): { subject: string; html: string; text: string } {
   const { organizationName, policyName, definition, run, actions } = opts;
   const modeLabel =
@@ -170,12 +107,7 @@ export function renderAutomationRunHtml(
     timestamp: run.startedAt,
   };
 
-  const tpl = template ?? {
-    subject: AUTOMATION_DEFAULT_SUBJECT,
-    htmlBody: AUTOMATION_DEFAULT_HTML,
-    textBody: AUTOMATION_DEFAULT_TEXT,
-  };
-  const body = render(tpl.htmlBody, vars, { actionsTable });
+  const body = render(AUTOMATION_DEFAULT_HTML, vars, { actionsTable });
   const html = /<html/i.test(body)
     ? body
     : `<!DOCTYPE html>
@@ -185,7 +117,7 @@ export function renderAutomationRunHtml(
 ${body}
 </body>
 </html>`;
-  const subject = renderPlain(tpl.subject, vars).replace(/[\r\n]+/g, " ").trim();
-  const text = renderPlain(tpl.textBody ?? AUTOMATION_DEFAULT_TEXT, { ...vars, actionsText });
+  const subject = renderPlain(AUTOMATION_DEFAULT_SUBJECT, vars).replace(/[\r\n]+/g, " ").trim();
+  const text = renderPlain(AUTOMATION_DEFAULT_TEXT, { ...vars, actionsText });
   return { subject, html, text };
 }

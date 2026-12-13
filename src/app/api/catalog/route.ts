@@ -1,12 +1,12 @@
-import { listReports, getQuarantinedPlugins } from "@/services/reports/registry";
+import { listCatalogReports, getQuarantinedPlugins } from "@/services/reports/registry";
 import { ok, fail } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/catalog — available report plugins with metadata (PRD §10). */
+/** GET /api/catalog — available report plugins with metadata (PRD §10). Hidden retirees are excluded (saved jobs still resolve them). */
 export async function GET() {
   try {
-    const catalog = listReports().map((r) => ({
+    const catalog = listCatalogReports().map((r) => ({
       id: r.id,
       version: r.version ?? "1.0.0",
       name: r.name,
@@ -17,8 +17,8 @@ export async function GET() {
       tags: r.tags ?? [],
       maturity: r.maturity ?? "stable",
       recommendedSchedule: r.recommendedSchedule ?? "weekly",
-      recommendedGroup: r.recommendedGroup ?? null,
       usageConcealmentNote: Boolean(r.usageConcealmentNote),
+      prerequisites: r.prerequisites ?? [],
       source: r.source ?? "builtin",
       service: r.service ?? "Microsoft 365",
       icon: r.icon ?? "graph",
