@@ -7,12 +7,11 @@ import {
   collectGraphWrites,
   splitPath,
 } from "@/plugins/graph-schema/check";
-import { GRAPH_ROUTES, GRAPH_WRITE_ROUTES } from "@/plugins/graph-schema/routes";
+import { GRAPH_ROUTES, GRAPH_WRITE_ROUTES, type GraphApiFields } from "@/plugins/graph-schema/routes";
 import GRAPH_FIELDS from "@/plugins/graph-schema/graph-fields.generated.json";
 import { AUTOMATION_TARGET_TYPES } from "@/services/automations/target-types";
 
-type Generated = Record<"v1.0" | "beta", { types: Record<string, Record<string, string>>; enums: Record<string, string[]> }>;
-const GENERATED = GRAPH_FIELDS as Generated;
+const GENERATED = GRAPH_FIELDS as Record<"v1.0" | "beta", GraphApiFields>;
 /** v1.0 field names by type. */
 const FIELDS = Object.fromEntries(Object.entries(GENERATED["v1.0"].types).map(([t, f]) => [t, Object.keys(f)]));
 
@@ -120,12 +119,17 @@ describe("Graph write check", () => {
   test("an unknown write route, a body on a call that takes none, and a wrong action parameter fail", () => {
     expect(write({ method: "PUT", path: "/users/{id}" })[0]).toContain("is not in src/plugins/graph-schema/routes.ts");
     expect(write({ method: "POST", path: "/users/{id}/revokeSignInSessions", body: { force: true } })).toEqual([
-      "a.yaml: POST /users/{id}/revokeSignInSessions takes no body",
+      "a.yaml: this call takes no body (POST /users/{id}/revokeSignInSessions)",
     ]);
     expect(write({ method: "POST", path: "/users/{id}/revokeSignInSessions", body: {} })).toEqual([]);
     expect(write({ method: "POST", path: "/identityProtection/riskyUsers/confirmCompromised", body: { userId: ["1"] } })).toEqual([
       'a.yaml: "userId" is not a parameter of this action (POST /identityProtection/riskyUsers/confirmCompromised)',
     ]);
+  });
+
+  test("only real value-tree expressions skip the check: a mistyped $if is checked like a literal", () => {
+    expect(write({ path: "/users/{id}", body: { accountEnabled: { $if: [], then: true, else: false } } })).toEqual([]);
+    expect(write({ path: "/users/{id}", body: { accountEnabled: { $iff: [], then: true } } })[0]).toContain('"accountEnabled" must be true or false');
   });
 
   test("@odata.type picks one of the route's types", () => {

@@ -79,7 +79,14 @@ export const GRAPH_ROUTES: GraphRoute[] = [
 /** The kind of value a field or action parameter takes (see `graph-fields.generated.json`). */
 export type GraphFieldKind = "string" | "boolean" | "number" | "array" | "object" | "any";
 
-export type GraphMethod = "POST" | "PATCH" | "PUT" | "DELETE";
+// The methods the automation loader accepts (`yaml-automations.ts`).
+export type GraphMethod = "POST" | "PATCH" | "DELETE";
+
+/** One API's entry in `graph-fields.generated.json`: each type's fields, and the enums they use. */
+export interface GraphApiFields {
+  types: Record<string, Record<string, string>>;
+  enums: Record<string, string[]>;
+}
 
 /**
  * Every Graph write (`apply.writes` and action `rollback`s) in a built-in or community

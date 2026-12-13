@@ -34,6 +34,11 @@ function isComputed(v: unknown): v is { $: Record<string, unknown> } {
   return v !== null && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 1 && "$" in (v as object);
 }
 
+/** A value-tree expression (`{ $: … }`, `$if`, `$merge`): its value is only known at run time. */
+export function isValueExpression(v: unknown): boolean {
+  return isComputed(v) || isBranch(v) || isMerge(v);
+}
+
 /** Validate a tree's computed values; returns the tree ready for `renderValue`, or the problems found. */
 export function compileValueTree(tree: ValueTree, path = "value"): { tree: unknown; errors: string[] } {
   const errors: string[] = [];

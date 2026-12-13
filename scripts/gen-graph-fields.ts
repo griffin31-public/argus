@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
-import { GRAPH_ROUTES, GRAPH_WRITE_ROUTES } from "@/plugins/graph-schema/routes";
+import { GRAPH_ROUTES, GRAPH_WRITE_ROUTES, type GraphApiFields } from "@/plugins/graph-schema/routes";
 
 /**
  * `bun run graph:fields`: reads the Graph type files from `@microsoft/microsoft-graph-types`
@@ -23,12 +23,10 @@ interface TypeInfo {
   ns: string;
 }
 
-interface ApiFields {
-  types: Record<string, Record<string, string>>;
-  enums: Record<string, string[]>;
-}
+/** Sorts entries by key in code-unit order, so the JSON stays stable across machines. */
+const byKey = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : a > b ? 1 : 0);
 
-function readApi(pkg: string, names: string[], required: boolean): ApiFields {
+function readApi(pkg: string, names: string[], required: boolean): GraphApiFields {
   const dts = join(ROOT, "node_modules", "@microsoft", pkg, "microsoft-graph.d.ts");
   if (!existsSync(dts)) throw new Error(`${dts} is missing: run bun install`);
   const source = ts.createSourceFile(dts, readFileSync(dts, "utf8"), ts.ScriptTarget.Latest, false);
@@ -117,16 +115,16 @@ function readApi(pkg: string, names: string[], required: boolean): ApiFields {
     return [...[...it.fields].map(([f, node]): [string, string] => [f, kindOf(node, it.ns)]), ...it.bases.flatMap((b) => allFields(b, seen))];
   }
 
-  const types: ApiFields["types"] = {};
+  const types: GraphApiFields["types"] = {};
   for (const name of names) {
     if (!required && !lookup(interfaces, name, "")) continue;
     // Own fields first: a type's own field wins over an inherited one with the same name.
     const fields: Record<string, string> = {};
     for (const [f, kind] of allFields(name)) if (!(f in fields)) fields[f] = kind;
-    types[name] = Object.fromEntries(Object.entries(fields).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+    types[name] = Object.fromEntries(Object.entries(fields).sort(byKey));
   }
   const used = new Set(Object.values(types).flatMap((t) => Object.values(t).filter((k) => k.startsWith("enum:")).map((k) => k.slice(5))));
-  return { types, enums: Object.fromEntries(Object.entries(enums).filter(([n]) => used.has(n)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) };
+  return { types, enums: Object.fromEntries(Object.entries(enums).filter(([n]) => used.has(n)).sort(byKey)) };
 }
 
 const names = [...new Set([...GRAPH_ROUTES, ...GRAPH_WRITE_ROUTES].flatMap((r) => r.types ?? []))].sort();

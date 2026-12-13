@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { GRAPH_ROUTES, GRAPH_WRITE_ROUTES, type GraphMethod } from "./routes";
+import { isValueExpression } from "@/plugins/tools/values";
+import { GRAPH_ROUTES, GRAPH_WRITE_ROUTES, type GraphApiFields } from "./routes";
 import GRAPH_FIELDS from "./graph-fields.generated.json";
 
 /**
@@ -13,11 +14,7 @@ import GRAPH_FIELDS from "./graph-fields.generated.json";
  */
 
 type Api = "v1.0" | "beta";
-interface ApiFields {
-  types: Record<string, Record<string, string>>;
-  enums: Record<string, string[]>;
-}
-const FIELDS = GRAPH_FIELDS as Record<Api, ApiFields>;
+const FIELDS = GRAPH_FIELDS as Record<Api, GraphApiFields>;
 const ROUTES = new Map(GRAPH_ROUTES.map((r) => [r.path, r]));
 const WRITE_ROUTES = new Map(GRAPH_WRITE_ROUTES.map((r) => [`${r.method} ${r.path}`, r]));
 
@@ -119,7 +116,7 @@ export function checkGraphRead(read: GraphRead): string[] {
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** A value Argus builds at run time (`{{…}}`, `{ $: … }`, `$if`, …): its type is only known then. */
-const isDynamic = (v: unknown) => (typeof v === "string" && v.includes("{{")) || (isObject(v) && Object.keys(v).some((k) => k.startsWith("$")));
+const isDynamic = (v: unknown) => (typeof v === "string" && v.includes("{{")) || isValueExpression(v);
 
 function fits(kind: string, value: unknown, enums: Record<string, string[]>): boolean {
   if (value === null || isDynamic(value)) return true;
@@ -146,15 +143,15 @@ function describeKind(kind: string, enums: Record<string, string[]>): string {
 /** Problems with one write: an unknown route, a body key its type doesn't have, or a literal value that doesn't fit. */
 export function checkGraphWrite(write: GraphWrite): string[] {
   const where = `${write.method} ${write.path}${write.rollback ? ", rollback" : ""}`;
-  const route = WRITE_ROUTES.get(`${write.method as GraphMethod} ${write.path}`);
+  const route = WRITE_ROUTES.get(`${write.method} ${write.path}`);
   if (!route) {
-    return [`${write.file}: Graph write ${write.method} ${write.path} is not in src/plugins/graph-schema/routes.ts (add it to GRAPH_WRITE_ROUTES with its body type)`];
+    return [`${write.file}: Graph write ${where} is not in src/plugins/graph-schema/routes.ts (add it to GRAPH_WRITE_ROUTES with its body type)`];
   }
   const body = write.body;
   if (body === undefined || body === null || isDynamic(body)) return [];
   if (!isObject(body)) return [`${write.file}: the body must be an object (${where})`];
   const keys = Object.keys(body).filter((k) => !k.startsWith("@odata."));
-  if (!route.types && !route.params) return keys.length ? [`${write.file}: ${write.method} ${write.path} takes no body${write.rollback ? " (rollback)" : ""}`] : [];
+  if (!route.types && !route.params) return keys.length ? [`${write.file}: this call takes no body (${where})`] : [];
 
   const { types, enums } = FIELDS[write.api];
   let fields: Record<string, string>;
