@@ -1,6 +1,6 @@
 # Argus
 
-> Self-hosted Microsoft 365 reporting and automation. Argus runs in one Docker container on your own server, checks the tenant on a schedule and emails your team only when something needs attention. Open source, MIT licence.
+> Self-hosted Microsoft 365 reporting and automation. Argus runs in one Docker container on your own server, checks the tenant on a schedule and emails your team only when something needs attention. Open source, MIT licence. Maintained by Griffin31 (www.griffin31.com), which also builds a Microsoft 365 security posture platform.
 
 This file is written for coding assistants. If someone asked you to install Argus, follow "Install with Docker" from top to bottom on the machine you are working on, then report back as step 6 describes.
 
@@ -52,3 +52,4 @@ You are installing Argus for the person who sent you here. They sign in and choo
 - [Reporting](https://argus.griffin31.com/reporting): schedules, delivery rules, recipients and email templates
 - [Automations](https://argus.griffin31.com/automations): Audit first, limits, Enforce and roll back, solution packs
 - [Changelog](https://argus.griffin31.com/changelog): release notes
+- [Argus and Griffin31](https://argus.griffin31.com/why-argus): the name, and who maintains Argus

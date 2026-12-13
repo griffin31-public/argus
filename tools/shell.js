@@ -31,9 +31,10 @@ const cup = '<svg aria-hidden="true" class="icon i-cup" viewBox="0 0 24 24" fill
 const powered = `<p class="powered">Powered by <span class="cup">${cup}&nbsp;caffeine</span> and questionable life choices.</p>`;
 /**
  * @param {string} route @param {string} title @param {string} description @param {string} content
- * @param {{notFound?: boolean}} [options] notFound: no canonical URL, not indexed, served for unknown paths.
+ * @param {{notFound?: boolean, schema?: object}} [options] notFound: no canonical URL, not indexed, served for unknown paths.
+ *   schema: schema.org data for search engines, as JSON-LD (a data block, never executed).
  */
-export function page(route, title, description, content, {notFound = false} = {}) {
+export function page(route, title, description, content, {notFound = false, schema} = {}) {
   const address = notFound ? '' : `\n  <link rel="canonical" href="${origin}${route}">`;
   const robots = notFound ? '\n  <meta name="robots" content="noindex">' : '';
   const links = [['/reporting','Reporting'],['/automations','Automations'],['/security','Security'],['/catalog','Catalog']];
@@ -45,6 +46,7 @@ export function page(route, title, description, content, {notFound = false} = {}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">${address}${robots}
+  <meta name="author" content="Griffin31">${schema ? `\n  <script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>` : ''}
   <meta name="theme-color" content="#101c3d">
   <meta name="color-scheme" content="light dark">
   <meta property="og:type" content="website">

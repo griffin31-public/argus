@@ -12,14 +12,20 @@ export async function pages() {
     ...Object.fromEntries(guides.map((g,i)=>[`${g.slug}.html`,page('/'+g.slug, `${g.name} · Argus`, g.description, guidePage(g,i))])),
     'catalog.html': page('/catalog','Report and automation catalog · Argus','Browse Microsoft 365 checks and automation policies. See permissions, prerequisites and risk before you start.',inventory),
     'index.html': page('/', 'Argus: self-hosted Microsoft 365 reporting',
-      'Scheduled Microsoft 365 checks that email your team only when something needs attention, plus audit-first automations. Self-hosted and open source.', home),
+      'Scheduled Microsoft 365 checks that email your team only when something needs attention, plus audit-first automations. Self-hosted and open source.', home,
+      {schema: {
+        '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Argus', url: 'https://argus.griffin31.com/',
+        description: 'Self-hosted reporting and automation for Microsoft 365.', applicationCategory: 'BusinessApplication',
+        license: 'https://opensource.org/licenses/MIT', isAccessibleForFree: true,
+        publisher: {'@type': 'Organization', name: 'Griffin31', url: 'https://www.griffin31.com/'},
+      }}),
     'why-argus.html': page('/why-argus', 'Why Argus? The hundred-eyed watchman · Argus',
       'Argus is named after Argus Panoptes, the hundred-eyed watchman of Greek myth who never closed all his eyes at once.', await read('why-argus')),
     'disclaimer.html': page('/disclaimer', 'Disclaimer · Argus',
       'Argus is provided as is, without warranty. Read the licence, tenant responsibilities and data-handling considerations.', await read('disclaimer')),
     'changelog.html': page('/changelog', 'Changelog · Argus',
       'What changed in the latest Argus releases, and what’s coming next.', await changelog()),
-    // Vercel serves 404.html for unknown paths; the local preview does the same.
+    // Azure Static Web Apps serves 404.html for unknown paths (staticwebapp.config.json); so does the local preview.
     '404.html': page('/404', 'Page not found · Argus', 'This page doesn’t exist, or it was moved or deleted.', notFound, {notFound: true}),
   };
 }

@@ -208,3 +208,22 @@ test('motion reuses the app keyframes, animates only transform and opacity, and 
   // Light: no libraries, and the shared stylesheet and script stay small.
   expect(css.length + js.length).toBeLessThan(40_000);
 });
+
+test('Griffin31 is credited on why-argus, in llms.txt and in page metadata, never in the hero', async () => {
+  const html = await render();
+  for (const [file, page] of Object.entries(html)) expect(page, file).toContain('<meta name="author" content="Griffin31">');
+  const why = html['why-argus.html'];
+  expect(why).toContain('<h2 id="griffin31-h">Argus and Griffin31</h2>');
+  expect(why).toContain('<a href="https://www.griffin31.com/">Visit griffin31.com</a>');
+  expect(why.split('id="griffin31"')[1].split('</section>')[0]).not.toMatch(/\bAI\b/);
+  const home = html['index.html'];
+  const [, json] = home.match(/<script type="application\/ld\+json">(.*?)<\/script>/) || [];
+  const schema = JSON.parse(json);
+  expect(schema['@type']).toBe('SoftwareApplication');
+  expect(schema.publisher).toEqual({'@type': 'Organization', name: 'Griffin31', url: 'https://www.griffin31.com/'});
+  expect(Object.values(html).filter(page => page.includes('application/ld+json'))).toHaveLength(1);
+  // The hero and closing panel stay about Argus.
+  expect(home.split('id="how"')[0].split('<main')[1].includes('Griffin31')).toBe(false);
+  expect(home.split('id="closing"')[1].split('</section>')[0].includes('Griffin31')).toBe(false);
+  expect(await read('llms.txt')).toContain('Maintained by Griffin31 (www.griffin31.com)');
+});
