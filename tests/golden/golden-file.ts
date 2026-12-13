@@ -7,7 +7,7 @@ import { expect } from "bun:test";
  * Run with GOLDEN_UPDATE=1 to (re)write the files after an intended change, then
  * review the diff like any other code change.
  */
-export function expectGolden(kind: "reports" | "automations", name: string, actual: unknown): void {
+export function expectGolden(kind: "reports" | "automations" | "emails", name: string, actual: unknown): void {
   const file = join(import.meta.dir, kind, `${name}.json`);
   const normalized = JSON.parse(JSON.stringify(actual)) as unknown;
   if (process.env.GOLDEN_UPDATE === "1") {

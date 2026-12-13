@@ -16,6 +16,11 @@ fi
 
 # Only the web/all container migrates; the worker waits for it to be healthy.
 if [ "${ARGUS_PROCESS_ROLE:-all}" != "worker" ]; then
+  # A new database on an upgrade usually means the data is still in the old
+  # Docker volume, which install.sh moves into ./data.
+  if [ ! -s "${ARGUS_DB_PATH:-/app/data/argus.db}" ]; then
+    echo "[argus] Starting with a new, empty database. Used Argus before? Your data may still be in the old Docker volume argus_argus-data: stop Argus and run ./install.sh, which moves it (INSTALL.md, \"Moving from an older install\")."
+  fi
   bun run db:migrate
   bun run db:seed
 fi
