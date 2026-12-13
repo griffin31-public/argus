@@ -1,9 +1,7 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
 import { BarStatus, type BarTone } from "@/components/ui/bar-status";
-import { IconMicrosoft365 } from "@/components/icons";
-import { integrationStatus, INTEGRATIONS_SETTINGS, type IntegrationHealth, type M365_INTEGRATIONS } from "@/lib/integration-settings";
+import { integrationStatus, type IntegrationHealth } from "@/lib/integration-settings";
 
 const TONES: Record<ReturnType<typeof integrationStatus>["tone"], BarTone> = {
   neutral: "muted",
@@ -16,21 +14,6 @@ const TONES: Record<ReturnType<typeof integrationStatus>["tone"], BarTone> = {
 export function IntegrationStatusBadge({ configured, health, testId }: { configured: boolean; health: IntegrationHealth; testId?: string }) {
   const { label, tone } = integrationStatus(configured, health);
   return <BarStatus tone={TONES[tone]} testId={testId}>{label}</BarStatus>;
-}
-
-export function IntegrationDetail({ integration, children }: { integration: (typeof M365_INTEGRATIONS)[number]; children: ReactNode }) {
-  return (
-    <div className="space-y-4" data-testid={`${integration.id}-integration-detail`}>
-      <div className="space-y-2">
-        <Link href={INTEGRATIONS_SETTINGS} className="text-xs font-medium text-primary hover:underline">← All integrations</Link>
-        <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-fg">
-          <IconMicrosoft365 className="h-5 w-5 shrink-0" />
-          {integration.title}
-        </h2>
-      </div>
-      {children}
-    </div>
-  );
 }
 
 export function ConnectionPanel({

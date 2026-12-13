@@ -20,7 +20,7 @@ on Settings.
 | **Pulse page** | Dashboard | Morning check: what needs a look (or the `AllClear` card), tenant trend, and what runs next. Links into Jobs and Activity; clicking an item opens the side panel. |
 | **List page** | Many things of one kind: Jobs, Users & roles, Groups, Activity | One line saying what the page is for, `New …` / `+ Add …` button top right (when items are created there), one full-width table. Clicking a row opens the side panel (or `/runs/:id` for a run row on Activity). |
 | **Detail page** | One investigation | A card with what it is and its actions (main action `solid`, last on the right), then the latest result, then a full-width table of runs. A run opens in the side panel. |
-| **Settings page** | One-off settings: Settings, Backups, Integrations | Titled groups of **rows**. Each row: name on the left, its current value in grey (a status is a `BarStatus`), `›` on the right. Clicking a row opens the side panel (Integrations rows open the integration's own page). |
+| **Settings page** | One-off settings: Settings, Backups, Integrations | Titled groups of **rows**. Each row: name on the left, its current value in grey (a status is a `BarStatus`), `›` on the right. Clicking a row opens the side panel, Integrations too. |
 | **Catalog** | Everything Argus can run | `TabBar` for the kind (Everything / Reports / Automations), the search field on its own full-width line, one line of filter dropdowns, then the count, `Solution packs`, sort and view. Cards two to a row (the one exception to one column). A card opens its details in the side panel; Solution packs open in the side panel too, stacked. No filter sidebar. |
 
 Pages are full width. No tabs inside a page; split into rows or sidebar entries instead.
@@ -41,6 +41,10 @@ Every page can carry one plain line under its title that says what it is for
 
 Every add and every edit happens in the side panel (`SidePanel` in `src/components/ui/side-panel.tsx`),
 never in a form on the page and never on a separate edit page.
+
+Owner decision, fixed: an integration opens in the side panel from its row on Integrations
+(`/settings/integrations?open=<id>`), never on a page of its own. The old
+`/settings/integrations/<id>` addresses (and Microsoft's consent returns) only redirect there.
 
 - Opens from the right over the page on the panel colour (`bg-surface-2`); Esc, backdrop click
   and ✕ close it.

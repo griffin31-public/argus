@@ -1,13 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { IconMicrosoft365 } from "@/components/icons";
 import Link from "next/link";
 import { Button, Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
-import { integrationStatus, M365_INTEGRATIONS, type IntegrationHealth } from "@/lib/integration-settings";
+import { SidePanel } from "@/components/ui/side-panel";
+import { dedicatedConsentMessage, integrationStatus, INTEGRATIONS_SETTINGS, M365_INTEGRATIONS, type IntegrationHealth } from "@/lib/integration-settings";
 import { IntegrationStatusBadge } from "./integration-layout";
+import { ReportingIntegration } from "./reporting-integration";
+import { DedicatedIntegration } from "./dedicated-integration";
 
 interface VaultStatus {
   configured: boolean;
@@ -26,14 +29,41 @@ async function load<T>(path: string): Promise<T> {
   return body.data as T;
 }
 
+const panelHref = (id: string) => `${INTEGRATIONS_SETTINGS}?open=${id}`;
+
 const LEGACY_FRAGMENTS: Record<string, string> = {
-  "#integrations-section-reporting": M365_INTEGRATIONS[0].href,
-  "#integrations-section-automation": M365_INTEGRATIONS[1].href,
-  "#integrations-section-agents": M365_INTEGRATIONS[2].href,
+  "#integrations-section-reporting": panelHref("reporting"),
+  "#integrations-section-automation": panelHref("automation"),
+  "#integrations-section-agents": panelHref("ai-agents"),
 };
+
+/** One integration in the side panel (owner decision: integrations never get their own page). */
+function IntegrationPanel({ id, onClose }: { id: string; onClose: () => void }) {
+  const params = useSearchParams();
+  const integration = M365_INTEGRATIONS.find((i) => i.id === id);
+  if (!integration) return null;
+  const query = Object.fromEntries(params.entries());
+  return (
+    <SidePanel
+      title={integration.title}
+      subtitle={integration.id === "reporting" ? "Required · read-only Graph app" : "Optional · its own Entra app"}
+      icon={<IconMicrosoft365 className="h-5 w-5 shrink-0" />}
+      onClose={onClose}
+      testId={`${integration.id}-integration-detail`}
+      wide
+    >
+      {integration.id === "reporting" ? (
+        <ReportingIntegration showConsent={Boolean(query.authorized || query.admin_consent || query.error)} />
+      ) : (
+        <DedicatedIntegration variant={integration.id === "automation" ? "automation" : "agents"} consent={dedicatedConsentMessage(query)} />
+      )}
+    </SidePanel>
+  );
+}
 
 export function IntegrationOverview() {
   const router = useRouter();
+  const open = useSearchParams().get("open");
   const [data, setData] = useState<{ vault: VaultStatus; rows: RegistryRow[] } | null>(null);
   const [error, setError] = useState(false);
   const refresh = useCallback(async () => {
@@ -97,7 +127,8 @@ export function IntegrationOverview() {
             return (
               <div key={integration.id} data-testid={`${integration.id}-integration-overview`}>
               <Link
-                href={integration.href}
+                href={panelHref(integration.id)}
+                scroll={false}
                 aria-label={`${action} ${integration.title}`}
                 className={cn(rowCls, "transition-colors hover:bg-bg-subtle/70")}
               >
@@ -113,6 +144,7 @@ export function IntegrationOverview() {
           })}
         </div>
       </section>
+      {open && <IntegrationPanel key={open} id={open} onClose={() => { router.replace(INTEGRATIONS_SETTINGS, { scroll: false }); void refresh(); }} />}
     </div>
   );
 }
