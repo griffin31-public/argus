@@ -22,10 +22,10 @@ try {
   runMigrations();
   // 18 random bytes → 24 URL-safe characters.
   const password = randomBytes(18).toString("base64url");
-  const { created } = await resetPassword(username, password);
+  const { created } = await resetPassword(username, password, { oneTime: true });
   console.log(`${created ? "Created" : "Updated"} account "${username.trim().toLowerCase()}".`);
   console.log(`Password: ${password}`);
-  console.log("Sign in and change it under My account (bottom of the sidebar).");
+  console.log("Sign in with it once; Argus then asks you to choose your own password.");
 } catch (err) {
   console.error(err instanceof Error ? err.message : String(err));
   process.exitCode = 1;

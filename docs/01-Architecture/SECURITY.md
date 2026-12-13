@@ -86,8 +86,8 @@ always dropped); sign-ins, failures, setup and password changes are written to t
   database has no account, Argus creates one admin on start (first health probe, sign-in
   page or sign-in): `ARGUS_ADMIN_USERNAME` (default `admin`) with `ARGUS_ADMIN_PASSWORD` or
   `ARGUS_ADMIN_PASSWORD_FILE` (a Compose secret). With no password set it generates a
-  one-time password (14 characters), prints it to the log (`docker logs argus`) and asks for a new
-  password at first sign-in. Until someone signs in, each start replaces it with a new one and
+  one-time password (14 characters) and prints it to the log (`docker logs argus`). Either way it
+  asks for a new password at first sign-in. Until someone signs in, each start replaces it with a new one and
   prints that (a recreated container starts with an empty log); a password from the variables
   is never replaced. The variables only seed an empty database; changing them later
   does nothing (`src/services/auth/first-admin.ts`).

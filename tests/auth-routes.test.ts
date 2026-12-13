@@ -129,7 +129,14 @@ describe("first admin from the host", () => {
     const r = await ensureFirstAdmin({ log, read: () => "from the secret file\n" });
     expect(r).toEqual({ created: true, username: "root" });
     expect(lines.join("\n")).not.toContain("from the secret file");
-    expect(usersDao.findByUsername("root")!.mustChangePassword).toBe(false);
+    // A configured password is also only for the first sign-in: the admin then chooses their own.
+    expect(usersDao.findByUsername("root")!.mustChangePassword).toBe(true);
+    expect((await accounts.verifyLogin("root", "from the secret file")).username).toBe("root");
+    // A restart before anyone signs in keeps it: no new password is generated or printed.
+    resetFirstAdminState();
+    lines.length = 0;
+    expect(await ensureFirstAdmin({ log, read: () => "from the secret file\n" })).toEqual({ created: false });
+    expect(lines).toEqual([]);
     expect((await accounts.verifyLogin("root", "from the secret file")).username).toBe("root");
 
     reset();
@@ -177,7 +184,7 @@ describe("first admin from the host", () => {
     // Until someone signs in, the page also gets the admin username to fill in.
     expect(b.data).toEqual({ firstRun: true, adminUsername: "admin" });
     const u = usersDao.findByUsername("admin")!;
-    expect(u).toMatchObject({ role: "admin", mustChangePassword: false });
+    expect(u).toMatchObject({ role: "admin", mustChangePassword: true });
     expect(u.passwordHash).not.toContain("correct horse");
 
     // The variables only seed an empty database.
@@ -265,6 +272,14 @@ describe("account management", () => {
     expect(await accounts.resetPassword("ops", "recovered password 1")).toEqual({ created: true });
     expect(await accounts.resetPassword("admin", "recovered password 2")).toEqual({ created: false });
     expect((await loginRoute.POST(post("/api/auth/login", { username: "admin", password: "recovered password 2" }))).status).toBe(200);
+  });
+
+  test("a printed host reset is a one-time password: only a new password is asked", async () => {
+    await accounts.resetPassword("ops", "printed once password", { oneTime: true });
+    expect(usersDao.findByUsername("ops")!.mustChangePassword).toBe(true);
+    const res = await passwordRoute.POST(post("/api/auth/password", { newPassword: "my own password 1" }, { "x-argus-user": "ops" }));
+    expect(res.status).toBe(200);
+    expect(usersDao.findByUsername("ops")!.mustChangePassword).toBe(false);
   });
 
   test("logout expires the cookie", async () => {

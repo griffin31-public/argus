@@ -178,20 +178,27 @@ async function verifyCurrent(username: string, current: string | undefined, ip?:
 /**
  * Host-side recovery: set (or create) an account's password. Recovery must always get
  * someone back in, so an existing local account is also re-enabled and made admin.
+ * `oneTime`: the password was printed for someone else to type once, so the first
+ * sign-in asks only for a new password (like the first admin's generated one).
  */
-export async function resetPassword(username: string, password: string): Promise<{ created: boolean }> {
+export async function resetPassword(
+  username: string,
+  password: string,
+  opts: { oneTime?: boolean } = {},
+): Promise<{ created: boolean }> {
+  const oneTime = opts.oneTime ?? false;
   const u = validateUsername(username);
   validatePassword(password);
   const hash = await hashPassword(password);
   const existing = usersDao.findByUsername(u);
   if (existing) {
-    usersDao.setPassword(existing.id, hash);
+    usersDao.setPassword(existing.id, hash, oneTime);
     usersDao.update(existing.id, { role: "admin", disabledAt: null });
     usersDao.revokeSessions(existing.id);
     clearFailures(u);
     return { created: false };
   }
-  usersDao.create(u, hash, { role: "admin" });
+  usersDao.create(u, hash, { role: "admin", mustChangePassword: oneTime });
   return { created: true };
 }
 
