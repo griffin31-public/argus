@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Argus installer: builds and starts Argus with Docker Compose.
 #   ./install.sh             set up and start      -> https://localhost:8100
-#   ./install.sh --no-start  only create .env, the master key and the folders
+#   ./install.sh --no-start  only create .env, the secret files and the folders
 #   ./install.sh --help
 # Safe to re-run. It never replaces or duplicates an existing master key.
 set -euo pipefail
@@ -11,7 +11,13 @@ cd "$ROOT"
 
 say() { printf '\033[1;36m[argus]\033[0m %s\n' "$1"; }
 die() { printf '\033[1;31m[argus] %s\033[0m\n' "$1" >&2; exit 1; }
-env_get() { sed -n "s/^$1=//p" .env | tail -1; }
+# A value from .env, without the one pair of quotes Compose strips.
+env_get() {
+  local v; v="$(sed -n "s/^$1=//p" .env | tail -1)"
+  case "$v" in \"*\"|\'*\') v="${v:1:${#v}-2}" ;; esac
+  printf '%s' "$v"
+}
+write_secret() { mkdir -p "$(dirname "$1")"; (umask 077; printf '%s' "$2" > "$1"); }
 
 START=1
 case "${1:-}" in
@@ -50,16 +56,52 @@ else
     say "Generated a new master key in $KEY_FILE."
     say "Keep a copy somewhere safe: without it, stored credentials can't be decrypted."
   fi
-  mkdir -p "$(dirname "$KEY_FILE")"
-  (umask 077; printf '%s' "$KEY" > "$KEY_FILE")
+  write_secret "$KEY_FILE" "$KEY"
   sed -i.bak '/^ARGUS_MASTER_KEY=/d' .env && rm -f .env.bak
 fi
 
-# 4. Folders. The container runs as uid 1000; on Linux the bind mounts and the
-#    key file must belong to it.
+# 4. First admin password: a Compose secret file, so it never shows in
+#    `docker inspect`. Empty means Argus generates one and prints it to its log.
+PASSWORD_FILE=./secrets/argus_admin_password
+PASSWORD="$(env_get ARGUS_ADMIN_PASSWORD)"
+if [ -n "$PASSWORD" ]; then
+  if [ -s "$PASSWORD_FILE" ]; then
+    say "Removed ARGUS_ADMIN_PASSWORD from .env; $PASSWORD_FILE already has a password."
+  else
+    write_secret "$PASSWORD_FILE" "$PASSWORD"
+    say "Moved ARGUS_ADMIN_PASSWORD from .env to $PASSWORD_FILE."
+  fi
+fi
+sed -i.bak '/^ARGUS_ADMIN_PASSWORD=/d' .env && rm -f .env.bak
+[ -e "$PASSWORD_FILE" ] || write_secret "$PASSWORD_FILE" ""
+
+# 5. Folders. The container runs as uid 1000; on Linux the bind mounts and the
+#    secret files must belong to it.
 mkdir -p data backups
+
+# Older versions kept the data in a Docker volume. Copy it into ./data once, only
+# while ./data has no database, so a live database is never overwritten.
+OLD_VOLUME="$(env_get COMPOSE_PROJECT_NAME)"
+OLD_VOLUME="${COMPOSE_PROJECT_NAME:-${OLD_VOLUME:-$(basename "$ROOT")}}"
+OLD_VOLUME="$(printf '%s' "$OLD_VOLUME" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')_argus-data"
+if [ ! -s data/argus.db ] && docker volume inspect "$OLD_VOLUME" >/dev/null 2>&1 \
+  && docker run --rm -v "$OLD_VOLUME":/from:ro alpine test -s /from/argus.db; then
+  # Stop whatever still uses the old volume, so the copy is consistent.
+  OLD_CONTAINERS="$(docker ps -q --filter "volume=$OLD_VOLUME")"
+  if [ -n "$OLD_CONTAINERS" ]; then
+    say "Stopping the old Argus container to copy its data..."
+    # shellcheck disable=SC2086
+    docker stop $OLD_CONTAINERS >/dev/null
+  fi
+  say "Copying your data from the old Docker volume $OLD_VOLUME to ./data..."
+  docker run --rm -v "$OLD_VOLUME":/from:ro -v "$ROOT/data":/to alpine \
+    sh -c 'cp -a /from/. /to/ && chown -R 1000:1000 /to' \
+    || die "Could not copy the data from $OLD_VOLUME. See 'Moving from an older install' in INSTALL.md."
+  say "Copied. The old volume stays as it was; remove it with: docker volume rm $OLD_VOLUME"
+fi
+
 if [ "$(uname -s)" = "Linux" ]; then
-  for p in data backups "$KEY_FILE"; do
+  for p in data backups "$KEY_FILE" "$PASSWORD_FILE"; do
     [ "$(stat -c %u "$p")" = "1000" ] && continue
     if [ "$(id -u)" = "0" ]; then chown 1000:1000 "$p"; else sudo chown 1000:1000 "$p"; fi
   done
@@ -70,11 +112,11 @@ if [ "$START" = "0" ]; then
   exit 0
 fi
 
-# 5. Build and start
+# 6. Build and start
 say "Building and starting Argus (the first build takes a few minutes)..."
 docker compose up -d --build --remove-orphans
 
-# 6. Wait for Docker's own health check
+# 7. Wait for Docker's own health check
 say "Waiting for Argus to start..."
 status=starting
 for _ in $(seq 1 60); do
@@ -87,7 +129,7 @@ for _ in $(seq 1 60); do
 done
 [ "$status" = "healthy" ] || die "Argus did not start in time. Check: docker compose logs argus"
 
-# 7. Next steps
+# 8. Next steps
 PORT="$(env_get PORT)"; PORT="${PORT:-8100}"
 say "Argus is running -> https://localhost:${PORT}"
 say "Your browser will warn about the self-signed certificate once; accept it to continue."

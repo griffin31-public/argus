@@ -1,5 +1,6 @@
 # Argus with Docker Compose. Easiest start: ./install.sh
-# Or by hand, once .env and secrets/argus_master_key exist:
+# Or by hand, once .env, secrets/argus_master_key and secrets/argus_admin_password
+# (may be empty) exist:
 #   docker compose up -d --build
 # The image is built locally from container/Dockerfile. Only the Bun base
 # image is pulled from a registry.
@@ -40,6 +41,8 @@ services:
       dockerfile: container/Dockerfile
     container_name: argus
     mem_limit: ${ARGUS_MEM_LIMIT:-2g}
+    # The admin password file is only read by the web container.
+    secrets: [argus_master_key, argus_admin_password]
     # Writable in-memory folders; nothing written there can be run.
     tmpfs:
       - /tmp:size=256m,mode=1777,noexec,nosuid,nodev
@@ -51,11 +54,12 @@ services:
       ARGUS_MASTER_KEY_FILE: /run/secrets/argus_master_key
       # all = UI, scheduler and runs in one container. With the worker profile, set web.
       ARGUS_PROCESS_ROLE: ${ARGUS_PROCESS_ROLE:-all}
-      # The first admin, created once on an empty database. Leave the password
-      # empty and Argus generates one and prints it to the log. Later changes
-      # here do nothing: use `docker compose exec argus bun run auth:reset-password admin`.
+      # The first admin, created once on an empty database. The password comes
+      # from secrets/argus_admin_password, so it never shows in `docker inspect`;
+      # leave that file empty and Argus generates one and prints it to the log.
+      # Later changes do nothing: use `docker compose exec argus bun run auth:reset-password admin`.
       ARGUS_ADMIN_USERNAME: ${ARGUS_ADMIN_USERNAME:-admin}
-      ARGUS_ADMIN_PASSWORD: ${ARGUS_ADMIN_PASSWORD:-}
+      ARGUS_ADMIN_PASSWORD_FILE: /run/secrets/argus_admin_password
       ARGUS_PUBLIC_ORIGIN: ${ARGUS_PUBLIC_ORIGIN:-}
       ARGUS_TLS_HOSTNAMES: ${ARGUS_TLS_HOSTNAMES:-}
       # Your own certificate instead of the self-signed one: mount the PEM files
@@ -92,3 +96,6 @@ services:
 secrets:
   argus_master_key:
     file: ${ARGUS_MASTER_KEY_PATH:-./secrets/argus_master_key}
+  # Created by install.sh, empty unless you set a first admin password.
+  argus_admin_password:
+    file: ./secrets/argus_admin_password
