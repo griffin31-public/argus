@@ -2,27 +2,18 @@
 <html lang="en"><head><meta charset="utf-8"><title>Argus social card</title>
 <style>
 @font-face { font-family:Plex; src:url(../fonts/plex-sans-600.woff2); font-weight:600 }
-@font-face { font-family:Plex; src:url(../fonts/plex-sans-400.woff2); font-weight:400 }
 @font-face { font-family:Mono; src:url(../fonts/plex-mono-400.woff2) }
-body { background:#101c3d; color:#fff; margin:0; display:flex; align-items:center; gap:56px; height:630px; padding:0 64px; box-sizing:border-box; font:600 32px Plex; }
-main { flex:1 1 0; }
+body { background:#101c3d; color:#fff; margin:0; height:630px; overflow:hidden; position:relative; font:600 30px Plex; }
+main { position:absolute; left:64px; top:56px; width:560px; }
 header { display:flex; align-items:center; gap:12px; }
-h1 { font-size:58px; line-height:1.06; letter-spacing:-.04em; margin:44px 0; }
+h1 { font-size:54px; line-height:1.07; letter-spacing:-.04em; margin:40px 0 36px; }
 h1 span { color:#b4c8ff; }
-footer { font:20px/1.6 Mono; color:#cfdaff; }
-.mail { flex:0 0 400px; background:#fff; color:#15171c; border-radius:16px; overflow:hidden; font-weight:400; }
-.tag { font:13px Mono; letter-spacing:.08em; text-transform:uppercase; color:#596273; background:#eff2f5; padding:12px 22px; }
-.mail h2 { font:600 21px Plex; margin:18px 22px 6px; }
-.mail p { font:400 16px/1.5 Plex; color:#3f4655; margin:0 22px 14px; }
-.row { display:flex; justify-content:space-between; font:400 15px Plex; color:#3f4655; padding:11px 0; margin:0 22px; border-top:1px solid #dfe3e8; }
-.row b { color:#15171c; font-weight:600; }
-.row:last-child { margin-bottom:12px; }
+footer { font:19px/1.6 Mono; color:#cfdaff; }
+.shot { position:absolute; left:680px; top:70px; right:0; bottom:0; overflow:hidden; }
+img { display:block; width:900px; height:auto; border-radius:14px 0 0 0; border:1px solid #ffffff40; }
 </style></head><body>
-<main><header><svg width="42" height="42" viewBox="0 0 32 32" fill="white"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#73baff"/></svg>Argus</header>
+<main><header><svg width="40" height="40" viewBox="0 0 32 32" fill="white"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#73baff"/></svg>Argus</header>
 <h1>Microsoft 365 problems in your inbox — <span>before they become incidents.</span></h1>
-<footer>Self-hosted · Powered by Griffin31<br>argus.griffin31.com</footer></main>
-<div class="mail"><div class="tag">Example email</div><h2>App Secrets / Certificates Expiry</h2><p>3 credentials need attention.</p>
-<div class="row"><b>Backup Sync App</b><span>Expired</span></div>
-<div class="row"><b>Payroll Connector</b><span>12 days left</span></div>
-<div class="row"><b>HR Directory Sync</b><span>27 days left</span></div></div>
+<footer>Open source · MIT · Self-hosted<br>Powered by Griffin31 · argus.griffin31.com</footer></main>
+<div class="shot"><img src="../assets/argus-catalog-light.webp" alt="" width="2000" height="1150"></div>
 </body></html>

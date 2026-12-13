@@ -4,7 +4,7 @@ Static, product-facing pages for Microsoft 365 administrators. The product sourc
 
 Six main pages, plus three linked from the footer:
 
-- `/` — problem-first headline, a labelled sample report email (HTML, sample data), two starter scenarios and three change-control promises. Coffee appears once under the headline and in the footer catchphrase only.
+- `/` — centered hero (open-source label, problem-first headline, one line, copyable install command, two buttons) above a real screenshot of the Argus catalog, then three setup steps and three change-control promises. Coffee appears once under the headline and in the footer catchphrase only. No invented sample data.
 - `/reporting` (including email templates), `/automations`, `/security`, `/install` (Install & operate: setup, troubleshooting, backups, recovery, API) — practical pages with on-page navigation.
 - `/catalog` — secondary reference. Closed rows show a name and one line; licence requirements and permissions appear when opened. Direct links take the form `/catalog#item-<id>`; legacy home fragments still resolve with JavaScript.
 - Footer: `/changelog` (the three most recent releases), `/why-argus` (one paragraph), `/disclaimer` (data responsibilities and MIT text).
@@ -33,11 +33,15 @@ Edit `tools/home.js`, `tools/guides.js`, `tools/catalog.js`, `tools/shell.js` an
 Current factual reference: `ee43860b2938ac1a62b606a11ef9a742ddb91897`. Check the default release checkout has `container/Dockerfile`, `install.sh` and the account and group setup described in the guides before publication. Do not copy a branch name into public installation commands. Verify release history against `CHANGELOG.md`; `tools/changelog.js` uses dated headings and curated highlights rather than reproducing retired instructions. Label undated changes separately until the release. Keep deferred capabilities out of all public content and metadata.
 
 - Setup and onboarding: `INSTALL.md`, `install.sh`, `docker-compose.yml`, `src/components/setup-card/`, `src/lib/starter-pack.ts` and `src/app/api/onboarding/starter-pack/route.ts`.
-- Reporting: `src/services/executor.ts`, `src/services/report-engine/conditions.ts`, `src/services/dispatch/`, `src/services/graph/groups.ts`, `src/services/bounce/`, `docs/04-Guides/email-templates.md`. Homepage schedules (daily and Monday 8:00 AM) come from `src/lib/schedule.ts`; the sample email columns follow `reports/app-secrets-expiry.yaml`.
+- Reporting: `src/services/executor.ts`, `src/services/report-engine/conditions.ts`, `src/services/dispatch/`, `src/services/graph/groups.ts`, `src/services/bounce/`, `docs/04-Guides/email-templates.md`. Starter-pack schedules (daily and Monday 8:00 AM) come from `src/lib/starter-pack.ts` and `src/lib/schedule.ts`.
 - Changes and consent: `src/services/automations/engine.ts`, `src/services/automations/registry.ts`, `src/services/graph/capabilities.ts`, `src/services/graph/automation-client.ts` and `src/lib/auth/roles.ts`.
 - Operations: `src/db/dao/activity-feed.ts`, `src/services/retention.ts`, `src/lib/openapi/operations.ts`, `docs/04-Guides/BACKUPS.md` and `docs/04-Guides/ADVANCED.md`.
 - Catalog: filter the built-in report YAML as `listCatalogReports()` does. The 28 official definitions include four hidden legacy reports, leaving 24 selectable built-ins including Manual Graph Query. Add two bundled community reports and 19 automation policies. Keep the scope union separate from the new-job count. Refresh `tools/catalog.json` and tests together when the evidence changes.
 - Design: use the app’s `src/app/layout.tsx`, `src/app/globals.css`, `src/components/icons.tsx` and `public/brand/griffin31-wordmark-{dark,light}.png`. The two Griffin31 wordmarks are copied byte-for-byte. IBM Plex Sans and Mono Latin WOFF2 files come from the locked Fontsource packages. Ship their SIL OFL notices with them.
+
+## Product screenshots
+
+`assets/argus-catalog-{light,dark}.webp` are real captures of `/catalog` from `ee43860b` (v0.6.3), built locally with `bun run build` and served with the `scripts/e2e-server.sh` steps (fresh database, `db:migrate` + `db:seed`, no tenant connected). Captured at 1440 × 828 CSS pixels, 2× scale, signed in as the first `admin` through the login form. Only first-run onboarding notices were hidden before capture: the "Microsoft 365 not connected" banner, the setup checklist pill and the sidebar "Setup required" dot. No data was added or edited. The homepage shows the variant that matches the site theme; the social card uses the light one. Recapture both when the catalog UI changes.
 
 ## Manual capture checklist
 

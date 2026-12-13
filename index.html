@@ -24,6 +24,9 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/plex-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-sans-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
   <script src="/js/site.js" defer></script>
   <script src="/_vercel/insights/script.js" defer></script>
@@ -47,51 +50,40 @@
   </div>
 </header>
 <main id="main">
-  <section class="hero" id="top">
-    <div class="wrap hero-grid">
-      <div class="intro">
-        <p class="kicker">Self-hosted <span aria-hidden="true">/</span> Microsoft 365</p>
-        <h1>Microsoft 365 problems in your inbox — <em>before they become incidents.</em></h1>
-        <p class="lede">Argus checks your tenant on a schedule and emails your team only when something needs attention. You get to finish your coffee.</p>
-        <div class="cta"><a class="btn primary" href="/install">Install Argus <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a><a class="btn ghost" href="#scenarios">What it catches <svg aria-hidden="true" class="icon i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></a></div>
-        <a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a>
+  <section class="hero hero-center" id="top">
+    <div class="wrap">
+      <p class="kicker badge">Open source <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> Self-hosted</p>
+      <h1>Microsoft 365 problems in your inbox — <em>before they become incidents.</em></h1>
+      <p class="lede">Argus checks your tenant on a schedule and emails your team only when something needs attention. You get to finish your coffee.</p>
+      <div class="hero-cmd">
+        <code id="hero-cmd" tabindex="0" aria-label="Install command">git clone https://github.com/griffin31-public/argus.git &amp;&amp; cd argus &amp;&amp; ./install.sh</code>
+        <button class="js-only" type="button" data-copy="hero-cmd"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg><span>Copy</span></button>
       </div>
-      <figure class="mail" aria-labelledby="mail-cap">
-        <figcaption id="mail-cap" class="mail-tag">Example email · sample data</figcaption>
-        <div class="mail-head">
-          <p class="mail-subject">App Secrets / Certificates Expiry</p>
-          <p class="meta">Weekly · Monday 8:00 AM · Report recipients</p>
-        </div>
-        <div class="mail-body">
-          <p><strong>3 credentials need attention.</strong> One has expired and two expire within 30 days.</p>
-          <table>
-            <thead><tr><th scope="col">App</th><th scope="col" class="opt">Credential</th><th scope="col">State</th><th scope="col" class="num-col">Days left</th></tr></thead>
-            <tbody><tr><td>Backup Sync App</td><td class="opt"><code>prod-cert</code></td><td><span class="state expired">Expired</span></td><td class="num-col">-3</td></tr><tr><td>Payroll Connector</td><td class="opt"><code>api-secret</code></td><td><span class="state expiring">Expiring</span></td><td class="num-col">12</td></tr><tr><td>HR Directory Sync</td><td class="opt"><code>sso-cert</code></td><td><span class="state expiring">Expiring</span></td><td class="num-col">27</td></tr></tbody>
-          </table>
-        </div>
+      <p class="copy-live" id="hero-cmd-live" role="status"></p>
+      <div class="cta"><a class="btn primary" href="/install">Read the install guide <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a><a class="btn ghost" href="/catalog">Browse the catalog</a></div>
+      <p class="hero-note">Runs on your server <span aria-hidden="true">·</span> Emails only the groups you choose</p>
+      <a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a>
+      <figure class="hero-shot">
+        <img class="for-light" src="/assets/argus-catalog-light.webp" width="2000" height="1150" fetchpriority="high" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
+        <img class="for-dark" src="/assets/argus-catalog-dark.webp" width="2000" height="1150" loading="lazy" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
+        <figcaption>The catalog in Argus v0.6.3, on a fresh install.</figcaption>
       </figure>
     </div>
   </section>
-  <section class="section" id="scenarios" aria-labelledby="scenarios-h">
+  <section class="section" id="how" aria-labelledby="how-h">
     <div class="wrap">
-      <p class="eyebrow"><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg> Start here</p>
-      <h2 id="scenarios-h">Two checks worth turning on first.</h2>
-      <div class="scenarios">
-      <article class="scenario">
-        <h3>App secrets expiring? Know before the outage.</h3><p>Every Monday, Argus lists app registration secrets and certificates that have expired, expire within 90 days or have no expiry date. No findings, no email.</p><p class="meta">Weekly · Application.Read.All</p>
-        <a class="text-link" href="/catalog#item-app-secrets-expiry">Open in the catalog <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
-      </article>
-      <article class="scenario">
-        <h3>New risky user overnight? It’s in your inbox by morning.</h3><p>Every morning, Argus checks Entra ID Protection for users at risk or confirmed compromised. It emails only when a new name appears, not the same list every day.</p><p class="meta">Daily · Requires Microsoft Entra ID P2</p>
-        <a class="text-link" href="/catalog#item-risky-users">Open in the catalog <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
-      </article>
-      </div>
-      <p class="meta scenario-note">Both are in the setup wizard’s starter pack and run at 8:00 AM by default. Change the schedule or the rule per job.</p>
+      <p class="eyebrow"><svg aria-hidden="true" class="icon i-time" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2"/></svg> How it works</p>
+      <h2 id="how-h">Three steps to your first report.</h2>
+      <ol class="steps">
+        <li><h3>Install on your host</h3><p>The installer builds Argus, starts it and prints the admin password. Run history stays in a local database.</p><a class="text-link" href="/install#quick-start">Install guide <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></li>
+        <li><h3>Connect Microsoft 365</h3><p>Approve one device code sign-in to create the Reporting app, pick a sender mailbox and send a test email.</p><a class="text-link" href="/install#connect">Connection steps <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></li>
+        <li><h3>Pick your checks</h3><p>Start with the starter pack: <a href="/catalog#item-risky-users">Risky Users</a> daily, then <a href="/catalog#item-app-secrets-expiry">expiring app secrets</a>, MFA coverage and licence use weekly. Choose when each one emails.</p><a class="text-link" href="/reporting#starter">Starter checks <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></li>
+      </ol>
     </div>
   </section>
   <section class="section alt" id="trust" aria-labelledby="trust-h">
     <div class="wrap">
-      <p class="eyebrow"><svg aria-hidden="true" class="icon i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg> Built for change control</p>
+      <p class="eyebrow"><svg aria-hidden="true" class="icon i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg> Why trust it</p>
       <h2 id="trust-h">Quiet by default. Careful when it acts.</h2>
       <div class="promises">
       <article class="promise">

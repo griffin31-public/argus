@@ -32,17 +32,22 @@ test('reader-facing pages stand alone without repository referrals', async () =>
   }
 });
 
-test('the homepage leads with the problem, two scenarios and three trust hooks; coffee stays to one line', async () => {
+test('the homepage is a centered hero with a real product shot, three steps and three trust hooks', async () => {
   const html=await read('index.html');
   const main=html.split('<main')[1].split('</main>')[0];
-  for (const text of ['Microsoft 365 problems in your inbox — <em>before they become incidents.</em>','Example email · sample data',
-    'App secrets expiring? Know before the outage.','New risky user overnight? It’s in your inbox by morning.',
+  for (const text of ['Open source <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> Self-hosted',
+    'Microsoft 365 problems in your inbox — <em>before they become incidents.</em>',
+    'data-copy="hero-cmd"','./install.sh','/assets/argus-catalog-light.webp','/assets/argus-catalog-dark.webp',
+    'Install on your host','Connect Microsoft 365','Pick your checks',
     'Fix it in bulk: dry run first, undo after.','Email only when something actually changed.','Your tenant data stays on your server.',
     'href="/catalog#item-app-secrets-expiry"','href="/catalog#item-risky-users"']) expect(main.includes(text),text).toBe(true);
   expect(main.match(/coffee|kettle|caffeine/gi)).toHaveLength(1);
+  expect(main).not.toMatch(/sample data|Example email|class="mail/);
   expect(html.includes('Powered by caffeine and questionable life choices.')).toBe(true);
-  expect(main.replace(/<img alt="Griffin31"[^>]*>/,'')).not.toContain('<img');
   expect(main).not.toContain('class="item"');
+  for (const name of ['argus-catalog-light','argus-catalog-dark']) {
+    expect((await Bun.file(`assets/${name}.webp`).slice(8, 12).text())).toBe('WEBP');
+  }
 });
 
 test('self-contained onboarding, operations, automation and rights', async () => {

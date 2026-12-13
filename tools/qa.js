@@ -56,7 +56,10 @@ try {
           const issues=[];
           if(document.documentElement.scrollWidth>innerWidth) issues.push('overflow');
           if(![...document.fonts].some(f=>f.family.includes('IBM Plex Sans')&&f.status==='loaded')) issues.push('font');
-          if([...document.images].some(i=>!i.complete||!i.naturalWidth)) issues.push('image');
+          const shown=[...document.images].filter(i=>i.getClientRects().length);
+          await Promise.all(shown.map(i=>i.decode().catch(()=>{})));
+          if(shown.some(i=>!i.complete||!i.naturalWidth)) issues.push('image');
+          if(document.querySelectorAll('.hero-shot img').length && shown.filter(i=>i.closest('.hero-shot')).length!==1) issues.push('theme image');
           if([...document.querySelectorAll('.nav-links a')].some(a=>a.getBoundingClientRect().height>48)) issues.push('navigation wrap');
           return issues;
         });
@@ -88,7 +91,7 @@ try {
     for(const width of [390,1440]) {
       await page.setViewportSize({width,height:900});
       await page.goto(origin+'/');
-      await page.locator('.scenario .text-link').first().click();
+      await page.locator('.steps a[href="/catalog#item-app-secrets-expiry"]').click();
       await page.locator('#item-app-secrets-expiry[open] .item-info').waitFor({state:'visible'});
       await page.goto(origin+'/catalog');
       const count=()=>page.locator('.item:visible').count();
@@ -110,6 +113,9 @@ try {
       assert.equal(await page.locator('[data-type=action]').getAttribute('aria-pressed'),'true');
       await page.goto(origin+'/#item-phone-mfa-reliance');
       await page.locator('#item-phone-mfa-reliance[open] .item-info').waitFor({state:'visible'});
+      await page.goto(origin+'/');
+      await page.locator('[data-copy="hero-cmd"]').click();
+      await page.waitForFunction(()=>Boolean(document.querySelector('#hero-cmd-live')?.textContent));
       await page.goto(origin+'/install');
       await page.locator('[data-copy="qs1"]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#qs1-live')?.textContent));
@@ -126,12 +132,13 @@ try {
   await page.setViewportSize({width:390,height:844});
   await page.goto(origin+'/');
   assert(await page.locator('#nav-links').isVisible());
-  assert(await page.locator('.mail').isVisible());
+  assert(await page.locator('.hero-shot .for-light').isVisible());
+  assert(await page.locator('#hero-cmd').isVisible());
   await page.goto(origin+'/catalog');
   assert.equal(await page.locator('.item:visible').count(),45);
   await page.goto(origin+'/install');
   assert(await page.locator('#qs1').isVisible());
   await context.close();
   assert.deepEqual(errors,[]);
-  console.log(`PASS: ${checks.length} route/theme/viewport checks; keyboard, menu, theme persistence, catalog, scenarios, copy buttons, release links, no-JS; zero console or request errors.`);
+  console.log(`PASS: ${checks.length} route/theme/viewport checks; keyboard, menu, theme persistence, catalog, hero shot per theme, steps, copy buttons, release links, no-JS; zero console or request errors.`);
 } finally { await browser.close(); }

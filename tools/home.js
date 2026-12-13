@@ -1,31 +1,8 @@
-import {icon, esc, partner} from './shell.js';
+import {icon, partner} from './shell.js';
 
-// Sample data only. Columns follow reports/app-secrets-expiry.yaml (app, credential, state, daysLeft).
-const sample = [
-  ['Backup Sync App', 'prod-cert', 'Expired', '-3'],
-  ['Payroll Connector', 'api-secret', 'Expiring', '12'],
-  ['HR Directory Sync', 'sso-cert', 'Expiring', '27'],
-];
-const email = `<figure class="mail" aria-labelledby="mail-cap">
-        <figcaption id="mail-cap" class="mail-tag">Example email · sample data</figcaption>
-        <div class="mail-head">
-          <p class="mail-subject">App Secrets / Certificates Expiry</p>
-          <p class="meta">Weekly · Monday 8:00 AM · Report recipients</p>
-        </div>
-        <div class="mail-body">
-          <p><strong>3 credentials need attention.</strong> One has expired and two expire within 30 days.</p>
-          <table>
-            <thead><tr><th scope="col">App</th><th scope="col" class="opt">Credential</th><th scope="col">State</th><th scope="col" class="num-col">Days left</th></tr></thead>
-            <tbody>${sample.map(([app, cred, state, days]) => `<tr><td>${esc(app)}</td><td class="opt"><code>${esc(cred)}</code></td><td><span class="state ${state.toLowerCase()}">${esc(state)}</span></td><td class="num-col">${esc(days)}</td></tr>`).join('')}</tbody>
-          </table>
-        </div>
-      </figure>`;
+// One line so it copies cleanly. The install page keeps the layout check for older checkouts.
+const command = 'git clone https://github.com/griffin31-public/argus.git && cd argus && ./install.sh';
 
-/** @param {string} id @param {string} title @param {string} body @param {string} meta */
-const scenario = (id, title, body, meta) => `<article class="scenario">
-        <h3>${title}</h3><p>${body}</p><p class="meta">${meta}</p>
-        <a class="text-link" href="/catalog#item-${id}">Open in the catalog ${icon('arrow')}</a>
-      </article>`;
 /** @param {Parameters<typeof icon>[0]} name @param {string} title @param {string} body @param {string} href @param {string} label */
 const promise = (name, title, body, href, label) => `<article class="promise">
         ${icon(name)}<h3>${title}</h3><p>${body}</p>
@@ -33,36 +10,40 @@ const promise = (name, title, body, href, label) => `<article class="promise">
       </article>`;
 
 export const home = `<main id="main">
-  <section class="hero" id="top">
-    <div class="wrap hero-grid">
-      <div class="intro">
-        <p class="kicker">Self-hosted <span aria-hidden="true">/</span> Microsoft 365</p>
-        <h1>Microsoft 365 problems in your inbox — <em>before they become incidents.</em></h1>
-        <p class="lede">Argus checks your tenant on a schedule and emails your team only when something needs attention. You get to finish your coffee.</p>
-        <div class="cta"><a class="btn primary" href="/install">Install Argus ${icon('arrow')}</a><a class="btn ghost" href="#scenarios">What it catches ${icon('down')}</a></div>
-        ${partner()}
+  <section class="hero hero-center" id="top">
+    <div class="wrap">
+      <p class="kicker badge">Open source <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> Self-hosted</p>
+      <h1>Microsoft 365 problems in your inbox — <em>before they become incidents.</em></h1>
+      <p class="lede">Argus checks your tenant on a schedule and emails your team only when something needs attention. You get to finish your coffee.</p>
+      <div class="hero-cmd">
+        <code id="hero-cmd" tabindex="0" aria-label="Install command">${command.replaceAll('&', '&amp;')}</code>
+        <button class="js-only" type="button" data-copy="hero-cmd">${icon('copy')}<span>Copy</span></button>
       </div>
-      ${email}
+      <p class="copy-live" id="hero-cmd-live" role="status"></p>
+      <div class="cta"><a class="btn primary" href="/install">Read the install guide ${icon('arrow')}</a><a class="btn ghost" href="/catalog">Browse the catalog</a></div>
+      <p class="hero-note">Runs on your server <span aria-hidden="true">·</span> Emails only the groups you choose</p>
+      ${partner()}
+      <figure class="hero-shot">
+        <img class="for-light" src="/assets/argus-catalog-light.webp" width="2000" height="1150" fetchpriority="high" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
+        <img class="for-dark" src="/assets/argus-catalog-dark.webp" width="2000" height="1150" loading="lazy" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
+        <figcaption>The catalog in Argus v0.6.3, on a fresh install.</figcaption>
+      </figure>
     </div>
   </section>
-  <section class="section" id="scenarios" aria-labelledby="scenarios-h">
+  <section class="section" id="how" aria-labelledby="how-h">
     <div class="wrap">
-      <p class="eyebrow">${icon('report')} Start here</p>
-      <h2 id="scenarios-h">Two checks worth turning on first.</h2>
-      <div class="scenarios">
-      ${scenario('app-secrets-expiry', 'App secrets expiring? Know before the outage.',
-    'Every Monday, Argus lists app registration secrets and certificates that have expired, expire within 90 days or have no expiry date. No findings, no email.',
-    'Weekly · Application.Read.All')}
-      ${scenario('risky-users', 'New risky user overnight? It’s in your inbox by morning.',
-    'Every morning, Argus checks Entra ID Protection for users at risk or confirmed compromised. It emails only when a new name appears, not the same list every day.',
-    'Daily · Requires Microsoft Entra ID P2')}
-      </div>
-      <p class="meta scenario-note">Both are in the setup wizard’s starter pack and run at 8:00 AM by default. Change the schedule or the rule per job.</p>
+      <p class="eyebrow">${icon('time')} How it works</p>
+      <h2 id="how-h">Three steps to your first report.</h2>
+      <ol class="steps">
+        <li><h3>Install on your host</h3><p>The installer builds Argus, starts it and prints the admin password. Run history stays in a local database.</p><a class="text-link" href="/install#quick-start">Install guide ${icon('arrow')}</a></li>
+        <li><h3>Connect Microsoft 365</h3><p>Approve one device code sign-in to create the Reporting app, pick a sender mailbox and send a test email.</p><a class="text-link" href="/install#connect">Connection steps ${icon('arrow')}</a></li>
+        <li><h3>Pick your checks</h3><p>Start with the starter pack: <a href="/catalog#item-risky-users">Risky Users</a> daily, then <a href="/catalog#item-app-secrets-expiry">expiring app secrets</a>, MFA coverage and licence use weekly. Choose when each one emails.</p><a class="text-link" href="/reporting#starter">Starter checks ${icon('arrow')}</a></li>
+      </ol>
     </div>
   </section>
   <section class="section alt" id="trust" aria-labelledby="trust-h">
     <div class="wrap">
-      <p class="eyebrow">${icon('lock')} Built for change control</p>
+      <p class="eyebrow">${icon('lock')} Why trust it</p>
       <h2 id="trust-h">Quiet by default. Careful when it acts.</h2>
       <div class="promises">
       ${promise('mail', 'Email only when something actually changed.',
