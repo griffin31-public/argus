@@ -12,7 +12,8 @@ const paths = {
   mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
   time: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2',
   history: 'M3 5v5h5M4 10a8.5 8.5 0 1 1 1 7m7-10v5l3 2',
-  cup: 'M3 9h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M8 6c2-2-2-2 0-4m5 4c2-2-2-2 0-4',
+  // IconCoffee from src/components/icons.tsx.
+  cup: 'M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9ZM17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3.5c-.6.8-.6 1.7 0 2.5M11.5 3.5c-.6.8-.6 1.7 0 2.5',
   check: 'm4 12 5 5L20 6', lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
 };
 /** @param {keyof typeof paths} name */
@@ -21,12 +22,18 @@ export function icon(name) {
   return `<svg aria-hidden="true" class="icon i-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 }
 // Adapted from the static ArgusMark in src/components/icons.tsx, not the app shell.
-const brand = `<a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a>`;
-export function partner() {
-  return `<a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a>`;
-}
-/** @param {string} route @param {string} title @param {string} description @param {string} content */
-export function page(route, title, description, content) {
+/** @param {string} className @param {boolean} [mono] */
+export const mark = (className, mono = false) => `<svg class="${className}" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30"${mono ? '' : ' fill="#5279ef"'}/></svg>`;
+const brand = `<a href="/" aria-label="Argus home" class="brand">${mark('mark')}Argus</a>`;
+// The app's sign-in footer (src/components/auth-split.tsx), as one line on every page.
+const powered = `<p class="powered"><a href="https://www.griffin31.com/" class="partner">Powered by <img alt="Griffin31" src="/assets/griffin31-light.png" width="66" height="18"></a>, <span class="cup">${icon('cup')}&nbsp;caffeine</span> and questionable life choices.</p>`;
+/**
+ * @param {string} route @param {string} title @param {string} description @param {string} content
+ * @param {{notFound?: boolean}} [options] notFound: no canonical URL, not indexed, served for unknown paths.
+ */
+export function page(route, title, description, content, {notFound = false} = {}) {
+  const address = notFound ? '' : `\n  <link rel="canonical" href="${origin}${route}">`;
+  const robots = notFound ? '\n  <meta name="robots" content="noindex">' : '';
   const links = [['/reporting','Reporting'],['/automations','Automations'],['/security','Security'],['/catalog','Catalog']];
   const nav = links.map(([href, label]) => `<a href="${href}"${href === route ? ' aria-current="page"' : ''}>${label}</a>`).join('\n      ');
   return `<!doctype html>
@@ -35,13 +42,12 @@ export function page(route, title, description, content) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(title)}</title>
-  <meta name="description" content="${esc(description)}">
-  <link rel="canonical" href="${origin}${route}">
+  <meta name="description" content="${esc(description)}">${address}${robots}
   <meta name="theme-color" content="#101c3d">
   <meta name="color-scheme" content="light dark">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Argus">
-  <meta property="og:url" content="${origin}${route}">
+  <meta property="og:url" content="${origin}${notFound ? '/' : route}">
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
   <meta property="og:image" content="${origin}/og.png">
@@ -81,12 +87,12 @@ ${content.trim()}
 <footer class="footer">
   <div class="wrap">
     <div class="foot-grid">
-      <div>${brand}<p>Self-hosted reporting and automation for Microsoft 365.</p>${partner()}</div>
+      <div>${brand}<p>Self-hosted reporting and automation for Microsoft 365.</p></div>
       <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
       <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
       <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>
-    <div class="credits"><p>Built by Rohi Rikman and contributors.</p><p>Powered by caffeine and questionable life choices.</p></div>
+    <div class="credits"><p>Built by Rohi Rikman and contributors.</p>${powered}</div>
   </div>
 </footer>
 </body>

@@ -4,10 +4,11 @@ Static, product-facing pages for Microsoft 365 administrators. The product sourc
 
 Six main pages, plus three linked from the footer:
 
-- `/` — centered hero (open-source label, problem-first headline, one line, install tabs: Docker, Bun and the README coding-assistant prompt, two buttons) above a real screenshot of the Argus catalog, then three setup steps and three change-control promises. Coffee appears once under the headline and in the footer catchphrase only. No invented sample data.
+- `/` — centered hero (open-source label, problem-first headline, one line, install tabs: Docker, Bun and the README coding-assistant prompt) above a real screenshot of the Argus catalog, then the setup wizard’s three steps, three change-control promises and the app’s sign-in brand panel. The page body links to install only through the tabs; the header button and footer column cover the guide. No invented sample data.
 - `/reporting` (including email templates), `/automations`, `/security`, `/install` (Install & operate: setup, troubleshooting, backups, recovery, API) — practical pages with on-page navigation.
 - `/catalog` — secondary reference. Closed rows show a name and one line; licence requirements and permissions appear when opened. Direct links take the form `/catalog#item-<id>`; legacy home fragments still resolve with JavaScript.
-- Footer: `/changelog` (the three most recent releases), `/why-argus` (one paragraph), `/disclaimer` (data responsibilities and MIT text).
+- `404.html` — the app’s closed-eye 404 (“Even Argus can’t see this one.”), served by Vercel and the local preview for unknown paths. Not indexed, no canonical URL.
+- Footer: one credit line as on the app’s sign-in screen (“Powered by Griffin31, ☕ caffeine and questionable life choices.”), plus `/changelog` (the three most recent releases), `/why-argus` (one paragraph), `/disclaimer` (data responsibilities and MIT text).
 
 ## Local workflow
 
@@ -37,6 +38,7 @@ Current factual reference: `ee43860b2938ac1a62b606a11ef9a742ddb91897`. Check the
 - Changes and consent: `src/services/automations/engine.ts`, `src/services/automations/registry.ts`, `src/services/graph/capabilities.ts`, `src/services/graph/automation-client.ts` and `src/lib/auth/roles.ts`.
 - Operations: `src/db/dao/activity-feed.ts`, `src/services/retention.ts`, `src/lib/openapi/operations.ts`, `docs/04-Guides/BACKUPS.md` and `docs/04-Guides/ADVANCED.md`.
 - Catalog: filter the built-in report YAML as `listCatalogReports()` does. The 28 official definitions include four hidden legacy reports, leaving 24 selectable built-ins including Manual Graph Query. Add two bundled community reports and 19 automation policies. Keep the scope union separate from the new-job count. Refresh `tools/catalog.json` and tests together when the evidence changes.
+- App copy reused verbatim: `src/components/auth-split.tsx` (closing panel and credit line), `src/components/setup-card/setup-card.tsx` (steps), `src/components/ui/all-clear.tsx` (“Nothing needs a look? Go get coffee.”) and `src/app/not-found.tsx` (404). The coffee icon path is `IconCoffee` from `src/components/icons.tsx`.
 - Design: use the app’s `src/app/layout.tsx`, `src/app/globals.css`, `src/components/icons.tsx` and `public/brand/griffin31-wordmark-{dark,light}.png`. The two Griffin31 wordmarks are copied byte-for-byte. IBM Plex Sans and Mono Latin WOFF2 files come from the locked Fontsource packages. Ship their SIL OFL notices with them.
 
 ## Product screenshots

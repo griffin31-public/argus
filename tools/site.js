@@ -29,7 +29,11 @@ export async function respond(request, base = 'dist') {
     if (routes.has(clean)) return new Response(null, {status: 308, headers: {Location: clean}});
   }
   const name = paths.get(pathname);
-  if (!name) return new Response('Not found', {status: 404});
+  if (!name) {
+    const page = Bun.file(`${base}/404.html`);
+    const body = await page.exists() ? (await page.text()).replace('  <script src="/_vercel/insights/script.js" defer></script>\n', '') : 'Not found';
+    return new Response(request.method === 'HEAD' ? null : body, {status: 404, headers: {...headers, 'Content-Type': 'text/html;charset=utf-8', 'Cache-Control': 'no-store'}});
+  }
   const file = Bun.file(`${base}/${name}`);
   if (!await file.exists()) return new Response('Missing build output', {status: 500});
   const body = routes.has(pathname)

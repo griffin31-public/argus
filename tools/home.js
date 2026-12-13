@@ -1,4 +1,4 @@
-import {icon, partner} from './shell.js';
+import {icon, mark} from './shell.js';
 import {installTabs} from './install-tabs.js';
 
 /** @param {Parameters<typeof icon>[0]} name @param {string} title @param {string} body @param {string} href @param {string} label */
@@ -7,16 +7,16 @@ const promise = (name, title, body, href, label) => `<article class="promise">
         <a class="text-link" href="${href}">${label} ${icon('arrow')}</a>
       </article>`;
 
+// Copy in the steps and the closing panel follows the app at ee43860b:
+// src/components/setup-card/setup-card.tsx, src/components/ui/all-clear.tsx and src/components/auth-split.tsx.
 export const home = `<main id="main">
   <section class="hero hero-center" id="top">
     <div class="wrap">
       <p class="kicker badge">Open source <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> Self-hosted</p>
       <h1>Microsoft 365 problems in your inbox — <em>before they become incidents.</em></h1>
-      <p class="lede">Argus checks your tenant on a schedule and emails your team only when something needs attention. You get to finish your coffee.</p>
+      <p class="lede">Argus checks your tenant on a schedule and emails your team only when something needs attention. Nothing needs a look? Go get coffee.</p>
       ${installTabs('hero')}
-      <div class="cta"><a class="btn primary" href="/install">Read the install guide ${icon('arrow')}</a><a class="btn ghost" href="/catalog">Browse the catalog</a></div>
-      <p class="hero-note">Runs on your server <span aria-hidden="true">·</span> Emails only the groups you choose</p>
-      ${partner()}
+      <p class="hero-note">Runs on your server <span aria-hidden="true">·</span> Emails only the groups you choose <span aria-hidden="true">·</span> <a href="/catalog">Browse the catalog</a></p>
       <figure class="hero-shot">
         <img class="for-light" src="/assets/argus-catalog-light.webp" width="2000" height="1150" fetchpriority="high" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
         <img class="for-dark" src="/assets/argus-catalog-dark.webp" width="2000" height="1150" loading="lazy" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
@@ -26,12 +26,13 @@ export const home = `<main id="main">
   </section>
   <section class="section" id="how" aria-labelledby="how-h">
     <div class="wrap">
-      <p class="eyebrow">${icon('time')} How it works</p>
-      <h2 id="how-h">Three steps to your first report.</h2>
+      <p class="eyebrow">${icon('time')} After you install</p>
+      <h2 id="how-h">The setup wizard takes three steps.</h2>
+      <p class="steps-meta">About 5 minutes. You can stop at any step and pick up later.</p>
       <ol class="steps">
-        <li><h3>Install on your host</h3><p>The installer builds Argus, starts it and prints the admin password. Run history stays in a local database.</p><a class="text-link" href="/install#quick-start">Install guide ${icon('arrow')}</a></li>
-        <li><h3>Connect Microsoft 365</h3><p>Approve one device code sign-in to create the Reporting app, pick a sender mailbox and send a test email.</p><a class="text-link" href="/install#connect">Connection steps ${icon('arrow')}</a></li>
-        <li><h3>Pick your checks</h3><p>Start with the starter pack: <a href="/catalog#item-risky-users">Risky Users</a> daily, then <a href="/catalog#item-app-secrets-expiry">expiring app secrets</a>, MFA coverage and licence use weekly. Choose when each one emails.</p><a class="text-link" href="/reporting#starter">Starter checks ${icon('arrow')}</a></li>
+        <li><h3>Connect Microsoft 365</h3><p>Sign in once as a Global Administrator. Argus creates its app and certificate, then continues on its own.</p></li>
+        <li><h3>Send a test email</h3><p>Pick the mailbox reports come from and check one arrives.</p></li>
+        <li><h3>Turn on reports</h3><p>Start with four reports most admins want: <a href="/catalog#item-risky-users">Risky Users</a> daily, then <a href="/catalog#item-app-secrets-expiry">expiring app secrets</a>, MFA coverage and licence use weekly. The first one runs right away.</p></li>
       </ol>
     </div>
   </section>
@@ -52,8 +53,13 @@ export const home = `<main id="main">
       </div>
     </div>
   </section>
-  <section class="closing wrap" id="quick-start" aria-labelledby="final-h">
-    <div><h2 id="final-h">Install it on your own host.</h2><p>Open source under the MIT License. You need Docker Compose and a Microsoft 365 Global Administrator.</p></div>
-    <div class="cta"><a class="btn primary" href="/install">Install Argus ${icon('arrow')}</a><a class="btn" href="/security#permissions">Review permissions</a></div>
+  <section class="brand-panel" id="closing" aria-labelledby="final-h">
+    ${mark('panel-mark', true)}
+    <div class="wrap">
+      <h2 id="final-h">Keep an eye on Microsoft 365. Not on another cloud vendor.</h2>
+      <p>Get notified only when it counts, and verify every automated fix in Audit before it runs.</p>
+      <p class="panel-tags"><span>Open source</span><span aria-hidden="true">·</span><span>One Docker container</span><span aria-hidden="true">·</span><span>Less clicking, more coffee</span></p>
+      <a class="btn ghost" href="/security#permissions">Review the permissions ${icon('arrow')}</a>
+    </div>
   </section>
 </main>`;

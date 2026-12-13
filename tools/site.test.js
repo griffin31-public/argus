@@ -28,9 +28,13 @@ test('reader-facing pages stand alone without repository referrals', async () =>
     const html = await read(file);
     expect(html.includes(`<link rel="canonical" href="https://argus.griffin31.com${path}">`), path).toBe(true);
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
-    for (const token of ['Powered by', 'Griffin31', 'id="mode"', 'aria-controls="nav-links"','href="/install"','href="/catalog"','/fonts/plex-sans-400.woff2','Powered by caffeine and questionable life choices.']) {
+    for (const token of ['id="mode"', 'aria-controls="nav-links"','href="/install"','href="/catalog"','/fonts/plex-sans-400.woff2','alt="Griffin31"']) {
       expect(html.includes(token), `${path}: ${token}`).toBe(true);
     }
+    expect(html.replace(/<[^>]+>/g,'').replaceAll('&nbsp;',' ').includes('caffeine and questionable life choices.'), path).toBe(true);
+    // One credit line, in the footer, as on the app's sign-in screen.
+    expect(html.match(/Powered by/g), path).toHaveLength(1);
+    expect(html.split('<footer')[1].includes('Powered by'), path).toBe(true);
     expect(html.match(/href="https:\/\/github.com\//g)?.length || 0,path).toBe(0);
     expect(/\b(?:AI|agents?|investigations?|dev|development|unreleased build)\b|ghcr\.io|--branch|shot-|RohiRIK\/argus|one-time setup code|argus\.rohi-lab\.org/i.test(allowInstallPrompt(html)),path).toBe(false);
     // The trademark notice lives on /disclaimer, not in every footer.
@@ -38,20 +42,24 @@ test('reader-facing pages stand alone without repository referrals', async () =>
   }
 });
 
-test('the homepage is a centered hero with a real product shot, three steps and three trust hooks', async () => {
+test('the homepage asks for one install action and ends on the app’s brand panel', async () => {
   const html=await read('index.html');
   const main=html.split('<main')[1].split('</main>')[0];
   for (const text of ['Open source <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> Self-hosted',
     'Microsoft 365 problems in your inbox — <em>before they become incidents.</em>',
     'role="tablist"','data-copy="hero-docker"','data-copy="hero-bun"','data-copy="hero-prompt"','./install.sh','bun run db:migrate &amp;&amp; bun run db:seed','/assets/argus-catalog-light.webp','/assets/argus-catalog-dark.webp',
-    'Install on your host','Connect Microsoft 365','Pick your checks',
+    'Connect Microsoft 365','Send a test email','Turn on reports','About 5 minutes. You can stop at any step and pick up later.',
+    'Nothing needs a look? Go get coffee.','Keep an eye on Microsoft 365. Not on another cloud vendor.','Less clicking, more coffee',
     'Fix it in bulk: dry run first, undo after.','Email only when something actually changed.','Your tenant data stays on your server.',
     'href="/catalog#item-app-secrets-expiry"','href="/catalog#item-risky-users"']) expect(main.includes(text),text).toBe(true);
-  expect(main.match(/coffee|kettle|caffeine/gi)).toHaveLength(1);
+  expect(main.match(/coffee|kettle|caffeine/gi)).toHaveLength(2);
+  // Install appears once on the page body: the tabs. The header button and footer column link to the guide.
+  expect(main.match(/href="\/install/g)).toBeNull();
+  expect(main.match(/class="install-tabs"/g)).toHaveLength(1);
   expect(main.includes(Bun.escapeHTML(prompt)),'README prompt verbatim').toBe(true);
   expect(prompt.startsWith('Install Argus, a self-hosted Microsoft 365 reporting app, on this machine with Docker.')).toBe(true);
   expect(main).not.toMatch(/sample data|Example email|class="mail/);
-  expect(html.includes('Powered by caffeine and questionable life choices.')).toBe(true);
+  expect(html.split('<footer')[1]).toMatch(/Powered by <img alt="Griffin31"[^>]*><\/a>, <span class="cup"><svg[^>]*class="icon i-cup"[\s\S]*?<\/svg>&nbsp;caffeine<\/span> and questionable life choices\./);
   expect(main).not.toContain('class="item"');
   for (const name of ['argus-catalog-light','argus-catalog-dark']) {
     expect((await Bun.file(`assets/${name}.webp`).slice(8, 12).text())).toBe('WEBP');
@@ -115,5 +123,19 @@ test('an invalid internal destination, missing asset or dead fragment fails the 
     const output = await render();
     output['index.html'] = output['index.html'].replace('href="/install"',`href="${bad}"`);
     expect(() => validate(output)).toThrow(/Missing target/);
+  }
+});
+
+test('unknown paths get the closed-eye 404 page, which is not indexed', async () => {
+  const html = (await render())['404.html'];
+  expect(html).toBe(await read('404.html'));
+  for (const text of ['Page not found','Even Argus can’t see this one.','class="closed-eye"','<meta name="robots" content="noindex">','href="/"']) expect(html.includes(text), text).toBe(true);
+  expect(html.includes('rel="canonical"')).toBe(false);
+  for (const path of ['/no-such-page','/guides','/a/b/c']) {
+    const r = await respond(new Request(`http://localhost${path}`), '.');
+    expect(r.status, path).toBe(404);
+    const body = await r.text();
+    expect(body.includes('Even Argus can’t see this one.'), path).toBe(true);
+    expect(body.includes('/_vercel/'), path).toBe(false);
   }
 });

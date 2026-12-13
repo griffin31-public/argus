@@ -3,6 +3,7 @@ import {guides, guidePage} from './guides.js';
 import {inventory} from './catalog.js';
 import {page} from './shell.js';
 import {changelog} from './changelog.js';
+import {notFound} from './not-found.js';
 
 export async function pages() {
   /** @param {string} name */
@@ -18,11 +19,13 @@ export async function pages() {
       'Argus is provided as is, without warranty. Read the licence, tenant responsibilities and data-handling considerations.', await read('disclaimer')),
     'changelog.html': page('/changelog', 'Changelog · Argus',
       'What changed in the latest Argus releases, and what’s coming next.', await changelog()),
+    // Vercel serves 404.html for unknown paths; the local preview does the same.
+    '404.html': page('/404', 'Page not found · Argus', 'This page doesn’t exist, or it was moved or deleted.', notFound, {notFound: true}),
   };
 }
 
 if (import.meta.main) {
   const output = await pages();
   for (const [path, html] of Object.entries(output)) await Bun.write(path, html);
-  console.log(`Rendered ${Object.keys(output).length} public HTML files.`);
+  console.log(`Rendered ${Object.keys(output).length} HTML files.`);
 }

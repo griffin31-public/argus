@@ -14,8 +14,13 @@ export function validate(output) {
     if (names.length !== new Set(names).size) throw Error(`Duplicate ID: ${file}`);
     ids.set(path,new Set(names));
   }
-  for (const [path,file] of routes) {
+  const missing = output['404.html'];
+  if (!missing) throw Error('Missing page: 404.html');
+  ids.set('/404', new Set([...missing.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1])));
+  // The 404 page has no canonical URL and nothing links into it, but its own links must resolve.
+  for (const [path,file] of [...routes, ['/404','404.html']]) {
     const html=output[file];
+    if (!html) throw Error(`Missing page: ${file}`);
     for (const [,kind,value] of html.matchAll(/\s(href|src|data-copy|aria-controls|aria-labelledby)="([^"]*)"/g)) {
       if (!value || value==='#') throw Error(`Empty target: ${file}`);
       const url = new URL(['href','src'].includes(kind) ? value : `#${value}`, origin+path);
