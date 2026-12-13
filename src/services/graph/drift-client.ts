@@ -2,8 +2,6 @@ import { createEntraAppClient } from "./entra-app-client";
 import { DRIFT_APP } from "./entra-apps";
 import type { DriftPack } from "@/plugins/yaml-drift-packs";
 
-export const DRIFT_PROVIDER = DRIFT_APP.provider;
-
 /**
  * Microsoft's first-party "Unified Tenant Configuration Management" service
  * principal. Argus talks to TCM with `ConfigurationMonitoring.ReadWrite.All`,
@@ -11,7 +9,7 @@ export const DRIFT_PROVIDER = DRIFT_APP.provider;
  * inside the tenant during snapshot jobs and 6-hour monitor runs.
  */
 export const UTCM_APP_ID = "03b07b79-c5bc-4b5e-9bfa-13acf4a99998";
-export const UTCM_APP_LABEL = "Unified Tenant Configuration Management";
+const UTCM_APP_LABEL = "Unified Tenant Configuration Management";
 
 /** What each kind of watch needs on the drift app's own token. */
 const TCM_SCOPES = ["ConfigurationMonitoring.ReadWrite.All"];
@@ -79,16 +77,23 @@ export function utcmScopesFor(packs: Pick<DriftPack, "watch">[]): string[] {
   return [...set].sort();
 }
 
+// ponytail: cached for the process; packs ship in the image and never change at runtime.
+let shippedPacks: Promise<DriftPack[]> | undefined;
+function loadShippedPacks(): Promise<DriftPack[]> {
+  shippedPacks ??= import("@/plugins/yaml-drift-packs").then(({ loadDriftPacks }) =>
+    loadDriftPacks().entries.map((e) => e.pack),
+  );
+  return shippedPacks;
+}
+
 /** Scopes for every shipped pack, so one consent covers any pack an admin turns on later. */
 export async function requiredDriftScopes(): Promise<string[]> {
-  const { loadDriftPacks } = await import("@/plugins/yaml-drift-packs");
-  return driftScopesFor(loadDriftPacks().entries.map((e) => e.pack));
+  return driftScopesFor(await loadShippedPacks());
 }
 
 /** Read-only scopes Microsoft's UTCM service principal needs across every shipped pack. */
 export async function requiredUtcmScopes(): Promise<string[]> {
-  const { loadDriftPacks } = await import("@/plugins/yaml-drift-packs");
-  return utcmScopesFor(loadDriftPacks().entries.map((e) => e.pack));
+  return utcmScopesFor(await loadShippedPacks());
 }
 
 /** The drift monitoring app. Never shares tokens with Reporting, Automation or AI Agents. */

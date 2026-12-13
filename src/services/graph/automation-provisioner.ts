@@ -516,48 +516,49 @@ async function runAutomationProvisioningPipeline(
     }
     setStep(session, "app", { status: "done", detail: `${appDisplayName} (${appId})` });
 
+    const ensureServicePrincipal = async (forAppId: string): Promise<string | undefined> => {
+      const safeId = forAppId.replace(/'/g, "''");
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const lookup = await must(`/servicePrincipals?$filter=appId eq '${safeId}'&$select=id`);
+        const found = (lookup.json.value as Array<{ id: string }> | undefined)?.[0]?.id;
+        if (found) return found;
+        const created = await graphReq(f, accessToken, "/servicePrincipals", {
+          method: "POST",
+          body: JSON.stringify({ appId: forAppId }),
+        });
+        if (created.ok && typeof created.json.id === "string") return created.json.id;
+        await sleep(1000);
+      }
+      return undefined;
+    };
+    const grantRoles = async (principalId: string, toGrant: typeof roles, failContext = ""): Promise<string[]> => {
+      const done: string[] = [];
+      for (const role of toGrant) {
+        const assign = await graphReq(f, accessToken, `/servicePrincipals/${principalId}/appRoleAssignments`, {
+          method: "POST",
+          body: JSON.stringify({ principalId, resourceId: graphSp.id, appRoleId: role.id }),
+        });
+        const errMsg = (assign.json.error as { message?: string } | undefined)?.message;
+        if (!assign.ok && !isAlreadyAssignedError(assign.status, errMsg)) {
+          throw new GraphStepError(
+            `Failed to grant ${role.value}${failContext}: ${errMsg ?? `HTTP ${assign.status}`}`,
+            assign.correlationId,
+          );
+        }
+        done.push(role.value);
+      }
+      return done;
+    };
+
     activeStep = "sp";
     setStep(session, "sp", { status: "running" });
-    let spId: string | undefined;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const lookup = await must(`/servicePrincipals?$filter=appId eq '${appId}'&$select=id`);
-      spId = (lookup.json.value as Array<{ id: string }> | undefined)?.[0]?.id;
-      if (spId) break;
-      const createSp = await graphReq(f, accessToken, "/servicePrincipals", {
-        method: "POST",
-        body: JSON.stringify({ appId }),
-      });
-      if (createSp.ok && typeof createSp.json.id === "string") {
-        spId = createSp.json.id;
-        break;
-      }
-      await sleep(1000);
-    }
+    const spId = await ensureServicePrincipal(appId);
     if (!spId) throw new GraphStepError(`Failed to provision Enterprise Service Principal for the ${app.profile.label} app`);
     setStep(session, "sp", { status: "done", detail: `Service Principal ${spId}` });
 
     activeStep = "grants";
     setStep(session, "grants", { status: "running" });
-    const granted: string[] = [];
-    for (const role of roles) {
-      const assign = await graphReq(f, accessToken, `/servicePrincipals/${spId}/appRoleAssignments`, {
-        method: "POST",
-        body: JSON.stringify({
-          principalId: spId,
-          resourceId: graphSp.id,
-          appRoleId: role.id,
-        }),
-      });
-      const errMsg = (assign.json.error as { message?: string } | undefined)?.message;
-      if (assign.ok || isAlreadyAssignedError(assign.status, errMsg)) {
-        granted.push(role.value);
-      } else {
-        throw new GraphStepError(
-          `Failed to grant ${role.value}: ${errMsg ?? `HTTP ${assign.status}`}`,
-          assign.correlationId,
-        );
-      }
-    }
+    const granted = await grantRoles(spId, roles);
     const missingScopes = scopes.filter((s) => !granted.includes(s));
     setStep(session, "grants", {
       status: "done",
@@ -566,61 +567,30 @@ async function runAutomationProvisioningPipeline(
 
     let companionResult: AutomationDeployResult["companionSp"];
     if (app.companionSp) {
+      const companion = app.companionSp;
       activeStep = "companion";
       setStep(session, "companion", { status: "running" });
-      const companionScopes = await app.companionSp.requiredScopes();
-      let companionSpId: string | undefined;
-      const safeCompanionId = app.companionSp.appId.replace(/'/g, "''");
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const lookup = await must(`/servicePrincipals?$filter=appId eq '${safeCompanionId}'&$select=id`);
-        companionSpId = (lookup.json.value as Array<{ id: string }> | undefined)?.[0]?.id;
-        if (companionSpId) break;
-        const createCompanion = await graphReq(f, accessToken, "/servicePrincipals", {
-          method: "POST",
-          body: JSON.stringify({ appId: app.companionSp.appId }),
-        });
-        if (createCompanion.ok && typeof createCompanion.json.id === "string") {
-          companionSpId = createCompanion.json.id;
-          break;
-        }
-        await sleep(1000);
-      }
+      const companionScopes = await companion.requiredScopes();
+      const companionSpId = await ensureServicePrincipal(companion.appId);
       if (!companionSpId) {
         throw new GraphStepError(
-          `Failed to provision Microsoft's ${app.companionSp.label} service principal (${app.companionSp.appId})`,
+          `Failed to provision Microsoft's ${companion.label} service principal (${companion.appId})`,
         );
       }
-      const companionRoles = mapScopesToRoleIds(graphSp.appRoles ?? [], companionScopes);
-      const companionGranted: string[] = [];
-      for (const role of companionRoles) {
-        const assign = await graphReq(f, accessToken, `/servicePrincipals/${companionSpId}/appRoleAssignments`, {
-          method: "POST",
-          body: JSON.stringify({
-            principalId: companionSpId,
-            resourceId: graphSp.id,
-            appRoleId: role.id,
-          }),
-        });
-        const errMsg = (assign.json.error as { message?: string } | undefined)?.message;
-        if (assign.ok || isAlreadyAssignedError(assign.status, errMsg)) {
-          companionGranted.push(role.value);
-        } else {
-          throw new GraphStepError(
-            `Failed to grant ${role.value} on ${app.companionSp.label}: ${errMsg ?? `HTTP ${assign.status}`}`,
-            assign.correlationId,
-          );
-        }
-      }
-      const companionMissing = companionScopes.filter((s) => !companionGranted.includes(s));
+      const companionGranted = await grantRoles(
+        companionSpId,
+        mapScopesToRoleIds(graphSp.appRoles ?? [], companionScopes),
+        ` on ${companion.label}`,
+      );
       companionResult = {
-        appId: app.companionSp.appId,
+        appId: companion.appId,
         spId: companionSpId,
         grantedCount: companionGranted.length,
-        missingScopes: companionMissing,
+        missingScopes: companionScopes.filter((s) => !companionGranted.includes(s)),
       };
       setStep(session, "companion", {
         status: "done",
-        detail: `${companionGranted.length}/${companionScopes.length} read scopes granted`,
+        detail: `${companionGranted.length}/${companionScopes.length} scopes granted`,
       });
     }
 

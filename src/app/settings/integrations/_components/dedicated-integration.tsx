@@ -24,15 +24,16 @@ import { PanelButton } from "@/components/ui/panel-button";
 import { authorizeWindow, openAuthorizeWindow } from "@/lib/authorize-popup";
 import { GraphPermissionsTable } from "@/components/graph-permissions-table";
 import { HighRiskNote } from "@/components/high-risk";
+import { AGENTS_APP, AUTOMATION_APP, DRIFT_APP } from "@/services/graph/entra-apps";
 
 /** Automation, AI Agents and Drift Monitoring share the controls for their dedicated Entra apps. */
 const VARIANTS = {
   automation: {
-    provider: "microsoft365-automation",
-    prefix: "auto_",
+    provider: AUTOMATION_APP.provider,
+    prefix: AUTOMATION_APP.vaultPrefix,
     tid: "automation",
     name: "Automation",
-    appName: "Argus M365 Automation",
+    appName: AUTOMATION_APP.defaultAppName,
     workspaceHref: "/dashboard",
     workspaceLabel: "Open Dashboard →",
     doneLabel: "Configure Automations →",
@@ -40,11 +41,11 @@ const VARIANTS = {
     permissionsNote: "This app uses separate Microsoft Graph permissions for your configured automations.",
   },
   agents: {
-    provider: "microsoft365-agents",
-    prefix: "agent_",
+    provider: AGENTS_APP.provider,
+    prefix: AGENTS_APP.vaultPrefix,
     tid: "agents",
     name: "AI Agents",
-    appName: "Argus M365 AI Agents",
+    appName: AGENTS_APP.defaultAppName,
     workspaceHref: "/settings/ai",
     workspaceLabel: "Open AI settings →",
     doneLabel: "Open AI settings →",
@@ -53,11 +54,11 @@ const VARIANTS = {
     permissionsNote: "The AI Agents app only requests Microsoft Graph read permissions.",
   },
   drift: {
-    provider: "microsoft365-drift",
-    prefix: "drift_",
+    provider: DRIFT_APP.provider,
+    prefix: DRIFT_APP.vaultPrefix,
     tid: "drift",
     name: "Drift Monitoring",
-    appName: "Argus M365 Drift Monitoring",
+    appName: DRIFT_APP.defaultAppName,
     workspaceHref: "/dashboard",
     workspaceLabel: "Open Dashboard →",
     doneLabel: "Open Dashboard →",

@@ -11,10 +11,10 @@ import type { QuarantinedPlugin } from "./declarative";
  * a privileged role, whether break-glass accounts are excluded from CA).
  */
 
-export const DRIFT_PACKS_DIR = join(process.cwd(), "drift-packs");
+const DRIFT_PACKS_DIR = join(process.cwd(), "drift-packs");
 
 /** TCM resource types: `microsoft.<workload>.<lowercase name>`. */
-const TCM_TYPE = /^microsoft\.[a-z]+\.[a-z0-9]+$/;
+export const TCM_TYPE = /^microsoft\.[a-z]+\.[a-z0-9]+$/;
 
 const tcmWatchSchema = z
   .object({
@@ -38,8 +38,6 @@ const privilegedRoleHoldersSchema = z
 const breakGlassSchema = z.object({ check: z.literal("break-glass-excluded-from-ca") }).strict();
 
 const checkWatchSchema = z.discriminatedUnion("check", [privilegedRoleHoldersSchema, breakGlassSchema]);
-
-export const DRIFT_CHECK_IDS = ["privileged-role-holders", "break-glass-excluded-from-ca"] as const;
 
 const watchSchema = z.union([tcmWatchSchema, checkWatchSchema]);
 
@@ -66,7 +64,6 @@ export const driftPackSchema = z
   });
 
 export type DriftPack = z.infer<typeof driftPackSchema>;
-export type DriftWatch = DriftPack["watch"][number];
 
 export interface DriftPackEntry {
   pack: DriftPack;
@@ -81,7 +78,7 @@ function parseYaml(raw: string): unknown {
 
 /** Load every `drift-packs/*.yaml`. Invalid files are quarantined, never half-loaded. */
 export function loadDriftPacks(dirOverride?: string): { entries: DriftPackEntry[]; quarantined: QuarantinedPlugin[] } {
-  const dir = dirOverride ?? process.env.ARGUS_DRIFT_PACKS_DIR ?? DRIFT_PACKS_DIR;
+  const dir = dirOverride ?? DRIFT_PACKS_DIR;
   if (!existsSync(dir)) {
     if (dirOverride !== undefined) return { entries: [], quarantined: [] };
     return { entries: [], quarantined: [{ id: "drift-packs", file: dir, errors: [`drift packs folder not found: ${dir}`] }] };

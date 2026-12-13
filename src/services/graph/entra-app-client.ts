@@ -471,14 +471,17 @@ export function createEntraAppClient(
       | undefined;
 
     try {
-      const scoped = await fetchGrantedScopes(clientId, client);
+      const companion = opts.companionSp;
+      const companionReq = companion ? await companion.requiredScopes() : [];
+      const [scoped, comp] = await Promise.all([
+        fetchGrantedScopes(clientId, client),
+        companion && companionReq.length > 0 ? fetchGrantedScopes(companion.appId, client) : null,
+      ]);
       appDisplayName = scoped.appDisplayName;
       const missing = computeMissing(required, scoped.granted);
       activeMissing = computeMissing(activeRequired, scoped.granted);
       if (opts.companionSp) {
-        const companionReq = await opts.companionSp.requiredScopes();
-        if (companionReq.length > 0) {
-          const comp = await fetchGrantedScopes(opts.companionSp.appId, client);
+        if (comp) {
           const compMissing = computeMissing(companionReq, comp.granted);
           companionConfig = {
             appId: opts.companionSp.appId,
