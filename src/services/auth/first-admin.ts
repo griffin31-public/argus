@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { usersDao } from "@/db/dao/users";
 import { auditDao } from "@/db/dao/audit";
 import { getEnv } from "@/config/env";
+import { readSecretFile } from "@/config/master-key-file";
 import { hashPassword, validatePassword, validateUsername } from "./accounts";
 import { oneTimePassword, resetUserPassword } from "./users";
 
@@ -39,16 +40,9 @@ function adminPassword(env: ReturnType<typeof getEnv>, read: (path: string) => s
   const file = env.ARGUS_ADMIN_PASSWORD_FILE?.trim();
   if (file) {
     if (env.ARGUS_ADMIN_PASSWORD) throw new Error("Set ARGUS_ADMIN_PASSWORD or ARGUS_ADMIN_PASSWORD_FILE, not both");
-    let value: string;
-    try {
-      value = read(file).trim();
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException)?.code ?? "read failed";
-      throw new Error(`ARGUS_ADMIN_PASSWORD_FILE could not be read (${file}: ${code})`);
-    }
     // An empty file (install.sh always creates one) means "generate and print", like an
     // empty ARGUS_ADMIN_PASSWORD.
-    return value || undefined;
+    return readSecretFile("ARGUS_ADMIN_PASSWORD_FILE", file, read) || undefined;
   }
   return env.ARGUS_ADMIN_PASSWORD || undefined;
 }

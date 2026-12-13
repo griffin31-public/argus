@@ -11,7 +11,13 @@ cd "$ROOT"
 
 say() { printf '\033[1;36m[argus]\033[0m %s\n' "$1"; }
 die() { printf '\033[1;31m[argus] %s\033[0m\n' "$1" >&2; exit 1; }
-env_get() { sed -n "s/^$1=//p" .env | tail -1; }
+# A value from .env, without the one pair of quotes Compose strips.
+env_get() {
+  local v; v="$(sed -n "s/^$1=//p" .env | tail -1)"
+  case "$v" in \"*\"|\'*\') v="${v:1:${#v}-2}" ;; esac
+  printf '%s' "$v"
+}
+write_secret() { mkdir -p "$(dirname "$1")"; (umask 077; printf '%s' "$2" > "$1"); }
 
 START=1
 case "${1:-}" in
@@ -50,8 +56,7 @@ else
     say "Generated a new master key in $KEY_FILE."
     say "Keep a copy somewhere safe: without it, stored credentials can't be decrypted."
   fi
-  mkdir -p "$(dirname "$KEY_FILE")"
-  (umask 077; printf '%s' "$KEY" > "$KEY_FILE")
+  write_secret "$KEY_FILE" "$KEY"
   sed -i.bak '/^ARGUS_MASTER_KEY=/d' .env && rm -f .env.bak
 fi
 
@@ -59,22 +64,16 @@ fi
 #    `docker inspect`. Empty means Argus generates one and prints it to its log.
 PASSWORD_FILE=./secrets/argus_admin_password
 PASSWORD="$(env_get ARGUS_ADMIN_PASSWORD)"
-# Compose strips one pair of quotes around a .env value; do the same.
-case "$PASSWORD" in
-  \"*\") PASSWORD="${PASSWORD:1:${#PASSWORD}-2}" ;;
-  \'*\') PASSWORD="${PASSWORD:1:${#PASSWORD}-2}" ;;
-esac
-mkdir -p "$(dirname "$PASSWORD_FILE")"
 if [ -n "$PASSWORD" ]; then
   if [ -s "$PASSWORD_FILE" ]; then
     say "Removed ARGUS_ADMIN_PASSWORD from .env; $PASSWORD_FILE already has a password."
   else
-    (umask 077; printf '%s' "$PASSWORD" > "$PASSWORD_FILE")
+    write_secret "$PASSWORD_FILE" "$PASSWORD"
     say "Moved ARGUS_ADMIN_PASSWORD from .env to $PASSWORD_FILE."
   fi
 fi
 sed -i.bak '/^ARGUS_ADMIN_PASSWORD=/d' .env && rm -f .env.bak
-[ -e "$PASSWORD_FILE" ] || (umask 077; : > "$PASSWORD_FILE")
+[ -e "$PASSWORD_FILE" ] || write_secret "$PASSWORD_FILE" ""
 
 # 5. Folders. The container runs as uid 1000; on Linux the bind mounts and the
 #    secret files must belong to it.
