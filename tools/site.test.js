@@ -9,7 +9,8 @@ import {prompt} from './install-tabs.js';
 // The install tabs carry a one-line coding-assistant prompt on request; nothing else may mention AI.
 /** @param {string} html */
 const allowInstallPrompt = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><');
-const paths = ['/','/reporting','/automations','/security','/install','/catalog','/disclaimer','/why-argus','/changelog'];
+import {topics} from './topics.js';
+const paths = [...topics.map(t=>t.path),'/','/reporting','/automations','/security','/install','/catalog','/disclaimer','/why-argus','/changelog'];
 
 test('search discovery lists canonical pages only; section shortcuts resolve', async () => {
   /** @type {Record<string,string>} */
@@ -101,7 +102,7 @@ test('self-contained onboarding, operations, automation and rights', async () =>
     install: ['git clone https://github.com/griffin31-public/argus.git','Global Administrator','./install.sh','secrets/argus_master_key','https://localhost:8100','id="qs-docker"','id="qs-bun"','id="qs-prompt"','db:backup','/api/v1/openapi.json','separate worker','auth:reset-password'],
     reporting: ['{{reportName}}','{{detailsTable}}','Preview','Risky Users · daily','New items'],
     automations:['Four solution packs','Ownerless M365 Group &amp; Team Custodian Assignment','Audit','Enforce','Roll back'],
-    security:['29 catalog permissions','Mail.Send','Group.ReadWrite.All','Device.ReadWrite.All','AES-256-GCM'],
+    security:['31 catalog permissions','Mail.Send','Group.ReadWrite.All','Device.ReadWrite.All','AES-256-GCM'],
     disclaimer:['id="privacy"','MIT License','Copyright (c) 2026 Rohi Rikman'],
   })) {
     const html=await read(`${file}.html`);
@@ -246,7 +247,13 @@ test('Griffin31 is credited on why-argus, in llms.txt and in page metadata, neve
   const schema = JSON.parse(json);
   expect(schema['@type']).toBe('SoftwareApplication');
   expect(schema.publisher).toEqual({'@type': 'Organization', name: 'Griffin31', url: 'https://www.griffin31.com/'});
-  expect(Object.values(html).filter(page => page.includes('application/ld+json'))).toHaveLength(1);
+  expect(Object.values(html).filter(page => page.includes('application/ld+json'))).toHaveLength(1+topics.length);
+  for (const t of topics) {
+    const article = await read(t.path.slice(1)+'.html');
+    expect(article).toContain('TechArticle');
+    expect(article).toContain('BreadcrumbList');
+    expect(html['catalog.html']).toContain(`href="${t.path}"`);
+  }
   // The hero and closing panel stay about Argus.
   expect(home.split('id="how"')[0].split('<main')[1].includes('Griffin31')).toBe(false);
   expect(home.split('id="closing"')[1].split('</section>')[0].includes('Griffin31')).toBe(false);

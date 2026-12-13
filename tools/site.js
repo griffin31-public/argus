@@ -1,3 +1,4 @@
+import {topics} from './topics.js';
 export const routes = new Map([
   ['/reporting', 'reporting.html'],
   ['/automations', 'automations.html'],
@@ -7,6 +8,7 @@ export const routes = new Map([
   ['/', 'index.html'], ['/changelog', 'changelog.html'],
   ['/disclaimer', 'disclaimer.html'], ['/why-argus', 'why-argus.html'],
 ]);
+for (const {path} of topics) routes.set(path,path.slice(1)+'.html');
 export const assets = [
   'robots.txt', 'sitemap.xml',
   'favicon.svg', 'og.png', 'assets/argus-catalog-light.webp', 'assets/argus-catalog-dark.webp', 'assets/griffin31-light.png', 'assets/griffin31-dark.png', 'css/site.css', 'js/site.js', 'llms.txt',

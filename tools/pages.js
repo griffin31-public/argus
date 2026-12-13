@@ -1,6 +1,8 @@
 import {home} from './home.js';
 import {guides, guidePage} from './guides.js';
-import {inventory} from './catalog.js';
+import {inventory, entriesById, chips} from './catalog.js';
+import {topics} from './topics.js';
+import {esc} from './shell.js';
 import {page, origin} from './shell.js';
 import {routes} from './site.js';
 
@@ -14,10 +16,37 @@ export function discovery() {
 import {changelog} from './changelog.js';
 import {notFound} from './not-found.js';
 
+function topicPages() {
+  return Object.fromEntries(topics.map(t=>{
+    const item = entriesById.get(t.id);
+    const related = topics.find(v=>v.id===t.related);
+    if (!item || !related) throw Error(t.id);
+    const report = t.kind==='reports';
+    const body = `<main id="main"><section class="page-head"><div class="wrap">
+      <nav aria-label="Breadcrumb"><a href="/">Argus</a> / <a href="/catalog">Catalog</a> / ${report?'Report':'Automation'}</nav>
+      <h1>${esc(t.title)}</h1><p class="lede">${esc(t.summary)}</p></div></section>
+      <article class="section wrap prose">
+        <h2>What Argus checks</h2><p>${esc(t.rule)}</p>
+        <h2>${report?'Reading the results':'Before enforcement'}</h2><p>${esc(t.result)}</p>
+        <h2>Microsoft Graph permissions</h2>${chips(item.permissions || [])}
+        <p><a href="/security#${report?'permissions':'automation'}">Review ${report?'reporting':'automation'} permissions</a></p>
+        <h2>Set up in Argus</h2><p>Open <a href="/catalog#item-${t.id}">${esc(item.title)}</a> in the catalog. ${esc(t.setup)}</p>
+        <p>${report?'<a href="/reporting#rules">Choose when to send email</a>':'<a href="/automations#audit">Run an audit first</a>'}</p>
+        <h2>Related guide</h2><p><a href="${related.path}">${esc(related.title)}</a></p>
+      </article></main>`;
+    const schema = {'@context':'https://schema.org','@graph':[
+      {'@type':'TechArticle',headline:t.title,description:t.summary,url:origin+t.path,publisher:{'@type':'Organization',name:'Griffin31',url:'https://www.griffin31.com/'}},
+      {'@type':'BreadcrumbList',itemListElement:[['Argus','/'],['Catalog','/catalog'],[t.title,t.path]].map(([name,path],i)=>({'@type':'ListItem',position:i+1,name,item:origin+path}))},
+    ]};
+    return [t.path.slice(1)+'.html',page(t.path,t.title+' · Argus',t.summary,body,{schema})];
+  }));
+}
+
 export async function pages() {
   /** @param {string} name */
   const read = name => Bun.file(`tools/${name}-body.html`).text();
   return {
+    ...topicPages(),
     ...Object.fromEntries(guides.map((g,i)=>[`${g.slug}.html`,page('/'+g.slug, `${g.title} · Argus`, g.description, guidePage(g,i))])),
     'catalog.html': page('/catalog','Microsoft 365 report and automation catalog · Argus','Browse Microsoft 365 checks and automation policies. See permissions, prerequisites and risk before you start.',inventory),
     'index.html': page('/', 'Argus: self-hosted Microsoft 365 reporting and automation',

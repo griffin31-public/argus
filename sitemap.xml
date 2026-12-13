@@ -3,6 +3,12 @@
   <url><loc>https://argus.griffin31.com/</loc></url>
   <url><loc>https://argus.griffin31.com/automations</loc></url>
   <url><loc>https://argus.griffin31.com/catalog</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/stale-b2b-guest-cleanup</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/stale-device-hygiene</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/app-secrets-expiry</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/device-compliance</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/inactive-guest-users</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/license-utilization</loc></url>
   <url><loc>https://argus.griffin31.com/changelog</loc></url>
   <url><loc>https://argus.griffin31.com/disclaimer</loc></url>
   <url><loc>https://argus.griffin31.com/install</loc></url>

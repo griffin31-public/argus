@@ -2,6 +2,7 @@ import {networkInterfaces} from 'node:os';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { routes, respond } from './site.js';
+import {topics} from './topics.js';
 const live = process.argv[2];
 /** @param {string} html */
 const allowInstallPrompt = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><');
@@ -47,9 +48,10 @@ try {
       const heading = await page.locator('h1').innerText();
       const pattern = ({'/':/before they become incidents/, '/why-argus':/Why Argus/, '/disclaimer':/Disclaimer/, '/changelog':/Changelog/,
         '/install':/keep it running/, '/reporting':/right email/,
-        '/catalog':/Reports & automations/, '/automations':/See the change/, '/security':/granting/})[path];
+        '/catalog':/Reports & automations/, '/automations':/See the change/, '/security':/granting/})[path] || topics.find(t=>t.path===path)?.title;
       assert(pattern);
-      assert.match(heading, pattern);
+      if (typeof pattern === 'string') assert.equal(heading,pattern);
+      else assert.match(heading, pattern);
       assert.equal(await page.locator('#mode').getAttribute('aria-pressed'),String(scheme==='dark'), 'theme sync');
       for (const [width,height] of sizes) {
         await page.setViewportSize({width,height});

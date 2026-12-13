@@ -1,7 +1,23 @@
 import catalog from './catalog.json' with { type: 'json' };
 import {esc, icon} from './shell.js';
 
-const {reports, automations, readScopes} = catalog;
+import {topics} from './topics.js';
+const reports = catalog.reports.map(item=>({...item}));
+const automations = catalog.automations.map(item=>({...item}));
+// Keep the preview aligned with the reviewed plugin contracts in b7875db, not the newer YAML snapshot.
+const reviewedScopes = new Map([
+  ['license-utilization',['Organization.Read.All']],
+  ['stale-b2b-guest-cleanup',['User.ReadWrite.All','AuditLog.Read.All']],
+  ['stale-device-hygiene',['DeviceManagementManagedDevices.ReadWrite.All','DeviceManagementManagedDevices.PrivilegedOperations.All','Device.Read.All']],
+]);
+export const entriesById = new Map([...reports,...automations].map(item=>[item.id,item]));
+for (const topic of topics) {
+  const item = entriesById.get(topic.id);
+  if (!item) throw Error(`Unknown topic ${topic.id}`);
+  item.summary = topic.summary;
+  item.permissions = reviewedScopes.get(item.id) ?? item.permissions;
+}
+const readScopes = [...new Set(reports.flatMap(r=>r.permissions || []))].sort();
 /** @param {{path: string}} item */
 const community = item => item.path.startsWith('community-reports/');
 const builtins = reports.filter(item => !community(item));
@@ -15,6 +31,7 @@ export const chips = scopes => `<ul class="scopes">${scopes.map(scope => `<li><c
  * @param {string} label
  */
 function entry(item, kind, label) {
+  const guide = topics.find(t=>t.id===item.id);
   const needs = item.prerequisites?.join(' · ') || item.license;
   // The closed row shows one sentence; the full summary and permissions appear when opened.
   const line = item.summary.split(/(?<=[a-z0-9)]\.)\s/)[0];
@@ -29,6 +46,7 @@ function entry(item, kind, label) {
         ${needs ? `<p><strong>Requires:</strong> ${esc(needs)}</p>` : ''}
         ${item.permissions ? chips(item.permissions) : ''}
         <a href="${kind==='report' ? '/reporting#starter' : '/automations#audit'}">${kind==='report' ? 'Schedule a report' : 'Review a policy'} ${icon('arrow')}</a>
+        ${guide ? `<p><a href="${guide.path}">${esc(guide.title)} ${icon('arrow')}</a></p>` : ''}
         <a class="item-link" href="#item-${item.id}" aria-label="Direct link to ${esc(item.title)}">Direct link</a>
       </div>
     </details>`;
