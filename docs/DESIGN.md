@@ -150,6 +150,19 @@ shows up under My account → Appearance; `tests/contrast.test.ts` checks every 
 - **Logo:** `ArgusMark` in `src/components/icons.tsx` (four slanted bars, the last one offset in
   the accent colour) and `src/app/icon.svg`. Don't redraw it per screen.
 
+## Sign-in and passwords
+
+Owner decision, fixed: don't change it without asking.
+
+- Every password someone else hands you works for **one sign-in**: the first admin's (generated
+  and printed to the log, or set with `ARGUS_ADMIN_PASSWORD`), the one `bun run
+  auth:reset-password` prints, and the one an admin's reset on the Users page shows.
+- Signing in with one goes straight to **Choose a password**: New password and Confirm password
+  only. It never asks for the current password; you just typed it. Nothing else opens until
+  you've chosen one.
+- **Change password** under My account is the only form that asks for the current password: it's
+  for someone already using their own.
+
 ## Before you ship a screen
 
 1. Mock it on a canvas first and agree it with the owner.

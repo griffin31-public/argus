@@ -51,7 +51,7 @@ Using an AI coding agent? Copy the prompt in [README.md](README.md#quick-start).
 
 1. Open **`https://localhost:8100`** (`http://localhost:8100` for local Bun installs). Your browser will warn about the self-signed certificate once; accept it to continue.
 2. Sign in as **`admin`** with the password `./install.sh` printed. Argus asks you to choose your own right away.
-   - Prefer your own from the start? Before the first start, set `ARGUS_ADMIN_USERNAME` in `.env` and put the password in `secrets/argus_admin_password` (only used while the database has no account). `ARGUS_ADMIN_PASSWORD` in `.env` works too: `./install.sh` moves it into that file, so it never shows in `docker inspect`.
+   - Prefer to pick the first password? Before the first start, set `ARGUS_ADMIN_USERNAME` in `.env` and put the password in `secrets/argus_admin_password` (only used while the database has no account; you still choose your own at first sign-in). `ARGUS_ADMIN_PASSWORD` in `.env` works too: `./install.sh` moves it into that file, so it never shows in `docker inspect`.
    - Missed the password? `docker compose logs argus 2>&1 | grep "Admin password"` (local: the server output), or set a new one with `docker compose exec argus bun run auth:reset-password admin`.
    - Add your email under **Users & roles** so your first reports reach you.
 3. Follow [SETUP.md](docs/04-Guides/SETUP.md) to connect Microsoft 365 and turn on your first reports.

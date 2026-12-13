@@ -13,7 +13,8 @@ Read this before you update.
   password. If your only admin signed in with Microsoft, nobody can sign in after the update. Run
   `docker compose exec argus bun run auth:reset-password <username>` on the host (without Docker:
   `bun run auth:reset-password <username>`). It prints a new password, enables the account and makes it
-  an Admin; a username that doesn't exist yet creates a new Admin.
+  an Admin; a username that doesn't exist yet creates a new Admin. The printed password works once:
+  signing in with it asks only for a new password.
 - **Other Microsoft accounts** stay disabled until an Admin enables each one under Users & roles and resets
   its password. Argus shows a one-time password to pass on; nothing is emailed.
 - **Operators become Viewers**, both users and API tokens. A Viewer can only read, so a script whose
@@ -42,7 +43,8 @@ Read this before you update.
 ### Changed
 - **Simpler sign-in and users** — the host decides who runs Argus, like pgAdmin. The first admin comes
   from `ARGUS_ADMIN_USERNAME` / `ARGUS_ADMIN_PASSWORD` (or `_FILE`), or Argus generates a password and
-  prints it to its log; this replaces the setup code. Admins add users and reset passwords on the Users
+  prints it to its log; this replaces the setup code. Either way that password works for the first sign-in
+  only: the admin then chooses their own. Admins add users and reset passwords on the Users
   page, and Argus shows a one-time password once instead of emailing it. Two roles: Admin and Viewer.
   Docker Compose now publishes the port on `127.0.0.1` by default; set `ARGUS_BIND=0.0.0.0` to reach
   Argus from other machines.

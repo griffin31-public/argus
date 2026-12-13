@@ -14,9 +14,9 @@ import { oneTimePassword, resetUserPassword } from "./users";
  *   - ARGUS_ADMIN_USERNAME (default "admin")
  *   - ARGUS_ADMIN_PASSWORD, or ARGUS_ADMIN_PASSWORD_FILE (the argus_admin_password Compose
  *     secret, which Docker Compose always mounts; an empty file counts as no password)
- *   - no password set: Argus generates one, prints it to the log, and asks the admin to
- *     choose their own at first sign-in. Until someone signs in, each start prints a new
- *     one (a recreated container has an empty log).
+ *   - no password set: Argus generates one and prints it to the log. Until someone signs
+ *     in, each start prints a new one (a recreated container has an empty log).
+ * Either way the password is only for the first sign-in: the admin then chooses their own.
  *
  * The variables only seed an empty database. Changing them later does nothing, so a
  * Compose file never overrides a password someone changed; use
@@ -67,13 +67,13 @@ async function seed(
   // Another process may have won the race while we hashed.
   if (usersDao.count() > 0) return { created: false };
   try {
-    usersDao.create(username, hash, { role: "admin", mustChangePassword: !configured });
+    usersDao.create(username, hash, { role: "admin", mustChangePassword: true });
   } catch {
     return { created: false };
   }
   auditDao.record({ action: "auth.first_admin", outcome: "success", detail: { username, generated: !configured } });
   if (configured) {
-    log(`[argus] Created the admin account "${username}" with the password from ARGUS_ADMIN_PASSWORD.`);
+    log(`[argus] Created the admin account "${username}" with the password from ARGUS_ADMIN_PASSWORD; choose your own at first sign-in.`);
     return { created: true, username };
   }
   log(`[argus] Created the admin account "${username}". Admin password: ${password}`);
@@ -85,10 +85,11 @@ async function seed(
  * A restart before anyone signed in: the log that held the generated password may be
  * gone (a recreated container starts with an empty `docker logs`), and Argus keeps only
  * its hash. So generate a new one and print it again. Never touches a password from
- * ARGUS_ADMIN_PASSWORD (not "must change") or anything once someone has signed in.
+ * ARGUS_ADMIN_PASSWORD (the host still knows it) or anything once someone has signed in.
  */
-async function reprint(userCount: number, log: (line: string) => void): Promise<FirstAdminResult> {
+async function reprint(userCount: number, read: (path: string) => string, log: (line: string) => void): Promise<FirstAdminResult> {
   if (userCount !== 1 || usersDao.anyoneSignedIn()) return { created: false };
+  if (adminPassword(getEnv(), read)) return { created: false };
   const username = validateUsername(getEnv().ARGUS_ADMIN_USERNAME);
   const admin = usersDao.findByUsername(username);
   if (!admin || admin.role !== "admin" || !admin.mustChangePassword || admin.disabledAt) return { created: false };
@@ -112,7 +113,8 @@ export async function ensureFirstAdmin(
   g.__argusFirstAdminChecked = true;
   const log = opts.log ?? ((l) => console.log(l));
   const count = usersDao.count();
-  g.__argusFirstAdmin = (count > 0 ? reprint(count, log) : seed(opts.read ?? ((f) => readFileSync(f, "utf8")), log))
+  const read = opts.read ?? ((f: string) => readFileSync(f, "utf8"));
+  g.__argusFirstAdmin = (count > 0 ? reprint(count, read, log) : seed(read, log))
     .catch((err: unknown) => {
       // A bad setting (say, a too-short ARGUS_ADMIN_PASSWORD) is tried again on the next call.
       g.__argusFirstAdminChecked = false;

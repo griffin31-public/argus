@@ -21,7 +21,7 @@ test.describe("Operator sign-in", () => {
     expect(Object.keys(body.data).sort()).toEqual(["status", "timestamp"]);
   });
 
-  test("first run: the admin from the environment signs in; then sign out, wrong password, and sign back in", async ({ page }) => {
+  test("first run: the admin from the environment signs in, chooses their own password; then sign out, wrong password, and sign back in", async ({ page }) => {
     await page.goto("/settings");
     await expect(page).toHaveURL(/\/login\?next=%2Fsettings$/);
 
@@ -33,6 +33,16 @@ test.describe("Operator sign-in", () => {
     await expect(page.getByLabel("Username")).toHaveValue("e2e-admin");
     await page.getByLabel("Password", { exact: true }).fill("e2e password 123");
     await page.getByRole("button", { name: "Sign in" }).click();
+
+    // Owner decision (docs/DESIGN.md → Sign-in and passwords): a password from the host works
+    // once. Choosing your own asks only for the new one and its confirmation.
+    await expect(page).toHaveURL(/\/change-password/);
+    await expect(page.getByRole("heading", { name: "Choose a password" })).toBeVisible();
+    await expect(page.locator("#current-password")).toHaveCount(0);
+    expect((await page.request.get("/api/jobs")).status()).toBe(403);
+    await page.locator("#new-password").fill("my own e2e password");
+    await page.locator("#confirm-password").fill("my own e2e password");
+    await page.getByRole("button", { name: "Continue" }).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.locator("[data-testid=account-button]:visible")).toContainText("e2e-admin");
     await expect(page.locator("[data-testid=account-role-label]:visible")).toHaveText("Admin");
@@ -50,7 +60,11 @@ test.describe("Operator sign-in", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.locator("#login-error")).toContainText("incorrect");
 
+    // The host's password no longer works; your own does, with no second password change.
     await page.getByLabel("Password", { exact: true }).fill("e2e password 123");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.locator("#login-error")).toContainText("incorrect");
+    await page.getByLabel("Password", { exact: true }).fill("my own e2e password");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
   });
