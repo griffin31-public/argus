@@ -1,6 +1,6 @@
 import { ARGUS_LOGO_PNG } from "./argus-logo";
 import { render, renderPlain, escapeHtml, type TemplateVars } from "./template";
-import { getEmailRenderer, inlineTheme, parseMarkdownTemplate } from "./markdown";
+import { inlineTheme, markdownToEmailHtml, parseMarkdownTemplate } from "./markdown";
 import { loadEmailRules } from "./email-theme";
 
 /** Pre-0.5.0 HTML body preserved so idempotent seeding upgrades untouched defaults in place. */
@@ -348,7 +348,7 @@ export function renderReport(input: RenderInput, templateHtml?: string): string 
     // table; the banners keep their own colors.
     const rules = loadEmailRules();
     const styledRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), rules) };
-    body = render(getEmailRenderer().render(markdown, rules), vars, styledRaw);
+    body = render(markdownToEmailHtml(markdown, rules), vars, styledRaw);
   } else {
     body = render(source, vars, raw);
   }

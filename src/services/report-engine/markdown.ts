@@ -20,7 +20,7 @@ export { isMarkdownTemplate, STARTER_MARKDOWN_TEMPLATE } from "@/lib/markdown-te
  *
  * To change how Markdown emails look, put an email-theme.css next to the database
  * (see email-theme.ts; plain tag selectors only, plus `email` for the box around the
- * message), or plug in your own EmailRenderer with setEmailRenderer.
+ * message).
  */
 
 export const EMAIL_CSS = `
@@ -120,33 +120,4 @@ export function markdownToEmailHtml(template: MarkdownTemplate, rules: Map<strin
     .replace(/<p[^>]*>\s*argustoken(\d+)x\s*<\/p>/g, (m, i: string) => (BLOCK_TOKENS.has(tokens[Number(i)]) ? `{{${tokens[Number(i)]}}}` : m))
     .replace(/argustoken(\d+)x/g, (_m, i: string) => `{{${tokens[Number(i)]}}}`);
   return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:680px;margin:0 auto"><tr><td style="${container}">\n${restored}</td></tr></table>`;
-}
-
-/**
- * Turns a Markdown template into email HTML that still holds its {{tokens}}; Argus
- * fills them in afterwards. `rules` is the email style (tag → declarations), already
- * merged with any theme file. Plug in another renderer (MJML, a design system, ...)
- * with setEmailRenderer, for example from a plugin or instrumentation hook.
- */
-export interface EmailRenderer {
-  name: string;
-  render(template: MarkdownTemplate, rules: Map<string, string>): string;
-}
-
-/** The built-in renderer: marked, then the style written inline (Outlook-safe). */
-export const defaultEmailRenderer: EmailRenderer = {
-  name: "default",
-  render: (template, rules) => markdownToEmailHtml(template, rules),
-};
-
-let emailRenderer: EmailRenderer = defaultEmailRenderer;
-
-/** Use another email renderer for Markdown templates; null goes back to the built-in one. */
-export function setEmailRenderer(renderer: EmailRenderer | null): void {
-  emailRenderer = renderer ?? defaultEmailRenderer;
-}
-
-/** The email renderer in use. */
-export function getEmailRenderer(): EmailRenderer {
-  return emailRenderer;
 }

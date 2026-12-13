@@ -48,11 +48,6 @@ restart. The sent email, the test send and the server preview use the theme; the
 **HTML** tab in the editor still shows the default style. The defaults are `EMAIL_CSS`
 in `src/services/report-engine/markdown.ts`.
 
-To render Markdown emails a different way altogether (MJML, your own design system),
-call `setEmailRenderer` from `src/services/report-engine/markdown.ts` with an
-`EmailRenderer`. It gets the template and the style rules and returns HTML that still
-holds the `{{fields}}`; Argus fills them in afterwards.
-
 ## HTML
 
 The **HTML** tab shows the HTML Argus makes from your Markdown. For full control,

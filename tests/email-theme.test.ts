@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderReport, type RenderInput } from "@/services/report-engine/default-template";
-import { EMAIL_RULES, STARTER_MARKDOWN_TEMPLATE, mergeEmailRules, setEmailRenderer } from "@/services/report-engine/markdown";
+import { EMAIL_RULES, STARTER_MARKDOWN_TEMPLATE, mergeEmailRules } from "@/services/report-engine/markdown";
 import { emailThemePath, loadEmailRules } from "@/services/report-engine/email-theme";
 
 const input: RenderInput = {
@@ -30,7 +30,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  setEmailRenderer(null);
   if (savedDbPath === undefined) delete process.env.ARGUS_DB_PATH;
   else process.env.ARGUS_DB_PATH = savedDbPath;
   rmSync(dir, { recursive: true, force: true });
@@ -89,30 +88,9 @@ describe("email theme file", () => {
   });
 });
 
-describe("email renderer", () => {
+describe("email rules", () => {
   test("merging keeps the defaults and adds the theme after them", () => {
     const merged = mergeEmailRules(new Map([["p", "a:1"]]), new Map([["p", "a:2"], ["h1", "b:1"]]));
     expect([...merged]).toEqual([["p", "a:1;a:2"], ["h1", "b:1"]]);
-  });
-
-  test("another renderer can be plugged in; its tokens are still filled in", () => {
-    theme("h1 { color: red }");
-    let seen: Map<string, string> | undefined;
-    setEmailRenderer({
-      name: "test",
-      render: (template, rules) => {
-        seen = rules;
-        return `<div class="mine">${template.body.trim()}</div>`;
-      },
-    });
-    const html = renderReport(input, "---\nformat: markdown\n---\n{{reportName}} for {{organization_name}}");
-    expect(html).toContain('<div class="mine">Risky users for Contoso</div>');
-    expect(seen?.get("h1")).toEndWith(";color: red");
-  });
-
-  test("null goes back to the built-in renderer", () => {
-    setEmailRenderer({ name: "test", render: () => "custom" });
-    setEmailRenderer(null);
-    expect(renderReport(input, STARTER_MARKDOWN_TEMPLATE)).toContain("<h1 style=");
   });
 });
