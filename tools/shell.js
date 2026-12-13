@@ -2,6 +2,7 @@ export const origin = 'https://argus.griffin31.com';
 /** @param {unknown} value */
 export const esc = value => Bun.escapeHTML(String(value));
 const paths = {
+  link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
   arrow: 'M4 12h15m-6-6 6 6-6 6', down: 'M12 4v15m-6-6 6 6 6-6',
   out: 'M5 19 19 5M6 5h13v13', menu: 'M3 6h18M3 12h18M3 18h18',
   moon: 'M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z',

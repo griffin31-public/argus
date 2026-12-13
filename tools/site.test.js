@@ -24,7 +24,7 @@ test('search discovery lists canonical pages only; section shortcuts resolve', a
     expect(page).toContain('href="/security#automation"');
     expect(page).toContain('href="/install#connect"');
     for (const [,id] of page.matchAll(/<section id="([^"]+)"><h2>/g)) {
-      if (page.includes('class="guide-text"')) expect(page).toContain(`class="permalink" href="#${id}"`);
+      if (page.includes('class="guide-text"')) expect(page).toContain(`<section id="${id}"><h2><a class="permalink" href="#${id}"`);
     }
   }
   expect(titles.size).toBe(routes.size);

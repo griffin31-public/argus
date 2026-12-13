@@ -93,7 +93,7 @@ export function guidePage(guide,index) {
     <section class="page-head"><div class="wrap"><p class="eyebrow">${esc(guide.name)}</p><h1>${esc(guide.heading)}</h1><p class="lede">${esc(guide.description)}</p></div></section>
     <div class="wrap guide-layout">
       <nav class="rail" aria-label="On this page"><strong>On this page</strong>${guide.sections.map(s=>`<a href="#${s.anchor}">${esc(s.title)}</a>`).join('')}</nav>
-      <div class="guide-text">${guide.sections.map(s=>`<section id="${s.anchor}"><h2>${esc(s.title)}<a class="permalink" href="#${s.anchor}" aria-label="Link to ${esc(s.title)}">#</a></h2>${s.content}</section>`).join('\n')}
+      <div class="guide-text">${guide.sections.map(s=>`<section id="${s.anchor}"><h2><a class="permalink" href="#${s.anchor}" aria-label="Link to ${esc(s.title)}" title="Link to this section">${icon('link')}${icon('check')}</a>${esc(s.title)}</h2>${s.content}</section>`).join('\n')}
         <nav class="guide-next" aria-label="Next page"><a href="/">Home</a><a href="/${next.slug}">${esc(next.name)} ${icon('arrow')}</a></nav>
       </div>
     </div>

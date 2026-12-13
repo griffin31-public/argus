@@ -63,6 +63,35 @@
   matchMedia('(max-width: 1000px)').addEventListener('change', () => menu(false));
   root.classList.add('enhanced');
 
+  // Keep native fragment navigation and modified clicks. LAN HTTP may lack Clipboard API.
+  let dismiss = 0;
+  const notice = document.createElement('span');
+  notice.className = 'link-notice';
+  notice.setAttribute('role', 'status');
+  document.body.append(notice);
+  for (const link of /** @type {NodeListOf<HTMLAnchorElement>} */ (document.querySelectorAll('.permalink'))) {
+    link.title = 'Copy link to this section';
+    link.addEventListener('click', async event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      try {
+        if (navigator.clipboard) await navigator.clipboard.writeText(link.href);
+        else {
+          const field = document.createElement('textarea');
+          field.className = 'sr-only';
+          field.value = link.href;
+          document.body.append(field);
+          try { field.select(); if (!document.execCommand('copy')) return; }
+          finally { field.remove(); link.focus({preventScroll:true}); }
+        }
+      } catch { return; }
+      window.clearTimeout(dismiss);
+      document.querySelector('.permalink.copied')?.classList.remove('copied');
+      link.classList.add('copied');
+      notice.textContent = 'Link copied';
+      dismiss = window.setTimeout(() => { link.classList.remove('copied'); notice.textContent = ''; }, 1600);
+    });
+  }
+
   // Install options: WAI-ARIA tabs. Without JavaScript every panel stays visible.
   for (const list of document.querySelectorAll('.install-tabs [role=tablist]')) {
     const tabs = /** @type {HTMLButtonElement[]} */ (Array.from(list.querySelectorAll('[role=tab]')));
