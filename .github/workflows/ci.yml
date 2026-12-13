@@ -123,10 +123,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The hadolint image, not hadolint/hadolint-action: this repo only allows actions
+      # from GitHub and verified creators, and that action is neither.
       - name: Lint Dockerfile
-        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
-        with:
-          dockerfile: container/Dockerfile
+        run: docker run --rm -i hadolint/hadolint:v2.15.1 < container/Dockerfile
 
       # Creates .env, the key file and the folders (owned by uid 1000), as a user would.
       - name: Prepare with install.sh

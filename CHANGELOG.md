@@ -6,6 +6,22 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+**Upgrading: sign-in changes.** Migration 0035 runs on the first start and changes who can sign in.
+Read this before you update.
+
+- **Accounts that signed in with Microsoft are disabled** and signed out, because they have no
+  password. If your only admin signed in with Microsoft, nobody can sign in after the update. Run
+  `docker compose exec argus bun run auth:reset-password <username>` on the host (without Docker:
+  `bun run auth:reset-password <username>`). It prints a new password, enables the account and makes it
+  an Admin; a username that doesn't exist yet creates a new Admin.
+- **Other Microsoft accounts** stay disabled until an Admin enables each one under Users & roles and resets
+  its password. Argus shows a one-time password to pass on; nothing is emailed.
+- **Operators become Viewers**, both users and API tokens. A Viewer can only read, so a script whose
+  Operator token ran reports or automations now gets `403`: create a new token with the Admin role under
+  Settings → API tokens and revoke the old one. Give a person who still makes changes the Admin role under
+  Users & roles.
+- **Invitations and forgot-password emails are gone.** Links already sent no longer work.
+
 ### Added
 - **Licence prerequisites** — reports and automations declare the licences they need (Entra ID P1/P2,
   Workload ID Premium, Intune, Exchange Online…) in YAML; the catalog shows them under **Requires**.
