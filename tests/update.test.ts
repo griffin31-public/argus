@@ -133,6 +133,21 @@ describe("interpretCompare", () => {
     expect(interpretCompare(OLD, { status: "behind" }, "t").state).toBe("custom");
     expect(interpretCompare(OLD, { status: "diverged" }, "t").state).toBe("custom");
   });
+  test("marks truncated when commits or files exceed GitHub compare caps", () => {
+    const commitTruncated = interpretCompare(OLD, { ...compareBody(), ahead_by: 260 }, "t");
+    expect(commitTruncated.truncated).toBe(true);
+    expect(commitTruncated.latestCommit).toBeUndefined();
+
+    const manyFiles = Array.from({ length: 300 }, (_, i) => ({ filename: `src/f${i}.ts`, status: "modified" }));
+    expect(interpretCompare(OLD, { ...compareBody(), files: manyFiles }, "t").truncated).toBe(true);
+
+    const patchlessChangelog = interpretCompare(
+      OLD,
+      { ...compareBody(), files: [{ filename: "CHANGELOG.md", status: "modified" }] },
+      "t",
+    );
+    expect(patchlessChangelog.truncated).toBe(true);
+  });
 });
 
 describe("runUpdateCheck", () => {
@@ -163,6 +178,32 @@ describe("runUpdateCheck", () => {
     expect(await runUpdateCheck({ force: true })).toBeNull();
     expect(calls).toHaveLength(0);
     expect(updateCheckDue()).toBe(false);
+  });
+  test("fetches commits/main when compare truncates commits (>250)", async () => {
+    const calls: string[] = [];
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      const u = String(url);
+      calls.push(u);
+      if (u.endsWith("/commits/main")) {
+        return new Response(
+          JSON.stringify({ sha: NEW, commit: { committer: { date: "2026-12-13T12:00:00Z" } } }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ ...compareBody(), ahead_by: 260 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const r = await runUpdateCheck();
+    expect(calls).toEqual([
+      `https://api.github.com/repos/griffin31-public/argus/compare/${OLD}...main`,
+      "https://api.github.com/repos/griffin31-public/argus/commits/main",
+    ]);
+    expect(r?.truncated).toBe(true);
+    expect(r?.latestCommit).toBe(NEW);
+    expect(r?.latestDate).toBe("2026-12-13T12:00:00Z");
   });
 });
 
@@ -216,6 +257,7 @@ describe("blockReason", () => {
     expect(blockReason({ ...base, last: { ...base.last, state: "up-to-date" } })).toBe("up-to-date");
     expect(blockReason({ ...base, last: { ...base.last, state: "custom" } })).toBe("custom");
     expect(blockReason({ ...base, last: { ...base.last, state: "unreachable" } })).toBe("unreachable");
+    expect(blockReason({ ...base, last: { ...base.last, truncated: true } })).toBe("truncated");
     expect(blockReason({ ...base, build: { ...base.build, branch: "dev" } })).toBe("branch");
     expect(blockReason({ ...base, build: { ...base.build, branch: "HEAD" } })).toBeUndefined();
     expect(blockReason({ ...base, updater: { installed: false } })).toBe("no-updater");
@@ -243,7 +285,7 @@ describe("/api/system/update", () => {
     expect(noTick.status).toBe(400);
     expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
 
-    const res = await post({ action: "update", notesRead: true });
+    const res = await post({ action: "update", notesRead: true, expectedCommit: NEW });
     expect(res.status).toBe(200);
     const req = JSON.parse(readFileSync(join(updDir, "update-request.json"), "utf8"));
     expect(req).toMatchObject({ target: NEW, by: "rohi" });
@@ -264,6 +306,16 @@ describe("/api/system/update", () => {
     expect((await post({ action: "update", notesRead: true })).status).toBe(409);
     expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
   });
+  test("Update now rejects stale expectedCommit and truncated compares", async () => {
+    writeFileSync(join(updDir, "updater.json"), JSON.stringify({ unit: "u" }));
+    mockGitHub(200, compareBody());
+    expect((await post({ action: "update", notesRead: true, expectedCommit: "c".repeat(40) })).status).toBe(409);
+    expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
+
+    mockGitHub(200, { ...compareBody(), files: [{ filename: "CHANGELOG.md", status: "modified" }] });
+    expect((await post({ action: "update", notesRead: true })).status).toBe(409);
+    expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
+  });
   test("the switch turns the check off, and ARGUS_UPDATE_CHECK=off keeps it off", async () => {
     const calls = mockGitHub(200, compareBody());
     const off = await post({ action: "setCheck", enabled: false });
@@ -275,7 +327,8 @@ describe("/api/system/update", () => {
     process.env.ARGUS_UPDATE_CHECK = "off";
     expect((await post({ action: "setCheck", enabled: true })).status).toBe(409);
   });
-  test("admins download the last update's log", async () => {
+  test("admins download the last update's log, or 404 when none exists", async () => {
+    expect((await route.GET(new Request("http://t/api/system/update?log=1", asAdmin()))).status).toBe(404);
     writeFileSync(join(updDir, "update.log"), "[argus] Argus is updated\n");
     const res = await route.GET(new Request("http://t/api/system/update?log=1", asAdmin()));
     expect(res.status).toBe(200);

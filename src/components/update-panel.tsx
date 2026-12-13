@@ -129,7 +129,7 @@ function StepIcon({ state }: { state: "todo" | "now" | "done" | "failed" }) {
 
 function Steps({ view, current, failedAt }: { view: UpdateView; current?: number; failedAt?: number }) {
   return (
-    <ol className="rounded-lg border border-border-subtle bg-surface shadow-sm" data-testid="update-steps">
+    <ol className="rounded-lg border border-border-subtle bg-surface" data-testid="update-steps">
       {STEPS.map((s, i) => {
         const n = i + 1;
         const state = failedAt === n ? "failed" : current === undefined ? "todo" : n < current ? "done" : n === current ? "now" : "todo";
@@ -169,10 +169,22 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   /** Argus stopped answering mid-update: it is restarting on the new version. */
   const [restarting, setRestarting] = useState(false);
   const target = useRef<string | undefined>(undefined);
+  const lastCommitRef = useRef<string | undefined>(initial?.check?.last?.latestCommit);
 
   const apply = useCallback((v: UpdateView) => {
+    const nextCommit = v.check?.last?.latestCommit;
+    if (nextCommit !== lastCommitRef.current) {
+      lastCommitRef.current = nextCommit;
+      setNotesRead(false);
+    }
     // Remember where a running update goes, so the panel reloads once Argus runs it.
     if (v.status?.state === "running" && v.status.to) target.current = v.status.to;
+    else if (
+      !v.requested &&
+      (v.status?.state === "failed" || v.status?.state === "rolled-back" || v.status?.state === "rollback-failed")
+    ) {
+      target.current = undefined;
+    }
     setView(v);
     onChange?.(v);
   }, [onChange]);
@@ -193,8 +205,16 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   }, [apply]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    void api()
+      .then((v) => {
+        if (active) apply(v);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [apply]);
 
   const running = view?.status?.state === "running" || view?.requested === true;
 
@@ -213,6 +233,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
       apply(v);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      if (kind === "update") void api().then(apply).catch(() => {});
     } finally {
       setBusy(null);
     }
@@ -259,7 +280,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
           variant="solid"
           data-testid="update-now"
           disabled={busy !== null || (!!notes && !notesRead)}
-          onClick={() => void act("update", { action: "update", notesRead })}
+          onClick={() => void act("update", { action: "update", notesRead, expectedCommit: last?.latestCommit })}
         >
           {busy === "update" ? "Starting…" : failed ? "Try again" : "Update now"}
         </Button>
@@ -278,7 +299,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
         </Notice>
       )}
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-lg border border-border-subtle bg-surface p-4 shadow-sm" data-testid="update-facts">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-lg border border-border-subtle bg-surface p-4" data-testid="update-facts">
         <Fact label="You run">{ranDate ? `Updated ${ranDate}` : "Version unknown"}</Fact>
         <Fact label="Newest on GitHub">
           {available
@@ -321,6 +342,13 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
       ) : (
         <>
           {!available && <StateNote view={view} />}
+
+          {available && view.block === "truncated" && (
+            <Notice tone="info" title="Update from the server">
+              GitHub truncated the change list because there are too many changes to summarize here. Run{" "}
+              <code className="font-mono text-[13px]">./install.sh update</code> on the server so every upgrade note is shown.
+            </Notice>
+          )}
 
           {notes && (
             <div className="space-y-2.5 rounded-lg border border-l-[3px] border-border-subtle border-l-warning bg-surface px-4 py-3.5" role="note">

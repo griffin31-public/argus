@@ -19,6 +19,10 @@ export const UPDATE_CHECK_MAX_AGE_MS = 12 * 60 * 60_000;
 const TIMEOUT_MS = 10_000;
 const MAX_CHANGES = 10;
 const MAX_NOTES = 6000;
+/** GitHub's compare API returns at most 250 commits and 300 files. */
+export const GITHUB_COMPARE_MAX_COMMITS = 250;
+export const GITHUB_COMPARE_MAX_FILES = 300;
+const COMMIT_SHA_RE = /^[0-9a-f]{40}$/u;
 
 /** ARGUS_UPDATE_CHECK=off turns the check off for good; the Settings switch can't turn it on. */
 export function updateCheckAllowed(): boolean {
@@ -117,20 +121,27 @@ export function interpretCompare(commit: string, body: CompareResponse, checkedA
       date: c.commit?.committer?.date ?? c.commit?.author?.date ?? "",
     }))
     .reverse();
-  const latest = changes[0];
+  const behindBy = body.ahead_by ?? body.total_commits ?? changes.length;
+  const commitsTruncated = behindBy > commits.length;
   const files = body.files ?? [];
   const migrations = files.filter((f) => f.status === "added" && MIGRATION_RE.test(f.filename ?? "")).length;
   const changelog = files.find((f) => f.filename === "CHANGELOG.md");
+  const filesTruncated =
+    files.length >= GITHUB_COMPARE_MAX_FILES || (changelog !== undefined && changelog.patch === undefined);
+  const truncated = commitsTruncated || filesTruncated;
+  // When compare truncates commits (>250), changes[0] is commit #250, not main's HEAD.
+  const latest = commitsTruncated ? undefined : changes[0];
   return {
     checkedAt,
     commit,
     state: "available",
-    behindBy: body.ahead_by ?? body.total_commits ?? changes.length,
+    behindBy,
     latestCommit: latest?.sha,
     latestDate: latest?.date || undefined,
     changes: changes.slice(0, MAX_CHANGES),
     migrations,
     upgradeNotes: upgradeNotesFromPatch(changelog?.patch),
+    ...(truncated ? { truncated: true } : {}),
   };
 }
 
@@ -156,12 +167,10 @@ async function doCheck({ fetchImpl, force }: { fetchImpl?: FetchLike; force?: bo
   if (!commit || !updateCheckAllowed()) return null;
   if (!force && !settingsDao.get().updateCheckEnabled) return null;
   const checkedAt = new Date().toISOString();
-  const url = `https://api.github.com/repos/${UPDATE_REPO}/compare/${commit}...${UPDATE_BRANCH}`;
   const proxy = getEnv().ARGUS_HTTPS_PROXY?.trim();
   const doFetch: FetchLike = fetchImpl ?? ((u, init) => fetch(u, init));
-  let result: UpdateCheckResult;
-  try {
-    const res = await doFetch(url, {
+  const fetchGitHub = (path: string) =>
+    doFetch(`https://api.github.com/repos/${UPDATE_REPO}/${path}`, {
       headers: {
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
@@ -170,6 +179,9 @@ async function doCheck({ fetchImpl, force }: { fetchImpl?: FetchLike; force?: bo
       signal: AbortSignal.timeout(TIMEOUT_MS),
       ...(proxy ? { proxy } : {}),
     });
+  let result: UpdateCheckResult;
+  try {
+    const res = await fetchGitHub(`compare/${commit}...${UPDATE_BRANCH}`);
     if (res.status === 404) {
       // GitHub doesn't know this commit: a fork or a local change.
       result = { checkedAt, commit, state: "custom" };
@@ -182,6 +194,21 @@ async function doCheck({ fetchImpl, force }: { fetchImpl?: FetchLike; force?: bo
       };
     } else {
       result = interpretCompare(commit, (await res.json()) as CompareResponse, checkedAt);
+      if (result.state === "available" && !result.latestCommit) {
+        try {
+          const headRes = await fetchGitHub(`commits/${UPDATE_BRANCH}`);
+          if (headRes.ok) {
+            const head = (await headRes.json()) as CompareCommit;
+            if (typeof head.sha === "string" && COMMIT_SHA_RE.test(head.sha)) {
+              result.latestCommit = head.sha;
+              const headDate = head.commit?.committer?.date ?? head.commit?.author?.date;
+              if (headDate) result.latestDate = headDate;
+            }
+          }
+        } catch {
+          // Keep the truncated compare result even if fetching HEAD fails.
+        }
+      }
     }
   } catch (err) {
     const name = err instanceof Error ? err.name : "";

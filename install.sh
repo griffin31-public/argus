@@ -97,9 +97,9 @@ compose() { docker compose ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} "$@"; }
 
 # Wait for Docker's own health check. Prints the last status.
 wait_healthy() {
-  local status=starting
+  local status=starting container="${2:-argus}"
   for _ in $(seq 1 "${1:-60}"); do
-    status="$(docker inspect -f '{{.State.Health.Status}}' argus 2>/dev/null || echo missing)"
+    status="$(docker inspect -f '{{.State.Health.Status}}' "$container" 2>/dev/null || echo missing)"
     case "$status" in healthy|unhealthy) break ;; esac
     sleep 2
   done
@@ -201,6 +201,7 @@ setup() {
       [ "$(stat -c %u "$p")" = "1000" ] && continue
       as_root chown 1000:1000 "$p"
     done
+    case "$(stat -c %a data)" in 700|750) as_root chmod 755 data ;; esac
     local gid; gid="$(stat -c %g "$ROOT")"
     if [ "$(stat -c '%u:%g:%a' "$UPDATE_DIR")" != "1000:$gid:2770" ]; then
       as_root chown "1000:$gid" "$UPDATE_DIR" && as_root chmod 2770 "$UPDATE_DIR"
@@ -275,6 +276,7 @@ status() {
 
 # One update at a time, from the terminal or the portal.
 LOCKED=0
+LOG_REDIRECTED=0
 take_lock() {
   if ! mkdir "$LOCK_DIR" 2>/dev/null; then
     local pid; pid="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
@@ -285,7 +287,13 @@ take_lock() {
   echo $$ > "$LOCK_DIR/pid"
   LOCKED=1
 }
-cleanup() { if [ "$LOCKED" = "1" ]; then rm -rf "$LOCK_DIR"; fi; }
+cleanup() {
+  if [ "$LOCKED" = "1" ]; then rm -rf "$LOCK_DIR"; fi
+  if [ "$LOG_REDIRECTED" = "1" ]; then
+    exec >&- 2>&-
+    wait 2>/dev/null || true
+  fi
+}
 trap cleanup EXIT
 
 # The "**Upgrading…**" paragraphs a diff adds to CHANGELOG.md (same rule as the portal).
@@ -382,24 +390,21 @@ go_back() { # go_back <from-commit> <backup-name> <restore-db 0|1>
   fi
   export_build_info
   compose up -d --remove-orphans || return 1
-  [ "$(wait_healthy 60)" = "healthy" ]
+  [ "$(wait_healthy 60)" = "healthy" ] || return 1
+  if [ "${#COMPOSE_ARGS[@]}" -gt 0 ]; then
+    [ "$(wait_healthy 45 argus-worker)" = "healthy" ] || return 1
+  fi
 }
 
 # ── ./install.sh update ───────────────────────────────────────────────────────
 do_update() {
-  command -v git >/dev/null 2>&1 || die "git is required to update."
-  git rev-parse --git-dir >/dev/null 2>&1 \
-    || die "This folder isn't a git checkout, so it can't update itself. See 'Updating' in INSTALL.md."
-  mkdir -p "$UPDATE_DIR" 2>/dev/null || true
-  [ -w "$UPDATE_DIR" ] || die "Can't write to $UPDATE_DIR. Run ./install.sh once to fix the folder's owner."
-
   local by="" target=""
   if [ "$FROM_PORTAL" = "1" ]; then
     STATE_SOURCE=portal
-    # The request can only say "go": the target must be main's newest commit.
+    # Consume the request first so a pre-flight error doesn't leave PathExists= looping.
     [ -f "$REQUEST_FILE" ] || exit 0
     local req; req="$(head -c 4096 "$REQUEST_FILE" 2>/dev/null || true)"
-    rm -f "$REQUEST_FILE"
+    rm -f "$REQUEST_FILE" 2>/dev/null || true
     target="$(printf '%s' "$req" | sed -n 's/.*"target" *: *"\([0-9a-f]\{40\}\)".*/\1/p')"
     by="$(printf '%s' "$req" | sed -n 's/.*"by" *: *"\([^"\\]*\)".*/\1/p' | cut -c1-100)"
     local at at_s now_s
@@ -410,24 +415,39 @@ do_update() {
       exit 0
     fi
   fi
+  command -v git >/dev/null 2>&1 || die "git is required to update."
+  git rev-parse --git-dir >/dev/null 2>&1 \
+    || die "This folder isn't a git checkout, so it can't update itself. See 'Updating' in INSTALL.md."
+  mkdir -p "$UPDATE_DIR" 2>/dev/null || true
+  [ -w "$UPDATE_DIR" ] || die "Can't write to $UPDATE_DIR. Run ./install.sh once to fix the folder's owner."
   STATE_BY="${by:-$(id -un 2>/dev/null || echo terminal)}"
 
   take_lock || die "Another update is running. Wait for it to finish."
+  # Replace any old log (which may belong to another user) and keep log lines plain.
+  rm -f "$LOG_FILE" 2>/dev/null || true
   : > "$LOG_FILE" 2>/dev/null || true
   chmod 0644 "$LOG_FILE" 2>/dev/null || true
+  say() { printf '[argus] %s\n' "$1"; }
+  warn() { printf '[argus] %s\n' "$1" >&2; }
+  die() { printf '[argus] %s\n' "$1" >&2; exit 1; }
   exec > >(tee -a "$LOG_FILE") 2>&1
+  LOG_REDIRECTED=1
 
   STATE_STARTED="$(now_iso)"
-  local from; from="$(git rev-parse HEAD)"
+  local from status_written=0
+  from="$(git rev-parse HEAD)"
   STATE_FROM="$from"
   # Nothing changed yet: say why and stop.
   fail_early() {
     docker image rm "$BEFORE_IMAGE" >/dev/null 2>&1 || true
-    status failed "$1" "$FAIL_MESSAGE"; die "$FAIL_MESSAGE"
+    if [ "$FROM_PORTAL" = "1" ] || [ "$status_written" = "1" ]; then
+      status failed "$1" "$FAIL_MESSAGE"
+    fi
+    die "$FAIL_MESSAGE"
   }
 
   # 1. The checkout: tracked files untouched.
-  status running 1
+  if [ "$FROM_PORTAL" = "1" ]; then status running 1; status_written=1; fi
   if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     FAIL_MESSAGE="Files in the Argus folder were changed by hand, so the update stopped. Put local Compose changes in docker-compose.override.yml, then check: git status"
     fail_early 1
@@ -438,7 +458,8 @@ do_update() {
   docker image inspect "$IMAGE" >/dev/null 2>&1 || { FAIL_MESSAGE="Argus isn't installed here yet. Run ./install.sh first."; fail_early 1; }
   local free_kb db_kb need_kb
   free_kb="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
-  db_kb="$(du -sk data 2>/dev/null | awk '{print $1}')"; db_kb="${db_kb:-0}"
+  # data/tls is 0700 owned by uid 1000; tolerate du exiting 1 on unreadable subdirs.
+  db_kb="$({ du -sk data 2>/dev/null || true; } | awk 'NR==1 {print $1}')"; db_kb="${db_kb:-0}"
   need_kb=$((2 * 1024 * 1024 + 2 * db_kb))
   if [ "${free_kb:-0}" -lt "$need_kb" ]; then
     FAIL_MESSAGE="Not enough free disk space for a build and a database copy (about $((need_kb / 1024)) MB needed)."
@@ -459,7 +480,7 @@ do_update() {
   fi
   if [ "$from" = "$to" ] || git merge-base --is-ancestor "$to" "$from"; then
     say "Argus is up to date."
-    status succeeded 5 "Already up to date."
+    if [ "$FROM_PORTAL" = "1" ]; then status succeeded 5 "Already up to date."; fi
     exit 0
   fi
   STATE_TO="$to"
@@ -485,11 +506,13 @@ do_update() {
   if [ -n "$notes" ]; then
     printf '\n%s\n\n' "$notes"
     if ! ask "Read the upgrade notes above. Continue?" n; then
-      FAIL_MESSAGE="Stopped before changing anything."; fail_early 1
+      die "Stopped before changing anything."
     fi
   elif ! ask "Update now? Argus is offline for about a minute." y; then
-    FAIL_MESSAGE="Stopped before changing anything."; fail_early 1
+    die "Stopped before changing anything."
   fi
+
+  if [ "$status_written" = "0" ]; then status running 1; status_written=1; fi
 
   # 5. Settings: .env against the new .env.schema, before anything changes.
   check_settings "$from" "$to" || fail_early 1
@@ -579,6 +602,13 @@ do_update() {
     FAIL_MESSAGE="Argus answered, but not on the new version."
     fail_late 5
   fi
+  if [ "${#COMPOSE_ARGS[@]}" -gt 0 ]; then
+    local worker_health; worker_health="$(wait_healthy 45 argus-worker)"
+    if [ "$worker_health" != "healthy" ]; then
+      FAIL_MESSAGE="The worker container didn't come up healthy ($worker_health)."
+      fail_late 5
+    fi
+  fi
 
   # 12. Done. The old version becomes the one rollback goes back to; keep the
   #     newest three database copies.
@@ -607,6 +637,9 @@ do_rollback() {
   back="$(commit_date "$from")"
   say "Going back to the version from $back ($(git rev-parse --short "$from"))."
   if [ "${migrations:-0}" -gt 0 ]; then
+    docker run --rm --network none --user 1000:1000 --entrypoint /bin/sh \
+      -v "$ROOT/backups:/b:ro" "$PREVIOUS_IMAGE" -c 'test -f "/b/$1/argus.db"' sh "$backup" \
+      || die "The pre-update database copy (backups/$backup/argus.db) is missing, so rollback can't restore it."
     say "The update changed the database, and the old version can't read it."
     say "Going back puts back the database copy from $at (backups/$backup)."
     say "Everything Argus saved since then is lost."

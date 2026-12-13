@@ -44,6 +44,8 @@ export interface UpdateCheckResult {
   migrations?: number;
   /** available: the "Upgrading" notes added to CHANGELOG.md, as Markdown. */
   upgradeNotes?: string;
+  /** available: GitHub truncated the compare commits or files list, so notes/migrations may be incomplete. */
+  truncated?: boolean;
   /** unreachable: a short reason. */
   error?: string;
 }

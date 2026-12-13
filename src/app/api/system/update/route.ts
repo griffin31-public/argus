@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ok, fail } from "@/lib/api";
-import { ConflictError, ValidationError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { ROLE_HEADER, USER_HEADER } from "@/lib/auth/access";
 import { requireRole } from "@/services/auth/identity";
 import { auditDao } from "@/db/dao/audit";
@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     if (new URL(req.url).searchParams.get("log") === "1") {
       requireRole(req, "admin", "download the update log");
       const log = readUpdateLog();
-      if (log === null) return fail(new ValidationError("There is no update log yet."));
+      if (log === null) return fail(new NotFoundError("There is no update log yet."));
       return new NextResponse(log, {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
@@ -44,7 +44,7 @@ export async function GET(req: Request) {
 type Body =
   | { action: "check" }
   | { action: "setCheck"; enabled: boolean }
-  | { action: "update"; notesRead?: boolean };
+  | { action: "update"; notesRead?: boolean; expectedCommit?: string };
 
 /**
  * POST /api/system/update — admin only.
@@ -87,6 +87,9 @@ export async function POST(req: Request) {
       if (!view.canUpdate) throw new ConflictError(blockMessage(view.block));
       const last = view.check?.last;
       if (!last?.latestCommit) throw new ConflictError("Check for updates again, then try once more.");
+      if (typeof body.expectedCommit === "string" && body.expectedCommit !== last.latestCommit) {
+        throw new ConflictError("A newer change landed on main since you opened this panel. Review the updated list and try again.");
+      }
       if (last.upgradeNotes && body.notesRead !== true) {
         throw new ValidationError("Read the upgrade notes first, then tick that you read them.", {
           notesRead: "required",
@@ -121,6 +124,8 @@ function blockMessage(block: string | undefined): string {
       return "This install follows another branch than main. Update it on the server.";
     case "unreachable":
       return "Couldn't reach GitHub to check for updates. Try again later.";
+    case "truncated":
+      return "Too many changes to summarize in the portal. Run ./install.sh update on the server so every upgrade note is shown.";
     case "check-off":
       return "The update check is off.";
     case "unknown-version":

@@ -11,6 +11,7 @@ export type UpdateBlock =
   | "up-to-date"
   | "custom"
   | "unreachable"
+  | "truncated"
   | "branch"
   | "no-updater"
   | "running";
@@ -78,6 +79,7 @@ export function blockReason(v: {
   if (v.last.state === "up-to-date") return "up-to-date";
   if (v.last.state === "custom") return "custom";
   if (v.last.state === "unreachable") return "unreachable";
+  if (v.last.truncated) return "truncated";
   if (!followsMain(v.build.branch)) return "branch";
   if (!v.updater.installed) return "no-updater";
   return undefined;
