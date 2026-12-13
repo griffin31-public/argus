@@ -26,7 +26,7 @@ export function icon(name) {
 export const mark = (className, mono = false) => `<svg class="${className}" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30"${mono ? '' : ' fill="#5279ef"'}/></svg>`;
 const brand = `<a href="/" aria-label="Argus home" class="brand">${mark('mark')}Argus</a>`;
 // Griffin31 credit under the footer brand; the catchphrase closes the page (wording from src/components/auth-split.tsx).
-const partner = `<a href="https://www.griffin31.com/" class="partner">Powered by <img alt="Griffin31" src="/assets/griffin31-light.png" width="73" height="20"></a>`;
+const partner = `<a href="https://www.griffin31.com/" class="partner">Brought to you by <img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a>`;
 const powered = `<p class="powered">Powered by <span class="cup">${icon('cup')}&nbsp;caffeine</span> and questionable life choices.</p>`;
 /**
  * @param {string} route @param {string} title @param {string} description @param {string} content

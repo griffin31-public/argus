@@ -233,7 +233,7 @@ html:not(.enhanced) .items { margin-top: 30px; }
 @media (forced-colors: active) {
   .filter[aria-pressed=true] { outline: 2px solid Highlight; }
 }
-.footer .partner img { content: url('/assets/griffin31-dark.png'); width: auto; height: 20px; }
+.footer .partner img { content: url('/assets/griffin31-dark.png'); width: auto; height: 32px; }
 :root[data-mode=dark] .footer .partner img { content: url('/assets/griffin31-light.png'); }
 @media (prefers-color-scheme: dark) { :root:not([data-mode=light]) .footer .partner img { content: url('/assets/griffin31-light.png'); } }
 .credits { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; font-size: 15px; }
@@ -361,7 +361,7 @@ html:not(.enhanced) .items { margin-top: 30px; }
 
 /* Footer: Griffin31 under the brand, catchphrase on the bottom row. */
 .credits { align-items: center; }
-.footer .partner { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 10px; font-size: 14px; color: hsl(var(--secondary)); text-decoration: none; }
+.footer .partner { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 48px; margin-top: 14px; font-size: 16px; color: hsl(var(--secondary)); text-decoration: none; }
 .footer .partner:hover { color: hsl(var(--fg)); }
 .powered .cup { white-space: nowrap; }
 .powered .icon { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; }

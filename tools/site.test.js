@@ -35,10 +35,10 @@ test('reader-facing pages stand alone without repository referrals', async () =>
     // Griffin31 once, under the footer brand; the catchphrase once, on the bottom row; no other credits.
     const footer = html.split('<footer')[1];
     expect(html.match(/alt="Griffin31"/g), path).toHaveLength(1);
-    expect(footer.split('<nav')[0].includes('class="partner">Powered by <img alt="Griffin31"'), path).toBe(true);
+    expect(footer.split('<nav')[0].includes('class="partner">Brought to you by <img alt="Griffin31"'), path).toBe(true);
     const credits = footer.split('<div class="credits">')[1].split('</div>')[0];
     expect(credits.replace(/<[^>]+>/g,'').replaceAll('&nbsp;',' ').replace(/\s+/g,' ').trim(), path).toBe('Powered by caffeine and questionable life choices.');
-    expect(html.match(/Powered by/g), path).toHaveLength(2);
+    expect(html.match(/Powered by/g), path).toHaveLength(1);
     expect(html.includes('Built by'), path).toBe(false);
     expect(html.match(/href="https:\/\/github.com\//g)?.length || 0,path).toBe(0);
     expect(/\b(?:AI|agents?|investigations?|dev|development|unreleased build)\b|ghcr\.io|--branch|shot-|RohiRIK\/argus|one-time setup code|argus\.rohi-lab\.org/i.test(allowInstallPrompt(html)),path).toBe(false);
