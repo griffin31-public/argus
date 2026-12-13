@@ -34,6 +34,7 @@
       },
       "devDependencies": {
         "@microsoft/microsoft-graph-types": "2.43.1",
+        "@microsoft/microsoft-graph-types-beta": "0.44.0-preview",
         "@playwright/test": "1.65.2",
         "@tailwindcss/postcss": "4.3.5",
         "@types/bun": "1.4.5",
@@ -305,6 +306,8 @@
     "@microsoft/microsoft-graph-client": ["@microsoft/microsoft-graph-client@3.1.0", "", { "dependencies": { "@babel/runtime": "^7.12.5", "tslib": "^2.2.0" }, "peerDependencies": { "@azure/identity": "*", "@azure/msal-browser": "*", "buffer": "*", "stream-browserify": "*" }, "optionalPeers": ["@azure/identity", "@azure/msal-browser", "buffer", "stream-browserify"] }, "sha512-LdfU+0E8B5EFmBiIM7AdpI/dhFZ+bDJCMnenwVoFl889K2fU5WDx3K0aIolsm36IrGaMkhcMyN3VFpmujzzXcA=="],
 
     "@microsoft/microsoft-graph-types": ["@microsoft/microsoft-graph-types@2.43.1", "", {}, "sha512-7r3FiJYW2qTWnl+Li8GV5MzJqPiJp27hvY98kH5V/ZMzGuIOkcJqOfIpusoIQrskLDfYk5kFT8AjpeW713qcIg=="],
+
+    "@microsoft/microsoft-graph-types-beta": ["@microsoft/microsoft-graph-types-beta@0.44.0-preview", "", {}, "sha512-XTCcWnUNpWbaqTp6x2ybGyY4ud3e5fAURcSNvhwAq73E6P8hEQqviOtAYFf053UctZnJd6nWkzQ9xMpOCwcSBA=="],
 
     "@next/env": ["@next/env@16.5.0", "", {}, "sha512-OjJ76ZNpTqioAHu8DI2MEx5J0hmHwaRHq/rN7KHb0HkjNiryFwvcQ+6hg3WrrFaIBrA7CyyeYm0Sbsy2FQw5uA=="],
 

@@ -22,7 +22,7 @@ import { checkGraphFieldsInDirs } from "@/plugins/graph-schema/check";
  *    (built-ins + declarative plugins from ARGUS_PLUGINS_DIR / ./data/plugins),
  *  - community YAML reports in ./community-reports (schema, read list, .md doc, fixture),
  *  - the shipped declarative examples in ./examples/plugins,
- *  - every Graph read in those YAML folders against Microsoft's Graph types (src/plugins/graph-schema).
+ *  - every Graph read and write in those YAML folders against Microsoft's Graph types (src/plugins/graph-schema).
  */
 
 async function main() {
@@ -115,9 +115,10 @@ async function main() {
     );
   }
 
-  // Graph fields: every select in reports/, automations/ and community-reports/ must exist on its Graph type.
+  // Graph fields: every select, and every write body, in reports/, automations/ and community-reports/
+  // must exist on its Graph type (beta types for `api: beta`).
   const graphCheck = checkGraphFieldsInDirs(process.cwd());
-  console.log(`\n[plugins] ${graphCheck.reads} Graph read(s) checked against Microsoft Graph types.`);
+  console.log(`\n[plugins] ${graphCheck.reads} Graph read(s) and ${graphCheck.writes} write(s) checked against Microsoft Graph types.`);
   errors.push(...graphCheck.errors);
 
   if (errors.length > 0) {

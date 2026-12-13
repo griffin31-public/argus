@@ -63,6 +63,7 @@
   },
   "devDependencies": {
     "@microsoft/microsoft-graph-types": "2.43.1",
+    "@microsoft/microsoft-graph-types-beta": "0.44.0-preview",
     "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "4.3.5",
     "@types/bun": "1.4.5",
