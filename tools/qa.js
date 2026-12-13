@@ -43,9 +43,9 @@ try {
       assert.equal(await page.locator('a[href*="github.com"]').count(),0);
       assert(await page.locator('footer .partner').isVisible());
       const heading = await page.locator('h1').innerText();
-      const pattern = ({'/':/Fewer tabs/, '/why-argus':/Why Argus/, '/disclaimer':/Disclaimer/, '/changelog':/Changelog/,
-        '/install':/first report/, '/guides':/here to do/, '/reporting':/right email/, '/operations':/Keep Argus/,
-        '/catalog':/Reports & automations/, '/templates':/Write an email/, '/automations':/See the change/, '/security':/granting/})[path];
+      const pattern = ({'/':/before they become incidents/, '/why-argus':/Why Argus/, '/disclaimer':/Disclaimer/, '/changelog':/Changelog/,
+        '/install':/keep it running/, '/reporting':/right email/,
+        '/catalog':/Reports & automations/, '/automations':/See the change/, '/security':/granting/})[path];
       assert(pattern);
       assert.match(heading, pattern);
       assert.equal(await page.locator('#mode').getAttribute('aria-pressed'),String(scheme==='dark'), 'theme sync');
@@ -88,15 +88,7 @@ try {
     for(const width of [390,1440]) {
       await page.setViewportSize({width,height:900});
       await page.goto(origin+'/');
-      const demo=page.locator('#rule-example');
-      await demo.locator('label:has(input[value="2"])').click();
-      assert.equal(await demo.locator('#verdict').innerText(),'Keep the inbox quiet');
-      await demo.locator('label:has(input[value="4"])').click();
-      assert.equal(await demo.locator('#verdict').innerText(),'Send the report');
-      await demo.locator('#maintenance').check();
-      assert.equal(await demo.locator('#verdict').innerText(),'Email muted');
-      await page.locator('.story-links a').first().click();
-      await page.locator('.example .text-link:visible').first().click();
+      await page.locator('.scenario .text-link').first().click();
       await page.locator('#item-app-secrets-expiry[open] .item-info').waitFor({state:'visible'});
       await page.goto(origin+'/catalog');
       const count=()=>page.locator('.item:visible').count();
@@ -118,12 +110,13 @@ try {
       assert.equal(await page.locator('[data-type=action]').getAttribute('aria-pressed'),'true');
       await page.goto(origin+'/#item-phone-mfa-reliance');
       await page.locator('#item-phone-mfa-reliance[open] .item-info').waitFor({state:'visible'});
-      await page.goto(origin+'/guides');
-      await page.locator('.guides-index a[href="/install"]').click();
-      await page.locator('[data-copy]').click();
-      await page.waitForFunction(()=>Boolean(document.querySelector('#copy-live')?.textContent));
-      await page.goto(origin+'/changelog#v0-5-0');
-      await page.locator('#v0-5-0[open] .cl-body').waitFor({state:'visible'});
+      await page.goto(origin+'/install');
+      await page.locator('[data-copy="qs1"]').click();
+      await page.waitForFunction(()=>Boolean(document.querySelector('#qs1-live')?.textContent));
+      await page.locator('[data-copy="backup-cmd"]').click();
+      await page.waitForFunction(()=>Boolean(document.querySelector('#backup-cmd-live')?.textContent));
+      await page.goto(origin+'/changelog#v0-6-2');
+      await page.locator('#v0-6-2[open] .cl-body').waitFor({state:'visible'});
       await page.goto(origin+'/disclaimer#privacy');
       await page.waitForFunction(()=>{const notice=document.getElementById('privacy');const header=document.querySelector('header');return notice && header && notice.getBoundingClientRect().top>=header.offsetHeight && notice.getBoundingClientRect().top<innerHeight;});
     }
@@ -133,12 +126,12 @@ try {
   await page.setViewportSize({width:390,height:844});
   await page.goto(origin+'/');
   assert(await page.locator('#nav-links').isVisible());
-  assert(await page.locator('#verdict').isVisible());
+  assert(await page.locator('.mail').isVisible());
   await page.goto(origin+'/catalog');
   assert.equal(await page.locator('.item:visible').count(),45);
   await page.goto(origin+'/install');
   assert(await page.locator('#qs1').isVisible());
   await context.close();
   assert.deepEqual(errors,[]);
-  console.log(`PASS: ${checks.length} route/theme/viewport checks; keyboard, menu, theme persistence, catalog, rule demo, guides, copy, release links, no-JS; zero console or request errors.`);
+  console.log(`PASS: ${checks.length} route/theme/viewport checks; keyboard, menu, theme persistence, catalog, scenarios, copy buttons, release links, no-JS; zero console or request errors.`);
 } finally { await browser.close(); }

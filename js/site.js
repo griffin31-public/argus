@@ -51,43 +51,24 @@
   matchMedia('(max-width: 1000px)').addEventListener('change', () => menu(false));
   root.classList.add('enhanced');
 
-  const copy = /** @type {HTMLButtonElement} */ (document.querySelector('[data-copy]'));
-  copy?.addEventListener('click', async () => {
-    const block = required(copy.dataset.copy || 'qs1');
-    const status = required('copy-live');
-    try {
-      await navigator.clipboard.writeText(block.textContent);
-      status.textContent = 'Commands copied.';
-    } catch {
-      const selection = window.getSelection();
-      const range = document.createRange();
-      range.selectNodeContents(block);
-      block.focus();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-      status.textContent = 'Commands selected. Use your device’s Copy action.';
-    }
-  });
-
-  const demo = document.getElementById('rule-example');
-  if (demo) {
-    const maintenance = /** @type {HTMLInputElement} */ (required('maintenance'));
-    const verdict = required('verdict');
-    const reason = required('reason');
-    // A local illustration of count_gt and the maintenance override. No tenant access.
-    const decide = () => {
-      const selected = /** @type {HTMLInputElement} */ (demo.querySelector('input[name=found]:checked'));
-      const count = Number(selected.value);
-      const muted = maintenance.checked;
-      const send = count > 2 && !muted;
-      verdict.textContent = muted ? 'Email muted' : send ? 'Send the report' : 'Keep the inbox quiet';
-      reason.textContent = muted ? 'The check still runs. The maintenance window takes priority.' : send
-        ? `${count} is above 2. The recipient group gets the report.`
-        : `${count} is not above 2. The run is recorded in Activity.`;
-      demo.dataset.outcome = send ? 'send' : 'quiet';
-    };
-    demo.addEventListener('change', decide);
-    decide();
+  for (const copy of /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-copy]'))) {
+    copy.addEventListener('click', async () => {
+      const id = copy.dataset.copy || '';
+      const block = required(id);
+      const status = required(`${id}-live`);
+      try {
+        await navigator.clipboard.writeText(block.textContent);
+        status.textContent = 'Copied.';
+      } catch {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(block);
+        block.focus();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        status.textContent = 'Selected. Use your device’s Copy action.';
+      }
+    });
   }
 
   const query = /** @type {HTMLInputElement} */ (document.getElementById('query'));

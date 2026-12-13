@@ -27,7 +27,7 @@ export function partner() {
 }
 /** @param {string} route @param {string} title @param {string} description @param {string} content */
 export function page(route, title, description, content) {
-  const links = [['/reporting','Reporting'],['/automations','Automations'],['/security','Security'],['/guides','Guides'],['/why-argus','Why Argus']];
+  const links = [['/reporting','Reporting'],['/automations','Automations'],['/security','Security'],['/catalog','Catalog']];
   const nav = links.map(([href, label]) => `<a href="${href}"${href === route ? ' aria-current="page"' : ''}>${label}</a>`).join('\n      ');
   return `<!doctype html>
 <html lang="en">
@@ -79,8 +79,8 @@ ${content.trim()}
   <div class="wrap">
     <div class="foot-grid">
       <div>${brand}<p>Self-hosted reporting and automation for Microsoft 365.</p>${partner()}</div>
-      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/templates">Email templates</a><a href="/catalog">Catalog</a></nav>
-      <nav aria-label="Documentation"><strong>Guides</strong><a href="/install">Installation</a><a href="/security">Permissions</a><a href="/operations">Operations &amp; API</a><a href="/guides">All guides</a></nav>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
       <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>
     <div class="credits"><p>Built by Rohi Rikman and contributors.</p><p>Powered by caffeine and questionable life choices.</p></div>

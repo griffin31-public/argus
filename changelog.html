@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Changelog · Argus</title>
-  <meta name="description" content="What changed in Argus, the self-hosted Microsoft 365 reporting and automation app: product updates and release highlights.">
+  <meta name="description" content="What changed in the latest Argus releases, and what’s coming next.">
   <link rel="canonical" href="https://argus.griffin31.com/changelog">
   <meta name="theme-color" content="#101c3d">
   <meta name="color-scheme" content="light dark">
@@ -12,14 +12,14 @@
   <meta property="og:site_name" content="Argus">
   <meta property="og:url" content="https://argus.griffin31.com/changelog">
   <meta property="og:title" content="Changelog · Argus">
-  <meta property="og:description" content="What changed in Argus, the self-hosted Microsoft 365 reporting and automation app: product updates and release highlights.">
+  <meta property="og:description" content="What changed in the latest Argus releases, and what’s coming next.">
   <meta property="og:image" content="https://argus.griffin31.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Changelog · Argus">
-  <meta name="twitter:description" content="What changed in Argus, the self-hosted Microsoft 365 reporting and automation app: product updates and release highlights.">
+  <meta name="twitter:description" content="What changed in the latest Argus releases, and what’s coming next.">
   <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -37,8 +37,7 @@
       <a href="/reporting">Reporting</a>
       <a href="/automations">Automations</a>
       <a href="/security">Security</a>
-      <a href="/guides">Guides</a>
-      <a href="/why-argus">Why Argus</a>
+      <a href="/catalog">Catalog</a>
     </nav>
     <div class="nav-actions">
       <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
@@ -55,42 +54,27 @@
   <section class="section"><div class="wrap prose">
     <div id="unreleased"><h2 id="hl-h">Coming next</h2>
     <ul class="highlights">
-  <li><strong>Getting started.</strong> Run the source installer with one Compose file. Sign in with the administrator password it generates, then follow the <a href="/install#connect">setup checklist</a>.</li>
-  <li><strong>Reporting.</strong> Review phone MFA reliance, view groups and sites together and find DLP results in Security Alerts Digest. Existing jobs using older definitions keep working.</li>
-  <li><strong>Daily work.</strong> Write emails in <a href="/templates">Markdown</a>, review bounces and search jobs, runs and admin events in <a href="/operations#activity">Activity</a>.</li>
-  <li><strong>Change control.</strong> Review protected accounts, Tier-0 permissions and the last audit before applying irreversible changes.</li>
+  <li><strong>Simpler setup.</strong> One installer, one Compose file and a <a href="/install#connect">setup checklist</a> with starter checks.</li>
+  <li><strong>Better email.</strong> Write templates in <a href="/reporting#templates">Markdown</a>, see bounces and search every run and admin event in Activity.</li>
+  <li><strong>Safer changes.</strong> Protected accounts, Tier-0 permission warnings and a reviewed audit before any irreversible action.</li>
 </ul>
 </div>
-    <h2 id="full-h">Release history</h2>
-    <p>Selected highlights by version. Use the <a href="/install">installation guide</a> for the source-build setup and <a href="/operations#recovery">account recovery</a> for current reset instructions.</p>
+    <h2 id="full-h">Recent releases</h2>
+    <p>The three most recent releases. For current setup steps, see <a href="/install">Install &amp; operate</a>.</p>
     <div class="disclosures history"><details id="v0-6-3" open><summary>v0.6.3<time datetime="2026-12-03">2026-12-03</time></summary>
 <div class="cl-body"><p>Updated the application framework, styling and validation dependencies, including a fix for excessive memory use in the validation library.</p></div></details>
 <details id="v0-6-2"><summary>v0.6.2<time datetime="2026-12-01">2026-12-01</time></summary>
 <div class="cl-body"><p>The project moved to Griffin31. The sign-in screen gained clearer host commands and the database library was updated.</p></div></details>
 <details id="v0-6-1"><summary>v0.6.1<time datetime="2026-11-30">2026-11-30</time></summary>
-<div class="cl-body"><p>Updated the web framework and React, alongside changes to account recovery at the time. For current password resets, use Users &amp; roles or the host command.</p></div></details>
-<details id="v0-6-0"><summary>v0.6.0<time datetime="2026-11-30">2026-11-30</time></summary>
-<div class="cl-body"><p>Added daily database snapshots, encrypted off-site backup options and retention controls. Scheduled work gained a durable queue. API tokens and an OpenAPI description made it easier to connect other tools.</p></div></details>
-<details id="v0-5-0"><summary>v0.5.0<time datetime="2026-11-27">2026-11-27</time></summary>
-<div class="cl-body"><p>Added username and password sign-in, HTTPS in the container and audit-first automations. Run Now and scheduled work share a delivery check.</p></div></details>
-<details id="v0-4-0"><summary>v0.4.0<time datetime="2026-06-16">2026-06-16</time></summary>
-<div class="cl-body"><p>Added color themes, redesigned the dashboard and catalog, and introduced visual and contrast tests.</p></div></details>
-<details id="v0-3-1"><summary>v0.3.1<time datetime="2026-06-16">2026-06-16</time></summary>
-<div class="cl-body"><p>Added the option to skip empty reports, shortened email subjects and simplified permission checks in the job form.</p></div></details>
-<details id="v0-3-0"><summary>v0.3.0<time datetime="2026-06-15">2026-06-15</time></summary>
-<div class="cl-body"><p>Added guided Microsoft consent, clearer permission checks and dashboard filters.</p></div></details>
-<details id="v0-2-0"><summary>v0.2.0<time datetime="2026-06-14">2026-06-14</time></summary>
-<div class="cl-body"><p>Added dedicated job creation and editing, cloning, schedule previews and tags.</p></div></details>
-<details id="v0-1-0"><summary>v0.1.0<time datetime="2026-06-13">2026-06-13</time></summary>
-<div class="cl-body"><p>The first release brought scheduled Graph reports, email delivery, editable templates and encrypted credential storage.</p></div></details></div>
+<div class="cl-body"><p>Updated the web framework and React, and changed account recovery. For current password resets, use Users &amp; roles or the host command.</p></div></details></div>
   </div></section>
 </main>
 <footer class="footer">
   <div class="wrap">
     <div class="foot-grid">
       <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
-      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/templates">Email templates</a><a href="/catalog">Catalog</a></nav>
-      <nav aria-label="Documentation"><strong>Guides</strong><a href="/install">Installation</a><a href="/security">Permissions</a><a href="/operations">Operations &amp; API</a><a href="/guides">All guides</a></nav>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
       <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>
     <div class="credits"><p>Built by Rohi Rikman and contributors.</p><p>Powered by caffeine and questionable life choices.</p></div>

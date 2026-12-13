@@ -3,23 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Installation · Argus</title>
-  <meta name="description" content="Build Argus on your server, connect Microsoft 365 and confirm the first email reaches your team.">
+  <title>Install &amp; operate · Argus</title>
+  <meta name="description" content="Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.">
   <link rel="canonical" href="https://argus.griffin31.com/install">
   <meta name="theme-color" content="#101c3d">
   <meta name="color-scheme" content="light dark">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Argus">
   <meta property="og:url" content="https://argus.griffin31.com/install">
-  <meta property="og:title" content="Installation · Argus">
-  <meta property="og:description" content="Build Argus on your server, connect Microsoft 365 and confirm the first email reaches your team.">
+  <meta property="og:title" content="Install &amp; operate · Argus">
+  <meta property="og:description" content="Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.">
   <meta property="og:image" content="https://argus.griffin31.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Installation · Argus">
-  <meta name="twitter:description" content="Build Argus on your server, connect Microsoft 365 and confirm the first email reaches your team.">
+  <meta name="twitter:title" content="Install &amp; operate · Argus">
+  <meta name="twitter:description" content="Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.">
   <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -37,8 +37,7 @@
       <a href="/reporting">Reporting</a>
       <a href="/automations">Automations</a>
       <a href="/security">Security</a>
-      <a href="/guides">Guides</a>
-      <a href="/why-argus">Why Argus</a>
+      <a href="/catalog">Catalog</a>
     </nav>
     <div class="nav-actions">
       <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
@@ -48,28 +47,35 @@
   </div>
 </header>
 <main id="main">
-    <section class="page-head"><div class="wrap"><p class="eyebrow"><a href="/guides">Guides</a> / Installation</p><h1>From a clean host to your first report</h1><p class="lede">Build Argus on your server, connect Microsoft 365 and confirm the first email reaches your team.</p></div></section>
+    <section class="page-head"><div class="wrap"><p class="eyebrow">Install &amp; operate</p><h1>Install Argus and keep it running</h1><p class="lede">Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.</p></div></section>
     <div class="wrap guide-layout">
-      <nav class="rail" aria-label="On this page"><strong>On this page</strong><a href="#requirements">What you need</a><a href="#quick-start">Build on the host</a><a href="#qs2">Sign in</a><a href="#connect">Connect Microsoft 365</a><a href="#verify">Verify the first run</a></nav>
-      <div class="guide-text"><section id="requirements"><h2>What you need</h2><p>For Docker, have Git, OpenSSL, Docker Compose v2 and about 2 GB of free memory for the local build. You’ll also need a Microsoft 365 Global Administrator for the initial connection and a sender mailbox.</p>
-        <p>Review <a href="/security#permissions">what the Reporting app requests</a> before granting consent. Reporting does not require the Automation app.</p></section>
-<section id="quick-start"><h2>Build on the host</h2><p>Run these commands on the host for a fresh install. They download the source and check for <code>container/Dockerfile</code> before starting the installer. If you’re upgrading an existing installation, <a href="/operations#backups">check your backups first</a>.</p>
+      <nav class="rail" aria-label="On this page"><strong>On this page</strong><a href="#requirements">What you need</a><a href="#quick-start">Install</a><a href="#qs2">Sign in</a><a href="#connect">Connect Microsoft 365</a><a href="#mail">When mail goes quiet</a><a href="#backups">Back up</a><a href="#recovery">Recover the admin account</a><a href="#api">Scale and connect</a></nav>
+      <div class="guide-text"><section id="requirements"><h2>What you need</h2><p>A host with Git, OpenSSL, Docker Compose v2 and about 2 GB of free memory. A Microsoft 365 Global Administrator for the first connection, and a mailbox to send from.</p></section>
+<section id="quick-start"><h2>Install</h2><p>Run these on the host. The installer creates the settings file and data folders, builds the image, starts Argus and waits until it’s healthy.</p>
         <div class="terminal"><div class="code-head"><span>Terminal</span><button class="js-only" type="button" data-copy="qs1"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg> Copy</button></div>
     <pre id="qs1" tabindex="0" aria-label="Terminal"><code>git clone https://github.com/griffin31-public/argus.git &amp;&amp;
 cd argus &amp;&amp;
 test -f container/Dockerfile &amp;&amp;
-./install.sh</code></pre></div><p id="copy-live" role="status"></p>
-        <p>The installer creates your settings file and data folders, builds the image, starts Argus and waits for a healthy response. If you already have the source, run <code>./install.sh</code> in that folder. If the Dockerfile check fails, the source you have uses a different install layout.</p>
-        <aside><strong>Save the key, not just the database.</strong> Back up <code>secrets/argus_master_key</code> somewhere secure off the server. Without it, you can’t recover stored credentials or decrypt encrypted backup copies.</aside></section>
-<section id="qs2"><h2>Sign in</h2><p>Open <code>https://localhost:8100</code> on the host. The default certificate is self-signed. Sign in as <code>admin</code> with the password printed by the installer and choose a new password. This is an Argus account, not a Microsoft login.</p>
-        <p>The default port is local to the host. On a remote server, use an SSH tunnel to the host’s loopback port rather than opening the admin console to the internet.</p></section>
-<section id="connect"><h2>Connect Microsoft 365</h2><ol id="qs3"><li>Choose <strong>Connect Microsoft 365</strong> on the Dashboard. Use the device code for the first Reporting app registration. Check the tenant and requested permissions before accepting.</li>
-        <li>Select the sender mailbox and test the connection. Limit the app to the mailbox it needs in Exchange. If your organization blocks device sign-in, coordinate manual registration with your tenant administrator.</li>
-        <li>Check the <strong>Argus - Report recipients</strong> group. Send a test email and confirm receipt before scheduling regular delivery.</li>
-        <li>Pick starter reports. For a first check, try <strong>App Secrets &amp; Certificates Expiring</strong>. It runs weekly and emails when it finds an item.</li></ol></section>
-<section id="verify"><h2>Verify the first run</h2><p>Open <strong>Jobs</strong> to check the schedule and recipient group. Review the result in <strong>Activity</strong>. A completed run without email may be exactly right: check the delivery rule before troubleshooting mail.</p>
-        <p>If Argus hasn’t started, check <code>docker compose ps</code>. On the host, <code>https://localhost:8100/api/health</code> reports <code>healthy</code> or <code>degraded</code>. Don’t share logs that contain the initial password.</p></section>
-        <nav class="guide-next" aria-label="More guides"><a href="/guides">All guides</a><a href="/reporting">Reporting <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></nav>
+./install.sh</code></pre></div><p class="copy-live" id="qs1-live" role="status"></p>
+        <aside><strong>Back up the key.</strong> Keep a copy of <code>secrets/argus_master_key</code> off the server. Without it, stored credentials and encrypted backups can’t be recovered.</aside></section>
+<section id="qs2"><h2>Sign in</h2><p>Open <code>https://localhost:8100</code> on the host (the certificate is self-signed). Sign in as <code>admin</code> with the password the installer printed, then set a new one. On a remote server, use an SSH tunnel instead of exposing the port.</p></section>
+<section id="connect"><h2>Connect Microsoft 365</h2><ol id="qs3"><li>Choose <strong>Connect Microsoft 365</strong> on the Dashboard and approve the device code sign-in. Check the tenant and permissions before accepting.</li>
+        <li>Pick the sender mailbox and test the connection.</li>
+        <li>Check the <strong>Argus - Report recipients</strong> group and send a test email.</li>
+        <li>Choose your <a href="/reporting#starter">starter checks</a>.</li></ol>
+        <p>Open <strong>Jobs</strong> to confirm the schedule. A run that sends no email may be correct: check the delivery rule first.</p></section>
+<section id="mail"><h2>When mail goes quiet</h2><p>Open <strong>Activity</strong> to see report runs, automation runs and admin events. Filter, search or export to CSV.</p>
+        <ol><li>Check the job is active and the run finished. A muted run or an unmatched rule isn’t an error.</li><li>Check the sender, recipient group and any bounce on the delivery record.</li><li>Set admin contacts to get alerted when a job keeps failing.</li></ol>
+        <p>Is Argus up? Run <code>docker compose ps</code>, or open <code>https://localhost:8100/api/health</code> on the host.</p></section>
+<section id="backups"><h2>Back up</h2><p>Data lives in <code>./data</code>. Argus keeps seven daily snapshots in <code>./backups</code> and takes one before every migration. Run history is kept for 90 days by default.</p>
+        <div class="terminal"><div class="code-head"><span>Docker Compose</span><button class="js-only" type="button" data-copy="backup-cmd"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg> Copy</button></div>
+    <pre id="backup-cmd" tabindex="0" aria-label="Docker Compose"><code>docker compose exec argus bun run db:backup
+docker compose exec argus bun run db:backup --list</code></pre></div><p class="copy-live" id="backup-cmd-live" role="status"></p>
+        <p>A copy on the same disk isn’t disaster recovery. Under <strong>Backups</strong>, add encrypted off-site copies to S3-compatible storage or Azure Blob.</p></section>
+<section id="recovery"><h2>Recover the admin account</h2><p>Admins can reset other users under <strong>Users &amp; roles</strong>. If you’re locked out, run <code>docker compose exec argus bun run auth:reset-password admin</code> in the installation folder.</p></section>
+<section id="api"><h2>Scale and connect</h2><p>Create a role-scoped API token under <strong>Settings → API</strong>. <code>GET /api/v1/openapi.json</code> describes every operation; <code>GET /api/v1/jobs</code> lists jobs with their latest run.</p>
+        <p>Need a separate worker? Set <code>ARGUS_PROCESS_ROLE=web</code> on the web service and start the Compose <code>worker</code> profile. Both share the database and key.</p></section>
+        <nav class="guide-next" aria-label="Next page"><a href="/">Home</a><a href="/reporting">Reporting <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></nav>
       </div>
     </div>
   </main>
@@ -77,8 +83,8 @@ test -f container/Dockerfile &amp;&amp;
   <div class="wrap">
     <div class="foot-grid">
       <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
-      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/templates">Email templates</a><a href="/catalog">Catalog</a></nav>
-      <nav aria-label="Documentation"><strong>Guides</strong><a href="/install">Installation</a><a href="/security">Permissions</a><a href="/operations">Operations &amp; API</a><a href="/guides">All guides</a></nav>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
       <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>
     <div class="credits"><p>Built by Rohi Rikman and contributors.</p><p>Powered by caffeine and questionable life choices.</p></div>

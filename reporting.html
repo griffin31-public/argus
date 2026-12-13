@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Reporting · Argus</title>
-  <meta name="description" content="Choose a Microsoft 365 check, set a delivery rule and see why a message did or didn’t arrive.">
+  <meta name="description" content="Schedule a Microsoft 365 check, decide when it should email and write a message people can act on.">
   <link rel="canonical" href="https://argus.griffin31.com/reporting">
   <meta name="theme-color" content="#101c3d">
   <meta name="color-scheme" content="light dark">
@@ -12,14 +12,14 @@
   <meta property="og:site_name" content="Argus">
   <meta property="og:url" content="https://argus.griffin31.com/reporting">
   <meta property="og:title" content="Reporting · Argus">
-  <meta property="og:description" content="Choose a Microsoft 365 check, set a delivery rule and see why a message did or didn’t arrive.">
+  <meta property="og:description" content="Schedule a Microsoft 365 check, decide when it should email and write a message people can act on.">
   <meta property="og:image" content="https://argus.griffin31.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Reporting · Argus">
-  <meta name="twitter:description" content="Choose a Microsoft 365 check, set a delivery rule and see why a message did or didn’t arrive.">
+  <meta name="twitter:description" content="Schedule a Microsoft 365 check, decide when it should email and write a message people can act on.">
   <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -37,8 +37,7 @@
       <a href="/reporting" aria-current="page">Reporting</a>
       <a href="/automations">Automations</a>
       <a href="/security">Security</a>
-      <a href="/guides">Guides</a>
-      <a href="/why-argus">Why Argus</a>
+      <a href="/catalog">Catalog</a>
     </nav>
     <div class="nav-actions">
       <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
@@ -48,39 +47,42 @@
   </div>
 </header>
 <main id="main">
-    <section class="page-head"><div class="wrap"><p class="eyebrow"><a href="/guides">Guides</a> / Reporting</p><h1>Get the right email, not every email</h1><p class="lede">Choose a Microsoft 365 check, set a delivery rule and see why a message did or didn’t arrive.</p></div></section>
+    <section class="page-head"><div class="wrap"><p class="eyebrow">Reporting</p><h1>Get the right email, not every email</h1><p class="lede">Schedule a Microsoft 365 check, decide when it should email and write a message people can act on.</p></div></section>
     <div class="wrap guide-layout">
-      <nav class="rail" aria-label="On this page"><strong>On this page</strong><a href="#examples">Pick a question</a><a href="#schedule">Schedule a job</a><a href="#rules">Choose when to send</a><a href="#groups">Choose recipients</a><a href="#history">Compare results</a></nav>
-      <div class="guide-text"><section id="examples"><h2>Pick a question</h2><div class="examples"><details name="example" class="example" open>
-        <summary><span class="meta">01</span>Which app secrets expire soon?</summary>
-        <div class="answer"><h3>Check certificate and secret expiry before a service breaks.</h3><p>Review the 30, 60 and 90-day windows with the application owner. Credentials with no expiry date appear separately.</p>
-        <a class="text-link" href="/catalog#item-app-secrets-expiry">App Secrets / Certificates Expiry <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></div>
-      </details>
-<details name="example" class="example">
-        <summary><span class="meta">02</span>Who still relies on SMS for MFA?</summary>
-        <div class="answer"><h3>Separate phone registration from actual use.</h3><p>Review admins who still use SMS or voice, people with no alternative, and people who only used their phone. Check undated methods before acting.</p>
-        <a class="text-link" href="/catalog#item-phone-mfa-reliance">Users Relying on Phone (SMS/Voice) MFA <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></div>
-      </details>
-<details name="example" class="example">
-        <summary><span class="meta">03</span>Which guests have gone quiet?</summary>
-        <div class="answer"><h3>Review guests with no recent successful sign-in.</h3><p>The report flags sign-ins from 90 or more days ago. Missing activity is unknown, not proof of inactivity. Ask the sponsor before removing access.</p>
-        <a class="text-link" href="/catalog#item-inactive-guest-users">Guest Sign-in Activity Review <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></div>
-      </details></div><p>Need something else? <a href="/catalog">Browse the full list</a> for identity, security, infrastructure and custom Graph checks.</p></section>
-<section id="schedule"><h2>Schedule a job</h2><p>Open <strong>Catalog</strong>, choose a report and check its permissions and licence requirements. Create a job, set the schedule, select a recipient group and review the email template. Use <strong>Jobs</strong> to run it now, pause it or edit the schedule later.</p>
-      <p>Prefer a starting point? The setup wizard offers Risky Users daily and three weekly checks: MFA Registration Coverage, App Secrets &amp; Certificates Expiring, and License Utilization. Select just the ones your team can act on.</p></section>
+      <nav class="rail" aria-label="On this page"><strong>On this page</strong><a href="#starter">Start with four checks</a><a href="#rules">Choose when to send</a><a href="#groups">Choose recipients</a><a href="#templates">Write the email</a><a href="#history">Compare runs</a></nav>
+      <div class="guide-text"><section id="starter"><h2>Start with four checks</h2><p>The setup wizard offers a starter pack. Pick only the ones your team will act on.</p>
+        <dl class="pairs">
+          <dt>Risky Users · daily</dt><dd>Emails when a new user is flagged at risk or compromised. Requires Microsoft Entra ID P2.</dd>
+          <dt>App Secrets &amp; Certificates Expiring · weekly</dt><dd>Emails when any credential has expired or is about to.</dd>
+          <dt>MFA Registration Coverage · weekly</dt><dd>Lists users without a strong sign-in method.</dd>
+          <dt>License Utilization · weekly</dt><dd>Shows paid licences nobody uses.</dd>
+        </dl>
+        <p>For anything else, <a href="/catalog">browse the catalog</a>, create a job and choose a schedule and recipient group.</p></section>
 <section id="rules"><h2>Choose when to send</h2><dl class="pairs">
+        <dt>New items</dt><dd>Email when rows appear that weren’t in the previous run. A new risky user matters even when the total stays the same.</dd>
+        <dt>Count changed</dt><dd>Email when the count differs from the previous run.</dd>
+        <dt>Above a threshold</dt><dd>Email when the count exceeds your limit. A limit of 2 sends on 3, not on 2.</dd>
+        <dt>Metric delta</dt><dd>Email when a chosen metric moves by at least the amount you set. The first run records a baseline.</dd>
+        <dt>Anomaly</dt><dd>Email when a result is unusual against the report’s baseline.</dd>
         <dt>Every run</dt><dd>Use for a regular digest, such as a weekly licence review.</dd>
-        <dt>Above a threshold</dt><dd>The count must exceed the limit. A limit of two means three triggers an email, but two does not. <a href="/#how">Try the example</a>.</dd>
-        <dt>Count changed</dt><dd>Compare with the previous count. The first run qualifies because there’s no earlier count.</dd>
-        <dt>New items</dt><dd>Watch for new rows since the previous run. A new risky user can matter even when the total stays the same.</dd>
-        <dt>Anomaly</dt><dd>Check for an unusual result against the report’s baseline.</dd>
-        <dt>Metric delta</dt><dd>Choose a metric, direction and minimum change. With no prior value, the first run records a baseline instead of sending a delta alert.</dd>
-      </dl><p>Empty reports are suppressed by default, even with “Every run”. A manual run of a paused job is a preview, not a delivery. Maintenance windows mute email without stopping checks. Enabled webhooks can receive information about suppressed runs.</p></section>
-<section id="groups"><h2>Choose recipients</h2><p>Use <strong>Groups</strong> to keep identity alerts and routine operations reports in different inboxes. An Argus group can hold local addresses or use membership from a linked Entra group. Linking an existing group does not give Argus permission to edit its members.</p>
-        <p>Send a test before expanding the audience. You can <a href="/templates">preview the message</a> first.</p></section>
-<section id="history"><h2>Compare results</h2><p>Open a run in <strong>Activity</strong> to inspect its result and delivery status. Compare two runs of the same job for added, changed or removed rows where row snapshots are available. A count change alone won’t tell you which user changed.</p>
-      <aside><strong>Unknown is not inactive.</strong> A missing sign-in date is a reason to check the source, not a reason to remove an account.</aside></section>
-        <nav class="guide-next" aria-label="More guides"><a href="/guides">All guides</a><a href="/templates">Email templates <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></nav>
+      </dl><p>Empty reports are skipped by default, even with “Every run”. Maintenance windows mute email without stopping checks.</p></section>
+<section id="groups"><h2>Choose recipients</h2><p>Use <strong>Groups</strong> to keep identity alerts and routine reports in different inboxes. A group can hold addresses or follow a linked Entra group. Send a test before widening the audience.</p></section>
+<section id="templates"><h2>Write the email</h2><p>Open <strong>Templates → Write</strong>. Write in Markdown and use <strong>Insert field</strong> to add values from the report. Lead with the decision you need, then the details.</p>
+        <div class="terminal"><div class="code-head"><span>Markdown</span><button class="js-only" type="button" data-copy="template-md"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg> Copy</button></div>
+    <pre id="template-md" tabindex="0" aria-label="Markdown"><code>---
+format: markdown
+---
+{{logo}}
+
+# {{reportName}}
+
+{{executiveSummary}}
+
+{{detailsTable}}</code></pre></div><p class="copy-live" id="template-md-live" role="status"></p>
+        <p>Use <strong>Preview</strong> to check desktop and phone layouts with sample data. Version history lets you return to an earlier template.</p></section>
+<section id="history"><h2>Compare runs</h2><p>Open a run in <strong>Activity</strong> to see the result and delivery status. Compare two runs of a job to see added, changed or removed rows.</p>
+        <aside><strong>Unknown is not inactive.</strong> A missing sign-in date is a reason to check the source, not to remove an account.</aside></section>
+        <nav class="guide-next" aria-label="Next page"><a href="/">Home</a><a href="/automations">Automations <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></nav>
       </div>
     </div>
   </main>
@@ -88,8 +90,8 @@
   <div class="wrap">
     <div class="foot-grid">
       <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
-      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/templates">Email templates</a><a href="/catalog">Catalog</a></nav>
-      <nav aria-label="Documentation"><strong>Guides</strong><a href="/install">Installation</a><a href="/security">Permissions</a><a href="/operations">Operations &amp; API</a><a href="/guides">All guides</a></nav>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
       <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>
     <div class="credits"><p>Built by Rohi Rikman and contributors.</p><p>Powered by caffeine and questionable life choices.</p></div>

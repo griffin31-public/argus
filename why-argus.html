@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Why Argus? The hundred-eyed watchman · Argus</title>
-  <meta name="description" content="Argus is named after Argus Panoptes, the hundred-eyed watchman of Greek myth. The story, and why it fits a tool that watches a Microsoft 365 tenant.">
+  <meta name="description" content="Argus is named after Argus Panoptes, the hundred-eyed watchman of Greek myth who never closed all his eyes at once.">
   <link rel="canonical" href="https://argus.griffin31.com/why-argus">
   <meta name="theme-color" content="#101c3d">
   <meta name="color-scheme" content="light dark">
@@ -12,14 +12,14 @@
   <meta property="og:site_name" content="Argus">
   <meta property="og:url" content="https://argus.griffin31.com/why-argus">
   <meta property="og:title" content="Why Argus? The hundred-eyed watchman · Argus">
-  <meta property="og:description" content="Argus is named after Argus Panoptes, the hundred-eyed watchman of Greek myth. The story, and why it fits a tool that watches a Microsoft 365 tenant.">
+  <meta property="og:description" content="Argus is named after Argus Panoptes, the hundred-eyed watchman of Greek myth who never closed all his eyes at once.">
   <meta property="og:image" content="https://argus.griffin31.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Why Argus? The hundred-eyed watchman · Argus">
-  <meta name="twitter:description" content="Argus is named after Argus Panoptes, the hundred-eyed watchman of Greek myth. The story, and why it fits a tool that watches a Microsoft 365 tenant.">
+  <meta name="twitter:description" content="Argus is named after Argus Panoptes, the hundred-eyed watchman of Greek myth who never closed all his eyes at once.">
   <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -37,8 +37,7 @@
       <a href="/reporting">Reporting</a>
       <a href="/automations">Automations</a>
       <a href="/security">Security</a>
-      <a href="/guides">Guides</a>
-      <a href="/why-argus" aria-current="page">Why Argus</a>
+      <a href="/catalog">Catalog</a>
     </nav>
     <div class="nav-actions">
       <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
@@ -49,62 +48,20 @@
 </header>
 <main id="main">
 <section class="page-head">
-  <div class="wrap story-head">
-    <div>
-      <p class="kicker">About the name</p>
-      <h1>Why <span class="grad">Argus</span>?</h1>
-      <p class="lede">Argus Panoptes, "Argus the all-seeing", was the watchman of Greek myth: a giant with eyes all over his body who never stopped keeping guard. That is the job I wanted this tool to do for a Microsoft 365 tenant.</p>
-    </div>
-    <img src="/assets/watch.svg" width="600" height="480" alt="">
-  </div>
-</section>
-
-<section class="section" aria-labelledby="myth-h">
   <div class="wrap prose">
-    <p class="eyebrow">The myth</p>
-    <h2 id="myth-h" class="h2">The watchman who never slept</h2>
-    <p>The goddess Hera needed a guard she could trust. Zeus had turned Io into a white heifer to hide her, and Hera wanted her watched day and night. She chose Argus, the giant whose name became a byword for vigilance. Ovid gives him a hundred eyes; an older poem says simply that sleep never fell upon his eyes. Later writers explained it this way: Argus closed only a few eyes at a time, so some were always open.</p>
-    <p>Zeus sent Hermes to free Io. Hermes came disguised as a shepherd and talked and played music until, one by one, every eye closed. Then he killed the watchman, and was known ever after as <em>Argeiphontes</em>, the slayer of Argus.</p>
-    <p>Hera did not let her watchman be forgotten. She set his hundred eyes in the tail of her sacred bird, the peacock, where they still look out today.</p>
-    <p class="sources">Sources: Ovid, <em>Metamorphoses</em>, Book 1; Apollodorus, <em>Library</em> 2.1.3; the Hesiodic <em>Aigimios</em>, fragment 294.</p>
-  </div>
-</section>
-
-<section class="section alt" aria-labelledby="fit-h">
-  <div class="wrap">
-    <p class="eyebrow">Why it fits</p>
-    <h2 id="fit-h" class="h2">Four ideas from the story, built into the tool</h2>
-    <div class="grid-2 fit">
-      <article class="card"><span class="num" aria-hidden="true">01</span><h3>Many eyes, each on its own watch</h3><p>Argus looked every way at once. Choose a schedule for each check, from guest sign-ins to app secrets, licensing and device compliance.</p></article>
-      <article class="card"><span class="num" aria-hidden="true">02</span><h3>Some eyes are always open</h3><p>The giant never closed all his eyes at once. Scheduled runs keep checking whether or not anyone is looking at the console, and the Activity feed records failures for review.</p></article>
-      <article class="card"><span class="num" aria-hidden="true">03</span><h3>What finally beat him was noise</h3><p>Hermes did not out-fight the watchman; he talked him to sleep. Alert fatigue does the same to admins. That is why Argus emails only when a rule matches: a threshold, a change, an anomaly or a genuinely new row.</p></article>
-      <article class="card"><span class="num" aria-hidden="true">04</span><h3>The eyes outlived the watch</h3><p>Hera kept his eyes in the peacock's tail. Argus keeps run history according to your retention settings, so you can compare results and review the changes an automation made.</p></article>
-    </div>
-  </div>
-</section>
-
-<section class="section" aria-labelledby="why-h">
-  <div class="wrap prose">
-    <p class="eyebrow">From the author</p>
-    <h2 id="why-h" class="h2">Why I chose him</h2>
-    <p>Most of the trouble I have seen in Microsoft 365 tenants was never hidden. The failed sign-ins, the guest nobody remembered inviting and the app secret that expired over a weekend were all sitting in Microsoft Graph, waiting for someone to ask. Nobody asked, because asking meant another script, another schedule and another inbox full of reports nobody read.</p>
-    <p>I wanted a watchman instead: something that keeps looking when I'm not, stays quiet when nothing has changed, and speaks up when something has. Argus Panoptes was the obvious name. His is the oldest story we have about vigilance, and his ending is a reminder of how a watchman fails: not because he can't see, but because he is lulled into not looking.</p>
-    <p>There’s a more selfish reason, too. I’d rather spend the first five minutes of my morning making coffee than opening the same tabs I checked yesterday.</p>
+    <p class="kicker">About the name</p>
+    <h1>Why Argus?</h1>
+    <p class="lede">Argus Panoptes was the hundred-eyed watchman of Greek myth. He never closed all his eyes at once, and he was beaten only when Hermes talked him to sleep. That’s the job here: keep watching the tenant when nobody is looking, and stay quiet unless something changed, so the alerts that matter don’t get tuned out.</p>
     <p class="sig">Rohi Rikman</p>
   </div>
-</section>
-
-<section class="closing wrap" aria-labelledby="final-h">
-  <h2 id="final-h">Choose what to watch.</h2>
-  <a class="btn primary" href="/reporting">Set up a report</a>
 </section>
 </main>
 <footer class="footer">
   <div class="wrap">
     <div class="foot-grid">
       <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
-      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/templates">Email templates</a><a href="/catalog">Catalog</a></nav>
-      <nav aria-label="Documentation"><strong>Guides</strong><a href="/install">Installation</a><a href="/security">Permissions</a><a href="/operations">Operations &amp; API</a><a href="/guides">All guides</a></nav>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
       <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>
     <div class="credits"><p>Built by Rohi Rikman and contributors.</p><p>Powered by caffeine and questionable life choices.</p></div>

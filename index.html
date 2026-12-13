@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Argus: self-hosted Microsoft 365 reporting</title>
-  <meta name="description" content="Schedule Microsoft Graph reports, email your team when rules match and preview tenant changes with audit-first automations. Self-hosted and open source.">
+  <meta name="description" content="Scheduled Microsoft 365 checks that email your team only when something needs attention, plus audit-first automations. Self-hosted and open source.">
   <link rel="canonical" href="https://argus.griffin31.com/">
   <meta name="theme-color" content="#101c3d">
   <meta name="color-scheme" content="light dark">
@@ -12,14 +12,14 @@
   <meta property="og:site_name" content="Argus">
   <meta property="og:url" content="https://argus.griffin31.com/">
   <meta property="og:title" content="Argus: self-hosted Microsoft 365 reporting">
-  <meta property="og:description" content="Schedule Microsoft Graph reports, email your team when rules match and preview tenant changes with audit-first automations. Self-hosted and open source.">
+  <meta property="og:description" content="Scheduled Microsoft 365 checks that email your team only when something needs attention, plus audit-first automations. Self-hosted and open source.">
   <meta property="og:image" content="https://argus.griffin31.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Argus: self-hosted Microsoft 365 reporting">
-  <meta name="twitter:description" content="Schedule Microsoft Graph reports, email your team when rules match and preview tenant changes with audit-first automations. Self-hosted and open source.">
+  <meta name="twitter:description" content="Scheduled Microsoft 365 checks that email your team only when something needs attention, plus audit-first automations. Self-hosted and open source.">
   <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -37,8 +37,7 @@
       <a href="/reporting">Reporting</a>
       <a href="/automations">Automations</a>
       <a href="/security">Security</a>
-      <a href="/guides">Guides</a>
-      <a href="/why-argus">Why Argus</a>
+      <a href="/catalog">Catalog</a>
     </nav>
     <div class="nav-actions">
       <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
@@ -52,79 +51,75 @@
     <div class="wrap hero-grid">
       <div class="intro">
         <p class="kicker">Self-hosted <span aria-hidden="true">/</span> Microsoft 365</p>
-        <h1>Fewer tabs.<br><em>More time for coffee.</em></h1>
-        <p class="lede">Argus schedules Microsoft 365 reports, emails your team when a rule matches and lets you review fixes before applying them.</p>
-        <div class="cta"><a class="btn primary" href="/install">Install Argus <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a><a class="btn ghost" href="#how">Try an email rule <svg aria-hidden="true" class="icon i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></a></div>
+        <h1>Microsoft 365 problems in your inbox — <em>before they become incidents.</em></h1>
+        <p class="lede">Argus checks your tenant on a schedule and emails your team only when something needs attention. You get to finish your coffee.</p>
+        <div class="cta"><a class="btn primary" href="/install">Install Argus <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a><a class="btn ghost" href="#scenarios">What it catches <svg aria-hidden="true" class="icon i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></a></div>
         <a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a>
       </div>
-      <img class="watch" src="/assets/coffee.svg" width="580" height="470" alt="" fetchpriority="high">
+      <figure class="mail" aria-labelledby="mail-cap">
+        <figcaption id="mail-cap" class="mail-tag">Example email · sample data</figcaption>
+        <div class="mail-head">
+          <p class="mail-subject">App Secrets / Certificates Expiry</p>
+          <p class="meta">Weekly · Monday 8:00 AM · Report recipients</p>
+        </div>
+        <div class="mail-body">
+          <p><strong>3 credentials need attention.</strong> One has expired and two expire within 30 days.</p>
+          <table>
+            <thead><tr><th scope="col">App</th><th scope="col" class="opt">Credential</th><th scope="col">State</th><th scope="col" class="num-col">Days left</th></tr></thead>
+            <tbody><tr><td>Backup Sync App</td><td class="opt"><code>prod-cert</code></td><td><span class="state expired">Expired</span></td><td class="num-col">-3</td></tr><tr><td>Payroll Connector</td><td class="opt"><code>api-secret</code></td><td><span class="state expiring">Expiring</span></td><td class="num-col">12</td></tr><tr><td>HR Directory Sync</td><td class="opt"><code>sso-cert</code></td><td><span class="state expiring">Expiring</span></td><td class="num-col">27</td></tr></tbody>
+          </table>
+        </div>
+      </figure>
     </div>
   </section>
-  <section class="section" id="how" aria-labelledby="how-h">
-    <div class="wrap split">
-      <div id="problem-h"><p class="eyebrow"><svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg> How it works</p>
-        <h2 id="how-h">Should this be an email?</h2>
-        <p class="lede">Say you check for expiring app credentials every Monday. You only want an email if the count goes above two. <span class="rule-hint">Change the number to see what happens.</span></p>
-        <a class="text-link" href="/reporting#rules">See all delivery rules <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
-      </div>
-      <div class="rule-demo" id="rule-example">
-        <div class="demo-top"><span class="meta">Example rule</span><span class="demo-when"><svg aria-hidden="true" class="icon i-time" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2"/></svg> Weekly</span></div>
-        <h3>Expiring app credentials</h3>
-        <p>Send when the count is <strong>greater than 2</strong>.</p>
-        <fieldset class="js-only"><legend>Credentials found</legend><div class="choices"><label><input type="radio" name="found" value="0"><span>0</span></label><label><input type="radio" name="found" value="1"><span>1</span></label><label><input type="radio" name="found" value="2"><span>2</span></label><label><input type="radio" name="found" value="3" checked><span>3</span></label><label><input type="radio" name="found" value="4"><span>4</span></label><label><input type="radio" name="found" value="5"><span>5</span></label></div></fieldset>
-        <label class="muted-toggle js-only"><input type="checkbox" id="maintenance"> In a maintenance window</label>
-        <div class="decision" role="status" aria-atomic="true"><strong id="verdict">Send the report</strong><p id="reason">3 is above 2. The recipient group gets the report.</p></div>
-        <p class="meta">Local example. No connection to your tenant. No email sent.</p>
-      </div>
-    </div>
-  </section>
-  <section id="reports" class="section alt" aria-labelledby="reports-h">
+  <section class="section" id="scenarios" aria-labelledby="scenarios-h">
     <div class="wrap">
-      <div class="story-intro"><p class="eyebrow" id="features-h"><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg> Reporting</p>
-        <h2 id="reports-h">What changed since yesterday?</h2>
-        <p class="lede">Go from a scheduled check to a useful email and a record of what happened.</p>
+      <p class="eyebrow"><svg aria-hidden="true" class="icon i-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5zM9 16v-3m3 3V9m3 7v-5"/></svg> Start here</p>
+      <h2 id="scenarios-h">Two checks worth turning on first.</h2>
+      <div class="scenarios">
+      <article class="scenario">
+        <h3>App secrets expiring? Know before the outage.</h3><p>Every Monday, Argus lists app registration secrets and certificates that have expired, expire within 90 days or have no expiry date. No findings, no email.</p><p class="meta">Weekly · Application.Read.All</p>
+        <a class="text-link" href="/catalog#item-app-secrets-expiry">Open in the catalog <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      </article>
+      <article class="scenario">
+        <h3>New risky user overnight? It’s in your inbox by morning.</h3><p>Every morning, Argus checks Entra ID Protection for users at risk or confirmed compromised. It emails only when a new name appears, not the same list every day.</p><p class="meta">Daily · Requires Microsoft Entra ID P2</p>
+        <a class="text-link" href="/catalog#item-risky-users">Open in the catalog <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      </article>
       </div>
-      <div class="story-links">
-        <a href="/reporting"><span class="eyebrow">01 / Watch</span><h3>Schedule a check <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></h3><p>Find sign-in failures, guests who haven’t signed in lately or licences still assigned to disabled accounts. Compare runs before you act.</p></a>
-        <a href="/templates"><span class="eyebrow">02 / Deliver</span><h3>Make email useful <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></h3><p>Write a short summary in Markdown, add the details your team needs and preview it on a phone. Spare everyone the spreadsheet hunt.</p></a>
-        <a href="/operations#activity"><span class="eyebrow">03 / Follow up</span><h3>Trace a delivery <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></h3><p>See what ran, what stayed quiet and what bounced. Search the Activity feed or take a filtered CSV into your next review.</p></a>
+      <p class="meta scenario-note">Both are in the setup wizard’s starter pack and run at 8:00 AM by default. Change the schedule or the rule per job.</p>
+    </div>
+  </section>
+  <section class="section alt" id="trust" aria-labelledby="trust-h">
+    <div class="wrap">
+      <p class="eyebrow"><svg aria-hidden="true" class="icon i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg> Built for change control</p>
+      <h2 id="trust-h">Quiet by default. Careful when it acts.</h2>
+      <div class="promises">
+      <article class="promise">
+        <svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><h3>Email only when something actually changed.</h3><p>Send on new items, a changed count or a threshold you set. Empty reports are skipped by default. Maintenance windows mute email without stopping checks.</p>
+        <a class="text-link" href="/reporting#rules">See the delivery rules <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      </article>
+      <article class="promise">
+        <svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg><h3>Fix it in bulk: dry run first, undo after.</h3><p>Audit plans every change without writing to the tenant. Enforce records each change before and after, and reversible actions roll back. Protected accounts and an action limit apply to every run.</p>
+        <a class="text-link" href="/automations">How automations run <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      </article>
+      <article class="promise">
+        <svg aria-hidden="true" class="icon i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg><h3>Your tenant data stays on your server.</h3><p>Argus runs on your host. Run history stays in a local database and stored credentials are encrypted. Data leaves only through the email, webhooks and backups you configure.</p>
+        <a class="text-link" href="/security#privacy">What leaves the host <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      </article>
       </div>
     </div>
   </section>
-  <section class="section" id="automations" aria-labelledby="auto-h">
-    <div class="wrap split">
-      <div><p class="eyebrow"><svg aria-hidden="true" class="icon i-action" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg> Automations</p><h2 id="auto-h">A dry run before the real one.</h2>
-        <p class="lede">Take a mailbox rule that forwards messages outside your organization. See what would change before you let Argus touch it.</p>
-        <a class="text-link" href="/automations">Walk through an automation <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
-      </div>
-      <ol class="setup timeline">
-        <li><strong>Audit the rules</strong><p>Review external forwarding and redirect rules, including mailboxes Argus couldn’t read. Audit makes no changes.</p></li>
-        <li><strong>Set boundaries</strong><p>Check protected accounts and the action limit. Choose whether to disable a rule or delete it.</p></li>
-        <li><strong>Enforce, then verify</strong><p>Review each result and its before-and-after record. Roll back reversible actions. An irreversible change needs a reviewed audit.</p></li>
-      </ol>
-    </div>
+  <section class="closing wrap" id="quick-start" aria-labelledby="final-h">
+    <div><h2 id="final-h">Install it on your own host.</h2><p>Open source under the MIT License. You need Docker Compose and a Microsoft 365 Global Administrator.</p></div>
+    <div class="cta"><a class="btn primary" href="/install">Install Argus <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a><a class="btn" href="/security#permissions">Review permissions</a></div>
   </section>
-  <section id="security" class="section alt" aria-labelledby="security-h">
-    <div class="wrap split"><div><p class="eyebrow"><svg aria-hidden="true" class="icon i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg> Your infrastructure</p>
-      <h2 id="security-h">Your server. Your call.</h2><p class="lede">Run Argus on your own host. Start with reporting and add the separate Automation app only when you need it.</p>
-      <a class="text-link" id="consent-h" href="/security">Review permissions <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></div>
-      <div class="disclosures" id="faq">
-        <h3 id="faq-h">Before you install</h3>
-        <details><summary>Where does the data go?</summary><p>Argus stores its database on your host. Email, enabled webhooks and optional off-site backups can send data elsewhere. <a href="/operations#backups">Plan your backups</a>.</p></details>
-        <details><summary>What does it cost?</summary><p>Argus is open source under the <a href="/disclaimer#license">MIT License</a>. You supply hosting and any Microsoft licences the checks need. Optional backup storage may cost extra.</p></details>
-        <details><summary>Which checks are available?</summary><p>Browse identity, security and infrastructure checks in the <a href="/catalog">catalog</a>. Each entry lists its permissions and any declared prerequisites.</p></details>
-        <details><summary>Can I start with just one report?</summary><p>Yes. Choose a starter report in the setup wizard or create a single job. <a href="/install#connect">Follow the setup steps</a>.</p></details>
-      </div>
-    </div>
-  </section>
-  <section class="closing wrap" id="quick-start" aria-labelledby="final-h"><div id="qs-h"><p class="eyebrow" id="need-h"><svg aria-hidden="true" class="icon i-cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 0 1 0 6h-2M8 6c2-2-2-2 0-4m5 4c2-2-2-2 0-4"/></svg> Quick start</p><h2 id="final-h">Put the kettle on.</h2><p>You’ll need Docker Compose and a Microsoft 365 Global Administrator.</p></div><div class="cta"><a class="btn primary" href="/install">Install Argus <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a><a class="btn" href="/guides">Read the guides</a></div></section>
 </main>
 <footer class="footer">
   <div class="wrap">
     <div class="foot-grid">
       <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner" aria-label="Powered by Griffin31"><span>Powered by</span><img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
-      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/templates">Email templates</a><a href="/catalog">Catalog</a></nav>
-      <nav aria-label="Documentation"><strong>Guides</strong><a href="/install">Installation</a><a href="/security">Permissions</a><a href="/operations">Operations &amp; API</a><a href="/guides">All guides</a></nav>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
       <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>
     <div class="credits"><p>Built by Rohi Rikman and contributors.</p><p>Powered by caffeine and questionable life choices.</p></div>
