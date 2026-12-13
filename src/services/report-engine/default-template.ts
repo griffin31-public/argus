@@ -140,7 +140,9 @@ function formatReportTimestamp(timezone?: string): string {
   const now = new Date();
   const tz = timezone && timezone.trim() ? timezone.trim() : "UTC";
   try {
-    const formatted = new Intl.DateTimeFormat("en-US", {
+    // Built from parts: the joining words of `format()` change between ICU versions
+    // ("Jun 15, 2026, 12:00" vs "Jun 15, 2026 at 12:00").
+    const parts = new Intl.DateTimeFormat("en-US", {
       timeZone: tz,
       year: "numeric",
       month: "short",
@@ -149,8 +151,9 @@ function formatReportTimestamp(timezone?: string): string {
       minute: "2-digit",
       hour12: false,
       timeZoneName: "short",
-    }).format(now);
-    return formatted;
+    }).formatToParts(now);
+    const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));
+    return `${p.month} ${p.day}, ${p.year}, ${p.hour}:${p.minute} ${p.timeZoneName}`;
   } catch {
     return now.toISOString();
   }
