@@ -112,6 +112,12 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { id: "md-4", complianceState: "noncompliant" },
         { id: "md-5", deviceName: "MAC-01", complianceState: "unknown", operatingSystem: "macOS", osVersion: "14.5" },
         { id: "md-6", deviceName: "PIXEL-01", complianceState: "error", operatingSystem: "Android", osVersion: "14" },
+        // Signals Intune reports on the device, and the states listed beside noncompliant.
+        { id: "md-7", deviceName: "LAPTOP-07", userPrincipalName: "alex@contoso.example", complianceState: "noncompliant", operatingSystem: "Windows", osVersion: "10.0.22631", lastSyncDateTime: daysAgo(45), isEncrypted: false, jailBroken: "Unknown", partnerReportedThreatState: "highSeverity" },
+        { id: "md-8", deviceName: "IPHONE-08", complianceState: "noncompliant", operatingSystem: "iOS", lastSyncDateTime: daysAgo(2), isEncrypted: true, jailBroken: "True", partnerReportedThreatState: "unresponsive" },
+        { id: "md-9", deviceName: "LAPTOP-09", complianceState: "inGracePeriod", complianceGracePeriodExpirationDateTime: "2026-06-20T00:00:00Z", operatingSystem: "Windows", lastSyncDateTime: daysAgo(1), isEncrypted: false },
+        { id: "md-10", deviceName: "LAPTOP-10", complianceState: "inGracePeriod", complianceGracePeriodExpirationDateTime: "2026-06-21T00:00:00Z", operatingSystem: "Windows", lastSyncDateTime: daysAgo(1), isEncrypted: true },
+        { id: "md-11", deviceName: "MAC-11", complianceState: "conflict", operatingSystem: "macOS", lastSyncDateTime: daysAgo(3) },
       ],
     },
   },

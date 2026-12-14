@@ -6,6 +6,9 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+- **Device Compliance** lists devices in grace period, conflict or error beside noncompliant ones, shows what Intune reports on each device (encryption off, jailbroken, a reported threat, no recent check-in) and gives a fix for each state. The failing policy setting itself would need `DeviceManagementConfiguration.Read.All`, which the report does not request.
+
 ## [0.7.0] — 2026-12-13
 
 **Before upgrading from 0.6.3**, stop the app and worker and back up the database, configuration,

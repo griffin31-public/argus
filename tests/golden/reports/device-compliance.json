@@ -1,45 +1,138 @@
 {
   "requests": [
-    "GET /deviceManagement/managedDevices?$top=999&$select=id,deviceName,complianceState,operatingSystem,osVersion,lastSyncDateTime"
+    "GET /deviceManagement/managedDevices?$top=999&$select=id,deviceName,userPrincipalName,complianceState,complianceGracePeriodExpirationDateTime,operatingSystem,osVersion,lastSyncDateTime,isEncrypted,jailBroken,partnerReportedThreatState"
   ],
-  "count": 3,
+  "count": 5,
   "variables": {
-    "totalDevices": 6,
-    "nonCompliant": 3,
+    "totalDevices": 11,
+    "nonCompliant": 5,
+    "inGracePeriod": 2,
+    "conflictOrError": 2,
+    "notEncrypted": 2,
     "compliant": 1,
     "unknownCompliance": 1,
-    "otherCompliance": 1,
-    "osBreakdown": "Windows: 2, iOS: 1, unknown: 1, macOS: 1, Android: 1"
+    "otherCompliance": 4,
+    "osBreakdown": "Windows: 5, iOS: 2, unknown: 1, macOS: 2, Android: 1"
   },
   "rows": [
     {
+      "id": "md-7",
+      "device": "LAPTOP-07",
+      "user": "alex@contoso.example",
+      "os": "Windows 10.0.22631",
+      "state": "Noncompliant",
+      "graceEnds": "—",
+      "signals": "Storage not encrypted; Threat reported (highSeverity); No check-in for 45 days",
+      "lastSync": "2026-05-01 12:00:00Z",
+      "daysSinceSync": 45,
+      "fix": "Investigate the threat in Microsoft Defender (or the partner console) and remediate it. Turn on device encryption (BitLocker, FileVault or the platform's own) or assign an encryption policy. Confirm the device is still in use; retire it in Intune if it is lost or replaced. Then sync the device and check Device compliance in Intune for any other failing setting."
+    },
+    {
+      "id": "md-8",
+      "device": "IPHONE-08",
+      "user": "—",
+      "os": "iOS",
+      "state": "Noncompliant",
+      "graceEnds": "—",
+      "signals": "Jailbroken or rooted; Threat-defence app not reporting (unresponsive)",
+      "lastSync": "2026-06-13 12:00:00Z",
+      "daysSinceSync": 2,
+      "fix": "Treat the device as untrusted: retire or wipe it and enrol a clean one. Make sure the threat-defence app is installed, signed in and connected on the device. Then sync the device and check Device compliance in Intune for any other failing setting."
+    },
+    {
       "id": "md-2",
       "device": "LAPTOP-02",
+      "user": "—",
       "os": "Windows 10.0.19045",
-      "state": "noncompliant",
+      "state": "Noncompliant",
+      "graceEnds": "—",
+      "signals": "None reported on the device",
       "lastSync": "unknown",
-      "daysSinceSync": "unknown"
+      "daysSinceSync": "unknown",
+      "fix": "Open Devices > this device > Device compliance in Intune to see which setting failed, fix it on the device, then sync."
     },
     {
       "id": "md-3",
       "device": "IPHONE-01",
+      "user": "—",
       "os": "iOS",
-      "state": "noncompliant",
+      "state": "Noncompliant",
+      "graceEnds": "—",
+      "signals": "None reported on the device",
       "lastSync": "unknown",
-      "daysSinceSync": "unknown"
+      "daysSinceSync": "unknown",
+      "fix": "Open Devices > this device > Device compliance in Intune to see which setting failed, fix it on the device, then sync."
     },
     {
       "id": "md-4",
       "device": "—",
+      "user": "—",
       "os": "?",
-      "state": "noncompliant",
+      "state": "Noncompliant",
+      "graceEnds": "—",
+      "signals": "None reported on the device",
       "lastSync": "unknown",
-      "daysSinceSync": "unknown"
+      "daysSinceSync": "unknown",
+      "fix": "Open Devices > this device > Device compliance in Intune to see which setting failed, fix it on the device, then sync."
+    },
+    {
+      "id": "md-9",
+      "device": "LAPTOP-09",
+      "user": "—",
+      "os": "Windows",
+      "state": "In grace period",
+      "graceEnds": "2026-06-20",
+      "signals": "Storage not encrypted",
+      "lastSync": "2026-06-14 12:00:00Z",
+      "daysSinceSync": 1,
+      "fix": "Turn on device encryption (BitLocker, FileVault or the platform's own) or assign an encryption policy. Fix it before 2026-06-20, when it becomes noncompliant. Then sync the device and check Device compliance in Intune for any other failing setting."
+    },
+    {
+      "id": "md-10",
+      "device": "LAPTOP-10",
+      "user": "—",
+      "os": "Windows",
+      "state": "In grace period",
+      "graceEnds": "2026-06-21",
+      "signals": "None reported on the device",
+      "lastSync": "2026-06-14 12:00:00Z",
+      "daysSinceSync": 1,
+      "fix": "Not blocked yet. Open Devices > this device > Device compliance in Intune to see the failing setting and fix it before the grace period ends."
+    },
+    {
+      "id": "md-6",
+      "device": "PIXEL-01",
+      "user": "—",
+      "os": "Android 14",
+      "state": "Error",
+      "graceEnds": "—",
+      "signals": "None reported on the device",
+      "lastSync": "unknown",
+      "daysSinceSync": "unknown",
+      "fix": "Intune could not evaluate compliance. Sync the device; if the error stays, check Devices > this device > Device compliance in Intune."
+    },
+    {
+      "id": "md-11",
+      "device": "MAC-11",
+      "user": "—",
+      "os": "macOS",
+      "state": "Conflict",
+      "graceEnds": "—",
+      "signals": "None reported on the device",
+      "lastSync": "2026-06-12 12:00:00Z",
+      "daysSinceSync": 3,
+      "fix": "Two compliance policies give this device different results for the same setting. Review the policies assigned to it and remove the overlap."
     }
   ],
   "rowKeys": [
+    "md-7",
+    "md-8",
     "md-2",
     "md-3",
-    "md-4"
+    "md-4",
+    "md-9",
+    "md-10",
+    "md-6",
+    "md-11"
   ]
 }
