@@ -158,7 +158,7 @@ describe("privileged-role-drift-guard", () => {
     expect(getAutomation("privileged-role-drift-guard")!.pairedReportId ?? null).toBeNull();
   });
 
-  test("monitors the Tier-0 roles that can reach Global Admin by default", () => {
+  test("monitors the privileged roles that can reach Global Admin by default", () => {
     const roles = defaultParamsForAutomation(getAutomation("privileged-role-drift-guard")!).monitoredRoleTemplateIds as string[];
     // Privileged Authentication, Cloud Application and Hybrid Identity Administrator (Microsoft's role template IDs).
     expect(roles).toEqual(expect.arrayContaining(["7be44c8a-adaf-4e2a-84d6-ab2649e08a13", "158c047a-c907-4556-b7ef-446551a6b5f7", "8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2"]));
@@ -683,7 +683,7 @@ describe("unsupported-os-lifecycle", () => {
   });
 });
 
-describe("tier-0 automations", () => {
+describe("high-risk automations", () => {
   test("exactly the automations that can grant themselves more access are flagged", () => {
     const flagged = listAutomations().filter((a) => tier0Permissions(a.requiredPermissions).length > 0).map((a) => a.id).sort();
     expect(flagged).toEqual(["expired-app-secret-hygiene", "privileged-role-drift-guard", "risky-workload-identity-containment"]);

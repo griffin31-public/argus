@@ -20,7 +20,7 @@
   "planError": null,
   "plan": {
     "evaluatedCount": 0,
-    "summary": "Configure Approved Tier-0 Principal Object IDs before evaluating standing role drift (safety guard prevents removing all admins).",
+    "summary": "Configure Approved Principal Object IDs before evaluating standing role drift (safety guard prevents removing all admins).",
     "actions": []
   },
   "applies": []

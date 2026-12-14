@@ -26,7 +26,7 @@
   "planError": null,
   "plan": {
     "evaluatedCount": 3,
-    "summary": "All 3 standing and PIM-eligible Tier-0 role assignment(s) match approved principals.",
+    "summary": "All 3 standing and PIM-eligible privileged role assignment(s) match approved principals.",
     "actions": []
   },
   "applies": []

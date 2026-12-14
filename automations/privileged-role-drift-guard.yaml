@@ -1,7 +1,7 @@
 id: privileged-role-drift-guard
 version: 1.2.0
-title: Privileged Tier-0 Role Drift Guard
-summary: "Detects and removes standing direct assignments on Tier-0 Entra directory roles (Global, Privileged Role, Privileged Authentication, Security, Conditional Access, Application, Cloud Application, Hybrid Identity, Domain Name and External Identity Provider Admin) held by principals outside your approved allowlist. Lists unapproved PIM-eligible assignments for review without removing them. Never removes a Global Admin unless at least two approved Global Admins remain, and leaves PIM activations alone."
+title: Privileged Role Drift Guard
+summary: "Detects and removes standing direct assignments on highly privileged Entra directory roles (Global, Privileged Role, Privileged Authentication, Security, Conditional Access, Application, Cloud Application, Hybrid Identity, Domain Name and External Identity Provider Admin) held by principals outside your approved allowlist. Lists unapproved PIM-eligible assignments for review without removing them. Never removes a Global Admin unless at least two approved Global Admins remain, and leaves PIM activations alone."
 category: governance
 riskLevel: high
 service: Microsoft Entra ID
@@ -10,17 +10,17 @@ permissions: [RoleManagement.ReadWrite.Directory, Directory.Read.All]
 protects: [users]
 schedule: hourly
 recommendedMode: audit
-tags: [tier-0, global-admin, rbac, pim, privilege-escalation]
+tags: [privileged-roles, global-admin, rbac, pim, privilege-escalation]
 params:
   - key: approvedPrincipalIds
-    label: Approved Tier-0 Principal Object IDs
+    label: Approved Principal Object IDs
     type: string_list
-    description: User, Group, or Service Principal GUIDs authorized to hold standing or PIM-eligible Tier-0 roles.
+    description: User, Group, or Service Principal GUIDs authorized to hold standing or PIM-eligible privileged roles.
     defaultValue: []
   - key: monitoredRoleTemplateIds
     label: Monitored Role Template IDs
     type: string_list
-    description: "Defaults to the Tier-0 roles: Global, Privileged Role, Privileged Authentication, Security, Conditional Access, Application, Cloud Application, Hybrid Identity, Domain Name and External Identity Provider Admin."
+    description: "Defaults to these privileged roles: Global, Privileged Role, Privileged Authentication, Security, Conditional Access, Application, Cloud Application, Hybrid Identity, Domain Name and External Identity Provider Admin."
     # Role template IDs from Microsoft's built-in roles reference (all marked privileged there).
     # Each one can reach Global Admin or the tenant's sign-in trust: assign roles, reset any
     # admin's credentials, change Conditional Access, add credentials to privileged apps, or
@@ -53,7 +53,7 @@ plan:
   # Safety guard: with no allowlist every admin would look unauthorized.
   stop:
     - when: [{ field: input.approved, isEmpty: true }]
-      summary: Configure Approved Tier-0 Principal Object IDs before evaluating standing role drift (safety guard prevents removing all admins).
+      summary: Configure Approved Principal Object IDs before evaluating standing role drift (safety guard prevents removing all admins).
   sources:
     # 1. Standing (active) assignments: unapproved ones are removed.
     - read:
@@ -88,7 +88,7 @@ plan:
                   value: true
                 - { else: true, value: false }
             - { key: principalName, fields: [principal.userPrincipalName, principal.displayName, principalId] }
-            # The role's name for the Tier-0 defaults; any other monitored role shows its template ID.
+            # The role's name for the default privileged roles; any other monitored role shows its template ID.
             - key: roleName
               cases: &roleNames
                 - { when: [{ field: roleDefinitionId, equals: 62e90394-69f5-4237-9190-012177145e10, ignoreCase: true }], value: Global Administrator }
@@ -193,13 +193,13 @@ plan:
       - when:
           - { field: "byType.report_held_global_admin_assignment", atLeast: 1 }
           - { field: "byType.report_unapproved_eligible_assignment", atLeast: 1 }
-        text: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing Tier-0 role assignment(s) to remove; {{byType.report_held_global_admin_assignment|0}} unapproved Global Admin assignment(s) held by the lockout guard (fewer than two approved Global Admins remain) and {{byType.report_unapproved_eligible_assignment|0}} unapproved PIM-eligible Tier-0 assignment(s) reported for manual review — not removed."
+        text: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing privileged role assignment(s) to remove; {{byType.report_held_global_admin_assignment|0}} unapproved Global Admin assignment(s) held by the lockout guard (fewer than two approved Global Admins remain) and {{byType.report_unapproved_eligible_assignment|0}} unapproved PIM-eligible privileged role assignment(s) reported for manual review — not removed."
       - when: [{ field: "byType.report_held_global_admin_assignment", atLeast: 1 }]
-        text: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing Tier-0 role assignment(s) to remove; {{byType.report_held_global_admin_assignment|0}} unapproved Global Admin assignment(s) held by the lockout guard (fewer than two approved Global Admins remain) and reported for manual review — not removed."
+        text: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing privileged role assignment(s) to remove; {{byType.report_held_global_admin_assignment|0}} unapproved Global Admin assignment(s) held by the lockout guard (fewer than two approved Global Admins remain) and reported for manual review — not removed."
       - when: [{ field: "byType.report_unapproved_eligible_assignment", atLeast: 1 }]
-        text: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing Tier-0 role assignment(s) to remove; {{byType.report_unapproved_eligible_assignment|0}} unapproved PIM-eligible Tier-0 assignment(s) reported for review in PIM — not removed."
-    some: "Detected {{count}} unauthorized standing Tier-0 role assignment(s)."
-    none: "All {{evaluated}} standing and PIM-eligible Tier-0 role assignment(s) match approved principals."
+        text: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing privileged role assignment(s) to remove; {{byType.report_unapproved_eligible_assignment|0}} unapproved PIM-eligible privileged role assignment(s) reported for review in PIM — not removed."
+    some: "Detected {{count}} unauthorized standing privileged role assignment(s)."
+    none: "All {{evaluated}} standing and PIM-eligible privileged role assignment(s) match approved principals."
 apply:
   writes:
     - { method: DELETE, path: "/roleManagement/directory/roleAssignments/{{targetId}}" }

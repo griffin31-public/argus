@@ -59,7 +59,7 @@ export const AUTOMATION_SOLUTION_PACKS: readonly AutomationSolutionPack[] = [
   {
     id: "zero-trust-guardrails",
     name: "Zero-Trust & Lockout Guardrails",
-    tagline: "Break-glass CA exclusions, mandatory CA baseline drift, Tier-0 roles & CIS tenant hardening.",
+    tagline: "Break-glass CA exclusions, mandatory CA baseline drift, privileged roles & CIS tenant hardening.",
     automationIds: [
       "break-glass-ca-exclusion-guardrail",
       "ca-baseline-and-named-location-guardrail",

@@ -27,7 +27,7 @@
   "planError": null,
   "plan": {
     "evaluatedCount": 8,
-    "summary": "Detected 3 unauthorized standing Tier-0 role assignment(s) to remove; 2 unapproved PIM-eligible Tier-0 assignment(s) reported for review in PIM — not removed.",
+    "summary": "Detected 3 unauthorized standing privileged role assignment(s) to remove; 2 unapproved PIM-eligible privileged role assignment(s) reported for review in PIM — not removed.",
     "actions": [
       {
         "targetType": "unifiedRoleAssignment",

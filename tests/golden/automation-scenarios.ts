@@ -349,7 +349,7 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
       { name: "no-approved-list", params: { approvedPrincipalIds: [] }, read },
       { name: "no-approved-ga-left", params: { approvedPrincipalIds: [g(93)], monitoredRoleTemplateIds: [GA, PRA] }, read },
       {
-        // New Tier-0 defaults removed by name, a custom monitored role shown by its template ID,
+        // New default privileged roles removed by name, a custom monitored role shown by its template ID,
         // and PIM-eligible assignments reported (never removed): unapproved, approved, through a
         // group, and on a role that is not monitored.
         name: "tier0-and-pim-eligible",
