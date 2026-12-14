@@ -2,50 +2,76 @@
   "requests": [
     "GET /auditLogs/directoryAudits?$filter=activityDateTime ge 2026-06-14T12:00:00Z and activityDateTime le 2026-06-15T12:00:00Z&$top=999"
   ],
-  "count": 4,
+  "count": 5,
   "variables": {
-    "totalEvents": 4,
-    "failures": 1,
-    "categories": "UserManagement: 2, GroupManagement: 1, other: 1"
+    "totalEvents": 10,
+    "highRisk": 5,
+    "failures": 2,
+    "riskAreas": "Role assignment: 1, Conditional Access: 1, App credential or consent: 1, Tenant trust: 1, Federation or domain: 1",
+    "categories": "UserManagement: 2, GroupManagement: 1, other: 1, RoleManagement: 1, Policy: 1, ApplicationManagement: 1, DirectoryManagement: 3"
   },
   "rows": [
     {
-      "id": "da-1",
-      "time": "unknown",
-      "activity": "Add user",
-      "category": "UserManagement",
+      "id": "da-6",
+      "time": "2026-06-15 07:12:00Z",
+      "area": "Conditional Access",
+      "activity": "Update Conditional Access policy",
+      "target": "Require MFA for admins",
       "by": "admin@contoso.example",
-      "result": "success"
+      "result": "success",
+      "whyItMatters": "Conditional Access decides who must use MFA or a compliant device; a changed, deleted or new policy can open a gap for every user.",
+      "whatToCheck": "Review the policy's before/after values in the audit entry, confirm the change was planned, and check that no user, group or app was newly excluded."
     },
     {
-      "id": "da-2",
-      "time": "unknown",
-      "activity": "Update user",
-      "category": "UserManagement",
-      "by": "HR Sync",
-      "result": "failure"
+      "id": "da-7",
+      "time": "2026-06-15 04:48:00Z",
+      "area": "App credential or consent",
+      "activity": "Add service principal credentials",
+      "target": "Payroll Connector",
+      "by": "Unknown App",
+      "result": "failure",
+      "whyItMatters": "A new secret or certificate lets anyone who holds it sign in as the app with all of its permissions.",
+      "whatToCheck": "Confirm the app owner added it, the expiry is short, and the app's permissions are still needed; remove credentials nobody claims."
     },
     {
-      "id": "da-3",
-      "time": "unknown",
-      "activity": "Add member to group",
-      "category": "GroupManagement",
+      "id": "da-5",
+      "time": "2026-06-15 00:00:00Z",
+      "area": "Role assignment",
+      "activity": "Add member to role",
+      "target": "new.admin@contoso.example, Global Administrator",
+      "by": "admin@contoso.example",
+      "result": "success",
+      "whyItMatters": "Admin roles grant control of the tenant; an unexpected assignment is a common way attackers keep access.",
+      "whatToCheck": "Confirm the person and role were requested and approved, the assignment is time-bound (PIM) where possible, and the account has phishing-resistant MFA."
+    },
+    {
+      "id": "da-9",
+      "time": "2026-06-14 21:36:00Z",
+      "area": "Tenant trust",
+      "activity": "Add partner to company",
+      "target": "—",
       "by": "unknown",
-      "result": "success"
+      "result": "success",
+      "whyItMatters": "A partner relationship can give an outside company admin access to your tenant.",
+      "whatToCheck": "Confirm you know the partner and review which admin roles the relationship grants."
     },
     {
-      "id": "da-4",
-      "time": "unknown",
-      "activity": "—",
-      "category": "—",
+      "id": "da-10",
+      "time": "2026-06-14 19:12:00Z",
+      "area": "Federation or domain",
+      "activity": "add verified domain",
+      "target": "contoso.example",
       "by": "unknown",
-      "result": "—"
+      "result": "success",
+      "whyItMatters": "A verified domain can be used for user names and can be federated with another identity provider.",
+      "whatToCheck": "Confirm the domain belongs to your organisation and was added on purpose."
     }
   ],
   "rowKeys": [
-    "da-1",
-    "da-2",
-    "da-3",
-    "da-4"
+    "da-6",
+    "da-7",
+    "da-5",
+    "da-9",
+    "da-10"
   ]
 }

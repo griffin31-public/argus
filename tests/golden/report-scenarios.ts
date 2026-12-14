@@ -100,6 +100,13 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { id: "da-2", activityDisplayName: "Update user", category: "UserManagement", result: "failure", initiatedBy: { app: { displayName: "HR Sync" } } },
         { id: "da-3", activityDisplayName: "Add member to group", category: "GroupManagement", result: "success" },
         { id: "da-4" },
+        // High-risk changes: listed with why and what to check, riskiest kind first, newest first within it.
+        { id: "da-5", activityDisplayName: "Add member to role", activityDateTime: daysAgo(0.5), category: "RoleManagement", result: "success", initiatedBy: { user: { userPrincipalName: "admin@contoso.example" } }, targetResources: [{ type: "User", userPrincipalName: "new.admin@contoso.example" }, { type: "Role", displayName: "Global Administrator" }] },
+        { id: "da-6", activityDisplayName: "Update Conditional Access policy", activityDateTime: daysAgo(0.2), category: "Policy", result: "success", initiatedBy: { user: { userPrincipalName: "admin@contoso.example" } }, targetResources: [{ type: "Policy", displayName: "Require MFA for admins" }] },
+        { id: "da-7", activityDisplayName: "Add service principal credentials", activityDateTime: daysAgo(0.3), category: "ApplicationManagement", result: "failure", initiatedBy: { app: { displayName: "Unknown App", servicePrincipalId: "sp-9" } }, targetResources: [{ type: "ServicePrincipal", displayName: "Payroll Connector", id: "sp-1" }] },
+        { id: "da-8", activityDisplayName: "Update Domain", activityDateTime: daysAgo(0.4), category: "DirectoryManagement", result: "success" },
+        { id: "da-9", activityDisplayName: "Add partner to company", activityDateTime: daysAgo(0.6), category: "DirectoryManagement", result: "success", targetResources: [] },
+        { id: "da-10", activityDisplayName: "add verified domain", activityDateTime: daysAgo(0.7), category: "DirectoryManagement", result: "success", targetResources: [{ id: "contoso.example" }] },
       ],
     },
   },
