@@ -243,6 +243,12 @@ describe("pairing + type param", () => {
     for (const reportId of m.keys()) expect(reportIds.has(reportId)).toBe(true);
   });
 
+  test("no built-in automation is paired with a hidden (retired) report", () => {
+    const hidden = new Set(listReports().filter((r) => r.hidden).map((r) => r.id));
+    const paired = listAutomations().filter((a) => a.pairedReportId && hidden.has(a.pairedReportId)).map((a) => `${a.id} -> ${a.pairedReportId}`);
+    expect(paired).toEqual([]);
+  });
+
   test("report and automation ids never collide (card test ids use the bare id)", () => {
     const reportIds = new Set(listReports().map((r) => r.id));
     for (const a of listAutomations()) expect(reportIds.has(a.id)).toBe(false);

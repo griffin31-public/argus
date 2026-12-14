@@ -577,26 +577,105 @@ describe("risky-oauth-consent-revocation", () => {
   test("is not paired with service principal sign-ins", () => {
     expect(getAutomation("risky-oauth-consent-revocation")!.pairedReportId ?? null).toBeNull();
   });
+
+  test("a grant whose API can't be read is reported as not checked, never revoked or dropped", async () => {
+    const BROKEN = gid(1105);
+    const reader = (p: string) => {
+      const b = bare(p);
+      if (b === "/oauth2PermissionGrants") return [grant("g-broken", BAD, BROKEN), grant("g-broken-2", BAD, BROKEN)];
+      if (b === `/servicePrincipals/${BROKEN}`) return new Error("Graph 500: transient");
+      return read(p);
+    };
+    const def = getAutomation("risky-oauth-consent-revocation")!;
+    const plan = await def.plan(fake(reader).transport, defaultParamsForAutomation(def));
+    expect(plan.actions.map((a) => `${a.actionType} ${a.targetId} ${a.reportOnly === true}`)).toEqual([
+      "oauth2_grant_not_checked g-broken true",
+      "oauth2_grant_not_checked g-broken-2 true",
+    ]);
+  });
+});
+
+describe("risky-oauth-consent-revocation app-only permissions", () => {
+  const GRAPH_SP = gid(1111), BAD = gid(1112), VERIFIED = gid(1113), OWN = gid(1114);
+  const read = (p: string) => {
+    const b = bare(p);
+    if (b === "/organization") return [{ id: gid(9) }];
+    if (b === "/oauth2PermissionGrants") return [];
+    if (b === "/servicePrincipals") return [{ id: GRAPH_SP, appId: "00000003-0000-0000-c000-000000000000", displayName: "Microsoft Graph", appRoles: [{ id: "r1", value: "Mail.Read" }, { id: "r2", value: "User.Read.All" }] }];
+    if (b === `/servicePrincipals/${GRAPH_SP}/appRoleAssignedTo`)
+      return [
+        { id: "a-bad", appRoleId: "r1", principalId: BAD, principalType: "ServicePrincipal" },
+        { id: "a-low", appRoleId: "r2", principalId: BAD, principalType: "ServicePrincipal" },
+        { id: "a-verified", appRoleId: "r1", principalId: VERIFIED, principalType: "ServicePrincipal" },
+        { id: "a-own", appRoleId: "r1", principalId: OWN, principalType: "ServicePrincipal" },
+      ];
+    if (b === `/servicePrincipals/${BAD}`) return { id: BAD, appId: "bad-app", displayName: "Bad", appOwnerOrganizationId: gid(77) };
+    if (b === `/servicePrincipals/${VERIFIED}`) return { id: VERIFIED, appId: "v-app", appOwnerOrganizationId: gid(78), verifiedPublisher: { verifiedPublisherId: "42" } };
+    if (b === `/servicePrincipals/${OWN}`) return { id: OWN, appId: "own-app", appOwnerOrganizationId: gid(9) };
+    return undefined;
+  };
+
+  test("reports a high-risk app-only permission of an unverified external app, report only", async () => {
+    const def = getAutomation("risky-oauth-consent-revocation")!;
+    const plan = await def.plan(fake(read).transport, defaultParamsForAutomation(def));
+    expect(plan.actions.map((a) => `${a.actionType} ${a.targetId} ${a.reportOnly === true}`)).toEqual(["report_app_only_permission a-bad true"]);
+  });
+
+  test("never removes an app-only permission", async () => {
+    expect(await applyAll("risky-oauth-consent-revocation", {}, read)).toEqual([]);
+  });
+
+  test("an API whose app-only permissions can't be read is reported as not checked", async () => {
+    const def = getAutomation("risky-oauth-consent-revocation")!;
+    const plan = await def.plan(fake((p) => (bare(p).endsWith("/appRoleAssignedTo") ? new Error("Graph 503") : read(p))).transport, defaultParamsForAutomation(def));
+    expect(plan.actions.map((a) => `${a.actionType} ${a.targetId} ${a.reportOnly === true}`)).toEqual([`app_role_assignments_not_checked ${GRAPH_SP} true`]);
+  });
 });
 
 describe("risky-workload-identity-containment", () => {
+  const TENANT = gid(1290);
   const sps: Record<string, Record<string, unknown>> = {
     [gid(1201)]: { appOwnerOrganizationId: gid(55), servicePrincipalType: "Application" },
     [gid(1202)]: { appOwnerOrganizationId: null, servicePrincipalType: "Application" },
     [gid(1203)]: { appOwnerOrganizationId: gid(55), servicePrincipalType: "ManagedIdentity" },
     [gid(1204)]: { appOwnerOrganizationId: "72f988bf-86f1-41af-91ab-2d7cd011db47", servicePrincipalType: "Application" },
+    [gid(1205)]: { appOwnerOrganizationId: TENANT, servicePrincipalType: "Application" },
   };
   const read = (p: string) => {
     const b = bare(p);
+    if (b === "/organization") return [{ id: TENANT }];
     if (b === "/identityProtection/riskyServicePrincipals") return Object.keys(sps).map((id) => ({ id, appId: id, riskLevel: "high", riskState: "atRisk" }));
+    if (b === `/applications(appId='${gid(1205)}')`) return { id: "app-obj", passwordCredentials: [{ keyId: "live", endDateTime: daysAgo(-30) }, { keyId: "dead", endDateTime: daysAgo(30) }] };
     const id = b.replace("/servicePrincipals/", "");
     if (sps[id]) return { id, appId: id, accountEnabled: true, ...sps[id] };
     return undefined;
   };
 
-  test("contains only third-party application principals with a known owner", async () => {
+  test("contains own and third-party application principals with a known owner, never Microsoft's", async () => {
     const actions = await planOf("risky-workload-identity-containment", {}, read);
-    expect(actions.map((a) => a.targetId)).toEqual([gid(1201)]);
+    expect(actions.map((a) => a.targetId)).toEqual([gid(1201), gid(1205)]);
+  });
+
+  test("tells an app registered in this tenant from a third-party app by the tenant id", async () => {
+    const actions = await planOf("risky-workload-identity-containment", {}, read);
+    expect(actions[0]!.reason).toContain(`third-party app owned by tenant ${gid(55)}`);
+    expect(actions[1]!.reason).toContain("app registered in this tenant");
+  });
+
+  test("lists the own app's live credentials to rotate as report-only lines, never writes them", async () => {
+    const def = getAutomation("risky-workload-identity-containment")!;
+    const plan = await def.plan(fake(read).transport, defaultParamsForAutomation(def));
+    const rotate = plan.actions.filter((a) => a.actionType === "rotate_app_credential");
+    expect(rotate.map((a) => `${a.targetId} ${a.reportOnly === true}`)).toEqual(["app-obj:live true"]);
+    const writes = await applyAll("risky-workload-identity-containment", {}, read);
+    expect(writes).toEqual([`PATCH /servicePrincipals/${gid(1201)}`, `PATCH /servicePrincipals/${gid(1205)}`]);
+  });
+
+  test("plans nothing when the tenant id can't be read", async () => {
+    const def = getAutomation("risky-workload-identity-containment")!;
+    const plan = await def.plan(fake((p) => (bare(p) === "/organization" ? [] : read(p))).transport, defaultParamsForAutomation(def));
+    expect(plan.actions).toEqual([]);
+    expect(plan.summary).toMatch(/tenant's id/);
   });
 
   test("does not confirm compromise unless asked", async () => {
@@ -673,7 +752,46 @@ describe("unsupported-os-lifecycle", () => {
   });
 
   test("declares Device.ReadWrite.All for adding devices to a group", () => {
-    expect(getAutomation("unsupported-os-lifecycle")!.requiredPermissions).toContain("Device.ReadWrite.All");
+    // Microsoft Graph "Add members": an application needs GroupMember.ReadWrite.All and Device.ReadWrite.All for a device.
+    expect(getAutomation("unsupported-os-lifecycle")!.requiredPermissions).toEqual(expect.arrayContaining(["GroupMember.ReadWrite.All", "Device.ReadWrite.All"]));
+  });
+
+  test("the default Windows floor is Windows 11 24H2, so 21H2 to 23H2 are flagged", async () => {
+    const def = getAutomation("unsupported-os-lifecycle")!;
+    expect(defaultParamsForAutomation(def).minWindowsVersion).toBe("10.0.26100");
+    const read = (p: string) => {
+      const b = bare(p);
+      if (b === "/deviceManagement/managedDevices") return [
+        { id: "m21", deviceName: "W11-21H2", operatingSystem: "Windows", osVersion: "10.0.22000.2538", azureADDeviceId: "d21" },
+        { id: "m23", deviceName: "W11-23H2", operatingSystem: "Windows", osVersion: "10.0.22631.4460", azureADDeviceId: "d23" },
+        { id: "m24", deviceName: "W11-24H2", operatingSystem: "Windows", osVersion: "10.0.26100.2033", azureADDeviceId: "d24" },
+      ];
+      if (b === "/devices") return [{ id: gid(1521), deviceId: "d21" }, { id: gid(1523), deviceId: "d23" }, { id: gid(1524), deviceId: "d24" }];
+      return reader({})(p);
+    };
+    const actions = await planOf("unsupported-os-lifecycle", { targetGroupId: GRP }, read);
+    expect(actions.map((a) => a.targetId)).toEqual([gid(1521), gid(1523)]);
+  });
+
+  test("devices without an OS version or an Entra object are listed as report-only lines, never written", async () => {
+    const read = (p: string) => {
+      const b = bare(p);
+      if (b === "/deviceManagement/managedDevices") return [
+        { id: "m-nover", deviceName: "NO-VERSION", operatingSystem: "Windows", azureADDeviceId: "d1" },
+        { id: "m-noentra", deviceName: "NO-ENTRA", operatingSystem: "Windows", osVersion: "10.0.19045", azureADDeviceId: "00000000-0000-0000-0000-000000000000" },
+        { id: "m-linux", deviceName: "LINUX", operatingSystem: "Linux", osVersion: "6.1", azureADDeviceId: "d2" },
+      ];
+      if (b === "/devices") return [{ id: gid(1511), deviceId: "d1" }, { id: gid(1512), deviceId: "d2" }];
+      return reader({})(p);
+    };
+    const def = getAutomation("unsupported-os-lifecycle")!;
+    const plan = await def.plan(fake(read).transport, { ...defaultParamsForAutomation(def), targetGroupId: GRP });
+    // Linux has no minimum, so it is out of scope, not "not evaluated".
+    expect(plan.actions.map((a) => `${a.actionType} ${a.targetId} ${a.reportOnly === true}`)).toEqual([
+      "report_device_not_evaluated m-nover true",
+      "report_device_not_evaluated m-noentra true",
+    ]);
+    expect(await applyAll("unsupported-os-lifecycle", { targetGroupId: GRP }, read)).toEqual([]);
   });
 
   test("reads members without an OData cast", async () => {

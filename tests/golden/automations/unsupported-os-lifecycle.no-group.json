@@ -1,6 +1,6 @@
 {
   "params": {
-    "minWindowsVersion": "10.0.22000",
+    "minWindowsVersion": "10.0.26100",
     "minIosVersion": "17.0",
     "minMacosVersion": "14.0",
     "minAndroidVersion": "13",

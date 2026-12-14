@@ -1,0 +1,166 @@
+{
+  "params": {
+    "minWindowsVersion": "10.0.26100",
+    "minIosVersion": "17.0",
+    "minMacosVersion": "14.0",
+    "minAndroidVersion": "13",
+    "excludedDeviceNames": [],
+    "targetGroupId": "00000000-0000-4000-8000-000000000131"
+  },
+  "reads": [
+    "GET1 /groups/00000000-0000-4000-8000-000000000131?$select=id,displayName,groupTypes,onPremisesSyncEnabled,isAssignableToRole,mailEnabled",
+    "GET /deviceManagement/managedDevices?$select=id,deviceName,operatingSystem,osVersion,azureADDeviceId&$top=999",
+    "GET /devices?$select=id,deviceId&$top=999",
+    "GET /groups/00000000-0000-4000-8000-000000000131/members?$select=id&$top=999"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 6,
+    "summary": "2 device(s) to add to and 0 to remove from \"Unsupported OS\"; 3 device(s) not evaluated (no OS version or no Entra device object), listed for review.",
+    "actions": [
+      {
+        "targetType": "device",
+        "targetId": "obj-1",
+        "targetLabel": "W10 (Windows 10.0.19045.4529)",
+        "actionType": "add_group_member",
+        "reason": "Windows 10.0.19045.4529 is below minimum 10.0.26100",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": false
+        },
+        "plannedAfterState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/obj-1/$ref",
+          "description": "Remove \"W10 (Windows 10.0.19045.4529)\" from group \"Unsupported OS\""
+        },
+        "meta": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "op": "add"
+        }
+      },
+      {
+        "targetType": "device",
+        "targetId": "obj-3",
+        "targetLabel": "IPAD (iPadOS 16.7)",
+        "actionType": "add_group_member",
+        "reason": "iPadOS 16.7 is below minimum 17.0",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": false
+        },
+        "plannedAfterState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/obj-3/$ref",
+          "description": "Remove \"IPAD (iPadOS 16.7)\" from group \"Unsupported OS\""
+        },
+        "meta": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "op": "add"
+        }
+      },
+      {
+        "targetType": "managedDevice",
+        "targetId": "md-noaad",
+        "targetLabel": "NOAAD (Windows 10.0.10240)",
+        "actionType": "report_device_not_evaluated",
+        "reason": "Windows 10.0.10240 has no Entra device object, so Argus cannot add it to the group. Join or register the device in Entra ID, or add its name to Exempt Device Names.",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "managedDevice",
+        "targetId": "md-nover",
+        "targetLabel": "NOVER (Windows)",
+        "actionType": "report_device_not_evaluated",
+        "reason": "Intune reports no OS version for this Windows device, so Argus could not compare it with the minimum 10.0.26100. Make sure the device still checks in (sync it in Intune), then run again.",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "managedDevice",
+        "targetId": "md-byod",
+        "targetLabel": "BYOD (Android 14)",
+        "actionType": "report_device_not_evaluated",
+        "reason": "Android 14 has no Entra device object, so Argus cannot add it to the group. Join or register the device in Entra ID, or add its name to Exempt Device Names.",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "obj-1",
+      "actionType": "add_group_member",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/obj-1"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/obj-1/$ref",
+          "description": "Remove \"W10 (Windows 10.0.19045.4529)\" from group \"Unsupported OS\""
+        }
+      }
+    },
+    {
+      "targetId": "obj-3",
+      "actionType": "add_group_member",
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/$ref",
+          "body": {
+            "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/obj-3"
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS",
+          "member": true
+        },
+        "rollbackPayload": {
+          "method": "DELETE",
+          "path": "/groups/00000000-0000-4000-8000-000000000131/members/obj-3/$ref",
+          "description": "Remove \"IPAD (iPadOS 16.7)\" from group \"Unsupported OS\""
+        }
+      }
+    }
+  ]
+}

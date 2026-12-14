@@ -477,7 +477,7 @@ export function buildYamlAutomation(
         ...(prot && spec.protects.includes("apps") ? prot.apps : []),
       ]);
       const env: ValueEnv = { now: at, params, tables: {} };
-      const cache = new Map<string, unknown>();
+      const cache = new Map<string, { got: unknown; error?: string }>();
       // A list Graph cut off at the page cap. Lookups, collections and per-row reads decide
       // what is excluded or matched, so a partial one fails the plan; a partial main source
       // only means fewer candidates, so it plans and says so.
@@ -514,20 +514,21 @@ export function buildYamlAutomation(
             const rd = step.read;
             if (!matchesAll(r, rd.when, at)) continue;
             const path = renderTemplate(rd.path, r);
-            let got: unknown;
-            if (rd.cache && cache.has(path)) got = cache.get(path);
-            else {
+            // A cached read keeps its error, so every row that reads a failed path is marked, not just the first.
+            let hit = rd.cache ? cache.get(path) : undefined;
+            if (!hit) {
               try {
-                got = rd.list ? await readList(path) : (await transport.getOne<Row>(path)).data;
+                hit = { got: rd.list ? await readList(path) : (await transport.getOne<Row>(path)).data };
               } catch (err) {
                 if (!rd.onError) throw err;
-                got = rd.onError === "skip" ? SKIP : rd.list ? [] : {};
-                if (rd.onError === "mark") r = { ...r, [`${rd.as}Error`]: err instanceof Error ? err.message : String(err) };
+                hit = { got: rd.onError === "skip" ? SKIP : rd.list ? [] : {} };
+                if (rd.onError === "mark") hit.error = err instanceof Error ? err.message : String(err);
               }
-              if (rd.cache) cache.set(path, got);
+              if (rd.cache) cache.set(path, hit);
             }
-            if (got === SKIP) return null;
-            r = { ...r, [rd.as]: got };
+            if (hit.got === SKIP) return null;
+            if (hit.error !== undefined) r = { ...r, [`${rd.as}Error`]: hit.error };
+            r = { ...r, [rd.as]: hit.got };
           }
           if (offset + i === lastEvaluate) counted.n++;
         }

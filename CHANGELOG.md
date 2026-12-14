@@ -46,6 +46,15 @@ All notable changes to Argus are documented here. Format follows
 - **Stale guest cleanup no longer treats the creation date as activity** — a guest with no sign-in recorded has unknown activity, not stale activity, and the inactivity rule now applies only to guests in the Accepted state. Guests Argus can't call stale are listed as report-only lines. The partner allowlist now matches the guest's home domain from the `#EXT#` part of its UPN as well as its mail domain, so it never skips fewer guests than before.
 - **Joiner / mover group sync shows members who no longer match** — with removal off (the default), members whose attribute no longer matches any rule for the group kept their access with no notice. They are now listed as report-only lines; nothing is removed unless removal is turned on.
 
+- **Unverified OAuth2 Phishing Consent Revocation:** a delegated grant whose API cannot be read is now listed as not checked instead of being skipped without a word. App-only (application) permissions that unverified external apps hold on Microsoft Graph or Exchange Online are reported for review, never removed, using the new High-Risk App-Only Permissions setting; an API or app it cannot read for this check is listed as not checked.
+- **Compromised Workload Identity Auto-Containment:** reads this tenant's id and tells apps registered in this tenant from third-party apps (Microsoft first-party apps stay excluded). For each contained app it lists the credentials that still work as report-only lines: the secrets and certificates on our own app registration to rotate, and any credential held by the service principal itself to review. An app registration it cannot read is listed as not checked. If the tenant id cannot be read, it plans nothing.
+- **Minimum OS Version Device Group:** the default Windows floor is now 10.0.26100 (Windows 11 24H2), the oldest version Microsoft still supports for Enterprise and Education; 10.0.22000 let unsupported 21H2 to 23H2 devices through. Saved policies keep their own value. Devices with no OS version or no Entra device object are now listed as report-only lines instead of being dropped without notice. Device.ReadWrite.All stays: Microsoft Graph needs it with GroupMember.ReadWrite.All to add a device to a group.
+
+### Fixed
+
+- **Ownerless M365 Group & Team Custodian Assignment** is now paired with the Groups and Sites Activity report instead of the retired M365 Groups Activity report.
+- **Automation engine:** a per-row read with `cache: true` and `onError: mark` now marks every row that reads a failed path, not only the first one, so a later row is never treated as read successfully.
+
 ## [0.7.0] — 2026-12-13
 
 **Before upgrading from 0.6.3**, stop the app and worker and back up the database, configuration,
