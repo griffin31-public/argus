@@ -234,7 +234,43 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
           { id: "gr-7", clientId: "sp-gone", consentType: "Principal", principalId: g(3), resourceId: "sp-graph", scope: "Sites.ReadWrite.All Mail.Send" },
           { id: "gr-8", clientId: "sp-phish", consentType: "Principal", principalId: g(4), resourceId: "sp-graph", scope: "User.Read" },
           { id: "", clientId: "sp-phish", scope: "Mail.Send" },
+          // The API can't be read: reported (both grants, the second from the read cache), never revoked.
+          { id: "gr-9", clientId: "sp-phish", consentType: "Principal", principalId: g(5), resourceId: "sp-broken", scope: "Mail.Send" },
+          { id: "gr-10", clientId: "sp-phish", consentType: "Principal", principalId: g(6), resourceId: "sp-broken", scope: "Mail.Send" },
+          // Same unreadable API, but a Microsoft client: nothing to report.
+          { id: "gr-11", clientId: "sp-ms", consentType: "Principal", principalId: g(6), resourceId: "sp-broken", scope: "Mail.Send" },
         ];
+      // App-only permissions: the APIs, then who holds their app roles.
+      if (b === "/servicePrincipals")
+        return [
+          {
+            id: "sp-graph",
+            appId: "00000003-0000-0000-c000-000000000000",
+            displayName: "Microsoft Graph",
+            appRoles: [
+              { id: "r-mail-read", value: "Mail.Read" },
+              { id: "r-files-read", value: "Files.Read.All" },
+              { id: "r-mail-send", value: "Mail.Send" },
+              { id: "r-user-read", value: "User.Read.All" },
+              { id: "r-sites-read", value: "Sites.Read.All" },
+            ],
+          },
+          { id: "sp-exo", appId: "00000002-0000-0ff1-ce00-000000000000", displayName: "Office 365 Exchange Online", appRoles: [{ id: "r-full", value: "full_access_as_app" }] },
+        ];
+      if (b === "/servicePrincipals/sp-graph/appRoleAssignedTo")
+        return [
+          { id: "ara-1", appRoleId: "r-mail-read", principalId: "sp-phish", principalType: "ServicePrincipal", principalDisplayName: "Free PDF Tool", createdDateTime: daysAgo(12) },
+          { id: "ara-2", appRoleId: "r-files-read", principalId: "sp-verified", principalType: "ServicePrincipal" },
+          { id: "ara-3", appRoleId: "r-mail-send", principalId: "sp-own", principalType: "ServicePrincipal" },
+          { id: "ara-4", appRoleId: "r-user-read", principalId: "sp-phish", principalType: "ServicePrincipal" },
+          { id: "ara-5", appRoleId: "r-mail-read", principalId: g(1), principalType: "User" },
+          { id: "ara-6", appRoleId: "r-sites-read", principalId: "sp-gone", principalType: "ServicePrincipal", principalDisplayName: "Gone App" },
+          { id: "ara-7", appRoleId: "R-MAIL-READ", principalId: "sp-approved", principalType: "ServicePrincipal" },
+          { id: "ara-8", appRoleId: "r-mail-read", principalId: "sp-ms", principalType: "ServicePrincipal" },
+          { id: "ara-9", appRoleId: "r-unknown", principalId: "sp-phish", principalType: "ServicePrincipal" },
+        ];
+      if (b === "/servicePrincipals/sp-exo/appRoleAssignedTo") return fail("Graph 503: service unavailable");
+      if (b === "/servicePrincipals/sp-broken") return fail("Graph 500: transient");
       if (b === "/servicePrincipals/sp-graph") return { id: "sp-graph", appId: "00000003-0000-0000-c000-000000000000", displayName: "Microsoft Graph" };
       if (b === "/servicePrincipals/sp-phish") return { appId: "app-phish", displayName: "Free PDF Tool", appOwnerOrganizationId: g(8888), verifiedPublisher: { verifiedPublisherId: null } };
       if (b === "/servicePrincipals/sp-verified") return { appId: "app-v", displayName: "Verified", appOwnerOrganizationId: g(8889), verifiedPublisher: { verifiedPublisherId: "123" } };

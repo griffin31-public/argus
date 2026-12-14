@@ -1,6 +1,17 @@
 {
   "v1.0": {
     "types": {
+      "AppRoleAssignment": {
+        "appRoleId": "string",
+        "createdDateTime": "string",
+        "deletedDateTime": "string",
+        "id": "string",
+        "principalDisplayName": "string",
+        "principalId": "string",
+        "principalType": "string",
+        "resourceDisplayName": "string",
+        "resourceId": "string"
+      },
       "Application": {
         "addIns": "array",
         "api": "object",
@@ -1220,6 +1231,17 @@
   },
   "beta": {
     "types": {
+      "AppRoleAssignment": {
+        "appRoleId": "string",
+        "creationTimestamp": "string",
+        "deletedDateTime": "string",
+        "id": "string",
+        "principalDisplayName": "string",
+        "principalId": "string",
+        "principalType": "string",
+        "resourceDisplayName": "string",
+        "resourceId": "string"
+      },
       "Application": {
         "api": "object",
         "appId": "string",
