@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Risky Users report** (1.2.0): each row now shows why Entra last changed the risk (`riskDetail`), when, and a fix for its state: a secure password reset and session revoke for at-risk users, and containment by hand for confirmed-compromised users (the high-risk-user-containment automation acts only on users still at risk). Confirmed-compromised users come first, then by risk level.
+
 ## [0.7.0] — 2026-12-13
 
 **Before upgrading from 0.6.3**, stop the app and worker and back up the database, configuration,

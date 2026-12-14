@@ -13,12 +13,15 @@ export interface ReportScenario {
 }
 
 const riskyUserRows = [
-  { id: "ru-1", userPrincipalName: "high.atrisk@contoso.example", riskLevel: "high", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(1) },
-  { id: "ru-2", userPrincipalName: "med.compromised@contoso.example", riskLevel: "medium", riskState: "confirmedCompromised", riskLastUpdatedDateTime: daysAgo(2) },
-  { id: "ru-3", userPrincipalName: "low.remediated@contoso.example", riskLevel: "low", riskState: "remediated", riskLastUpdatedDateTime: daysAgo(3) },
-  { id: "ru-4", userPrincipalName: "high.dismissed@contoso.example", riskLevel: "high", riskState: "dismissed", riskLastUpdatedDateTime: daysAgo(4) },
+  { id: "ru-1", userPrincipalName: "high.atrisk@contoso.example", riskLevel: "high", riskState: "atRisk", riskDetail: "none", riskLastUpdatedDateTime: daysAgo(1) },
+  { id: "ru-2", userPrincipalName: "med.compromised@contoso.example", riskLevel: "medium", riskState: "confirmedCompromised", riskDetail: "adminConfirmedUserCompromised", riskLastUpdatedDateTime: daysAgo(2) },
+  { id: "ru-3", userPrincipalName: "low.remediated@contoso.example", riskLevel: "low", riskState: "remediated", riskDetail: "userPerformedSecuredPasswordReset", riskLastUpdatedDateTime: daysAgo(3) },
+  { id: "ru-4", userPrincipalName: "high.dismissed@contoso.example", riskLevel: "high", riskState: "dismissed", riskDetail: "adminDismissedAllRiskForUser", riskLastUpdatedDateTime: daysAgo(4) },
   { id: "ru-5", userPrincipalName: "nolevel@contoso.example" },
   { id: "ru-6", userPrincipalName: "high.old@contoso.example", riskLevel: "high", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(30) },
+  { id: "ru-7", userPrincipalName: "med.atrisk@contoso.example", riskLevel: "medium", riskState: "atRisk", riskDetail: "none", riskLastUpdatedDateTime: daysAgo(5) },
+  { id: "ru-8", userPrincipalName: "low.atrisk@contoso.example", riskLevel: "low", riskState: "atRisk" },
+  { id: "ru-9", userPrincipalName: "deleted.atrisk@contoso.example", riskLevel: "high", riskState: "atRisk", isDeleted: true, riskLastUpdatedDateTime: daysAgo(1) },
 ];
 
 const riskySpRows = [
