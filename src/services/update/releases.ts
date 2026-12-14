@@ -11,7 +11,6 @@ const MAX_NOTES_CHARS = 6000;
 
 export interface GitHubRelease {
   tag_name?: string;
-  name?: string | null;
   body?: string | null;
   draft?: boolean;
   prerelease?: boolean;
@@ -23,19 +22,17 @@ export type ReleaseCategory = "security" | "features" | "fixes" | "changed";
 
 export interface UpdateHighlightCategory {
   category: ReleaseCategory;
-  label: string;
   items: { text: string; version: string }[];
 }
 
-const CATEGORY_META: { category: ReleaseCategory; label: string; pattern: RegExp }[] = [
-  { category: "security", label: "Security", pattern: /^security\b/i },
-  { category: "features", label: "New features", pattern: /^(added|new features?|features?)\b/i },
-  { category: "fixes", label: "Bug fixes", pattern: /^(fixed|bug fixes?|fixes?)\b/i },
-  { category: "changed", label: "Changed", pattern: /^(changed|improvements?)\b/i },
+const CATEGORY_META: { category: ReleaseCategory; pattern: RegExp }[] = [
+  { category: "security", pattern: /^security\b/i },
+  { category: "features", pattern: /^(added|new features?|features?)\b/i },
+  { category: "fixes", pattern: /^(fixed|bug fixes?|fixes?)\b/i },
+  { category: "changed", pattern: /^(changed|improvements?)\b/i },
 ];
 
-/** Parse a stable `vX.Y.Z` tag into numeric `[major, minor, patch]`. */
-export function parseSemver(tag: string): [number, number, number] | null {
+function parseSemver(tag: string): [number, number, number] | null {
   const m = STABLE_TAG_RE.exec(tag.trim());
   if (!m) return null;
   return [Number(m[1]), Number(m[2]), Number(m[3])];
@@ -112,11 +109,10 @@ export function parseReleaseSections(body: string | null | undefined): Record<Re
 }
 
 /**
- * Extract `**Upgrading…**` blocks from a release body: starts at a line beginning
- * with `**Upgrading` and runs until the next `#` heading.
+ * Extract `**Upgrading…**` blocks from a sequence of Markdown lines.
+ * A `null` entry (e.g. non-added lines in a git diff patch) closes any open block.
  */
-export function upgradeNotesFromBody(body: string | null | undefined): string | undefined {
-  if (!body) return undefined;
+export function extractUpgradingBlocks(lines: Iterable<string | null>): string | undefined {
   const blocks: string[] = [];
   let current: string[] | null = null;
   const close = () => {
@@ -127,15 +123,20 @@ export function upgradeNotesFromBody(body: string | null | undefined): string | 
     current = null;
   };
 
-  for (const raw of body.split(/\r?\n/u)) {
-    const line = raw.trimEnd();
-    if (line.trimStart().startsWith("#")) {
+  for (const raw of lines) {
+    if (raw === null) {
       close();
       continue;
     }
-    if (/^\*\*Upgrading\b/u.test(line.trimStart())) {
+    const line = raw.trimEnd();
+    const start = line.trimStart();
+    if (start.startsWith("#")) {
       close();
-      current = [line.trimStart()];
+      continue;
+    }
+    if (/^\*\*Upgrading\b/u.test(start)) {
+      close();
+      current = [start];
     } else if (current) {
       current.push(line);
     }
@@ -144,6 +145,15 @@ export function upgradeNotesFromBody(body: string | null | undefined): string | 
   if (blocks.length === 0) return undefined;
   const notes = blocks.join("\n\n");
   return notes.length > MAX_NOTES_CHARS ? `${notes.slice(0, MAX_NOTES_CHARS).trimEnd()}\n\n…` : notes;
+}
+
+/**
+ * Extract `**Upgrading…**` blocks from a release body: starts at a line beginning
+ * with `**Upgrading` and runs until the next `#` heading.
+ */
+export function upgradeNotesFromBody(body: string | null | undefined): string | undefined {
+  if (!body) return undefined;
+  return extractUpgradingBlocks(body.split(/\r?\n/u));
 }
 
 export interface AggregatedReleases {
@@ -214,7 +224,7 @@ export function aggregateReleases(
     if (remaining <= 0) break;
     const items = buckets[meta.category].slice(0, remaining);
     if (items.length > 0) {
-      highlights.push({ category: meta.category, label: meta.label, items });
+      highlights.push({ category: meta.category, items });
       remaining -= items.length;
     }
   }

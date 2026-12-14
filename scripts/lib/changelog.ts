@@ -4,13 +4,13 @@
 
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)$/u;
 
-export function parsePlainSemver(v: string): [number, number, number] | null {
+function parsePlainSemver(v: string): [number, number, number] | null {
   const m = SEMVER_RE.exec(v.trim());
   if (!m) return null;
   return [Number(m[1]), Number(m[2]), Number(m[3])];
 }
 
-export function comparePlainSemver(a: string, b: string): number {
+function comparePlainSemver(a: string, b: string): number {
   const pa = parsePlainSemver(a);
   const pb = parsePlainSemver(b);
   if (!pa || !pb) throw new Error(`Invalid semver comparison: "${a}" vs "${b}"`);

@@ -16,7 +16,7 @@ const COMMAND = "./install.sh update";
 const POLL_MS = 2000;
 
 /** "12 Dec 2026": the date leads, so it reads like an app, not a git log. */
-export function formatBuildDate(iso: string | null | undefined): string | null {
+function formatBuildDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
@@ -140,19 +140,18 @@ function CopyCommand({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function StepIcon({ state }: { state: "todo" | "now" | "done" | "failed" }) {
+function StepIcon({ state }: { state: "todo" | "now" | "done" }) {
   if (state === "done") return <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-success/15 text-success"><IconCheck className="h-3 w-3" /></span>;
-  if (state === "failed") return <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-danger/15 text-[11px] font-bold text-danger">!</span>;
   if (state === "now") return <span aria-label="In progress" className="block h-[18px] w-[18px] animate-spin rounded-full border-2 border-primary/25 border-t-primary" />;
   return <span className="block h-[18px] w-[18px] rounded-full border-[1.6px] border-border" />;
 }
 
-function Steps({ view, current, failedAt }: { view: UpdateView; current?: number; failedAt?: number }) {
+function Steps({ view, current }: { view: UpdateView; current: number }) {
   return (
     <ol className="rounded-lg border border-border-subtle bg-surface" data-testid="update-steps">
       {STEPS.map((s, i) => {
         const n = i + 1;
-        const state = failedAt === n ? "failed" : current === undefined ? "todo" : n < current ? "done" : n === current ? "now" : "todo";
+        const state = n < current ? "done" : n === current ? "now" : "todo";
         const title = s.title(view);
         return (
           <li key={title} className={cn("flex gap-3 px-4 py-3", i > 0 && "border-t border-border-subtle")} data-state={state}>
@@ -587,23 +586,21 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
 
 /** One line on why there's no Update now. */
 function StateSummary({ view }: { view: UpdateView }) {
-  const last = view.check?.last;
-  switch (view.block) {
-    case "up-to-date":
-      return <p className="text-sm text-fg-2">No newer stable release on GitHub.</p>;
-    case "custom":
-      return <p className="text-sm text-fg-2">This install runs a commit that doesn&apos;t match GitHub releases, so Argus doesn&apos;t compare it.</p>;
-    case "branch":
-      return <p className="text-sm text-fg-2">Follows <code className="font-mono text-[13px]">{view.build.branch}</code>. Updates follow stable releases on main; update this checkout on the server.</p>;
-    case "unreachable":
-      return <p className="text-sm text-fg-2">{last?.error ?? "Couldn't reach GitHub"}. Argus tries again at the next check.</p>;
-    case "check-off":
-      return <p className="text-sm text-fg-2">Update check is off, so Argus doesn&apos;t ask GitHub whether a release is waiting.</p>;
-    case "unknown-version":
-      return <p className="text-sm text-fg-2">This image was built without install.sh, so Argus doesn&apos;t know which version it runs. Update with the command below.</p>;
-    case "not-checked":
-      return <p className="text-sm text-fg-2">Not checked yet. Press Check now to ask GitHub.</p>;
-    default:
-      return null;
+  const text: Record<string, string | undefined> = {
+    "up-to-date": "No newer stable release on GitHub.",
+    custom: "This install runs a commit that doesn't match GitHub releases, so Argus doesn't compare it.",
+    unreachable: `${view.check?.last?.error ?? "Couldn't reach GitHub"}. Argus tries again at the next check.`,
+    "check-off": "Update check is off, so Argus doesn't ask GitHub whether a release is waiting.",
+    "unknown-version": "This image was built without install.sh, so Argus doesn't know which version it runs. Update with the command below.",
+    "not-checked": "Not checked yet. Press Check now to ask GitHub.",
+  };
+  if (view.block === "branch") {
+    return (
+      <p className="text-sm text-fg-2">
+        Follows <code className="font-mono text-[13px]">{view.build.branch}</code>. Updates follow stable releases on main; update this checkout on the server.
+      </p>
+    );
   }
+  const msg = view.block ? text[view.block] : undefined;
+  return msg ? <p className="text-sm text-fg-2">{msg}</p> : null;
 }

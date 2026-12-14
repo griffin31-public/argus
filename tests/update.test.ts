@@ -255,7 +255,7 @@ describe("runUpdateCheck", () => {
     expect(r?.state).toBe("available");
     expect(r?.latestVersion).toBe("v0.7.1");
     expect(r?.hasSecurity).toBe(true);
-    expect(r?.highlights?.[0]).toMatchObject({ category: "security", label: "Security" });
+    expect(r?.highlights?.[0]).toMatchObject({ category: "security" });
     expect(settingsDao.get().updateCheck?.latestCommit).toBe(NEW);
     expect(updateCheckDue()).toBe(false);
   });

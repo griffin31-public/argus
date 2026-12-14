@@ -484,29 +484,20 @@ do_update() {
   compose_args
 
   # 3. Fetch releases/main and compare.
-  local to tag="" target_label="main"
+  local to tag="" target_label="main" fetch_args=(origin "+refs/heads/main:refs/remotes/origin/main")
   if [ "$EDGE" = "1" ]; then
     say "Looking for updates on main (--edge)..."
-    if ! git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"; then
-      FAIL_MESSAGE="Couldn't download from GitHub (git fetch failed)."
-      fail_early 1
-    fi
-    to="$(git rev-parse origin/main)"
-    if [ "$FROM_PORTAL" = "1" ] && [ "$to" != "$target" ]; then
-      FAIL_MESSAGE="main changed since the last check. Check for updates again, then update."
-      fail_early 1
-    fi
-    if [ "$from" = "$to" ] || git merge-base --is-ancestor "$to" "$from"; then
-      say "Argus is up to date."
-      if [ "$FROM_PORTAL" = "1" ]; then status succeeded 5 "Already up to date."; fi
-      exit 0
-    fi
   else
     say "Looking for the latest release..."
-    if ! git fetch --quiet --tags origin "+refs/heads/main:refs/remotes/origin/main"; then
-      FAIL_MESSAGE="Couldn't download from GitHub (git fetch failed)."
-      fail_early 1
-    fi
+    fetch_args=(--tags "${fetch_args[@]}")
+  fi
+  if ! git fetch --quiet "${fetch_args[@]}"; then
+    FAIL_MESSAGE="Couldn't download from GitHub (git fetch failed)."
+    fail_early 1
+  fi
+  if [ "$EDGE" = "1" ]; then
+    to="$(git rev-parse origin/main)"
+  else
     tag="$(latest_release_tag)"
     if [ -z "$tag" ]; then
       FAIL_MESSAGE="No stable release tag (vX.Y.Z) found on main."
@@ -514,15 +505,15 @@ do_update() {
     fi
     target_label="$tag"
     to="$(git rev-parse "${tag}^{commit}")"
-    if [ "$FROM_PORTAL" = "1" ] && [ "$to" != "$target" ]; then
-      FAIL_MESSAGE="A newer release landed since the last check. Check for updates again, then update."
-      fail_early 1
-    fi
-    if [ "$from" = "$to" ] || git merge-base --is-ancestor "$to" "$from"; then
-      say "Argus is up to date ($tag)."
-      if [ "$FROM_PORTAL" = "1" ]; then status succeeded 5 "Already up to date ($tag)."; fi
-      exit 0
-    fi
+  fi
+  if [ "$FROM_PORTAL" = "1" ] && [ "$to" != "$target" ]; then
+    FAIL_MESSAGE="A newer change landed since the last check. Check for updates again, then update."
+    fail_early 1
+  fi
+  if [ "$from" = "$to" ] || git merge-base --is-ancestor "$to" "$from"; then
+    say "Argus is up to date${tag:+ ($tag)}."
+    if [ "$FROM_PORTAL" = "1" ]; then status succeeded 5 "Already up to date${tag:+ ($tag)}."; fi
+    exit 0
   fi
   STATE_TO="$to"
   local branch; branch="$(git rev-parse --abbrev-ref HEAD)"

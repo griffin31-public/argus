@@ -31,12 +31,10 @@ test("sidebar shows Security badge and Update panel renders release highlights a
         highlights: [
           {
             category: "security",
-            label: "Security",
             items: [{ text: "Tighten proxy header validation", version: "v0.7.1" }],
           },
           {
             category: "features",
-            label: "New features",
             items: [{ text: "Weekly digest summary option", version: "v0.7.2" }],
           },
         ],

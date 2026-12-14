@@ -51,7 +51,7 @@ type Body =
  *   { action: "check" }                  ask GitHub now ("Check now")
  *   { action: "setCheck", enabled }      the "Check GitHub for updates" switch
  *   { action: "update", notesRead }      Update now: checks again, then asks the server's
- *                                        updater to update to main's newest commit
+ *                                        updater to update to the latest release commit
  */
 export async function POST(req: Request) {
   try {
