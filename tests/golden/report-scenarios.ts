@@ -74,8 +74,11 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
     json: {
       "/reports/authenticationMethods/userRegistrationDetails": [
         { userPrincipalName: "a@contoso.example", isMfaRegistered: true, isMfaCapable: true },
-        { userPrincipalName: "b@contoso.example", isMfaRegistered: false, isMfaCapable: true },
+        { userPrincipalName: "b@contoso.example", isAdmin: false, isMfaRegistered: false, isMfaCapable: true },
         { userPrincipalName: "c@contoso.example", isMfaRegistered: false, isMfaCapable: false },
+        // Admins without MFA come first; an admin with MFA is not listed.
+        { userPrincipalName: "z.admin@contoso.example", isAdmin: true, isMfaRegistered: false, isMfaCapable: false },
+        { userPrincipalName: "y.admin@contoso.example", isAdmin: true, isMfaRegistered: true, isMfaCapable: true },
         { userPrincipalName: "d@contoso.example" },
         { userPrincipalName: "e@contoso.example", isMfaRegistered: true },
       ],
