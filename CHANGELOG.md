@@ -8,6 +8,8 @@ All notable changes to Argus are documented here. Format follows
 
 ### Fixed
 
+- **Ownerless M365 Group & Team Custodian Assignment** is now paired with the Groups and Sites Activity report instead of the retired M365 Groups Activity report.
+
 - **Automation engine:** a per-row read with `cache: true` and `onError: mark` now marks every row that reads a failed path, not only the first one, so a later row is never treated as read successfully.
 
 ## [0.7.0] — 2026-12-13

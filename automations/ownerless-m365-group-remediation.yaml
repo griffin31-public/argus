@@ -1,5 +1,5 @@
 id: ownerless-m365-group-remediation
-version: 1.2.0
+version: 1.2.1
 title: Ownerless M365 Group & Team Custodian Assignment
 summary: "Detects Microsoft 365 Unified Groups and Teams left with zero active owners after employee offboarding and assigns a governance custodian (or promotes an active member)."
 category: governance
@@ -11,7 +11,7 @@ protects: [users]
 schedule: weekly
 recommendedMode: audit
 tags: [m365-groups, teams, ownerless, governance, sprawl]
-pairedReport: m365-groups-activity
+pairedReport: groups-and-sites-activity
 params:
   - key: fallbackOwnerUserId
     label: Fallback Custodian User Object ID
