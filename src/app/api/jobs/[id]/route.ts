@@ -1,6 +1,6 @@
 import { jobsDao } from "@/db/dao/jobs";
 import { addOrReplaceJob, removeJob } from "@/services/scheduler";
-import { assertReportOfferable } from "@/services/reports/registry";
+import { assertReportOfferable, assertReportRunnable } from "@/services/reports/registry";
 import { ok, fail } from "@/lib/api";
 import { parseBody, jobUpdateSchema } from "@/lib/validation";
 import { NotFoundError } from "@/lib/errors";
@@ -25,7 +25,9 @@ export async function PUT(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
     const patch = await parseBody(req, jobUpdateSchema);
-    if (patch.reportType !== undefined) assertReportOfferable(patch.reportType, jobsDao.findById(id)?.reportType);
+    const current = jobsDao.findById(id);
+    if (patch.reportType !== undefined) assertReportOfferable(patch.reportType, current?.reportType);
+    if (current && patch.status === "active") assertReportRunnable(patch.reportType ?? current.reportType);
     const updated = jobsDao.update(id, patch);
     if (!updated) throw new NotFoundError(`Job ${id} not found`);
     addOrReplaceJob(id); // re-schedule with new params/schedule/status (AC-S2)

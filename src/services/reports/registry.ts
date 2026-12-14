@@ -5,6 +5,7 @@ import { loadCommunityReports, type CommunityReportEntry } from "@/plugins/commu
 import { compareBuiltinOrder } from "./builtin-order";
 import { loadYamlReports, type YamlReportEntry } from "@/plugins/yaml-reports";
 import { ValidationError } from "@/lib/errors";
+import { missingReportMessage } from "@/lib/removed-catalog";
 
 interface LoadedCatalog {
   reports: Map<string, ReportDefinition<object>>;
@@ -112,13 +113,22 @@ export function retiredReportMessage(name: string): string {
 }
 
 /**
- * Refuse a retired (`hidden`) report for a new job, or for a job switched to it.
- * `currentType` is the job's saved report: keeping it is always allowed.
+ * Refuse a retired (`hidden`) or unknown report for a new job, or for a job switched
+ * to it. `currentType` is the job's saved report: keeping it is always allowed.
  */
 export function assertReportOfferable(reportType: string, currentType?: string): void {
   if (reportType === currentType) return;
   const report = getReport(reportType);
-  if (report?.hidden) throw new ValidationError(retiredReportMessage(report.name), { reportType: "Retired report" });
+  if (!report) throw new ValidationError(missingReportMessage(reportType), { reportType: "Unknown report" });
+  if (report.hidden) throw new ValidationError(retiredReportMessage(report.name), { reportType: "Retired report" });
+}
+
+/**
+ * Refuse switching a job on when its report is not in the catalog (deleted, or a
+ * bundle from another install): it could only fail. It may stay saved, paused.
+ */
+export function assertReportRunnable(reportType: string): void {
+  if (!getReport(reportType)) throw new ValidationError(missingReportMessage(reportType), { status: "Report not in the catalog" });
 }
 
 export function getQuarantinedPlugins(): QuarantinedPlugin[] {

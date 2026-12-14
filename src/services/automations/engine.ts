@@ -32,6 +32,7 @@ import {
 import { resolveOrganizationName } from "@/lib/org-name";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getAutomation } from "./registry";
+import { missingAutomationMessage } from "@/lib/removed-catalog";
 import { resolveProtectedAccounts } from "./protected-accounts";
 import { lastAuditSinceChange } from "./safety";
 import { renderAutomationRunHtml } from "./helpers";
@@ -191,7 +192,7 @@ export async function runAutomationPolicy(
 
   try {
     const def = getAutomation(policy.automationType);
-    if (!def) throw new ValidationError(`Unknown automation type: ${policy.automationType}`);
+    if (!def) throw new ValidationError(missingAutomationMessage(policy.automationType));
 
     // 1. Read-Only Plan Phase (protected by ReadOnlyGuardTransport).
     const planStart = performance.now();

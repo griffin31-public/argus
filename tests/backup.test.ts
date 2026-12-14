@@ -12,6 +12,8 @@ const { jobsDao } = await import("../src/db/dao/jobs");
 const { maintenanceWindowsDao } = await import("../src/db/dao/maintenance-windows");
 const { settingsDao } = await import("../src/db/dao/settings");
 const { alertsDao } = await import("../src/db/dao/alerts");
+const { auditDao } = await import("../src/db/dao/audit");
+const { automationPoliciesDao } = await import("../src/db/dao/automations");
 const { runMigrations } = await import("../src/db/migrate");
 const { stopScheduler } = await import("../src/services/scheduler");
 const { closeDb } = await import("../src/db/client");
@@ -307,6 +309,39 @@ describe("backup import safety (H6)", () => {
 
     const bad = await POST(new Request("http://localhost/api/backup?mode=bogus", { method: "POST", body: "{}" }));
     expect(bad.status).toBe(400);
+  });
+
+  test("a bundle job on a removed report moves to its replacement or lands paused", () => {
+    const moved = bundleWithActiveJob("removed-moved", { reportType: "dlp-alerts", params: { lookbackDays: 2 } });
+    const paused = bundleWithActiveJob("removed-paused", { reportType: "teams-user-activity" });
+    const unknown = bundleWithActiveJob("removed-unknown", { reportType: "made-up-report" });
+    const bundle = { ...moved, jobs: [...moved.jobs, ...paused.jobs, ...unknown.jobs] };
+
+    const preview = previewImport(bundle, { activate: true }).jobs.items;
+    expect(preview.find((j) => j.id === "removed-moved")).toMatchObject({ reportType: "security-alerts-digest", catalog: "moved", bundleReportType: "dlp-alerts", importedStatus: "active" });
+    expect(preview.find((j) => j.id === "removed-paused")).toMatchObject({ reportType: "teams-user-activity", catalog: "removed", importedStatus: "disabled" });
+    expect(preview.find((j) => j.id === "removed-unknown")).toMatchObject({ catalog: "unknown", importedStatus: "disabled" });
+
+    importBackup(bundle, { activate: true }, spyDeps().deps);
+    expect(jobsDao.findById("removed-moved")).toMatchObject({ reportType: "security-alerts-digest", status: "active", params: { lookbackDays: 2, source: "dataLossPrevention", statusMode: "all" } });
+    expect(jobsDao.findById("removed-paused")).toMatchObject({ reportType: "teams-user-activity", status: "disabled" });
+    expect(jobsDao.findById("removed-unknown")).toMatchObject({ reportType: "made-up-report", status: "disabled" });
+
+    const events = auditDao.list(200).filter((a) => a.action === "catalog.item_removed");
+    expect(events.find((e) => e.detail.jobId === "removed-moved")?.detail).toMatchObject({ change: "moved", source: "import" });
+    expect(events.find((e) => e.detail.jobId === "removed-paused")?.outcome).toBe("partial");
+    expect(events.some((e) => e.detail.jobId === "removed-unknown")).toBe(false);
+  });
+
+  test("a bundle policy for the removed automation imports paused, with an Activity event", () => {
+    const policy = automationPoliciesDao.create({ name: "Old secrets", automationType: "expired-app-secret-hygiene", mode: "enforce", params: {}, scheduleType: "manual", status: "active" });
+    const bundle = exportBackup();
+    automationPoliciesDao.delete(policy.id);
+
+    importBackup(bundle, { activate: true }, spyDeps().deps);
+    expect(automationPoliciesDao.findById(policy.id)).toMatchObject({ status: "disabled", mode: "audit", automationType: "expired-app-secret-hygiene" });
+    const event = auditDao.list(200).find((a) => a.action === "catalog.item_removed" && a.detail.policyId === policy.id);
+    expect(event?.detail).toMatchObject({ kind: "automation", change: "paused", source: "import" });
   });
 });
 
