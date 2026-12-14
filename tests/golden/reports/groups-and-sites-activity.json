@@ -3,45 +3,66 @@
     "CSV /reports/getOffice365GroupsActivityDetail(period='D7')",
     "CSV /reports/getSharePointSiteUsageDetail(period='D7')"
   ],
-  "count": 2,
+  "count": 3,
   "variables": {
-    "groups": 3,
-    "sites": 2,
-    "inactive": 2,
-    "withGuests": 1,
+    "groups": 5,
+    "sites": 3,
+    "inactive": 3,
+    "withGuests": 3,
     "unknownActivity": 1,
-    "checked": 5
+    "checked": 8,
+    "thresholdDays": 90
   },
   "rows": [
     {
       "kind": "Site",
-      "name": "https://contoso.sharepoint.com/sites/hr",
+      "name": "https://contoso.sharepoint.com/sites/archive",
+      "reasons": "No activity for 399 days",
       "members": 0,
       "guestCount": "—",
       "template": "Team Site",
-      "lastActivity": "2026-04-16",
-      "daysInactive": 59,
-      "activeFiles": "7",
-      "storageUsedBytes": "2048",
+      "lastActivity": "2025-05-11",
+      "daysInactive": 399,
+      "activeFiles": "0",
+      "storageUsedBytes": "4096",
       "pageViews": "0",
-      "reportDate": "2026-06-14"
+      "reportDate": "2026-06-14",
+      "fix": "Ask the site owner whether it is still needed; make it read-only, archive or delete it."
     },
     {
       "kind": "Group",
-      "name": "Finance",
-      "members": 12,
-      "guestCount": "0",
-      "template": "Group",
-      "lastActivity": "2026-05-06",
-      "daysInactive": 39,
+      "name": "Old vendor project",
+      "reasons": "No activity for 199 days; Guests: 3",
+      "members": 8,
+      "guestCount": "3",
+      "template": "—",
+      "lastActivity": "2025-11-27",
+      "daysInactive": 199,
       "activeFiles": "unknown",
       "storageUsedBytes": "unknown",
       "pageViews": "unknown",
-      "reportDate": "2026-06-14"
+      "reportDate": "2026-06-14",
+      "fix": "Ask the group owner whether it is still needed; archive or delete it, or let a group expiration policy handle unused groups. Review the guests with the group owner (an access review can do this on a schedule) and remove those who no longer need access."
+    },
+    {
+      "kind": "Group",
+      "name": "Old partner group",
+      "reasons": "No activity for 119 days; Guests: 2",
+      "members": 4,
+      "guestCount": "2",
+      "template": "—",
+      "lastActivity": "2026-02-15",
+      "daysInactive": 119,
+      "activeFiles": "unknown",
+      "storageUsedBytes": "unknown",
+      "pageViews": "unknown",
+      "reportDate": "2026-06-14",
+      "fix": "Ask the group owner whether it is still needed; archive or delete it, or let a group expiration policy handle unused groups. Review the guests with the group owner (an access review can do this on a schedule) and remove those who no longer need access."
     },
     {
       "kind": "Group",
       "name": "Active project",
+      "reasons": "Guests: 1",
       "members": 5,
       "guestCount": "1",
       "template": "—",
@@ -50,11 +71,13 @@
       "activeFiles": "unknown",
       "storageUsedBytes": "unknown",
       "pageViews": "unknown",
-      "reportDate": "2026-06-14"
+      "reportDate": "2026-06-14",
+      "fix": "Review the guests with the group owner (an access review can do this on a schedule) and remove those who no longer need access."
     },
     {
       "kind": "Group",
       "name": "Unknown group",
+      "reasons": "Activity unknown",
       "members": 3,
       "guestCount": "0",
       "template": "—",
@@ -63,12 +86,14 @@
       "activeFiles": "unknown",
       "storageUsedBytes": "unknown",
       "pageViews": "unknown",
-      "reportDate": "2026-06-14"
+      "reportDate": "2026-06-14",
+      "fix": "The usage report has no activity date for it (new, never used, or the date is missing). Check it in the Microsoft 365 admin center before acting."
     }
   ],
   "rowKeys": [
-    "Site|https://contoso.sharepoint.com/sites/hr",
-    "Group|Finance",
+    "Site|https://contoso.sharepoint.com/sites/archive",
+    "Group|Old vendor project",
+    "Group|Old partner group",
     "Group|Active project",
     "Group|Unknown group"
   ]

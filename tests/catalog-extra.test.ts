@@ -149,13 +149,16 @@ test("device-compliance counts noncompliant", () => {
   expect(s.variables.compliant).toBe(1);
 });
 
-test("audit-log-summary buckets categories + failures", () => {
+test("audit-log-summary lists only high-risk changes and counts the rest", () => {
   const s = auditLogSummaryReport.summarize([
-    { id: "1", category: "UserManagement", result: "success" },
-    { id: "2", category: "RoleManagement", result: "failure" },
+    { id: "1", activityDisplayName: "Update user", category: "UserManagement", result: "success" },
+    { id: "2", activityDisplayName: "Add member to role", category: "RoleManagement", result: "failure" },
   ]);
-  expect(s.count).toBe(2);
+  expect(s.count).toBe(1);
+  expect(s.variables.totalEvents).toBe(2);
   expect(s.variables.failures).toBe(1);
+  expect(s.rows?.[0]).toMatchObject({ id: "2", area: "Role assignment" });
+  expect(String(s.rows?.[0]?.whatToCheck)).toContain("approved");
 });
 
 describe("manual-graph-query", () => {

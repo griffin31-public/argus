@@ -142,6 +142,13 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { id: "da-2", activityDisplayName: "Update user", category: "UserManagement", result: "failure", initiatedBy: { app: { displayName: "HR Sync" } } },
         { id: "da-3", activityDisplayName: "Add member to group", category: "GroupManagement", result: "success" },
         { id: "da-4" },
+        // High-risk changes: listed with why and what to check, riskiest kind first, newest first within it.
+        { id: "da-5", activityDisplayName: "Add member to role", activityDateTime: daysAgo(0.5), category: "RoleManagement", result: "success", initiatedBy: { user: { userPrincipalName: "admin@contoso.example" } }, targetResources: [{ type: "User", userPrincipalName: "new.admin@contoso.example" }, { type: "Role", displayName: "Global Administrator" }] },
+        { id: "da-6", activityDisplayName: "Update Conditional Access policy", activityDateTime: daysAgo(0.2), category: "Policy", result: "success", initiatedBy: { user: { userPrincipalName: "admin@contoso.example" } }, targetResources: [{ type: "Policy", displayName: "Require MFA for admins" }] },
+        { id: "da-7", activityDisplayName: "Add service principal credentials", activityDateTime: daysAgo(0.3), category: "ApplicationManagement", result: "failure", initiatedBy: { app: { displayName: "Unknown App", servicePrincipalId: "sp-9" } }, targetResources: [{ type: "ServicePrincipal", displayName: "Payroll Connector", id: "sp-1" }] },
+        { id: "da-8", activityDisplayName: "Update Domain", activityDateTime: daysAgo(0.4), category: "DirectoryManagement", result: "success" },
+        { id: "da-9", activityDisplayName: "Add partner to company", activityDateTime: daysAgo(0.6), category: "DirectoryManagement", result: "success", targetResources: [] },
+        { id: "da-10", activityDisplayName: "add verified domain", activityDateTime: daysAgo(0.7), category: "DirectoryManagement", result: "success", targetResources: [{ id: "contoso.example" }] },
       ],
     },
   },
@@ -154,6 +161,12 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { id: "md-4", complianceState: "noncompliant" },
         { id: "md-5", deviceName: "MAC-01", complianceState: "unknown", operatingSystem: "macOS", osVersion: "14.5" },
         { id: "md-6", deviceName: "PIXEL-01", complianceState: "error", operatingSystem: "Android", osVersion: "14" },
+        // Signals Intune reports on the device, and the states listed beside noncompliant.
+        { id: "md-7", deviceName: "LAPTOP-07", userPrincipalName: "alex@contoso.example", complianceState: "noncompliant", operatingSystem: "Windows", osVersion: "10.0.22631", lastSyncDateTime: daysAgo(45), isEncrypted: false, jailBroken: "Unknown", partnerReportedThreatState: "highSeverity" },
+        { id: "md-8", deviceName: "IPHONE-08", complianceState: "noncompliant", operatingSystem: "iOS", lastSyncDateTime: daysAgo(2), isEncrypted: true, jailBroken: "True", partnerReportedThreatState: "unresponsive" },
+        { id: "md-9", deviceName: "LAPTOP-09", complianceState: "inGracePeriod", complianceGracePeriodExpirationDateTime: "2026-06-20T00:00:00Z", operatingSystem: "Windows", lastSyncDateTime: daysAgo(1), isEncrypted: false },
+        { id: "md-10", deviceName: "LAPTOP-10", complianceState: "inGracePeriod", complianceGracePeriodExpirationDateTime: "2026-06-21T00:00:00Z", operatingSystem: "Windows", lastSyncDateTime: daysAgo(1), isEncrypted: true },
+        { id: "md-11", deviceName: "MAC-11", complianceState: "conflict", operatingSystem: "macOS", lastSyncDateTime: daysAgo(3) },
       ],
     },
   },
@@ -249,10 +262,14 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { "Group Display Name": "Finance", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(40), "Is Deleted": "False", "Member Count": "12", "Guest Count": "0", "Site URL": "https://contoso.sharepoint.com/sites/finance", "Root Web Template": "Group" },
         { "Group Display Name": "Active project", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(1), "Is Deleted": "False", "Member Count": "5", "Guest Count": "1" },
         { "Group Display Name": "Unknown group", "Report Refresh Date": dateAgo(1), "Last Activity Date": "", "Is Deleted": "False", "Member Count": "3", "Guest Count": "0" },
+        // Past the 90-day default: one with guests (both reasons, both fixes), one whose guests are in "External Member Count".
+        { "Group Display Name": "Old vendor project", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(200), "Is Deleted": "False", "Member Count": "8", "Guest Count": "3" },
+        { "Group Display Name": "Old partner group", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(120), "Is Deleted": "False", "Member Count": "4", "External Member Count": "2" },
       ],
       "/reports/getSharePointSiteUsageDetail(period='D7')": [
         { "Site URL": "https://contoso.sharepoint.com/sites/hr", "Root Web Template": "Team Site", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(60), "Is Deleted": "False", "Storage Used (Byte)": "2048", "Active File Count": "7", "Page View Count": "0" },
         { "Site URL": "https://contoso.sharepoint.com/sites/active", "Root Web Template": "Communication Site", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(1), "Is Deleted": "False" },
+        { "Site URL": "https://contoso.sharepoint.com/sites/archive", "Root Web Template": "Team Site", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(400), "Is Deleted": "False", "Storage Used (Byte)": "4096", "Active File Count": "0", "Page View Count": "0" },
       ],
     },
   },
@@ -361,6 +378,14 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
           ],
         },
         { id: "ss-0", currentScore: 64.2, maxScore: 120.4, createdDateTime: "2026-06-13T00:00:00Z" },
+      ],
+      // No profile for IntuneCompliance (points left unknown); MFARegistrationV2 is at its maximum; one
+      // profile is deprecated; one remediation is long HTML and gets cut after a full sentence.
+      "/security/secureScoreControlProfiles": [
+        { id: "MFARegistrationV2", title: "Ensure all users can complete multifactor authentication", maxScore: 9, userImpact: "Moderate", remediation: "<p>Register users for MFA.</p>", actionUrl: "https://entra.microsoft.com/#view/mfa" },
+        { id: "BlockLegacyAuthentication", title: "Enable policy to block legacy authentication", maxScore: 8, userImpact: "Moderate", deprecated: false, remediation: "<p>Create a Conditional Access policy that blocks <b>legacy authentication</b>.</p><ol><li>Sign in to the Microsoft Entra admin center.</li><li>Create the policy in report-only mode first.</li></ol>", actionUrl: "https://entra.microsoft.com/#view/ca" },
+        { id: "DLPEnabled", title: "Apply Data Loss Prevention policies", maxScore: 20, userImpact: "Moderate", remediation: `${"You can create and manage data loss prevention policies in the Policies page of the compliance portal. ".repeat(6)}Then review the alerts.` },
+        { id: "AdminConsentWorkflow", title: "Turn on the admin consent workflow", maxScore: 1.5, userImpact: "Low", deprecated: true, remediation: "Old control." },
       ],
     },
   },
