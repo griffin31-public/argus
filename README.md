@@ -10,6 +10,13 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/griffin31-public/argus/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/griffin31-public/argus/ci.yml?branch=main&label=CI" /></a>
+  <a href="https://github.com/griffin31-public/argus/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/griffin31-public/argus" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3b82f6" /></a>
+  <img alt="Self-hosted with Docker" src="https://img.shields.io/badge/self--hosted-Docker-2496ed?logo=docker&logoColor=white" />
+</p>
+
+<p align="center">
   <a href="#quick-start">Install Argus</a> · <a href="docs/04-Guides/report-catalog.md">Browse the report catalog</a> · <a href="https://github.com/griffin31-public/argus/releases">View releases</a>
 </p>
 
