@@ -164,10 +164,12 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
   "risky-workload-identity-containment": [
     { name: "high-confirm", params: { minRiskLevel: "high", confirmCompromised: true, protectedAppIds: ["APP-PROTECTED"] } },
     { name: "medium-no-confirm", params: { minRiskLevel: "medium", confirmCompromised: false, protectedAppIds: [] } },
-  ].map((s) => ({
+    { name: "tenant-unreadable", params: {}, noTenant: true },
+  ].map(({ noTenant, ...s }) => ({
     ...s,
     read: (p: string) => {
       const b = bare(p);
+      if (b === "/organization") return noTenant ? [] : [{ id: TENANT }];
       if (b === "/identityProtection/riskyServicePrincipals")
         return [
           { id: g(61), appId: "app-leaky", displayName: "Leaky", riskLevel: "high", riskState: "atRisk", riskDetail: "adminConfirmedServicePrincipalCompromised" },
@@ -176,12 +178,39 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
           { id: g(64), appId: "app-medium", riskLevel: "medium", riskState: "atRisk" },
           { id: g(65), appId: "app-off", riskLevel: "high", riskState: "atRisk" },
           { id: g(66), appId: "app-low", riskLevel: "low", riskState: "atRisk" },
+          { id: g(67), appId: g(1067), displayName: "Payroll sync", riskLevel: "high", riskState: "atRisk", riskDetail: "leakedCredentials" },
+          { id: g(68), appId: g(1068), displayName: "Build agent", riskLevel: "high", riskState: "atRisk" },
         ];
-      if (b === `/servicePrincipals/${g(61)}`) return { id: g(61), appId: "app-leaky", displayName: "Leaky SP", accountEnabled: true, appOwnerOrganizationId: g(7777), servicePrincipalType: "Application" };
+      // Third party, with a secret someone added to its service principal in this tenant (and an expired one).
+      if (b === `/servicePrincipals/${g(61)}`)
+        return {
+          id: g(61), appId: "app-leaky", displayName: "Leaky SP", accountEnabled: true, appOwnerOrganizationId: g(7777), servicePrincipalType: "Application",
+          passwordCredentials: [{ keyId: "sp-secret-live", displayName: "backdoor", endDateTime: daysAgo(-300) }, { keyId: "sp-secret-old", displayName: "old", endDateTime: daysAgo(30) }],
+          keyCredentials: [],
+        };
       if (b === `/servicePrincipals/${g(62)}`) return { id: g(62), appOwnerOrganizationId: MS_OWNER, accountEnabled: true, servicePrincipalType: "Application" };
       if (b === `/servicePrincipals/${g(63)}`) return { id: g(63), accountEnabled: true };
       if (b === `/servicePrincipals/${g(64)}`) return { id: g(64), accountEnabled: true, appOwnerOrganizationId: g(7777), servicePrincipalType: "Application" };
       if (b === `/servicePrincipals/${g(65)}`) return { id: g(65), displayName: "Already off", accountEnabled: false, appOwnerOrganizationId: g(7777), servicePrincipalType: "Application" };
+      // Our own app: its credentials are read from the app registration.
+      if (b === `/servicePrincipals/${g(67)}`) return { id: g(67), appId: g(1067), displayName: "Payroll sync", accountEnabled: true, appOwnerOrganizationId: TENANT.toUpperCase(), servicePrincipalType: "Application", passwordCredentials: [], keyCredentials: [] };
+      if (b === `/applications(appId='${g(1067)}')`)
+        return {
+          id: "app-obj-67",
+          displayName: "Payroll sync",
+          passwordCredentials: [
+            { keyId: "secret-live", displayName: "prod", endDateTime: daysAgo(-90) },
+            { keyId: "secret-expired", displayName: "2024", endDateTime: daysAgo(200) },
+            { keyId: "secret-no-end", displayName: "" },
+          ],
+          keyCredentials: [
+            { keyId: "cert-verify", displayName: "CN=payroll", usage: "Verify", type: "AsymmetricX509Cert", endDateTime: daysAgo(-400) },
+            { keyId: "cert-sign", displayName: "CN=saml", usage: "Sign", type: "AsymmetricX509Cert", endDateTime: daysAgo(-400) },
+          ],
+        };
+      // Our own app whose registration can't be read: reported, never silently empty.
+      if (b === `/servicePrincipals/${g(68)}`) return { id: g(68), appId: g(1068), displayName: "Build agent", accountEnabled: true, appOwnerOrganizationId: TENANT, servicePrincipalType: "Application" };
+      if (b === `/applications(appId='${g(1068)}')`) return fail("Request_ResourceNotFound");
       return undefined;
     },
   })),

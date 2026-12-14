@@ -501,23 +501,49 @@ describe("risky-oauth-consent-revocation", () => {
 });
 
 describe("risky-workload-identity-containment", () => {
+  const TENANT = gid(1290);
   const sps: Record<string, Record<string, unknown>> = {
     [gid(1201)]: { appOwnerOrganizationId: gid(55), servicePrincipalType: "Application" },
     [gid(1202)]: { appOwnerOrganizationId: null, servicePrincipalType: "Application" },
     [gid(1203)]: { appOwnerOrganizationId: gid(55), servicePrincipalType: "ManagedIdentity" },
     [gid(1204)]: { appOwnerOrganizationId: "72f988bf-86f1-41af-91ab-2d7cd011db47", servicePrincipalType: "Application" },
+    [gid(1205)]: { appOwnerOrganizationId: TENANT, servicePrincipalType: "Application" },
   };
   const read = (p: string) => {
     const b = bare(p);
+    if (b === "/organization") return [{ id: TENANT }];
     if (b === "/identityProtection/riskyServicePrincipals") return Object.keys(sps).map((id) => ({ id, appId: id, riskLevel: "high", riskState: "atRisk" }));
+    if (b === `/applications(appId='${gid(1205)}')`) return { id: "app-obj", passwordCredentials: [{ keyId: "live", endDateTime: daysAgo(-30) }, { keyId: "dead", endDateTime: daysAgo(30) }] };
     const id = b.replace("/servicePrincipals/", "");
     if (sps[id]) return { id, appId: id, accountEnabled: true, ...sps[id] };
     return undefined;
   };
 
-  test("contains only third-party application principals with a known owner", async () => {
+  test("contains own and third-party application principals with a known owner, never Microsoft's", async () => {
     const actions = await planOf("risky-workload-identity-containment", {}, read);
-    expect(actions.map((a) => a.targetId)).toEqual([gid(1201)]);
+    expect(actions.map((a) => a.targetId)).toEqual([gid(1201), gid(1205)]);
+  });
+
+  test("tells an app registered in this tenant from a third-party app by the tenant id", async () => {
+    const actions = await planOf("risky-workload-identity-containment", {}, read);
+    expect(actions[0]!.reason).toContain(`third-party app owned by tenant ${gid(55)}`);
+    expect(actions[1]!.reason).toContain("app registered in this tenant");
+  });
+
+  test("lists the own app's live credentials to rotate as report-only lines, never writes them", async () => {
+    const def = getAutomation("risky-workload-identity-containment")!;
+    const plan = await def.plan(fake(read).transport, defaultParamsForAutomation(def));
+    const rotate = plan.actions.filter((a) => a.actionType === "rotate_app_credential");
+    expect(rotate.map((a) => `${a.targetId} ${a.reportOnly === true}`)).toEqual(["app-obj:live true"]);
+    const writes = await applyAll("risky-workload-identity-containment", {}, read);
+    expect(writes).toEqual([`PATCH /servicePrincipals/${gid(1201)}`, `PATCH /servicePrincipals/${gid(1205)}`]);
+  });
+
+  test("plans nothing when the tenant id can't be read", async () => {
+    const def = getAutomation("risky-workload-identity-containment")!;
+    const plan = await def.plan(fake((p) => (bare(p) === "/organization" ? [] : read(p))).transport, defaultParamsForAutomation(def));
+    expect(plan.actions).toEqual([]);
+    expect(plan.summary).toMatch(/tenant's id/);
   });
 
   test("does not confirm compromise unless asked", async () => {

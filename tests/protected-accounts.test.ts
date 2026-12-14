@@ -147,12 +147,32 @@ describe("automations skip protected targets", () => {
     const def = getAutomation("risky-workload-identity-containment")!;
     const reader = (p: string) => {
       const b = bare(p);
+      if (b === "/organization") return [{ id: gid(98) }];
       if (b === "/identityProtection/riskyServicePrincipals") return [{ id: SP, appId: APP, displayName: "Payroll", riskLevel: "high", riskState: "atRisk" }];
-      if (b === `/servicePrincipals/${SP}`) return { id: SP, appId: APP, displayName: "Payroll", accountEnabled: true, appOwnerOrganizationId: gid(99), servicePrincipalType: "Application" };
+      if (b === `/servicePrincipals/${SP}`) return { id: SP, appId: APP, displayName: "Payroll", accountEnabled: true, appOwnerOrganizationId: gid(99), servicePrincipalType: "Application", passwordCredentials: [{ keyId: "k1", endDateTime: daysAgo(-30) }] };
       return undefined;
     };
     const res = await def.plan(fake(reader).transport, defaultParamsForAutomation(def), { protected: accounts({ mode: "skip", apps: [APP] }) });
     expect(res.actions).toEqual([]);
+    // Without the list the app is contained and its live secret is listed to review.
+    const open = await def.plan(fake(reader).transport, defaultParamsForAutomation(def));
+    expect(open.actions.map((a) => a.actionType)).toEqual(["contain_risky_service_principal", "rotate_service_principal_credential"]);
+  });
+
+  test("a protected app gets no credential lines either, only the skipped containment", async () => {
+    const def = getAutomation("risky-workload-identity-containment")!;
+    const seen: string[] = [];
+    const reader = (p: string) => {
+      seen.push(p);
+      const b = bare(p);
+      if (b === "/organization") return [{ id: gid(98) }];
+      if (b === "/identityProtection/riskyServicePrincipals") return [{ id: SP, appId: APP, displayName: "Payroll", riskLevel: "high", riskState: "atRisk" }];
+      if (b === `/servicePrincipals/${SP}`) return { id: SP, appId: APP, displayName: "Payroll", accountEnabled: true, appOwnerOrganizationId: gid(98), servicePrincipalType: "Application", passwordCredentials: [{ keyId: "k1", endDateTime: daysAgo(-30) }] };
+      return undefined;
+    };
+    const res = await def.plan(fake(reader).transport, defaultParamsForAutomation(def), { protected: accounts({ apps: [APP] }) });
+    expect(res.actions.map((a) => `${a.actionType} ${a.reportOnly === true}`)).toEqual(["skip_protected true"]);
+    expect(seen.some((p) => p.startsWith("/applications("))).toBe(false);
   });
 
   test("ownerless groups never promote a protected member", async () => {

@@ -8,6 +8,7 @@ All notable changes to Argus are documented here. Format follows
 
 ### Changed
 
+- **Compromised Workload Identity Auto-Containment:** reads this tenant's id and tells apps registered in this tenant from third-party apps (Microsoft first-party apps stay excluded). For each contained app it lists the credentials that still work as report-only lines: the secrets and certificates on our own app registration to rotate, and any credential held by the service principal itself to review. An app registration it cannot read is listed as not checked. If the tenant id cannot be read, it plans nothing.
 - **Minimum OS Version Device Group:** the default Windows floor is now 10.0.26100 (Windows 11 24H2), the oldest version Microsoft still supports for Enterprise and Education; 10.0.22000 let unsupported 21H2 to 23H2 devices through. Saved policies keep their own value. Devices with no OS version or no Entra device object are now listed as report-only lines instead of being dropped without notice. Device.ReadWrite.All stays: Microsoft Graph needs it with GroupMember.ReadWrite.All to add a device to a group.
 
 ### Fixed

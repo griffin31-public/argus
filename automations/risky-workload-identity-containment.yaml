@@ -1,7 +1,7 @@
 id: risky-workload-identity-containment
-version: 1.0.0
+version: 1.1.0
 title: Compromised Workload Identity Auto-Containment
-summary: "Disables Enterprise Service Principals flagged at high risk by Entra Workload ID Protection (leaked credentials, suspicious token replay) while protecting Microsoft first-party and allowlisted apps."
+summary: "Disables Enterprise Service Principals flagged at high risk by Entra Workload ID Protection (leaked credentials, suspicious token replay) while protecting Microsoft first-party and allowlisted apps. Tells apps registered in this tenant from third-party apps, and lists each contained app's live credentials to rotate (report only)."
 category: security
 riskLevel: high
 service: Entra Workload ID
@@ -38,6 +38,12 @@ inputs:
   confirm: { boolean: confirmCompromised, default: false }
   protected: { list: protectedAppIds }
 plan:
+  collect:
+    # This tenant's id (Organization.Read.All is a baseline scope of the automation app):
+    # an app whose owner is this tenant is our own app registration, anything else is third party.
+    tenant: { read: { path: /organization, select: [id] }, value: { field: id } }
+  stop:
+    - { when: [{ field: counts.tenant, lessThan: 1 }], summary: "Could not read this tenant's id from /organization, so Argus could not tell own apps from third-party apps and planned nothing." }
   read:
     path: /identityProtection/riskyServicePrincipals
     filter: riskState eq 'atRisk'
@@ -51,12 +57,13 @@ plan:
         - all: [{ field: input.minRisk, equals: medium }, { field: riskLevel, equals: medium, ignoreCase: true }]
     - { field: appId, notInList: input.protected, ignoreCase: true }
   readEach:
-    path: "/servicePrincipals/{{id}}?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType"
+    path: "/servicePrincipals/{{id}}?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType,keyCredentials,passwordCredentials"
     as: sp
   steps:
-    # Only third-party application principals with a known owner tenant: never Microsoft
-    # first-party apps, managed identities or principals whose owner can't be read.
-    # An already disabled app only needs confirming.
+    # Only application principals with a known owner tenant: never managed identities or
+    # principals whose owner can't be read. An already disabled app only needs confirming.
+    # Microsoft first-party apps are never contained: Workload ID Protection does not score
+    # them, and the two Microsoft owner tenants stay listed here as a backstop.
     - where:
         - { field: sp.servicePrincipalType, equals: Application, ignoreCase: true }
         - { field: sp.appOwnerOrganizationId, notEmpty: true }
@@ -64,32 +71,116 @@ plan:
         - any: [{ field: sp.accountEnabled, notEquals: false }, { field: input.confirm, truthy: true }]
     - derive:
         - { key: label, fields: [sp.displayName, displayName, appId, id] }
-  action:
-    targetType: servicePrincipal
-    targetId: "{{id}}"
-    targetLabel: "{{label}}"
-    principals: ["{{id}}", "{{appId}}", "{{sp.appId}}"]
-    actionType: contain_risky_service_principal
-    reason: "Workload identity flagged at {{riskLevel}} risk ({{riskDetail|atRisk}})"
-    beforeState:
-      id: "{{id}}"
-      appId: { $: { fields: [sp.appId, appId], default: null } }
-      displayName: "{{label}}"
-      accountEnabled: { $: { field: sp.accountEnabled, default: true } }
-      riskLevel: "{{riskLevel}}"
-      riskState: "{{riskState|atRisk}}"
-    plannedAfterState:
-      id: "{{id}}"
-      accountEnabled: false
-      confirmedCompromised: { $: { field: input.confirm } }
-    rollback:
-      method: PATCH
-      path: "/servicePrincipals/{{id}}"
-      body: { accountEnabled: { $: { field: sp.accountEnabled, default: true } } }
-      description: 'Re-enable Enterprise Service Principal "{{label}}"'
-    meta: { confirmCompromised: { $: { field: input.confirm } } }
+        - key: ownApp
+          cases:
+            - { when: [{ field: sp.appOwnerOrganizationId, inList: lists.tenant, ignoreCase: true }], value: true }
+            - { else: true, value: false }
+        - key: ownerText
+          cases:
+            - when: [{ field: ownApp, truthy: true }]
+              value: "app registered in this tenant: rotate its credentials (listed as separate lines)"
+            - else: true
+              template: "third-party app owned by tenant {{sp.appOwnerOrganizationId}}: ask its publisher to rotate the app's credentials"
+        # Only planned for apps the protected accounts list does not cover (the containment is skipped there).
+        - key: listCredentials
+          cases:
+            - when: [{ field: id, notInList: lists.protectedApps, ignoreCase: true }, { field: appId, notInList: lists.protectedApps, ignoreCase: true }, { field: sp.appId, notInList: lists.protectedApps, ignoreCase: true }]
+              value: true
+            - { else: true, value: false }
+    # Our own app's credentials live on its app registration. A third party's live in its publisher's tenant.
+    - read:
+        path: "/applications(appId='{{sp.appId}}')?$select=id,displayName,keyCredentials,passwordCredentials"
+        as: app
+        onError: mark
+        when:
+          - { field: ownApp, truthy: true }
+          - { field: listCredentials, truthy: true }
+          - { field: sp.appId, matches: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+    # Credentials that still work: no end date, or one in the future.
+    # Certificates count only with usage Verify: those sign the app in; Sign keys are SAML token-signing keys.
+    - derive:
+        - key: appCredentials
+          each:
+            items: [app.passwordCredentials, app.keyCredentials]
+            where:
+              - { field: item.keyId, notEmpty: true }
+              - { field: item.endDateTime, withinDays: 0, orMissing: true }
+              - any: [{ field: item.usage, isEmpty: true }, { field: item.usage, equals: Verify, ignoreCase: true }]
+            shape:
+              keyId: { field: item.keyId }
+              kind: { cases: [{ when: [{ field: item.usage, notEmpty: true }], value: certificate }, { else: true, value: secret }] }
+              name: { field: item.displayName, default: "(no name)", defaultOnEmpty: true }
+              endDate: { field: item.endDateTime, format: date }
+              expiry: { cases: [{ when: [{ field: item.endDateTime, notEmpty: true }], parts: { items: [{ value: expires }, { regex: { field: item.endDateTime, pattern: "^[0-9-]{10}", group: 0 } }], separator: " " } }, { else: true, value: no end date }] }
+        - key: spCredentials
+          each:
+            items: [sp.passwordCredentials, sp.keyCredentials]
+            where:
+              - { field: listCredentials, truthy: true }
+              - { field: item.keyId, notEmpty: true }
+              - { field: item.endDateTime, withinDays: 0, orMissing: true }
+              - any: [{ field: item.usage, isEmpty: true }, { field: item.usage, equals: Verify, ignoreCase: true }]
+            shape:
+              keyId: { field: item.keyId }
+              kind: { cases: [{ when: [{ field: item.usage, notEmpty: true }], value: certificate }, { else: true, value: secret }] }
+              name: { field: item.displayName, default: "(no name)", defaultOnEmpty: true }
+              endDate: { field: item.endDateTime, format: date }
+              expiry: { cases: [{ when: [{ field: item.endDateTime, notEmpty: true }], parts: { items: [{ value: expires }, { regex: { field: item.endDateTime, pattern: "^[0-9-]{10}", group: 0 } }], separator: " " } }, { else: true, value: no end date }] }
+  actions:
+    - targetType: servicePrincipal
+      targetId: "{{id}}"
+      targetLabel: "{{label}}"
+      principals: ["{{id}}", "{{appId}}", "{{sp.appId}}"]
+      actionType: contain_risky_service_principal
+      reason: "Workload identity flagged at {{riskLevel}} risk ({{riskDetail|atRisk}}); {{ownerText}}"
+      beforeState:
+        id: "{{id}}"
+        appId: { $: { fields: [sp.appId, appId], default: null } }
+        displayName: "{{label}}"
+        accountEnabled: { $: { field: sp.accountEnabled, default: true } }
+        riskLevel: "{{riskLevel}}"
+        riskState: "{{riskState|atRisk}}"
+      plannedAfterState:
+        id: "{{id}}"
+        accountEnabled: false
+        confirmedCompromised: { $: { field: input.confirm } }
+      rollback:
+        method: PATCH
+        path: "/servicePrincipals/{{id}}"
+        body: { accountEnabled: { $: { field: sp.accountEnabled, default: true } } }
+        description: 'Re-enable Enterprise Service Principal "{{label}}"'
+      meta: { confirmCompromised: { $: { field: input.confirm } } }
+    # Report only: the live credentials to rotate once the app is contained.
+    - forEach: appCredentials
+      reportOnly: true
+      targetType: application
+      targetId: "{{app.id}}:{{item.keyId}}"
+      targetLabel: '{{label}}: {{item.kind}} "{{item.name}}"'
+      actionType: rotate_app_credential
+      reason: 'Rotate the {{item.kind}} "{{item.name}}" ({{item.expiry}}) on the app registration "{{label}}": it may be the leaked credential. Add a new one, update the workload that uses it, then remove this one.'
+      beforeState: { applicationId: "{{app.id}}", keyId: "{{item.keyId}}", kind: "{{item.kind}}", endDate: { $: { field: item.endDate, default: null } } }
+      rollback: null
+    - forEach: spCredentials
+      reportOnly: true
+      targetType: servicePrincipal
+      targetId: "{{id}}:{{item.keyId}}"
+      targetLabel: '{{label}}: {{item.kind}} "{{item.name}}"'
+      actionType: rotate_service_principal_credential
+      reason: 'The service principal "{{label}}" itself holds the {{item.kind}} "{{item.name}}" ({{item.expiry}}). A credential added to a service principal is a common way to keep access: remove it unless you know who added it and why.'
+      beforeState: { servicePrincipalId: "{{id}}", keyId: "{{item.keyId}}", kind: "{{item.kind}}", endDate: { $: { field: item.endDate, default: null } } }
+      rollback: null
+    # The app registration could not be read: its credentials were not checked.
+    - when: [{ field: appError, notEmpty: true }]
+      reportOnly: true
+      targetType: application
+      targetId: "{{sp.appId}}"
+      targetLabel: "{{label}}"
+      actionType: app_credentials_not_checked
+      reason: 'The app registration of "{{label}}" could not be read ({{appError}}), so its credentials were not listed. Check them in Entra ID > App registrations and rotate any that may have leaked.'
+      beforeState: { appId: "{{sp.appId}}" }
+      rollback: null
   summary:
-    some: "Flagged {{count}} {{input.minRisk}}-risk Enterprise Service Principal(s) for containment."
+    some: "Flagged {{byType.contain_risky_service_principal|0}} {{input.minRisk}}-risk Enterprise Service Principal(s) for containment.[[ {{byType.rotate_app_credential}} app registration credential(s) to rotate.]][[ {{byType.rotate_service_principal_credential}} service principal credential(s) to review.]][[ {{byType.app_credentials_not_checked}} app registration(s) could not be read.]]"
     none: "Zero uncontained {{input.minRisk}}-risk workload identities across {{evaluated}} record(s)."
 apply:
   writes:

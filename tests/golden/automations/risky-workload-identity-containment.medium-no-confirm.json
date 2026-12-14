@@ -5,24 +5,29 @@
     "protectedAppIds": []
   },
   "reads": [
+    "GET /organization?$select=id",
     "GET /identityProtection/riskyServicePrincipals?$filter=riskState eq 'atRisk'&$select=id,appId,displayName,riskLevel,riskState,riskDetail&$top=500",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000061?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000062?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000063?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000064?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType",
-    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000065?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType"
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000061?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType,keyCredentials,passwordCredentials",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000062?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType,keyCredentials,passwordCredentials",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000063?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType,keyCredentials,passwordCredentials",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000064?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType,keyCredentials,passwordCredentials",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000065?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType,keyCredentials,passwordCredentials",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000067?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType,keyCredentials,passwordCredentials",
+    "GET1 /applications(appId='00000000-0000-4000-8000-000000001067')?$select=id,displayName,keyCredentials,passwordCredentials",
+    "GET1 /servicePrincipals/00000000-0000-4000-8000-000000000068?$select=id,appId,displayName,accountEnabled,appOwnerOrganizationId,servicePrincipalType,keyCredentials,passwordCredentials",
+    "GET1 /applications(appId='00000000-0000-4000-8000-000000001068')?$select=id,displayName,keyCredentials,passwordCredentials"
   ],
   "planError": null,
   "plan": {
-    "evaluatedCount": 6,
-    "summary": "Flagged 2 medium-risk Enterprise Service Principal(s) for containment.",
+    "evaluatedCount": 8,
+    "summary": "Flagged 4 medium-risk Enterprise Service Principal(s) for containment. 3 app registration credential(s) to rotate. 1 service principal credential(s) to review. 1 app registration(s) could not be read.",
     "actions": [
       {
         "targetType": "servicePrincipal",
         "targetId": "00000000-0000-4000-8000-000000000061",
         "targetLabel": "Leaky SP",
         "actionType": "contain_risky_service_principal",
-        "reason": "Workload identity flagged at high risk (adminConfirmedServicePrincipalCompromised)",
+        "reason": "Workload identity flagged at high risk (adminConfirmedServicePrincipalCompromised); third-party app owned by tenant 00000000-0000-4000-8000-000000007777: ask its publisher to rotate the app's credentials",
         "beforeState": {
           "id": "00000000-0000-4000-8000-000000000061",
           "appId": "app-leaky",
@@ -50,10 +55,25 @@
       },
       {
         "targetType": "servicePrincipal",
+        "targetId": "00000000-0000-4000-8000-000000000061:sp-secret-live",
+        "targetLabel": "Leaky SP: secret \"backdoor\"",
+        "actionType": "rotate_service_principal_credential",
+        "reason": "The service principal \"Leaky SP\" itself holds the secret \"backdoor\" (expires 2027-04-11). A credential added to a service principal is a common way to keep access: remove it unless you know who added it and why.",
+        "beforeState": {
+          "servicePrincipalId": "00000000-0000-4000-8000-000000000061",
+          "keyId": "sp-secret-live",
+          "kind": "secret",
+          "endDate": "2027-04-11"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "servicePrincipal",
         "targetId": "00000000-0000-4000-8000-000000000064",
         "targetLabel": "app-medium",
         "actionType": "contain_risky_service_principal",
-        "reason": "Workload identity flagged at medium risk (atRisk)",
+        "reason": "Workload identity flagged at medium risk (atRisk); third-party app owned by tenant 00000000-0000-4000-8000-000000007777: ask its publisher to rotate the app's credentials",
         "beforeState": {
           "id": "00000000-0000-4000-8000-000000000064",
           "appId": "app-medium",
@@ -78,6 +98,125 @@
         "meta": {
           "confirmCompromised": false
         }
+      },
+      {
+        "targetType": "servicePrincipal",
+        "targetId": "00000000-0000-4000-8000-000000000067",
+        "targetLabel": "Payroll sync",
+        "actionType": "contain_risky_service_principal",
+        "reason": "Workload identity flagged at high risk (leakedCredentials); app registered in this tenant: rotate its credentials (listed as separate lines)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000067",
+          "appId": "00000000-0000-4000-8000-000000001067",
+          "displayName": "Payroll sync",
+          "accountEnabled": true,
+          "riskLevel": "high",
+          "riskState": "atRisk"
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000067",
+          "accountEnabled": false,
+          "confirmedCompromised": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000067",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable Enterprise Service Principal \"Payroll sync\""
+        },
+        "meta": {
+          "confirmCompromised": false
+        }
+      },
+      {
+        "targetType": "application",
+        "targetId": "app-obj-67:secret-live",
+        "targetLabel": "Payroll sync: secret \"prod\"",
+        "actionType": "rotate_app_credential",
+        "reason": "Rotate the secret \"prod\" (expires 2026-09-13) on the app registration \"Payroll sync\": it may be the leaked credential. Add a new one, update the workload that uses it, then remove this one.",
+        "beforeState": {
+          "applicationId": "app-obj-67",
+          "keyId": "secret-live",
+          "kind": "secret",
+          "endDate": "2026-09-13"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "application",
+        "targetId": "app-obj-67:secret-no-end",
+        "targetLabel": "Payroll sync: secret \"(no name)\"",
+        "actionType": "rotate_app_credential",
+        "reason": "Rotate the secret \"(no name)\" (no end date) on the app registration \"Payroll sync\": it may be the leaked credential. Add a new one, update the workload that uses it, then remove this one.",
+        "beforeState": {
+          "applicationId": "app-obj-67",
+          "keyId": "secret-no-end",
+          "kind": "secret",
+          "endDate": null
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "application",
+        "targetId": "app-obj-67:cert-verify",
+        "targetLabel": "Payroll sync: certificate \"CN=payroll\"",
+        "actionType": "rotate_app_credential",
+        "reason": "Rotate the certificate \"CN=payroll\" (expires 2027-07-20) on the app registration \"Payroll sync\": it may be the leaked credential. Add a new one, update the workload that uses it, then remove this one.",
+        "beforeState": {
+          "applicationId": "app-obj-67",
+          "keyId": "cert-verify",
+          "kind": "certificate",
+          "endDate": "2027-07-20"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "servicePrincipal",
+        "targetId": "00000000-0000-4000-8000-000000000068",
+        "targetLabel": "Build agent",
+        "actionType": "contain_risky_service_principal",
+        "reason": "Workload identity flagged at high risk (atRisk); app registered in this tenant: rotate its credentials (listed as separate lines)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000068",
+          "appId": "00000000-0000-4000-8000-000000001068",
+          "displayName": "Build agent",
+          "accountEnabled": true,
+          "riskLevel": "high",
+          "riskState": "atRisk"
+        },
+        "plannedAfterState": {
+          "id": "00000000-0000-4000-8000-000000000068",
+          "accountEnabled": false,
+          "confirmedCompromised": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000068",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable Enterprise Service Principal \"Build agent\""
+        },
+        "meta": {
+          "confirmCompromised": false
+        }
+      },
+      {
+        "targetType": "application",
+        "targetId": "00000000-0000-4000-8000-000000001068",
+        "targetLabel": "Build agent",
+        "actionType": "app_credentials_not_checked",
+        "reason": "The app registration of \"Build agent\" could not be read (Request_ResourceNotFound), so its credentials were not listed. Check them in Entra ID > App registrations and rotate any that may have leaked.",
+        "beforeState": {
+          "appId": "00000000-0000-4000-8000-000000001068"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
       }
     ]
   },
@@ -135,6 +274,62 @@
             "accountEnabled": true
           },
           "description": "Re-enable Enterprise Service Principal \"app-medium\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000067",
+      "actionType": "contain_risky_service_principal",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000067",
+          "body": {
+            "accountEnabled": false
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000067",
+          "accountEnabled": false,
+          "confirmedCompromised": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000067",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable Enterprise Service Principal \"Payroll sync\""
+        }
+      }
+    },
+    {
+      "targetId": "00000000-0000-4000-8000-000000000068",
+      "actionType": "contain_risky_service_principal",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000068",
+          "body": {
+            "accountEnabled": false
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "id": "00000000-0000-4000-8000-000000000068",
+          "accountEnabled": false,
+          "confirmedCompromised": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/servicePrincipals/00000000-0000-4000-8000-000000000068",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable Enterprise Service Principal \"Build agent\""
         }
       }
     }

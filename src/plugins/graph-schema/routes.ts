@@ -21,6 +21,8 @@ interface GraphRoute {
 
 export const GRAPH_ROUTES: GraphRoute[] = [
   { path: "/applications", types: ["Application"] },
+  // An app registration by its appId (alternate key), e.g. the app behind a service principal.
+  { path: "/applications(appId='{id}')", types: ["Application"] },
   { path: "/auditLogs/directoryAudits", types: ["DirectoryAudit"] },
   { path: "/auditLogs/provisioning", types: ["ProvisioningObjectSummary"] },
   { path: "/auditLogs/signIns", types: ["SignIn"] },
