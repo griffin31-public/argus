@@ -93,7 +93,8 @@ describe("groups/sites consolidation parity", () => {
     const combined = requireReport("groups-and-sites-activity");
     const legacy = requireReport("sharepoint-site-usage");
     const legacyNames = (legacy.summarize(siteRows).rows ?? []).map((r) => String(r.site)).sort();
-    const fetched = await combined.fetch(csvTx(groupRows, siteRows), {});
+    // The legacy reports use seven days; the combined report's threshold is a job setting.
+    const fetched = await combined.fetch(csvTx(groupRows, siteRows), { inactiveDays: 7 });
     const combinedNames = (combined.summarize(fetched).rows ?? [])
       .filter((r) => r.kind === "Site")
       .map((r) => String(r.name))
@@ -106,7 +107,7 @@ describe("groups/sites consolidation parity", () => {
     const combined = requireReport("groups-and-sites-activity");
     const legacy = requireReport("m365-groups-activity");
     const legacyNames = (legacy.summarize(groupRows).rows ?? []).map((r) => String(r.group)).sort();
-    const fetched = await combined.fetch(csvTx(groupRows, siteRows), {});
+    const fetched = await combined.fetch(csvTx(groupRows, siteRows), { inactiveDays: 7 });
     const s = combined.summarize(fetched);
     const combinedNames = (s.rows ?? []).filter((r) => r.kind === "Group").map((r) => String(r.name)).sort();
     expect(legacyNames).toEqual(["ActiveGuests", "Finance"]);
@@ -116,6 +117,19 @@ describe("groups/sites consolidation parity", () => {
     expect(s.variables.sites).toBe(3);
     expect(s.variables.unknownActivity).toBe(2);
     expect(s.variables.inactive).toBe(2);
+  });
+
+  test("combined defaults to 90 days and gives guests their own reason and fix", async () => {
+    const combined = requireReport("groups-and-sites-activity");
+    const s = combined.summarize(await combined.fetch(csvTx(groupRows, siteRows), {}));
+    expect(s.variables.thresholdDays).toBe(90);
+    // Eleven days without activity is not inactive by default: only guests, unknown activity remain.
+    expect(s.variables.inactive).toBe(0);
+    const rows = s.rows ?? [];
+    expect(rows.map((r) => String(r.name)).sort()).toEqual(["ActiveGuests", "UnknownGroup", "https://contoso.example/sites/unknown"]);
+    const guests = rows.find((r) => r.name === "ActiveGuests");
+    expect(guests?.reasons).toBe("Guests: 2");
+    expect(String(guests?.fix)).toContain("Review the guests");
   });
 
   test("legacy IDs stay resolvable but hidden; combined is offered", () => {

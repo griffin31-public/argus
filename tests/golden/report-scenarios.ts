@@ -218,10 +218,14 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { "Group Display Name": "Finance", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(40), "Is Deleted": "False", "Member Count": "12", "Guest Count": "0", "Site URL": "https://contoso.sharepoint.com/sites/finance", "Root Web Template": "Group" },
         { "Group Display Name": "Active project", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(1), "Is Deleted": "False", "Member Count": "5", "Guest Count": "1" },
         { "Group Display Name": "Unknown group", "Report Refresh Date": dateAgo(1), "Last Activity Date": "", "Is Deleted": "False", "Member Count": "3", "Guest Count": "0" },
+        // Past the 90-day default: one with guests (both reasons, both fixes), one whose guests are in "External Member Count".
+        { "Group Display Name": "Old vendor project", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(200), "Is Deleted": "False", "Member Count": "8", "Guest Count": "3" },
+        { "Group Display Name": "Old partner group", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(120), "Is Deleted": "False", "Member Count": "4", "External Member Count": "2" },
       ],
       "/reports/getSharePointSiteUsageDetail(period='D7')": [
         { "Site URL": "https://contoso.sharepoint.com/sites/hr", "Root Web Template": "Team Site", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(60), "Is Deleted": "False", "Storage Used (Byte)": "2048", "Active File Count": "7", "Page View Count": "0" },
         { "Site URL": "https://contoso.sharepoint.com/sites/active", "Root Web Template": "Communication Site", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(1), "Is Deleted": "False" },
+        { "Site URL": "https://contoso.sharepoint.com/sites/archive", "Root Web Template": "Team Site", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(400), "Is Deleted": "False", "Storage Used (Byte)": "4096", "Active File Count": "0", "Page View Count": "0" },
       ],
     },
   },
