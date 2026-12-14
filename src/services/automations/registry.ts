@@ -82,12 +82,11 @@ export const AUTOMATION_SOLUTION_PACKS: readonly AutomationSolutionPack[] = [
   {
     id: "lifecycle-finops",
     name: "Lifecycle Hygiene & FinOps Reclaim",
-    tagline: "Reclaim disabled/dormant licenses and clean up stale B2B guests, apps, groups & devices.",
+    tagline: "Reclaim disabled/dormant licenses and clean up stale B2B guests.",
     automationIds: [
       "disabled-user-license-group-reclaim",
       "dormant-user-license-reclaim",
       "stale-b2b-guest-cleanup",
-      "expired-app-secret-hygiene",
     ],
   },
   {
