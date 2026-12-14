@@ -1,5 +1,7 @@
+import { integrationsDao } from "@/db/dao/integrations";
+import { vaultService } from "@/services/vault/vault";
 import { createEntraAppClient } from "./entra-app-client";
-import { DRIFT_APP } from "./entra-apps";
+import { appVaultKeys, DRIFT_APP } from "./entra-apps";
 import type { DriftPack } from "@/plugins/yaml-drift-packs";
 
 /**
@@ -96,11 +98,34 @@ export async function requiredUtcmScopes(): Promise<string[]> {
   return utcmScopesFor(await loadShippedPacks());
 }
 
-/** The drift monitoring app. Never shares tokens with Reporting, Automation or AI Agents. */
-export const driftApp = createEntraAppClient(DRIFT_APP, () => requiredDriftScopes(), {
-  companionSp: {
-    appId: UTCM_APP_ID,
-    label: UTCM_APP_LABEL,
-    requiredScopes: () => requiredUtcmScopes(),
-  },
+const companionSp = {
+  appId: UTCM_APP_ID,
+  label: UTCM_APP_LABEL,
+  requiredScopes: () => requiredUtcmScopes(),
+};
+
+/** The dedicated drift monitoring app. Never shares tokens with Reporting, Automation or AI Agents. */
+export const driftApp = createEntraAppClient(DRIFT_APP, () => requiredDriftScopes(), { companionSp });
+
+/**
+ * Drift on the Reporting app: same Entra app and vault keys as Reporting (no prefix),
+ * its own token cache, drift's scopes, audit actions and integration row.
+ */
+export const driftOnReportingApp = createEntraAppClient({ ...DRIFT_APP, vaultPrefix: "" }, () => requiredDriftScopes(), {
+  companionSp,
 });
+
+export const DRIFT_APP_CHOICES = ["reporting", "dedicated"] as const;
+export type DriftAppChoice = (typeof DRIFT_APP_CHOICES)[number];
+
+/** Which Entra app drift runs on: the admin's choice, else its own app if one is set up, else Reporting. */
+export function driftAppChoice(): DriftAppChoice {
+  const chosen = integrationsDao.findByProvider(DRIFT_APP.provider)?.config?.app;
+  if (chosen === "reporting" || chosen === "dedicated") return chosen;
+  return vaultService.get(appVaultKeys(DRIFT_APP).clientId) ? "dedicated" : "reporting";
+}
+
+/** The client every drift call goes through, per the admin's choice. */
+export function activeDriftApp() {
+  return driftAppChoice() === "reporting" ? driftOnReportingApp : driftApp;
+}

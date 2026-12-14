@@ -5,7 +5,7 @@ import { generateSelfSignedCert, buildAzureCertScripts } from "@/services/graph/
 import { requiredScopes } from "@/services/graph/connection-test";
 import { clearTokenCache } from "@/services/graph/auth";
 import { resetGraphClient } from "@/services/graph/client";
-import { dedicatedApp } from "@/services/graph/dedicated-apps";
+import { dedicatedApp, isSharedApp } from "@/services/graph/dedicated-apps";
 import { appVaultKeys } from "@/services/graph/entra-apps";
 import type { EntraAppClient } from "@/services/graph/entra-app-client";
 import { AUTHORIZE_CALLBACK_PATH } from "@/lib/graph-consent";
@@ -109,6 +109,7 @@ export async function POST(req: Request, { params }: Ctx) {
   try {
     const { provider } = await params;
     const k = keysForProvider(provider);
+    if (k.app && isSharedApp(k.app)) throw new ValidationError("Drift Monitoring runs on the Reporting app. Choose \"Its own Drift Monitoring app\" in its settings to set up a separate app.");
     if (!hasMasterKey()) throw new VaultError("ARGUS_MASTER_KEY is not set");
 
     const cert = generateSelfSignedCert({ commonName: k.appName });

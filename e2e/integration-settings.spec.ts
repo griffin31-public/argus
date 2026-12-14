@@ -94,3 +94,32 @@ test("the Permissions panel lists each granted and missing Graph permission", as
   // Missing permissions come first.
   await expect(table.locator("li[data-permission]").first()).toHaveAttribute("data-permission", "Policy.ReadWrite.ConditionalAccess");
 });
+
+test("Drift asks which app to run on, Reporting by default", async ({ page }) => {
+  const response = (data: unknown) => ({ json: { success: true, data } });
+  let choice = "reporting";
+  const puts: unknown[] = [];
+  await page.route("**/api/integrations/microsoft365-drift/app", async (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as { app: string };
+      puts.push(body);
+      choice = body.app;
+    }
+    await route.fulfill(response({ app: choice }));
+  });
+  await page.route("**/api/vault", (route) => route.fulfill(response({
+    masterKeyPresent: true, configured: false, authMode: "none", entries: [],
+    apps: { "microsoft365-drift": { configured: false, authMode: "none" } },
+  })));
+
+  await page.goto("/settings/integrations?open=drift");
+  await expect(page.getByTestId("drift-app-choice")).toHaveValue("reporting");
+  await expect(page.getByTestId("drift-needs-reporting")).toContainText("Connect the Microsoft 365 Reporting app first");
+  await expect(page.getByTestId("drift-seg-advanced")).toHaveCount(0);
+
+  await page.getByTestId("drift-app-choice").selectOption("dedicated");
+  await expect(page.getByTestId("drift-app-choice")).toHaveValue("dedicated");
+  expect(puts).toEqual([{ app: "dedicated" }]);
+  await expect(page.getByTestId("drift-needs-reporting")).toHaveCount(0);
+  await expect(page.getByTestId("drift-seg-advanced")).toBeVisible();
+});

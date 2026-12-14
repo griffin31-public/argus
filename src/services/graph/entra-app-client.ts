@@ -582,7 +582,8 @@ export function createEntraAppClient(
 
       const before = await testConnection(deps);
       const missing = before.steps.permissions.missing;
-      if (missing.length === 0) return { granted: [], stillMissing: [] };
+      // ok is also false when the companion service principal is missing or short of scopes.
+      if (missing.length === 0 && before.steps.permissions.ok) return { granted: [], stillMissing: [] };
 
       const graphSpRes = await client
         .api("/servicePrincipals")
@@ -600,27 +601,57 @@ export function createEntraAppClient(
         throw new GraphApiError("Could not resolve service principals — grant Application.Read.All first.");
       }
 
+      const assign = async (principalId: string, toGrant: { id: string; value: string }[], on: string) => {
+        const done: string[] = [];
+        for (const role of toGrant) {
+          try {
+            await client.api(`/servicePrincipals/${principalId}/appRoleAssignments`).post({
+              principalId,
+              resourceId: graphSp.id,
+              appRoleId: role.id,
+            });
+            done.push(role.value);
+          } catch (err) {
+            const e = err as { statusCode?: number; message?: string; body?: string };
+            if (isAlreadyAssignedError(e.statusCode, e.message ?? e.body)) {
+              done.push(role.value);
+            } else {
+              throw new GraphApiError(
+                `Failed to grant ${role.value} on ${on}. Re-deploy via Quick Setup or grant admin consent in Entra.${e.message ? ` (${e.message})` : ""}`,
+                { graphStatus: e.statusCode, requestId: requestIdFromError(err), cause: err },
+              );
+            }
+          }
+        }
+        return done;
+      };
+
       const roles = mapScopesToRoleIds(graphSp.appRoles ?? [], missing);
-      const granted: string[] = [];
-      for (const role of roles) {
-        try {
-          await client.api(`/servicePrincipals/${appSp.id}/appRoleAssignments`).post({
-            principalId: appSp.id,
-            resourceId: graphSp.id,
-            appRoleId: role.id,
-          });
-          granted.push(role.value);
-        } catch (err) {
-          const e = err as { statusCode?: number; message?: string; body?: string };
-          if (isAlreadyAssignedError(e.statusCode, e.message ?? e.body)) {
-            granted.push(role.value);
-          } else {
+      const granted = await assign(appSp.id, roles, `the ${profile.label} app`);
+
+      // Microsoft's companion service principal (UTCM for drift): create it if missing, then grant its read scopes.
+      const companion = opts.companionSp;
+      if (companion) {
+        const companionScopes = await companion.requiredScopes();
+        const found = await client
+          .api("/servicePrincipals")
+          .filter(`appId eq '${companion.appId.replace(/'/g, "''")}'`)
+          .select("id,appRoles")
+          .get();
+        let companionSpId = found?.value?.[0]?.id;
+        if (!companionSpId) {
+          try {
+            const created = (await client.api("/servicePrincipals").post({ appId: companion.appId })) as { id?: string };
+            companionSpId = created?.id;
+          } catch (err) {
             throw new GraphApiError(
-              `Failed to grant ${role.value} on the ${profile.label} app. Re-deploy via Quick Setup or grant admin consent in Entra.${e.message ? ` (${e.message})` : ""}`,
-              { graphStatus: e.statusCode, requestId: requestIdFromError(err), cause: err },
+              `Could not create Microsoft's ${companion.label} service principal (${companion.appId}). The app needs Application.ReadWrite.All for that, or create it once in Entra.${err instanceof Error ? ` (${err.message})` : ""}`,
+              { requestId: requestIdFromError(err), cause: err },
             );
           }
         }
+        if (!companionSpId) throw new GraphApiError(`Microsoft's ${companion.label} service principal could not be created.`);
+        await assign(companionSpId, mapScopesToRoleIds(graphSp.appRoles ?? [], companionScopes), companion.label);
       }
 
       let manifestError: string | undefined;

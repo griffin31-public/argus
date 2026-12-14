@@ -45,6 +45,8 @@ describe("drift app profile, vault hygiene and seed", () => {
   test("is its own dedicated app with drift_ vault keys and seeded integration row", () => {
     seed();
     expect(integrationsDao.findByProvider("microsoft365-drift")?.status).toBe("disconnected");
+    // This file covers drift on its own app; tests/drift-app-choice.test.ts covers the Reporting app.
+    integrationsDao.upsert("microsoft365-drift", { config: { app: "dedicated" } });
     expect(dedicatedApp("microsoft365-drift")).toBe(driftApp);
     expect(DEDICATED_APPS).toContain(driftApp);
     expect(appVaultKeys(DRIFT_APP).clientId).toBe("drift_clientId");

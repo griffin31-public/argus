@@ -2,7 +2,7 @@ import { z } from "zod";
 import { GraphApiError, ValidationError } from "@/lib/errors";
 import { isGraphNextLink, type GraphTransport } from "./client";
 import { TCM_TYPE } from "@/plugins/yaml-drift-packs";
-import { driftApp } from "./drift-client";
+import { activeDriftApp } from "./drift-client";
 
 /**
  * Microsoft Graph Tenant Configuration Management (TCM, v1.0):
@@ -103,7 +103,7 @@ export interface TcmDeps {
   getOne?: (path: string) => Promise<unknown>;
 }
 
-const liveGetOne = async (path: string) => (await driftApp.transport.getOne(path)).data;
+const liveGetOne = async (path: string) => (await activeDriftApp().transport.getOne(path)).data;
 
 /** OData string literal: single quotes doubled. */
 const odataString = (s: string) => `'${s.replace(/'/g, "''")}'`;
@@ -119,7 +119,7 @@ function parseAll<T>(schema: z.ZodType<T>, rows: unknown[], what: string): T[] {
 const parseOne = <T>(schema: z.ZodType<T>, row: unknown, what: string): T => parseAll(schema, [row], what)[0];
 
 async function list<T>(schema: z.ZodType<T>, path: string, what: string, deps: TcmDeps): Promise<T[]> {
-  const { value } = await (deps.transport ?? driftApp.transport).get<unknown>(path);
+  const { value } = await (deps.transport ?? activeDriftApp().transport).get<unknown>(path);
   return parseAll(schema, value, what);
 }
 
@@ -181,10 +181,10 @@ export interface TcmWriter {
 }
 
 const liveWriter: TcmWriter = {
-  post: async (path, body) => (await driftApp.transport.post(path, body)).data,
-  patch: async (path, body) => (await driftApp.transport.patch(path, body)).data,
+  post: async (path, body) => (await activeDriftApp().transport.post(path, body)).data,
+  patch: async (path, body) => (await activeDriftApp().transport.patch(path, body)).data,
   delete: async (path) => {
-    await driftApp.transport.delete(path);
+    await activeDriftApp().transport.delete(path);
   },
 };
 

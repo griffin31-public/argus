@@ -2,7 +2,7 @@ import { vaultService } from "@/services/vault/vault";
 import { integrationsDao } from "@/db/dao/integrations";
 import { clearTokenCache } from "@/services/graph/auth";
 import { resetGraphClient } from "@/services/graph/client";
-import { DEDICATED_APPS } from "@/services/graph/dedicated-apps";
+import { ALL_APP_CLIENTS, DEDICATED_APPS, dedicatedApp } from "@/services/graph/dedicated-apps";
 import { appVaultKeys } from "@/services/graph/entra-apps";
 import { hasMasterKey } from "@/config/env";
 import { ok, fail } from "@/lib/api";
@@ -28,11 +28,11 @@ export async function GET() {
       automationConfigured: vaultService.isAutomationConfigured(),
       automationAuthMode: vaultService.automationAuthMode(),
       apps: Object.fromEntries(
-        DEDICATED_APPS.map((a) => [
+        DEDICATED_APPS.map((a) => [a, dedicatedApp(a.profile.provider) ?? a]).map(([a, active]) => [
           a.profile.provider,
           {
-            configured: vaultService.isAppConfigured(a.profile.vaultPrefix),
-            authMode: vaultService.appAuthMode(a.profile.vaultPrefix),
+            configured: vaultService.isAppConfigured(active.profile.vaultPrefix),
+            authMode: vaultService.appAuthMode(active.profile.vaultPrefix),
           },
         ]),
       ),
@@ -70,7 +70,7 @@ export async function PUT(req: Request) {
       clearTokenCache();
       resetGraphClient();
     }
-    for (const app of DEDICATED_APPS) {
+    for (const app of ALL_APP_CLIENTS) {
       const keys = appCredentialKeys(app.profile.vaultPrefix);
       if (Object.keys(updates).some((k) => keys.has(k) || k === "tenantId")) {
         app.clearTokenCache();

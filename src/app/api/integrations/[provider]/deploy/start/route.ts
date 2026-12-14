@@ -8,7 +8,7 @@ import {
   startAutomationDeploySession,
   setAutomationDeployAuthorizeUrl,
 } from "@/services/graph/automation-provisioner";
-import { dedicatedApp } from "@/services/graph/dedicated-apps";
+import { dedicatedApp, isSharedApp } from "@/services/graph/dedicated-apps";
 import { ok, fail } from "@/lib/api";
 import { ValidationError } from "@/lib/errors";
 
@@ -37,6 +37,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
     const app = dedicatedApp(provider);
     if (app) {
+      if (isSharedApp(app)) throw new ValidationError("Drift Monitoring runs on the Reporting app. Choose \"Its own Drift Monitoring app\" in its settings to set up a separate app.");
       // The sender-mailbox limit is a Reporting app setting only.
       if (parsed.data.mode === "scope") throw new ValidationError("The sender-mailbox limit applies to the Reporting app");
       const session = await startAutomationDeploySession({

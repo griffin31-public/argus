@@ -25,6 +25,7 @@ import { authorizeWindow, openAuthorizeWindow } from "@/lib/authorize-popup";
 import { GraphPermissionsTable } from "@/components/graph-permissions-table";
 import { HighRiskNote } from "@/components/high-risk";
 import { AGENTS_APP, AUTOMATION_APP, DRIFT_APP } from "@/services/graph/entra-apps";
+import { REPORTING_SETTINGS } from "@/lib/integration-settings";
 
 /** Automation, AI Agents and Drift Monitoring share the controls for their dedicated Entra apps. */
 const VARIANTS = {
@@ -148,6 +149,10 @@ export function DedicatedIntegration({
   const [replaceApp, setReplaceApp] = useState(false);
   const [scopeMode, setScopeMode] = useState<"all" | "active">("all");
   const [advAuthMode, setAdvAuthMode] = useState<"certificate" | "secret">("certificate");
+  // Drift only: run on the Reporting app or on its own app.
+  const [driftAppChoice, setDriftAppChoice] = useState<"reporting" | "dedicated" | null>(null);
+  const [savingChoice, setSavingChoice] = useState(false);
+  const shared = variant === "drift" && driftAppChoice === "reporting";
 
   const [status, setStatus] = useState<ConnStatus>("disconnected");
   const [configured, setConfigured] = useState(false);
@@ -194,12 +199,14 @@ export function DedicatedIntegration({
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
 
   const refreshState = useCallback(async () => {
-    const [vaultRes, intRes, certRes, auditRes] = await Promise.all([
+    const [vaultRes, intRes, certRes, auditRes, appRes] = await Promise.all([
       fetch("/api/vault").then((r) => r.json()),
       fetch("/api/integrations").then((r) => r.json()),
       fetch(`/api/integrations/${PROVIDER}/cert`).then((r) => r.json()),
       fetch(`/api/integrations/${PROVIDER}/audit`).then((r) => r.json()),
+      variant === "drift" ? fetch(`/api/integrations/${PROVIDER}/app`).then((r) => r.json()) : null,
     ]);
+    if (appRes?.success) setDriftAppChoice(appRes.data.app);
     if (!vaultRes.success || !intRes.success) throw new Error("Could not load connection details");
     if (vaultRes.success) {
       setKeyMissing(!vaultRes.data.masterKeyPresent);
@@ -224,7 +231,7 @@ export function DedicatedIntegration({
     if (certRes.success) setCertInfo(certRes.data);
     if (auditRes.success) setAuditLog(auditRes.data);
     setReady(true);
-  }, [PROVIDER]);
+  }, [PROVIDER, variant]);
 
   const refreshPage = useCallback(async () => {
     setLoadError(false);
@@ -312,6 +319,26 @@ export function DedicatedIntegration({
       setTestResult({ ok: false, message: "Could not complete the connection test. Try again." });
     } finally {
       setTesting(false);
+    }
+  }
+
+  async function chooseDriftApp(app: "reporting" | "dedicated") {
+    setSavingChoice(true);
+    try {
+      const res = await fetch(`/api/integrations/${PROVIDER}/app`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ app }),
+      });
+      const body = await res.json();
+      if (!body.success) {
+        toast.push(body.error?.message ?? "Could not change the app", "danger");
+        return;
+      }
+      setTestResult(null);
+      await refreshPage();
+    } finally {
+      setSavingChoice(false);
     }
   }
 
@@ -444,13 +471,33 @@ export function DedicatedIntegration({
           </p>
           )}
             <div className="space-y-4 p-5">
+              {variant === "drift" && driftAppChoice && (
+                <div className="max-w-sm space-y-1">
+                  <Label htmlFor="drift-app-choice">Run drift on</Label>
+                  <Select
+                    id="drift-app-choice"
+                    value={driftAppChoice}
+                    disabled={savingChoice || Boolean(deploySession && ["awaiting_login", "running"].includes(deploySession.phase))}
+                    onChange={(e) => void chooseDriftApp(e.target.value as "reporting" | "dedicated")}
+                    data-testid="drift-app-choice"
+                  >
+                    <option value="reporting">The Microsoft 365 Reporting app</option>
+                    <option value="dedicated">Its own Drift Monitoring app</option>
+                  </Select>
+                  <p className="text-xs text-fg-muted">
+                    {shared
+                      ? "One app to manage. The Reporting app also gets ConfigurationMonitoring.ReadWrite.All, so every report token can manage configuration monitors."
+                      : "Least privilege: a separate Entra app with its own certificate holds the configuration-monitoring scope."}
+                  </p>
+                </div>
+              )}
               <h3 className="text-sm font-semibold text-fg">{configured ? "Manage connection" : "Set up connection"}</h3>
               {configured && !deploySession ? (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-fg">
-                        {configInfo.appDisplayName ?? v.appName}
+                        {configInfo.appDisplayName ?? (shared ? "Microsoft 365 Reporting app" : v.appName)}
                       </p>
                       <p className="mt-0.5 text-xs text-fg-muted">
                         {authMode === "certificate"
@@ -461,7 +508,7 @@ export function DedicatedIntegration({
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      {(configInfo.missingScopes?.length ?? 0) > 0 && (
+                      {((configInfo.missingScopes?.length ?? 0) > 0 || (shared && status !== "connected")) && (
                         <Button
                           type="button"
                           variant="outline"
@@ -469,7 +516,7 @@ export function DedicatedIntegration({
                           disabled={granting}
                           onClick={() => void grantMissing()}
                         >
-                          {granting ? "Granting…" : `Grant Missing (${configInfo.missingScopes?.length})`}
+                          {granting ? "Granting…" : `Grant Missing (${configInfo.missingScopes?.length ?? 0})`}
                         </Button>
                       )}
 
@@ -490,6 +537,13 @@ export function DedicatedIntegration({
                     </LinkButton>
                   </div>
                 </div>
+              ) : ready && shared ? (
+                <p className="text-xs text-fg-muted" data-testid="drift-needs-reporting">
+                  Connect the Microsoft 365 Reporting app first. Drift then runs on it: no second app or certificate.{" "}
+                  <Link href={REPORTING_SETTINGS} className="font-medium text-primary hover:underline">
+                    Set up Reporting
+                  </Link>
+                </p>
               ) : ready && !deploySession ? (
                 <div className="space-y-4">
                   {v.scopeNote ? (
@@ -654,7 +708,7 @@ export function DedicatedIntegration({
           />
         )}
         </PanelButton>}
-        <PanelButton label="Advanced settings" subtitle="App credentials and certificate" testId={`${variant === "automation" ? "auto" : variant}-seg-advanced`}>
+        {!shared && <PanelButton label="Advanced settings" subtitle="App credentials and certificate" testId={`${variant === "automation" ? "auto" : variant}-seg-advanced`}>
           {configured && <div className="space-y-2">
             {!replaceApp ? <Button variant="outline" size="sm" onClick={() => setReplaceApp(true)}>Replace app…</Button> : <>
               <p className="text-xs text-warning">This creates a new Entra app and replaces the connection when setup finishes.</p>
@@ -805,7 +859,7 @@ export function DedicatedIntegration({
               )}
             </div>
           </CardContent>
-        </PanelButton>
+        </PanelButton>}
       </div>
     </>
   );
