@@ -1,5 +1,6 @@
 {
   "requests": [
+    "GET /security/secureScoreControlProfiles",
     "GET /security/secureScores?$top=7"
   ],
   "count": 62,
@@ -17,6 +18,8 @@
     "deviceControls": 4,
     "appsControls": 0,
     "infrastructureControls": 0,
+    "controlsWithPointsLeft": 2,
+    "pointsAvailable": 26,
     "activeUsers": 42,
     "licensedUsers": 50,
     "enabledServices": "HasExchange, HasSharePoint",
@@ -25,41 +28,45 @@
   },
   "rows": [
     {
-      "category": "Apps",
-      "control": "AdminConsentWorkflow",
-      "score": 0,
-      "description": "—"
+      "category": "Data",
+      "control": "DLPEnabled",
+      "title": "Apply Data Loss Prevention policies",
+      "score": 2.5,
+      "maxScore": 20,
+      "pointsLeft": 18,
+      "userImpact": "Moderate",
+      "description": "—",
+      "remediation": "You can create and manage data loss prevention policies in the Policies page of the compliance portal. You can create and manage data loss prevention policies in the Policies page of the compliance portal. You can create and manage data loss prevention policies in the Policies page of the compliance portal.",
+      "actionUrl": "—"
     },
     {
       "category": "Identity",
       "control": "BlockLegacyAuthentication",
+      "title": "Enable policy to block legacy authentication",
       "score": 0,
-      "description": "—"
-    },
-    {
-      "category": "Data",
-      "control": "DLPEnabled",
-      "score": 2.5,
-      "description": "—"
+      "maxScore": 8,
+      "pointsLeft": 8,
+      "userImpact": "Moderate",
+      "description": "—",
+      "remediation": "Create a Conditional Access policy that blocks legacy authentication . Sign in to the Microsoft Entra admin center. Create the policy in report-only mode first.",
+      "actionUrl": "https://entra.microsoft.com/#view/ca"
     },
     {
       "category": "Device",
       "control": "IntuneCompliance",
+      "title": "—",
       "score": 4,
-      "description": "—"
-    },
-    {
-      "category": "Identity",
-      "control": "MFARegistrationV2",
-      "score": 9,
-      "description": "—"
+      "maxScore": "unknown",
+      "pointsLeft": "unknown",
+      "userImpact": "—",
+      "description": "—",
+      "remediation": "—",
+      "actionUrl": "—"
     }
   ],
   "rowKeys": [
-    "AdminConsentWorkflow",
-    "BlockLegacyAuthentication",
     "DLPEnabled",
-    "IntuneCompliance",
-    "MFARegistrationV2"
+    "BlockLegacyAuthentication",
+    "IntuneCompliance"
   ]
 }

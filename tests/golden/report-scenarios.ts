@@ -319,6 +319,14 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         },
         { id: "ss-0", currentScore: 64.2, maxScore: 120.4, createdDateTime: "2026-06-13T00:00:00Z" },
       ],
+      // No profile for IntuneCompliance (points left unknown); MFARegistrationV2 is at its maximum; one
+      // profile is deprecated; one remediation is long HTML and gets cut after a full sentence.
+      "/security/secureScoreControlProfiles": [
+        { id: "MFARegistrationV2", title: "Ensure all users can complete multifactor authentication", maxScore: 9, userImpact: "Moderate", remediation: "<p>Register users for MFA.</p>", actionUrl: "https://entra.microsoft.com/#view/mfa" },
+        { id: "BlockLegacyAuthentication", title: "Enable policy to block legacy authentication", maxScore: 8, userImpact: "Moderate", deprecated: false, remediation: "<p>Create a Conditional Access policy that blocks <b>legacy authentication</b>.</p><ol><li>Sign in to the Microsoft Entra admin center.</li><li>Create the policy in report-only mode first.</li></ol>", actionUrl: "https://entra.microsoft.com/#view/ca" },
+        { id: "DLPEnabled", title: "Apply Data Loss Prevention policies", maxScore: 20, userImpact: "Moderate", remediation: `${"You can create and manage data loss prevention policies in the Policies page of the compliance portal. ".repeat(6)}Then review the alerts.` },
+        { id: "AdminConsentWorkflow", title: "Turn on the admin consent workflow", maxScore: 1.5, userImpact: "Low", deprecated: true, remediation: "Old control." },
+      ],
     },
   },
   "risk-detections": {

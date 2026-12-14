@@ -8,6 +8,7 @@ All notable changes to Argus are documented here. Format follows
 
 ### Changed
 - **Device Compliance** lists devices in grace period, conflict or error beside noncompliant ones, shows what Intune reports on each device (encryption off, jailbroken, a reported threat, no recent check-in) and gives a fix for each state. The failing policy setting itself would need `DeviceManagementConfiguration.Read.All`, which the report does not request.
+- **Secure Score** joins each control to Microsoft's control profile, lists the controls with the most points still available first (fully earned and deprecated controls left out), and shows the control's title, Microsoft's remediation text and the page to act on. Same `SecurityEvents.Read.All` scope.
 
 ## [0.7.0] — 2026-12-13
 

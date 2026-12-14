@@ -46,6 +46,7 @@ export const GRAPH_ROUTES: GraphRoute[] = [
   { path: "/roleManagement/directory/roleAssignments", types: ["UnifiedRoleAssignment"] },
   { path: "/roleManagement/directory/roleEligibilityScheduleInstances", types: ["UnifiedRoleEligibilityScheduleInstance"] },
   { path: "/security/alerts_v2", types: ["SecurityNamespace.Alert"] },
+  { path: "/security/secureScoreControlProfiles", types: ["SecureScoreControlProfile"], noSelect: "documented query options are $count, $filter, $skip and $top only" },
   { path: "/security/secureScores", types: ["SecureScore"] },
   { path: "/servicePrincipals/{id}", types: ["ServicePrincipal"] },
   { path: "/subscribedSkus", types: ["SubscribedSku"] },
