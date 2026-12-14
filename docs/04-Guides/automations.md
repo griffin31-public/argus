@@ -87,17 +87,17 @@ Intune device retire, expired app secret removal and ownerless-group owner assig
 | External Mailbox Forwarding Rule Remediation | security | medium | Disables inbox rules forwarding outside verified domains | Re-enable rule | No |
 | Unverified OAuth2 Phishing Consent Revocation | security | medium | Deletes high-risk delegated grants | Re-create grant | No |
 | Entra Tenant Authorization Policy Guardrail | identity | high | Keeps `authorizationPolicy` settings (app and tenant creation, guest invitations, MSOnline); does not change consent | Previous settings | No |
-| Stale & Unredeemed B2B Guest Cleanup | identity | medium | Disables stale and unredeemed B2B guests; delete mode only removes guests that are already disabled | Re-enable / restore | No |
+| Stale & Unredeemed B2B Guest Cleanup | identity | medium | Disables unredeemed B2B invitations and accepted guests with no sign-in for N days; lists guests with unknown activity for review; delete mode only removes guests that are already disabled | Re-enable / restore | No |
 | Disabled User License & Group Reclaim | licensing | medium | Removes named direct licenses from disabled users; group removal is opt-in | Re-assign licenses | No |
 | Dormant Premium & Add-On License Reclaim | licensing | medium | Removes add-on SKUs from inactive users | Re-assign | No |
-| Privileged Tier-0 Role Drift Guard | governance | high | Removes unapproved standing role assignments; keeps two approved Global Admins and skips PIM activations | Re-assign | No |
+| Privileged Tier-0 Role Drift Guard | governance | high | Removes unapproved standing Tier-0 role assignments; lists unapproved PIM-eligible ones for review; keeps two approved Global Admins and skips PIM activations | Re-assign | No |
 | Expired App Secret Cleanup & Owner Enforcement | governance | medium | Removes expired client secrets; assigns a fallback owner to ownerless App Registrations | Owner change reversible; secret removal has no rollback | Yes — secret removal |
 | Ownerless M365 Group & Team Custodian Assignment | governance | low | Assigns an active member or a verified fallback owner to ownerless groups and teams | None (hand over manually) | Yes — owner assignment |
 | Stale Intune & Entra Device Lifecycle Hygiene | devices | medium | Retires stale Intune devices when a threshold is set (off by default); reports stale Entra devices without deleting them | None for Intune retire; Entra findings are report-only | Yes — Intune retire |
 | Leaver Offboarding (Leave Date) | identity | high | Disables sign-in and revokes sessions once `employeeLeaveDateTime` passed (plus grace days) | Re-enable sign-in | No |
-| Inactive Member Account Disable | identity | high | Disables cloud members with no sign-in for N days (default 90) | Re-enable | No |
+| Inactive Member Account Disable | identity | high | Disables cloud members with no sign-in for N days (default 90); lists enabled accounts with no sign-in recorded for review | Re-enable | No |
 | Disabled Account Cleanup (Soft-Delete) | identity | high | Soft-deletes disabled accounts idle N days (default 180); objects stay restorable 30 days | Restore from the 30-day recycle bin | No |
-| Joiner / Mover Group Sync | governance | medium | Adds members per `attribute=value => groupId` rules; removal is opt-in; refuses role-assignable and mail-enabled groups | Inverse membership | No |
+| Joiner / Mover Group Sync | governance | medium | Adds members per `attribute=value => groupId` rules; removal is opt-in (otherwise members who no longer match are listed); refuses role-assignable and mail-enabled groups | Inverse membership | No |
 | Minimum OS Version Device Group | devices | low | Keeps devices below the per-platform minimum OS in an "Argus - Unsupported OS Devices" group; removes upgraded ones; exempt devices by name | Inverse membership | No |
 
 19 built-in automations, each a YAML file in `automations/` that wires the shared tools in `src/plugins/tools/` (loader: `src/plugins/yaml-automations.ts`; catalog order: `BUILTIN_AUTOMATION_ORDER` in `src/services/automations/registry.ts`). `bun run plugin:new <id> --kind=automation` scaffolds a new one.
