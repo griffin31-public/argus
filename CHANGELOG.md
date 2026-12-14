@@ -6,6 +6,25 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+- **Reports retired from new jobs:** Teams User Activity (`teams-user-activity`, adoption rather
+  than a problem; License Reclamation covers the cost side), Custom Security Attribute Audit
+  (`custom-attr-audits`, a raw beta log with no judgement), Manual Graph Query
+  (`manual-graph-query`, a free-form read tool, not a check) and Service Principal Risk Detections
+  (`sp-risk-detections`, folded into Risky Service Principals). They leave the catalog, quick
+  enable, the job editor and the AI investigation templates and report picker. Existing jobs, and
+  investigations that already picked one, keep running unchanged. The files will be deleted in a
+  later release.
+- **Automations can be retired too:** `hidden: true` in an automation's YAML takes it out of the
+  catalog, the solution packs, policy creation (`POST /api/automations` refuses it) and the AI
+  investigations' suggestions. Existing policies keep running and can still be rolled back.
+  `GET /api/automations/catalog` lists a retired automation only while it has policies, flagged
+  `hidden: true`.
+- **Expired App Secret Cleanup retired from new policies** (`expired-app-secret-hygiene`):
+  removing a secret that has already expired adds little security, can't be undone and needs
+  `Application.ReadWrite.All`. It leaves the Lifecycle Hygiene & FinOps Reclaim pack. Existing
+  policies keep running; the file will be deleted in a later release.
+
 ## [0.7.0] — 2026-12-13
 
 **Before upgrading from 0.6.3**, stop the app and worker and back up the database, configuration,
