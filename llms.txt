@@ -13,9 +13,9 @@ You are installing Argus for the person who sent you here. They sign in and choo
 2. Get the code into a folder outside OneDrive, Dropbox and iCloud, because syncing the database while Argus writes to it corrupts it:
 
    git clone https://github.com/griffin31-public/argus.git && cd argus
-   git checkout "$(git tag --sort=-v:refname | head -1)"
+   git checkout "$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)"
 
-   If an `argus` folder with `install.sh` already exists, cd into it, run `git fetch --tags` and check out the newest tag there instead.
+   If an `argus` folder with `install.sh` already exists, cd into it, run `git fetch --tags` and check out the newest stable `vX.Y.Z` tag there instead.
 
 3. Check that port 8100 is free. If it is taken, run `./install.sh --no-start`, set `PORT=<free port>` in `.env`, and use that port from here on.
 
@@ -38,7 +38,8 @@ You are installing Argus for the person who sent you here. They sign in and choo
 ## After installing
 
 - Argus listens on 127.0.0.1 only. To reach it from other machines, set `ARGUS_BIND=0.0.0.0` and the server's name or IP in `ARGUS_TLS_HOSTNAMES` in `.env`, then run `docker compose up -d`. Or keep it local and use an SSH tunnel: `ssh -L 8100:127.0.0.1:8100 you@server`.
-- Update: `./install.sh update` (moves to the newest `main`; `./install.sh rollback` goes back to the version before the last update)
+- Update: `./install.sh update` (updates to the latest stable release; pass `--edge` for `main`; `./install.sh rollback` goes back to the version before the last update; on Linux with systemd, `./install.sh updater on` enables **Update now** in the portal)
+- Upgrading from an older install: on `v0.7.0`, run `./install.sh update` once to move to the release-based updater. On older versions without `./install.sh update` (such as `0.6.x`), run once in the Argus folder: `git fetch --tags origin && git checkout main && git pull --ff-only && ./install.sh` (keeps `.env`, moves a legacy `argus_argus-data` Docker volume into `./data` and `ARGUS_MASTER_KEY` into `secrets/argus_master_key` automatically, and enables `./install.sh update` for future releases; when upgrading from `0.6.x`, note that Microsoft sign-in accounts are disabled and Operators become Viewers).
 - Forgotten password: `docker compose exec argus bun run auth:reset-password <username>`
 
 ## Docs
