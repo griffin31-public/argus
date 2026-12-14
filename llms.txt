@@ -38,7 +38,7 @@ You are installing Argus for the person who sent you here. They sign in and choo
 ## After installing
 
 - Argus listens on 127.0.0.1 only. To reach it from other machines, set `ARGUS_BIND=0.0.0.0` and the server's name or IP in `ARGUS_TLS_HOSTNAMES` in `.env`, then run `docker compose up -d`. Or keep it local and use an SSH tunnel: `ssh -L 8100:127.0.0.1:8100 you@server`.
-- Update: `git fetch --tags && git checkout <new tag> && ./install.sh`
+- Update: `./install.sh update` (moves to the newest `main`; `./install.sh rollback` goes back to the version before the last update)
 - Forgotten password: `docker compose exec argus bun run auth:reset-password <username>`
 
 ## Docs
