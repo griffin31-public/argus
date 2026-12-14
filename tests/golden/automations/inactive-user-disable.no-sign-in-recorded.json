@@ -1,0 +1,113 @@
+{
+  "params": {
+    "inactivityDays": 90,
+    "excludedUserUpns": [
+      "kiosk@contoso.example"
+    ]
+  },
+  "reads": [
+    "GET /roleManagement/directory/roleAssignments?$select=principalId",
+    "GET /roleManagement/directory/roleEligibilityScheduleInstances?$select=principalId",
+    "GET /groups?$filter=isAssignableToRole eq true&$select=id",
+    "GET /users?$filter=accountEnabled eq true and userType eq 'Member'&$select=id,userPrincipalName,onPremisesSyncEnabled,createdDateTime,signInActivity&$top=999"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 5,
+    "summary": "1 member account(s) inactive ≥ 90 days; 3 enabled account(s) with no sign-in recorded (accounts created in the last 90 days left out), listed for review and not disabled.",
+    "actions": [
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000161",
+        "targetLabel": "never@contoso.example",
+        "actionType": "report_never_signed_in_user",
+        "reason": "Enabled, no sign-in recorded (created 365 days ago). Argus did not disable it: confirm with the owner whether the account is needed, then disable or delete it by hand, or add it to Excluded User UPNs.",
+        "beforeState": {
+          "accountEnabled": true,
+          "lastActivity": null,
+          "createdDateTime": "2025-06-15T12:00:00.000Z"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000162",
+        "targetLabel": "never-sentinel@contoso.example",
+        "actionType": "report_never_signed_in_user",
+        "reason": "Enabled, no sign-in recorded (created 365 days ago). Argus did not disable it: confirm with the owner whether the account is needed, then disable or delete it by hand, or add it to Excluded User UPNs.",
+        "beforeState": {
+          "accountEnabled": true,
+          "lastActivity": "0001-01-01T00:00:00Z",
+          "createdDateTime": "2025-06-15T12:00:00.000Z"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000163",
+        "targetLabel": "no-created@contoso.example",
+        "actionType": "report_never_signed_in_user",
+        "reason": "Enabled, no sign-in recorded. Argus did not disable it: confirm with the owner whether the account is needed, then disable or delete it by hand, or add it to Excluded User UPNs.",
+        "beforeState": {
+          "accountEnabled": true,
+          "lastActivity": null,
+          "createdDateTime": null
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000166",
+        "targetLabel": "idle@contoso.example",
+        "actionType": "disable_inactive_user",
+        "reason": "No sign-in for 150 days (threshold 90d)",
+        "beforeState": {
+          "accountEnabled": true,
+          "lastActivity": "2026-01-16T12:00:00.000Z"
+        },
+        "plannedAfterState": {
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000166",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"idle@contoso.example\""
+        }
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "00000000-0000-4000-8000-000000000166",
+      "actionType": "disable_inactive_user",
+      "writes": [
+        {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000166",
+          "body": {
+            "accountEnabled": false
+          }
+        }
+      ],
+      "result": {
+        "afterState": {
+          "accountEnabled": false
+        },
+        "rollbackPayload": {
+          "method": "PATCH",
+          "path": "/users/00000000-0000-4000-8000-000000000166",
+          "body": {
+            "accountEnabled": true
+          },
+          "description": "Re-enable sign-in for \"idle@contoso.example\""
+        }
+      }
+    }
+  ]
+}

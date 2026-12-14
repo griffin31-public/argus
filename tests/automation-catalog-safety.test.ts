@@ -307,6 +307,15 @@ describe("user lifecycle automations never touch directory role holders", () => 
     });
   }
 
+  test("inactive-user-disable lists an old account with no sign-in recorded, never disables it", async () => {
+    const read = (p: string) => (bare(p) === "/users" ? [{ id: USER, userPrincipalName: "never@contoso.com", accountEnabled: true, createdDateTime: daysAgo(400) }] : undefined);
+    const def = getAutomation("inactive-user-disable")!;
+    const plan = await def.plan(fake(read).transport, defaultParamsForAutomation(def));
+    expect(plan.actions.map((a) => [a.targetId, a.actionType, a.reportOnly])).toEqual([[USER, "report_never_signed_in_user", true]]);
+    expect(plan.actions[0]!.reason).toContain("no sign-in recorded");
+    expect(await applyAll("inactive-user-disable", {}, read)).toEqual([]);
+  });
+
   test("a tenant without PIM (eligibility read fails) still plans", async () => {
     const actions = await planOf("inactive-user-disable", {}, (p) => {
       const b = bare(p);

@@ -64,6 +64,23 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
       params: { inactivityDays: 5, excludedUserUpns: [] },
       read: (p) => (bare(p) === "/users" ? enabledMembers : undefined),
     },
+    {
+      // No sign-in on record is listed for a person, never disabled: no sign-in data, Graph's
+      // 0001-01-01 "never", or no creation date. A new account and an excluded one are left out.
+      name: "no-sign-in-recorded",
+      params: { inactivityDays: 90, excludedUserUpns: ["kiosk@contoso.example"] },
+      read: (p) =>
+        bare(p) === "/users"
+          ? [
+              { id: g(161), userPrincipalName: "never@contoso.example", createdDateTime: daysAgo(365), signInActivity: null },
+              { id: g(162), userPrincipalName: "never-sentinel@contoso.example", createdDateTime: daysAgo(365), signInActivity: { lastSignInDateTime: "0001-01-01T00:00:00Z", lastNonInteractiveSignInDateTime: null } },
+              { id: g(163), userPrincipalName: "no-created@contoso.example" },
+              { id: g(164), userPrincipalName: "new-hire@contoso.example", createdDateTime: daysAgo(30) },
+              { id: g(165), userPrincipalName: "kiosk@contoso.example", createdDateTime: daysAgo(900) },
+              { id: g(166), userPrincipalName: "idle@contoso.example", createdDateTime: daysAgo(900), signInActivity: idle(150) },
+            ]
+          : undefined,
+    },
   ],
 
   "disabled-user-cleanup": [
