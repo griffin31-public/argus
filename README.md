@@ -57,11 +57,11 @@ Argus listens on this machine only. To reach it from other machines, pick the fi
 ## Updating
 
 ```bash
-./install.sh update     # update to the newest main
+./install.sh update     # update to the latest stable release
 ./install.sh rollback   # go back to the version before the last update
 ```
 
-The update builds while Argus keeps running, copies the database during a short stop, and goes back to the old version if the new one doesn't start. On a Linux server with systemd, `./install.sh updater on` adds an **Update now** button to the update panel in the portal. Details: [INSTALL.md → Updating](INSTALL.md#updating).
+The update checks out the latest release tag (`--edge` follows `main`), builds while Argus keeps running, copies the database during a short stop, and goes back to the old version if the new one doesn't start. On a Linux server with systemd, `./install.sh updater on` adds an **Update now** button to the update panel in the portal. Details: [INSTALL.md → Updating](INSTALL.md#updating).
 
 > **Upgrading from 0.6.x?** Read the [0.7.0 upgrade notes](CHANGELOG.md#070--2026-12-13) first: accounts that signed in with Microsoft are disabled and Operators become Viewers. Installs from before `./install.sh update` existed update once by hand, as [INSTALL.md](INSTALL.md#updating) shows.
 

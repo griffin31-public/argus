@@ -90,13 +90,15 @@ USER 1000:1000
 # listens on 127.0.0.1:8180 inside the container only.
 EXPOSE 8100
 
-# What this image runs, passed in by install.sh (git commit, its date, the branch).
+# What this image runs, passed in by install.sh (version, git commit, its date, the branch).
 # Last on purpose: a new commit doesn't throw away the cached layers above. Empty
 # when built some other way; the portal then says "Version unknown".
+ARG ARGUS_VERSION=""
 ARG ARGUS_COMMIT=""
 ARG ARGUS_COMMIT_DATE=""
 ARG ARGUS_BRANCH=""
-ENV ARGUS_COMMIT=${ARGUS_COMMIT} \
+ENV ARGUS_VERSION=${ARGUS_VERSION} \
+    ARGUS_COMMIT=${ARGUS_COMMIT} \
     ARGUS_COMMIT_DATE=${ARGUS_COMMIT_DATE} \
     ARGUS_BRANCH=${ARGUS_BRANCH}
 

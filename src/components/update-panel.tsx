@@ -8,6 +8,7 @@ import { RelativeTime } from "@/components/ui/relative-time";
 import { IconCheck, IconCopy } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import type { UpdateView } from "@/services/update/view";
+import type { ReleaseCategory, UpdateHighlightCategory } from "@/services/update/releases";
 
 const REPO_URL = "https://github.com/griffin31-public/argus";
 const COMMAND = "./install.sh update";
@@ -23,12 +24,15 @@ export function formatBuildDate(iso: string | null | undefined): string | null {
 }
 
 /** The sidebar's one line: what runs, and whether an update waits (admins). */
-export function updateLineLabel(view: UpdateView | null): { text: string; badge: string | null } {
+export function updateLineLabel(view: UpdateView | null): { text: string; badge: string | null; urgent?: boolean } {
   const date = formatBuildDate(view?.build.date);
-  const text = date ? `Updated ${date}` : "Version unknown";
+  const text = view?.build.version ?? (date ? `Updated ${date}` : "Version unknown");
   if (!view?.admin) return { text, badge: null };
   if (view.status?.state === "running" || view.requested) return { text, badge: "Updating" };
-  if (view.check?.last?.state === "available") return { text, badge: "Update" };
+  if (view.check?.last?.state === "available") {
+    if (view.check.last.hasSecurity) return { text, badge: "Security", urgent: true };
+    return { text, badge: "Update" };
+  }
   return { text, badge: null };
 }
 
@@ -43,19 +47,22 @@ async function api(body?: object): Promise<UpdateView> {
   return json.data;
 }
 
-const STEPS: { title: string; hint: (v: UpdateView) => string }[] = [
-  { title: "Download the changes", hint: () => "From main on GitHub. Your settings and secrets stay as they are." },
-  { title: "Build the new version", hint: () => "Argus keeps running while it builds." },
-  { title: "Stop Argus and back up the database", hint: () => "Argus is offline from here, for about a minute." },
+const STEPS: { title: (v: UpdateView) => string; hint: (v: UpdateView) => string }[] = [
   {
-    title: "Start the new version",
+    title: (v) => `Download ${v.check?.last?.latestVersion ?? "the latest release"}`,
+    hint: () => "From GitHub Releases. Your settings and secrets stay as they are.",
+  },
+  { title: () => "Build the new version", hint: () => "Argus keeps running while it builds." },
+  { title: () => "Stop Argus and back up the database", hint: () => "Argus is offline from here, for about a minute." },
+  {
+    title: () => "Start the new version",
     hint: (v) => {
       const n = v.check?.last?.migrations ?? 0;
       if (n === 0) return "No database changes.";
       return `Updates the database: ${n} ${n === 1 ? "change" : "changes"}, which can't be undone without the backup.`;
     },
   },
-  { title: "Check Argus is healthy", hint: () => "The new version answers, and you can sign in." },
+  { title: () => "Check Argus is healthy", hint: () => "The new version answers, and you can sign in." },
 ];
 
 /** Inline `**bold**` and `code` from the changelog, rendered as text (never as HTML). */
@@ -133,17 +140,58 @@ function Steps({ view, current, failedAt }: { view: UpdateView; current?: number
       {STEPS.map((s, i) => {
         const n = i + 1;
         const state = failedAt === n ? "failed" : current === undefined ? "todo" : n < current ? "done" : n === current ? "now" : "todo";
+        const title = s.title(view);
         return (
-          <li key={s.title} className={cn("flex gap-3 px-4 py-3", i > 0 && "border-t border-border-subtle")} data-state={state}>
+          <li key={title} className={cn("flex gap-3 px-4 py-3", i > 0 && "border-t border-border-subtle")} data-state={state}>
             <span className="flex-none pt-0.5"><StepIcon state={state} /></span>
             <div className="min-w-0">
-              <p className={cn("text-sm", state === "now" && "font-medium")}>{s.title}</p>
+              <p className={cn("text-sm", state === "now" && "font-medium")}>{title}</p>
               <p className="text-[13px] text-fg-muted">{s.hint(view)}</p>
             </div>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+const CATEGORY_BAR: Record<ReleaseCategory, string> = {
+  security: "bg-danger",
+  features: "bg-info",
+  fixes: "bg-success",
+  changed: "bg-border-strong",
+};
+
+function ReleaseHighlights({
+  highlights,
+  showVersions,
+}: {
+  highlights: UpdateHighlightCategory[];
+  showVersions: boolean;
+}) {
+  return (
+    <div className="space-y-3.5 rounded-lg border border-border-subtle bg-surface p-4" data-testid="update-highlights">
+      {highlights.map((group) => (
+        <div key={group.category} className="space-y-1.5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-fg">
+            <span aria-hidden className={cn("h-3.5 w-[2px] rounded-xs", CATEGORY_BAR[group.category])} />
+            <span>{group.label}</span>
+          </div>
+          <ul className="space-y-1 pl-4 text-sm text-fg-2">
+            {group.items.map((item, idx) => (
+              <li key={`${item.version}-${idx}`} className="list-disc">
+                <span>{inline(item.text)}</span>
+                {showVersions && (
+                  <span className="ml-1.5 rounded border border-border-subtle bg-bg px-1 py-0.5 font-mono text-[11px] text-fg-muted">
+                    {item.version}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -253,6 +301,26 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   const failed = !running && (status?.state === "rolled-back" || status?.state === "failed" || status?.state === "rollback-failed");
   const available = last?.state === "available";
   const notes = available ? last?.upgradeNotes : undefined;
+  const aheadCount = last?.releasesAhead ?? 1;
+  const multiRelease = aheadCount > 1;
+  const footerIdentity = view.build.version && view.build.shortCommit
+    ? `${view.build.version} (${view.build.shortCommit})`
+    : (view.build.version ?? view.build.shortCommit ?? "");
+  const runLabel = view.build.version
+    ? `${view.build.version}${ranDate ? ` (${ranDate})` : ""}`
+    : ranDate
+      ? `Updated ${ranDate}`
+      : "Version unknown";
+  const latestDateLabel = formatBuildDate(last?.latestDate);
+  const latestLabel = available
+    ? last?.latestVersion
+      ? `${last.latestVersion}${latestDateLabel ? ` (${latestDateLabel})` : ""}`
+      : `${latestDateLabel ?? "Newer"}${last?.behindBy ? ` · ${last.behindBy} ${last.behindBy === 1 ? "change" : "changes"}` : ""}`
+    : last?.state === "up-to-date"
+      ? "Same as yours"
+      : last?.state === "custom"
+        ? "Not comparable"
+        : "—";
 
   const subtitle = running
     ? restarting
@@ -261,7 +329,9 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
     : failed
       ? "The update didn't finish."
       : available
-        ? "A newer version is on GitHub."
+        ? last?.latestVersion
+          ? `${last.latestVersion} is available${multiRelease ? ` (${aheadCount} releases ahead)` : ""}${last.hasSecurity ? " · Security update" : ""}`
+          : "A newer release is on GitHub."
         : last?.state === "up-to-date"
           ? "Argus is up to date."
           : undefined;
@@ -273,7 +343,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
     </>
   ) : (
     <>
-      <span className="mr-auto font-mono text-[13px] text-fg-muted" data-testid="update-commit">{view.build.shortCommit ?? ""}</span>
+      <span className="mr-auto font-mono text-[13px] text-fg-muted" data-testid="update-commit">{footerIdentity}</span>
       <Button variant="outline" onClick={onClose}>{view.canUpdate ? "Cancel" : "Close"}</Button>
       {view.canUpdate && (
         <Button
@@ -292,25 +362,25 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
     <SidePanel title="Update Argus" subtitle={subtitle} onClose={onClose} testId="update-panel" wide footer={footer}>
       {error && <Notice tone="danger" title="Couldn't do that">{error}</Notice>}
 
+      {!running && available && last?.hasSecurity && (
+        <Notice tone="danger" title="Security update" testId="update-security-notice">
+          {multiRelease
+            ? `Includes security fixes across ${aheadCount} releases up to ${last.latestVersion ?? "the latest release"}.`
+            : `${last.latestVersion ?? "This release"} includes a security fix. Update at your earliest convenience.`}
+        </Notice>
+      )}
+
       {failed && status && (
-        <Notice tone="danger" title={status.state === "failed" ? "The update stopped before changing anything" : status.state === "rolled-back" ? `Argus went back to ${ranDate ?? "the version you ran"}` : "Argus couldn't go back on its own"} testId="update-failed">
+        <Notice tone="danger" title={status.state === "failed" ? "The update stopped before changing anything" : status.state === "rolled-back" ? `Argus went back to ${view.build.version ?? ranDate ?? "the version you ran"}` : "Argus couldn't go back on its own"} testId="update-failed">
           <p>{status.message ?? "See the log for what happened."}</p>
           <a className="mt-1 inline-block text-primary-press hover:underline" href="/api/system/update?log=1">Download the log</a>
         </Notice>
       )}
 
       <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-lg border border-border-subtle bg-surface p-4" data-testid="update-facts">
-        <Fact label="You run">{ranDate ? `Updated ${ranDate}` : "Version unknown"}</Fact>
-        <Fact label="Newest on GitHub">
-          {available
-            ? `${formatBuildDate(last?.latestDate) ?? "Newer"} · ${last?.behindBy} ${last?.behindBy === 1 ? "change" : "changes"}`
-            : last?.state === "up-to-date"
-              ? "Same as yours"
-              : last?.state === "custom"
-                ? "Not comparable"
-                : "—"}
-        </Fact>
-        <Fact label="Follows">{view.build.branch && view.build.branch !== "HEAD" ? view.build.branch : "main"}</Fact>
+        <Fact label="You run">{runLabel}</Fact>
+        <Fact label="Latest release">{latestLabel}</Fact>
+        <Fact label="Tracks">{view.build.branch && view.build.branch !== "HEAD" && view.build.branch !== "main" ? view.build.branch : "Stable releases"}</Fact>
         <Fact label="Last checked">
           {!view.check?.enabled ? (
             "Update check is off"
@@ -366,17 +436,26 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
             </div>
           )}
 
-          {available && last?.changes && last.changes.length > 0 && (
-            <PanelSection title="What's new">
-              <ul className="text-sm">
-                {last.changes.map((c) => (
-                  <li key={c.sha} className="border-t border-border-subtle py-2">{c.title}</li>
-                ))}
-              </ul>
-              <a className="text-sm text-primary-press hover:underline" href={`${REPO_URL}/compare/${view.build.commit}...main`} target="_blank" rel="noreferrer">
-                See the changes on GitHub
+          {available && last?.highlights && last.highlights.length > 0 ? (
+            <PanelSection title={last.latestVersion ? `What's in ${last.latestVersion}` : "What's new"}>
+              <ReleaseHighlights highlights={last.highlights} showVersions={multiRelease} />
+              <a className="text-sm text-primary-press hover:underline" href={last.releaseUrl ?? `${REPO_URL}/releases`} target="_blank" rel="noreferrer">
+                Read full release notes on GitHub
               </a>
             </PanelSection>
+          ) : (
+            available && last?.changes && last.changes.length > 0 && (
+              <PanelSection title="What's new">
+                <ul className="text-sm">
+                  {last.changes.map((c) => (
+                    <li key={c.sha} className="border-t border-border-subtle py-2">{c.title}</li>
+                  ))}
+                </ul>
+                <a className="text-sm text-primary-press hover:underline" href={`${REPO_URL}/compare/${view.build.commit}...${last.latestVersion ?? "main"}`} target="_blank" rel="noreferrer">
+                  See the changes on GitHub
+                </a>
+              </PanelSection>
+            )
           )}
 
           {available && view.canUpdate && (
@@ -419,11 +498,11 @@ function StateNote({ view }: { view: UpdateView }) {
   const last = view.check?.last;
   switch (view.block) {
     case "up-to-date":
-      return <Notice tone="info" title="Up to date">Nothing newer on main.</Notice>;
+      return <Notice tone="info" title="Up to date">No newer stable release on GitHub.</Notice>;
     case "custom":
-      return <Notice tone="info" title="Custom build">This install runs a commit that isn&apos;t on GitHub&apos;s main, so Argus doesn&apos;t compare it.</Notice>;
+      return <Notice tone="info" title="Custom build">This install runs a commit that doesn&apos;t match GitHub releases, so Argus doesn&apos;t compare it.</Notice>;
     case "branch":
-      return <Notice tone="info" title={`Follows ${view.build.branch}`}>Updates come from main. Update this checkout on the server.</Notice>;
+      return <Notice tone="info" title={`Follows ${view.build.branch}`}>Updates follow stable releases on main. Update this checkout on the server.</Notice>;
     case "unreachable":
       return <Notice tone="info" title="Couldn't check">{last?.error ?? "Couldn't reach GitHub"}. Argus tries again at the next check.</Notice>;
     case "check-off":

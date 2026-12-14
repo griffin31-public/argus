@@ -141,7 +141,7 @@ let lastUpdate: UpdateView | null = null;
  */
 function UpdateLine({ view, onOpen }: { view: UpdateView | null; onOpen: () => void }) {
   if (!view) return null;
-  const { text, badge } = updateLineLabel(view);
+  const { text, badge, urgent } = updateLineLabel(view);
   if (!view.admin) {
     return (
       <p className="text-[12px] text-sidebar-fg-muted/70" data-testid="update-line">
@@ -159,8 +159,17 @@ function UpdateLine({ view, onOpen }: { view: UpdateView | null; onOpen: () => v
     >
       <span className="truncate">{text}</span>
       {badge && (
-        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-sidebar-fg" data-testid="update-badge">
-          <span aria-hidden className="h-[7px] w-[7px] rounded-full bg-sidebar-accent" />
+        <span
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1.5 font-medium",
+            urgent ? "text-danger" : "text-sidebar-fg",
+          )}
+          data-testid="update-badge"
+        >
+          <span
+            aria-hidden
+            className={cn("h-[7px] w-[7px] rounded-full", urgent ? "bg-danger" : "bg-sidebar-accent")}
+          />
           {badge}
         </span>
       )}

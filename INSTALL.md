@@ -73,10 +73,10 @@ From the Argus folder:
 ./install.sh update
 ```
 
-It shows what's new on `main` and any upgrade notes, then:
+It checks for the latest stable release tag (`vX.Y.Z`) on `main` (pass `--edge` to follow `main` commits directly) and shows any upgrade notes, then:
 
 1. checks `.env` against the new version's settings and stops if a new setting is required,
-2. pulls `main` and builds the new version while Argus keeps running,
+2. checks out the release tag and builds the new version while Argus keeps running,
 3. stops Argus and copies the database to `backups/pre-update-<time>/`,
 4. starts the new version, which applies its database changes on the first start,
 5. waits until the new version answers.

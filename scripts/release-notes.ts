@@ -1,0 +1,43 @@
+/**
+ * Print formatted GitHub Release notes for `<tag>` from CHANGELOG.md, after verifying
+ * package.json version matches `<tag>`. Used by `.github/workflows/release.yml`.
+ *
+ * Usage: bun run scripts/release-notes.ts v0.7.0
+ */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { extractReleaseSection } from "./lib/changelog";
+
+const TAG_RE = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/u;
+
+const tag = (process.argv[2] ?? "").trim();
+const match = TAG_RE.exec(tag);
+if (!match) {
+  console.error(`Usage: bun run scripts/release-notes.ts <vX.Y.Z> (got "${tag}")`);
+  process.exit(1);
+}
+
+const tagVersion = match[1];
+const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { version?: string };
+if (pkg.version !== tagVersion) {
+  console.error(`package.json version (${pkg.version ?? "missing"}) does not match tag ${tag}.`);
+  process.exit(1);
+}
+
+const changelog = readFileSync(resolve("CHANGELOG.md"), "utf8");
+const section = extractReleaseSection(changelog, tagVersion);
+
+const output = [
+  section,
+  "",
+  "---",
+  "",
+  "### Install or update",
+  "",
+  "```bash",
+  "./install.sh update",
+  "```",
+  "",
+].join("\n");
+
+process.stdout.write(output);

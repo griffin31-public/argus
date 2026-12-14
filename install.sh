@@ -2,7 +2,7 @@
 # Argus installer: builds and starts Argus with Docker Compose, and updates it.
 #   ./install.sh                  set up and start      -> https://localhost:8100
 #   ./install.sh --no-start       only create .env, the secret files and the folders
-#   ./install.sh update [--yes]   update to the newest main: back up, rebuild, migrate, check health
+#   ./install.sh update [--yes] [--edge]  update to the latest release (or main with --edge)
 #   ./install.sh rollback [--yes] go back to the version before the last update
 #   ./install.sh updater on|off|status   let admins update from the portal (Linux with systemd)
 #   ./install.sh --help
@@ -40,6 +40,7 @@ CMD=install
 START=1
 YES=0
 FROM_PORTAL=0
+EDGE=0
 UPDATER_ACTION=""
 case "${1:-}" in
   "") ;;
@@ -50,6 +51,7 @@ case "${1:-}" in
       case "$a" in
         --yes|-y) YES=1 ;;
         --from-portal) FROM_PORTAL=1; YES=1 ;;
+        --edge) [ "$CMD" = "update" ] || die "--edge applies only to update."; EDGE=1 ;;
         *) die "Unknown option '$a'. See ./install.sh --help" ;;
       esac
     done
@@ -78,13 +80,27 @@ OLD_IMAGE="$PREVIOUS_IMAGE"
 
 # What the image runs, shown in the portal: passed to the build as args (docker-compose.yml).
 export_build_info() {
-  ARGUS_COMMIT=""; ARGUS_COMMIT_DATE=""; ARGUS_BRANCH=""
+  ARGUS_VERSION=""; ARGUS_COMMIT=""; ARGUS_COMMIT_DATE=""; ARGUS_BRANCH=""
   if command -v git >/dev/null 2>&1 && git rev-parse --git-dir >/dev/null 2>&1; then
     ARGUS_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)"
     ARGUS_COMMIT_DATE="$(git log -1 --format=%cI 2>/dev/null || true)"
     ARGUS_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+    ARGUS_VERSION="$(git describe --tags --exact-match --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)"
   fi
-  export ARGUS_COMMIT ARGUS_COMMIT_DATE ARGUS_BRANCH
+  if [ -z "$ARGUS_VERSION" ] && [ -f package.json ]; then
+    ARGUS_VERSION="$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/v\1/p' package.json | head -1)"
+  fi
+  export ARGUS_VERSION ARGUS_COMMIT ARGUS_COMMIT_DATE ARGUS_BRANCH
+}
+
+latest_release_tag() {
+  local v
+  v="$(git tag --merged origin/main --list 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null \
+    | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+    | sed 's/^v//' \
+    | sort -t. -k1,1n -k2,2n -k3,3n \
+    | tail -1 || true)"
+  [ -n "$v" ] && printf 'v%s' "$v"
 }
 
 # The worker container comes along when its profile is in use.
@@ -467,21 +483,46 @@ do_update() {
   fi
   compose_args
 
-  # 3. Fetch main and compare.
-  say "Looking for updates on main..."
-  if ! git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"; then
-    FAIL_MESSAGE="Couldn't download from GitHub (git fetch failed)."
-    fail_early 1
-  fi
-  local to; to="$(git rev-parse origin/main)"
-  if [ "$FROM_PORTAL" = "1" ] && [ "$to" != "$target" ]; then
-    FAIL_MESSAGE="main changed since the last check. Check for updates again, then update."
-    fail_early 1
-  fi
-  if [ "$from" = "$to" ] || git merge-base --is-ancestor "$to" "$from"; then
-    say "Argus is up to date."
-    if [ "$FROM_PORTAL" = "1" ]; then status succeeded 5 "Already up to date."; fi
-    exit 0
+  # 3. Fetch releases/main and compare.
+  local to tag="" target_label="main"
+  if [ "$EDGE" = "1" ]; then
+    say "Looking for updates on main (--edge)..."
+    if ! git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"; then
+      FAIL_MESSAGE="Couldn't download from GitHub (git fetch failed)."
+      fail_early 1
+    fi
+    to="$(git rev-parse origin/main)"
+    if [ "$FROM_PORTAL" = "1" ] && [ "$to" != "$target" ]; then
+      FAIL_MESSAGE="main changed since the last check. Check for updates again, then update."
+      fail_early 1
+    fi
+    if [ "$from" = "$to" ] || git merge-base --is-ancestor "$to" "$from"; then
+      say "Argus is up to date."
+      if [ "$FROM_PORTAL" = "1" ]; then status succeeded 5 "Already up to date."; fi
+      exit 0
+    fi
+  else
+    say "Looking for the latest release..."
+    if ! git fetch --quiet --tags origin "+refs/heads/main:refs/remotes/origin/main"; then
+      FAIL_MESSAGE="Couldn't download from GitHub (git fetch failed)."
+      fail_early 1
+    fi
+    tag="$(latest_release_tag)"
+    if [ -z "$tag" ]; then
+      FAIL_MESSAGE="No stable release tag (vX.Y.Z) found on main."
+      fail_early 1
+    fi
+    target_label="$tag"
+    to="$(git rev-parse "${tag}^{commit}")"
+    if [ "$FROM_PORTAL" = "1" ] && [ "$to" != "$target" ]; then
+      FAIL_MESSAGE="A newer release landed since the last check. Check for updates again, then update."
+      fail_early 1
+    fi
+    if [ "$from" = "$to" ] || git merge-base --is-ancestor "$to" "$from"; then
+      say "Argus is up to date ($tag)."
+      if [ "$FROM_PORTAL" = "1" ]; then status succeeded 5 "Already up to date ($tag)."; fi
+      exit 0
+    fi
   fi
   STATE_TO="$to"
   local branch; branch="$(git rev-parse --abbrev-ref HEAD)"
@@ -490,7 +531,7 @@ do_update() {
     fail_early 1
   fi
   if ! git merge-base --is-ancestor "$from" "$to"; then
-    FAIL_MESSAGE="This checkout has commits that aren't on main, so it can't move forward to main. Update it by hand."
+    FAIL_MESSAGE="This checkout has commits that aren't in $target_label, so it can't move forward automatically. Update it by hand."
     fail_early 1
   fi
 
@@ -499,7 +540,11 @@ do_update() {
   count="$(git rev-list --count "$from..$to")"
   newest="$(commit_date "$to")"
   migrations="$(new_migrations "$from" "$to")"
-  say "$count new change(s) on main, the newest from $newest:"
+  if [ -n "$tag" ]; then
+    say "$tag is available ($newest, $count change(s)):"
+  else
+    say "$count new change(s) on main, the newest from $newest:"
+  fi
   git log --format='  - %s' -n 10 "$from..$to"
   if [ "$migrations" -gt 0 ]; then say "The database gets $migrations change(s). A copy is taken first."; fi
   notes="$(upgrade_notes "$from" "$to")"
@@ -521,8 +566,10 @@ do_update() {
   OLD_IMAGE="$BEFORE_IMAGE"
   docker image tag "$IMAGE" "$BEFORE_IMAGE"
 
-  # 7. Pull (fast-forward only), then the new version's own setup (new secret files, folders).
-  if [ "$branch" = "main" ]; then
+  # 7. Move to target (release tag or main), then the new version's own setup.
+  if [ -n "$tag" ]; then
+    git checkout --quiet --detach "$tag" || { FAIL_MESSAGE="Couldn't check out $tag."; fail_early 1; }
+  elif [ "$branch" = "main" ]; then
     git merge --quiet --ff-only "$to" || { FAIL_MESSAGE="Couldn't fast-forward to main."; fail_early 1; }
   else
     if git show-ref --verify --quiet refs/heads/main && ! git merge-base --is-ancestor main "$to"; then
@@ -579,7 +626,7 @@ do_update() {
   say "Stopping Argus and copying the database to backups/$name..."
   compose stop || { FAIL_MESSAGE="Couldn't stop Argus."; fail_late 3; }
   copy_db "$name" || { FAIL_MESSAGE="Couldn't copy the database."; fail_late 3; }
-  printf 'from=%s\nto=%s\nbackup=%s\nmigrations=%s\nat=%s\n' "$from" "$to" "$name" "$migrations" "$(now_iso)" > "$PREVIOUS_FILE.new"
+  printf 'from=%s\nto=%s\ntag=%s\nbackup=%s\nmigrations=%s\nat=%s\n' "$from" "$to" "$tag" "$name" "$migrations" "$(now_iso)" > "$PREVIOUS_FILE.new"
 
   # 10. Start. Migrations run on the first start.
   status running 4
@@ -616,10 +663,10 @@ do_update() {
   docker image rm "$BEFORE_IMAGE" >/dev/null 2>&1 || true
   OLD_IMAGE="$PREVIOUS_IMAGE"
   mv -f "$PREVIOUS_FILE.new" "$PREVIOUS_FILE"
-  status succeeded 5 "Updated to the version from $newest."
+  status succeeded 5 "Updated to ${tag:-the version from $newest}."
   docker image prune -f --filter "label=org.opencontainers.image.title=Argus" >/dev/null 2>&1 || true
   rotate_copies
-  say "Argus is updated: $count change(s), now on $(git rev-parse --short HEAD) from $newest."
+  say "Argus is updated: ${tag:-$count change(s)}, now on $(git rev-parse --short HEAD) from $newest."
   say "To go back: ./install.sh rollback"
 }
 
