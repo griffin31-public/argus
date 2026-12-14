@@ -16,7 +16,6 @@ export const BUILTIN_AUTOMATION_ORDER: readonly string[] = [
   "disabled-user-license-group-reclaim",
   "dormant-user-license-reclaim",
   "stale-b2b-guest-cleanup",
-  "expired-app-secret-hygiene",
   "ownerless-m365-group-remediation",
   "stale-device-hygiene",
   "leaver-offboarding",
@@ -26,18 +25,30 @@ export const BUILTIN_AUTOMATION_ORDER: readonly string[] = [
   "unsupported-os-lifecycle",
 ];
 
-const yamlLoad = loadYamlAutomations();
-const YAML_ENTRIES = new Map<string, YamlAutomationEntry>(yamlLoad.entries.map((e) => [e.spec.id, e]));
-const QUARANTINED: QuarantinedPlugin[] = [...yamlLoad.quarantined];
-
 function rank(id: string): number {
   const i = BUILTIN_AUTOMATION_ORDER.indexOf(id);
   return i === -1 ? BUILTIN_AUTOMATION_ORDER.length : i;
 }
 
-export const BUILTIN_AUTOMATIONS: readonly AutomationDefinition[] = [...YAML_ENTRIES.values()]
-  .map((e) => e.definition)
-  .sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
+let YAML_ENTRIES = new Map<string, YamlAutomationEntry>();
+let QUARANTINED: QuarantinedPlugin[] = [];
+export let BUILTIN_AUTOMATIONS: readonly AutomationDefinition[] = [];
+let BY_ID = new Map<string, AutomationDefinition>();
+
+/**
+ * (Re)load `automations/*.yaml` (or `ARGUS_BUILTIN_AUTOMATIONS_DIR`). Runs once at
+ * import; tests call it again after pointing the folder at fixtures.
+ */
+export function reloadAutomations(): void {
+  const yamlLoad = loadYamlAutomations();
+  YAML_ENTRIES = new Map<string, YamlAutomationEntry>(yamlLoad.entries.map((e) => [e.spec.id, e]));
+  QUARANTINED = [...yamlLoad.quarantined];
+  BUILTIN_AUTOMATIONS = [...YAML_ENTRIES.values()]
+    .map((e) => e.definition)
+    .sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
+  BY_ID = new Map<string, AutomationDefinition>(BUILTIN_AUTOMATIONS.map((a) => [a.id, a]));
+}
+reloadAutomations();
 
 /** YAML automation files that failed to load (they fail `plugin:validate`). */
 export function getQuarantinedAutomations(): QuarantinedPlugin[] {
@@ -103,10 +114,6 @@ export const AUTOMATION_SOLUTION_PACKS: readonly AutomationSolutionPack[] = [
     ],
   },
 ];
-
-const BY_ID = new Map<string, AutomationDefinition>(
-  BUILTIN_AUTOMATIONS.map((a) => [a.id, a]),
-);
 
 /**
  * Every registered automation, retired (`hidden`) ones included: consent scopes,

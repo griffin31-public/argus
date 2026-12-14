@@ -369,7 +369,7 @@ describe("least-privilege permissions on user writes", () => {
     expect(perms("stale-b2b-guest-cleanup")).toEqual(expect.arrayContaining(["User.EnableDisableAccount.All", "User.DeleteRestore.All"]));
   });
   test("no automation asks for Directory.Read.All when a narrower scope does", () => {
-    for (const id of ["disabled-user-license-group-reclaim", "expired-app-secret-hygiene"]) expect(perms(id)).not.toContain("Directory.Read.All");
+    expect(perms("disabled-user-license-group-reclaim")).not.toContain("Directory.Read.All");
     expect(perms("stale-device-hygiene")).not.toContain("DeviceManagementManagedDevices.ReadWrite.All");
   });
   test("deleting and restoring users uses User.DeleteRestore.All", () => {
@@ -500,30 +500,6 @@ describe("license reclaim", () => {
   });
 });
 
-describe("expired-app-secret-hygiene", () => {
-  const APP = gid(901), OWNER = gid(902);
-  const reader = (owner: unknown) => (p: string) => {
-    const b = bare(p);
-    if (b === "/applications") return [{ id: APP, appId: APP, displayName: "Orphan", passwordCredentials: [], owners: [] }];
-    if (b === `/users/${OWNER}`) return owner;
-    return undefined;
-  };
-  for (const [name, owner] of [
-    ["a missing user", new Error("404")],
-    ["a disabled user", { id: OWNER, accountEnabled: false, userType: "Member" }],
-    ["a guest", { id: OWNER, accountEnabled: true, userType: "Guest" }],
-  ] as const) {
-    test(`refuses ${name} as the fallback custodian`, async () => {
-      // A missing user fails on the Graph 404 itself; the others name the custodian.
-      await expect(planOf("expired-app-secret-hygiene", { fallbackOwnerUserId: OWNER }, reader(owner))).rejects.toThrow(owner instanceof Error ? /404/ : /custodian/i);
-    });
-  }
-  test("assigns an enabled member custodian", async () => {
-    const actions = await planOf("expired-app-secret-hygiene", { fallbackOwnerUserId: OWNER }, reader({ id: OWNER, accountEnabled: true, userType: "Member" }));
-    expect(actions.map((a) => a.actionType)).toEqual(["assign_fallback_app_owner"]);
-  });
-});
-
 describe("external-mailbox-forwarding-remediation", () => {
   const OK = gid(1001), DENIED = gid(1002), NOMAILBOX = gid(1003);
   const read = (p: string) => {
@@ -544,7 +520,7 @@ describe("external-mailbox-forwarding-remediation", () => {
     expect(unread[0]!.reason).toMatch(/not checked/i);
   });
 
-  test("is not paired with the DLP alerts report", () => {
+  test("is not paired with any report", () => {
     expect(getAutomation("external-mailbox-forwarding-remediation")!.pairedReportId ?? null).toBeNull();
   });
 });
@@ -804,7 +780,7 @@ describe("unsupported-os-lifecycle", () => {
 describe("high-risk automations", () => {
   test("exactly the automations that can grant themselves more access are flagged", () => {
     const flagged = listAutomations().filter((a) => tier0Permissions(a.requiredPermissions).length > 0).map((a) => a.id).sort();
-    expect(flagged).toEqual(["expired-app-secret-hygiene", "privileged-role-drift-guard", "risky-workload-identity-containment"]);
+    expect(flagged).toEqual(["privileged-role-drift-guard", "risky-workload-identity-containment"]);
   });
 });
 

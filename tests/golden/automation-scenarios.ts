@@ -455,25 +455,6 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
     ];
   })(),
 
-  "expired-app-secret-hygiene": [
-    { name: "with-fallback-owner", params: { expiredGraceDays: 14, fallbackOwnerUserId: g(100), excludedAppIds: ["APP-EXCLUDED"] } },
-    { name: "no-fallback-owner", params: { expiredGraceDays: 14, fallbackOwnerUserId: "not-a-guid" } },
-  ].map((s) => ({
-    ...s,
-    read: (p: string) =>
-      bare(p) === "/applications"
-        ? [
-            { id: "obj-1", appId: "app-1", displayName: "Payroll", passwordCredentials: [{ keyId: "key-old-0000", displayName: "old", endDateTime: daysAgo(30) }, { keyId: "key-grace", endDateTime: daysAgo(3) }, { keyId: "key-live", endDateTime: daysAgo(-60) }, { keyId: "key-nodate" }, { endDateTime: daysAgo(100) }], owners: [{ id: g(1) }] },
-            { id: "obj-2", appId: "app-2", displayName: "Orphan", passwordCredentials: [{ keyId: "abcdef1234567890", endDateTime: daysAgo(14) }], owners: [] },
-            { id: "obj-3", appId: "app-excluded", displayName: "Excluded", passwordCredentials: [{ keyId: "k", endDateTime: daysAgo(400) }] },
-            { id: "obj-4", appId: "app-4" },
-            { id: "", appId: "app-noid" },
-          ]
-        : bare(p) === `/users/${g(100)}`
-          ? { id: g(100), userPrincipalName: "custodian@contoso.example", accountEnabled: true, userType: "Member" }
-          : undefined,
-  })),
-
   "ownerless-m365-group-remediation": (() => {
     const baseRead = (p: string) => {
       const b = bare(p);

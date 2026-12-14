@@ -219,7 +219,7 @@ describe("every built-in automation declares what it protects", () => {
     for (const id of ["inactive-user-disable", "leaver-offboarding", "disabled-user-cleanup", "stale-b2b-guest-cleanup", "high-risk-user-containment", "dormant-user-license-reclaim", "disabled-user-license-group-reclaim", "joiner-mover-group-sync", "external-mailbox-forwarding-remediation", "ownerless-m365-group-remediation", "privileged-role-drift-guard"]) {
       expect(by[id]).toContain("users");
     }
-    for (const id of ["risky-workload-identity-containment", "expired-app-secret-hygiene", "risky-oauth-consent-revocation"]) expect(by[id]).toContain("apps");
+    for (const id of ["risky-workload-identity-containment", "risky-oauth-consent-revocation"]) expect(by[id]).toContain("apps");
     for (const id of ["break-glass-ca-exclusion-guardrail", "ca-baseline-and-named-location-guardrail"]) expect(by[id]).toContain("breakGlass");
   });
 
