@@ -8,6 +8,8 @@ const dir = mkdtempSync(join(tmpdir(), "argus-auto-hidden-"));
 process.env.ARGUS_DB_PATH = join(dir, "test.db");
 process.env.ARGUS_MASTER_KEY = "5".repeat(64);
 
+const { useRetiredFixtures } = await import("./fixtures/retired-catalog/use");
+const fixtures = await useRetiredFixtures();
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
 const { automationPoliciesDao } = await import("../src/db/dao/automations");
@@ -23,7 +25,8 @@ const policyRoute = await import("../src/app/api/automations/[id]/route");
 const catalogRoute = await import("../src/app/api/automations/catalog/route");
 
 beforeAll(() => runMigrations());
-afterAll(() => {
+afterAll(async () => {
+  await fixtures.restore();
   closeDb();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -31,10 +34,11 @@ afterAll(() => {
 /**
  * Retirement contract, as for reports (tests/catalog-hidden.test.ts): a `hidden`
  * automation is removed from every new-policy surface but stays resolvable, so
- * saved policies keep running and can be rolled back.
+ * saved policies keep running and can be rolled back. The built-in catalog has
+ * no retired automation now, so these tests add one from tests/fixtures/retired-catalog.
  */
-const RETIRED = ["expired-app-secret-hygiene"];
-const retired = RETIRED[0];
+const RETIRED = ["retired-example-automation"];
+const retired = RETIRED[0]!;
 const offered = listCatalogAutomations()[0]!.id;
 
 const req = (method: string, body: unknown) =>
@@ -48,6 +52,20 @@ function savedPolicy(automationType: string) {
 }
 
 describe("registry", () => {
+  test("the built-in catalog has no retired automation", async () => {
+    const { reloadAutomations } = await import("../src/services/automations/registry");
+    const saved = process.env.ARGUS_BUILTIN_AUTOMATIONS_DIR;
+    delete process.env.ARGUS_BUILTIN_AUTOMATIONS_DIR;
+    try {
+      reloadAutomations();
+      expect(listAutomations().filter((a) => a.hidden)).toEqual([]);
+      expect(getAutomation(retired)).toBeUndefined();
+    } finally {
+      process.env.ARGUS_BUILTIN_AUTOMATIONS_DIR = saved;
+      reloadAutomations();
+    }
+  });
+
   test("a retired automation still resolves for saved policies", () => {
     expect(getAutomation(retired)?.hidden).toBe(true);
     expect(listAutomations().some((a) => a.id === retired)).toBe(true);
@@ -105,7 +123,7 @@ describe("AI investigations", () => {
   const baseInput = {
     name: "Proposer",
     description: "",
-    instructions: "Look at app credentials and suggest fixes.",
+    instructions: "Look at guest accounts and suggest fixes.",
     tools: ["propose_automation" as const],
     reportIds: [],
     maxSteps: 8,

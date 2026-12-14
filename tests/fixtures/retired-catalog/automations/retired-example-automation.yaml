@@ -1,0 +1,60 @@
+id: retired-example-automation
+version: 1.0.0
+title: Retired Example Automation
+# Rules (checked by plugin:validate and the automation contract in CI):
+#  - plan only reads; every write lives in apply.writes;
+#  - every action has a rollback, or says irreversible: true / reportOnly: true;
+#  - permissions lists every Graph application permission used (read + write);
+#  - riskLevel high must recommend audit; privileged scopes can't be low.
+summary: A retired example automation, used only by the tests of the hidden (retired) mechanism. It disables enabled guests and re-enables them on rollback.
+category: identity
+riskLevel: high
+service: Microsoft Entra ID
+icon: entra
+permissions: [User.ReadWrite.All, GroupMember.Read.All]
+# Accounts on the protected list in Settings are never changed: users, apps, breakGlass, or [] for none.
+protects: [users]
+schedule: weekly
+# A retired item for the hidden-mechanism tests (tests/catalog-hidden.test.ts,
+# tests/automation-catalog-hidden.test.ts). Not part of the catalog.
+hidden: true
+recommendedMode: audit
+tags: [identity]
+# pairedReport: <report id from the catalog this automation acts on>
+params:
+  - key: excludedUpns
+    label: Excluded accounts
+    type: string_list
+    description: User principal names that are never changed.
+    defaultValue: []
+inputs:
+  excluded: { list: excludedUpns }
+plan:
+  read:
+    path: /users
+    filter: userType eq 'Guest' and accountEnabled eq true
+    select: [id, userPrincipalName, accountEnabled]
+    top: 999
+  evaluate:
+    - { field: id, notEmpty: true }
+    - { field: userPrincipalName, notInList: input.excluded, ignoreCase: true }
+  action:
+    targetType: user
+    targetId: "{{id}}"
+    targetLabel: { $: { fields: [userPrincipalName, id] } }
+    actionType: disable_user
+    reason: Replace with the condition this automation enforces
+    beforeState: { accountEnabled: true }
+    plannedAfterState: { accountEnabled: false }
+    rollback:
+      method: PATCH
+      path: "/users/{{id}}"
+      body: { accountEnabled: true }
+      description: 'Re-enable "{{@targetLabel}}"'
+  summary:
+    some: "{{count}} account(s) to change."
+    none: Nothing to change.
+apply:
+  writes:
+    - { method: PATCH, path: "/users/{{targetId}}", body: { accountEnabled: false } }
+  afterState: { accountEnabled: false }

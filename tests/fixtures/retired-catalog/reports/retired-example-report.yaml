@@ -1,0 +1,34 @@
+id: retired-example-report
+version: 1.0.0
+title: Retired Example Report
+summary: A retired example report, used only by the tests of the hidden (retired) mechanism.
+category: security
+service: Microsoft 365
+icon: graph
+metrics:
+  - Total records
+  - Named records
+permissions:
+  - Directory.Read.All
+schedule: weekly
+# A retired item for the hidden-mechanism tests (tests/catalog-hidden.test.ts,
+# tests/automation-catalog-hidden.test.ts). Not part of the catalog.
+hidden: true
+group: Argus - M365 Operations
+tags:
+  - security
+graph:
+  path: /organization
+  select: [id, displayName]
+  top: 100
+stats:
+  totalRecords: { count: all }
+  namedRecords: { count: all, where: [{ field: displayName, notEmpty: true }] }
+columns:
+  - { key: id, field: id }
+  - { key: name, field: displayName, default: "—" }
+rowKey: "{{id}}"
+
+fixture:
+  value:
+    - { id: sample-1, displayName: Sample Item }
