@@ -1,6 +1,6 @@
 {
   "name": "argus",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "description": "Microsoft 365 admin notification system",
@@ -31,7 +31,8 @@
     "start:container": "bun run scripts/container-start.ts",
     "worker": "bun run scripts/worker.ts",
     "docs:catalog": "bun run scripts/generate-catalog-doc.ts",
-    "docs:catalog:check": "bun run scripts/generate-catalog-doc.ts --check"
+    "docs:catalog:check": "bun run scripts/generate-catalog-doc.ts --check",
+    "release": "bun run scripts/release.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.119",
