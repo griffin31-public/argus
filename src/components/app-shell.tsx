@@ -142,9 +142,10 @@ let lastUpdate: UpdateView | null = null;
 function UpdateLine({ view, onOpen }: { view: UpdateView | null; onOpen: () => void }) {
   if (!view) return null;
   const { text, badge, urgent } = updateLineLabel(view);
+  const isSemver = text.startsWith("v");
   if (!view.admin) {
     return (
-      <p className="text-[12px] text-sidebar-fg-muted/70" data-testid="update-line">
+      <p className={cn("text-[12px] text-sidebar-fg-muted/70", isSemver && "font-mono")} data-testid="update-line">
         {text}
       </p>
     );
@@ -155,10 +156,10 @@ function UpdateLine({ view, onOpen }: { view: UpdateView | null; onOpen: () => v
       onClick={onOpen}
       data-testid="update-line"
       aria-haspopup="dialog"
-      className="-mx-2 flex h-8 w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-md border border-sidebar-border/60 px-2 text-[12px] text-sidebar-fg-muted transition-colors hover:bg-white/[0.05] hover:text-sidebar-fg"
+      className="flex h-8 w-full items-center justify-between gap-2 rounded-md border border-sidebar-border/60 bg-white/[0.02] px-2.5 text-[12px] text-sidebar-fg-muted transition-colors hover:bg-white/[0.06] hover:text-sidebar-fg"
     >
-      <span className="truncate">{text}</span>
-      {badge && (
+      <span className={cn("truncate", isSemver && "font-mono")}>{text}</span>
+      {badge ? (
         <span
           className={cn(
             "inline-flex shrink-0 items-center gap-1.5 font-medium",
@@ -172,6 +173,8 @@ function UpdateLine({ view, onOpen }: { view: UpdateView | null; onOpen: () => v
           />
           {badge}
         </span>
+      ) : (
+        <span aria-hidden className="text-sidebar-fg-muted/60">›</span>
       )}
     </button>
   );
@@ -300,31 +303,34 @@ function SidebarBody({
         ))}
       </nav>
 
-      {/* Footer area — flat 1px divider, live status */}
+      {/* Footer area — flat 1px divider, status -> version -> account */}
       <div className="relative z-10 border-t border-sidebar-border/60 px-4 py-3">
-        {health.authEnabled && (
-          <div className="-mx-2 mb-2">
-            <AccountMenu me={me} onNavigate={onNavigate} />
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className={cn("status-dot", health.dotClass)} />
+            <span className="truncate text-[12px] font-medium text-sidebar-fg-muted">{health.label}</span>
           </div>
-        )}
-        <div className="flex items-center gap-2">
-          <span className={cn("status-dot", health.dotClass)} />
-          <span className="text-[12px] font-medium text-sidebar-fg-muted">{health.label}</span>
-        </div>
-        <div className="mt-2">
-          <UpdateLine view={update} onOpen={onOpenUpdate} />
-        </div>
-        <div className="mt-1 flex items-center gap-2">
-          {!update && health.version && <p className="font-mono text-[11px] text-sidebar-fg-muted/50">v{health.version}</p>}
           {health.env && health.env !== "production" && (
             <span
               data-testid="env-badge"
-              className="border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-warning"
+              className="shrink-0 rounded-sm border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-warning"
             >
               {health.env}
             </span>
           )}
         </div>
+        <div className="mt-2">
+          {update ? (
+            <UpdateLine view={update} onOpen={onOpenUpdate} />
+          ) : (
+            health.version && <p className="font-mono text-[12px] text-sidebar-fg-muted/60">v{health.version}</p>
+          )}
+        </div>
+        {health.authEnabled && (
+          <div className="mt-2.5 -mx-2 border-t border-sidebar-border/50 pt-2">
+            <AccountMenu me={me} onNavigate={onNavigate} />
+          </div>
+        )}
       </div>
     </>
   );

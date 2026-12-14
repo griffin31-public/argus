@@ -132,3 +132,71 @@ test("up-to-date install shows version without badge and explains no newer stabl
   await expect(page.getByTestId("update-panel")).toContainText("No newer stable release on GitHub.");
   await expect(page.getByTestId("update-now")).toHaveCount(0);
 });
+
+test("clicking Update now when GitHub says up-to-date clears the error banner instead of showing both", async ({ page }) => {
+  const build = {
+    version: "v0.7.0",
+    commit: OLD_COMMIT,
+    shortCommit: "aaaaaaa",
+    date: "2026-12-13T10:00:00.000Z",
+    branch: "main",
+  };
+  const availableView = {
+    build,
+    admin: true,
+    check: {
+      allowed: true,
+      enabled: true,
+      last: {
+        checkedAt: "2026-12-14T08:00:00.000Z",
+        commit: OLD_COMMIT,
+        state: "available",
+        latestVersion: "v0.7.1",
+        latestCommit: NEW_COMMIT,
+      },
+    },
+    updater: { installed: true },
+    status: null,
+    requested: false,
+    canUpdate: true,
+  };
+  const upToDateView = {
+    build,
+    admin: true,
+    check: {
+      allowed: true,
+      enabled: true,
+      last: {
+        checkedAt: "2026-12-14T08:05:00.000Z",
+        commit: OLD_COMMIT,
+        state: "up-to-date",
+        latestVersion: "v0.7.0",
+      },
+    },
+    updater: { installed: true },
+    status: null,
+    requested: false,
+    canUpdate: false,
+    block: "up-to-date",
+  };
+
+  let upToDate = false;
+  await page.route("**/api/system/update", async (route) => {
+    if (route.request().method() === "POST") {
+      upToDate = true;
+      await route.fulfill({
+        status: 409,
+        json: { success: false, error: { code: "CONFLICT", message: "Argus is up to date." } },
+      });
+      return;
+    }
+    await route.fulfill({ json: { success: true, data: upToDate ? upToDateView : availableView } });
+  });
+
+  await page.goto("/dashboard");
+  await page.getByTestId("update-line").click();
+  await page.getByTestId("update-now").click();
+
+  await expect(page.getByTestId("update-panel")).toContainText("No newer stable release on GitHub.");
+  await expect(page.getByTestId("update-panel")).not.toContainText("Couldn't do that");
+});

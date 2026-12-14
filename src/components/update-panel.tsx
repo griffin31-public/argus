@@ -281,7 +281,14 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
       apply(v);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-      if (kind === "update") void api().then(apply).catch(() => {});
+      if (kind === "update") {
+        void api()
+          .then((v) => {
+            apply(v);
+            if (v.block === "up-to-date") setError(null);
+          })
+          .catch(() => {});
+      }
     } finally {
       setBusy(null);
     }
