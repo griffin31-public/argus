@@ -131,6 +131,36 @@ describe("privileged-role-drift-guard", () => {
   test("is not paired with the audit log summary", () => {
     expect(getAutomation("privileged-role-drift-guard")!.pairedReportId ?? null).toBeNull();
   });
+
+  test("monitors the Tier-0 roles that can reach Global Admin by default", () => {
+    const roles = defaultParamsForAutomation(getAutomation("privileged-role-drift-guard")!).monitoredRoleTemplateIds as string[];
+    // Privileged Authentication, Cloud Application and Hybrid Identity Administrator (Microsoft's role template IDs).
+    expect(roles).toEqual(expect.arrayContaining(["7be44c8a-adaf-4e2a-84d6-ab2649e08a13", "158c047a-c907-4556-b7ef-446551a6b5f7", "8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2"]));
+  });
+
+  test("an unapproved PIM-eligible assignment is reported, never removed", async () => {
+    const eligible = [{ id: "e1", principalId: "rogue", roleDefinitionId: GA, directoryScopeId: "/", memberType: "Direct" }];
+    const read = (p: string) => {
+      if (bare(p) === "/roleManagement/directory/roleAssignments") return [asg("a1", "bg-1"), asg("a2", "bg-2")];
+      if (bare(p) === "/roleManagement/directory/roleEligibilityScheduleInstances") return eligible;
+      return undefined;
+    };
+    const def = getAutomation("privileged-role-drift-guard")!;
+    const plan = await def.plan(fake(read).transport, { ...defaultParamsForAutomation(def), approvedPrincipalIds: ["bg-1", "bg-2"] });
+    expect(plan.actions).toHaveLength(1);
+    expect(plan.actions[0]).toMatchObject({ targetId: "e1", actionType: "report_unapproved_eligible_assignment", reportOnly: true, rollbackPayload: null });
+    expect(plan.actions[0]!.targetLabel).toContain("Global Administrator");
+    expect(await applyAll("privileged-role-drift-guard", { approvedPrincipalIds: ["bg-1", "bg-2"] }, read)).toEqual([]);
+  });
+
+  test("a tenant without PIM (eligibility read fails) still plans the standing removals", async () => {
+    const actions = await planOf("privileged-role-drift-guard", { approvedPrincipalIds: ["bg-1", "bg-2"] }, (p) => {
+      if (bare(p) === "/roleManagement/directory/roleAssignments") return [asg("a1", "bg-1"), asg("a2", "bg-2"), asg("a3", "rogue")];
+      if (bare(p) === "/roleManagement/directory/roleEligibilityScheduleInstances") return new Error("403 needs P2");
+      return undefined;
+    });
+    expect(actions.map((a) => a.targetId)).toEqual(["a3"]);
+  });
 });
 
 describe("break-glass-ca-exclusion-guardrail", () => {

@@ -6,6 +6,9 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+- **Privileged role drift guard covers more Tier-0 roles and PIM eligibility** — the default monitored roles now also include Privileged Authentication, Cloud Application, Hybrid Identity, Domain Name and External Identity Provider Administrator. Unapproved PIM-eligible assignments are listed as report-only lines (never removed), and every line names the role instead of a GUID prefix. Policies that saved their own role list keep it.
+
 ## [0.7.0] — 2026-12-13
 
 **Before upgrading from 0.6.3**, stop the app and worker and back up the database, configuration,
