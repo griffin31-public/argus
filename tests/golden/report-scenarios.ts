@@ -47,6 +47,12 @@ const signIns = [
   { id: "si-7", userPrincipalName: "frank@contoso.example" },
   // An MFA prompt is an interrupt, not a failure; MAPI over HTTP is a legacy client.
   { id: "si-8", userPrincipalName: "gina@contoso.example", appDisplayName: "Outlook", status: { errorCode: 50074 }, location: { countryOrRegion: "IL" }, clientAppUsed: "MAPI Over HTTP", createdDateTime: daysAgo(0.6) },
+  // Legacy clients that signed in: one row per user and protocol, even for the same app.
+  { id: "si-9", userPrincipalName: "henry@contoso.example", appDisplayName: "Office 365 Exchange Online", appId: "00000002", ipAddress: "192.0.2.10", status: { errorCode: 0 }, location: { countryOrRegion: "IL" }, clientAppUsed: "Authenticated SMTP", createdDateTime: daysAgo(0.7) },
+  { id: "si-10", userPrincipalName: "henry@contoso.example", appDisplayName: "Office 365 Exchange Online", appId: "00000002", ipAddress: "192.0.2.10", status: { errorCode: 0 }, location: { countryOrRegion: "IL" }, clientAppUsed: "Authenticated SMTP", createdDateTime: daysAgo(0.65) },
+  { id: "si-11", userPrincipalName: "henry@contoso.example", appDisplayName: "Office 365 Exchange Online", appId: "00000002", ipAddress: "192.0.2.10", status: { errorCode: 0 }, location: { countryOrRegion: "IL" }, clientAppUsed: "POP3", createdDateTime: daysAgo(0.8) },
+  // A failed legacy sign-in with a known error: the error's fix plus the legacy one.
+  { id: "si-12", userPrincipalName: "ivan@contoso.example", appDisplayName: "Office 365 Exchange Online", appId: "00000002", ipAddress: "198.51.100.9", status: { errorCode: 50126 }, location: { countryOrRegion: "US" }, clientAppUsed: "IMAP4", createdDateTime: daysAgo(0.9) },
 ];
 
 const caSignIns = [
