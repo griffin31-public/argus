@@ -43,7 +43,7 @@ On Linux, the container user (uid 1000) must own the data folders and both secre
 
 To run from source with Bun instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Using an AI coding agent? Copy the prompt in [README.md](README.md#quick-start).
+Using an AI coding agent? Point it at [argus.griffin31.com/llms.txt](https://argus.griffin31.com/llms.txt), which has install steps written for agents.
 
 > **Keep the master key off the server:** `secrets/argus_master_key` encrypts every stored credential and every off-server backup. Copy it to a password manager. If it is lost along with the server, nothing can be decrypted.
 

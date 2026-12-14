@@ -10,6 +10,16 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/griffin31-public/argus/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/griffin31-public/argus/ci.yml?branch=main&label=CI" /></a>
+  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/github/package-json/v/griffin31-public/argus/main?label=version" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3b82f6" /></a>
+  <img alt="Self-hosted with Docker" src="https://img.shields.io/badge/self--hosted-Docker-2496ed?logo=docker&logoColor=white" />
+  <img alt="Microsoft Graph API" src="https://img.shields.io/badge/Microsoft%20Graph-API-0078d4" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" />
+  <img alt="Bun" src="https://img.shields.io/badge/Bun-runtime-000000?logo=bun&logoColor=white" />
+</p>
+
+<p align="center">
   <a href="#quick-start">Install Argus</a> · <a href="docs/04-Guides/report-catalog.md">Browse the report catalog</a> · <a href="https://github.com/griffin31-public/argus/releases">View releases</a>
 </p>
 
@@ -17,106 +27,85 @@
   <img src="docs/assets/argus-tour.gif" alt="A tour of Argus: the dashboard, jobs and the edit panel, the catalog, a report run, activity and settings" width="100%" />
 </p>
 
-## What is Argus?
+## What Argus does
 
-Argus runs scheduled Microsoft 365 reports and emails your team only when something matters: a threshold, a change, an anomaly, or new items. When a report finds an issue, an **automation** can fix it: preview in **Audit** mode, **Enforce** when you are ready, and roll back if needed. Optional **AI investigations** look through your tenant read-only and propose fixes for an admin to approve.
+- **Reports:** 27 built-in Microsoft Graph reports, plus your own Graph query, on a schedule. Argus emails only when something matters: a threshold, a change, an anomaly or new items.
+- **Automations:** 19 automations that fix what the reports find. Each starts in Audit mode, moves to Enforce when you're ready, and can roll back.
+- **AI investigations (optional):** read-only agents that look through your tenant and propose fixes for an admin to approve.
 
-It runs in one Docker container on your own infrastructure, over HTTPS, behind its own sign-in.
-
-Upgrading from 0.6.x? Read the [0.7.0 upgrade notes](CHANGELOG.md#070--2026-12-13) before starting the new version, especially if you use Microsoft sign-in or a Docker volume.
+Argus runs in Docker on your own server, over HTTPS, behind its own sign-in.
 
 ## Quick start
 
+You need Docker with Compose v2, `git` and `openssl`, and about 2 GB of free memory for the build.
+
 ```bash
 git clone https://github.com/griffin31-public/argus.git && cd argus
-git checkout vX.Y.Z   # optional: the latest release tag
-./install.sh          # → https://localhost:8100
+./install.sh
 ```
 
-You need Docker with Compose v2, `git` and `openssl`, and about 2 GB of free memory for the build. There is no image to pull: `install.sh` builds it from this checkout.
+`install.sh` builds Argus from this checkout (there's no image to pull), starts it and prints the admin password.
 
-`install.sh` creates `.env`, writes the master key to `secrets/argus_master_key`, builds the image, starts Argus with its data in `./data` and `./backups`, and prints the admin password it generated (or set your own with `ARGUS_ADMIN_PASSWORD` in `.env` before the first start, which `install.sh` moves into `secrets/argus_admin_password`; `./install.sh --no-start` creates `.env` without starting). Open `https://localhost:8100` (accept the self-signed certificate warning once), sign in as `admin`, choose your own password, and follow the four-step checklist on the Dashboard.
+1. Open `https://localhost:8100` and accept the self-signed certificate warning once.
+2. Sign in as `admin` with the printed password, then choose your own.
+3. Follow the four-step checklist on the Dashboard to connect Microsoft 365 and turn on your first reports.
 
-Keep a copy of `secrets/argus_master_key` in a password manager: it decrypts your stored credentials and backups. Argus listens on this machine only until you set `ARGUS_BIND=0.0.0.0` in `.env` (or use an SSH tunnel). Update with `git fetch --tags && git checkout vX.Y.Z && ./install.sh`.
+> **Keep a copy of `secrets/argus_master_key` off this server**, for example in a password manager. It decrypts your stored credentials and backups, and nothing can recover them without it.
 
-Install options, updates, remote access, backups and moving from an older install: [INSTALL.md](INSTALL.md). First-time walkthrough: [SETUP.md](docs/04-Guides/SETUP.md).
+Argus listens on this machine only. To reach it from other machines, pick the first admin password yourself, or install without the script, see [INSTALL.md](INSTALL.md). Setting it up with an AI coding agent? Point it at [argus.griffin31.com/llms.txt](https://argus.griffin31.com/llms.txt).
 
-<details>
-<summary>Let an AI coding agent do it</summary>
+## Updating
 
-```text
-Install Argus, a self-hosted Microsoft 365 reporting app, on this machine with Docker.
-
-1. Check the prerequisites: `docker info` must succeed (Docker installed AND running), and `git`, `openssl` and `curl` must exist. If one is missing, stop and tell me what to install.
-2. Get the code: `git clone https://github.com/griffin31-public/argus.git && cd argus`, then check out the newest `v*` tag (`git tag --sort=-v:refname | head -1`). If an `argus` folder with install.sh already exists, cd into it, `git fetch --tags` and check out that tag instead. Do not put it in a OneDrive, Dropbox or iCloud synced folder.
-3. Check port 8100 is free. If it is taken, run `./install.sh --no-start` first, set `PORT=<free port>` in `.env`, and use that port from here on.
-4. Run `./install.sh`. It is safe to re-run and never replaces an existing master key. It creates .env and secrets/argus_master_key, builds the image from the checkout (a few minutes; it is not pulled from a registry), starts the `argus` container, waits until Docker reports it healthy and prints the generated admin password. On Linux it may ask for sudo once, to give data/, backups/ and the key file to the container user (uid 1000); if you can't answer a sudo prompt, stop and tell me.
-5. Verify: `curl -fsk https://localhost:8100/api/health` (use your port if you changed it) must return `"status":"healthy"`. If it does not, read `docker compose logs --tail 100 argus` and fix what it shows.
-6. Report back to me: the address (https://localhost:8100, or your port), that the username is `admin` and the password is the one install.sh printed (if I missed it: `docker compose logs argus 2>&1 | grep "Admin password"`), and that my browser will warn about the self-signed certificate once.
-
-Rules: do NOT sign in or change the admin password yourself; I choose my own at first sign-in. Never print, commit or upload .env or secrets/argus_master_key, and never create a second key; tell me to copy secrets/argus_master_key off this server, because losing it makes stored credentials and backups unrecoverable.
+```bash
+./install.sh update     # update to the newest main
+./install.sh rollback   # go back to the version before the last update
 ```
-</details>
+
+The update builds while Argus keeps running, copies the database during a short stop, and goes back to the old version if the new one doesn't start. On a Linux server with systemd, `./install.sh updater on` adds an **Update now** button to the update panel in the portal. Details: [INSTALL.md → Updating](INSTALL.md#updating).
+
+> **Upgrading from 0.6.x?** Read the [0.7.0 upgrade notes](CHANGELOG.md#070--2026-12-13) first: accounts that signed in with Microsoft are disabled and Operators become Viewers. Installs from before `./install.sh update` existed update once by hand, as [INSTALL.md](INSTALL.md#updating) shows.
 
 ## Features
 
 **Reports**
-- **27 built-in reports** across identity, security, infrastructure, and usage, plus a custom Graph query. [Catalog](docs/04-Guides/report-catalog.md)
-- **Email only when it matters:** always, threshold, change, anomaly, new items, or metric delta, with maintenance windows.
-- **One shared email template** with a visual editor, live preview, and version history.
+- 27 built-in reports across identity, security, infrastructure and usage, plus a custom Graph query. [Catalog](docs/04-Guides/report-catalog.md)
+- Email on: always, threshold, change, anomaly, new items or metric delta, with maintenance windows.
+- Alerts decide who gets which email, in one place. Emails use Argus's built-in layout, and an `email-theme.css` file changes how they look.
 
 **Automations and AI**
-- **19 automations** with Audit → Enforce → Roll back, per-run safety limits, and protected accounts. [Guide](docs/04-Guides/automations.md)
-- **AI investigations** (optional): read-only agents that email findings and propose fixes for admin approval. [Guide](docs/04-Guides/ai-investigations.md)
+- 19 automations with Audit, Enforce and Roll back, per-run safety limits and protected accounts. [Guide](docs/04-Guides/automations.md)
+- AI investigations (optional): read-only agents that email findings and propose fixes for admin approval. [Guide](docs/04-Guides/ai-investigations.md)
 
 **Running it**
-- **Guided Microsoft 365 setup** with Device Login and an automatically generated certificate.
-- **Backups:** daily database snapshots and optional encrypted copies to S3 or Azure Blob. [Guide](docs/04-Guides/BACKUPS.md)
-- **API tokens** and an OpenAPI 3.1 spec on `/api/v1`. [API](docs/01-Architecture/API.md)
+- Guided Microsoft 365 setup: one Global Administrator sign-in, and Argus registers its own Entra app and certificate.
+- Backups: daily database snapshots and optional encrypted copies to S3 or Azure Blob. [Guide](docs/04-Guides/BACKUPS.md)
+- Updates from the terminal or the portal, with automatic roll back.
+- API tokens and an OpenAPI 3.1 spec on `/api/v1`. [API](docs/01-Architecture/API.md)
 
 ## Security
 
-- Sign-in required on every page and API route (username/password or Microsoft); HTTPS by default in Docker.
-- Three separate Entra ID apps: Reporting (read + mail), Automation (write, only if connected), and AI Agents (read-only).
-- Credentials are encrypted with AES-256-GCM using the master key (`secrets/argus_master_key` in Docker). Back up that file: without the key, stored credentials cannot be recovered.
+- Every page and API route needs a username and password; HTTPS by default.
+- Three separate Entra ID apps: Reporting (read and send mail), Automation (write, only if you connect it) and AI Agents (read-only).
+- Credentials are encrypted with AES-256-GCM using the master key.
 
-Details: [SECURITY.md](docs/01-Architecture/SECURITY.md).
+Details: [SECURITY.md](docs/01-Architecture/SECURITY.md)
 
 ## Documentation
 
-| Doc | Contents |
-|-----|----------|
-| [INSTALL.md](INSTALL.md) | Install, first sign-in, updates, main settings |
+| Doc | What's in it |
+|-----|--------------|
+| [INSTALL.md](INSTALL.md) | Install, first sign-in, updates, remote access, settings |
 | [SETUP.md](docs/04-Guides/SETUP.md) | Connect Microsoft 365 and turn on your first reports |
-| [BACKUPS.md](docs/04-Guides/BACKUPS.md) | Daily snapshots, S3/Azure off-server copy, restore, retention |
-| [ADVANCED.md](docs/04-Guides/ADVANCED.md) | Manual install, custom HTTPS certs, separate worker, troubleshooting |
-| [Report catalog](docs/04-Guides/report-catalog.md) | Every built-in report and what permissions it needs |
-| [docs/INDEX.md](docs/INDEX.md) | Full documentation index (including architecture and API) |
-| [CHANGELOG.md](CHANGELOG.md) | Release history |
+| [Report catalog](docs/04-Guides/report-catalog.md) | Every built-in report and the permissions it needs |
+| [ADVANCED.md](docs/04-Guides/ADVANCED.md) | Manual install, your own HTTPS certificate, separate worker, troubleshooting |
+| [docs/INDEX.md](docs/INDEX.md) | All docs, including architecture and API |
+| [CHANGELOG.md](CHANGELOG.md) | Release history and upgrade notes |
 
-## Built with
+## Contributing and community
 
-<p align="center">
-  <img alt="Bun" src="https://img.shields.io/badge/Bun-1.3-000000?logo=bun&logoColor=white" />
-  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white" />
-  <img alt="React" src="https://img.shields.io/badge/React-19.3-087ea4?logo=react&logoColor=white" />
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-6.0%20strict-3178c6?logo=typescript&logoColor=white" />
-  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind%20CSS-4.3-06b6d4?logo=tailwindcss&logoColor=white" />
-  <br/>
-  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-WAL-003b57?logo=sqlite&logoColor=white" />
-  <img alt="Drizzle ORM" src="https://img.shields.io/badge/Drizzle%20ORM-0.45-c5f74f?logo=drizzle&logoColor=black" />
-  <img alt="Zod" src="https://img.shields.io/badge/Zod-4-3e67b1?logo=zod&logoColor=white" />
-  <img alt="Microsoft Graph" src="https://img.shields.io/badge/Microsoft%20Graph-API-0078d4" />
-  <img alt="Vercel AI SDK" src="https://img.shields.io/badge/AI%20SDK-7-000000?logo=vercel&logoColor=white" />
-  <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ed?logo=docker&logoColor=white" />
-  <img alt="License" src="https://img.shields.io/badge/license-MIT-3b82f6" />
-</p>
-
-## Community & Contributing
-
-- **Questions and ideas:** [GitHub Discussions](https://github.com/griffin31-public/argus/discussions) · **Bugs & requests:** [Issues](https://github.com/griffin31-public/argus/issues) · **Website:** [argus.griffin31.com](https://argus.griffin31.com)
-- See [CONTRIBUTING.md](CONTRIBUTING.md) to set up a local dev environment and open a pull request against `dev`.
-- License: MIT ([LICENSE](LICENSE)).
+- Questions and ideas: [Discussions](https://github.com/griffin31-public/argus/discussions). Bugs and requests: [Issues](https://github.com/griffin31-public/argus/issues). Website: [argus.griffin31.com](https://argus.griffin31.com)
+- New reports are the easiest way in: two small files, no TypeScript. See [CONTRIBUTING.md](CONTRIBUTING.md); pull requests go to `dev`.
+- Built with Bun, Next.js, SQLite and Microsoft Graph. MIT license ([LICENSE](LICENSE)).
 
 <p align="center">
   <a href="https://github.com/griffin31-public/argus/graphs/contributors">
