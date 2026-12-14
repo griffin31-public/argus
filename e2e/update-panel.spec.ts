@@ -66,7 +66,7 @@ test("sidebar shows Security badge and Update panel renders release highlights a
 
   await page.goto("/dashboard");
   await expect(page.getByTestId("update-line")).toContainText("v0.7.0");
-  await expect(page.getByTestId("update-badge")).toContainText("Security");
+  await expect(page.getByTestId("update-badge")).toContainText("Security update");
 
   await page.getByTestId("update-line").click();
   await expect(page.getByTestId("update-panel")).toBeVisible();

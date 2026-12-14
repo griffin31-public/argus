@@ -156,25 +156,22 @@ function UpdateLine({ view, onOpen }: { view: UpdateView | null; onOpen: () => v
       onClick={onOpen}
       data-testid="update-line"
       aria-haspopup="dialog"
-      className="flex h-8 w-full items-center justify-between gap-2 rounded-md border border-sidebar-border/60 bg-white/[0.02] px-2.5 text-[12px] text-sidebar-fg-muted transition-colors hover:bg-white/[0.06] hover:text-sidebar-fg"
+      className="-mx-2 flex h-7 w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-md px-2 text-[12px] text-sidebar-fg-muted transition-colors hover:bg-white/[0.06] hover:text-sidebar-fg"
     >
       <span className={cn("truncate", isSemver && "font-mono")}>{text}</span>
       {badge ? (
         <span
           className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 font-medium",
-            urgent ? "text-danger" : "text-sidebar-fg",
+            "inline-flex shrink-0 items-center gap-1 font-medium",
+            urgent ? "text-danger" : "text-sidebar-accent",
           )}
           data-testid="update-badge"
         >
-          <span
-            aria-hidden
-            className={cn("h-[7px] w-[7px] rounded-full", urgent ? "bg-danger" : "bg-sidebar-accent")}
-          />
           {badge}
+          <span aria-hidden className="opacity-70">›</span>
         </span>
       ) : (
-        <span aria-hidden className="text-sidebar-fg-muted/60">›</span>
+        <span aria-hidden className="text-sidebar-fg-muted/50">›</span>
       )}
     </button>
   );
@@ -264,6 +261,14 @@ function SidebarBody({
       <div className="relative z-10 mx-4 mt-5 mb-6 flex items-center gap-3">
         <ArgusMark className="h-7 w-7 shrink-0 text-sidebar-fg [--argus-mark-accent:hsl(var(--sidebar-accent))]" />
         <p className="text-[21px] font-semibold leading-none tracking-[-0.02em] text-sidebar-fg">argus</p>
+        {health.env && health.env !== "production" && (
+          <span
+            data-testid="env-badge"
+            className="ml-auto shrink-0 rounded-sm border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-warning"
+          >
+            {health.env}
+          </span>
+        )}
       </div>
 
       {/* Navigation */}
@@ -303,34 +308,24 @@ function SidebarBody({
         ))}
       </nav>
 
-      {/* Footer area — flat 1px divider, status -> version -> account */}
+      {/* Footer area — flat 1px divider, account on top, quiet status & version below */}
       <div className="relative z-10 border-t border-sidebar-border/60 px-4 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
+        {health.authEnabled && (
+          <div className="-mx-2 mb-2.5">
+            <AccountMenu me={me} onNavigate={onNavigate} />
+          </div>
+        )}
+        <div className={cn("space-y-1", health.authEnabled && "border-t border-sidebar-border/50 pt-2.5")}>
+          <div className="flex items-center gap-2">
             <span className={cn("status-dot", health.dotClass)} />
             <span className="truncate text-[12px] font-medium text-sidebar-fg-muted">{health.label}</span>
           </div>
-          {health.env && health.env !== "production" && (
-            <span
-              data-testid="env-badge"
-              className="shrink-0 rounded-sm border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-warning"
-            >
-              {health.env}
-            </span>
-          )}
-        </div>
-        <div className="mt-2">
           {update ? (
             <UpdateLine view={update} onOpen={onOpenUpdate} />
           ) : (
             health.version && <p className="font-mono text-[12px] text-sidebar-fg-muted/60">v{health.version}</p>
           )}
         </div>
-        {health.authEnabled && (
-          <div className="mt-2.5 -mx-2 border-t border-sidebar-border/50 pt-2">
-            <AccountMenu me={me} onNavigate={onNavigate} />
-          </div>
-        )}
       </div>
     </>
   );

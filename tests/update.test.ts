@@ -310,7 +310,7 @@ describe("updateLineLabel", () => {
         last: { checkedAt: "t", commit: OLD, state: "available" as const, hasSecurity: true },
       },
     };
-    expect(updateLineLabel(baseView)).toEqual({ text: "v0.7.0", badge: "Security", urgent: true });
+    expect(updateLineLabel(baseView)).toEqual({ text: "v0.7.0", badge: "Security update", urgent: true });
     expect(
       updateLineLabel({
         ...baseView,
