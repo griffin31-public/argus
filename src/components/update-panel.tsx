@@ -377,12 +377,15 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   const footerIdentity = view.build.version && view.build.shortCommit
     ? `${view.build.version} (${view.build.shortCommit})`
     : (view.build.version ?? view.build.shortCommit ?? "");
-  const runLabel = view.build.version
-    ? `${view.build.version}${ranDate ? ` (${ranDate})` : ""}`
-    : ranDate
-      ? `Updated ${ranDate}`
-      : "Version unknown";
   const latestDateLabel = formatBuildDate(last?.latestDate);
+  const headerVersion = available && last?.latestVersion ? last.latestVersion : view.build.version;
+  const headerDate = available ? latestDateLabel : ranDate;
+  const needsTerminal =
+    view.block === "no-updater" ||
+    view.block === "truncated" ||
+    view.block === "branch" ||
+    view.block === "custom" ||
+    view.block === "unknown-version";
   const tracksLabel =
     view.build.branch && view.build.branch !== "HEAD" && view.build.branch !== "main"
       ? view.build.branch
@@ -439,12 +442,16 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
         <div className="px-4 py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-baseline gap-2">
-              <span className="font-mono text-sm font-semibold text-fg">
-                {available && last?.latestVersion ? last.latestVersion : runLabel}
-              </span>
-              {available && latestDateLabel && (
+              {headerVersion ? (
+                <span className="font-mono text-sm font-semibold text-fg">{headerVersion}</span>
+              ) : (
+                <span className="text-sm font-semibold text-fg">
+                  {headerDate ? `Updated ${headerDate}` : "Version unknown"}
+                </span>
+              )}
+              {headerVersion && headerDate && (
                 <span className="text-xs text-fg-muted">
-                  ({latestDateLabel}){multiRelease ? ` · ${aheadCount} releases` : ""}
+                  ({headerDate}){available && multiRelease ? ` · ${aheadCount} releases` : ""}
                 </span>
               )}
             </div>
@@ -531,7 +538,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
             </p>
           )}
 
-          {!view.canUpdate && (
+          {needsTerminal && (
             <PanelSection title="Update on the server">
               {available && view.block === "no-updater" && (
                 <p className="text-sm text-fg-2">
@@ -576,7 +583,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
                 </label>
               )}
             </div>
-            {view.canUpdate && <CopyCommand compact />}
+            {!needsTerminal && <CopyCommand compact />}
           </div>
         </>
       )}
