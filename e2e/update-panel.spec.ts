@@ -1,0 +1,134 @@
+import { expect, test } from "@playwright/test";
+
+const OLD_COMMIT = "a".repeat(40);
+const NEW_COMMIT = "b".repeat(40);
+
+test("sidebar shows Security badge and Update panel renders release highlights and upgrade gate", async ({ page }) => {
+  const baseView = {
+    build: {
+      version: "v0.7.0",
+      commit: OLD_COMMIT,
+      shortCommit: "aaaaaaa",
+      date: "2026-12-13T10:00:00.000Z",
+      branch: "main",
+    },
+    admin: true,
+    check: {
+      allowed: true,
+      enabled: true,
+      last: {
+        checkedAt: "2026-12-14T08:00:00.000Z",
+        commit: OLD_COMMIT,
+        state: "available",
+        latestVersion: "v0.7.2",
+        latestDate: "2026-12-18T10:00:00.000Z",
+        latestCommit: NEW_COMMIT,
+        releaseUrl: "https://github.com/griffin31-public/argus/releases/tag/v0.7.2",
+        releasesAhead: 2,
+        hasSecurity: true,
+        migrations: 1,
+        upgradeNotes: "**Upgrading to v0.7.2:** Check alert retention.",
+        highlights: [
+          {
+            category: "security",
+            label: "Security",
+            items: [{ text: "Tighten proxy header validation", version: "v0.7.1" }],
+          },
+          {
+            category: "features",
+            label: "New features",
+            items: [{ text: "Weekly digest summary option", version: "v0.7.2" }],
+          },
+        ],
+      },
+    },
+    updater: { installed: true },
+    status: null,
+    requested: false,
+    canUpdate: true,
+  };
+
+  let postedBody: Record<string, unknown> | null = null;
+  await page.route("**/api/system/update", async (route) => {
+    const req = route.request();
+    if (req.method() === "POST") {
+      postedBody = JSON.parse(req.postData() ?? "{}") as Record<string, unknown>;
+      await route.fulfill({
+        json: {
+          success: true,
+          data: { ...baseView, requested: true, canUpdate: false, block: "running" },
+        },
+      });
+      return;
+    }
+    await route.fulfill({ json: { success: true, data: baseView } });
+  });
+
+  await page.goto("/dashboard");
+  await expect(page.getByTestId("update-line")).toContainText("v0.7.0");
+  await expect(page.getByTestId("update-badge")).toContainText("Security");
+
+  await page.getByTestId("update-line").click();
+  await expect(page.getByTestId("update-panel")).toBeVisible();
+  await expect(page.getByTestId("update-security-notice")).toBeVisible();
+  await expect(page.getByTestId("update-facts")).toContainText("v0.7.0");
+  await expect(page.getByTestId("update-facts")).toContainText("v0.7.2");
+  await expect(page.getByTestId("update-facts")).toContainText("Stable releases");
+  await expect(page.getByTestId("update-highlights")).toContainText("Security");
+  await expect(page.getByTestId("update-highlights")).toContainText("New features");
+  await expect(page.getByTestId("update-highlights")).toContainText("v0.7.1");
+
+  await expect(page.getByTestId("update-now")).toBeDisabled();
+  await page.getByTestId("update-notes-read").check();
+  await expect(page.getByTestId("update-now")).toBeEnabled();
+
+  await page.getByTestId("update-now").click();
+  await expect.poll(() => postedBody).toEqual({
+    action: "update",
+    notesRead: true,
+    expectedCommit: NEW_COMMIT,
+  });
+});
+
+test("up-to-date install shows version without badge and explains no newer stable release", async ({ page }) => {
+  await page.route("**/api/system/update", (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          build: {
+            version: "v0.7.0",
+            commit: OLD_COMMIT,
+            shortCommit: "aaaaaaa",
+            date: "2026-12-13T10:00:00.000Z",
+            branch: "main",
+          },
+          admin: true,
+          check: {
+            allowed: true,
+            enabled: true,
+            last: {
+              checkedAt: "2026-12-14T08:00:00.000Z",
+              commit: OLD_COMMIT,
+              state: "up-to-date",
+              latestVersion: "v0.7.0",
+            },
+          },
+          updater: { installed: true },
+          status: null,
+          requested: false,
+          canUpdate: false,
+          block: "up-to-date",
+        },
+      },
+    }),
+  );
+
+  await page.goto("/dashboard");
+  await expect(page.getByTestId("update-line")).toContainText("v0.7.0");
+  await expect(page.getByTestId("update-badge")).toHaveCount(0);
+
+  await page.getByTestId("update-line").click();
+  await expect(page.getByTestId("update-panel")).toContainText("No newer stable release on GitHub.");
+  await expect(page.getByTestId("update-now")).toHaveCount(0);
+});
