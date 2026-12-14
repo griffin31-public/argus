@@ -12,9 +12,8 @@ All notable changes to Argus are documented here. Format follows
   (`custom-attr-audits`, a raw beta log with no judgement), Manual Graph Query
   (`manual-graph-query`, a free-form read tool, not a check) and Service Principal Risk Detections
   (`sp-risk-detections`, folded into Risky Service Principals). They leave the catalog, quick
-  enable, the job editor and the AI investigation templates and report picker. Existing jobs, and
-  investigations that already picked one, keep running unchanged. The files will be deleted in a
-  later release.
+  enable, the job editor and the AI investigation templates and report picker. They are now
+  deleted (see Removed).
 - **Automations can be retired too:** `hidden: true` in an automation's YAML takes it out of the
   catalog, the solution packs, policy creation (`POST /api/automations` refuses it) and the AI
   investigations' suggestions. Existing policies keep running and can still be rolled back.
@@ -22,8 +21,8 @@ All notable changes to Argus are documented here. Format follows
   `hidden: true`.
 - **Expired App Secret Cleanup retired from new policies** (`expired-app-secret-hygiene`):
   removing a secret that has already expired adds little security, can't be undone and needs
-  `Application.ReadWrite.All`. It leaves the Lifecycle Hygiene & FinOps Reclaim pack. Existing
-  policies keep running; the file will be deleted in a later release.
+  `Application.ReadWrite.All`. It leaves the Lifecycle Hygiene & FinOps Reclaim pack. It is now
+  deleted (see Removed).
 
 - **Conditional Access Failures** lists one row per user, failing policy and reason, with the number of attempts and when the last one happened, instead of one row per failed sign-in. Each row keeps its fix.
 - **Daily Interactive Sign-in Failures and Legacy Clients** lists legacy-client sign-ins that did not fail per user and protocol, with the fix "Block legacy authentication with a Conditional Access policy". A failed sign-in over a legacy protocol stays in its failure row and gets the same fix added. The failure rows, their error-code table and their row keys are unchanged.
@@ -34,7 +33,7 @@ All notable changes to Argus are documented here. Format follows
 - **User Risk Detections report** (1.2.0): one row per user and detection type instead of one per event, showing only active events of users still at risk (current risk from the risky-users read it already made; if that read fails, the event's own state keeps the row and the row says so). Each row shows the newest event, how many there were, and a fix per detection type from a lookup table of Microsoft's `riskEventType` values, with a general fix for unknown types. Confirmed-compromised users come first. The main number is now users still at risk. Report `groupBy` gains `row: latest` so the newest event stands for its group.
 
 - **Risky Service Principals** (`risky-service-principals`): now answers which apps are at risk, why and what to do. Each row is one app and detection type from the last 90 days (with the number of detections and the latest), the app's owners, the reason and a fix per detection type from a lookup table, so it covers what Service Principal Risk Detections shows; confirmed-compromised apps get the disable-and-rotate fix and sort first. An app at risk with no detection in the window keeps a row of its own. The report now also lists `IdentityRiskEvent.Read.All`, `Application.Read.All` and `User.Read.All`, all already requested by other reports.
-- **App Secrets / Certificates Expiry** (`app-secrets-expiry`): every row now names the app's owners (disabled or unreadable ones marked) and the fix for its state: remove an expired credential, rotate an expiring one before its date, replace one with no end date by a dated one. Apps with no active owner (no owners, or every owner disabled) get their own row, using the same rule as the expired-app-secret-hygiene automation; an owner whose enabled state can't be read shows as "owner state unknown", never as unowned. The report now also lists `User.Read.All` (already requested by other reports) to read owners' names and enabled state.
+- **App Secrets / Certificates Expiry** (`app-secrets-expiry`): every row now names the app's owners (disabled or unreadable ones marked) and the fix for its state: remove an expired credential, rotate an expiring one before its date, replace one with no end date by a dated one. Apps with no active owner (no owners, or every owner disabled) get their own row, using the same rule as the Expired App Secret Cleanup automation did; an owner whose enabled state can't be read shows as "owner state unknown", never as unowned. The report now also lists `User.Read.All` (already requested by other reports) to read owners' names and enabled state.
 - **Service Principal Sign-In Failures** (`sp-sign-ins`, was Service Principal Sign-Ins): lists failed sign-ins only, one row per app and error code with the number of attempts, the latest attempt, resource, credential type, reason and fix (a lookup table of common app-only error codes, like Daily Interactive Sign-in Failures). Successful sign-ins are counted, not listed; the main number is now failed sign-ins.
 - **Report engine:** rows of a YAML report's `readEach` that ask for the same path now share one Graph request, so per-row reads stay bounded by distinct objects (for example one owners read per app, however many detections it has).
 - **Device Compliance** lists devices in grace period, conflict or error beside noncompliant ones, shows what Intune reports on each device (encryption off, jailbroken, a reported threat, no recent check-in) and gives a fix for each state. The failing policy setting itself would need `DeviceManagementConfiguration.Read.All`, which the report does not request.
@@ -49,6 +48,36 @@ All notable changes to Argus are documented here. Format follows
 - **Unverified OAuth2 Phishing Consent Revocation:** a delegated grant whose API cannot be read is now listed as not checked instead of being skipped without a word. App-only (application) permissions that unverified external apps hold on Microsoft Graph or Exchange Online are reported for review, never removed, using the new High-Risk App-Only Permissions setting; an API or app it cannot read for this check is listed as not checked.
 - **Compromised Workload Identity Auto-Containment:** reads this tenant's id and tells apps registered in this tenant from third-party apps (Microsoft first-party apps stay excluded). For each contained app it lists the credentials that still work as report-only lines: the secrets and certificates on our own app registration to rotate, and any credential held by the service principal itself to review. An app registration it cannot read is listed as not checked. If the tenant id cannot be read, it plans nothing.
 - **Minimum OS Version Device Group:** the default Windows floor is now 10.0.26100 (Windows 11 24H2), the oldest version Microsoft still supports for Enterprise and Education; 10.0.22000 let unsupported 21H2 to 23H2 devices through. Saved policies keep their own value. Devices with no OS version or no Entra device object are now listed as report-only lines instead of being dropped without notice. Device.ReadWrite.All stays: Microsoft Graph needs it with GroupMember.ReadWrite.All to add a device to a group.
+
+### Removed
+
+- **Eight retired reports deleted:** DLP Alerts (`dlp-alerts`), M365 Groups Activity
+  (`m365-groups-activity`), SharePoint Site Usage (`sharepoint-site-usage`), Service Principal
+  Risk Detections (`sp-risk-detections`), Active Users per Service (`active-users-counts`), Teams
+  User Activity (`teams-user-activity`), Custom Security Attribute Audit (`custom-attr-audits`) and
+  Manual Graph Query (`manual-graph-query`). Their files, goldens and catalog entries are gone; the
+  catalog now has 20 built-in reports.
+- **Expired App Secret Cleanup & Owner Enforcement deleted** (`expired-app-secret-hygiene`). The
+  catalog now has 18 automations. Its run history stays, and a change it applied can still be
+  rolled back from Runs. No Graph permission is added or removed: other automations still use
+  `Application.ReadWrite.All`.
+- **Saved jobs and policies whose report or automation is not in the catalog** no longer stop a
+  run with an unclear error: the run fails with a message that names the removed item and its
+  replacement, if any. Such a job or policy can still be opened, edited and deleted, but not
+  switched on. A config bundle that names a removed report imports its job on the replacement, or
+  paused, and the import preview says which.
+
+**Upgrading: retired reports and an automation deleted.** Migration 0040 runs on the first start.
+Saved jobs on DLP Alerts move to Security Alerts Digest (DLP alerts, every status), jobs on M365
+Groups Activity or SharePoint Site Usage move to Microsoft 365 Groups and SharePoint Sites Activity
+(inactive after 7 days, as before), and jobs on Service Principal Risk Detections move to Risky
+Service Principals. Jobs on Active Users per Service, Teams User Activity, Custom Security Attribute
+Audit or Manual Graph Query, and policies of Expired App Secret Cleanup, have no replacement: they
+are paused, keep their history, and runs already queued for them are closed. A pending AI suggestion
+for the deleted automation is closed, and AI investigations limited to removed reports use the
+replacements. Each job or policy changed gets an event on the Activity page that links to it.
+The first run of a moved job compares against the old report's results, so it may count every row
+as new once.
 
 ### Fixed
 

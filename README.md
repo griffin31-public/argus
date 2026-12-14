@@ -29,8 +29,8 @@
 
 ## What Argus does
 
-- **Reports:** 27 built-in Microsoft Graph reports, plus your own Graph query, on a schedule. Argus emails only when something matters: a threshold, a change, an anomaly or new items.
-- **Automations:** 19 automations that fix what the reports find. Each starts in Audit mode, moves to Enforce when you're ready, and can roll back.
+- **Reports:** 20 built-in Microsoft Graph reports on a schedule. Argus emails only when something matters: a threshold, a change, an anomaly or new items.
+- **Automations:** 18 automations that fix what the reports find. Each starts in Audit mode, moves to Enforce when you're ready, and can roll back.
 - **AI investigations (optional):** read-only agents that look through your tenant and propose fixes for an admin to approve.
 
 Argus runs in Docker on your own server, over HTTPS, behind its own sign-in.
@@ -73,7 +73,7 @@ The update builds while Argus keeps running, copies the database during a short 
 - Alerts decide who gets which email, in one place. Emails use Argus's built-in layout, and an `email-theme.css` file changes how they look.
 
 **Automations and AI**
-- 19 automations with Audit, Enforce and Roll back, per-run safety limits and protected accounts. [Guide](docs/04-Guides/automations.md)
+- 18 automations with Audit, Enforce and Roll back, per-run safety limits and protected accounts. [Guide](docs/04-Guides/automations.md)
 - AI investigations (optional): read-only agents that email findings and propose fixes for admin approval. [Guide](docs/04-Guides/ai-investigations.md)
 
 **Running it**

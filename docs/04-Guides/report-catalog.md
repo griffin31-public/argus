@@ -9,9 +9,14 @@ against a live tenant. Updated as we work through them.
 - ⚠ **Needs fix** — blocked or has a known issue (see notes).
 - ◻ **Not yet reviewed** — registered and runs, but not individually audited.
 
-> Cross-cutting note: the 6 CSV usage reports (Teams, Mailbox, M365 Groups, OneDrive,
-> SharePoint, Active Users) only show **real names** when tenant report-name concealment
-> is OFF (M365 Admin → Settings → Org settings → Reports). See the catalog heads-up.
+> Cross-cutting note: the CSV usage reports (Mailbox, OneDrive, Groups and Sites Activity)
+> only show **real names** when tenant report-name concealment is OFF
+> (M365 Admin → Settings → Org settings → Reports). See the catalog heads-up.
+>
+> Deleted reports: DLP Alerts, Service Principal Risk Detections, M365 Groups Activity,
+> SharePoint Site Usage, Teams User Activity, Active Users per Service, Custom Security
+> Attribute Audit and Manual Graph Query are no longer in Argus. Saved jobs on them were
+> moved to a replacement or paused by the upgrade (see the CHANGELOG).
 
 ---
 
@@ -30,12 +35,10 @@ against a live tenant. Updated as we work through them.
 | Report | id | What it answers | Status | Notes |
 |---|---|---|---|---|
 | Security Alerts Digest | `security-alerts-digest` | Active security alerts by severity | ⚠ | 403 — app missing permission on `/security/alerts_v2` (`SecurityAlert.Read.All`). |
-| DLP Alerts | `dlp-alerts` | Data-loss-prevention alerts | ⚠ | 403 — same `/security/alerts_v2` permission gap. |
 | Conditional Access Failures | `conditional-access-failures` | Sign-ins blocked by CA policy | ✓ | Live probe: 0 last-week failures. Fetch now limits to the last 7 days and rows include app, CA policy context when available, failure reason, recommendation, created time, IP, and client app. |
 | Secure Score Trend | `secure-score` | Microsoft Secure Score control states | ✅ | Live email verified. Fetches 7 daily snapshots, shows current score, max, pct, trend, peer average, category totals, and lowest-score controls with implementation status/recommendation. |
 | Risky Service Principals | `risky-service-principals` | Service principals flagged risky | ◻ | 0 in demo tenant. |
 | User Risk Detections | `risk-detections` | Identity Protection risk detections | ✓ | Live probe: 0 current/last-week items. Fetch now limits detections to the last 7 days, joins current risky-user state, shows why, and includes remediation status/action. |
-| Service Principal Risk Detections | `sp-risk-detections` | Risk detections for service principals | ✓ | Live probe: 0 current/last-week items. Fetch now limits detections to the last 7 days, joins current risky service principal state, aligns columns with the service-principal report, shows why, and includes remediation status/action. |
 | Service Principal Sign-Ins | `sp-sign-ins` | App/service-principal sign-in activity | ✅ | Live email verified. Rows show app, service principal ID, IP address, date, result, and failure reason. |
 
 ## Infrastructure
@@ -47,19 +50,8 @@ against a live tenant. Updated as we work through them.
 | Device Compliance (Intune) | `device-compliance` | Non-compliant managed devices | ◻ | 0 in demo tenant. |
 | Audit Log Summary | `audit-log-summary` | Recent directory audit activity | ✅ | Live review completed. Unit coverage verifies activity/category/by/result aggregation. |
 | Provisioning Log Summary | `provisioning-summary` | App provisioning events | ◻ | 0 in demo tenant. |
-| Teams User Activity | `teams-user-activity` | Inactive licensed Teams users | ◻ | CSV — needs concealment off; column review pending. |
 | Mailbox Quota Status | `mailbox-quota` | Mailboxes near quota | ◻ | CSV — 0 near quota in demo. |
-| M365 Groups Activity | `m365-groups-activity` | Stale / externally-shared groups | ◻ | CSV — review pending. |
 | OneDrive Storage & Quota | `onedrive-usage` | OneDrive accounts near allocation | ◻ | CSV — review pending. |
-| SharePoint Site Usage | `sharepoint-site-usage` | Inactive SharePoint sites | ✅ | Live email verified. Current tenant returns group-owned site names; rows include `site`, `template`, and `lastActivity`. |
-| Active Users per Service | `active-users-counts` | Active vs inactive counts per service | ◻ | CSV — review pending. |
-| Custom Security Attribute Audit | `custom-attr-audits` | Custom security attribute assignments | ◻ | 0 in demo tenant. |
-
-## Custom
-
-| Report | id | What it answers | Status | Notes |
-|---|---|---|---|---|
-| Manual Graph Query | `manual-graph-query` | Ad-hoc Graph endpoint query | ⚠ | Requires an `endpoint` param (by design — parameterized). |
 
 ---
 
@@ -68,7 +60,7 @@ against a live tenant. Updated as we work through them.
 <!-- BEGIN GENERATED: report-catalog (bun run docs:catalog) -->
 <!-- Do not edit by hand: regenerate with `bun run docs:catalog`. -->
 
-**28 built-in reports** registered and contract-tested (`bun run plugin:validate`).
+**20 built-in reports** registered and contract-tested (`bun run plugin:validate`).
 
 ### Identity (6)
 
@@ -81,20 +73,18 @@ against a live tenant. Updated as we work through them.
 | Guest Sign-in Activity Review | `inactive-guest-users` | graph-v1 | stable | `User.Read.All`, `AuditLog.Read.All` |
 | Dormant and Disabled Licensed Users | `dormant-licensed-users` | graph-v1 | stable | `User.Read.All`, `AuditLog.Read.All`, `LicenseAssignment.Read.All` |
 
-### Security (8)
+### Security (6)
 
 | Report | id | Data source | Maturity | Required Graph permissions |
 |---|---|---|---|---|
 | Security Alerts Digest | `security-alerts-digest` | graph-v1 | stable | `SecurityAlert.Read.All` |
-| DLP Alerts | `dlp-alerts` | graph-v1 | stable | `SecurityAlert.Read.All` |
 | Conditional Access Failures | `conditional-access-failures` | graph-v1 | stable | `AuditLog.Read.All`, `Policy.Read.ConditionalAccess` |
 | Secure Score Snapshot and Change | `secure-score` | graph-v1 | stable | `SecurityEvents.Read.All` |
 | Risky Service Principals | `risky-service-principals` | graph-v1 | stable | `IdentityRiskyServicePrincipal.Read.All`, `IdentityRiskEvent.Read.All`, `Application.Read.All`, `User.Read.All` |
 | User Risk Detections | `risk-detections` | graph-v1 | stable | `IdentityRiskEvent.Read.All`, `IdentityRiskyUser.Read.All` |
-| Service Principal Risk Detections | `sp-risk-detections` | graph-v1 | stable | `IdentityRiskEvent.Read.All`, `IdentityRiskyServicePrincipal.Read.All` |
 | Service Principal Sign-In Failures | `sp-sign-ins` | graph-beta | preview | `AuditLog.Read.All` |
 
-### Infrastructure (13)
+### Infrastructure (8)
 
 | Report | id | Data source | Maturity | Required Graph permissions |
 |---|---|---|---|---|
@@ -103,20 +93,9 @@ against a live tenant. Updated as we work through them.
 | Device Compliance (Intune) | `device-compliance` | graph-v1 | stable | `DeviceManagementManagedDevices.Read.All` |
 | Entra Directory Audit Summary | `audit-log-summary` | graph-v1 | stable | `AuditLog.Read.All` |
 | Provisioning Log Summary | `provisioning-summary` | graph-v1 | stable | `AuditLog.Read.All`, `Directory.Read.All` |
-| Teams User Activity | `teams-user-activity` | usage-csv | stable | `Reports.Read.All` |
 | Mailbox Quota Status | `mailbox-quota` | usage-csv | stable | `Reports.Read.All` |
-| M365 Groups Activity | `m365-groups-activity` | usage-csv | stable | `Reports.Read.All` |
 | Microsoft 365 Groups and SharePoint Sites Activity | `groups-and-sites-activity` | usage-csv | stable | `Reports.Read.All` |
 | OneDrive Storage & Quota | `onedrive-usage` | usage-csv | stable | `Reports.Read.All` |
-| SharePoint Site Usage | `sharepoint-site-usage` | usage-csv | stable | `Reports.Read.All` |
-| Active Users per Service | `active-users-counts` | usage-csv | stable | `Reports.Read.All` |
-| Custom Security Attribute Audit | `custom-attr-audits` | graph-beta | preview | `CustomSecAttributeAuditLogs.Read.All` |
-
-### Custom (1)
-
-| Report | id | Data source | Maturity | Required Graph permissions |
-|---|---|---|---|---|
-| Manual Graph Query | `manual-graph-query` | graph-v1 | stable | `(depends on endpoint)` |
 
 ### Community reports (2)
 
@@ -134,16 +113,15 @@ Read-only Microsoft Graph **application** permissions needed to run every built-
 
 - `Application.Read.All` — `app-secrets-expiry`, `risky-service-principals`
 - `AuditLog.Read.All` — `sign-in-anomalies`, `mfa-registration`, `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`, `conditional-access-failures`, `audit-log-summary`, `provisioning-summary`, `sp-sign-ins`
-- `CustomSecAttributeAuditLogs.Read.All` — `custom-attr-audits`
 - `DeviceManagementManagedDevices.Read.All` — `device-compliance`
 - `Directory.Read.All` — `provisioning-summary`
-- `IdentityRiskEvent.Read.All` — `risky-service-principals`, `risk-detections`, `sp-risk-detections`
-- `IdentityRiskyServicePrincipal.Read.All` — `risky-service-principals`, `sp-risk-detections`
+- `IdentityRiskEvent.Read.All` — `risky-service-principals`, `risk-detections`
+- `IdentityRiskyServicePrincipal.Read.All` — `risky-service-principals`
 - `IdentityRiskyUser.Read.All` — `risky-users`, `risk-detections`
 - `LicenseAssignment.Read.All` — `dormant-licensed-users`, `license-utilization`
 - `Policy.Read.ConditionalAccess` — `conditional-access-failures`
-- `Reports.Read.All` — `teams-user-activity`, `mailbox-quota`, `m365-groups-activity`, `groups-and-sites-activity`, `onedrive-usage`, `sharepoint-site-usage`, `active-users-counts`
-- `SecurityAlert.Read.All` — `security-alerts-digest`, `dlp-alerts`
+- `Reports.Read.All` — `mailbox-quota`, `groups-and-sites-activity`, `onedrive-usage`
+- `SecurityAlert.Read.All` — `security-alerts-digest`
 - `SecurityEvents.Read.All` — `secure-score`
 - `User.Read.All` — `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`, `app-secrets-expiry`, `risky-service-principals`
 - `UserAuthenticationMethod.Read.All` — `phone-mfa-reliance`
