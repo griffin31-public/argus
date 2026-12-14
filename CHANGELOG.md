@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Automation engine:** a per-row read with `cache: true` and `onError: mark` now marks every row that reads a failed path, not only the first one, so a later row is never treated as read successfully.
+
 ## [0.7.0] — 2026-12-13
 
 **Before upgrading from 0.6.3**, stop the app and worker and back up the database, configuration,

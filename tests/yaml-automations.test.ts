@@ -310,6 +310,47 @@ apply:
     expect(plan.summary).toBe("3 for p-1");
   });
 
+  test("a cached read that failed marks every row that reads it, not only the first", async () => {
+    const yaml = `id: cached-mark
+version: 1.0.0
+title: Cached mark
+summary: A per-row read with cache and onError mark.
+category: governance
+riskLevel: low
+service: Microsoft Entra ID
+icon: entra
+permissions: [Policy.Read.All]
+protects: []
+schedule: daily
+recommendedMode: audit
+tags: [sample]
+inputs:
+  ids: { list: ids }
+plan:
+  rows: input.ids
+  steps:
+    - read: { path: "/apis/{{value}}", as: api, onError: mark, cache: true }
+  action: { targetType: user, targetId: "{{value}}", targetLabel: "{{value}}", actionType: check, reason: "{{apiError|ok}}", beforeState: {}, reportOnly: true }
+  summary: { some: "{{count}}", none: "none" }
+apply:
+  writes: [{ method: PATCH, path: "/x/{{targetId}}", body: {} }]
+  afterState: {}
+`;
+    const { entries, quarantined } = loadYamlAutomations(dirWith({ "cached-mark.yaml": yaml }), { now: () => NOW });
+    expect(quarantined).toEqual([]);
+    const calls: string[] = [];
+    const transport = {
+      async getOne<T>(path: string) {
+        calls.push(path);
+        if (path === "/apis/down") throw new Error("Graph 503");
+        return { data: { id: path } as T, latencyMs: 0 };
+      },
+    } as unknown as AutomationGraphTransport;
+    const plan = await entries[0].definition.plan(transport, { ids: ["down", "up", "down"] });
+    expect(calls).toEqual(["/apis/down", "/apis/up"]);
+    expect(plan.actions.map((a) => `${a.targetId} ${a.reason}`)).toEqual(["down Graph 503", "up ok", "down Graph 503"]);
+  });
+
   test("fail cases stop the plan; collect when/unique; evaluated from a list; list counts in the summary", async () => {
     const yaml = `id: fail-and-count
 version: 1.0.0
