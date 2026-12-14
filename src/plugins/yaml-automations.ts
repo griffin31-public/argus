@@ -240,6 +240,8 @@ export const yamlAutomationSchema = z
     recommendedMode: z.enum(["audit", "enforce"]),
     tags: z.array(z.string().min(1).max(40)).max(10),
     pairedReport: z.string().optional(),
+    /** Retired from the catalog; still resolves for saved policies (see AutomationDefinition.hidden). */
+    hidden: z.boolean().optional(),
     /** Licences or services the tenant needs for this to return data (e.g. "Microsoft Entra ID P1"). */
     prerequisites: z.array(z.string().min(2).max(120)).max(6).optional(),
     params: z.array(paramFieldSchema).max(20).default([]),
@@ -461,6 +463,7 @@ export function buildYamlAutomation(
     tags: [...spec.tags],
     ...(spec.prerequisites ? { prerequisites: [...spec.prerequisites] } : {}),
     ...(spec.pairedReport ? { pairedReportId: spec.pairedReport } : {}),
+    ...(spec.hidden ? { hidden: true } : {}),
     paramSchema: structuredClone(spec.params) as AutomationDefinition["paramSchema"],
     protects: [...spec.protects],
 

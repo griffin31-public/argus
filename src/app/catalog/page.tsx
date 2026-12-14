@@ -2,7 +2,7 @@ import { listCatalogReports, getQuarantinedPlugins } from "@/services/reports/re
 import {
   AUTOMATION_SOLUTION_PACKS,
   defaultParamsForAutomation,
-  listAutomations,
+  listCatalogAutomations,
 } from "@/services/automations/registry";
 import { jobsDao } from "@/db/dao/jobs";
 import { automationPoliciesDao } from "@/db/dao/automations";
@@ -60,7 +60,7 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     });
   }
 
-  const automations: CatalogAutomationItem[] = listAutomations().map((a) => ({
+  const automations: CatalogAutomationItem[] = listCatalogAutomations().map((a) => ({
     id: a.id,
     version: a.version,
     name: a.name,

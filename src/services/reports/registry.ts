@@ -4,6 +4,7 @@ import { loadDeclarativePlugins, type DeclarativePluginEntry, type QuarantinedPl
 import { loadCommunityReports, type CommunityReportEntry } from "@/plugins/community";
 import { compareBuiltinOrder } from "./builtin-order";
 import { loadYamlReports, type YamlReportEntry } from "@/plugins/yaml-reports";
+import { ValidationError } from "@/lib/errors";
 
 interface LoadedCatalog {
   reports: Map<string, ReportDefinition<object>>;
@@ -103,6 +104,21 @@ export function listReports(): ReportDefinition<object>[] {
  */
 export function listCatalogReports(): ReportDefinition<object>[] {
   return listReports().filter((r) => !r.hidden);
+}
+
+/** Why a new job can't use a retired (`hidden`) report. */
+export function retiredReportMessage(name: string): string {
+  return `"${name}" was retired from the catalog — existing jobs still run, but no new job can be created from it.`;
+}
+
+/**
+ * Refuse a retired (`hidden`) report for a new job, or for a job switched to it.
+ * `currentType` is the job's saved report: keeping it is always allowed.
+ */
+export function assertReportOfferable(reportType: string, currentType?: string): void {
+  if (reportType === currentType) return;
+  const report = getReport(reportType);
+  if (report?.hidden) throw new ValidationError(retiredReportMessage(report.name), { reportType: "Retired report" });
 }
 
 export function getQuarantinedPlugins(): QuarantinedPlugin[] {

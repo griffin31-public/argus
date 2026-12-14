@@ -1,6 +1,7 @@
 import type { AutomationDefinition } from "./types";
 import type { QuarantinedPlugin } from "@/plugins/declarative";
 import { loadYamlAutomations, type YamlAutomationEntry } from "@/plugins/yaml-automations";
+import { ValidationError } from "@/lib/errors";
 
 /** Catalog order of the built-in automations (`automations/*.yaml`). */
 export const BUILTIN_AUTOMATION_ORDER: readonly string[] = [
@@ -108,8 +109,30 @@ const BY_ID = new Map<string, AutomationDefinition>(
   BUILTIN_AUTOMATIONS.map((a) => [a.id, a]),
 );
 
+/**
+ * Every registered automation, retired (`hidden`) ones included: consent scopes,
+ * running and rolling back saved policies, contracts and goldens use this.
+ */
 export function listAutomations(): AutomationDefinition[] {
   return [...BUILTIN_AUTOMATIONS];
+}
+
+/**
+ * Automations offered for NEW policies: everything registered except `hidden` retirees.
+ * Saved policies keep resolving through `getAutomation`; only creation surfaces use this.
+ */
+export function listCatalogAutomations(): AutomationDefinition[] {
+  return BUILTIN_AUTOMATIONS.filter((a) => !a.hidden);
+}
+
+/** Refuse a new policy for a retired (`hidden`) automation. */
+export function assertAutomationOfferable(def: AutomationDefinition): void {
+  if (def.hidden) {
+    throw new ValidationError(
+      `"${def.name}" was retired from the catalog — existing policies still run, but no new policy can be created from it.`,
+      { automationType: "Retired automation" },
+    );
+  }
 }
 
 export function getAutomation(id: string): AutomationDefinition | undefined {

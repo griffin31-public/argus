@@ -1,6 +1,6 @@
 import { requireRole } from "@/services/auth/identity";
 import { automationPoliciesDao, automationRunsDao } from "@/db/dao/automations";
-import { getAutomation } from "@/services/automations/registry";
+import { assertAutomationOfferable, getAutomation } from "@/services/automations/registry";
 import {
   addOrReplaceAutomationPolicy,
   removeAutomationPolicy,
@@ -57,6 +57,10 @@ export async function PUT(req: Request, { params }: Ctx) {
     }
     const raw = (await req.clone().json().catch(() => ({}))) as Record<string, unknown>;
     const patch = await parseBody(req, automationPolicyUpdateSchema);
+    if (patch.automationType !== undefined && patch.automationType !== current.automationType) {
+      const target = getAutomation(patch.automationType);
+      if (target) assertAutomationOfferable(target);
+    }
     const actor = actorFrom(req);
     const paramsChanged = patch.params !== undefined && JSON.stringify(patch.params) !== JSON.stringify(current.params);
 

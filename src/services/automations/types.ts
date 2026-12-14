@@ -138,6 +138,12 @@ export interface AutomationDefinition {
   prerequisites?: string[];
   /** Paired read-only report id in `/catalog`, if applicable. */
   pairedReportId?: string;
+  /**
+   * Retired from the catalog: still registered and resolvable so saved policies keep
+   * running (and can be rolled back), but never offered for a new policy (catalog,
+   * solution packs, policy create, AI suggestions). See `listCatalogAutomations()`.
+   */
+  hidden?: boolean;
   paramSchema: AutomationParamField[];
   /** What it keeps off the protected accounts list in Settings (resolved before each plan). */
   protects?: ProtectsKind[];
