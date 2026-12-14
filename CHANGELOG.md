@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Minimum OS Version Device Group:** the default Windows floor is now 10.0.26100 (Windows 11 24H2), the oldest version Microsoft still supports for Enterprise and Education; 10.0.22000 let unsupported 21H2 to 23H2 devices through. Saved policies keep their own value. Devices with no OS version or no Entra device object are now listed as report-only lines instead of being dropped without notice. Device.ReadWrite.All stays: Microsoft Graph needs it with GroupMember.ReadWrite.All to add a device to a group.
+
 ### Fixed
 
 - **Ownerless M365 Group & Team Custodian Assignment** is now paired with the Groups and Sites Activity report instead of the retired M365 Groups Activity report.

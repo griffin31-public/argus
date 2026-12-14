@@ -1,11 +1,14 @@
 id: unsupported-os-lifecycle
-version: 1.0.0
+version: 1.1.0
 title: Minimum OS Version Device Group
-summary: "OS-floor policy: finds Intune devices running an OS below your minimum per platform (e.g. Windows 10) and keeps them in an 'Unsupported OS' Entra group, removing devices once upgraded. A version floor is not the vendor's support status: exempt LTSC or ESU devices by name. Use the group for Intune targeting or reporting; for Conditional Access prefer device filters."
+summary: "OS-floor policy: finds Intune devices running an OS below your minimum per platform (e.g. Windows 10) and keeps them in an 'Unsupported OS' Entra group, removing devices once upgraded. Devices it cannot check (no OS version, or no Entra device object) are listed, never changed. A version floor is not the vendor's support status: exempt LTSC or ESU devices by name. Use the group for Intune targeting or reporting; for Conditional Access prefer device filters."
 category: devices
 riskLevel: low
 service: Microsoft Intune & Entra
 icon: intune
+# Adding a device to a group needs GroupMember.ReadWrite.All AND Device.ReadWrite.All for an
+# application (Microsoft Graph "Add members", permissions per member type). Group.Create is for
+# the "create the group for me" button only.
 permissions: [DeviceManagementManagedDevices.Read.All, Device.ReadWrite.All, GroupMember.ReadWrite.All, Group.Create]
 protects: []
 prerequisites:
@@ -25,7 +28,12 @@ params:
       kind: securityGroup
       displayName: Argus - Unsupported OS Devices
       description: Devices below the supported OS minimum. Membership managed by Argus; target with CA/Intune.
-  - { key: minWindowsVersion, label: Minimum Windows Version, type: string, description: "10.0.22000 = Windows 11 (Windows 10 ended support Oct 2025).", defaultValue: "10.0.22000" }
+  # Default: the oldest Windows 11 version Microsoft still supports (checked December 2026).
+  # 24H2 (10.0.26100) is supported for Enterprise and Education until October 2027, and Windows 11
+  # LTSC 2024 is the same build; Home and Pro support for 24H2 ended in October 2026, so a fleet of
+  # Pro devices should use 10.0.26200 (25H2). 21H2 (10.0.22000), 22H2 and 23H2 are out of support.
+  # Saved policies keep the value they were saved with.
+  - { key: minWindowsVersion, label: Minimum Windows Version, type: string, description: "10.0.26100 = Windows 11 24H2, the oldest version still supported for Enterprise and Education (to Oct 2027). Home and Pro 24H2 support ended Oct 2026: use 10.0.26200 (25H2) for Pro devices.", defaultValue: "10.0.26100" }
   - { key: minIosVersion, label: Minimum iOS / iPadOS Version, type: string, description: Leave empty to skip the platform., defaultValue: "17.0" }
   - { key: minMacosVersion, label: Minimum macOS Version, type: string, description: Leave empty to skip the platform., defaultValue: "14.0" }
   - { key: minAndroidVersion, label: Minimum Android Version, type: string, description: Leave empty to skip the platform., defaultValue: "13" }
@@ -60,8 +68,8 @@ plan:
     - read: { path: "/groups/{{groupId}}/members?$select=id&$top=999", as: members, list: true }
     - derive:
         - { key: groupName, fields: [group.displayName, groupId] }
-        # Devices with a minimum for their platform, an OS version and an Entra object.
-        - key: devices
+        # Devices with a minimum for their platform (exempt names left out), with their Entra object id.
+        - key: candidates
           each:
             items: managed
             as: d
@@ -76,13 +84,40 @@ plan:
             where:
               - { field: d.deviceName, notInList: input.excluded, ignoreCase: true }
               - { field: min, notEmpty: true }
-              - { field: d.osVersion, notEmpty: true }
-              - { field: objectId, notEmpty: true }
             shape:
+              id: { field: d.id }
+              name: { fields: [d.deviceName, d.id] }
+              os: { field: d.operatingSystem }
+              osVersion: { field: d.osVersion }
+              min: { field: min }
               objectId: { field: objectId }
-              label: { parts: { items: [{ fields: [d.deviceName, d.id] }, { template: "({{d.operatingSystem}} {{d.osVersion}})" }], separator: " " } }
-              reason: { template: "{{d.operatingSystem}} {{d.osVersion}} is below minimum {{min}}" }
-              below: { cases: [{ when: [{ field: d.osVersion, versionBelow: min }], value: true }, { else: true, value: false }] }
+        # Devices with an OS version and an Entra object are evaluated.
+        - key: devices
+          each:
+            items: candidates
+            where:
+              - { field: item.osVersion, notEmpty: true }
+              - { field: item.objectId, notEmpty: true }
+            shape:
+              objectId: { field: item.objectId }
+              label: { template: "{{item.name}} ({{item.os}} {{item.osVersion}})" }
+              reason: { template: "{{item.os}} {{item.osVersion}} is below minimum {{item.min}}" }
+              below: { cases: [{ when: [{ field: item.osVersion, versionBelow: item.min }], value: true }, { else: true, value: false }] }
+        # The rest can't be checked or grouped: listed as report-only lines, never changed.
+        - key: notEvaluated
+          each:
+            items: candidates
+            where:
+              - any: [{ field: item.osVersion, isEmpty: true }, { field: item.objectId, isEmpty: true }]
+            shape:
+              id: { field: item.id }
+              label: { parts: { items: [{ field: item.name }, { when: [{ field: item.osVersion, notEmpty: true }], template: "({{item.os}} {{item.osVersion}})" }, { when: [{ field: item.osVersion, isEmpty: true }], template: "({{item.os}})" }], separator: " " } }
+              reason:
+                cases:
+                  - when: [{ field: item.osVersion, isEmpty: true }]
+                    template: "Intune reports no OS version for this {{item.os}} device, so Argus could not compare it with the minimum {{item.min}}. Make sure the device still checks in (sync it in Intune), then run again."
+                  - else: true
+                    template: "{{item.os}} {{item.osVersion}} has no Entra device object, so Argus cannot add it to the group. Join or register the device in Entra ID, or add its name to Exempt Device Names."
         - { key: unsupported, each: { items: devices, where: [{ field: item.below, truthy: true }, { field: item.objectId, notInList: "members[].id" }] } }
         - { key: supportedIds, each: { items: devices, where: [{ field: item.below, falsy: true }], value: { field: item.objectId } } }
         # Upgraded devices leave the group; members we could not evaluate are left alone.
@@ -115,8 +150,20 @@ plan:
         body: { "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/{{item}}" }
         description: 'Re-add "{{item}}" to group "{{groupName}}"'
       meta: { groupId: "{{groupId}}", op: remove }
+    - forEach: notEvaluated
+      reportOnly: true
+      targetType: managedDevice
+      targetId: "{{item.id}}"
+      targetLabel: "{{item.label}}"
+      actionType: report_device_not_evaluated
+      reason: "{{item.reason}}"
+      beforeState: { groupId: "{{groupId}}", groupName: "{{groupName}}" }
+      rollback: null
   evaluated: row.devices
   summary:
+    cases:
+      - when: [{ field: "byType.report_device_not_evaluated", atLeast: 1 }]
+        text: '{{byType.add_group_member|0}} device(s) to add to and {{byType.remove_group_member|0}} to remove from "{{row.groupName}}"; {{byType.report_device_not_evaluated}} device(s) not evaluated (no OS version or no Entra device object), listed for review.'
     some: '{{count}} device membership change(s) for "{{row.groupName}}".'
     none: "All {{evaluated}} evaluated device(s) are correctly classified."
 apply:

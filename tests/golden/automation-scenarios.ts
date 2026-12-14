@@ -459,6 +459,9 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
           { id: "md-linux", deviceName: "LNX", operatingSystem: "Linux", osVersion: "6.1", azureADDeviceId: "aad-6" },
           { id: "md-noaad", deviceName: "NOAAD", operatingSystem: "Windows", osVersion: "10.0.10240" },
           { id: "md-nover", deviceName: "NOVER", operatingSystem: "Windows", azureADDeviceId: "aad-7" },
+          { id: "md-24h2", deviceName: "W11-24H2", operatingSystem: "Windows", osVersion: "10.0.26100.2033", azureADDeviceId: "aad-8" },
+          // Intune's all-zero id: the device is not registered in Entra ID.
+          { id: "md-byod", deviceName: "BYOD", operatingSystem: "Android", osVersion: "14", azureADDeviceId: "00000000-0000-0000-0000-000000000000" },
         ];
       if (b === "/devices")
         return [
@@ -468,6 +471,7 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
           { id: "obj-4", deviceId: "aad-4" },
           { id: "obj-5", deviceId: "aad-5" },
           { id: "obj-6", deviceId: "aad-6" },
+          { id: "obj-8", deviceId: "aad-8" },
           { id: "obj-orphan" },
         ];
       if (b === `/groups/${GROUP}/members`) return [{ id: "obj-2" }, { id: "obj-5" }, { id: "obj-unknown" }];
@@ -476,6 +480,8 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
     return [
       { name: "default", params: { targetGroupId: GROUP.toUpperCase(), minWindowsVersion: "10.0.22000", minIosVersion: "17.0", minMacosVersion: "14.0", minAndroidVersion: "" }, read },
       { name: "no-group", params: { targetGroupId: " " }, read },
+      // The catalog defaults: Windows 11 23H2 (10.0.22631) is now below the floor.
+      { name: "catalog-defaults", params: { targetGroupId: GROUP }, read },
     ];
   })(),
 

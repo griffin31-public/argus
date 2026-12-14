@@ -594,7 +594,46 @@ describe("unsupported-os-lifecycle", () => {
   });
 
   test("declares Device.ReadWrite.All for adding devices to a group", () => {
-    expect(getAutomation("unsupported-os-lifecycle")!.requiredPermissions).toContain("Device.ReadWrite.All");
+    // Microsoft Graph "Add members": an application needs GroupMember.ReadWrite.All and Device.ReadWrite.All for a device.
+    expect(getAutomation("unsupported-os-lifecycle")!.requiredPermissions).toEqual(expect.arrayContaining(["GroupMember.ReadWrite.All", "Device.ReadWrite.All"]));
+  });
+
+  test("the default Windows floor is Windows 11 24H2, so 21H2 to 23H2 are flagged", async () => {
+    const def = getAutomation("unsupported-os-lifecycle")!;
+    expect(defaultParamsForAutomation(def).minWindowsVersion).toBe("10.0.26100");
+    const read = (p: string) => {
+      const b = bare(p);
+      if (b === "/deviceManagement/managedDevices") return [
+        { id: "m21", deviceName: "W11-21H2", operatingSystem: "Windows", osVersion: "10.0.22000.2538", azureADDeviceId: "d21" },
+        { id: "m23", deviceName: "W11-23H2", operatingSystem: "Windows", osVersion: "10.0.22631.4460", azureADDeviceId: "d23" },
+        { id: "m24", deviceName: "W11-24H2", operatingSystem: "Windows", osVersion: "10.0.26100.2033", azureADDeviceId: "d24" },
+      ];
+      if (b === "/devices") return [{ id: gid(1521), deviceId: "d21" }, { id: gid(1523), deviceId: "d23" }, { id: gid(1524), deviceId: "d24" }];
+      return reader({})(p);
+    };
+    const actions = await planOf("unsupported-os-lifecycle", { targetGroupId: GRP }, read);
+    expect(actions.map((a) => a.targetId)).toEqual([gid(1521), gid(1523)]);
+  });
+
+  test("devices without an OS version or an Entra object are listed as report-only lines, never written", async () => {
+    const read = (p: string) => {
+      const b = bare(p);
+      if (b === "/deviceManagement/managedDevices") return [
+        { id: "m-nover", deviceName: "NO-VERSION", operatingSystem: "Windows", azureADDeviceId: "d1" },
+        { id: "m-noentra", deviceName: "NO-ENTRA", operatingSystem: "Windows", osVersion: "10.0.19045", azureADDeviceId: "00000000-0000-0000-0000-000000000000" },
+        { id: "m-linux", deviceName: "LINUX", operatingSystem: "Linux", osVersion: "6.1", azureADDeviceId: "d2" },
+      ];
+      if (b === "/devices") return [{ id: gid(1511), deviceId: "d1" }, { id: gid(1512), deviceId: "d2" }];
+      return reader({})(p);
+    };
+    const def = getAutomation("unsupported-os-lifecycle")!;
+    const plan = await def.plan(fake(read).transport, { ...defaultParamsForAutomation(def), targetGroupId: GRP });
+    // Linux has no minimum, so it is out of scope, not "not evaluated".
+    expect(plan.actions.map((a) => `${a.actionType} ${a.targetId} ${a.reportOnly === true}`)).toEqual([
+      "report_device_not_evaluated m-nover true",
+      "report_device_not_evaluated m-noentra true",
+    ]);
+    expect(await applyAll("unsupported-os-lifecycle", { targetGroupId: GRP }, read)).toEqual([]);
   });
 
   test("reads members without an OData cast", async () => {
