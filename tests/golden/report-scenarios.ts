@@ -55,6 +55,10 @@ const caSignIns = [
   { id: "ca-3", userPrincipalName: "carol@contoso.example", createdDateTime: "2026-06-12T09:00:00Z", conditionalAccessStatus: "failure", status: { errorCode: 53003 }, appliedConditionalAccessPolicies: [{ result: "failure" }] },
   { id: "ca-4", userPrincipalName: "dave@contoso.example", createdDateTime: "2026-06-11T09:00:00Z", conditionalAccessStatus: "failure", status: { errorCode: 53003, failureReason: "Access blocked from this location" }, appDisplayName: "Teams", appliedConditionalAccessPolicies: [] },
   { id: "ca-5", userPrincipalName: "erin@contoso.example", conditionalAccessStatus: "failure" },
+  // Same user, policy and reason as ca-2 (another app): one row with two attempts and the later time.
+  { id: "ca-6", userPrincipalName: "bob@contoso.example", createdDateTime: "2026-06-14T11:00:00Z", conditionalAccessStatus: "failure", status: { errorCode: 50076, failureReason: "Strong authentication (MFA) is required" }, appDisplayName: "Exchange Online", appliedConditionalAccessPolicies: [{ displayName: "Require MFA", result: "failure" }] },
+  // Same user and policy as ca-2, another reason: its own row.
+  { id: "ca-7", userPrincipalName: "bob@contoso.example", createdDateTime: "2026-06-12T11:00:00Z", conditionalAccessStatus: "failure", status: { errorCode: 53000, failureReason: "Device is not in required device state: compliant" }, appliedConditionalAccessPolicies: [{ displayName: "Require MFA", result: "failure" }] },
 ];
 
 export const REPORT_SCENARIOS: Record<string, ReportScenario> = {

@@ -92,9 +92,34 @@ test("conditional-access-failures shows users, apps, policies, reason, and remed
   // Only the failed policy is attributed, never the ones that passed.
   expect(s.variables.policies).toContain("Require MFA: 1");
   expect(String(s.variables.policies)).not.toContain("Block legacy auth");
-  const byId = (id: string) => s.rows?.find((r) => r.id === id);
-  expect(byId("1")).toMatchObject({ user: "a@x", app: "App1", policy: "Require MFA", reason: "Multi-factor authentication required", recommendation: "Complete MFA registration/enrollment or review the MFA Conditional Access policy." });
-  expect(byId("2")).toMatchObject({ app: "App2", policy: "Require compliant device", reason: "Conditional Access failure (details unavailable)" });
+  const byPolicy = (policy: string) => s.rows?.find((r) => r.policy === policy);
+  expect(byPolicy("Require MFA")).toMatchObject({ user: "a@x", reason: "Multi-factor authentication required", attempts: 1, recommendation: "Complete MFA registration/enrollment or review the MFA Conditional Access policy." });
+  expect(byPolicy("Require compliant device")).toMatchObject({ user: "a@x", reason: "Conditional Access failure (details unavailable)", attempts: 1 });
+});
+
+test("conditional-access-failures groups repeat failures by user, policy and reason", () => {
+  const fail = (id: string, user: string, at: string, reason: string, policy = "Require MFA") => ({
+    id,
+    userId: user,
+    userPrincipalName: `${user}@x`,
+    createdDateTime: at,
+    conditionalAccessStatus: "failure",
+    status: { failureReason: reason },
+    appliedConditionalAccessPolicies: [{ displayName: policy, result: "failure" }],
+  });
+  const s = conditionalAccessFailuresReport.summarize([
+    fail("1", "a", "2026-06-10T08:00:00Z", "MFA required"),
+    fail("2", "a", "2026-06-12T08:00:00Z", "MFA required"),
+    fail("3", "a", "2026-06-11T08:00:00Z", "MFA required"),
+    fail("4", "a", "2026-06-11T09:00:00Z", "Device is not compliant"),
+    fail("5", "b", "2026-06-09T08:00:00Z", "MFA required"),
+  ]);
+  // Every failed sign-in still counts; the table has one row per user + policy + reason.
+  expect(s.count).toBe(5);
+  expect(s.rows).toHaveLength(3);
+  expect(s.rows?.[0]).toMatchObject({ user: "a@x", policy: "Require MFA", reason: "MFA required", attempts: 3, lastSeen: "2026-06-12 08:00:00Z" });
+  const keys = (s.rows ?? []).map((r) => conditionalAccessFailuresReport.rowKey!(r));
+  expect(new Set(keys).size).toBe(3);
 });
 
 test("conditional-access-failures fetches last-week failures with policy detail", async () => {
