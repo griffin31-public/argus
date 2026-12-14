@@ -9,6 +9,7 @@ All notable changes to Argus are documented here. Format follows
 ### Changed
 
 - **Risky Users report** (1.2.0): each row now shows why Entra last changed the risk (`riskDetail`), when, and a fix for its state: a secure password reset and session revoke for at-risk users, and containment by hand for confirmed-compromised users (the high-risk-user-containment automation acts only on users still at risk). Confirmed-compromised users come first, then by risk level.
+- **Guest Sign-in Activity Review** (1.1.0): shows each guest's invitation state (`externalUserState`) and a fix per row: cancel an invitation that was never accepted by deleting the guest if it is no longer needed, and disable then remove an accepted guest that went stale, with the stale-b2b-guest-cleanup automation named as the way to do it. Guests with no sign-in date are still not treated as evidence for removal.
 
 ## [0.7.0] — 2026-12-13
 
