@@ -6,18 +6,15 @@ import { requireReport } from "../src/services/reports/registry";
 const auditLogSummaryReport = requireReport("audit-log-summary");
 const conditionalAccessFailuresReport = requireReport("conditional-access-failures");
 const deviceComplianceReport = requireReport("device-compliance");
-const dlpAlertsReport = requireReport("dlp-alerts");
 const dormantLicensedUsersReport = requireReport("dormant-licensed-users");
 const inactiveGuestUsersReport = requireReport("inactive-guest-users");
-const manualGraphQueryReport = requireReport("manual-graph-query");
 const securityAlertsDigestReport = requireReport("security-alerts-digest");
 
-const tx = (rows: unknown[]): GraphTransport => ({ get: async () => ({ value: rows as never[], latencyMs: 1 }) });
 const old = new Date(Date.now() - 200 * 86_400_000).toISOString();
 
 describe("full catalog", () => {
-  test("registers all 28 reports", () => {
-    expect(listReports().filter((r) => r.source === "builtin").length).toBe(28);
+  test("registers all 20 reports", () => {
+    expect(listReports().filter((r) => r.source === "builtin").length).toBe(20);
   });
 });
 
@@ -67,16 +64,6 @@ test("security-alerts-digest counts active + severity", () => {
     { id: "2", severity: "medium", status: "resolved" },
   ]);
   expect(s.count).toBe(1); // active
-  expect(s.variables.high).toBe(1);
-});
-
-test("dlp-alerts counts distinct Purview DLP alerts only", () => {
-  const s = dlpAlertsReport.summarize([
-    { id: "1", severity: "high", serviceSource: "dataLossPrevention" },
-    { id: "1", severity: "high", serviceSource: "dataLossPrevention" },
-    { id: "2", severity: "high", serviceSource: "microsoftDefenderForEndpoint" },
-  ]);
-  expect(s.count).toBe(1);
   expect(s.variables.high).toBe(1);
 });
 
@@ -161,22 +148,3 @@ test("audit-log-summary lists only high-risk changes and counts the rest", () =>
   expect(String(s.rows?.[0]?.whatToCheck)).toContain("approved");
 });
 
-describe("manual-graph-query", () => {
-  test("builds path from params and counts rows", async () => {
-    let path = "";
-    const transport: GraphTransport = {
-      get: async (p: string) => {
-        path = p;
-        return { value: [{ id: "1", displayName: "x" }] as never[], latencyMs: 1 };
-      },
-    };
-    const rows = await manualGraphQueryReport.fetch(transport, { endpoint: "/groups", select: "id,displayName" });
-    expect(path).toBe("/groups?$select=id,displayName");
-    const s = manualGraphQueryReport.summarize(rows);
-    expect(s.count).toBe(1);
-  });
-
-  test("throws without endpoint", async () => {
-    await expect(manualGraphQueryReport.fetch(tx([]), {})).rejects.toThrow();
-  });
-});

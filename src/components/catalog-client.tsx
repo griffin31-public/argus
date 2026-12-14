@@ -92,7 +92,7 @@ const REPORT_SOLUTION_PACKS: readonly { id: string; name: string; tagline: strin
     id: "secops",
     name: "Security Operations Essentials",
     tagline: "Core threat, score, Conditional Access & DLP signals.",
-    reportIds: ["security-alerts-digest", "secure-score", "conditional-access-failures", "dlp-alerts"],
+    reportIds: ["security-alerts-digest", "secure-score", "conditional-access-failures"],
   },
   {
     id: "identity",

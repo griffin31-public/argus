@@ -150,7 +150,7 @@ export function loadDeclarativePlugins(dirOverride?: string): {
       }
 
       const scopeErrors = parsed.data.requiredPermissions
-        .filter((s) => !isAllowedReadOnlyPermission(s, parsed.data.id))
+        .filter((s) => !isAllowedReadOnlyPermission(s))
         .map((s) => `Forbidden or non-read-only Graph scope "${s}"`);
 
       if (scopeErrors.length > 0) {

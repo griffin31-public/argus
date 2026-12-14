@@ -75,34 +75,52 @@ describe("H4 saving never pauses a job (alerts decide who gets email)", () => {
   });
 });
 
-describe("retired (hidden) reports", () => {
+describe("removed reports", () => {
   const post = (route: { POST: (r: Request) => Promise<Response> }, body: unknown) =>
     route.POST(new Request("http://x", { method: "POST", body: JSON.stringify(body) }));
+  const put = (id: string, body: unknown) =>
+    jobRoute.PUT(new Request("http://x", { method: "PUT", body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
 
-  test("quick-enable and the editor refuse a new job for a retired report", async () => {
+  test("quick-enable and the editor refuse a new job for a removed report", async () => {
     for (const reportType of ["sp-risk-detections", "manual-graph-query"]) {
       const qe = await post(quickEnable, { reportType });
-      expect(qe.status).toBe(400);
-      expect((await qe.json()).error.message).toMatch(/retired/);
+      expect(qe.status).toBe(404);
       const created = await post(jobsRoute, { name: "x", reportType, scheduleType: "preset", schedulePreset: "daily" });
       expect(created.status).toBe(400);
+      expect((await created.json()).error.message).toMatch(/was removed from Argus/);
     }
   });
 
-  test("a saved job on a retired report can still be edited, but no job can switch to one", async () => {
-    const saved = job({ reportType: "teams-user-activity" });
-    const keep = await jobRoute.PUT(
-      new Request("http://x", { method: "PUT", body: JSON.stringify({ description: "edited", reportType: "teams-user-activity" }) }),
-      { params: Promise.resolve({ id: saved.id }) },
-    );
+  test("a paused job on a removed report can still be edited, but not switched on", async () => {
+    const saved = job({ reportType: "teams-user-activity", status: "disabled" });
+    const keep = await put(saved.id, { description: "edited", reportType: "teams-user-activity" });
     expect(keep.status).toBe(200);
+    expect(jobsDao.findById(saved.id)?.description).toBe("edited");
 
+    const on = await put(saved.id, { status: "active" });
+    expect(on.status).toBe(400);
+    expect((await on.json()).error.message).toMatch(/removed from Argus/);
+    expect(jobsDao.findById(saved.id)?.status).toBe("disabled");
+
+    const moved = await put(saved.id, { reportType: "mailbox-quota", status: "active" });
+    expect(await moved.json()).toMatchObject({ success: true });
+    expect(jobsDao.findById(saved.id)?.reportType).toBe("mailbox-quota");
+  });
+
+  test("no job can switch to a removed report", async () => {
     const other = job();
-    const switched = await jobRoute.PUT(
-      new Request("http://x", { method: "PUT", body: JSON.stringify({ reportType: "custom-attr-audits" }) }),
-      { params: Promise.resolve({ id: other.id }) },
-    );
+    const switched = await put(other.id, { reportType: "custom-attr-audits" });
     expect(switched.status).toBe(400);
+    expect(jobsDao.findById(other.id)?.reportType).toBe("sign-in-anomalies");
+  });
+
+  test("running a job whose report is gone fails with a clear message instead of crashing", async () => {
+    const stale = job({ reportType: "dlp-alerts" });
+    const m = mail();
+    const e = await runJob(stale, { transport, email: m.transport, trigger: "manual", resolveRecipients });
+    expect(e.status).toBe("failed");
+    expect(e.errorMessage ?? "").toMatch(/DLP Alerts" report was removed.*Security Alerts Digest/);
+    expect(m.sent).toHaveLength(0);
   });
 });
 

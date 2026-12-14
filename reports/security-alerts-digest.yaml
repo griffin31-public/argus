@@ -24,8 +24,8 @@ tags:
 graph:
   path: /security/alerts_v2
   filter: "createdDateTime ge {{daysAgo:7}} and createdDateTime le {{now}}"
-# Source/status selection (consolidation: the DLP view is source=dataLossPrevention
-# with statusMode=all; defaults keep the historical all-sources, open-only behaviour).
+# Source/status selection. The DLP view (which replaces the removed DLP Alerts report)
+# is source=dataLossPrevention with statusMode=all; the defaults list open alerts from all sources.
 params:
   source: { type: string, default: all }
   statusMode: { type: string, default: active }

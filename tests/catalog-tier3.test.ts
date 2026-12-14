@@ -2,11 +2,9 @@ import { expect, test, describe } from "bun:test";
 import type { GraphTransport } from "../src/services/graph/client";
 import { requireReport } from "../src/services/reports/registry";
 
-const customAttrAuditsReport = requireReport("custom-attr-audits");
 const riskDetectionsReport = requireReport("risk-detections");
-const spRiskDetectionsReport = requireReport("sp-risk-detections");
 const spSignInsReport = requireReport("sp-sign-ins");
-const tier3Reports = [riskDetectionsReport, spRiskDetectionsReport, customAttrAuditsReport, spSignInsReport];
+const tier3Reports = [riskDetectionsReport, spSignInsReport];
 
 describe("catalog-tier3 summaries", () => {
   const now = new Date().toISOString();
@@ -45,54 +43,6 @@ describe("catalog-tier3 summaries", () => {
     expect(s.variables.highRisk).toBe(0);
     expect(s.variables.activeEvents).toBe(0);
     expect(s.rows).toEqual([]);
-  });
-
-  test("SP risk detections: one row per real detection with current principal state", () => {
-    const s = spRiskDetectionsReport.summarize([
-      { id: "1", riskEventType: "investigationsThreatIntelligence", riskLevel: "high", riskState: "atRisk", servicePrincipalDisplayName: "App A", servicePrincipalId: "sp-a", appId: "app-a", detectedDateTime: now, currentRiskState: "atRisk" },
-      { id: "2", riskEventType: "leakedCredentials", riskLevel: "medium", riskState: "remediated", servicePrincipalDisplayName: "App B", servicePrincipalId: "sp-b", detectedDateTime: now, currentRiskState: "remediated" },
-    ]);
-    expect(s.count).toBe(2);
-    expect(s.variables.highRisk).toBe(1);
-    expect(s.variables.activeEvents).toBe(1);
-    expect(s.variables.activeServicePrincipals).toBe(1);
-    expect(s.rows?.[0]).toMatchObject({ servicePrincipal: "App A", servicePrincipalId: "sp-a", appId: "app-a", level: "high", eventState: "atRisk", currentState: "atRisk" });
-    expect(s.rows?.[1]).toMatchObject({ servicePrincipal: "App B", eventState: "remediated" });
-  });
-
-  test("SP risk detections: no synthetic rows, no $top on the event API, current state joined by id", async () => {
-    const paths: string[] = [];
-    const rows = await spRiskDetectionsReport.fetch(
-      {
-        get: async <T>(path: string) => {
-          paths.push(path);
-          if (path.includes("/identityProtection/servicePrincipalRiskDetections")) {
-            return { value: [{ id: "1", riskEventType: "investigationsThreatIntelligence", riskLevel: "high", riskState: "atRisk", servicePrincipalDisplayName: "App A", servicePrincipalId: "sp-a", appId: "app-a", detectedDateTime: "2026-06-17T08:00:00Z" }] as T[], latencyMs: 1 };
-          }
-          if (path.includes("/identityProtection/riskyServicePrincipals")) {
-            // sp-z has risk state but no detection: it must not become a fake detection row.
-            return { value: [{ id: "sp-a", riskLevel: "none", riskState: "remediated" }, { id: "sp-z", riskLevel: "high", riskState: "atRisk" }] as T[], latencyMs: 1 };
-          }
-          return { value: [] as T[], latencyMs: 1 };
-        },
-      } satisfies GraphTransport,
-      {},
-    );
-    expect(paths[0]).toContain("/identityProtection/servicePrincipalRiskDetections?$filter=detectedDateTime ge ");
-    expect(paths[0]).not.toContain("$top=");
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ id: "1", currentRiskState: "remediated" });
-  });
-
-  test("custom attribute audits: counts failures, shows targets, unknown actor stays unknown", () => {
-    const s = customAttrAuditsReport.summarize([
-      { id: "1", activityDisplayName: "Add", result: "success", activityDateTime: now, initiatedBy: { user: { userPrincipalName: "admin@x" } }, targetResources: [{ displayName: "u1" }] },
-      { id: "2", activityDisplayName: "Delete", result: "failure", activityDateTime: now },
-    ]);
-    expect(s.count).toBe(2);
-    expect(s.variables.failures).toBe(1);
-    expect(s.rows?.[0]).toMatchObject({ activity: "Add", by: "admin@x", targets: "u1" });
-    expect(s.rows?.[1]).toMatchObject({ by: "unknown", result: "failure" });
   });
 
   test("SP sign-ins: failures only, grouped by app and error code, missing status is unknown (not success)", () => {
@@ -139,9 +89,7 @@ describe("catalog-tier3 summaries", () => {
     expect(rows[0]).toMatchObject({ currentRiskLevel: "none", currentRiskState: "remediated" });
   });
 
-  test("registry exports all four tier-3 reports", () => {
-    expect(tier3Reports.map((r) => r.id).sort()).toEqual(
-      ["custom-attr-audits", "risk-detections", "sp-risk-detections", "sp-sign-ins"],
-    );
+  test("registry exports both tier-3 reports", () => {
+    expect(tier3Reports.map((r) => r.id).sort()).toEqual(["risk-detections", "sp-sign-ins"]);
   });
 });

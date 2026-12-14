@@ -109,16 +109,6 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
     },
   },
   "security-alerts-digest": { json: { "/security/alerts_v2": alerts } },
-  "dlp-alerts": { json: { "/security/alerts_v2": alerts.map((a) => ({ ...a, category: "DataLossPrevention" })) } },
-  "custom-attr-audits": {
-    json: {
-      "/beta/auditLogs/customSecurityAttributeAudits": [
-        { id: "csa-1", activityDisplayName: "Update attribute values assigned to a user", result: "success", initiatedBy: { user: { userPrincipalName: "admin@contoso.example" } }, activityDateTime: daysAgo(1) },
-        { id: "csa-2", activityDisplayName: "Add custom security attribute definition", result: "failure", initiatedBy: { app: { displayName: "Sync" } }, activityDateTime: daysAgo(2) },
-        { id: "csa-3" },
-      ],
-    },
-  },
   "sp-sign-ins": {
     json: {
       "/beta/auditLogs/signIns": [
@@ -196,25 +186,6 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
       ],
     },
   },
-  "manual-graph-query": {
-    params: { endpoint: "/users", filter: "accountEnabled eq true", select: "id,displayName,department" },
-    json: {
-      "/users": [
-        { id: "u-1", displayName: "Alice", department: "Finance", manager: { id: "m-1" } },
-        { id: "u-2", displayName: "Bob", department: null },
-      ],
-    },
-  },
-  "teams-user-activity": {
-    csv: {
-      "/reports/getTeamsUserActivityUserDetail(period='D7')": [
-        { "Report Refresh Date": dateAgo(1), "User Principal Name": "active@contoso.example", "Last Activity Date": dateAgo(2) },
-        { "Report Refresh Date": dateAgo(1), "User Principal Name": "stale@contoso.example", "Last Activity Date": dateAgo(30) },
-        { "Report Refresh Date": dateAgo(1), "User Principal Name": "never@contoso.example", "Last Activity Date": "" },
-        { "Report Refresh Date": dateAgo(1), "User Principal Name": "garbage@contoso.example", "Last Activity Date": "not-a-date" },
-      ],
-    },
-  },
   "mailbox-quota": {
     csv: {
       "/reports/getMailboxUsageDetail(period='D7')": [
@@ -236,26 +207,6 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
       ],
     },
   },
-  "sharepoint-site-usage": {
-    csv: {
-      "/reports/getSharePointSiteUsageDetail(period='D7')": [
-        { "Site URL": "https://contoso.sharepoint.com/sites/hr", "Owner Display Name": "HR", "Root Web Template": "Team Site", "Last Activity Date": dateAgo(60) },
-        { "Site URL": "", "Owner Display Name": "Concealed Owner", "Root Web Template": "", "Last Activity Date": "" },
-        { "Site URL": "", "Owner Display Name": "", "Owner Principal Name": "", "Site Id": "site-guid-3", "Last Activity Date": dateAgo(9) },
-        { "Site URL": "https://contoso.sharepoint.com/sites/active", "Root Web Template": "Communication Site", "Last Activity Date": dateAgo(1) },
-        { "Site URL": "", "Owner Display Name": "", "Site Id": "" },
-      ],
-    },
-  },
-  "m365-groups-activity": {
-    csv: {
-      "/reports/getOffice365GroupsActivityDetail(period='D7')": [
-        { "Group Display Name": "Finance", "Last Activity Date": dateAgo(40), "Member Count": "12", "External Member Count": "2" },
-        { "Group Display Name": "", "Display Name": "Concealed", "Last Activity Date": "", "Member Count": "", "External Member Count": "0" },
-        { "Group Display Name": "Active", "Last Activity Date": dateAgo(1), "Member Count": "5", "External Member Count": "1" },
-      ],
-    },
-  },
   "groups-and-sites-activity": {
     csv: {
       "/reports/getOffice365GroupsActivityDetail(period='D7')": [
@@ -270,13 +221,6 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { "Site URL": "https://contoso.sharepoint.com/sites/hr", "Root Web Template": "Team Site", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(60), "Is Deleted": "False", "Storage Used (Byte)": "2048", "Active File Count": "7", "Page View Count": "0" },
         { "Site URL": "https://contoso.sharepoint.com/sites/active", "Root Web Template": "Communication Site", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(1), "Is Deleted": "False" },
         { "Site URL": "https://contoso.sharepoint.com/sites/archive", "Root Web Template": "Team Site", "Report Refresh Date": dateAgo(1), "Last Activity Date": dateAgo(400), "Is Deleted": "False", "Storage Used (Byte)": "4096", "Active File Count": "0", "Page View Count": "0" },
-      ],
-    },
-  },
-  "active-users-counts": {
-    csv: {
-      "/reports/getOffice365ServicesUserCounts(period='D7')": [
-        { "Report Refresh Date": dateAgo(1), "Office 365 Active": "100", "Office 365 Inactive": "20", "Exchange Active": "90", "Exchange Inactive": "30", "Teams Active": "80", "Teams Inactive": "0", "Report Period": "7" },
       ],
     },
   },
@@ -420,21 +364,6 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { id: "ru-f", userPrincipalName: "frank@contoso.example", riskLevel: "medium", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(30) },
         { id: "ru-g", userPrincipalName: "gina@contoso.example", riskLevel: "medium", riskState: "atRisk" },
         { id: "ru-i", userPrincipalName: "ivy@contoso.example", riskLevel: "high", riskState: "atRisk", isDeleted: true },
-      ],
-    },
-  },
-  "sp-risk-detections": {
-    json: {
-      "/identityProtection/servicePrincipalRiskDetections": [
-        { id: "spd-1", riskEventType: "leakedCredentials", riskLevel: "high", riskState: "atRisk", riskDetail: "none", servicePrincipalDisplayName: "Payroll Connector", servicePrincipalId: "SP-1", appId: "app-1", detectedDateTime: daysAgo(1), lastUpdatedDateTime: daysAgo(1), ipAddress: "203.0.113.9", keyIds: ["k1"] },
-        { id: "spd-2", riskEventType: "suspiciousAPITraffic", riskLevel: "medium", riskState: "remediated", riskDetail: "adminConfirmedServicePrincipalCompromised", servicePrincipalDisplayName: "Backup Bot", appId: "app-2", detectedDateTime: daysAgo(4), lastUpdatedDateTime: "2026-06-13T11:00:00.456Z" },
-        { id: "spd-3", riskEventType: "anomalousServicePrincipalActivity", riskLevel: "low", riskState: "dismissed", servicePrincipalDisplayName: "Old App", servicePrincipalId: "sp-3", detectedDateTime: daysAgo(6), lastUpdatedDateTime: daysAgo(30) },
-      ],
-      "/identityProtection/riskyServicePrincipals": [
-        { id: "sp-1", displayName: "Payroll Connector", appId: "app-1", riskLevel: "high", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(1) },
-        { id: "sp-2", displayName: "Backup Bot", appId: "APP-2", riskLevel: "none", riskState: "remediated", riskLastUpdatedDateTime: daysAgo(2) },
-        { id: "sp-4", displayName: "Silent Risk", appId: "app-4", riskLevel: "high", riskState: "confirmedCompromised", riskLastUpdatedDateTime: daysAgo(3) },
-        { id: "sp-5", displayName: "Old Risk", appId: "app-5", riskLevel: "medium", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(40) },
       ],
     },
   },
