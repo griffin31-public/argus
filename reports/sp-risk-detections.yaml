@@ -1,5 +1,5 @@
 id: sp-risk-detections
-version: 1.1.0
+version: 1.2.0
 title: Service Principal Risk Detections
 summary: Microsoft Entra ID Protection risk events for application service principals detected in the last seven days. Current service principal risk is separate from event risk; managed identities are not covered.
 category: security
@@ -17,6 +17,10 @@ prerequisites:
   - "Microsoft Entra Workload ID Premium"
 schedule: daily
 group: Argus - Security Alerts
+# Retired from the new-job catalog: its risk events are folded into
+# risky-service-principals. Still resolves so saved jobs keep running; the
+# file is deleted in a later release.
+hidden: true
 tags: [workload-identity, risk-events, apps]
 graph:
   path: /identityProtection/servicePrincipalRiskDetections

@@ -75,12 +75,12 @@ If a license-removal automation exists in list_automations, propose it for the c
     icon: "credentials",
     category: "security",
     tools: ["run_report", "graph_get"],
-    reportIds: ["app-secrets-expiry", "risky-service-principals", "sp-risk-detections"],
+    reportIds: ["app-secrets-expiry", "risky-service-principals"],
     schedulePreset: "weekly",
     maxSteps: 10,
     instructions: `Review application credentials and risky workload identities.
 1. Run the app secrets / certificates expiry report.
-2. Run the risky service principals and service principal risk detections reports.
+2. Run the risky service principals report.
 Findings: credential already expired on an app with recent sign-ins = high; expiring within 14 days = medium; within 30 days = low; any risky service principal = high. Name the app and the owner when known.`,
   },
   {

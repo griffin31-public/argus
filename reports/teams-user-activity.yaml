@@ -1,5 +1,5 @@
 id: teams-user-activity
-version: 1.0.0
+version: 1.1.0
 title: Teams User Activity
 summary: Teams activity for licensed, non-deleted users. Shows stale or unknown activity relative to the report snapshot, with message, call and meeting counts from the seven-day report.
 category: infrastructure
@@ -16,6 +16,10 @@ prerequisites:
   - "Microsoft Teams"
 schedule: weekly
 group: Argus - M365 Operations
+# Retired from the new-job catalog: it measures adoption, not a problem to fix.
+# dormant-licensed-users covers the cost side (paid licences nobody uses).
+# Still resolves so saved jobs keep running; the file is deleted in a later release.
+hidden: true
 tags:
   - teams
   - usage

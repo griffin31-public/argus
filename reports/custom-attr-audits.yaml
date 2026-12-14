@@ -1,5 +1,5 @@
 id: custom-attr-audits
-version: 1.0.0
+version: 1.1.0
 title: Custom Security Attribute Audit
 summary: Custom security attribute definition and assignment changes from the last seven days (UTC).
 category: infrastructure
@@ -15,6 +15,11 @@ permissions:
   - CustomSecAttributeAuditLogs.Read.All
 schedule: weekly
 group: Argus - M365 Operations
+# Retired from the new-job catalog: it lists the raw beta audit log with no
+# judgement about which changes need attention, and nothing replaces it.
+# Still resolves so saved jobs keep running; the file is deleted in a later
+# release.
+hidden: true
 tags:
   - attributes
   - audit

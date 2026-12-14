@@ -1090,17 +1090,15 @@ export function CatalogClient({
                 </>
               ) : (
                 <>
-                  {selected.id !== "manual-graph-query" && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={enabling}
-                      onClick={() => void quickEnable(selected)}
-                      data-testid="catalog-drawer-quick-enable"
-                    >
-                      {enabling ? "Enabling…" : "Quick enable"}
-                    </Button>
-                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={enabling}
+                    onClick={() => void quickEnable(selected)}
+                    data-testid="catalog-drawer-quick-enable"
+                  >
+                    {enabling ? "Enabling…" : "Quick enable"}
+                  </Button>
                   <LinkButton href={`?new=report:${encodeURIComponent(selected.id)}`} variant="solid" size="md" data-testid="catalog-drawer-create">
                     Add report
                   </LinkButton>

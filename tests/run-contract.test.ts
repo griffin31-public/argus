@@ -75,6 +75,37 @@ describe("H4 saving never pauses a job (alerts decide who gets email)", () => {
   });
 });
 
+describe("retired (hidden) reports", () => {
+  const post = (route: { POST: (r: Request) => Promise<Response> }, body: unknown) =>
+    route.POST(new Request("http://x", { method: "POST", body: JSON.stringify(body) }));
+
+  test("quick-enable and the editor refuse a new job for a retired report", async () => {
+    for (const reportType of ["sp-risk-detections", "manual-graph-query"]) {
+      const qe = await post(quickEnable, { reportType });
+      expect(qe.status).toBe(400);
+      expect((await qe.json()).error.message).toMatch(/retired/);
+      const created = await post(jobsRoute, { name: "x", reportType, scheduleType: "preset", schedulePreset: "daily" });
+      expect(created.status).toBe(400);
+    }
+  });
+
+  test("a saved job on a retired report can still be edited, but no job can switch to one", async () => {
+    const saved = job({ reportType: "teams-user-activity" });
+    const keep = await jobRoute.PUT(
+      new Request("http://x", { method: "PUT", body: JSON.stringify({ description: "edited", reportType: "teams-user-activity" }) }),
+      { params: Promise.resolve({ id: saved.id }) },
+    );
+    expect(keep.status).toBe(200);
+
+    const other = job();
+    const switched = await jobRoute.PUT(
+      new Request("http://x", { method: "PUT", body: JSON.stringify({ reportType: "custom-attr-audits" }) }),
+      { params: Promise.resolve({ id: other.id }) },
+    );
+    expect(switched.status).toBe(400);
+  });
+});
+
 describe("H3 shared delivery preflight", () => {
   test("blocked when Mail.Send is unverified or no sender; same answer for every trigger", async () => {
     settingsDao.update({ permissionStatus: "missing" });
