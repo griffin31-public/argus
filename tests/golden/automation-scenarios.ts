@@ -22,6 +22,11 @@ const g = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}
 
 const GA = "62e90394-69f5-4237-9190-012177145e10";
 const PRA = "e8611ab8-c189-46e8-94e1-60213ab1f814";
+const PAA = "7be44c8a-adaf-4e2a-84d6-ab2649e08a13";
+const CLOUD_APP = "158c047a-c907-4556-b7ef-446551a6b5f7";
+const HYBRID = "8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2";
+const CUSTOM_ROLE = "aaaaaaaa-0000-4000-8000-00000000c0de";
+const TIER0_DEFAULTS = [GA, PRA, PAA, "194ae4cb-b126-40b2-bd5b-6091b380977d", "b1be1c3e-b65d-4f19-8427-f6fa0d97feb9", "9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3", CLOUD_APP, HYBRID, "8329153b-31d0-4727-b945-745eb3bc5f31", "be2f45a1-457d-42af-a067-6ec1fa63bc45"];
 const MS_OWNER = "f8cdef31-a31e-4b4a-93e4-5f571e91255a";
 const TENANT = g(9000);
 
@@ -58,6 +63,23 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
       name: "below-minimum-threshold",
       params: { inactivityDays: 5, excludedUserUpns: [] },
       read: (p) => (bare(p) === "/users" ? enabledMembers : undefined),
+    },
+    {
+      // No sign-in on record is listed for a person, never disabled: no sign-in data, Graph's
+      // 0001-01-01 "never", or no creation date. A new account and an excluded one are left out.
+      name: "no-sign-in-recorded",
+      params: { inactivityDays: 90, excludedUserUpns: ["kiosk@contoso.example"] },
+      read: (p) =>
+        bare(p) === "/users"
+          ? [
+              { id: g(161), userPrincipalName: "never@contoso.example", createdDateTime: daysAgo(365), signInActivity: null },
+              { id: g(162), userPrincipalName: "never-sentinel@contoso.example", createdDateTime: daysAgo(365), signInActivity: { lastSignInDateTime: "0001-01-01T00:00:00Z", lastNonInteractiveSignInDateTime: null } },
+              { id: g(163), userPrincipalName: "no-created@contoso.example" },
+              { id: g(164), userPrincipalName: "new-hire@contoso.example", createdDateTime: daysAgo(30) },
+              { id: g(165), userPrincipalName: "kiosk@contoso.example", createdDateTime: daysAgo(900) },
+              { id: g(166), userPrincipalName: "idle@contoso.example", createdDateTime: daysAgo(900), signInActivity: idle(150) },
+            ]
+          : undefined,
     },
   ],
 
@@ -107,6 +129,20 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
             { id: g(36), userPrincipalName: "partner#EXT#@contoso.example", mail: "bob@Partner.example", createdDateTime: daysAgo(400), signInActivity: idle(300) },
             { id: g(37), userPrincipalName: "keep#EXT#@contoso.example", mail: "Keep@vendor.example", createdDateTime: daysAgo(400), signInActivity: idle(300) },
             { id: g(38), displayName: "No Mail Guest", createdDateTime: daysAgo(400) },
+            // Allowlist on the home domain from the UPN, even when mail is elsewhere or empty.
+            { id: g(39), userPrincipalName: "carol_Partner.example#EXT#@contoso.example", mail: "carol@personal.example", externalUserState: "Accepted", createdDateTime: daysAgo(400), signInActivity: idle(300) },
+            { id: g(40), userPrincipalName: "dave_partner.example#EXT#@contoso.example", externalUserState: "Accepted", createdDateTime: daysAgo(400), signInActivity: idle(300) },
+            // Mail at a partner domain but invited from elsewhere: still skipped, as before.
+            { id: g(171), userPrincipalName: "erin_other.example#EXT#@contoso.example", mail: "erin@partner.example", externalUserState: "Accepted", createdDateTime: daysAgo(400), signInActivity: idle(300) },
+            // Underscore in the alias: the home domain is after the last one.
+            { id: g(172), userPrincipalName: "frank_smith_vendor.example#EXT#@contoso.example", mail: "frank_smith@vendor.example", externalUserState: "Accepted", createdDateTime: daysAgo(400), signInActivity: idle(150) },
+            // Accepted, no sign-in recorded (Graph's "never" date): unknown, listed only.
+            { id: g(173), userPrincipalName: "silent_vendor.example#EXT#@contoso.example", mail: "silent@vendor.example", externalUserState: "Accepted", externalUserStateChangeDateTime: daysAgo(200), createdDateTime: daysAgo(210), signInActivity: { lastSignInDateTime: "0001-01-01T00:00:00Z" } },
+            // Accepted recently with no sign-in yet: too new to list.
+            { id: g(174), userPrincipalName: "fresh_vendor.example#EXT#@contoso.example", mail: "fresh@vendor.example", externalUserState: "Accepted", externalUserStateChangeDateTime: daysAgo(20), createdDateTime: daysAgo(25) },
+            // Old sign-in but the invitation state is not set: not Accepted, so listed only.
+            { id: g(175), userPrincipalName: "legacy_vendor.example#EXT#@contoso.example", mail: "legacy@vendor.example", createdDateTime: daysAgo(900), signInActivity: idle(400) },
+            { id: g(176), userPrincipalName: "legacy-off_vendor.example#EXT#@contoso.example", mail: "legacy-off@vendor.example", accountEnabled: false, createdDateTime: daysAgo(900), signInActivity: idle(400) },
           ]
         : undefined,
   })),
@@ -312,6 +348,33 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
       { name: "approved-ga-present", params: { approvedPrincipalIds: [g(91).toUpperCase()] }, read },
       { name: "no-approved-list", params: { approvedPrincipalIds: [] }, read },
       { name: "no-approved-ga-left", params: { approvedPrincipalIds: [g(93)], monitoredRoleTemplateIds: [GA, PRA] }, read },
+      {
+        // New default privileged roles removed by name, a custom monitored role shown by its template ID,
+        // and PIM-eligible assignments reported (never removed): unapproved, approved, through a
+        // group, and on a role that is not monitored.
+        name: "tier0-and-pim-eligible",
+        params: { approvedPrincipalIds: [g(91), g(92), g(95)], monitoredRoleTemplateIds: [...TIER0_DEFAULTS, CUSTOM_ROLE] },
+        read: (p: string) => {
+          const b = bare(p);
+          if (b === "/roleManagement/directory/roleAssignments")
+            return [
+              { id: "ra-1", principalId: g(91), roleDefinitionId: GA, directoryScopeId: "/" },
+              { id: "ra-2", principalId: g(92), roleDefinitionId: GA, directoryScopeId: "/" },
+              { id: "ra-6", principalId: g(96), roleDefinitionId: PAA, directoryScopeId: "/", principal: { userPrincipalName: "helpdesk-lead@contoso.example" } },
+              { id: "ra-7", principalId: g(97), roleDefinitionId: HYBRID, directoryScopeId: "/", principal: { displayName: "Sync Service" } },
+              { id: "ra-8", principalId: g(98), roleDefinitionId: CUSTOM_ROLE, directoryScopeId: "/" },
+            ];
+          if (b === "/roleManagement/directory/roleEligibilityScheduleInstances")
+            return [
+              { id: "el-1", principalId: g(99), roleDefinitionId: CLOUD_APP, directoryScopeId: "/", memberType: "Direct", endDateTime: null, principal: { userPrincipalName: "contractor@contoso.example" } },
+              { id: "el-2", principalId: g(95), roleDefinitionId: GA, directoryScopeId: "/", memberType: "Direct", endDateTime: "2027-03-01T00:00:00Z" },
+              { id: "el-3", principalId: g(100), roleDefinitionId: PRA, directoryScopeId: "/", memberType: "Group", endDateTime: null },
+              { id: "el-4", principalId: g(101), roleDefinitionId: "88d8e3e3-8f55-4a1e-953a-9b9898b8876b", directoryScopeId: "/", memberType: "Direct" },
+              { id: "el-5", principalId: g(102), roleDefinitionId: GA.toUpperCase(), directoryScopeId: "/administrativeUnits/au1", memberType: "Direct", endDateTime: "2027-01-15T00:00:00Z", principal: { displayName: "Eligible Group" } },
+            ];
+          return undefined;
+        },
+      },
       {
         name: "all-approved",
         params: { approvedPrincipalIds: [g(91), g(92), g(93)] },

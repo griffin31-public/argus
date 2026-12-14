@@ -1,0 +1,237 @@
+{
+  "params": {
+    "approvedPrincipalIds": [
+      "00000000-0000-4000-8000-000000000091",
+      "00000000-0000-4000-8000-000000000092",
+      "00000000-0000-4000-8000-000000000095"
+    ],
+    "monitoredRoleTemplateIds": [
+      "62e90394-69f5-4237-9190-012177145e10",
+      "e8611ab8-c189-46e8-94e1-60213ab1f814",
+      "7be44c8a-adaf-4e2a-84d6-ab2649e08a13",
+      "194ae4cb-b126-40b2-bd5b-6091b380977d",
+      "b1be1c3e-b65d-4f19-8427-f6fa0d97feb9",
+      "9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3",
+      "158c047a-c907-4556-b7ef-446551a6b5f7",
+      "8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2",
+      "8329153b-31d0-4727-b945-745eb3bc5f31",
+      "be2f45a1-457d-42af-a067-6ec1fa63bc45",
+      "aaaaaaaa-0000-4000-8000-00000000c0de"
+    ]
+  },
+  "reads": [
+    "GET /roleManagement/directory/roleAssignmentScheduleInstances?$filter=assignmentType eq 'Activated'&$select=principalId,roleDefinitionId,directoryScopeId",
+    "GET /roleManagement/directory/roleAssignments?$select=id,principalId,roleDefinitionId,directoryScopeId&$expand=principal($select=id,displayName,userPrincipalName)",
+    "GET /roleManagement/directory/roleEligibilityScheduleInstances?$select=id,principalId,roleDefinitionId,directoryScopeId,memberType,endDateTime&$expand=principal($select=id,displayName,userPrincipalName)"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 8,
+    "summary": "Detected 3 unauthorized standing privileged role assignment(s) to remove; 2 unapproved PIM-eligible privileged role assignment(s) reported for review in PIM — not removed.",
+    "actions": [
+      {
+        "targetType": "unifiedRoleAssignment",
+        "targetId": "ra-6",
+        "targetLabel": "helpdesk-lead@contoso.example (Privileged Authentication Administrator)",
+        "actionType": "remove_unauthorized_role_assignment",
+        "reason": "Standing Privileged Authentication Administrator assignment (scope /) is not in approvedPrincipalIds. Remove it, or add the principal to the allowlist and make the role PIM-eligible instead of standing.",
+        "beforeState": {
+          "assignmentId": "ra-6",
+          "principalId": "00000000-0000-4000-8000-000000000096",
+          "principalName": "helpdesk-lead@contoso.example",
+          "roleDefinitionId": "7be44c8a-adaf-4e2a-84d6-ab2649e08a13",
+          "roleName": "Privileged Authentication Administrator",
+          "directoryScopeId": "/"
+        },
+        "plannedAfterState": {
+          "removed": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/roleManagement/directory/roleAssignments",
+          "body": {
+            "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+            "principalId": "00000000-0000-4000-8000-000000000096",
+            "roleDefinitionId": "7be44c8a-adaf-4e2a-84d6-ab2649e08a13",
+            "directoryScopeId": "/"
+          },
+          "description": "Restore Privileged Authentication Administrator assignment for \"helpdesk-lead@contoso.example\""
+        }
+      },
+      {
+        "targetType": "unifiedRoleAssignment",
+        "targetId": "ra-7",
+        "targetLabel": "Sync Service (Hybrid Identity Administrator)",
+        "actionType": "remove_unauthorized_role_assignment",
+        "reason": "Standing Hybrid Identity Administrator assignment (scope /) is not in approvedPrincipalIds. Remove it, or add the principal to the allowlist and make the role PIM-eligible instead of standing.",
+        "beforeState": {
+          "assignmentId": "ra-7",
+          "principalId": "00000000-0000-4000-8000-000000000097",
+          "principalName": "Sync Service",
+          "roleDefinitionId": "8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2",
+          "roleName": "Hybrid Identity Administrator",
+          "directoryScopeId": "/"
+        },
+        "plannedAfterState": {
+          "removed": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/roleManagement/directory/roleAssignments",
+          "body": {
+            "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+            "principalId": "00000000-0000-4000-8000-000000000097",
+            "roleDefinitionId": "8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2",
+            "directoryScopeId": "/"
+          },
+          "description": "Restore Hybrid Identity Administrator assignment for \"Sync Service\""
+        }
+      },
+      {
+        "targetType": "unifiedRoleAssignment",
+        "targetId": "ra-8",
+        "targetLabel": "00000000-0000-4000-8000-000000000098 (role aaaaaaaa-0000-4000-8000-00000000c0de)",
+        "actionType": "remove_unauthorized_role_assignment",
+        "reason": "Standing role aaaaaaaa-0000-4000-8000-00000000c0de assignment (scope /) is not in approvedPrincipalIds. Remove it, or add the principal to the allowlist and make the role PIM-eligible instead of standing.",
+        "beforeState": {
+          "assignmentId": "ra-8",
+          "principalId": "00000000-0000-4000-8000-000000000098",
+          "principalName": "00000000-0000-4000-8000-000000000098",
+          "roleDefinitionId": "aaaaaaaa-0000-4000-8000-00000000c0de",
+          "roleName": "role aaaaaaaa-0000-4000-8000-00000000c0de",
+          "directoryScopeId": "/"
+        },
+        "plannedAfterState": {
+          "removed": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/roleManagement/directory/roleAssignments",
+          "body": {
+            "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+            "principalId": "00000000-0000-4000-8000-000000000098",
+            "roleDefinitionId": "aaaaaaaa-0000-4000-8000-00000000c0de",
+            "directoryScopeId": "/"
+          },
+          "description": "Restore role aaaaaaaa-0000-4000-8000-00000000c0de assignment for \"00000000-0000-4000-8000-000000000098\""
+        }
+      },
+      {
+        "targetType": "unifiedRoleAssignment",
+        "targetId": "el-1",
+        "targetLabel": "contractor@contoso.example (Cloud Application Administrator, PIM-eligible)",
+        "actionType": "report_unapproved_eligible_assignment",
+        "reason": "PIM-eligible Cloud Application Administrator assignment (scope /, until no end date) is not in approvedPrincipalIds. Argus does not remove eligibilities: remove it in PIM, or add the principal to the allowlist.",
+        "beforeState": {
+          "eligibilityInstanceId": "el-1",
+          "principalId": "00000000-0000-4000-8000-000000000099",
+          "principalName": "contractor@contoso.example",
+          "roleDefinitionId": "158c047a-c907-4556-b7ef-446551a6b5f7",
+          "roleName": "Cloud Application Administrator",
+          "directoryScopeId": "/",
+          "eligibleUntil": "no end date"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "unifiedRoleAssignment",
+        "targetId": "el-5",
+        "targetLabel": "Eligible Group (Global Administrator, PIM-eligible)",
+        "actionType": "report_unapproved_eligible_assignment",
+        "reason": "PIM-eligible Global Administrator assignment (scope /administrativeUnits/au1, until 2027-01-15) is not in approvedPrincipalIds. Argus does not remove eligibilities: remove it in PIM, or add the principal to the allowlist.",
+        "beforeState": {
+          "eligibilityInstanceId": "el-5",
+          "principalId": "00000000-0000-4000-8000-000000000102",
+          "principalName": "Eligible Group",
+          "roleDefinitionId": "62E90394-69F5-4237-9190-012177145E10",
+          "roleName": "Global Administrator",
+          "directoryScopeId": "/administrativeUnits/au1",
+          "eligibleUntil": "2027-01-15"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      }
+    ]
+  },
+  "applies": [
+    {
+      "targetId": "ra-6",
+      "actionType": "remove_unauthorized_role_assignment",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/roleManagement/directory/roleAssignments/ra-6"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "removed": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/roleManagement/directory/roleAssignments",
+          "body": {
+            "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+            "principalId": "00000000-0000-4000-8000-000000000096",
+            "roleDefinitionId": "7be44c8a-adaf-4e2a-84d6-ab2649e08a13",
+            "directoryScopeId": "/"
+          },
+          "description": "Restore Privileged Authentication Administrator assignment for \"helpdesk-lead@contoso.example\""
+        }
+      }
+    },
+    {
+      "targetId": "ra-7",
+      "actionType": "remove_unauthorized_role_assignment",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/roleManagement/directory/roleAssignments/ra-7"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "removed": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/roleManagement/directory/roleAssignments",
+          "body": {
+            "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+            "principalId": "00000000-0000-4000-8000-000000000097",
+            "roleDefinitionId": "8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2",
+            "directoryScopeId": "/"
+          },
+          "description": "Restore Hybrid Identity Administrator assignment for \"Sync Service\""
+        }
+      }
+    },
+    {
+      "targetId": "ra-8",
+      "actionType": "remove_unauthorized_role_assignment",
+      "writes": [
+        {
+          "method": "DELETE",
+          "path": "/roleManagement/directory/roleAssignments/ra-8"
+        }
+      ],
+      "result": {
+        "afterState": {
+          "removed": true
+        },
+        "rollbackPayload": {
+          "method": "POST",
+          "path": "/roleManagement/directory/roleAssignments",
+          "body": {
+            "@odata.type": "#microsoft.graph.unifiedRoleAssignment",
+            "principalId": "00000000-0000-4000-8000-000000000098",
+            "roleDefinitionId": "aaaaaaaa-0000-4000-8000-00000000c0de",
+            "directoryScopeId": "/"
+          },
+          "description": "Restore role aaaaaaaa-0000-4000-8000-00000000c0de assignment for \"00000000-0000-4000-8000-000000000098\""
+        }
+      }
+    }
+  ]
+}

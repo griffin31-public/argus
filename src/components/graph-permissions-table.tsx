@@ -13,7 +13,7 @@ const STATUS_LABEL: Record<PermissionStatus, string> = {
 /**
  * Microsoft Graph permissions as a plain list, like the Entra portal's "API permissions":
  * each permission with the portal's description under it and its status on the right.
- * Not-granted ones come first. Quiet on purpose: one text color, except a red "High risk" badge on Tier-0 permissions.
+ * Not-granted ones come first. Quiet on purpose: one text color, except a red "High risk" badge on high-risk permissions.
  */
 export function GraphPermissionsTable({
   permissions,

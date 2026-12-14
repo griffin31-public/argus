@@ -72,6 +72,32 @@ describe("stale-b2b-guest-cleanup", () => {
     const actions = await planOf("stale-b2b-guest-cleanup", { remediationAction: "disable" }, read);
     expect(actions.map((a) => a.targetId)).toEqual([gid(1)]);
   });
+
+  test("the creation date is not activity: a guest with no sign-in recorded is listed, never changed", async () => {
+    const silent = [{ ...guests[0], signInActivity: null }];
+    const r = (p: string) => (bare(p) === "/users" ? silent : undefined);
+    const def = getAutomation("stale-b2b-guest-cleanup")!;
+    const plan = await def.plan(fake(r).transport, defaultParamsForAutomation(def));
+    expect(plan.actions.map((a) => [a.actionType, a.reportOnly])).toEqual([["report_guest_activity_unknown", true]]);
+    expect(await applyAll("stale-b2b-guest-cleanup", {}, r)).toEqual([]);
+  });
+
+  test("the inactivity rule only applies to guests who accepted their invitation", async () => {
+    const noState = [{ ...guests[0], externalUserState: null }];
+    const actions = await planOf("stale-b2b-guest-cleanup", {}, (p) => (bare(p) === "/users" ? noState : undefined));
+    expect(actions).toEqual([]);
+  });
+
+  test("the partner allowlist matches the home domain in the UPN, or the mail domain", async () => {
+    const partners = [
+      { ...guests[0], id: gid(3), userPrincipalName: "a_partner.com#EXT#@contoso.onmicrosoft.com", mail: "a@personal.example" },
+      { ...guests[0], id: gid(4), userPrincipalName: "b_partner.com#EXT#@contoso.onmicrosoft.com", mail: null },
+      { ...guests[0], id: gid(5), userPrincipalName: "c_other.example#EXT#@contoso.onmicrosoft.com", mail: "c@PARTNER.com" },
+      { ...guests[0], id: gid(6), userPrincipalName: "d_other.example#EXT#@contoso.onmicrosoft.com", mail: "d@other.example" },
+    ];
+    const actions = await planOf("stale-b2b-guest-cleanup", { excludedDomains: ["partner.com"] }, (p) => (bare(p) === "/users" ? partners : undefined));
+    expect(actions.map((a) => a.targetId)).toEqual([gid(6)]);
+  });
 });
 
 describe("tenant-authorization-policy-guardrail", () => {
@@ -130,6 +156,36 @@ describe("privileged-role-drift-guard", () => {
 
   test("is not paired with the audit log summary", () => {
     expect(getAutomation("privileged-role-drift-guard")!.pairedReportId ?? null).toBeNull();
+  });
+
+  test("monitors the privileged roles that can reach Global Admin by default", () => {
+    const roles = defaultParamsForAutomation(getAutomation("privileged-role-drift-guard")!).monitoredRoleTemplateIds as string[];
+    // Privileged Authentication, Cloud Application and Hybrid Identity Administrator (Microsoft's role template IDs).
+    expect(roles).toEqual(expect.arrayContaining(["7be44c8a-adaf-4e2a-84d6-ab2649e08a13", "158c047a-c907-4556-b7ef-446551a6b5f7", "8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2"]));
+  });
+
+  test("an unapproved PIM-eligible assignment is reported, never removed", async () => {
+    const eligible = [{ id: "e1", principalId: "rogue", roleDefinitionId: GA, directoryScopeId: "/", memberType: "Direct" }];
+    const read = (p: string) => {
+      if (bare(p) === "/roleManagement/directory/roleAssignments") return [asg("a1", "bg-1"), asg("a2", "bg-2")];
+      if (bare(p) === "/roleManagement/directory/roleEligibilityScheduleInstances") return eligible;
+      return undefined;
+    };
+    const def = getAutomation("privileged-role-drift-guard")!;
+    const plan = await def.plan(fake(read).transport, { ...defaultParamsForAutomation(def), approvedPrincipalIds: ["bg-1", "bg-2"] });
+    expect(plan.actions).toHaveLength(1);
+    expect(plan.actions[0]).toMatchObject({ targetId: "e1", actionType: "report_unapproved_eligible_assignment", reportOnly: true, rollbackPayload: null });
+    expect(plan.actions[0]!.targetLabel).toContain("Global Administrator");
+    expect(await applyAll("privileged-role-drift-guard", { approvedPrincipalIds: ["bg-1", "bg-2"] }, read)).toEqual([]);
+  });
+
+  test("a tenant without PIM (eligibility read fails) still plans the standing removals", async () => {
+    const actions = await planOf("privileged-role-drift-guard", { approvedPrincipalIds: ["bg-1", "bg-2"] }, (p) => {
+      if (bare(p) === "/roleManagement/directory/roleAssignments") return [asg("a1", "bg-1"), asg("a2", "bg-2"), asg("a3", "rogue")];
+      if (bare(p) === "/roleManagement/directory/roleEligibilityScheduleInstances") return new Error("403 needs P2");
+      return undefined;
+    });
+    expect(actions.map((a) => a.targetId)).toEqual(["a3"]);
   });
 });
 
@@ -277,6 +333,15 @@ describe("user lifecycle automations never touch directory role holders", () => 
     });
   }
 
+  test("inactive-user-disable lists an old account with no sign-in recorded, never disables it", async () => {
+    const read = (p: string) => (bare(p) === "/users" ? [{ id: USER, userPrincipalName: "never@contoso.com", accountEnabled: true, createdDateTime: daysAgo(400) }] : undefined);
+    const def = getAutomation("inactive-user-disable")!;
+    const plan = await def.plan(fake(read).transport, defaultParamsForAutomation(def));
+    expect(plan.actions.map((a) => [a.targetId, a.actionType, a.reportOnly])).toEqual([[USER, "report_never_signed_in_user", true]]);
+    expect(plan.actions[0]!.reason).toContain("no sign-in recorded");
+    expect(await applyAll("inactive-user-disable", {}, read)).toEqual([]);
+  });
+
   test("a tenant without PIM (eligibility read fails) still plans", async () => {
     const actions = await planOf("inactive-user-disable", {}, (p) => {
       const b = bare(p);
@@ -364,6 +429,20 @@ describe("joiner-mover-group-sync", () => {
   test("is add-only by default", async () => {
     const actions = await planOf("joiner-mover-group-sync", rules, reader({}));
     expect(actions.map((a) => a.actionType)).toEqual(["add_group_member"]);
+  });
+
+  test("with removal off, a member who no longer matches is listed, never removed", async () => {
+    const def = getAutomation("joiner-mover-group-sync")!;
+    const plan = await def.plan(fake(reader({})).transport, { ...defaultParamsForAutomation(def), ...rules });
+    const moved = plan.actions.filter((a) => a.targetId === gid(702));
+    expect(moved.map((a) => [a.actionType, a.reportOnly])).toEqual([["report_group_member_no_longer_matches", true]]);
+    expect((await applyAll("joiner-mover-group-sync", rules, reader({}))).filter((w) => w.startsWith("DELETE"))).toEqual([]);
+  });
+
+  test("with removal on, the same member is removed and not listed twice", async () => {
+    const def = getAutomation("joiner-mover-group-sync")!;
+    const plan = await def.plan(fake(reader({})).transport, { ...defaultParamsForAutomation(def), ...rules, removeNonMatching: true });
+    expect(plan.actions.filter((a) => a.targetId === gid(702)).map((a) => a.actionType)).toEqual(["remove_group_member"]);
   });
 
   test("refuses a role-assignable group", async () => {
@@ -604,7 +683,7 @@ describe("unsupported-os-lifecycle", () => {
   });
 });
 
-describe("tier-0 automations", () => {
+describe("high-risk automations", () => {
   test("exactly the automations that can grant themselves more access are flagged", () => {
     const flagged = listAutomations().filter((a) => tier0Permissions(a.requiredPermissions).length > 0).map((a) => a.id).sort();
     expect(flagged).toEqual(["expired-app-secret-hygiene", "privileged-role-drift-guard", "risky-workload-identity-containment"]);
