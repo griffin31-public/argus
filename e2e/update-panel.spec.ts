@@ -70,12 +70,17 @@ test("sidebar shows Security badge and Update panel renders release highlights a
 
   await page.getByTestId("update-line").click();
   await expect(page.getByTestId("update-panel")).toBeVisible();
+  await expect(page.getByTestId("update-panel")).toContainText("Running v0.7.0");
+  await expect(page.getByTestId("update-panel")).toContainText("Stable releases");
   await expect(page.getByTestId("update-security-notice")).toBeVisible();
-  await expect(page.getByTestId("update-facts")).toContainText("v0.7.0");
   await expect(page.getByTestId("update-facts")).toContainText("v0.7.2");
-  await expect(page.getByTestId("update-facts")).toContainText("Stable releases");
+  await expect(page.getByTestId("update-facts")).toContainText("1 security fix");
+  await expect(page.getByTestId("update-highlights")).toHaveCount(0);
+
+  await page.getByTestId("update-details-toggle").click();
   await expect(page.getByTestId("update-highlights")).toContainText("Security");
-  await expect(page.getByTestId("update-highlights")).toContainText("New features");
+  await expect(page.getByTestId("update-highlights")).toContainText("Feature");
+  await expect(page.getByTestId("update-highlights")).toContainText("Tighten proxy header validation");
   await expect(page.getByTestId("update-highlights")).toContainText("v0.7.1");
 
   await expect(page.getByTestId("update-now")).toBeDisabled();

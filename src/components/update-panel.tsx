@@ -101,8 +101,29 @@ function UpgradeNotes({ markdown }: { markdown: string }) {
   );
 }
 
-function CopyCommand() {
+const QUIET_LINK = "text-fg-2 underline decoration-border-strong underline-offset-4 hover:text-fg disabled:opacity-50";
+
+function CopyCommand({ compact = false }: { compact?: boolean }) {
   const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(COMMAND).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  if (compact) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span>Terminal fallback:</span>
+        <span className="inline-flex items-center gap-2 rounded-md border border-border-subtle bg-surface px-2.5 py-1 text-xs text-fg-2">
+          <code className="font-mono" data-testid="update-command">{COMMAND}</code>
+          <button type="button" className={cn("font-sans font-medium", QUIET_LINK)} onClick={copy}>
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="space-y-1.5">
       <p className="text-[13px] text-fg-muted">In the Argus folder on the server</p>
@@ -110,15 +131,7 @@ function CopyCommand() {
         <code className="flex h-8 min-w-0 flex-1 items-center truncate rounded-md border border-border-subtle bg-bg-subtle px-2.5 font-mono text-[13px]" data-testid="update-command">
           {COMMAND}
         </code>
-        <Button
-          variant="outline"
-          onClick={() => {
-            void navigator.clipboard?.writeText(COMMAND).then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            });
-          }}
-        >
+        <Button variant="outline" onClick={copy}>
           {copied ? <IconCheck /> : <IconCopy />}
           {copied ? "Copied" : "Copy"}
         </Button>
@@ -155,48 +168,107 @@ function Steps({ view, current, failedAt }: { view: UpdateView; current?: number
   );
 }
 
-const CATEGORY_BAR: Record<ReleaseCategory, string> = {
-  security: "bg-danger",
-  features: "bg-info",
-  fixes: "bg-success",
-  changed: "bg-border-strong",
+const CATEGORY_ROW_LABEL: Record<ReleaseCategory, string> = {
+  security: "Security",
+  features: "Feature",
+  fixes: "Fix",
+  changed: "Changed",
 };
 
-function ReleaseHighlights({
+function countLabel(category: ReleaseCategory, n: number): string {
+  switch (category) {
+    case "security":
+      return `${n} ${n === 1 ? "security fix" : "security fixes"}`;
+    case "features":
+      return `${n} ${n === 1 ? "feature" : "features"}`;
+    case "fixes":
+      return `${n} ${n === 1 ? "bug fix" : "bug fixes"}`;
+    case "changed":
+      return `${n} ${n === 1 ? "change" : "changes"}`;
+  }
+}
+
+function ReleaseSummary({
   highlights,
   showVersions,
+  releaseUrl,
+  open,
+  onToggle,
 }: {
   highlights: UpdateHighlightCategory[];
   showVersions: boolean;
+  releaseUrl?: string;
+  open: boolean;
+  onToggle: () => void;
 }) {
+  const rows = highlights.flatMap((group) =>
+    group.items.map((item) => ({
+      kind: CATEGORY_ROW_LABEL[group.category],
+      isSecurity: group.category === "security",
+      text: item.text,
+      version: item.version,
+    })),
+  );
+
   return (
-    <div className="space-y-3" data-testid="update-highlights">
-      {highlights.map((group) => (
-        <div key={group.category} className="space-y-1.5">
-          <div className="flex items-center gap-2 text-xs font-semibold text-fg">
-            <span aria-hidden className={cn("h-3.5 w-[2px] rounded-xs", CATEGORY_BAR[group.category])} />
-            <span>{group.label}</span>
-          </div>
-          <ul className="space-y-1 pl-4 text-sm text-fg-2">
-            {group.items.map((item, idx) => (
-              <li key={`${item.version}-${idx}`} className="list-disc">
-                <span>{inline(item.text)}</span>
-                {showVersions && (
-                  <span className="ml-1.5 rounded border border-border-subtle bg-bg px-1 py-0.5 font-mono text-[11px] text-fg-muted">
-                    {item.version}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span className="flex flex-wrap items-center gap-x-1.5 text-fg-2">
+          {highlights.map((group, idx) => (
+            <span key={group.category} className="inline-flex items-center gap-1.5">
+              {idx > 0 && <span aria-hidden className="text-fg-muted">·</span>}
+              <span className={group.category === "security" ? "font-semibold text-danger" : undefined}>
+                {countLabel(group.category, group.items.length)}
+              </span>
+            </span>
+          ))}
+        </span>
+        <button
+          type="button"
+          className={cn("text-[13px] font-medium", QUIET_LINK)}
+          onClick={onToggle}
+          data-testid="update-details-toggle"
+        >
+          {open ? "Hide details ▴" : "Show details ▾"}
+        </button>
+      </div>
+
+      {open && (
+        <div className="divide-y divide-border-subtle border-t border-border-subtle pt-1" data-testid="update-highlights">
+          {rows.map((row, idx) => (
+            <div
+              key={`${row.version}-${idx}`}
+              className={cn(
+                "grid items-center gap-x-2.5 py-2 text-sm",
+                showVersions ? "grid-cols-[72px_1fr_auto]" : "grid-cols-[72px_1fr]",
+              )}
+            >
+              <span className={cn("text-xs", row.isSecurity ? "font-semibold text-danger" : "font-medium text-fg-muted")}>
+                {row.kind}
+              </span>
+              <span className="min-w-0 text-fg-2">{inline(row.text)}</span>
+              {showVersions && <span className="font-mono text-xs text-fg-muted">{row.version}</span>}
+            </div>
+          ))}
         </div>
-      ))}
+      )}
+
+      <div>
+        <a
+          className={cn("text-[13px] font-medium", QUIET_LINK)}
+          href={releaseUrl ?? `${REPO_URL}/releases`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Full release notes on GitHub ↗
+        </a>
+      </div>
     </div>
   );
 }
 
 /**
- * Update Argus (option D): what runs, what's waiting on main, the upgrade notes, and
+ * Update Argus: what runs, what's waiting on GitHub Releases, the upgrade notes, and
  * Update now, which asks the server's updater to run `./install.sh update`. Without
  * an updater (Docker Desktop) it shows the command instead.
  */
@@ -205,6 +277,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"check" | "update" | "switch" | null>(null);
   const [notesRead, setNotesRead] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   /** Argus stopped answering mid-update: it is restarting on the new version. */
   const [restarting, setRestarting] = useState(false);
   const target = useRef<string | undefined>(undefined);
@@ -215,6 +288,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
     if (nextCommit !== lastCommitRef.current) {
       lastCommitRef.current = nextCommit;
       setNotesRead(false);
+      setDetailsOpen(false);
     }
     // Remember where a running update goes, so the panel reloads once Argus runs it.
     if (v.status?.state === "running" && v.status.to) target.current = v.status.to;
@@ -326,13 +400,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
       : `Updating · step ${Math.max(1, status?.step ?? 1)} of ${status?.steps ?? STEPS.length}`
     : failed
       ? "The update didn't finish."
-      : available
-        ? last?.latestVersion
-          ? `${last.latestVersion} is available${multiRelease ? ` (${aheadCount} releases ahead)` : ""}${last.hasSecurity ? " · Security update" : ""}`
-          : "A newer release is on GitHub."
-        : last?.state === "up-to-date"
-          ? "Argus is up to date."
-          : undefined;
+      : `${view.build.version ? `Running ${view.build.version}` : ranDate ? `Updated ${ranDate}` : "Version unknown"} · ${tracksLabel}`;
 
   const footer = running ? (
     <>
@@ -363,7 +431,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
       {failed && status && (
         <Notice tone="danger" title={status.state === "failed" ? "The update stopped before changing anything" : status.state === "rolled-back" ? `Argus went back to ${view.build.version ?? ranDate ?? "the version you ran"}` : "Argus couldn't go back on its own"} testId="update-failed">
           <p>{status.message ?? "See the log for what happened."}</p>
-          <a className="mt-1 inline-block text-primary-press hover:underline" href="/api/system/update?log=1">Download the log</a>
+          <a className={cn("mt-1 inline-block", QUIET_LINK)} href="/api/system/update?log=1">Download the log</a>
         </Notice>
       )}
 
@@ -373,50 +441,21 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-baseline gap-2">
               <span className="font-mono text-sm font-semibold text-fg">
-                {available && last?.latestVersion
-                  ? `${view.build.version ?? "Current"} → ${last.latestVersion}`
-                  : runLabel}
+                {available && last?.latestVersion ? last.latestVersion : runLabel}
               </span>
               {available && latestDateLabel && (
-                <span className="text-xs text-fg-muted">({latestDateLabel})</span>
+                <span className="text-xs text-fg-muted">
+                  ({latestDateLabel}){multiRelease ? ` · ${aheadCount} releases` : ""}
+                </span>
               )}
             </div>
             {!running && available && last?.hasSecurity && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-danger" data-testid="update-security-notice">
-                <span aria-hidden className="h-3.5 w-[2px] rounded-xs bg-danger" />
+              <span className="text-xs font-semibold text-danger" data-testid="update-security-notice">
                 Security update
               </span>
             )}
             {!running && last?.state === "up-to-date" && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
-                <span aria-hidden className="h-3.5 w-[2px] rounded-xs bg-success" />
-                Up to date
-              </span>
-            )}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-fg-muted">
-            <span>{tracksLabel}</span>
-            <span aria-hidden>·</span>
-            {!view.check?.enabled ? (
-              <span>Update check is off</span>
-            ) : (
-              <>
-                <span>Checked {last ? <RelativeTime iso={last.checkedAt} /> : "not yet"}</span>
-                {!running && (
-                  <>
-                    <span aria-hidden>·</span>
-                    <button
-                      type="button"
-                      className="text-primary-press hover:underline disabled:opacity-50"
-                      disabled={busy !== null}
-                      onClick={() => void act("check", { action: "check" })}
-                      data-testid="update-check-now"
-                    >
-                      {busy === "check" ? "Checking…" : "Check now"}
-                    </button>
-                  </>
-                )}
-              </>
+              <span className="text-xs font-medium text-fg-muted">Up to date</span>
             )}
           </div>
         </div>
@@ -434,14 +473,13 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
                   </p>
                 )}
                 {last?.highlights && last.highlights.length > 0 ? (
-                  <>
-                    <ReleaseHighlights highlights={last.highlights} showVersions={multiRelease} />
-                    <div>
-                      <a className="text-sm text-primary-press hover:underline" href={last.releaseUrl ?? `${REPO_URL}/releases`} target="_blank" rel="noreferrer">
-                        Read full release notes on GitHub
-                      </a>
-                    </div>
-                  </>
+                  <ReleaseSummary
+                    highlights={last.highlights}
+                    showVersions={multiRelease}
+                    releaseUrl={last.releaseUrl}
+                    open={detailsOpen}
+                    onToggle={() => setDetailsOpen((o) => !o)}
+                  />
                 ) : (
                   last?.changes && last.changes.length > 0 && (
                     <>
@@ -451,8 +489,8 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
                         ))}
                       </ul>
                       <div>
-                        <a className="text-sm text-primary-press hover:underline" href={`${REPO_URL}/compare/${view.build.commit}...${last.latestVersion ?? "main"}`} target="_blank" rel="noreferrer">
-                          See the changes on GitHub
+                        <a className={cn("text-[13px] font-medium", QUIET_LINK)} href={`${REPO_URL}/compare/${view.build.commit}...${last.latestVersion ?? "main"}`} target="_blank" rel="noreferrer">
+                          See the changes on GitHub ↗
                         </a>
                       </div>
                     </>
@@ -464,12 +502,9 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
         )}
 
         {!running && notes && (
-          <div className="space-y-2.5 border-l-[3px] border-l-warning bg-warning/[0.04] px-4 py-3.5" role="note">
-            <p className="text-sm font-semibold text-fg">Read this before you update</p>
+          <div className="space-y-2.5 bg-bg-subtle/60 px-4 py-3.5" role="note">
+            <p className="text-sm font-semibold text-fg">Before you update</p>
             <UpgradeNotes markdown={notes} />
-            <a className="inline-block text-sm text-primary-press hover:underline" href={`${REPO_URL}/blob/main/CHANGELOG.md`} target="_blank" rel="noreferrer">
-              Read the upgrade notes on GitHub
-            </a>
             {view.canUpdate && (
               <label className="flex cursor-pointer items-center gap-2 pt-0.5 text-sm">
                 <input type="checkbox" className="h-4 w-4 accent-primary" checked={notesRead} onChange={(e) => setNotesRead(e.target.checked)} data-testid="update-notes-read" />
@@ -493,32 +528,57 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
         <>
           {available && view.canUpdate && (
             <p className="text-[13px] text-fg-muted">
-              Builds while Argus runs, backs up the database, applies {migrationSummary}, and rolls back automatically if it doesn&apos;t come up.
+              Builds while Argus runs, backs up the database ({migrationSummary}), and rolls back automatically if it doesn&apos;t come up.
             </p>
           )}
 
-          <PanelSection title={view.canUpdate ? "Rather run it yourself?" : "Update on the server"}>
-            {!view.canUpdate && available && view.block === "no-updater" && (
-              <p className="text-sm text-fg-2">
-                This server has no updater set up, so the update runs from a terminal. On Linux, <code className="font-mono text-[13px]">./install.sh updater on</code> lets you update from here next time.
-              </p>
-            )}
-            <CopyCommand />
-          </PanelSection>
-
-          {view.check?.allowed && (
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-fg-2">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-primary"
-                checked={view.check.enabled}
-                disabled={busy !== null}
-                onChange={(e) => void act("switch", { action: "setCheck", enabled: e.target.checked })}
-                data-testid="update-check-switch"
-              />
-              Check GitHub for updates twice a day
-            </label>
+          {!view.canUpdate && (
+            <PanelSection title="Update on the server">
+              {available && view.block === "no-updater" && (
+                <p className="text-sm text-fg-2">
+                  This server has no updater set up, so the update runs from a terminal. On Linux, <code className="font-mono text-[13px]">./install.sh updater on</code> lets you update from here next time.
+                </p>
+              )}
+              <CopyCommand />
+            </PanelSection>
           )}
+
+          <div className="space-y-2.5 border-t border-border-subtle pt-3 text-[13px] text-fg-muted">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {!view.check?.enabled ? (
+                  "Update check is off"
+                ) : (
+                  <>
+                    Checked {last ? <RelativeTime iso={last.checkedAt} /> : "not yet"} ·{" "}
+                    <button
+                      type="button"
+                      className={cn("font-medium", QUIET_LINK)}
+                      disabled={busy !== null}
+                      onClick={() => void act("check", { action: "check" })}
+                      data-testid="update-check-now"
+                    >
+                      {busy === "check" ? "Checking…" : "Check now"}
+                    </button>
+                  </>
+                )}
+              </span>
+              {view.check?.allowed && (
+                <label className="flex cursor-pointer items-center gap-2 text-[13px] text-fg-muted">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-primary"
+                    checked={view.check.enabled}
+                    disabled={busy !== null}
+                    onChange={(e) => void act("switch", { action: "setCheck", enabled: e.target.checked })}
+                    data-testid="update-check-switch"
+                  />
+                  Check twice a day
+                </label>
+              )}
+            </div>
+            {view.canUpdate && <CopyCommand compact />}
+          </div>
         </>
       )}
     </SidePanel>
