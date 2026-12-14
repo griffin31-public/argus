@@ -14,7 +14,7 @@
   "planError": null,
   "plan": {
     "evaluatedCount": 7,
-    "summary": "2 membership change(s) across 1 group(s).",
+    "summary": "2 member(s) to add across 1 group(s); 1 member(s) no longer match a rule and keep their access (removal is off), listed for review.",
     "actions": [
       {
         "targetType": "user",
@@ -67,6 +67,20 @@
           "groupId": "00000000-0000-4000-8000-000000000121",
           "op": "add"
         }
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000005",
+        "targetLabel": "never-old@contoso.example",
+        "actionType": "report_group_member_no_longer_matches",
+        "reason": "Member of \"Sales Team\" but no longer matches department=Sales. Argus did not remove it because Remove Users Who No Longer Match is off: remove the member by hand, or turn removal on.",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000121",
+          "groupName": "Sales Team",
+          "member": true
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
       }
     ]
   },

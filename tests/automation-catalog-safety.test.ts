@@ -431,6 +431,20 @@ describe("joiner-mover-group-sync", () => {
     expect(actions.map((a) => a.actionType)).toEqual(["add_group_member"]);
   });
 
+  test("with removal off, a member who no longer matches is listed, never removed", async () => {
+    const def = getAutomation("joiner-mover-group-sync")!;
+    const plan = await def.plan(fake(reader({})).transport, { ...defaultParamsForAutomation(def), ...rules });
+    const moved = plan.actions.filter((a) => a.targetId === gid(702));
+    expect(moved.map((a) => [a.actionType, a.reportOnly])).toEqual([["report_group_member_no_longer_matches", true]]);
+    expect((await applyAll("joiner-mover-group-sync", rules, reader({}))).filter((w) => w.startsWith("DELETE"))).toEqual([]);
+  });
+
+  test("with removal on, the same member is removed and not listed twice", async () => {
+    const def = getAutomation("joiner-mover-group-sync")!;
+    const plan = await def.plan(fake(reader({})).transport, { ...defaultParamsForAutomation(def), ...rules, removeNonMatching: true });
+    expect(plan.actions.filter((a) => a.targetId === gid(702)).map((a) => a.actionType)).toEqual(["remove_group_member"]);
+  });
+
   test("refuses a role-assignable group", async () => {
     await expect(planOf("joiner-mover-group-sync", rules, reader({ isAssignableToRole: true }))).rejects.toThrow(/role-assignable/);
   });
