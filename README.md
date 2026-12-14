@@ -63,7 +63,16 @@ Argus listens on this machine only. To reach it from other machines, pick the fi
 
 The update checks out the latest release tag (`--edge` follows `main`), builds while Argus keeps running, copies the database during a short stop, and goes back to the old version if the new one doesn't start. On a Linux server with systemd, `./install.sh updater on` adds an **Update now** button to the update panel in the portal. Details: [INSTALL.md → Updating](INSTALL.md#updating).
 
-> **Upgrading from 0.6.x?** Read the [0.7.0 upgrade notes](CHANGELOG.md#070--2026-12-13) first: accounts that signed in with Microsoft are disabled and Operators become Viewers. Installs from before `./install.sh update` existed update once by hand, as [INSTALL.md](INSTALL.md#updating) shows.
+**Upgrading from an older version**
+
+- **Already on `v0.7.0`:** run `./install.sh update` once to pick up the release-based updater; every update after that tracks stable `vX.Y.Z` releases automatically.
+- **Older installs without `./install.sh update` (such as `0.6.x`):** run a one-time manual update in the Argus folder:
+  ```bash
+  git fetch --tags origin && git checkout main && git pull --ff-only && ./install.sh
+  ```
+  It keeps `.env`, automatically moves a legacy `argus_argus-data` Docker volume into `./data` and `ARGUS_MASTER_KEY` into `secrets/argus_master_key` if needed, and installs the release-based updater so future updates use `./install.sh update` (or **Update now** in the portal after `./install.sh updater on`).
+
+> **Upgrading from 0.6.x?** Read the [0.7.0 upgrade notes](CHANGELOG.md#070--2026-12-13) first: accounts that signed in with Microsoft are disabled and Operators become Viewers.
 
 ## Features
 
