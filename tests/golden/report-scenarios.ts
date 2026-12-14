@@ -72,7 +72,27 @@ const caSignIns = [
 
 export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
   "risky-users": { json: { "/identityProtection/riskyUsers": riskyUserRows } },
-  "risky-service-principals": { json: { "/identityProtection/riskyServicePrincipals": riskySpRows } },
+  // Detections grouped per app and type (two leaked-credential events, one in another case), an
+  // unknown detection type, detections of apps no longer at risk or not listed, an app at risk with
+  // no detection, owners (one read per app) and an owners read that fails.
+  "risky-service-principals": {
+    json: {
+      "/identityProtection/riskyServicePrincipals": riskySpRows,
+      "/identityProtection/servicePrincipalRiskDetections": [
+        { id: "spd-1", riskEventType: "leakedCredentials", servicePrincipalId: "sp-1", servicePrincipalDisplayName: "Payroll Connector", appId: "app-1", detectedDateTime: daysAgo(3) },
+        { id: "spd-2", riskEventType: "leakedCredentials", servicePrincipalId: "SP-1", appId: "app-1", detectedDateTime: daysAgo(1) },
+        { id: "spd-3", riskEventType: "suspiciousSignins", servicePrincipalId: "sp-1", detectedDateTime: daysAgo(2) },
+        { id: "spd-4", riskEventType: "brandNewDetection", servicePrincipalId: "sp-2", detectedDateTime: daysAgo(5) },
+        { id: "spd-5", riskEventType: "anomalousServicePrincipalActivity", servicePrincipalId: "sp-3", detectedDateTime: daysAgo(4) },
+        { id: "spd-6", riskEventType: "suspiciousAPITraffic", servicePrincipalId: "sp-unlisted", detectedDateTime: daysAgo(4) },
+      ],
+      "/servicePrincipals/sp-1/owners": [
+        { id: "u-1", userPrincipalName: "dana@contoso.example", displayName: "Dana", accountEnabled: true },
+        { id: "u-2", userPrincipalName: "left@contoso.example", accountEnabled: false },
+      ],
+      "/servicePrincipals/sp-2/owners": [],
+    },
+  },
   "mfa-registration": {
     json: {
       "/reports/authenticationMethods/userRegistrationDetails": [
@@ -102,10 +122,16 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
   "sp-sign-ins": {
     json: {
       "/beta/auditLogs/signIns": [
-        { id: "sps-1", appDisplayName: "Payroll Connector", servicePrincipalId: "sp-1", ipAddress: "203.0.113.9", status: { errorCode: 0 }, createdDateTime: daysAgo(1) },
-        { id: "sps-2", appDisplayName: "Payroll Connector", servicePrincipalId: "sp-1", ipAddress: "203.0.113.9", status: { errorCode: 7000215, failureReason: "Invalid client secret provided" }, createdDateTime: daysAgo(2) },
-        { id: "sps-3", appDisplayName: "Backup Bot", servicePrincipalId: "sp-2", status: { errorCode: 7000222 }, createdDateTime: daysAgo(3) },
-        { id: "sps-4" },
+        // Newest first, as Graph returns them. Successes are only counted; failures group by app + code.
+        { id: "sps-1", appDisplayName: "Payroll Connector", servicePrincipalName: "Payroll Connector", appId: "app-1", servicePrincipalId: "sp-1", ipAddress: "203.0.113.9", status: { errorCode: 0 }, createdDateTime: daysAgo(0.1) },
+        { id: "sps-2", appDisplayName: "Payroll Connector", servicePrincipalName: "Payroll Connector", appId: "app-1", servicePrincipalId: "sp-1", ipAddress: "203.0.113.9", resourceDisplayName: "Microsoft Graph", clientCredentialType: "clientSecret", servicePrincipalCredentialKeyId: "key-1", status: { errorCode: 7000215, failureReason: "Invalid client secret provided" }, createdDateTime: daysAgo(0.2) },
+        { id: "sps-3", appDisplayName: "Payroll Connector", appId: "app-1", servicePrincipalId: "sp-1", ipAddress: "203.0.113.10", clientCredentialType: "clientSecret", status: { errorCode: 7000215 }, createdDateTime: daysAgo(0.3) },
+        { id: "sps-4", appDisplayName: "Backup Bot", servicePrincipalId: "sp-2", clientCredentialType: "certificate", status: { errorCode: 7000222 }, createdDateTime: daysAgo(0.4) },
+        // An unknown code with Graph's own text, and one whose text still holds a {placeholder}.
+        { id: "sps-5", appId: "app-only", servicePrincipalId: "sp-3", status: { errorCode: 99999, failureReason: "Something odd happened" }, createdDateTime: daysAgo(0.5) },
+        { id: "sps-6", servicePrincipalId: "sp-4", status: { errorCode: 12345, failureReason: "Failed with {placeholder}" }, createdDateTime: daysAgo(0.6) },
+        // No status at all: counted as unknown, never as a success or a failure.
+        { id: "sps-7" },
       ],
     },
   },
@@ -240,11 +266,16 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
   "app-secrets-expiry": {
     json: {
       "/applications": [
-        { displayName: "Payroll", appId: "app-1", passwordCredentials: [{ displayName: "prod", endDateTime: daysAgo(-10) }, { displayName: "old", endDateTime: daysAgo(5) }], keyCredentials: [{ displayName: "cert", endDateTime: daysAgo(-45) }] },
-        { displayName: "Portal", appId: "app-2", passwordCredentials: [{ endDateTime: daysAgo(-75) }, { displayName: "far", endDateTime: daysAgo(-200) }] },
-        { displayName: "NoCreds", appId: "app-3" },
-        { displayName: "NoDates", appId: "app-4", passwordCredentials: [{ displayName: "x" }], keyCredentials: [] },
-        { displayName: "Boundary", appId: "app-5", keyCredentials: [{ displayName: "b90", endDateTime: daysAgo(-90) }, { displayName: "b30", endDateTime: daysAgo(-30) }] },
+        // Owners: an enabled user and a disabled service principal (active owner, both listed).
+        { id: "obj-1", displayName: "Payroll", appId: "app-1", passwordCredentials: [{ keyId: "k-1", displayName: "prod", endDateTime: daysAgo(-10) }, { keyId: "k-2", displayName: "old", endDateTime: daysAgo(5) }], keyCredentials: [{ keyId: "k-3", displayName: "cert", endDateTime: daysAgo(-45) }], owners: [{ id: "u-1", userPrincipalName: "dana@contoso.example", displayName: "Dana", accountEnabled: true }, { id: "sp-9", displayName: "Deploy Bot", accountEnabled: false }] },
+        // Every owner disabled: no active owner.
+        { id: "obj-2", displayName: "Portal", appId: "app-2", passwordCredentials: [{ keyId: "k-4", endDateTime: daysAgo(-75) }, { keyId: "k-5", displayName: "far", endDateTime: daysAgo(-200) }], owners: [{ id: "u-2", userPrincipalName: "left@contoso.example", accountEnabled: false }] },
+        // No owners at all: no active owner, even without credentials.
+        { id: "obj-3", displayName: "NoCreds", appId: "app-3", owners: [] },
+        // An owner returned without its enabled state (no User.Read.All): owner state unknown.
+        { id: "obj-4", displayName: "NoDates", appId: "app-4", passwordCredentials: [{ keyId: "k-6", displayName: "x" }], keyCredentials: [], owners: [{ id: "u-4" }] },
+        // Owners not returned at all: never reported as unowned.
+        { id: "obj-5", displayName: "Boundary", appId: "app-5", keyCredentials: [{ keyId: "k-7", displayName: "b90", endDateTime: daysAgo(-90) }, { keyId: "k-8", displayName: "b30", endDateTime: daysAgo(-30) }] },
       ],
     },
   },

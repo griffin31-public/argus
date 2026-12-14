@@ -166,6 +166,26 @@ describe("built-in YAML reports", () => {
     expect(isIncomplete(ok)).toBe(false);
   });
 
+  test("readEach rows that ask for the same path share one request, and a shared failure marks each of them", async () => {
+    const yaml = `id: per-row-shared${BASE.replace("graph:\n  path: /alerts\n  top: 50\n  select: [id, sev]\n", "graph:\n  path: /alerts\nreadEach:\n  path: /users/{{owner}}/methods\n  as: methods\n")}`;
+    const { entries, quarantined } = loadYamlReports(dirWith({ "per-row-shared.yaml": yaml }), { now: () => NOW });
+    expect(quarantined).toEqual([]);
+    const requests: string[] = [];
+    const transport = {
+      async get(path: string) {
+        requests.push(path);
+        if (path === "/alerts") return { value: [{ id: "1", owner: "u1" }, { id: "2", owner: "u1" }, { id: "3", owner: "u2" }, { id: "4", owner: "u1" }, { id: "5", owner: "u2" }], latencyMs: 0 };
+        if (path === "/users/u1/methods") return { value: [{ x: 1 }], latencyMs: 0 };
+        throw Object.assign(new Error("Forbidden"), { graphStatus: 403 });
+      },
+    } as unknown as GraphTransport;
+    const rows = (await entries[0].plugin.fetch(transport, {})) as Record<string, unknown>[];
+    expect(requests.sort()).toEqual(["/alerts", "/users/u1/methods", "/users/u2/methods"]);
+    expect(rows.map((r) => r.methods)).toEqual([[{ x: 1 }], [{ x: 1 }], [], [{ x: 1 }], []]);
+    expect(rows.filter((r) => r.methodsError === "Forbidden").map((r) => r.id)).toEqual(["3", "5"]);
+    expect(isIncomplete(rows)).toBe(true);
+  });
+
   test("a main list from job params cut at the page limit marks a per-row report incomplete", async () => {
     const yaml = `id: per-row-params${BASE.replace("graph:\n  path: /alerts\n  top: 50\n  select: [id, sev]\n", "graphFromParams:\n  path: endpoint\n  missing: Give the endpoint.\nreadEach:\n  path: /users/{{id}}/methods\n  as: methods\n")}`;
     const { entries, quarantined } = loadYamlReports(dirWith({ "per-row-params.yaml": yaml }), { now: () => NOW });

@@ -95,20 +95,25 @@ describe("catalog-tier3 summaries", () => {
     expect(s.rows?.[1]).toMatchObject({ by: "unknown", result: "failure" });
   });
 
-  test("SP sign-ins: failed count, distinct apps, missing status is unknown (not success)", () => {
+  test("SP sign-ins: failures only, grouped by app and error code, missing status is unknown (not success)", () => {
     const s = spSignInsReport.summarize([
       { id: "1", appDisplayName: "App A", servicePrincipalId: "sp-a", createdDateTime: now, status: { errorCode: 0 } },
-      { id: "2", appDisplayName: "App A", servicePrincipalId: "sp-a", createdDateTime: now, status: { errorCode: 50126, failureReason: "bad cred" } },
-      { id: "3", appDisplayName: "App B", servicePrincipalId: "sp-b", createdDateTime: now },
+      { id: "2", appDisplayName: "App A", servicePrincipalId: "sp-a", createdDateTime: now, status: { errorCode: 7000222 } },
+      { id: "3", appDisplayName: "App A", servicePrincipalId: "sp-a", createdDateTime: now, status: { errorCode: 7000222 } },
+      { id: "4", appDisplayName: "App A", servicePrincipalId: "sp-a", createdDateTime: now, status: { errorCode: 50126, failureReason: "bad cred" } },
+      { id: "5", appDisplayName: "App B", servicePrincipalId: "sp-b", createdDateTime: now },
     ]);
     expect(s.count).toBe(3);
-    expect(s.variables.failed).toBe(1);
+    expect(s.variables.failed).toBe(3);
     expect(s.variables.unknown).toBe(1);
     expect(s.variables.distinctApps).toBe(2);
     expect(s.variables.failedApps).toBe(1);
-    expect(s.rows?.find((r) => r.id === "1")).toMatchObject({ result: "success" });
-    expect(s.rows?.find((r) => r.id === "2")).toMatchObject({ result: "failed", failureReason: "bad cred" });
-    expect(s.rows?.find((r) => r.id === "3")?.result).not.toBe("success");
+    // Successes and rows without a status are counted, never listed.
+    expect(s.rows).toHaveLength(2);
+    expect(s.rows?.[0]).toMatchObject({ app: "App A", errorCode: 7000222, attempts: 2, reason: "Client secret expired" });
+    expect(String(s.rows?.[0]?.recommendation)).toContain("new secret");
+    // A code missing from the table falls back to Graph's own text.
+    expect(s.rows?.[1]).toMatchObject({ errorCode: 50126, attempts: 1, reason: "bad cred" });
   });
 
   test("user risk detections: fetch joins current risky-user state by user id", async () => {

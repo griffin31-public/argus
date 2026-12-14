@@ -1,7 +1,7 @@
 id: risky-service-principals
-version: 1.1.0
+version: 1.2.0
 title: Risky Service Principals
-summary: Application service principals currently marked at risk or confirmed compromised in Microsoft Entra ID Protection. Managed identities are not covered.
+summary: Application service principals currently marked at risk or confirmed compromised in Microsoft Entra ID Protection, one row per app and detection type from the last 90 days, with the app's owners, why it is at risk and what to do. Managed identities are not covered.
 category: security
 service: Microsoft Entra ID
 icon: credentials
@@ -9,9 +9,14 @@ dataSource: graph-v1
 metrics:
   - Compromised app IDs
   - Risk level
-  - Last updated
+  - Detections and fixes
+  - App owners
 permissions:
   - IdentityRiskyServicePrincipal.Read.All
+  - IdentityRiskEvent.Read.All
+  # The service principal's owners (user owners' names need User.Read.All).
+  - Application.Read.All
+  - User.Read.All
 prerequisites:
   - "Microsoft Entra Workload ID Premium"
 schedule: daily
@@ -20,40 +25,135 @@ tags:
   - workload-identity
   - apps
   - risk
+  - risk-events
+# The detections say why an app is at risk. 90 days is how long Identity Protection keeps them.
 graph:
-  path: /identityProtection/riskyServicePrincipals
-  # Identity Protection caps $top at 500; the transport pages the rest.
-  top: 500
-  select: [id, displayName, appId, isEnabled, riskLevel, riskState, riskLastUpdatedDateTime]
+  path: /identityProtection/servicePrincipalRiskDetections
+  filter: "detectedDateTime ge {{isoDaysAgo:90}}"
+  select: [id, riskEventType, servicePrincipalId, servicePrincipalDisplayName, appId, detectedDateTime]
+# The apps at risk now. Each detection gets its app's current risk; an app at risk with no
+# detection in the window still gets one row of its own.
+join:
+  graph:
+    path: /identityProtection/riskyServicePrincipals
+    # Identity Protection caps $top at 500; the transport pages the rest.
+    top: 500
+    select: [id, displayName, appId, isEnabled, riskLevel, riskState, riskLastUpdatedDateTime]
+  on: [{ left: servicePrincipalId, right: id }]
+  ignoreCase: true
+  as: sp
+  set:
+    - { key: spId, fields: [sp.id, servicePrincipalId] }
+    - { key: spName, fields: [sp.displayName, servicePrincipalDisplayName] }
+    - { key: spAppId, fields: [sp.appId, appId] }
+    - { key: spEnabled, field: sp.isEnabled }
+    - { key: currentLevel, field: sp.riskLevel }
+    - { key: currentState, field: sp.riskState }
+    - { key: riskUpdated, field: sp.riskLastUpdatedDateTime }
+    - { key: detection, field: riskEventType }
+    - { key: detected, field: detectedDateTime }
+  appendUnmatched:
+    where: [{ field: riskState, in: [atRisk, confirmedCompromised] }]
+    set:
+      - { key: spId, field: id }
+      - { key: spName, field: displayName }
+      - { key: spAppId, field: appId }
+      - { key: spEnabled, field: isEnabled }
+      - { key: currentLevel, field: riskLevel }
+      - { key: currentState, field: riskState }
+      - { key: riskUpdated, field: riskLastUpdatedDateTime }
+# Owners of each app at risk: one read per app (rows of the same app share it).
+readEach:
+  path: "/servicePrincipals/{{spId}}/owners"
+  as: owners
+  when: [{ field: currentState, in: [atRisk, confirmedCompromised] }]
+  max: 500
+tables:
+  # Workload identity detection types (Entra ID Protection) → why and what to do.
+  spRiskTypes:
+    investigationsThreatIntelligence: { reason: Activity matches known attack patterns (Microsoft threat intelligence), fix: "Treat it as compromised: review the app's recent credential and permission changes in the audit log, rotate all its secrets and certificates, and disable the service principal if you don't recognise the app." }
+    suspiciousSignins: { reason: "Sign-ins with properties unusual for this app (IP, location, resource, user agent or credential type)", fix: "Check the app's service principal sign-ins around the detection time. If the change wasn't planned, rotate its credentials and remove any you don't recognise." }
+    leakedCredentials: { reason: A valid credential of this app was found leaked (for example in public code), fix: "Remove the leaked credential now, add a new one (prefer a certificate) and switch the app to it." }
+    maliciousApplication: { reason: Microsoft disabled this app for violating its terms of service, fix: "Investigate what the app accessed and remove its permissions and consents; it stays disabled." }
+    suspiciousApplication: { reason: Microsoft flagged this app as possibly violating its terms of service, fix: "Review who added the app, its permissions and what it accessed; disable the service principal if it isn't needed." }
+    anomalousServicePrincipalActivity: { reason: Unusual administrative changes made by or to this app in the directory, fix: "Review the directory audit log for changes made by or to this app, revert any you didn't expect, and rotate its credentials." }
+    suspiciousAPITraffic: { reason: Unusual Microsoft Graph traffic or directory enumeration by this app, fix: "Review what the app read through Microsoft Graph; if it wasn't expected, rotate its credentials and remove API permissions it doesn't need." }
+    adminConfirmedServicePrincipalCompromised: { reason: An admin confirmed this app compromised, fix: "Disable the service principal, remove all its credentials and rotate any Key Vault secrets it can read. The risk history shows who confirmed it." }
 where:
-  - { field: riskState, in: [atRisk, confirmedCompromised] }
+  - { field: currentState, in: [atRisk, confirmedCompromised] }
 derive:
   - key: severityOrder
     cases:
-      - { when: [{ field: riskLevel, equals: high }], value: 3 }
-      - { when: [{ field: riskLevel, equals: medium }], value: 2 }
-      - { when: [{ field: riskLevel, equals: low }], value: 1 }
+      - { when: [{ field: currentLevel, equals: high }], value: 3 }
+      - { when: [{ field: currentLevel, equals: medium }], value: 2 }
+      - { when: [{ field: currentLevel, equals: low }], value: 1 }
       - { else: true, value: 0 }
-display:
-  sort: [{ field: severityOrder, desc: true }, { field: riskLastUpdatedDateTime, desc: true }]
+  - key: stateOrder
+    cases:
+      - { when: [{ field: currentState, equals: confirmedCompromised }], value: 1 }
+      - { else: true, value: 0 }
+count: totalFlagged
 stats:
-  totalFlagged: { count: matched }
-  highRisk: { count: matched, where: [{ field: riskLevel, equals: high }] }
-  atRisk: { count: matched, where: [{ field: riskState, equals: atRisk }] }
-  compromised: { count: matched, where: [{ field: riskState, equals: confirmedCompromised }] }
-  topRisky: { list: [displayName, appId], from: matched, itemDefault: "—", where: [{ field: riskLevel, equals: high }] }
+  totalFlagged: { distinct: spId, from: matched }
+  highRisk: { distinct: spId, from: matched, where: [{ field: currentLevel, equals: high }] }
+  atRisk: { distinct: spId, from: matched, where: [{ field: currentState, equals: atRisk }] }
+  compromised: { distinct: spId, from: matched, where: [{ field: currentState, equals: confirmedCompromised }] }
+  topRisky: { list: [spName, spAppId], from: matched, unique: true, itemDefault: "—", where: [{ field: currentLevel, equals: high }] }
+  detectionTypes: { breakdown: detection, from: matched, where: [{ field: detection, notEmpty: true }], empty: none }
+  ownersNotChecked: { distinct: spId, from: matched, where: [{ field: ownersError, notEmpty: true }] }
+display:
+  # One row per app and detection type, with how many detections and the latest one.
+  groupBy: { key: "{{spId}}|{{detection}}", count: detections, latest: detected }
+  sort: [{ field: stateOrder, desc: true }, { field: severityOrder, desc: true }, { field: detected, desc: true }, { field: riskUpdated, desc: true }]
 columns:
-  - { key: servicePrincipalId, field: id }
-  - { key: servicePrincipal, field: displayName, default: "—" }
-  - { key: appId, field: appId, default: "—" }
-  - { key: level, field: riskLevel, default: none }
-  - { key: state, field: riskState, default: "—" }
-  - { key: isEnabled, field: isEnabled, default: unknown }
-  - { key: lastUpdated, field: riskLastUpdatedDateTime, format: datetime, default: "—" }
-rowKey: "{{servicePrincipalId}}"
+  - { key: servicePrincipalId, field: spId }
+  - { key: servicePrincipal, field: spName, default: "—" }
+  - { key: appId, field: spAppId, default: "—" }
+  - key: owners
+    cases:
+      - { when: [{ field: ownersError, notEmpty: true }], value: not checked }
+      - when: [{ field: owners, notEmpty: true }]
+        each:
+          items: owners
+          derive: [{ key: name, fields: [item.userPrincipalName, item.displayName, item.id] }]
+          value:
+            cases:
+              - { when: [{ field: item.accountEnabled, equals: false }], template: "{{name}} (disabled)" }
+              - { else: true, field: name }
+          join: ", "
+      - { else: true, value: none }
+  - { key: level, field: currentLevel, default: none }
+  - { key: state, field: currentState, default: "—" }
+  - { key: isEnabled, field: spEnabled, default: unknown }
+  - { key: detection, field: detection, default: none in the last 90 days }
+  - key: detections
+    cases:
+      - { when: [{ field: detection, notEmpty: true }], field: detections }
+      - { else: true, value: 0 }
+  - { key: lastDetected, field: detected, format: datetime, default: "—" }
+  - { key: lastUpdated, field: riskUpdated, format: datetime, default: "—" }
+  - key: reason
+    cases:
+      - { lookup: { table: spRiskTypes, key: detection, pick: reason } }
+      - { when: [{ field: detection, notEmpty: true }], template: "Risk detection {{detection}}" }
+      - { else: true, value: "Marked at risk with no detection in the last 90 days: see the app's risk history in Entra." }
+  - key: fix
+    cases:
+      - when: [{ field: currentState, equals: confirmedCompromised }]
+        value: "Confirmed compromised: disable the service principal, remove all its credentials, review what it accessed, and rotate any secrets it can read."
+      - { lookup: { table: spRiskTypes, key: detection, pick: fix } }
+      - { else: true, value: "Review the app's recent credential changes, rotate its secrets and certificates, and disable the service principal if you don't recognise the app." }
+rowKey: "{{servicePrincipalId}}|{{detection}}"
 
 fixture:
   value:
+    - id: spdet-1
+      riskEventType: leakedCredentials
+      servicePrincipalDisplayName: Legacy CI Connector
+      servicePrincipalId: sp-risk-1
+      appId: 33333333-3333-3333-3333-333333333333
+      detectedDateTime: '2026-11-24T10:00:00Z'
+    # The fixture transport replays this list for every request.
     - id: sp-risk-1
       displayName: Legacy CI Connector
       appId: 33333333-3333-3333-3333-333333333333
