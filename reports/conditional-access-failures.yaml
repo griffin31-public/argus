@@ -1,7 +1,7 @@
 id: conditional-access-failures
-version: 1.0.0
+version: 1.1.0
 title: Conditional Access Failures
-summary: Interactive user sign-ins that failed Conditional Access in the last seven days (UTC). Only failed policy evaluations are attributed to a policy.
+summary: Interactive user sign-ins that failed Conditional Access in the last seven days (UTC), one row per user, failing policy and reason, with the number of attempts and when the last one happened. Only failed policy evaluations are attributed to a policy.
 category: security
 service: Microsoft Entra ID
 icon: conditional-access
@@ -36,6 +36,16 @@ derive:
       - { when: [{ field: appliedConditionalAccessPolicies, isEmpty: true }], value: unavailable }
       - { when: [{ field: failedPolicies, isEmpty: true }], value: no failed policy listed }
       - { else: true, value: attributed }
+  # What the rows are grouped by: the user, the failing policies (or why none is named) and the reason.
+  - { key: userKey, fields: [userId, userPrincipalName, id] }
+  - key: policyText
+    cases:
+      - { when: [{ field: failedPolicies, notEmpty: true }], each: { items: failedPolicies, join: "; " } }
+      - { else: true, field: policyDetails }
+  - key: reasonText
+    field: status.failureReason
+    default: Conditional Access failure (details unavailable)
+    defaultOnEmpty: true
 where:
   - { field: conditionalAccessStatus, equals: failure }
 stats:
@@ -45,18 +55,16 @@ stats:
   policies: { breakdown: "failedPolicies[]", from: matched, empty: none }
   unknownPolicyDetails: { count: matched, where: [{ field: policyDetails, equals: unavailable }] }
 display:
-  sort: [{ field: createdDateTime, desc: true }]
+  # One row per user + failing policy + reason, with the number of attempts and the latest time.
+  # Sign-ins in one row can come from different apps and addresses, so those are not shown per row.
+  groupBy: { key: "{{userKey}}|{{policyText}}|{{reasonText}}", count: attempts, latest: createdDateTime }
+  sort: [{ field: attempts, desc: true }, { field: createdDateTime, desc: true }]
 columns:
-  - { key: id, field: id }
-  - { key: user, field: userPrincipalName }
-  - { key: app, field: appDisplayName, default: "—" }
-  - key: policy
-    cases:
-      - { when: [{ field: failedPolicies, notEmpty: true }], each: { items: failedPolicies, join: "; " } }
-      - { else: true, field: policyDetails }
-  - key: reason
-    field: status.failureReason
-    default: Conditional Access failure (details unavailable)
+  - { key: user, fields: [userPrincipalName, userId], default: unknown }
+  - { key: policy, field: policyText }
+  - { key: reason, field: reasonText }
+  - { key: attempts, field: attempts }
+  - { key: lastSeen, field: createdDateTime, format: datetime, default: "—" }
   - key: recommendation
     cases:
       - when: [{ field: "@reason", contains: [mfa, multi-factor] }]
@@ -67,10 +75,7 @@ columns:
         value: Sign in from an allowed location/network or adjust named-location policy.
       - else: true
         value: Review the Conditional Access policy, user context, and app context before changing policy.
-  - { key: created, field: createdDateTime, format: datetime, default: "—" }
-  - { key: ipAddress, field: ipAddress, default: "—" }
-  - { key: clientApp, field: clientAppUsed, default: "—" }
-rowKey: "{{id}}"
+rowKey: "{{user}}|{{policy}}|{{reason}}"
 
 fixture:
   value:
@@ -90,4 +95,12 @@ fixture:
         - { displayName: Allow approved app, result: success }
         - { displayName: Report-only device policy, result: reportOnlyFailure }
         - { displayName: Unrelated policy, result: notApplied }
+    # A second failure for the same user, policy and reason: counted as one row with two attempts.
+    - id: ca-1b
+      userPrincipalName: eve@contoso.com
+      createdDateTime: 2026-11-23T17:45:00Z
+      conditionalAccessStatus: failure
+      status: { errorCode: 53003, failureReason: Blocked by MFA policy }
+      appDisplayName: Microsoft Teams
+      appliedConditionalAccessPolicies: [{ displayName: Require MFA for Admins, result: failure }]
     - { id: ca-2, userPrincipalName: missing-policy@example.test, conditionalAccessStatus: failure }

@@ -43,6 +43,25 @@ describe("mfa-registration", () => {
     expect(s.count).toBe(2);
     expect(s.variables.registeredPercent).toBe(33);
   });
+
+  test("lists admins without MFA first, with a status and a fix per row", () => {
+    const s = mfaRegistrationReport.summarize([
+      { userPrincipalName: "a@x", isAdmin: false, isMfaRegistered: false },
+      { userPrincipalName: "b@x", isAdmin: true, isMfaRegistered: true },
+      { userPrincipalName: "c@x", isAdmin: true, isMfaRegistered: false },
+      { userPrincipalName: "d@x", isMfaRegistered: false },
+    ]);
+    // Admins don't change what counts as registered.
+    expect(s.count).toBe(3);
+    expect(s.variables.registeredPercent).toBe(25);
+    expect(s.variables.adminsNotRegistered).toBe(1);
+    const rows = s.rows ?? [];
+    expect(rows.map((r) => r.user)).toEqual(["c@x", "a@x", "d@x"]);
+    expect(rows[0]).toMatchObject({ status: "Admin not registered", admin: "yes" });
+    expect(String(rows[0].recommendation)).toStartWith("Urgent: register Microsoft Authenticator or a passkey");
+    expect(rows[1]).toMatchObject({ status: "Not registered", admin: "no", recommendation: "Register Microsoft Authenticator or a passkey and confirm it works." });
+    expect(rows[2]).toMatchObject({ status: "Not registered", admin: "unknown" });
+  });
 });
 
 describe("license-utilization", () => {

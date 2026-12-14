@@ -2,76 +2,70 @@
   "requests": [
     "GET /auditLogs/signIns?$filter=createdDateTime ge 2026-06-08T12:00:00.000Z and createdDateTime le 2026-06-15T12:00:00Z and conditionalAccessStatus eq 'failure'&$top=999"
   ],
-  "count": 5,
+  "count": 7,
   "variables": {
-    "blockedSignIns": 5,
+    "blockedSignIns": 7,
     "affectedUsers": 0,
     "affectedApps": 0,
-    "policies": "Require compliant device: 1, Require MFA: 1, unknown policy: 1",
+    "policies": "Require compliant device: 1, Require MFA: 3, unknown policy: 1",
     "unknownPolicyDetails": 2
   },
   "rows": [
     {
-      "id": "ca-1",
-      "user": "alice@contoso.example",
-      "app": "SharePoint Online",
-      "policy": "Require compliant device",
-      "reason": "Device is not in required device state: compliant",
-      "recommendation": "Use a compliant managed device or review device compliance policy assignment.",
-      "created": "2026-06-14 08:30:00Z",
-      "ipAddress": "203.0.113.5",
-      "clientApp": "Browser"
-    },
-    {
-      "id": "ca-2",
       "user": "bob@contoso.example",
-      "app": "Azure Portal",
       "policy": "Require MFA",
       "reason": "Strong authentication (MFA) is required",
-      "recommendation": "Complete MFA registration/enrollment or review the MFA Conditional Access policy.",
-      "created": "2026-06-13 10:00:00Z",
-      "ipAddress": "—",
-      "clientApp": "—"
+      "attempts": 2,
+      "lastSeen": "2026-06-14 11:00:00Z",
+      "recommendation": "Complete MFA registration/enrollment or review the MFA Conditional Access policy."
     },
     {
-      "id": "ca-3",
+      "user": "alice@contoso.example",
+      "policy": "Require compliant device",
+      "reason": "Device is not in required device state: compliant",
+      "attempts": 1,
+      "lastSeen": "2026-06-14 08:30:00Z",
+      "recommendation": "Use a compliant managed device or review device compliance policy assignment."
+    },
+    {
+      "user": "bob@contoso.example",
+      "policy": "Require MFA",
+      "reason": "Device is not in required device state: compliant",
+      "attempts": 1,
+      "lastSeen": "2026-06-12 11:00:00Z",
+      "recommendation": "Use a compliant managed device or review device compliance policy assignment."
+    },
+    {
       "user": "carol@contoso.example",
-      "app": "—",
       "policy": "unknown policy",
       "reason": "Conditional Access failure (details unavailable)",
-      "recommendation": "Review the Conditional Access policy, user context, and app context before changing policy.",
-      "created": "2026-06-12 09:00:00Z",
-      "ipAddress": "—",
-      "clientApp": "—"
+      "attempts": 1,
+      "lastSeen": "2026-06-12 09:00:00Z",
+      "recommendation": "Review the Conditional Access policy, user context, and app context before changing policy."
     },
     {
-      "id": "ca-4",
       "user": "dave@contoso.example",
-      "app": "Teams",
       "policy": "unavailable",
       "reason": "Access blocked from this location",
-      "recommendation": "Sign in from an allowed location/network or adjust named-location policy.",
-      "created": "2026-06-11 09:00:00Z",
-      "ipAddress": "—",
-      "clientApp": "—"
+      "attempts": 1,
+      "lastSeen": "2026-06-11 09:00:00Z",
+      "recommendation": "Sign in from an allowed location/network or adjust named-location policy."
     },
     {
-      "id": "ca-5",
       "user": "erin@contoso.example",
-      "app": "—",
       "policy": "unavailable",
       "reason": "Conditional Access failure (details unavailable)",
-      "recommendation": "Review the Conditional Access policy, user context, and app context before changing policy.",
-      "created": "—",
-      "ipAddress": "—",
-      "clientApp": "—"
+      "attempts": 1,
+      "lastSeen": "—",
+      "recommendation": "Review the Conditional Access policy, user context, and app context before changing policy."
     }
   ],
   "rowKeys": [
-    "ca-1",
-    "ca-2",
-    "ca-3",
-    "ca-4",
-    "ca-5"
+    "bob@contoso.example|Require MFA|Strong authentication (MFA) is required",
+    "alice@contoso.example|Require compliant device|Device is not in required device state: compliant",
+    "bob@contoso.example|Require MFA|Device is not in required device state: compliant",
+    "carol@contoso.example|unknown policy|Conditional Access failure (details unavailable)",
+    "dave@contoso.example|unavailable|Access blocked from this location",
+    "erin@contoso.example|unavailable|Conditional Access failure (details unavailable)"
   ]
 }

@@ -25,6 +25,10 @@ All notable changes to Argus are documented here. Format follows
   `Application.ReadWrite.All`. It leaves the Lifecycle Hygiene & FinOps Reclaim pack. Existing
   policies keep running; the file will be deleted in a later release.
 
+- **Conditional Access Failures** lists one row per user, failing policy and reason, with the number of attempts and when the last one happened, instead of one row per failed sign-in. Each row keeps its fix.
+- **Daily Interactive Sign-in Failures and Legacy Clients** lists legacy-client sign-ins that did not fail per user and protocol, with the fix "Block legacy authentication with a Conditional Access policy". A failed sign-in over a legacy protocol stays in its failure row and gets the same fix added. The failure rows, their error-code table and their row keys are unchanged.
+- **MFA Registration Status** shows whether each user is an admin (from the registration report's `isAdmin`), lists admins without MFA first, and gives a status and a fix per row. The MFA coverage percentage is unchanged.
+
 ## [0.7.0] — 2026-12-13
 
 **Before upgrading from 0.6.3**, stop the app and worker and back up the database, configuration,

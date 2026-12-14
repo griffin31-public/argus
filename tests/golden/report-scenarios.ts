@@ -47,6 +47,12 @@ const signIns = [
   { id: "si-7", userPrincipalName: "frank@contoso.example" },
   // An MFA prompt is an interrupt, not a failure; MAPI over HTTP is a legacy client.
   { id: "si-8", userPrincipalName: "gina@contoso.example", appDisplayName: "Outlook", status: { errorCode: 50074 }, location: { countryOrRegion: "IL" }, clientAppUsed: "MAPI Over HTTP", createdDateTime: daysAgo(0.6) },
+  // Legacy clients that signed in: one row per user and protocol, even for the same app.
+  { id: "si-9", userPrincipalName: "henry@contoso.example", appDisplayName: "Office 365 Exchange Online", appId: "00000002", ipAddress: "192.0.2.10", status: { errorCode: 0 }, location: { countryOrRegion: "IL" }, clientAppUsed: "Authenticated SMTP", createdDateTime: daysAgo(0.7) },
+  { id: "si-10", userPrincipalName: "henry@contoso.example", appDisplayName: "Office 365 Exchange Online", appId: "00000002", ipAddress: "192.0.2.10", status: { errorCode: 0 }, location: { countryOrRegion: "IL" }, clientAppUsed: "Authenticated SMTP", createdDateTime: daysAgo(0.65) },
+  { id: "si-11", userPrincipalName: "henry@contoso.example", appDisplayName: "Office 365 Exchange Online", appId: "00000002", ipAddress: "192.0.2.10", status: { errorCode: 0 }, location: { countryOrRegion: "IL" }, clientAppUsed: "POP3", createdDateTime: daysAgo(0.8) },
+  // A failed legacy sign-in with a known error: the error's fix plus the legacy one.
+  { id: "si-12", userPrincipalName: "ivan@contoso.example", appDisplayName: "Office 365 Exchange Online", appId: "00000002", ipAddress: "198.51.100.9", status: { errorCode: 50126 }, location: { countryOrRegion: "US" }, clientAppUsed: "IMAP4", createdDateTime: daysAgo(0.9) },
 ];
 
 const caSignIns = [
@@ -55,6 +61,10 @@ const caSignIns = [
   { id: "ca-3", userPrincipalName: "carol@contoso.example", createdDateTime: "2026-06-12T09:00:00Z", conditionalAccessStatus: "failure", status: { errorCode: 53003 }, appliedConditionalAccessPolicies: [{ result: "failure" }] },
   { id: "ca-4", userPrincipalName: "dave@contoso.example", createdDateTime: "2026-06-11T09:00:00Z", conditionalAccessStatus: "failure", status: { errorCode: 53003, failureReason: "Access blocked from this location" }, appDisplayName: "Teams", appliedConditionalAccessPolicies: [] },
   { id: "ca-5", userPrincipalName: "erin@contoso.example", conditionalAccessStatus: "failure" },
+  // Same user, policy and reason as ca-2 (another app): one row with two attempts and the later time.
+  { id: "ca-6", userPrincipalName: "bob@contoso.example", createdDateTime: "2026-06-14T11:00:00Z", conditionalAccessStatus: "failure", status: { errorCode: 50076, failureReason: "Strong authentication (MFA) is required" }, appDisplayName: "Exchange Online", appliedConditionalAccessPolicies: [{ displayName: "Require MFA", result: "failure" }] },
+  // Same user and policy as ca-2, another reason: its own row.
+  { id: "ca-7", userPrincipalName: "bob@contoso.example", createdDateTime: "2026-06-12T11:00:00Z", conditionalAccessStatus: "failure", status: { errorCode: 53000, failureReason: "Device is not in required device state: compliant" }, appliedConditionalAccessPolicies: [{ displayName: "Require MFA", result: "failure" }] },
 ];
 
 export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
@@ -64,8 +74,11 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
     json: {
       "/reports/authenticationMethods/userRegistrationDetails": [
         { userPrincipalName: "a@contoso.example", isMfaRegistered: true, isMfaCapable: true },
-        { userPrincipalName: "b@contoso.example", isMfaRegistered: false, isMfaCapable: true },
+        { userPrincipalName: "b@contoso.example", isAdmin: false, isMfaRegistered: false, isMfaCapable: true },
         { userPrincipalName: "c@contoso.example", isMfaRegistered: false, isMfaCapable: false },
+        // Admins without MFA come first; an admin with MFA is not listed.
+        { userPrincipalName: "z.admin@contoso.example", isAdmin: true, isMfaRegistered: false, isMfaCapable: false },
+        { userPrincipalName: "y.admin@contoso.example", isAdmin: true, isMfaRegistered: true, isMfaCapable: true },
         { userPrincipalName: "d@contoso.example" },
         { userPrincipalName: "e@contoso.example", isMfaRegistered: true },
       ],
