@@ -8,6 +8,7 @@ All notable changes to Argus are documented here. Format follows
 
 ### Changed
 
+- **Service Principal Sign-In Failures** (`sp-sign-ins`, was Service Principal Sign-Ins): lists failed sign-ins only, one row per app and error code with the number of attempts, the latest attempt, resource, credential type, reason and fix (a lookup table of common app-only error codes, like Daily Interactive Sign-in Failures). Successful sign-ins are counted, not listed; the main number is now failed sign-ins.
 - **Report engine:** rows of a YAML report's `readEach` that ask for the same path now share one Graph request, so per-row reads stay bounded by distinct objects (for example one owners read per app, however many detections it has).
 
 ## [0.7.0] — 2026-12-13

@@ -92,7 +92,7 @@ against a live tenant. Updated as we work through them.
 | Risky Service Principals | `risky-service-principals` | graph-v1 | stable | `IdentityRiskyServicePrincipal.Read.All` |
 | User Risk Detections | `risk-detections` | graph-v1 | stable | `IdentityRiskEvent.Read.All`, `IdentityRiskyUser.Read.All` |
 | Service Principal Risk Detections | `sp-risk-detections` | graph-v1 | stable | `IdentityRiskEvent.Read.All`, `IdentityRiskyServicePrincipal.Read.All` |
-| Service Principal Sign-Ins | `sp-sign-ins` | graph-beta | preview | `AuditLog.Read.All` |
+| Service Principal Sign-In Failures | `sp-sign-ins` | graph-beta | preview | `AuditLog.Read.All` |
 
 ### Infrastructure (13)
 

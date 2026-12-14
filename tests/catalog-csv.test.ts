@@ -72,12 +72,13 @@ describe("tier-3 summaries (P8)", () => {
     expect(s.variables.activeUsers).toBe(1);
     expect(s.rows?.[0]).toMatchObject({ type: "anonymizedIPAddress", eventState: "atRisk" });
   });
-  test("sp-sign-ins counts failures", () => {
+  test("sp-sign-ins counts failures, not successes", () => {
     const s = spSignInsReport.summarize([
       { id: "1", appDisplayName: "App", status: { errorCode: 0 } },
       { id: "2", appDisplayName: "App2", status: { errorCode: 50126, failureReason: "bad" } },
     ]);
-    expect(s.count).toBe(2);
+    expect(s.count).toBe(1);
     expect(s.variables.failed).toBe(1);
+    expect(s.variables.totalSignIns).toBe(2);
   });
 });

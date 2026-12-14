@@ -86,10 +86,16 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
   "sp-sign-ins": {
     json: {
       "/beta/auditLogs/signIns": [
-        { id: "sps-1", appDisplayName: "Payroll Connector", servicePrincipalId: "sp-1", ipAddress: "203.0.113.9", status: { errorCode: 0 }, createdDateTime: daysAgo(1) },
-        { id: "sps-2", appDisplayName: "Payroll Connector", servicePrincipalId: "sp-1", ipAddress: "203.0.113.9", status: { errorCode: 7000215, failureReason: "Invalid client secret provided" }, createdDateTime: daysAgo(2) },
-        { id: "sps-3", appDisplayName: "Backup Bot", servicePrincipalId: "sp-2", status: { errorCode: 7000222 }, createdDateTime: daysAgo(3) },
-        { id: "sps-4" },
+        // Newest first, as Graph returns them. Successes are only counted; failures group by app + code.
+        { id: "sps-1", appDisplayName: "Payroll Connector", servicePrincipalName: "Payroll Connector", appId: "app-1", servicePrincipalId: "sp-1", ipAddress: "203.0.113.9", status: { errorCode: 0 }, createdDateTime: daysAgo(0.1) },
+        { id: "sps-2", appDisplayName: "Payroll Connector", servicePrincipalName: "Payroll Connector", appId: "app-1", servicePrincipalId: "sp-1", ipAddress: "203.0.113.9", resourceDisplayName: "Microsoft Graph", clientCredentialType: "clientSecret", servicePrincipalCredentialKeyId: "key-1", status: { errorCode: 7000215, failureReason: "Invalid client secret provided" }, createdDateTime: daysAgo(0.2) },
+        { id: "sps-3", appDisplayName: "Payroll Connector", appId: "app-1", servicePrincipalId: "sp-1", ipAddress: "203.0.113.10", clientCredentialType: "clientSecret", status: { errorCode: 7000215 }, createdDateTime: daysAgo(0.3) },
+        { id: "sps-4", appDisplayName: "Backup Bot", servicePrincipalId: "sp-2", clientCredentialType: "certificate", status: { errorCode: 7000222 }, createdDateTime: daysAgo(0.4) },
+        // An unknown code with Graph's own text, and one whose text still holds a {placeholder}.
+        { id: "sps-5", appId: "app-only", servicePrincipalId: "sp-3", status: { errorCode: 99999, failureReason: "Something odd happened" }, createdDateTime: daysAgo(0.5) },
+        { id: "sps-6", servicePrincipalId: "sp-4", status: { errorCode: 12345, failureReason: "Failed with {placeholder}" }, createdDateTime: daysAgo(0.6) },
+        // No status at all: counted as unknown, never as a success or a failure.
+        { id: "sps-7" },
       ],
     },
   },
