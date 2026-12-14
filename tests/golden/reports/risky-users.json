@@ -1,39 +1,68 @@
 {
   "requests": [
-    "GET /identityProtection/riskyUsers?$top=500&$select=id,userPrincipalName,isDeleted,riskLevel,riskState"
+    "GET /identityProtection/riskyUsers?$top=500&$select=id,userPrincipalName,isDeleted,riskLevel,riskState,riskDetail,riskLastUpdatedDateTime"
   ],
-  "count": 3,
+  "count": 5,
   "variables": {
-    "totalFlagged": 3,
+    "totalFlagged": 5,
     "highRisk": 2,
-    "atRisk": 2,
-    "mediumRisk": 1,
+    "atRisk": 4,
+    "mediumRisk": 2,
     "compromised": 1,
     "topRiskUsers": "high.atrisk@contoso.example, high.old@contoso.example"
   },
   "rows": [
     {
+      "id": "ru-2",
+      "user": "med.compromised@contoso.example",
+      "level": "medium",
+      "state": "confirmedCompromised",
+      "riskDetail": "adminConfirmedUserCompromised",
+      "riskUpdated": "2026-06-13 12:00:00Z",
+      "recommendation": "Contain the account now: block sign-in, revoke all sessions and reset the password, then review its MFA methods, inbox rules and app consents before turning sign-in back on. Do this by hand: the high-risk-user-containment automation acts only on users still at risk."
+    },
+    {
       "id": "ru-1",
       "user": "high.atrisk@contoso.example",
       "level": "high",
-      "state": "atRisk"
+      "state": "atRisk",
+      "riskDetail": "none",
+      "riskUpdated": "2026-06-14 12:00:00Z",
+      "recommendation": "Require a secure password reset (self-service with MFA, or an admin reset), then revoke the user's sessions. To contain the account first, the high-risk-user-containment automation blocks sign-in and revokes sessions for high-risk users."
     },
     {
       "id": "ru-6",
       "user": "high.old@contoso.example",
       "level": "high",
-      "state": "atRisk"
+      "state": "atRisk",
+      "riskDetail": "—",
+      "riskUpdated": "2026-05-16 12:00:00Z",
+      "recommendation": "Require a secure password reset (self-service with MFA, or an admin reset), then revoke the user's sessions. To contain the account first, the high-risk-user-containment automation blocks sign-in and revokes sessions for high-risk users."
     },
     {
-      "id": "ru-2",
-      "user": "med.compromised@contoso.example",
+      "id": "ru-7",
+      "user": "med.atrisk@contoso.example",
       "level": "medium",
-      "state": "confirmedCompromised"
+      "state": "atRisk",
+      "riskDetail": "none",
+      "riskUpdated": "2026-06-10 12:00:00Z",
+      "recommendation": "Require a secure password reset (self-service with MFA, or an admin reset), then revoke the user's sessions. The high-risk-user-containment automation contains medium-risk users only when its minimum risk level is Medium & High."
+    },
+    {
+      "id": "ru-8",
+      "user": "low.atrisk@contoso.example",
+      "level": "low",
+      "state": "atRisk",
+      "riskDetail": "—",
+      "riskUpdated": "—",
+      "recommendation": "Require a secure password reset (self-service with MFA, or an admin reset), then revoke the user's sessions; if the activity was the user's own, dismiss the risk in Entra instead."
     }
   ],
   "rowKeys": [
+    "ru-2",
     "ru-1",
     "ru-6",
-    "ru-2"
+    "ru-7",
+    "ru-8"
   ]
 }

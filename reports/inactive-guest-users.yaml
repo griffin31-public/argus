@@ -1,7 +1,7 @@
 id: inactive-guest-users
-version: 1.0.0
+version: 1.1.0
 title: Guest Sign-in Activity Review
-summary: Guests whose last successful sign-in to this tenant was 90 or more days ago. Missing activity is shown separately as unknown, not as evidence for deletion.
+summary: "Guests whose last successful sign-in to this tenant was 90 or more days ago, with their invitation state and a fix: cancel invitations that were never accepted and are no longer needed, and disable then remove accepted guests that went stale. Missing activity is shown separately as unknown, not as evidence for deletion."
 category: identity
 service: Microsoft Entra ID
 icon: entra
@@ -9,7 +9,7 @@ dataSource: graph-v1
 metrics:
   - Stale B2B guests
   - Days inactive
-  - Account state
+  - Invitation and account state
 permissions:
   - User.Read.All
   - AuditLog.Read.All
@@ -24,7 +24,7 @@ tags:
 graph:
   path: /users
   filter: userType eq 'Guest'
-  select: [id, userPrincipalName, userType, accountEnabled, signInActivity]
+  select: [id, userPrincipalName, userType, accountEnabled, externalUserState, signInActivity]
   top: 500
 derive:
   - { key: daysInactive, ageDays: signInActivity.lastSuccessfulSignInDateTime }
@@ -41,6 +41,7 @@ stats:
   totalGuests: { count: all }
   inactiveGuests: { count: matched, where: [{ field: activity, equals: stale }] }
   unknownActivity: { count: matched, where: [{ field: activity, equals: unknown }] }
+  pendingInvitations: { count: matched, where: [{ field: externalUserState, equals: PendingAcceptance }] }
 display:
   sort: [{ field: daysInactive, desc: true }]
 columns:
@@ -53,6 +54,18 @@ columns:
       - { when: [{ field: activity, equals: unknown }], value: unknown }
       - { else: true, field: signInActivity.lastSuccessfulSignInDateTime }
   - { key: daysInactive, field: daysInactive, default: "—" }
+  # PendingAcceptance (invited, never accepted) or Accepted; empty for guests not added by invitation.
+  - { key: invitation, field: externalUserState, default: "—" }
+  - key: recommendation
+    cases:
+      - when: [{ field: externalUserState, equals: PendingAcceptance }]
+        value: "Invitation never accepted: if the guest is no longer needed, cancel it by deleting the guest user (restorable for 30 days); otherwise resend the invitation. The stale-b2b-guest-cleanup automation disables old unredeemed invitations, then deletes them."
+      - when: [{ field: activity, equals: unknown }]
+        value: "No sign-in date on record: check the guest's sign-in logs and ask their sponsor before acting; do not remove the guest on this alone."
+      - when: [{ field: accountEnabled, equals: false }]
+        value: "Stale and already disabled: remove the guest once its sponsor confirms no one needs it (deleted users can be restored for 30 days). The stale-b2b-guest-cleanup automation does this in delete mode."
+      - else: true
+        value: "Stale guest: confirm with its sponsor that access is no longer needed, disable the account, then remove it after a waiting period. The stale-b2b-guest-cleanup automation does both steps (disable first, delete later)."
 rowKey: "{{id}}"
 
 fixture:
@@ -61,5 +74,7 @@ fixture:
       userPrincipalName: "partner_ext#EXT#@contoso.onmicrosoft.com"
       userType: Guest
       accountEnabled: true
+      externalUserState: Accepted
       signInActivity: { lastSuccessfulSignInDateTime: '2025-01-01T00:00:00Z', lastSignInDateTime: '2026-11-24T08:00:00Z' }
-    - { id: guest-2, userPrincipalName: unknown@example.test, userType: Guest, accountEnabled: false, signInActivity: { lastSignInDateTime: '2025-01-01T00:00:00Z' } }
+    - { id: guest-2, userPrincipalName: unknown@example.test, userType: Guest, accountEnabled: false, externalUserState: Accepted, signInActivity: { lastSignInDateTime: '2025-01-01T00:00:00Z' } }
+    - { id: guest-3, userPrincipalName: pending@example.test, userType: Guest, accountEnabled: true, externalUserState: PendingAcceptance }

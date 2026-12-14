@@ -11,19 +11,32 @@ const tier3Reports = [riskDetectionsReport, spRiskDetectionsReport, customAttrAu
 describe("catalog-tier3 summaries", () => {
   const now = new Date().toISOString();
 
-  test("user risk detections: one row per real detection, event state apart from current user risk", () => {
+  test("user risk detections: one row per user and type, only users still at risk, with a fix per type", () => {
+    const earlier = new Date(Date.now() - 3_600_000).toISOString();
     const s = riskDetectionsReport.summarize([
-      { id: "1", userId: "u1", riskEventType: "maliciousIPAddress", riskLevel: "high", riskState: "atRisk", userPrincipalName: "a@x", detectedDateTime: now, currentRiskLevel: "high", currentRiskState: "atRisk", ipAddress: "203.0.113.10" },
+      { id: "1", userId: "u1", riskEventType: "maliciousIPAddress", riskLevel: "medium", riskState: "atRisk", userPrincipalName: "a@x", detectedDateTime: earlier, currentRiskLevel: "high", currentRiskState: "atRisk", ipAddress: "203.0.113.9" },
+      { id: "1b", userId: "u1", riskEventType: "maliciousIPAddress", riskLevel: "high", riskState: "atRisk", userPrincipalName: "a@x", detectedDateTime: now, currentRiskLevel: "high", currentRiskState: "atRisk", ipAddress: "203.0.113.10" },
       { id: "2", userId: "u2", riskEventType: "leakedCredentials", riskLevel: "medium", riskState: "remediated", riskDetail: "userPerformedSecuredPasswordReset", userPrincipalName: "b@x", detectedDateTime: now, currentRiskState: "remediated" },
+      { id: "3", userId: "u3", riskEventType: "leakedCredentials", riskLevel: "high", riskState: "atRisk", userPrincipalName: "c@x", detectedDateTime: now, currentRiskLevel: "high", currentRiskState: "confirmedCompromised" },
+      { id: "4", userId: "u4", riskEventType: "brandNewType", riskLevel: "low", riskState: "atRisk", userPrincipalName: "d@x", detectedDateTime: now, currentRiskLevel: "low", currentRiskState: "atRisk" },
     ]);
-    expect(s.count).toBe(2);
-    expect(s.variables.totalDetections).toBe(2);
-    expect(s.variables.highRisk).toBe(1);
-    expect(s.variables.activeEvents).toBe(1);
-    expect(s.variables.activeUsers).toBe(1);
-    expect(s.variables.types).toContain("maliciousIPAddress: 1");
-    expect(s.rows?.[0]).toMatchObject({ id: "1", user: "a@x", level: "high", eventState: "atRisk", currentState: "atRisk", ipAddress: "203.0.113.10" });
-    expect(s.rows?.[1]).toMatchObject({ id: "2", user: "b@x", eventState: "remediated", currentState: "remediated", riskDetail: "userPerformedSecuredPasswordReset" });
+    expect(s.count).toBe(3);
+    expect(s.variables.totalDetections).toBe(5);
+    expect(s.variables.highRisk).toBe(2);
+    expect(s.variables.activeEvents).toBe(4);
+    expect(s.variables.activeUsers).toBe(3);
+    expect(s.variables.compromisedUsers).toBe(1);
+    expect(s.variables.types).toContain("maliciousIPAddress: 2");
+    // Confirmed compromised first, then by current user risk.
+    expect(s.rows?.map((r) => r.userId)).toEqual(["u3", "u1", "u4"]);
+    expect(s.rows?.[0]).toMatchObject({ user: "c@x", currentState: "confirmedCompromised", detection: "Leaked credentials" });
+    expect(String(s.rows?.[0].recommendation)).toStartWith("The user is confirmed compromised");
+    // Two events of one type become one row that shows the newest event.
+    expect(s.rows?.[1]).toMatchObject({ user: "a@x", type: "maliciousIPAddress", detections: 2, level: "high", ipAddress: "203.0.113.10", currentState: "atRisk" });
+    expect(String(s.rows?.[1].recommendation)).toContain("reset the password");
+    // An unknown type keeps its raw name and gets the general fix.
+    expect(s.rows?.[2]).toMatchObject({ type: "brandNewType", detection: "brandNewType" });
+    expect(String(s.rows?.[2].recommendation)).toStartWith("Review this detection in Entra ID Protection");
   });
 
   test("user risk detections: empty input stays zero", () => {

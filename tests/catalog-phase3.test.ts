@@ -11,8 +11,9 @@ import type { GraphTransport } from "../src/services/graph/client";
  */
 
 const detections = [
-  { id: "det-1", userId: "u-1", riskLevel: "high", riskEventType: "anomalousToken", detectedDateTime: "2026-12-08T10:00:00Z" },
-  { id: "det-2", userId: "u-2", riskLevel: "low", riskEventType: "anomalousToken", detectedDateTime: "2026-12-08T11:00:00Z" },
+  { id: "det-1", userId: "u-1", riskLevel: "high", riskState: "atRisk", riskEventType: "anomalousToken", detectedDateTime: "2026-12-08T10:00:00Z" },
+  { id: "det-2", userId: "u-2", riskLevel: "low", riskState: "atRisk", riskEventType: "anomalousToken", detectedDateTime: "2026-12-08T11:00:00Z" },
+  { id: "det-3", userId: "u-3", riskLevel: "medium", riskState: "atRisk", riskEventType: "leakedCredentials", detectedDateTime: "2026-12-08T12:00:00Z" },
 ];
 
 describe("optional join context (risk-detections)", () => {
@@ -25,12 +26,16 @@ describe("optional join context (risk-detections)", () => {
       },
     };
     const fetched = await report.fetch(tx, {});
-    expect(fetched.length).toBe(2);
+    expect(fetched.length).toBe(3);
     expect(isIncomplete(fetched)).toBe(true);
     const s = report.summarize(fetched);
-    expect(s.count).toBe(2);
+    // Each active event keeps its user's row: a failed read never hides a detection.
+    expect(s.count).toBe(3);
     // No current-risk evidence: the derive must say unknown, never a guessed state.
-    for (const row of s.rows ?? []) expect(row.currentState).toBe("unknown");
+    for (const row of s.rows ?? []) {
+      expect(row.currentState).toBe("unknown");
+      expect(String(row.recommendation)).toContain("current risk is unknown");
+    }
   });
 
   test("a healthy current-risk read still enriches rows and is complete", async () => {
@@ -38,15 +43,23 @@ describe("optional join context (risk-detections)", () => {
     const tx: GraphTransport = {
       get: async (path) => {
         if (path.includes("riskDetections")) return { value: structuredClone(detections) as never[], latencyMs: 1 };
-        return { value: [{ id: "u-1", riskState: "dismissed", riskLevel: "none" }] as never[], latencyMs: 1 };
+        return {
+          value: [
+            { id: "u-1", riskState: "dismissed", riskLevel: "none" },
+            { id: "u-3", riskState: "atRisk", riskLevel: "medium" },
+          ] as never[],
+          latencyMs: 1,
+        };
       },
     };
     const fetched = await report.fetch(tx, {});
     expect(isIncomplete(fetched)).toBe(false);
     const s = report.summarize(fetched);
-    const byId = new Map((s.rows ?? []).map((r) => [String(r.id), r]));
-    expect(byId.get("det-1")?.currentState).toBe("dismissed");
-    expect(byId.get("det-2")?.currentState).toBe("unknown");
+    const byUser = new Map((s.rows ?? []).map((r) => [String(r.userId), r]));
+    // u-1 is no longer at risk: left out even though its event is still open.
+    expect(byUser.has("u-1")).toBe(false);
+    expect(byUser.get("u-2")?.currentState).toBe("unknown");
+    expect(byUser.get("u-3")).toMatchObject({ currentState: "atRisk", currentLevel: "medium", type: "leakedCredentials" });
   });
 });
 

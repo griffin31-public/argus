@@ -1,21 +1,44 @@
 {
   "requests": [
-    "GET /users?$filter=userType eq 'Guest'&$select=id,userPrincipalName,userType,accountEnabled,signInActivity&$top=500"
+    "GET /users?$filter=userType eq 'Guest'&$select=id,userPrincipalName,userType,accountEnabled,externalUserState,signInActivity&$top=500"
   ],
-  "count": 0,
+  "count": 2,
   "variables": {
-    "totalGuests": 6,
-    "inactiveGuests": 0,
-    "unknownActivity": 6
+    "totalGuests": 8,
+    "inactiveGuests": 2,
+    "unknownActivity": 6,
+    "pendingInvitations": 1
   },
   "rows": [
+    {
+      "id": "g-7",
+      "user": "stale-success#EXT#@contoso.example",
+      "accountEnabled": "true",
+      "activity": "stale",
+      "lastSignIn": "2025-11-27T12:00:00.000Z",
+      "daysInactive": 200,
+      "invitation": "Accepted",
+      "recommendation": "Stale guest: confirm with its sponsor that access is no longer needed, disable the account, then remove it after a waiting period. The stale-b2b-guest-cleanup automation does both steps (disable first, delete later)."
+    },
+    {
+      "id": "g-8",
+      "user": "stale-disabled#EXT#@contoso.example",
+      "accountEnabled": "false",
+      "activity": "stale",
+      "lastSignIn": "2026-01-16T12:00:00.000Z",
+      "daysInactive": 150,
+      "invitation": "Accepted",
+      "recommendation": "Stale and already disabled: remove the guest once its sponsor confirms no one needs it (deleted users can be restored for 30 days). The stale-b2b-guest-cleanup automation does this in delete mode."
+    },
     {
       "id": "g-1",
       "user": "recent#EXT#@contoso.example",
       "accountEnabled": "unknown",
       "activity": "unknown",
       "lastSignIn": "unknown",
-      "daysInactive": "—"
+      "daysInactive": "—",
+      "invitation": "Accepted",
+      "recommendation": "No sign-in date on record: check the guest's sign-in logs and ask their sponsor before acting; do not remove the guest on this alone."
     },
     {
       "id": "g-2",
@@ -23,7 +46,9 @@
       "accountEnabled": "unknown",
       "activity": "unknown",
       "lastSignIn": "unknown",
-      "daysInactive": "—"
+      "daysInactive": "—",
+      "invitation": "Accepted",
+      "recommendation": "No sign-in date on record: check the guest's sign-in logs and ask their sponsor before acting; do not remove the guest on this alone."
     },
     {
       "id": "g-3",
@@ -31,7 +56,9 @@
       "accountEnabled": "unknown",
       "activity": "unknown",
       "lastSignIn": "unknown",
-      "daysInactive": "—"
+      "daysInactive": "—",
+      "invitation": "PendingAcceptance",
+      "recommendation": "Invitation never accepted: if the guest is no longer needed, cancel it by deleting the guest user (restorable for 30 days); otherwise resend the invitation. The stale-b2b-guest-cleanup automation disables old unredeemed invitations, then deletes them."
     },
     {
       "id": "g-4",
@@ -39,7 +66,9 @@
       "accountEnabled": "unknown",
       "activity": "unknown",
       "lastSignIn": "unknown",
-      "daysInactive": "—"
+      "daysInactive": "—",
+      "invitation": "—",
+      "recommendation": "No sign-in date on record: check the guest's sign-in logs and ask their sponsor before acting; do not remove the guest on this alone."
     },
     {
       "id": "g-5",
@@ -47,7 +76,9 @@
       "accountEnabled": "unknown",
       "activity": "unknown",
       "lastSignIn": "unknown",
-      "daysInactive": "—"
+      "daysInactive": "—",
+      "invitation": "—",
+      "recommendation": "No sign-in date on record: check the guest's sign-in logs and ask their sponsor before acting; do not remove the guest on this alone."
     },
     {
       "id": "g-6",
@@ -55,10 +86,14 @@
       "accountEnabled": "unknown",
       "activity": "unknown",
       "lastSignIn": "unknown",
-      "daysInactive": "—"
+      "daysInactive": "—",
+      "invitation": "—",
+      "recommendation": "No sign-in date on record: check the guest's sign-in logs and ask their sponsor before acting; do not remove the guest on this alone."
     }
   ],
   "rowKeys": [
+    "g-7",
+    "g-8",
     "g-1",
     "g-2",
     "g-3",

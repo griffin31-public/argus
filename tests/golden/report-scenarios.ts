@@ -13,12 +13,15 @@ export interface ReportScenario {
 }
 
 const riskyUserRows = [
-  { id: "ru-1", userPrincipalName: "high.atrisk@contoso.example", riskLevel: "high", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(1) },
-  { id: "ru-2", userPrincipalName: "med.compromised@contoso.example", riskLevel: "medium", riskState: "confirmedCompromised", riskLastUpdatedDateTime: daysAgo(2) },
-  { id: "ru-3", userPrincipalName: "low.remediated@contoso.example", riskLevel: "low", riskState: "remediated", riskLastUpdatedDateTime: daysAgo(3) },
-  { id: "ru-4", userPrincipalName: "high.dismissed@contoso.example", riskLevel: "high", riskState: "dismissed", riskLastUpdatedDateTime: daysAgo(4) },
+  { id: "ru-1", userPrincipalName: "high.atrisk@contoso.example", riskLevel: "high", riskState: "atRisk", riskDetail: "none", riskLastUpdatedDateTime: daysAgo(1) },
+  { id: "ru-2", userPrincipalName: "med.compromised@contoso.example", riskLevel: "medium", riskState: "confirmedCompromised", riskDetail: "adminConfirmedUserCompromised", riskLastUpdatedDateTime: daysAgo(2) },
+  { id: "ru-3", userPrincipalName: "low.remediated@contoso.example", riskLevel: "low", riskState: "remediated", riskDetail: "userPerformedSecuredPasswordReset", riskLastUpdatedDateTime: daysAgo(3) },
+  { id: "ru-4", userPrincipalName: "high.dismissed@contoso.example", riskLevel: "high", riskState: "dismissed", riskDetail: "adminDismissedAllRiskForUser", riskLastUpdatedDateTime: daysAgo(4) },
   { id: "ru-5", userPrincipalName: "nolevel@contoso.example" },
   { id: "ru-6", userPrincipalName: "high.old@contoso.example", riskLevel: "high", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(30) },
+  { id: "ru-7", userPrincipalName: "med.atrisk@contoso.example", riskLevel: "medium", riskState: "atRisk", riskDetail: "none", riskLastUpdatedDateTime: daysAgo(5) },
+  { id: "ru-8", userPrincipalName: "low.atrisk@contoso.example", riskLevel: "low", riskState: "atRisk" },
+  { id: "ru-9", userPrincipalName: "deleted.atrisk@contoso.example", riskLevel: "high", riskState: "atRisk", isDeleted: true, riskLastUpdatedDateTime: daysAgo(1) },
 ];
 
 const riskySpRows = [
@@ -143,12 +146,14 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
   "inactive-guest-users": {
     json: {
       "/users": [
-        { id: "g-1", userPrincipalName: "recent#EXT#@contoso.example", userType: "Guest", signInActivity: { lastSignInDateTime: daysAgo(10) }, createdDateTime: daysAgo(400) },
-        { id: "g-2", userPrincipalName: "stale#EXT#@contoso.example", userType: "Guest", signInActivity: { lastSignInDateTime: daysAgo(120) }, createdDateTime: daysAgo(400) },
-        { id: "g-3", userPrincipalName: "never-old#EXT#@contoso.example", userType: "Guest", createdDateTime: daysAgo(200) },
+        { id: "g-1", userPrincipalName: "recent#EXT#@contoso.example", userType: "Guest", externalUserState: "Accepted", signInActivity: { lastSignInDateTime: daysAgo(10) }, createdDateTime: daysAgo(400) },
+        { id: "g-2", userPrincipalName: "stale#EXT#@contoso.example", userType: "Guest", externalUserState: "Accepted", signInActivity: { lastSignInDateTime: daysAgo(120) }, createdDateTime: daysAgo(400) },
+        { id: "g-3", userPrincipalName: "never-old#EXT#@contoso.example", userType: "Guest", externalUserState: "PendingAcceptance", createdDateTime: daysAgo(200) },
         { id: "g-4", userPrincipalName: "never-new#EXT#@contoso.example", userType: "Guest", createdDateTime: daysAgo(20) },
         { id: "g-5", userPrincipalName: "nodates#EXT#@contoso.example", userType: "Guest" },
         { id: "g-6", userPrincipalName: "boundary#EXT#@contoso.example", userType: "Guest", signInActivity: { lastSignInDateTime: daysAgo(90) } },
+        { id: "g-7", userPrincipalName: "stale-success#EXT#@contoso.example", userType: "Guest", externalUserState: "Accepted", accountEnabled: true, signInActivity: { lastSuccessfulSignInDateTime: daysAgo(200) } },
+        { id: "g-8", userPrincipalName: "stale-disabled#EXT#@contoso.example", userType: "Guest", externalUserState: "Accepted", accountEnabled: false, signInActivity: { lastSuccessfulSignInDateTime: daysAgo(150) } },
       ],
     },
   },
@@ -331,18 +336,34 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
   "risk-detections": {
     json: {
       "/identityProtection/riskDetections": [
-        { id: "rd-1", riskEventType: "unfamiliarFeatures", riskLevel: "high", riskState: "atRisk", riskDetail: "none", userPrincipalName: "Alice@contoso.example", detectedDateTime: daysAgo(1), lastUpdatedDateTime: daysAgo(1), ipAddress: "203.0.113.5" },
-        { id: "rd-2", riskEventType: "leakedCredentials", riskLevel: "medium", riskState: "remediated", riskDetail: "userPerformedSecuredPasswordReset", userPrincipalName: "bob@contoso.example", detectedDateTime: daysAgo(3), lastUpdatedDateTime: "2026-06-14T09:15:00.123Z" },
-        { id: "rd-3", riskEventType: "anonymizedIPAddress", riskLevel: "low", riskState: "dismissed", riskDetail: "adminDismissedAllRiskForUser", userPrincipalName: "carol@contoso.example", detectedDateTime: daysAgo(6), lastUpdatedDateTime: daysAgo(20) },
-        { id: "rd-4", riskEventType: "impossibleTravel", riskLevel: "medium", riskState: "confirmedSafe", userPrincipalName: "dave@contoso.example", detectedDateTime: daysAgo(2) },
+        // Alice is still at risk: two unfamiliar sign-ins become one row (the newer one's details) plus a leaked password.
+        { id: "rd-1", userId: "ru-a", riskEventType: "unfamiliarFeatures", riskLevel: "medium", riskState: "atRisk", riskDetail: "none", userPrincipalName: "Alice@contoso.example", detectedDateTime: daysAgo(3), ipAddress: "203.0.113.4" },
+        { id: "rd-1b", userId: "ru-a", riskEventType: "unfamiliarFeatures", riskLevel: "high", riskState: "atRisk", riskDetail: "none", userPrincipalName: "Alice@contoso.example", detectedDateTime: daysAgo(1), lastUpdatedDateTime: daysAgo(1), ipAddress: "203.0.113.5", location: { countryOrRegion: "NL" } },
+        { id: "rd-1c", userId: "ru-a", riskEventType: "leakedCredentials", riskLevel: "high", riskState: "atRisk", userPrincipalName: "Alice@contoso.example", detectedDateTime: daysAgo(2) },
+        // Bob reset his password: event and user are remediated.
+        { id: "rd-2", userId: "ru-b", riskEventType: "leakedCredentials", riskLevel: "medium", riskState: "remediated", riskDetail: "userPerformedSecuredPasswordReset", userPrincipalName: "bob@contoso.example", detectedDateTime: daysAgo(3), lastUpdatedDateTime: "2026-06-14T09:15:00.123Z" },
+        // Carol's event was dismissed; she has no risky-user record.
+        { id: "rd-3", userId: "ru-c", riskEventType: "anonymizedIPAddress", riskLevel: "low", riskState: "dismissed", riskDetail: "adminDismissedAllRiskForUser", userPrincipalName: "carol@contoso.example", detectedDateTime: daysAgo(6), lastUpdatedDateTime: daysAgo(20) },
+        // Dave's event is still open but his user risk was remediated: left out.
+        { id: "rd-4", userId: "ru-d", riskEventType: "mcasImpossibleTravel", riskLevel: "medium", riskState: "atRisk", userPrincipalName: "dave@contoso.example", detectedDateTime: daysAgo(2) },
         { id: "rd-5", riskLevel: "low", riskState: "remediated", userPrincipalName: "nobody@contoso.example", detectedDateTime: daysAgo(2), lastUpdatedDateTime: daysAgo(1) },
+        // Erin is confirmed compromised.
+        { id: "rd-6", userId: "ru-e", riskEventType: "nationStateIP", riskLevel: "high", riskState: "atRisk", userPrincipalName: "erin@contoso.example", detectedDateTime: daysAgo(2), ipAddress: "198.51.100.66" },
+        // Frank: a type the fix table does not know gets the general fix.
+        { id: "rd-7", userId: "ru-f", riskEventType: "someFutureDetection", riskLevel: "medium", riskState: "atRisk", userPrincipalName: "frank@contoso.example", detectedDateTime: daysAgo(4) },
+        // Hal has no risky-user record: current risk unknown, the event's own state keeps the row.
+        { id: "rd-8", userId: "ru-h", riskEventType: "passwordSpray", riskLevel: "high", riskState: "atRisk", userPrincipalName: "hal@contoso.example", detectedDateTime: daysAgo(1) },
+        // Ivy's account was deleted.
+        { id: "rd-9", userId: "ru-i", riskEventType: "leakedCredentials", riskLevel: "high", riskState: "atRisk", userPrincipalName: "ivy@contoso.example", detectedDateTime: daysAgo(1) },
       ],
       "/identityProtection/riskyUsers": [
         { id: "ru-a", userPrincipalName: "alice@contoso.example", riskLevel: "high", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(1) },
         { id: "ru-b", userPrincipalName: "bob@contoso.example", riskLevel: "none", riskState: "remediated", riskLastUpdatedDateTime: daysAgo(2) },
+        { id: "ru-d", userPrincipalName: "dave@contoso.example", riskLevel: "none", riskState: "remediated", riskLastUpdatedDateTime: daysAgo(1) },
         { id: "ru-e", userPrincipalName: "erin@contoso.example", riskLevel: "high", riskState: "confirmedCompromised", riskLastUpdatedDateTime: daysAgo(2) },
         { id: "ru-f", userPrincipalName: "frank@contoso.example", riskLevel: "medium", riskState: "atRisk", riskLastUpdatedDateTime: daysAgo(30) },
         { id: "ru-g", userPrincipalName: "gina@contoso.example", riskLevel: "medium", riskState: "atRisk" },
+        { id: "ru-i", userPrincipalName: "ivy@contoso.example", riskLevel: "high", riskState: "atRisk", isDeleted: true },
       ],
     },
   },
