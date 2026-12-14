@@ -133,12 +133,14 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
   "inactive-guest-users": {
     json: {
       "/users": [
-        { id: "g-1", userPrincipalName: "recent#EXT#@contoso.example", userType: "Guest", signInActivity: { lastSignInDateTime: daysAgo(10) }, createdDateTime: daysAgo(400) },
-        { id: "g-2", userPrincipalName: "stale#EXT#@contoso.example", userType: "Guest", signInActivity: { lastSignInDateTime: daysAgo(120) }, createdDateTime: daysAgo(400) },
-        { id: "g-3", userPrincipalName: "never-old#EXT#@contoso.example", userType: "Guest", createdDateTime: daysAgo(200) },
+        { id: "g-1", userPrincipalName: "recent#EXT#@contoso.example", userType: "Guest", externalUserState: "Accepted", signInActivity: { lastSignInDateTime: daysAgo(10) }, createdDateTime: daysAgo(400) },
+        { id: "g-2", userPrincipalName: "stale#EXT#@contoso.example", userType: "Guest", externalUserState: "Accepted", signInActivity: { lastSignInDateTime: daysAgo(120) }, createdDateTime: daysAgo(400) },
+        { id: "g-3", userPrincipalName: "never-old#EXT#@contoso.example", userType: "Guest", externalUserState: "PendingAcceptance", createdDateTime: daysAgo(200) },
         { id: "g-4", userPrincipalName: "never-new#EXT#@contoso.example", userType: "Guest", createdDateTime: daysAgo(20) },
         { id: "g-5", userPrincipalName: "nodates#EXT#@contoso.example", userType: "Guest" },
         { id: "g-6", userPrincipalName: "boundary#EXT#@contoso.example", userType: "Guest", signInActivity: { lastSignInDateTime: daysAgo(90) } },
+        { id: "g-7", userPrincipalName: "stale-success#EXT#@contoso.example", userType: "Guest", externalUserState: "Accepted", accountEnabled: true, signInActivity: { lastSuccessfulSignInDateTime: daysAgo(200) } },
+        { id: "g-8", userPrincipalName: "stale-disabled#EXT#@contoso.example", userType: "Guest", externalUserState: "Accepted", accountEnabled: false, signInActivity: { lastSuccessfulSignInDateTime: daysAgo(150) } },
       ],
     },
   },

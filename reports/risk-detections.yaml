@@ -1,15 +1,15 @@
 id: risk-detections
-version: 1.1.0
+version: 1.2.0
 title: User Risk Detections
-summary: Microsoft Entra ID Protection user risk events detected in the last seven days, with current user risk shown separately when available.
+summary: "Users still at risk in Microsoft Entra ID Protection, with each type of risk detected in the last seven days: one row per user and detection type, the newest event's details, and a fix for that type. Remediated, dismissed and safe events, and users no longer at risk, are left out (the Risky Users report covers user risk as a whole)."
 category: security
 service: Microsoft Defender
 icon: defender
 dataSource: graph-v1
 metrics:
-  - Identity risk events
-  - IP & location
-  - Event risk and current user risk
+  - Users still at risk
+  - Active detections by type
+  - Fix per detection type
 permissions:
   - IdentityRiskEvent.Read.All
   - IdentityRiskyUser.Read.All
@@ -23,51 +23,135 @@ graph:
   top: 500
   filter: "detectedDateTime ge {{isoDaysAgo:7}}"
   select: [id, userId, userPrincipalName, userDisplayName, riskEventType, riskLevel, riskState, riskDetail, detectedDateTime, lastUpdatedDateTime, ipAddress, location]
+# The user's current risk decides whether the user is still at risk. The read is optional: if it
+# fails, each event's own state is used instead (an active event keeps its row) and the result is
+# marked incomplete, so a failed read never hides an active detection.
 join:
   graph:
     path: /identityProtection/riskyUsers
     top: 500
-    select: [id, riskState, riskLevel]
+    select: [id, riskState, riskLevel, isDeleted]
   on: [{ left: userId, right: id }]
   ignoreCase: true
-  # Current-risk context only: a failed read must not suppress the detection events.
   optional: true
   as: current
   set:
     - { key: currentRiskState, field: current.riskState }
     - { key: currentRiskLevel, field: current.riskLevel }
-where:
+    - { key: currentDeleted, field: current.isDeleted }
+# Fix per riskEventType (Microsoft's list: learn.microsoft.com/entra/id-protection/concept-identity-protection-risks).
+# A type missing here gets a general fix (typeFix below).
+tables:
+  detectionFixes:
+    leakedCredentials: { label: Leaked credentials, fix: "The current password is known to others: have the user do a secure password reset (or reset it as an admin), then revoke their sessions." }
+    passwordSpray: { label: Password spray, fix: "An attacker guessed the password: reset it, revoke the user's sessions, and check the user's sign-ins for success from the spraying IP." }
+    unfamiliarFeatures: { label: Unfamiliar sign-in properties, fix: "Confirm the sign-in with the user. If it was them, confirm it safe in Entra; if not, reset the password and revoke their sessions." }
+    unlikelyTravel: { label: Atypical travel, fix: "Ask the user whether both locations were theirs (travel or VPN). If not, reset the password and revoke their sessions." }
+    mcasImpossibleTravel: { label: Impossible travel, fix: "Ask the user whether both locations were theirs (travel or VPN). If not, reset the password and revoke their sessions." }
+    newCountry: { label: New country, fix: "Confirm with the user that they signed in from this country. If not, reset the password and revoke their sessions." }
+    anonymizedIPAddress: { label: Anonymous IP address, fix: "Ask the user whether they used Tor or an anonymous VPN. If not, reset the password and revoke their sessions." }
+    riskyIPAddress: { label: Activity from anonymous IP address, fix: "Ask the user whether they used an anonymous proxy. If not, reset the password and revoke their sessions." }
+    maliciousIPAddress: { label: Malicious IP address, fix: "Check whether the sign-in from this IP succeeded. If it did, reset the password and revoke the user's sessions; block the IP with a named location if it returns." }
+    maliciousIPAddressValidCredentialsBlockedIP: { label: Valid password from a blocked malicious IP, fix: "The attacker has the right password even though the IP was blocked: reset the password and revoke the user's sessions." }
+    malwareInfectedIPAddress: { label: Malware-linked IP address, fix: "Confirm the sign-in with the user and check their device for malware. If it wasn't them, reset the password and revoke their sessions." }
+    suspiciousIPAddress: { label: Suspicious IP address, fix: "Confirm the sign-in with the user. If it wasn't them, reset the password and revoke their sessions." }
+    nationStateIP: { label: Verified threat actor IP, fix: "Treat as compromised: block sign-in, revoke sessions, reset the password, then review MFA methods, inbox rules and app consents before turning sign-in back on." }
+    investigationsThreatIntelligence: { label: Microsoft Entra threat intelligence, fix: "Treat as likely compromised: reset the password, revoke the user's sessions and review their recent sign-ins and changes." }
+    investigationsThreatIntelligenceSigninLinked: { label: Microsoft Entra threat intelligence (sign-in), fix: "Treat as likely compromised: reset the password, revoke the user's sessions and review their recent sign-ins and changes." }
+    anomalousToken: { label: Anomalous token, fix: "Possible token replay: revoke the user's sessions, then confirm the sign-in with the user and reset the password if it wasn't them." }
+    tokenIssuerAnomaly: { label: Token issuer anomaly, fix: "The SAML token issuer may be compromised: check the federation server and its token-signing certificates, then revoke the user's sessions." }
+    attackerinTheMiddle: { label: Attacker in the middle, fix: "Session tokens were likely stolen through a phishing proxy: revoke the user's sessions, reset the password and move the user to phishing-resistant MFA." }
+    authenticatorPhishing: { label: Suspicious MFA approval, fix: "The user may have approved an attacker's MFA prompt: revoke sessions, reset the password and review the user's MFA methods." }
+    userReportedSuspiciousActivity: { label: User reported suspicious MFA prompt, fix: "Someone else likely knows the password: reset it and revoke the user's sessions." }
+    suspiciousCredentialAddition: { label: Suspicious credential addition, fix: "Review the user's authentication methods and remove any they did not add, then reset the password and revoke their sessions." }
+    attemptedPrtAccess: { label: Possible attempt to access the Primary Refresh Token, fix: "Investigate the device in Defender for Endpoint, then revoke the user's sessions and reset the password." }
+    suspiciousInboxForwarding: { label: Suspicious inbox forwarding, fix: "Remove the forwarding rule and check what was forwarded, then reset the password and revoke the user's sessions." }
+    mcasSuspiciousInboxManipulationRules: { label: Suspicious inbox manipulation rules, fix: "Remove the inbox rules the user did not create, then reset the password and revoke their sessions." }
+    suspiciousSendingPatterns: { label: Suspicious sending patterns, fix: "Check the user's sent mail and any sending restriction in Defender; reset the password and revoke sessions before the restriction is lifted." }
+    mcasFinSuspiciousFileAccess: { label: Mass access to sensitive files, fix: "Review which files were opened in Defender for Cloud Apps. If it wasn't the user, reset the password and revoke their sessions." }
+    suspiciousAPITraffic: { label: Suspicious API traffic, fix: "Review the user's recent Graph and directory activity. If it wasn't them, reset the password and revoke their sessions." }
+    anomalousUserActivity: { label: Anomalous user activity, fix: "Review the user's recent directory changes in the audit log and undo any they did not make; reset the password and revoke sessions if it wasn't them." }
+    suspiciousAuthenticationIdentifierReuse: { label: Suspicious authentication identifier reuse, fix: "Treat as likely compromised: revoke the user's sessions and reset the password." }
+    suspiciousBrowser: { label: Suspicious browser, fix: "Confirm the sign-in with the user. If it wasn't them, reset the password and revoke their sessions." }
+    adminConfirmedUserCompromised: { label: Admin confirmed user compromised, fix: "Contain the account: block sign-in, revoke sessions, reset the password, then review MFA methods and inbox rules before turning sign-in back on." }
+    generic: { label: Additional risk detected, fix: "Details need Entra ID P2. Review the user's recent sign-ins; if any were not theirs, reset the password and revoke their sessions." }
+# Only real detections count anywhere in this report.
+keep:
   - { field: id, notEmpty: true }
   - { field: riskEventType, notEmpty: true }
-count: totalDetections
+derive:
+  - { key: userKey, fields: [userId, userPrincipalName] }
+  # The user's current risk when it was read, else the event's own state and level.
+  - { key: userState, fields: [currentRiskState, riskState] }
+  - { key: userLevel, fields: [currentRiskLevel, riskLevel] }
+  - key: stateOrder
+    cases:
+      - { when: [{ field: userState, equals: confirmedCompromised }], value: 2 }
+      - { else: true, value: 1 }
+  - key: levelOrder
+    cases:
+      - { when: [{ field: userLevel, equals: high }], value: 3 }
+      - { when: [{ field: userLevel, equals: medium }], value: 2 }
+      - { when: [{ field: userLevel, equals: low }], value: 1 }
+      - { else: true, value: 0 }
+  - key: typeLabel
+    cases:
+      - { lookup: { table: detectionFixes, key: riskEventType, pick: label } }
+      - { else: true, field: riskEventType }
+  - key: typeFix
+    cases:
+      - { lookup: { table: detectionFixes, key: riskEventType, pick: fix } }
+      - { else: true, value: "Review this detection in Entra ID Protection and confirm the activity with the user; if it wasn't them, reset the password and revoke their sessions." }
+where:
+  # The event still counts (not remediated, dismissed or confirmed safe) ...
+  - { field: riskState, in: [atRisk, confirmedCompromised] }
+  # ... and the user is still at risk, or their current risk could not be read.
+  - any:
+      - { field: currentRiskState, in: [atRisk, confirmedCompromised] }
+      - { field: currentRiskState, isEmpty: true }
+  - { field: currentDeleted, notEquals: true }
+count: activeUsers
 stats:
-  totalDetections: { distinct: id, from: matched }
-  highRisk: { distinct: id, from: matched, where: [{ field: riskLevel, equals: high }] }
-  activeEvents: { distinct: id, from: matched, where: [{ field: riskState, in: [atRisk, confirmedCompromised] }] }
-  activeUsers: { distinct: userId, from: matched, where: [{ field: currentRiskState, in: [atRisk, confirmedCompromised] }] }
+  totalDetections: { distinct: id }
+  highRisk: { distinct: id, where: [{ field: riskLevel, equals: high }] }
+  activeEvents: { distinct: id, from: matched }
+  activeUsers: { distinct: userKey, from: matched }
+  compromisedUsers: { distinct: userKey, from: matched, where: [{ field: userState, equals: confirmedCompromised }] }
   types: { breakdown: riskEventType, from: matched, empty: none }
 display:
-  groupBy: { key: "{{id}}" }
-  sort: [{ field: detectedDateTime, desc: true }]
+  # One row per user and detection type; the newest event of that type stands for the row.
+  groupBy: { key: "{{userKey}}|{{riskEventType}}", count: detections, latest: detectedDateTime, row: latest }
+  # Riskiest users first; one user's rows stay together, newest detection first.
+  sort: [{ field: stateOrder, desc: true }, { field: levelOrder, desc: true }, { field: userKey }, { field: detectedDateTime, desc: true }]
 columns:
-  - { key: id, field: id }
   - { key: user, fields: [userPrincipalName, userDisplayName, userId], default: "—" }
-  - { key: type, field: riskEventType }
-  - { key: level, field: riskLevel, default: unknown }
-  - { key: eventState, field: riskState, default: unknown }
-  - { key: riskDetail, field: riskDetail, default: "—" }
+  - { key: userId, field: userKey }
   - { key: currentState, field: currentRiskState, default: unknown }
   - { key: currentLevel, field: currentRiskLevel, default: unknown }
-  - { key: detected, field: detectedDateTime, format: datetime, default: "—" }
-  - { key: eventUpdated, field: lastUpdatedDateTime, format: datetime, default: "—" }
+  - { key: type, field: riskEventType }
+  - { key: detection, field: typeLabel }
+  - { key: detections, field: detections }
+  - { key: level, field: riskLevel, default: unknown }
+  - { key: lastDetected, field: detectedDateTime, format: datetime, default: "—" }
   - { key: ipAddress, field: ipAddress, default: "—" }
   - { key: country, field: location.countryOrRegion, default: "—" }
-rowKey: "{{id}}"
+  - key: recommendation
+    parts:
+      separator: " "
+      items:
+        - when: [{ field: userState, equals: confirmedCompromised }]
+          value: "The user is confirmed compromised: block sign-in and revoke sessions first."
+        - when: [{ field: currentRiskState, isEmpty: true }]
+          value: "The user's current risk is unknown here (not read, or not in the risky users list): check in Entra that the user is still at risk."
+        - field: typeFix
+rowKey: "{{userId}}|{{type}}"
 
 fixture:
   value:
     - { id: det-1, userId: user-1, riskEventType: unfamiliarFeatures, riskLevel: high, riskState: atRisk, userPrincipalName: renamed@example.test, detectedDateTime: '2026-11-24T12:00:00Z', ipAddress: 198.51.100.77 }
     - { id: det-2, userId: user-1, riskEventType: unfamiliarFeatures, riskLevel: medium, riskState: remediated, userPrincipalName: renamed@example.test, detectedDateTime: '2026-11-24T12:00:00Z', lastUpdatedDateTime: '2026-11-24T13:00:00Z' }
+    - { id: det-3, userId: user-at-risk, riskEventType: leakedCredentials, riskLevel: high, riskState: atRisk, userPrincipalName: leaked@example.test, detectedDateTime: '2026-11-23T08:00:00Z' }
     # The fixture transport replays this list for both requests.
     - { id: user-1, userPrincipalName: current@example.test, riskState: dismissed, riskLevel: none }
+    - { id: user-at-risk, userPrincipalName: leaked@example.test, riskState: atRisk, riskLevel: high }
     - { id: user-without-event, userPrincipalName: unmatched@example.test, riskState: atRisk, riskLevel: high }

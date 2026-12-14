@@ -66,11 +66,14 @@ describe("tier-3 summaries (P8)", () => {
       { id: "1", userId: "u1", riskEventType: "anonymizedIPAddress", riskLevel: "high", riskState: "atRisk", currentRiskState: "atRisk", detectedDateTime: now },
       { id: "2", userId: "u2", riskEventType: "unfamiliarFeatures", riskLevel: "low", riskState: "remediated", riskDetail: "userPerformedSecuredPasswordReset", currentRiskState: "remediated", detectedDateTime: now },
     ]);
-    expect(s.count).toBe(2);
+    // The count is users still at risk; the remediated user has no row.
+    expect(s.count).toBe(1);
+    expect(s.variables.totalDetections).toBe(2);
     expect(s.variables.highRisk).toBe(1);
     expect(s.variables.activeEvents).toBe(1);
     expect(s.variables.activeUsers).toBe(1);
-    expect(s.rows?.[0]).toMatchObject({ type: "anonymizedIPAddress", eventState: "atRisk" });
+    expect(s.rows).toHaveLength(1);
+    expect(s.rows?.[0]).toMatchObject({ type: "anonymizedIPAddress", currentState: "atRisk" });
   });
   test("sp-sign-ins counts failures", () => {
     const s = spSignInsReport.summarize([
