@@ -9,6 +9,7 @@ All notable changes to Argus are documented here. Format follows
 ### Changed
 - **Privileged role drift guard covers more Tier-0 roles and PIM eligibility** — the default monitored roles now also include Privileged Authentication, Cloud Application, Hybrid Identity, Domain Name and External Identity Provider Administrator. Unapproved PIM-eligible assignments are listed as report-only lines (never removed), and every line names the role instead of a GUID prefix. Policies that saved their own role list keep it.
 - **Inactive member disable lists accounts with no sign-in recorded** — enabled cloud accounts older than the threshold with no sign-in on record (including Graph's 0001-01-01 "never" date) were skipped and never shown. They now appear as report-only "enabled, no sign-in recorded" lines and are never disabled.
+- **Stale guest cleanup no longer treats the creation date as activity** — a guest with no sign-in recorded has unknown activity, not stale activity, and the inactivity rule now applies only to guests in the Accepted state. Guests Argus can't call stale are listed as report-only lines. The partner allowlist now matches the guest's home domain from the `#EXT#` part of its UPN as well as its mail domain, so it never skips fewer guests than before.
 
 ## [0.7.0] — 2026-12-13
 

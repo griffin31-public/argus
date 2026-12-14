@@ -129,6 +129,20 @@ export const AUTOMATION_SCENARIOS: Record<string, AutomationScenario[]> = {
             { id: g(36), userPrincipalName: "partner#EXT#@contoso.example", mail: "bob@Partner.example", createdDateTime: daysAgo(400), signInActivity: idle(300) },
             { id: g(37), userPrincipalName: "keep#EXT#@contoso.example", mail: "Keep@vendor.example", createdDateTime: daysAgo(400), signInActivity: idle(300) },
             { id: g(38), displayName: "No Mail Guest", createdDateTime: daysAgo(400) },
+            // Allowlist on the home domain from the UPN, even when mail is elsewhere or empty.
+            { id: g(39), userPrincipalName: "carol_Partner.example#EXT#@contoso.example", mail: "carol@personal.example", externalUserState: "Accepted", createdDateTime: daysAgo(400), signInActivity: idle(300) },
+            { id: g(40), userPrincipalName: "dave_partner.example#EXT#@contoso.example", externalUserState: "Accepted", createdDateTime: daysAgo(400), signInActivity: idle(300) },
+            // Mail at a partner domain but invited from elsewhere: still skipped, as before.
+            { id: g(171), userPrincipalName: "erin_other.example#EXT#@contoso.example", mail: "erin@partner.example", externalUserState: "Accepted", createdDateTime: daysAgo(400), signInActivity: idle(300) },
+            // Underscore in the alias: the home domain is after the last one.
+            { id: g(172), userPrincipalName: "frank_smith_vendor.example#EXT#@contoso.example", mail: "frank_smith@vendor.example", externalUserState: "Accepted", createdDateTime: daysAgo(400), signInActivity: idle(150) },
+            // Accepted, no sign-in recorded (Graph's "never" date): unknown, listed only.
+            { id: g(173), userPrincipalName: "silent_vendor.example#EXT#@contoso.example", mail: "silent@vendor.example", externalUserState: "Accepted", externalUserStateChangeDateTime: daysAgo(200), createdDateTime: daysAgo(210), signInActivity: { lastSignInDateTime: "0001-01-01T00:00:00Z" } },
+            // Accepted recently with no sign-in yet: too new to list.
+            { id: g(174), userPrincipalName: "fresh_vendor.example#EXT#@contoso.example", mail: "fresh@vendor.example", externalUserState: "Accepted", externalUserStateChangeDateTime: daysAgo(20), createdDateTime: daysAgo(25) },
+            // Old sign-in but the invitation state is not set: not Accepted, so listed only.
+            { id: g(175), userPrincipalName: "legacy_vendor.example#EXT#@contoso.example", mail: "legacy@vendor.example", createdDateTime: daysAgo(900), signInActivity: idle(400) },
+            { id: g(176), userPrincipalName: "legacy-off_vendor.example#EXT#@contoso.example", mail: "legacy-off@vendor.example", accountEnabled: false, createdDateTime: daysAgo(900), signInActivity: idle(400) },
           ]
         : undefined,
   })),

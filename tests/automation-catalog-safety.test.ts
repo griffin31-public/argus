@@ -72,6 +72,32 @@ describe("stale-b2b-guest-cleanup", () => {
     const actions = await planOf("stale-b2b-guest-cleanup", { remediationAction: "disable" }, read);
     expect(actions.map((a) => a.targetId)).toEqual([gid(1)]);
   });
+
+  test("the creation date is not activity: a guest with no sign-in recorded is listed, never changed", async () => {
+    const silent = [{ ...guests[0], signInActivity: null }];
+    const r = (p: string) => (bare(p) === "/users" ? silent : undefined);
+    const def = getAutomation("stale-b2b-guest-cleanup")!;
+    const plan = await def.plan(fake(r).transport, defaultParamsForAutomation(def));
+    expect(plan.actions.map((a) => [a.actionType, a.reportOnly])).toEqual([["report_guest_activity_unknown", true]]);
+    expect(await applyAll("stale-b2b-guest-cleanup", {}, r)).toEqual([]);
+  });
+
+  test("the inactivity rule only applies to guests who accepted their invitation", async () => {
+    const noState = [{ ...guests[0], externalUserState: null }];
+    const actions = await planOf("stale-b2b-guest-cleanup", {}, (p) => (bare(p) === "/users" ? noState : undefined));
+    expect(actions).toEqual([]);
+  });
+
+  test("the partner allowlist matches the home domain in the UPN, or the mail domain", async () => {
+    const partners = [
+      { ...guests[0], id: gid(3), userPrincipalName: "a_partner.com#EXT#@contoso.onmicrosoft.com", mail: "a@personal.example" },
+      { ...guests[0], id: gid(4), userPrincipalName: "b_partner.com#EXT#@contoso.onmicrosoft.com", mail: null },
+      { ...guests[0], id: gid(5), userPrincipalName: "c_other.example#EXT#@contoso.onmicrosoft.com", mail: "c@PARTNER.com" },
+      { ...guests[0], id: gid(6), userPrincipalName: "d_other.example#EXT#@contoso.onmicrosoft.com", mail: "d@other.example" },
+    ];
+    const actions = await planOf("stale-b2b-guest-cleanup", { excludedDomains: ["partner.com"] }, (p) => (bare(p) === "/users" ? partners : undefined));
+    expect(actions.map((a) => a.targetId)).toEqual([gid(6)]);
+  });
 });
 
 describe("tenant-authorization-policy-guardrail", () => {

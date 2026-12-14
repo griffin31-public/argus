@@ -19,8 +19,8 @@
   ],
   "planError": null,
   "plan": {
-    "evaluatedCount": 1,
-    "summary": "Identified 1 stale/unredeemed B2B guest account(s) for delete.",
+    "evaluatedCount": 2,
+    "summary": "Identified 1 stale/unredeemed B2B guest account(s) for delete; 1 guest(s) with unknown activity (no sign-in recorded, or not Accepted) listed for review and not changed.",
     "actions": [
       {
         "targetType": "user",
@@ -48,6 +48,24 @@
         "meta": {
           "actionMode": "delete"
         }
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000176",
+        "targetLabel": "legacy-off@vendor.example",
+        "actionType": "report_guest_activity_unknown",
+        "reason": "No sign-in for 400 days, but the invitation state is not set, not Accepted, so Argus did not delete it. Review it by hand.",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000176",
+          "userPrincipalName": "legacy-off_vendor.example#EXT#@contoso.example",
+          "mail": "legacy-off@vendor.example",
+          "homeDomain": "vendor.example",
+          "accountEnabled": false,
+          "externalUserState": null,
+          "lastActivityIso": "2025-05-11T12:00:00.000Z"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
       }
     ]
   },
