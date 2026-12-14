@@ -59,7 +59,27 @@ const caSignIns = [
 
 export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
   "risky-users": { json: { "/identityProtection/riskyUsers": riskyUserRows } },
-  "risky-service-principals": { json: { "/identityProtection/riskyServicePrincipals": riskySpRows } },
+  // Detections grouped per app and type (two leaked-credential events, one in another case), an
+  // unknown detection type, detections of apps no longer at risk or not listed, an app at risk with
+  // no detection, owners (one read per app) and an owners read that fails.
+  "risky-service-principals": {
+    json: {
+      "/identityProtection/riskyServicePrincipals": riskySpRows,
+      "/identityProtection/servicePrincipalRiskDetections": [
+        { id: "spd-1", riskEventType: "leakedCredentials", servicePrincipalId: "sp-1", servicePrincipalDisplayName: "Payroll Connector", appId: "app-1", detectedDateTime: daysAgo(3) },
+        { id: "spd-2", riskEventType: "leakedCredentials", servicePrincipalId: "SP-1", appId: "app-1", detectedDateTime: daysAgo(1) },
+        { id: "spd-3", riskEventType: "suspiciousSignins", servicePrincipalId: "sp-1", detectedDateTime: daysAgo(2) },
+        { id: "spd-4", riskEventType: "brandNewDetection", servicePrincipalId: "sp-2", detectedDateTime: daysAgo(5) },
+        { id: "spd-5", riskEventType: "anomalousServicePrincipalActivity", servicePrincipalId: "sp-3", detectedDateTime: daysAgo(4) },
+        { id: "spd-6", riskEventType: "suspiciousAPITraffic", servicePrincipalId: "sp-unlisted", detectedDateTime: daysAgo(4) },
+      ],
+      "/servicePrincipals/sp-1/owners": [
+        { id: "u-1", userPrincipalName: "dana@contoso.example", displayName: "Dana", accountEnabled: true },
+        { id: "u-2", userPrincipalName: "left@contoso.example", accountEnabled: false },
+      ],
+      "/servicePrincipals/sp-2/owners": [],
+    },
+  },
   "mfa-registration": {
     json: {
       "/reports/authenticationMethods/userRegistrationDetails": [

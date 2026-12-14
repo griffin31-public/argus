@@ -89,7 +89,7 @@ against a live tenant. Updated as we work through them.
 | DLP Alerts | `dlp-alerts` | graph-v1 | stable | `SecurityAlert.Read.All` |
 | Conditional Access Failures | `conditional-access-failures` | graph-v1 | stable | `AuditLog.Read.All`, `Policy.Read.ConditionalAccess` |
 | Secure Score Snapshot and Change | `secure-score` | graph-v1 | stable | `SecurityEvents.Read.All` |
-| Risky Service Principals | `risky-service-principals` | graph-v1 | stable | `IdentityRiskyServicePrincipal.Read.All` |
+| Risky Service Principals | `risky-service-principals` | graph-v1 | stable | `IdentityRiskyServicePrincipal.Read.All`, `IdentityRiskEvent.Read.All`, `Application.Read.All`, `User.Read.All` |
 | User Risk Detections | `risk-detections` | graph-v1 | stable | `IdentityRiskEvent.Read.All`, `IdentityRiskyUser.Read.All` |
 | Service Principal Risk Detections | `sp-risk-detections` | graph-v1 | stable | `IdentityRiskEvent.Read.All`, `IdentityRiskyServicePrincipal.Read.All` |
 | Service Principal Sign-In Failures | `sp-sign-ins` | graph-beta | preview | `AuditLog.Read.All` |
@@ -132,12 +132,12 @@ Read-only YAML reports from `community-reports/` (see [write-a-report.md](write-
 Read-only Microsoft Graph **application** permissions needed to run every built-in report
 (dispatch additionally needs `Mail.Send` — see SETUP.md):
 
-- `Application.Read.All` — `app-secrets-expiry`
+- `Application.Read.All` — `app-secrets-expiry`, `risky-service-principals`
 - `AuditLog.Read.All` — `sign-in-anomalies`, `mfa-registration`, `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`, `conditional-access-failures`, `audit-log-summary`, `provisioning-summary`, `sp-sign-ins`
 - `CustomSecAttributeAuditLogs.Read.All` — `custom-attr-audits`
 - `DeviceManagementManagedDevices.Read.All` — `device-compliance`
 - `Directory.Read.All` — `provisioning-summary`
-- `IdentityRiskEvent.Read.All` — `risk-detections`, `sp-risk-detections`
+- `IdentityRiskEvent.Read.All` — `risky-service-principals`, `risk-detections`, `sp-risk-detections`
 - `IdentityRiskyServicePrincipal.Read.All` — `risky-service-principals`, `sp-risk-detections`
 - `IdentityRiskyUser.Read.All` — `risky-users`, `risk-detections`
 - `LicenseAssignment.Read.All` — `dormant-licensed-users`, `license-utilization`
@@ -145,7 +145,7 @@ Read-only Microsoft Graph **application** permissions needed to run every built-
 - `Reports.Read.All` — `teams-user-activity`, `mailbox-quota`, `m365-groups-activity`, `groups-and-sites-activity`, `onedrive-usage`, `sharepoint-site-usage`, `active-users-counts`
 - `SecurityAlert.Read.All` — `security-alerts-digest`, `dlp-alerts`
 - `SecurityEvents.Read.All` — `secure-score`
-- `User.Read.All` — `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`, `app-secrets-expiry`
+- `User.Read.All` — `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`, `app-secrets-expiry`, `risky-service-principals`
 - `UserAuthenticationMethod.Read.All` — `phone-mfa-reliance`
 
 <!-- END GENERATED: report-catalog -->

@@ -1,6 +1,10 @@
 {
   "requests": [
-    "GET /identityProtection/riskyServicePrincipals?$top=500&$select=id,displayName,appId,isEnabled,riskLevel,riskState,riskLastUpdatedDateTime"
+    "GET /identityProtection/riskyServicePrincipals?$top=500&$select=id,displayName,appId,isEnabled,riskLevel,riskState,riskLastUpdatedDateTime",
+    "GET /identityProtection/servicePrincipalRiskDetections?$filter=detectedDateTime ge 2026-03-17T12:00:00.000Z&$select=id,riskEventType,servicePrincipalId,servicePrincipalDisplayName,appId,detectedDateTime",
+    "GET /servicePrincipals/sp-1/owners",
+    "GET /servicePrincipals/sp-2/owners",
+    "GET /servicePrincipals/sp-5/owners"
   ],
   "count": 3,
   "variables": {
@@ -8,40 +12,76 @@
     "highRisk": 3,
     "atRisk": 2,
     "compromised": 1,
-    "topRisky": "Payroll Connector, app-2, —"
+    "topRisky": "Payroll Connector, app-2, —",
+    "detectionTypes": "leakedCredentials: 2, suspiciousSignins: 1, brandNewDetection: 1",
+    "ownersNotChecked": 1
   },
   "rows": [
-    {
-      "servicePrincipalId": "sp-1",
-      "servicePrincipal": "Payroll Connector",
-      "appId": "app-1",
-      "level": "high",
-      "state": "atRisk",
-      "isEnabled": "true",
-      "lastUpdated": "2026-06-14 12:00:00Z"
-    },
     {
       "servicePrincipalId": "sp-2",
       "servicePrincipal": "—",
       "appId": "app-2",
+      "owners": "none",
       "level": "high",
       "state": "confirmedCompromised",
       "isEnabled": "unknown",
-      "lastUpdated": "2026-06-13 12:00:00Z"
+      "detection": "brandNewDetection",
+      "detections": 1,
+      "lastDetected": "2026-06-10 12:00:00Z",
+      "lastUpdated": "2026-06-13 12:00:00Z",
+      "reason": "Risk detection brandNewDetection",
+      "fix": "Confirmed compromised: disable the service principal, remove all its credentials, review what it accessed, and rotate any secrets it can read."
+    },
+    {
+      "servicePrincipalId": "sp-1",
+      "servicePrincipal": "Payroll Connector",
+      "appId": "app-1",
+      "owners": "dana@contoso.example, left@contoso.example (disabled)",
+      "level": "high",
+      "state": "atRisk",
+      "isEnabled": "true",
+      "detection": "leakedCredentials",
+      "detections": 2,
+      "lastDetected": "2026-06-14 12:00:00Z",
+      "lastUpdated": "2026-06-14 12:00:00Z",
+      "reason": "A valid credential of this app was found leaked (for example in public code)",
+      "fix": "Remove the leaked credential now, add a new one (prefer a certificate) and switch the app to it."
+    },
+    {
+      "servicePrincipalId": "sp-1",
+      "servicePrincipal": "Payroll Connector",
+      "appId": "app-1",
+      "owners": "dana@contoso.example, left@contoso.example (disabled)",
+      "level": "high",
+      "state": "atRisk",
+      "isEnabled": "true",
+      "detection": "suspiciousSignins",
+      "detections": 1,
+      "lastDetected": "2026-06-13 12:00:00Z",
+      "lastUpdated": "2026-06-14 12:00:00Z",
+      "reason": "Sign-ins with properties unusual for this app (IP, location, resource, user agent or credential type)",
+      "fix": "Check the app's service principal sign-ins around the detection time. If the change wasn't planned, rotate its credentials and remove any you don't recognise."
     },
     {
       "servicePrincipalId": "sp-5",
       "servicePrincipal": "—",
       "appId": "—",
+      "owners": "not checked",
       "level": "high",
       "state": "atRisk",
       "isEnabled": "unknown",
-      "lastUpdated": "—"
+      "detection": "none in the last 90 days",
+      "detections": 0,
+      "lastDetected": "—",
+      "lastUpdated": "—",
+      "reason": "Marked at risk with no detection in the last 90 days: see the app's risk history in Entra.",
+      "fix": "Review the app's recent credential changes, rotate its secrets and certificates, and disable the service principal if you don't recognise the app."
     }
   ],
   "rowKeys": [
-    "sp-1",
-    "sp-2",
-    "sp-5"
+    "sp-2|brandNewDetection",
+    "sp-1|leakedCredentials",
+    "sp-1|suspiciousSignins",
+    "sp-5|none in the last 90 days"
   ]
 }

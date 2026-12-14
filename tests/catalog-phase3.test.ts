@@ -149,16 +149,37 @@ describe("app-secrets-expiry surfaces unknown expiry dates", () => {
 });
 
 describe("risky principals order by severity", () => {
-  test("risky-service-principals puts high risk first regardless of input order", async () => {
+  test("risky-service-principals puts compromised, then high risk first, and reads each app's owners once", async () => {
     const report = requireReport("risky-service-principals");
     const sps = [
       { id: "sp-low", displayName: "Low", riskLevel: "low", riskState: "atRisk", riskLastUpdatedDateTime: "2026-12-09T00:00:00Z" },
       { id: "sp-high", displayName: "High", riskLevel: "high", riskState: "confirmedCompromised", riskLastUpdatedDateTime: "2026-12-01T00:00:00Z" },
       { id: "sp-med", displayName: "Med", riskLevel: "medium", riskState: "atRisk", riskLastUpdatedDateTime: "2026-12-05T00:00:00Z" },
+      { id: "sp-ok", displayName: "Fine", riskLevel: "none", riskState: "dismissed" },
     ];
-    const tx: GraphTransport = { get: async () => ({ value: structuredClone(sps) as never[], latencyMs: 1 }) };
+    const detections = [
+      { id: "d-1", riskEventType: "suspiciousSignins", servicePrincipalId: "sp-med", detectedDateTime: "2026-12-04T00:00:00Z" },
+      { id: "d-2", riskEventType: "suspiciousSignins", servicePrincipalId: "sp-med", detectedDateTime: "2026-12-05T00:00:00Z" },
+      { id: "d-3", riskEventType: "leakedCredentials", servicePrincipalId: "sp-ok", detectedDateTime: "2026-12-05T00:00:00Z" },
+    ];
+    const paths: string[] = [];
+    const tx: GraphTransport = {
+      get: async <T>(path: string) => {
+        paths.push(path);
+        if (path.startsWith("/identityProtection/riskyServicePrincipals")) return { value: structuredClone(sps) as T[], latencyMs: 1 };
+        if (path.startsWith("/identityProtection/servicePrincipalRiskDetections")) return { value: structuredClone(detections) as T[], latencyMs: 1 };
+        if (path === "/servicePrincipals/sp-med/owners") return { value: [{ id: "u-1", userPrincipalName: "owner@contoso.example", accountEnabled: true }] as T[], latencyMs: 1 };
+        return { value: [] as T[], latencyMs: 1 };
+      },
+    };
     const fetched = await report.fetch(tx, {});
     const s = report.summarize(fetched);
     expect((s.rows ?? []).map((r) => String(r.servicePrincipal))).toEqual(["High", "Med", "Low"]);
+    expect(s.rows?.[1]).toMatchObject({ detection: "suspiciousSignins", detections: 2, owners: "owner@contoso.example" });
+    expect(String(s.rows?.[1]?.fix)).toContain("sign-ins");
+    expect(s.rows?.[2]).toMatchObject({ detection: "none in the last 90 days", detections: 0, owners: "none" });
+    expect(String(s.rows?.[0]?.fix)).toStartWith("Confirmed compromised");
+    // Owners are read once per app at risk, never for apps that are not.
+    expect(paths.filter((p) => p.endsWith("/owners")).sort()).toEqual(["/servicePrincipals/sp-high/owners", "/servicePrincipals/sp-low/owners", "/servicePrincipals/sp-med/owners"]);
   });
 });

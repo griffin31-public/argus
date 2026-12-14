@@ -64,14 +64,17 @@ describe("catalog-new (Tier-1 JSON reports)", () => {
     expect(s.rows?.[0]?.target).toBe("u1");
   });
 
-  test("risky-service-principals flags atRisk + compromised", () => {
+  test("risky-service-principals flags atRisk + compromised apps, counted once however many detections", () => {
+    // Rows as fetch() builds them: one per detection, joined with the app's current risk.
     const s = riskyServicePrincipalsReport.summarize([
-      { id: "1", displayName: "app1", riskLevel: "high", riskState: "atRisk" },
-      { id: "2", displayName: "app2", riskLevel: "high", riskState: "confirmedCompromised" },
-      { id: "3", displayName: "app3", riskLevel: "low", riskState: "remediated" },
+      { spId: "1", spName: "app1", currentLevel: "high", currentState: "atRisk", detection: "leakedCredentials", detected: "2026-06-17T00:00:00Z" },
+      { spId: "1", spName: "app1", currentLevel: "high", currentState: "atRisk", detection: "suspiciousSignins", detected: "2026-06-16T00:00:00Z" },
+      { spId: "2", spName: "app2", currentLevel: "high", currentState: "confirmedCompromised" },
+      { spId: "3", spName: "app3", currentLevel: "low", currentState: "remediated", detection: "leakedCredentials" },
     ]);
     expect(s.count).toBe(2);
     expect(s.variables.highRisk).toBe(2);
     expect(s.variables.compromised).toBe(1);
+    expect(s.rows).toHaveLength(3);
   });
 });

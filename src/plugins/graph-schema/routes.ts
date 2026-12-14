@@ -48,6 +48,7 @@ export const GRAPH_ROUTES: GraphRoute[] = [
   { path: "/security/alerts_v2", types: ["SecurityNamespace.Alert"] },
   { path: "/security/secureScores", types: ["SecureScore"] },
   { path: "/servicePrincipals/{id}", types: ["ServicePrincipal"] },
+  { path: "/servicePrincipals/{id}/owners", types: ["DirectoryObject", "User", "ServicePrincipal"] },
   { path: "/subscribedSkus", types: ["SubscribedSku"] },
   { path: "/users", types: ["User"] },
   { path: "/users/{id}", types: ["User"] },
