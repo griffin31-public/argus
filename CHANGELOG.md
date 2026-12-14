@@ -8,6 +8,7 @@ All notable changes to Argus are documented here. Format follows
 
 ### Changed
 
+- **App Secrets / Certificates Expiry** (`app-secrets-expiry`): every row now names the app's owners (disabled or unreadable ones marked) and the fix for its state: remove an expired credential, rotate an expiring one before its date, replace one with no end date by a dated one. Apps with no active owner (no owners, or every owner disabled) get their own row, using the same rule as the expired-app-secret-hygiene automation; an owner whose enabled state can't be read shows as "owner state unknown", never as unowned. The report now also lists `User.Read.All` (already requested by other reports) to read owners' names and enabled state.
 - **Service Principal Sign-In Failures** (`sp-sign-ins`, was Service Principal Sign-Ins): lists failed sign-ins only, one row per app and error code with the number of attempts, the latest attempt, resource, credential type, reason and fix (a lookup table of common app-only error codes, like Daily Interactive Sign-in Failures). Successful sign-ins are counted, not listed; the main number is now failed sign-ins.
 - **Report engine:** rows of a YAML report's `readEach` that ask for the same path now share one Graph request, so per-row reads stay bounded by distinct objects (for example one owners read per app, however many detections it has).
 

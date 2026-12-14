@@ -99,7 +99,7 @@ against a live tenant. Updated as we work through them.
 | Report | id | Data source | Maturity | Required Graph permissions |
 |---|---|---|---|---|
 | License Utilization | `license-utilization` | graph-v1 | stable | `LicenseAssignment.Read.All` |
-| App Secrets / Certificates Expiry | `app-secrets-expiry` | graph-v1 | stable | `Application.Read.All` |
+| App Secrets / Certificates Expiry | `app-secrets-expiry` | graph-v1 | stable | `Application.Read.All`, `User.Read.All` |
 | Device Compliance (Intune) | `device-compliance` | graph-v1 | stable | `DeviceManagementManagedDevices.Read.All` |
 | Entra Directory Audit Summary | `audit-log-summary` | graph-v1 | stable | `AuditLog.Read.All` |
 | Provisioning Log Summary | `provisioning-summary` | graph-v1 | stable | `AuditLog.Read.All`, `Directory.Read.All` |
@@ -145,7 +145,7 @@ Read-only Microsoft Graph **application** permissions needed to run every built-
 - `Reports.Read.All` — `teams-user-activity`, `mailbox-quota`, `m365-groups-activity`, `groups-and-sites-activity`, `onedrive-usage`, `sharepoint-site-usage`, `active-users-counts`
 - `SecurityAlert.Read.All` — `security-alerts-digest`, `dlp-alerts`
 - `SecurityEvents.Read.All` — `secure-score`
-- `User.Read.All` — `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`
+- `User.Read.All` — `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`, `app-secrets-expiry`
 - `UserAuthenticationMethod.Read.All` — `phone-mfa-reliance`
 
 <!-- END GENERATED: report-catalog -->

@@ -228,11 +228,16 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
   "app-secrets-expiry": {
     json: {
       "/applications": [
-        { displayName: "Payroll", appId: "app-1", passwordCredentials: [{ displayName: "prod", endDateTime: daysAgo(-10) }, { displayName: "old", endDateTime: daysAgo(5) }], keyCredentials: [{ displayName: "cert", endDateTime: daysAgo(-45) }] },
-        { displayName: "Portal", appId: "app-2", passwordCredentials: [{ endDateTime: daysAgo(-75) }, { displayName: "far", endDateTime: daysAgo(-200) }] },
-        { displayName: "NoCreds", appId: "app-3" },
-        { displayName: "NoDates", appId: "app-4", passwordCredentials: [{ displayName: "x" }], keyCredentials: [] },
-        { displayName: "Boundary", appId: "app-5", keyCredentials: [{ displayName: "b90", endDateTime: daysAgo(-90) }, { displayName: "b30", endDateTime: daysAgo(-30) }] },
+        // Owners: an enabled user and a disabled service principal (active owner, both listed).
+        { id: "obj-1", displayName: "Payroll", appId: "app-1", passwordCredentials: [{ keyId: "k-1", displayName: "prod", endDateTime: daysAgo(-10) }, { keyId: "k-2", displayName: "old", endDateTime: daysAgo(5) }], keyCredentials: [{ keyId: "k-3", displayName: "cert", endDateTime: daysAgo(-45) }], owners: [{ id: "u-1", userPrincipalName: "dana@contoso.example", displayName: "Dana", accountEnabled: true }, { id: "sp-9", displayName: "Deploy Bot", accountEnabled: false }] },
+        // Every owner disabled: no active owner.
+        { id: "obj-2", displayName: "Portal", appId: "app-2", passwordCredentials: [{ keyId: "k-4", endDateTime: daysAgo(-75) }, { keyId: "k-5", displayName: "far", endDateTime: daysAgo(-200) }], owners: [{ id: "u-2", userPrincipalName: "left@contoso.example", accountEnabled: false }] },
+        // No owners at all: no active owner, even without credentials.
+        { id: "obj-3", displayName: "NoCreds", appId: "app-3", owners: [] },
+        // An owner returned without its enabled state (no User.Read.All): owner state unknown.
+        { id: "obj-4", displayName: "NoDates", appId: "app-4", passwordCredentials: [{ keyId: "k-6", displayName: "x" }], keyCredentials: [], owners: [{ id: "u-4" }] },
+        // Owners not returned at all: never reported as unowned.
+        { id: "obj-5", displayName: "Boundary", appId: "app-5", keyCredentials: [{ keyId: "k-7", displayName: "b90", endDateTime: daysAgo(-90) }, { keyId: "k-8", displayName: "b30", endDateTime: daysAgo(-30) }] },
       ],
     },
   },

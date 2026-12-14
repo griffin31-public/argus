@@ -123,6 +123,29 @@ describe("app-secrets-expiry surfaces unknown expiry dates", () => {
     expect(states.some((v) => v.includes("unknown"))).toBe(true);
     expect(s.rows?.length).toBe(2);
   });
+
+  test("an app with no active owner gets its own row; unreadable owner state is never called unowned", async () => {
+    const report = requireReport("app-secrets-expiry");
+    const apps = [
+      // Every owner disabled.
+      { id: "app-1", displayName: "Orphan", passwordCredentials: [], keyCredentials: [], owners: [{ id: "u-1", userPrincipalName: "gone@x", accountEnabled: false }] },
+      // An owner without its enabled state (limited information without User.Read.All).
+      { id: "app-2", displayName: "Unknown", owners: [{ id: "u-2" }] },
+      // One enabled owner among disabled ones: fine.
+      { id: "app-3", displayName: "Owned", owners: [{ id: "u-3", accountEnabled: false }, { id: "sp-3", displayName: "Bot", accountEnabled: true }] },
+      // Owners not returned at all: not reported.
+      { id: "app-4", displayName: "NotExpanded" },
+    ];
+    const tx: GraphTransport = { get: async () => ({ value: structuredClone(apps) as never[], latencyMs: 1 }) };
+    const s = report.summarize(await report.fetch(tx, {}));
+    expect(s.variables.appsWithoutActiveOwner).toBe(1);
+    expect(s.variables.appsWithUnknownOwnerState).toBe(1);
+    expect((s.rows ?? []).map((r) => [r.app, r.state, r.owners])).toEqual([
+      ["Orphan", "no active owner", "gone@x (disabled)"],
+      ["Unknown", "owner state unknown", "u-2 (state unknown)"],
+    ]);
+    expect(String(s.rows?.[0]?.fix)).toStartWith("Assign an active owner");
+  });
 });
 
 describe("risky principals order by severity", () => {
