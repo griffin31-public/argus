@@ -43,26 +43,9 @@ On Linux, the container user (uid 1000) must own the data folders and both secre
 
 To run from source with Bun instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Using an AI coding agent? Copy the prompt in [Install with an AI coding agent](#install-with-an-ai-coding-agent).
+Using an AI coding agent? Point it at [argus.griffin31.com/llms.txt](https://argus.griffin31.com/llms.txt), which has install steps written for agents.
 
 > **Keep the master key off the server:** `secrets/argus_master_key` encrypts every stored credential and every off-server backup. Copy it to a password manager. If it is lost along with the server, nothing can be decrypted.
-
-## Install with an AI coding agent
-
-Paste this into a coding agent (Claude Code or another) on the server:
-
-```text
-Install Argus, a self-hosted Microsoft 365 reporting app, on this machine with Docker.
-
-1. Check the prerequisites: `docker info` must succeed (Docker installed AND running), and `git`, `openssl` and `curl` must exist. If one is missing, stop and tell me what to install.
-2. Get the code: `git clone https://github.com/griffin31-public/argus.git && cd argus` and stay on the `main` branch. If an `argus` folder with install.sh already exists, cd into it, run `./install.sh update` instead of steps 3 and 4, and go on to step 5. Do not put it in a OneDrive, Dropbox or iCloud synced folder.
-3. Check port 8100 is free. If it is taken, run `./install.sh --no-start` first, set `PORT=<free port>` in `.env`, and use that port from here on.
-4. Run `./install.sh`. It is safe to re-run and never replaces an existing master key. It creates .env and secrets/argus_master_key, builds the image from the checkout (a few minutes; it is not pulled from a registry), starts the `argus` container, waits until Docker reports it healthy and prints the generated admin password. On Linux it may ask for sudo once, to give data/, backups/ and the key file to the container user (uid 1000); if you can't answer a sudo prompt, stop and tell me.
-5. Verify: `curl -fsk https://localhost:8100/api/health` (use your port if you changed it) must return `"status":"healthy"`. If it does not, read `docker compose logs --tail 100 argus` and fix what it shows.
-6. Report back to me: the address (https://localhost:8100, or your port), that the username is `admin` and the password is the one install.sh printed (if I missed it: `docker compose logs argus 2>&1 | grep "Admin password"`), and that my browser will warn about the self-signed certificate once.
-
-Rules: do NOT sign in or change the admin password yourself; I choose my own at first sign-in. Never print, commit or upload .env or secrets/argus_master_key, and never create a second key; tell me to copy secrets/argus_master_key off this server, because losing it makes stored credentials and backups unrecoverable.
-```
 
 ## First sign-in
 

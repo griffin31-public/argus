@@ -42,7 +42,7 @@ git clone https://github.com/griffin31-public/argus.git && cd argus
 
 > **Keep a copy of `secrets/argus_master_key` off this server**, for example in a password manager. It decrypts your stored credentials and backups, and nothing can recover them without it.
 
-Argus listens on this machine only. To reach it from other machines, pick the first admin password yourself, or install without the script, see [INSTALL.md](INSTALL.md). Setting it up with an AI coding agent? [INSTALL.md](INSTALL.md#install-with-an-ai-coding-agent) has a ready prompt.
+Argus listens on this machine only. To reach it from other machines, pick the first admin password yourself, or install without the script, see [INSTALL.md](INSTALL.md). Setting it up with an AI coding agent? Point it at [argus.griffin31.com/llms.txt](https://argus.griffin31.com/llms.txt).
 
 ## Updating
 
