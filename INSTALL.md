@@ -73,10 +73,10 @@ From the Argus folder:
 ./install.sh update
 ```
 
-It shows what's new on `main` and any upgrade notes, then:
+It checks for the latest stable release tag (`vX.Y.Z`) on `main` (pass `--edge` to follow `main` commits directly) and shows any upgrade notes, then:
 
 1. checks `.env` against the new version's settings and stops if a new setting is required,
-2. pulls `main` and builds the new version while Argus keeps running,
+2. checks out the release tag and builds the new version while Argus keeps running,
 3. stops Argus and copies the database to `backups/pre-update-<time>/`,
 4. starts the new version, which applies its database changes on the first start,
 5. waits until the new version answers.
@@ -89,15 +89,20 @@ Argus is offline from step 3 to step 5, usually under a minute. Secrets, the mas
 
 Rollback puts back the version from before the last update. When that update changed the database, it also puts back the copy from step 3, and asks first, because anything saved since then is lost.
 
-**Update from the portal.** On a Linux server with systemd, `./install.sh updater on` lets admins press **Update now** in the update panel (the **Updated &lt;date&gt;** line in the sidebar). It adds a small systemd service that runs the same `./install.sh update` as the user who owns the Argus folder; the portal can only ask it to update to the newest `main`, and the web container gets no access to Docker. `./install.sh updater off` removes it. Without it, the panel shows the command to run.
+**Update from the portal.** On a Linux server with systemd, `./install.sh updater on` lets admins press **Update now** in the update panel (the version line in the sidebar). It adds a small systemd service that runs the same `./install.sh update` as the user who owns the Argus folder; the portal can only ask it to update to the latest stable release, and the web container gets no access to Docker. `./install.sh updater off` removes it. Without it, the panel shows the command to run.
 
-Argus checks GitHub twice a day for changes on `main` and shows them in the panel. Turn the check off with the switch in the panel, or for good with `ARGUS_UPDATE_CHECK=off` in `.env`.
+Argus checks GitHub twice a day for new stable releases and shows them in the panel. Turn the check off with the switch in the panel, or for good with `ARGUS_UPDATE_CHECK=off` in `.env`.
 
-Installs from before `./install.sh update` existed update once by hand:
+### Upgrading from an older version
+
+- **Already on `v0.7.0`:** running `./install.sh update` once upgrades to the release-based updater; future updates track stable `vX.Y.Z` tags automatically.
+- **Installs from before `./install.sh update` existed (such as `0.6.x`):** update once by hand from the Argus folder:
 
 ```bash
-git checkout main && git pull --ff-only && ./install.sh
+git fetch --tags origin && git checkout main && git pull --ff-only && ./install.sh
 ```
+
+This keeps `.env`, migrates a legacy Docker volume and master key automatically if needed (see below), and installs `./install.sh update` for future releases.
 
 ## Where the data lives
 
@@ -112,7 +117,7 @@ Both are plain folders, so `docker compose down -v` does not delete them. They s
 
 ### Before you update: sign-in changes
 
-Updating to this version disables accounts that signed in with Microsoft and turns Operators (users and API tokens) into Viewers. If your only admin signed in with Microsoft, run `docker compose exec argus bun run auth:reset-password <username>` after the update to get back in. See the upgrade notes at the top of the unreleased section in [CHANGELOG.md](CHANGELOG.md).
+Updating to this version disables accounts that signed in with Microsoft and turns Operators (users and API tokens) into Viewers. If your only admin signed in with Microsoft, run `docker compose exec argus bun run auth:reset-password <username>` after the update to get back in. See the upgrade notes in [CHANGELOG.md](CHANGELOG.md#070--2026-12-13).
 
 ### Moving from an older install (Docker volume)
 
@@ -136,7 +141,7 @@ Put any overrides in `.env` and run `docker compose up -d` to apply them. `.env.
 | `PORT` | `8100` | Host port Argus is published on |
 | `ARGUS_ADMIN_USERNAME` / `secrets/argus_admin_password` | `admin` / generated | The first admin, created once on an empty database (an empty password file means a generated password, printed to the log) |
 | `ARGUS_BIND` | `127.0.0.1` | Host interface the port is published on (`0.0.0.0` = reachable from the network) |
-| `ARGUS_UPDATE_CHECK` | `on` | Check GitHub twice a day for a newer Argus on `main` (`off` turns the check and its switch off) |
+| `ARGUS_UPDATE_CHECK` | `on` | Check GitHub twice a day for a newer stable Argus release (`off` turns the check and its switch off) |
 | `ARGUS_TLS_HOSTNAMES` | — | Extra hostnames or IPs for the self-signed HTTPS certificate, comma-separated (e.g. `argus.lan,192.168.1.20`) |
 | `ARGUS_TLS_CERT_FILE` / `ARGUS_TLS_KEY_FILE` | — | Paths inside the container to your own PEM certificate and key (set both or neither) |
 

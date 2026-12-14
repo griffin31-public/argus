@@ -2,23 +2,22 @@ import { getEnv } from "@/config/env";
 import { settingsDao } from "@/db/dao/settings";
 import type { UpdateCheckResult } from "@/db/schema";
 import { buildInfo } from "./build-info";
+import { aggregateReleases, extractUpgradingBlocks, type GitHubRelease } from "./releases";
 
 /**
  * Update check: twice a day the server (never the browser) asks GitHub's public
- * compare API what main has that this install's commit doesn't. GitHub sees the
- * server's IP and the commit id, nothing else. The answer is kept in the settings
- * row, so pages read the cached result and nothing waits on GitHub.
+ * Releases & compare APIs what stable release exists beyond this install's commit.
+ * GitHub sees the server's IP and the commit id, nothing else. The answer is kept
+ * in the settings row, so pages read the cached result and nothing waits on GitHub.
  */
 
 export const UPDATE_REPO = "griffin31-public/argus";
-export const UPDATE_BRANCH = "main";
 /** Twice a day, UTC. The odd minute keeps installs from all calling at :00. */
 export const UPDATE_CHECK_CRON = "17 3,15 * * *";
 /** A result older than this is refreshed shortly after start. */
 export const UPDATE_CHECK_MAX_AGE_MS = 12 * 60 * 60_000;
 const TIMEOUT_MS = 10_000;
 const MAX_CHANGES = 10;
-const MAX_NOTES = 6000;
 /** GitHub's compare API returns at most 250 commits and 300 files. */
 export const GITHUB_COMPARE_MAX_COMMITS = 250;
 export const GITHUB_COMPARE_MAX_FILES = 300;
@@ -75,43 +74,27 @@ const MIGRATION_RE = /^drizzle\/\d{4}_[\w-]+\.sql$/u;
  */
 export function upgradeNotesFromPatch(patch: string | undefined): string | undefined {
   if (!patch) return undefined;
-  const blocks: string[] = [];
-  let current: string[] | null = null;
-  const close = () => {
-    if (current) {
-      while (current.length && current[current.length - 1].trim() === "") current.pop();
-      if (current.length) blocks.push(current.join("\n"));
-    }
-    current = null;
-  };
-  for (const line of patch.split("\n")) {
-    const added = line.startsWith("+") && !line.startsWith("+++");
-    const text = added ? line.slice(1) : "";
-    if (!added || text.startsWith("#")) {
-      close();
-      continue;
-    }
-    if (/^\*\*Upgrading\b/u.test(text)) {
-      close();
-      current = [text];
-    } else if (current) {
-      current.push(text);
-    }
-  }
-  close();
-  if (blocks.length === 0) return undefined;
-  const notes = blocks.join("\n\n");
-  return notes.length > MAX_NOTES ? `${notes.slice(0, MAX_NOTES).trimEnd()}\n\n…` : notes;
+  return extractUpgradingBlocks(
+    patch.split("\n").map((line) => (line.startsWith("+") && !line.startsWith("+++") ? line.slice(1) : null)),
+  );
 }
 
 function firstLine(message: string | undefined): string {
   return (message ?? "").split("\n")[0].trim().slice(0, 200);
 }
 
-/** Turn GitHub's compare answer for `<commit>...main` into what the portal shows. */
-export function interpretCompare(commit: string, body: CompareResponse, checkedAt: string): UpdateCheckResult {
-  // base = this install, head = main. "ahead": main has changes this install doesn't.
-  if (body.status === "identical") return { checkedAt, commit, state: "up-to-date" };
+/** Turn GitHub's compare answer for `<commit>...<target>` into what the portal shows. */
+export function interpretCompare(
+  commit: string,
+  body: CompareResponse,
+  checkedAt: string,
+  opts: { treatBehindAsUpToDate?: boolean } = {},
+): UpdateCheckResult {
+  // base = this install, head = target release tag.
+  // "behind" means this checkout has newer commits (e.g. README updates on main) after the release tag.
+  if (body.status === "identical" || (body.status === "behind" && opts.treatBehindAsUpToDate !== false)) {
+    return { checkedAt, commit, state: "up-to-date" };
+  }
   if (body.status !== "ahead") return { checkedAt, commit, state: "custom" };
   const commits = (body.commits ?? []).filter((c) => typeof c.sha === "string");
   const changes = commits
@@ -129,7 +112,7 @@ export function interpretCompare(commit: string, body: CompareResponse, checkedA
   const filesTruncated =
     files.length >= GITHUB_COMPARE_MAX_FILES || (changelog !== undefined && changelog.patch === undefined);
   const truncated = commitsTruncated || filesTruncated;
-  // When compare truncates commits (>250), changes[0] is commit #250, not main's HEAD.
+  // When compare truncates commits (>250), changes[0] is commit #250, not the target tag's commit.
   const latest = commitsTruncated ? undefined : changes[0];
   return {
     checkedAt,
@@ -162,8 +145,82 @@ export function runUpdateCheck(opts: { fetchImpl?: FetchLike; force?: boolean } 
   return inFlight;
 }
 
+async function fetchLatestUpdate(
+  fetchGitHub: (path: string) => Promise<Response>,
+  info: ReturnType<typeof buildInfo>,
+  checkedAt: string,
+): Promise<UpdateCheckResult> {
+  const commit = info.commit!;
+  const rateOrStatus = (status: number): UpdateCheckResult => ({
+    checkedAt,
+    commit,
+    state: "unreachable",
+    error: status === 403 || status === 429 ? "GitHub rate limit" : `GitHub answered ${status}`,
+  });
+
+  const relRes = await fetchGitHub("releases?per_page=20");
+  if (!relRes.ok) return rateOrStatus(relRes.status);
+
+  const releases = (await relRes.json()) as GitHubRelease[];
+  const agg = aggregateReleases(Array.isArray(releases) ? releases : [], {
+    currentVersion: info.version,
+    currentDate: info.date,
+  });
+  if (!agg || !agg.latest.tag_name) {
+    return { checkedAt, commit, state: "up-to-date" };
+  }
+
+  const tag = agg.latest.tag_name;
+  const releaseUrl = agg.latest.html_url ?? undefined;
+  const releaseDate = agg.latest.published_at ?? undefined;
+  const res = await fetchGitHub(`compare/${commit}...${encodeURIComponent(tag)}`);
+  if (res.status === 404) {
+    // GitHub doesn't know this commit: a fork or a local change.
+    return { checkedAt, commit, state: "custom" };
+  }
+  if (!res.ok) return rateOrStatus(res.status);
+
+  const result = interpretCompare(commit, (await res.json()) as CompareResponse, checkedAt, {
+    treatBehindAsUpToDate: true,
+  });
+  if (result.state === "up-to-date") {
+    result.latestVersion = tag;
+    if (releaseUrl) result.releaseUrl = releaseUrl;
+    if (releaseDate) result.latestDate = releaseDate;
+    return result;
+  }
+  if (result.state !== "available") return result;
+
+  if (!result.latestCommit) {
+    try {
+      const headRes = await fetchGitHub(`commits/${encodeURIComponent(tag)}`);
+      if (headRes.ok) {
+        const head = (await headRes.json()) as CompareCommit;
+        if (typeof head.sha === "string" && COMMIT_SHA_RE.test(head.sha)) {
+          result.latestCommit = head.sha;
+          const headDate = head.commit?.committer?.date ?? head.commit?.author?.date;
+          if (headDate) result.latestDate = headDate;
+        }
+      }
+    } catch {
+      // Keep the truncated compare result even if fetching the tag commit fails.
+    }
+  }
+  result.latestVersion = tag;
+  if (releaseDate) result.latestDate = releaseDate;
+  if (releaseUrl) result.releaseUrl = releaseUrl;
+  result.releasesAhead = agg.releasesAhead;
+  result.hasSecurity = agg.hasSecurity;
+  if (agg.highlights.length > 0) result.highlights = agg.highlights;
+  if (!result.upgradeNotes && agg.releaseUpgradeNotes) {
+    result.upgradeNotes = agg.releaseUpgradeNotes;
+  }
+  return result;
+}
+
 async function doCheck({ fetchImpl, force }: { fetchImpl?: FetchLike; force?: boolean }): Promise<UpdateCheckResult | null> {
-  const commit = buildInfo().commit;
+  const info = buildInfo();
+  const commit = info.commit;
   if (!commit || !updateCheckAllowed()) return null;
   if (!force && !settingsDao.get().updateCheckEnabled) return null;
   const checkedAt = new Date().toISOString();
@@ -179,37 +236,10 @@ async function doCheck({ fetchImpl, force }: { fetchImpl?: FetchLike; force?: bo
       signal: AbortSignal.timeout(TIMEOUT_MS),
       ...(proxy ? { proxy } : {}),
     });
+
   let result: UpdateCheckResult;
   try {
-    const res = await fetchGitHub(`compare/${commit}...${UPDATE_BRANCH}`);
-    if (res.status === 404) {
-      // GitHub doesn't know this commit: a fork or a local change.
-      result = { checkedAt, commit, state: "custom" };
-    } else if (!res.ok) {
-      result = {
-        checkedAt,
-        commit,
-        state: "unreachable",
-        error: res.status === 403 || res.status === 429 ? "GitHub rate limit" : `GitHub answered ${res.status}`,
-      };
-    } else {
-      result = interpretCompare(commit, (await res.json()) as CompareResponse, checkedAt);
-      if (result.state === "available" && !result.latestCommit) {
-        try {
-          const headRes = await fetchGitHub(`commits/${UPDATE_BRANCH}`);
-          if (headRes.ok) {
-            const head = (await headRes.json()) as CompareCommit;
-            if (typeof head.sha === "string" && COMMIT_SHA_RE.test(head.sha)) {
-              result.latestCommit = head.sha;
-              const headDate = head.commit?.committer?.date ?? head.commit?.author?.date;
-              if (headDate) result.latestDate = headDate;
-            }
-          }
-        } catch {
-          // Keep the truncated compare result even if fetching HEAD fails.
-        }
-      }
-    }
+    result = await fetchLatestUpdate(fetchGitHub, info, checkedAt);
   } catch (err) {
     const name = err instanceof Error ? err.name : "";
     result = {
