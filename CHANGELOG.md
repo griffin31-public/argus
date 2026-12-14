@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Report engine:** rows of a YAML report's `readEach` that ask for the same path now share one Graph request, so per-row reads stay bounded by distinct objects (for example one owners read per app, however many detections it has).
+
 ## [0.7.0] — 2026-12-13
 
 **Before upgrading from 0.6.3**, stop the app and worker and back up the database, configuration,
