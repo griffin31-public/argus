@@ -60,9 +60,9 @@ const VARIANTS = {
     tid: "drift",
     name: "Drift Monitoring",
     appName: DRIFT_APP.defaultAppName,
-    workspaceHref: "/dashboard",
-    workspaceLabel: "Open Dashboard →",
-    doneLabel: "Open Dashboard →",
+    workspaceHref: "/drift",
+    workspaceLabel: "Open Drift →",
+    doneLabel: "Open Drift →",
     scopeNote:
       "The app can create and update Microsoft's configuration monitors and snapshots (ConfigurationMonitoring.ReadWrite.All). Everything else it gets is read-only: what the drift packs need to read, plus sign-in and audit logs to explain a change. It never changes a tenant setting.",
     permissionsNote: "The Drift Monitoring app manages configuration monitors and reads everything else.",
@@ -149,9 +149,8 @@ export function DedicatedIntegration({
   const [replaceApp, setReplaceApp] = useState(false);
   const [scopeMode, setScopeMode] = useState<"all" | "active">("all");
   const [advAuthMode, setAdvAuthMode] = useState<"certificate" | "secret">("certificate");
-  // Drift only: run on the Reporting app or on its own app.
+  // Drift only: true when provisioned alongside Reporting in Initial Setup.
   const [driftAppChoice, setDriftAppChoice] = useState<"reporting" | "dedicated" | null>(null);
-  const [savingChoice, setSavingChoice] = useState(false);
   const shared = variant === "drift" && driftAppChoice === "reporting";
 
   const [status, setStatus] = useState<ConnStatus>("disconnected");
@@ -322,26 +321,6 @@ export function DedicatedIntegration({
     }
   }
 
-  async function chooseDriftApp(app: "reporting" | "dedicated") {
-    setSavingChoice(true);
-    try {
-      const res = await fetch(`/api/integrations/${PROVIDER}/app`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ app }),
-      });
-      const body = await res.json();
-      if (!body.success) {
-        toast.push(body.error?.message ?? "Could not change the app", "danger");
-        return;
-      }
-      setTestResult(null);
-      await refreshPage();
-    } finally {
-      setSavingChoice(false);
-    }
-  }
-
   async function grantMissing() {
     setGranting(true);
     try {
@@ -354,7 +333,11 @@ export function DedicatedIntegration({
         });
         await refreshState();
       } else {
-        setTestResult({ ok: false, message: body.error?.message ?? "Grant failed" });
+        const msg = String(body.error?.message ?? "Grant failed");
+        const hint = msg.includes("Insufficient privileges") || msg.includes("AppRoleAssignment.ReadWrite.All")
+          ? " Re-deploy via One-Click Setup (or run the setup script) as a Global Administrator to grant missing scopes."
+          : "";
+        setTestResult({ ok: false, message: `${msg}${hint}` });
       }
     } finally {
       setGranting(false);
@@ -471,26 +454,6 @@ export function DedicatedIntegration({
           </p>
           )}
             <div className="space-y-4 p-5">
-              {variant === "drift" && driftAppChoice && (
-                <div className="max-w-sm space-y-1">
-                  <Label htmlFor="drift-app-choice">Run drift on</Label>
-                  <Select
-                    id="drift-app-choice"
-                    value={driftAppChoice}
-                    disabled={savingChoice || Boolean(deploySession && ["awaiting_login", "running"].includes(deploySession.phase))}
-                    onChange={(e) => void chooseDriftApp(e.target.value as "reporting" | "dedicated")}
-                    data-testid="drift-app-choice"
-                  >
-                    <option value="reporting">The Microsoft 365 Reporting app</option>
-                    <option value="dedicated">Its own Drift Monitoring app</option>
-                  </Select>
-                  <p className="text-xs text-fg-muted">
-                    {shared
-                      ? "One app to manage. The Reporting app also gets ConfigurationMonitoring.ReadWrite.All, so every report token can manage configuration monitors."
-                      : "Least privilege: a separate Entra app with its own certificate holds the configuration-monitoring scope."}
-                  </p>
-                </div>
-              )}
               <h3 className="text-sm font-semibold text-fg">{configured ? "Manage connection" : "Set up connection"}</h3>
               {configured && !deploySession ? (
                 <div className="space-y-4">

@@ -25,6 +25,8 @@ import {
 import { cn } from "@/lib/utils";
 import { HighRiskBadge, HighRiskNote } from "@/components/high-risk";
 import { CatalogAgents, agentTemplateMatches, type CatalogAgentTemplate } from "@/components/agents/catalog-agents";
+import { CatalogDriftPacks, driftPackMatches } from "@/components/drift/catalog-drift-packs";
+import type { DriftPackView } from "@/services/drift/overview";
 import { ConnectStep } from "@/components/setup-card/connect-step";
 import {
   CATALOG_CATEGORIES,
@@ -236,6 +238,7 @@ export function CatalogClient({
   firstInvestigation = false,
   quarantinedCount = 0,
   agents = null,
+  drift = null,
 }: {
   reports: CatalogReport[];
   initialJobsByReport?: Record<string, CatalogJobRef[]>;
@@ -253,6 +256,11 @@ export function CatalogClient({
     templates: CatalogAgentTemplate[];
     addedByTemplate: Record<string, { id: string; name: string }[]>;
   } | null;
+  /** Drift packs shown in the Drift tab and in Everything. */
+  drift?: {
+    configured: boolean;
+    packs: DriftPackView[];
+  } | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -260,8 +268,9 @@ export function CatalogClient({
   const [query, setQuery] = useState("");
   const [typeView, setTypeFilterState] = useState<CatalogTypeView>(initialType);
   const agentView = typeView === "agent";
-  /** Item filtering ignores the Investigations view (templates render on their own). */
-  const typeFilter: CatalogTypeFilter = agentView ? "all" : typeView;
+  const driftView = typeView === "drift";
+  /** Item filtering ignores dedicated sections (Drift packs & Investigations). */
+  const typeFilter: CatalogTypeFilter = agentView || driftView ? "all" : typeView;
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [serviceFilter, setServiceFilter] = useState<string>("all");
   const [originFilter, setOriginFilter] = useState<"all" | CatalogOrigin>("all");
@@ -384,7 +393,11 @@ export function CatalogClient({
     () => (agents?.templates ?? []).filter((t) => agentTemplateMatches(t, query)),
     [agents, query],
   );
-  const visiblePacks = agentView ? [] : typeFilter === "all" ? packs : packs.filter((p) => p.type === typeFilter);
+  const driftMatches = useMemo(
+    () => (drift?.packs ?? []).filter((p) => driftPackMatches(p, query)),
+    [drift, query],
+  );
+  const visiblePacks = agentView || driftView ? [] : typeFilter === "all" ? packs : packs.filter((p) => p.type === typeFilter);
   const activePack = activePackKey ? packs.find((p) => p.key === activePackKey) ?? null : null;
 
   const hasPreviewItems = useMemo(() => items.some((i) => i.maturity === "preview"), [items]);
@@ -677,6 +690,9 @@ export function CatalogClient({
             { id: "all" as CatalogTypeView, label: "Everything", count: counts.types.all },
             { id: "report" as CatalogTypeView, label: TYPE_META.report.plural, count: counts.types.report },
             { id: "automation" as CatalogTypeView, label: TYPE_META.automation.plural, count: counts.types.automation },
+            ...(drift && drift.packs.length > 0
+              ? [{ id: "drift" as CatalogTypeView, label: "Drift packs", count: drift.packs.length }]
+              : []),
             ...(agents && (agents.aiEnabled || agentView)
               ? [{ id: "agent" as CatalogTypeView, label: "AI investigations", count: agents.templates.length }]
               : []),
@@ -688,14 +704,20 @@ export function CatalogClient({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={agentView ? "Search investigations…" : "Search reports and automations…"}
+            placeholder={
+              agentView
+                ? "Search investigations…"
+                : driftView
+                  ? "Search drift packs…"
+                  : "Search reports, automations, and drift packs…"
+            }
             aria-label="Search the catalog"
             data-testid="catalog-search"
             className="w-full"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {!agentView && (
+          {!agentView && !driftView && (
             <>
               <Select
                 aria-label="Category"
@@ -777,7 +799,7 @@ export function CatalogClient({
           )}
         </div>
 
-        {!agentView && (
+        {!agentView && !driftView && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-fg-muted">
             <span className="font-mono" data-testid="catalog-count">
               {filtered.length === items.length ? `${items.length} items` : `${filtered.length} of ${items.length} items`}
@@ -829,6 +851,22 @@ export function CatalogClient({
       <div className="mt-4 min-w-0">
           {agentView && agents ? (
             <CatalogAgents firstRun={firstInvestigation} aiEnabled={agents.aiEnabled} templates={agentMatches} addedByTemplate={agents.addedByTemplate} />
+          ) : driftView && drift ? (
+            driftMatches.length === 0 ? (
+              <EmptyState
+                title="No drift packs match"
+                hint="Try clearing the search query to see every drift pack."
+                action={
+                  query.trim() ? (
+                    <Button variant="outline" size="sm" onClick={() => setQuery("")} data-testid="clear-filters">
+                      Clear search
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <CatalogDriftPacks configured={drift.configured} packs={driftMatches} />
+            )
           ) : (
           <>
       {filtered.length === 0 ? (
@@ -964,7 +1002,12 @@ export function CatalogClient({
           </div>
         </div>
       )}
-          {!agentView && agents?.aiEnabled && agentMatches.length > 0 && (
+          {!agentView && !driftView && typeFilter === "all" && drift && driftMatches.length > 0 && !anyFilter && (
+            <div className="mt-6">
+              <CatalogDriftPacks heading configured={drift.configured} packs={driftMatches} />
+            </div>
+          )}
+          {!agentView && !driftView && agents?.aiEnabled && agentMatches.length > 0 && (
             <div className="mt-6">
               <CatalogAgents heading aiEnabled templates={agentMatches} addedByTemplate={agents.addedByTemplate} />
             </div>

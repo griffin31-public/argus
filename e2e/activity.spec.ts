@@ -1,13 +1,14 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Activity — unified runs, logs and events", () => {
-  test("sidebar: Menu (Dashboard, Jobs, Alerts, Catalog) then Tenant, Activity last (Investigations only once AI is on)", async ({ page }) => {
+  test("sidebar: Menu (Dashboard, Jobs, Drift, Alerts, Catalog) then Tenant, Activity last (Investigations only once AI is on)", async ({ page }) => {
     await page.goto("/dashboard");
     const aside = page.locator("aside").first();
     const links = aside.locator("nav a");
     await expect(links).toHaveText([
       "Dashboard",
       "Jobs",
+      "Drift",
       "Alerts",
       "Catalog",
       "Integrations",

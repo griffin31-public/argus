@@ -256,5 +256,7 @@ describe("pairing + type param", () => {
     expect(parseCatalogTypeParam("bogus")).toBe("all");
     expect(parseCatalogTypeParam("agents")).toBe("agent");
     expect(parseCatalogTypeParam("investigation")).toBe("agent");
+    expect(parseCatalogTypeParam("drift")).toBe("drift");
+    expect(parseCatalogTypeParam("drifts")).toBe("drift");
   });
 });

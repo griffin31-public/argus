@@ -59,6 +59,8 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard", label: "Dashboard", icon: IconDashboard },
       // Every configured report, automation and future scheduled check.
       { href: "/jobs", label: "Jobs", icon: IconJobs, also: ["/automations"] },
+      // Security configuration drift: plain-English review queue and baseline watch.
+      { href: "/drift", label: "Drift", icon: IconShield, testId: "drift" },
       // Who gets email, and when.
       { href: "/alerts", label: "Alerts", icon: IconBell, testId: "alerts" },
       // One catalog for read-only reports and tenant-changing automations.

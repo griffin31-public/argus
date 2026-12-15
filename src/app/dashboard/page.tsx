@@ -4,6 +4,8 @@ import { TrendPanel } from "@/components/dashboard/trend-panel";
 import { ComingUp, NeedsALook } from "@/components/dashboard/panels";
 import { kpiTrends, comingUp, needsAttention } from "@/services/dashboard";
 import { loadWorkItems } from "@/services/work-items-loader";
+import { driftItemsDao, driftPacksDao } from "@/db/dao/drift";
+import { humanizeDriftItem } from "@/lib/drift-human";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +15,8 @@ export default function DashboardPage() {
 
   const activeJobs = cards.filter((c) => c.status === "active").length;
   const attention = isBuild ? [] : needsAttention(cards);
+  const drifts = isBuild ? [] : driftItemsDao.listOpen(10).map(humanizeDriftItem);
+  const driftActive = isBuild ? false : driftPacksDao.enabled().length > 0;
 
   return (
     <AppShell
@@ -30,7 +34,7 @@ export default function DashboardPage() {
         )
       }
     >
-      {cards.length === 0 ? (
+      {cards.length === 0 && drifts.length === 0 && !driftActive ? (
         <EmptyState
           title="No jobs yet"
           hint="Add a report or an automation from the Catalog."
@@ -42,7 +46,7 @@ export default function DashboardPage() {
         />
       ) : (
         <div className="space-y-6" data-testid="dashboard-pulse">
-          <NeedsALook items={attention} activeJobs={activeJobs} />
+          <NeedsALook items={attention} activeJobs={activeJobs} drifts={drifts} driftActive={driftActive} />
           <TrendPanel trends={isBuild ? [] : kpiTrends(cards)} now={new Date().toISOString()} />
           <ComingUp items={comingUp(cards, 5)} />
         </div>
