@@ -85,3 +85,9 @@ export function closeDb(): void {
   sqlite = null;
   db = null;
 }
+
+/** Keep the Bun-only driver outside the Next build graph, as for getDb(). */
+export function openSnapshot(path: string): BunDatabase {
+  const { Database } = runtimeRequire(["bun", "sqlite"].join(":")) as typeof import("bun:sqlite");
+  return new Database(path, { readonly: true, create: false });
+}
