@@ -1,6 +1,7 @@
 import type { DriftBaseline, DriftBaselineResource, DriftItem, DriftPropertyDiff } from "@/db/schema";
 import type { DriftPack } from "@/plugins/yaml-drift-packs";
 import type { BarTone } from "@/lib/work-items";
+import type { DriftOverview, DriftPackView } from "@/services/drift/overview";
 
 export interface HumanDriftItem {
   id: string;
@@ -367,21 +368,21 @@ export function summarizeWatchedGroups(
           description: resources.length
             ? `Watches your ${compCount} Windows, macOS, iOS, and Android compliance policies`
             : "Watches Windows, macOS, iOS, and Android compliance policies",
-          cadence: "Every 6h",
+          cadence: "Every 6h (Microsoft)",
           countLabel: resources.length ? `${compCount} policies` : "Ready",
         },
         {
           id: "intune-av",
           title: "Defender Antivirus, ASR & EDR",
           description: "Watches antivirus baselines, attack surface reduction rules, and EDR onboarding",
-          cadence: "Every 6h",
+          cadence: "Every 6h (Microsoft)",
           countLabel: resources.length ? `${avCount} profiles` : "Ready",
         },
         {
           id: "intune-mam",
           title: "Mobile app protection",
           description: "Watches iOS and Android corporate data containment policies",
-          cadence: "Every 6h",
+          cadence: "Every 6h (Microsoft)",
           countLabel: resources.length ? `${mamCount} policies` : "Ready",
         },
       ];
@@ -406,21 +407,21 @@ export function summarizeWatchedGroups(
           id: "exo-threat",
           title: "Anti-phish, spam, malware & Safe Links",
           description: "Watches Exchange Online Protection and Defender for Office 365 policies",
-          cadence: "Every 6h",
+          cadence: "Every 6h (Microsoft)",
           countLabel: resources.length ? `${threatCount} policies` : "Ready",
         },
         {
           id: "exo-flow",
           title: "Mail-flow rules & transport config",
           description: "Watches mail routing rules and tenant-wide transport restrictions",
-          cadence: "Every 6h",
+          cadence: "Every 6h (Microsoft)",
           countLabel: resources.length ? `${flowCount} rules` : "Ready",
         },
         {
           id: "exo-domains",
           title: "Domains & DKIM signing",
           description: "Watches accepted/remote domains, forwarding defaults, and DKIM keys",
-          cadence: "Every 6h",
+          cadence: "Every 6h (Microsoft)",
           countLabel: resources.length ? `${domCount} settings` : "Ready",
         },
       ];
@@ -434,21 +435,21 @@ export function summarizeWatchedGroups(
           id: "teams-ext",
           title: "External federation & guest access",
           description: "Watches who outside your org can message, call, or join Teams meetings",
-          cadence: "Every 6h",
+          cadence: "Every 6h (Microsoft)",
           countLabel: resources.length ? `${extCount} settings` : "Ready",
         },
         {
           id: "teams-meet",
           title: "Meetings & messaging safety",
           description: "Watches lobby bypass, recording, chat deletion, and messaging controls",
-          cadence: "Every 6h",
+          cadence: "Every 6h (Microsoft)",
           countLabel: resources.length ? `${meetCount} policies` : "Ready",
         },
         {
           id: "teams-apps",
           title: "Teams app permissions",
           description: "Watches third-party and custom Teams app permission rules",
-          cadence: "Every 6h",
+          cadence: "Every 6h (Microsoft)",
           countLabel: resources.length ? `${appCount} policies` : "Ready",
         },
       ];
@@ -469,21 +470,21 @@ export function summarizeWatchedGroups(
           id: "purview-dlp",
           title: "Data Loss Prevention (DLP)",
           description: "Watches DLP compliance policies and rule scopes across M365",
-          cadence: "Every 6h",
+          cadence: "Every 6h (Microsoft)",
           countLabel: resources.length ? `${dlpCount} rules` : "Ready",
         },
         {
           id: "purview-ret",
           title: "Retention & audit logging",
           description: "Watches compliance retention boundaries and unified audit settings",
-          cadence: "Every 6h",
+          cadence: "Every 6h (Microsoft)",
           countLabel: resources.length ? `${retCount} policies` : "Ready",
         },
         {
           id: "purview-labels",
           title: "Sensitivity labels & protection alerts",
           description: "Watches published sensitivity labels and security protection alerts",
-          cadence: "Every 6h",
+          cadence: "Every 6h (Microsoft)",
           countLabel: resources.length ? `${lblCount} items` : "Ready",
         },
       ];
@@ -508,21 +509,21 @@ export function summarizeWatchedGroups(
         description: resources.length
           ? `Watches your ${caCount} Conditional Access policies and ${locCount} trusted locations`
           : "Watches Conditional Access policies and trusted network locations",
-        cadence: "Every 6h",
+        cadence: "Every 30m · 6h (Microsoft)",
         countLabel: resources.length ? `${caCount + locCount} rules` : "Ready",
       },
       {
         id: "auth-methods",
         title: "Authentication & Security Defaults",
         description: "Watches MFA methods, passwordless rules, and Security Defaults",
-        cadence: "Every 6h",
+        cadence: "Every 30m · 6h (Microsoft)",
         countLabel: resources.length ? `${authCount} policies` : "Ready",
       },
       {
         id: "tenant-security",
         title: "Tenant & guest security",
         description: "Watches tenant creation limits, guest invites, and external trust",
-        cadence: "Every 6h",
+        cadence: "Every 6h (Microsoft)",
         countLabel: resources.length ? `${tenantCount} policies` : "Ready",
       },
     ];
@@ -668,4 +669,28 @@ export function formatElapsedSince(iso: string, nowMs: number): string {
   const min = Math.floor(sec / 60);
   const rem = sec % 60;
   return `${min}m ${rem}s`;
+}
+
+export interface JobsDriftState {
+  configured: boolean;
+  lastCheckedAt: string | null;
+  packs: DriftPackView[];
+  openCountByPack: Record<string, number>;
+}
+
+/** Extract active/paused/bootstrapping Drift monitors and open finding counts for /jobs. */
+export function toJobsDriftState(overview: DriftOverview): JobsDriftState {
+  const packs = overview.packs.filter((p) => p.enabled || p.baseline !== null || Boolean(p.snapshot));
+  const openCountByPack: Record<string, number> = {};
+  for (const item of overview.items) {
+    if (item.status === "open") {
+      openCountByPack[item.packId] = (openCountByPack[item.packId] ?? 0) + 1;
+    }
+  }
+  return {
+    configured: overview.configured,
+    lastCheckedAt: overview.lastCheckedAt,
+    packs,
+    openCountByPack,
+  };
 }

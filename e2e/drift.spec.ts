@@ -110,13 +110,9 @@ test.describe("Security Drift portal and triage UX", () => {
 
     await page.goto("/drift");
     await expect(page.getByTestId("drift-workspace")).toBeVisible();
-    await page.getByTestId("drift-toggle-watched").click();
-    await expect(page.getByTestId("drift-watched-panel")).toBeVisible();
-    await expect(page.getByText("Plus 143 built-in Entra role definitions")).toBeVisible();
+    await expect(page.getByTestId("drift-manage-jobs")).toHaveAttribute("href", "/jobs?tab=drift");
 
-    // Verify navigation and drawer layout when items come from API reload via Check now or tab switch
     await page.route("**/api/drift/check", (route) => route.fulfill({ json: { success: true, data: { checkedPacks: 1, openCount: 1 } } }));
-    await page.getByTestId("drift-toggle-watched").click();
     await page.getByTestId("drift-check-now").click();
 
     await expect(page.getByTestId("drift-item-row")).toContainText("Sign-in rule turned off: MFA for partners");
@@ -129,6 +125,65 @@ test.describe("Security Drift portal and triage UX", () => {
 
     await page.getByTestId("drift-action-ignore").click();
     await expect(page.getByTestId("drift-tab-open")).toContainText("Needs review (0)");
+  });
+
+  test("Jobs hosts Drift monitors tab and opens What's watched + baseline actions in SidePanel", async ({ page }) => {
+    const overview = {
+      configured: true,
+      appChoice: "reporting",
+      provisionedWithReporting: true,
+      lastCheckedAt: "2026-12-15T10:00:00.000Z",
+      counts: { open: 1, accepted: 0, ignored: 0, reverted: 0, all: 1 },
+      packs: [
+        {
+          id: "identity-core",
+          name: "Identity core",
+          description: "Conditional Access, sign-in methods, tenant security, admin roles.",
+          workload: "entra",
+          workloadLabel: "Entra ID",
+          setupNote: null,
+          severity: "high",
+          enabled: true,
+          monitorId: "mon-1",
+          baseline: {
+            version: 1,
+            resourceCount: 165,
+            approvedBy: "admin",
+            approvedAt: "2026-12-15T09:00:00.000Z",
+          },
+          watched: {
+            groups: [
+              {
+                id: "signin-rules",
+                title: "Sign-in & MFA rules",
+                description: "Watches your 3 Conditional Access policies and 4 trusted locations",
+                cadence: "Every 30m · 6h (Microsoft)",
+                countLabel: "7 rules",
+              },
+            ],
+            roleDefinitionsCount: 143,
+          },
+          watchTypes: ["microsoft.entra.conditionalaccesspolicy"],
+          snapshot: null,
+        },
+      ],
+      items: [{ id: "d1", packId: "identity-core", status: "open" }],
+    };
+
+    await page.route("**/api/drift", (route) => route.fulfill({ json: { success: true, data: overview } }));
+    await page.goto("/jobs?tab=drift");
+    await expect(page.getByTestId("jobs-tab-drift")).toBeVisible();
+    const row = page.getByTestId("drift-job-row-identity-core");
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("Every 30m · 6h (Microsoft)");
+
+    await row.click();
+    const drawer = page.getByTestId("drift-monitor-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByTestId("drift-drawer-update-baseline")).toBeVisible();
+    await expect(drawer.getByTestId("drift-drawer-toggle")).toHaveText("Pause");
+    await expect(drawer).toContainText("Plus 143 built-in Entra role definitions");
+    await expect(drawer.getByTestId("drift-drawer-open-inbox")).toHaveAttribute("href", "/drift");
   });
 
   test("Catalog surfaces Drift packs tab and detail drawer with collapsed technical details", async ({ page }) => {

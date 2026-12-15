@@ -185,7 +185,7 @@ export function CatalogDriftPacks({
                       {learning
                         ? "Saving starting settings"
                         : isActive
-                          ? "Watches every 30m / 6h"
+                          ? "Active in Jobs"
                           : "Auto-baselines on turn on"}
                     </span>
                   </span>
@@ -201,12 +201,12 @@ export function CatalogDriftPacks({
                     </Link>
                   ) : learning || isActive ? (
                     <Link
-                      href="/drift"
+                      href="/jobs?tab=drift"
                       onClick={(e) => e.stopPropagation()}
-                      data-testid={`catalog-drift-open-${pack.id}`}
+                      data-testid={`catalog-drift-manage-${pack.id}`}
                       className="inline-flex items-center gap-1 font-medium text-fg-muted transition-colors hover:text-primary-press group-hover:text-primary-press"
                     >
-                      <span>Open Drift</span>
+                      <span>Manage in Jobs</span>
                       <span className="transition-transform duration-150 group-hover:translate-x-0.5">→</span>
                     </Link>
                   ) : isAdmin ? (
@@ -242,8 +242,8 @@ export function CatalogDriftPacks({
           testId="catalog-drift-drawer"
           footer={
             <PanelActions onCancel={() => setSelectedId(null)} cancelLabel="Close">
-              <LinkButton href="/drift" variant="outline" size="sm">
-                Open Drift
+              <LinkButton href={selected.enabled || selected.baseline ? "/jobs?tab=drift" : "/drift"} variant="outline" size="sm">
+                {selected.enabled || selected.baseline ? "Manage in Jobs" : "Open Drift"}
               </LinkButton>
               {configured && isAdmin && !(selected.enabled && selected.baseline) && (
                 <Button

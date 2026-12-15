@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 import { ACTIVE_SNAPSHOT_STATUSES, formatElapsedSince, type HumanDriftItem } from "@/lib/drift-human";
 import type { DriftOverview } from "@/services/drift/overview";
 import { DriftDrawer } from "./drift-drawer";
-import { WatchedPanel } from "./watched-panel";
 
 type StatusTab = "open" | "accepted" | "ignored" | "reverted" | "all";
 
@@ -29,9 +28,6 @@ export function DriftClient({ initial }: { initial: DriftOverview }) {
   const isAdmin = me?.role === "admin";
 
   const [data, setData] = useState<DriftOverview>(initial);
-  const [view, setView] = useState<"changes" | "watched">(
-    params.get("tab") === "watched" ? "watched" : "changes",
-  );
   const [tab, setTab] = useState<StatusTab>("open");
   const [selectedId, setSelectedId] = useState<string | null>(() => params.get("item"));
   const [checking, setChecking] = useState(false);
@@ -137,15 +133,9 @@ export function DriftClient({ initial }: { initial: DriftOverview }) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setView(view === "watched" ? "changes" : "watched")}
-            data-testid="drift-toggle-watched"
-          >
-            {view === "watched" ? "View changes" : "What's watched"}
-          </Button>
+          <LinkButton href="/jobs?tab=drift" variant="outline" size="sm" data-testid="drift-manage-jobs">
+            Manage monitors in Jobs →
+          </LinkButton>
           {isAdmin && data.configured && hasBaseline && (
             <Button
               type="button"
@@ -170,20 +160,12 @@ export function DriftClient({ initial }: { initial: DriftOverview }) {
       {!data.configured ? (
         <EmptyState
           title="Drift Monitoring is not connected yet"
-          hint="Connect Microsoft 365 with Drift Monitoring permissions in Integrations to start watching your Entra security setup."
+          hint="Connect Microsoft 365 with Drift Monitoring permissions in Integrations to start watching your security setup."
           action={
             <LinkButton href="/settings/integrations" variant="solid" size="sm">
               Open Integrations
             </LinkButton>
           }
-        />
-      ) : view === "watched" ? (
-        <WatchedPanel
-          packs={data.packs}
-          configured={data.configured}
-          isAdmin={isAdmin}
-          onUpdated={reload}
-          onBack={() => setView("changes")}
         />
       ) : !hasBaseline && data.items.length === 0 ? (
         learningSnap ? (
@@ -203,12 +185,12 @@ export function DriftClient({ initial }: { initial: DriftOverview }) {
           </Card>
         ) : (
           <EmptyState
-            title="Save your normal settings first"
-            hint="Argus hasn't saved a starting snapshot yet. Scan your current Entra ID settings so Argus knows what normal looks like."
+            title="No drift monitors turned on yet"
+            hint="Turn on a Drift pack in the Catalog so Argus learns your normal settings and starts watching."
             action={
-              <Button type="button" variant="solid" size="sm" onClick={() => setView("watched")} data-testid="drift-start-watched">
-                Choose what&apos;s watched
-              </Button>
+              <LinkButton href="/catalog?type=drift" variant="solid" size="sm" data-testid="drift-browse-catalog">
+                Browse drift packs in Catalog
+              </LinkButton>
             }
           />
         )
