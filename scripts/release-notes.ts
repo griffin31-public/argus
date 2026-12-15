@@ -34,9 +34,10 @@ const output = [
   "",
   "### Install or update",
   "",
-  "```bash",
-  "./install.sh update",
-  "```",
+  `For a local build, verify the [release checkout](https://github.com/griffin31-public/argus/blob/${tag}/INSTALL.md#install) first.`,
+  "",
+  "For existing installations, read every skipped release's upgrade notes. Run `./install.sh doctor` where supported.",
+  `Use the [manual bridge](https://github.com/griffin31-public/argus/blob/${tag}/INSTALL.md#manual-bridge) unless the exact upgrade path is qualified.`,
   "",
 ].join("\n");
 

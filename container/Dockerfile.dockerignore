@@ -33,3 +33,6 @@ test-results
 drizzle.config.ts
 .bun-version
 _project
+
+.argus-state
+.hermes

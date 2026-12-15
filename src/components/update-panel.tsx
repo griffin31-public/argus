@@ -280,10 +280,10 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   /** Argus stopped answering mid-update: it is restarting on the new version. */
   const [restarting, setRestarting] = useState(false);
   const target = useRef<string | undefined>(undefined);
-  const lastCommitRef = useRef<string | undefined>(initial?.check?.last?.latestCommit);
+  const lastCommitRef = useRef(selectionKey(initial));
 
   const apply = useCallback((v: UpdateView) => {
-    const nextCommit = v.check?.last?.latestCommit;
+    const nextCommit = selectionKey(v);
     if (nextCommit !== lastCommitRef.current) {
       lastCommitRef.current = nextCommit;
       setNotesRead(false);
@@ -380,12 +380,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   const latestDateLabel = formatBuildDate(last?.latestDate);
   const headerVersion = available && last?.latestVersion ? last.latestVersion : view.build.version;
   const headerDate = available ? latestDateLabel : ranDate;
-  const needsTerminal =
-    view.block === "no-updater" ||
-    view.block === "truncated" ||
-    view.block === "branch" ||
-    view.block === "custom" ||
-    view.block === "unknown-version";
+  const needsTerminal = view.block === "no-updater";
   const tracksLabel =
     view.build.branch && view.build.branch !== "HEAD" && view.build.branch !== "main"
       ? view.build.branch
@@ -418,7 +413,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
           variant="solid"
           data-testid="update-now"
           disabled={busy !== null || (!!notes && !notesRead)}
-          onClick={() => void act("update", { action: "update", notesRead, expectedCommit: last?.latestCommit })}
+          onClick={() => void act("update", { action: "update", notesRead, expectedCommit: last?.latestCommit, expectedVersion: last?.latestVersion, expectedNotesHash: last?.notesHash })}
         >
           {busy === "update" ? "Starting…" : failed ? "Try again" : "Update now"}
         </Button>
@@ -472,10 +467,10 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
               <StateSummary view={view} />
             ) : (
               <>
+                {(view.block === "manual-bridge" || view.block === "request-stale") && <StateSummary view={view} />}
                 {view.block === "truncated" && (
                   <p className="text-sm text-fg-2">
-                    GitHub truncated the change list because there are too many changes to summarize here. Run{" "}
-                    <code className="font-mono text-[13px]">./install.sh update</code> on the server so every upgrade note is shown.
+                    The change list or upgrade notes are incomplete. Review the GitHub Releases and follow the manual bridge in INSTALL.md.
                   </p>
                 )}
                 {last?.highlights && last.highlights.length > 0 ? (
@@ -534,7 +529,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
         <>
           {available && view.canUpdate && (
             <p className="text-[13px] text-fg-muted">
-              Builds while Argus runs, backs up the database ({migrationSummary}), and rolls back automatically if it doesn&apos;t come up.
+              Builds while Argus runs and backs up the database ({migrationSummary}). If recovery cannot be verified, service stays paused for manual inspection.
             </p>
           )}
 
@@ -583,7 +578,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
                 </label>
               )}
             </div>
-            {!needsTerminal && <CopyCommand compact />}
+            {view.canUpdate && <CopyCommand compact />}
           </div>
         </>
       )}
@@ -595,10 +590,13 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
 function StateSummary({ view }: { view: UpdateView }) {
   const text: Record<string, string | undefined> = {
     "up-to-date": "No newer stable release on GitHub.",
-    custom: "This install runs a commit that doesn't match GitHub releases, so Argus doesn't compare it.",
+    custom: "Built from a custom or unreleased commit, not a published GitHub Release, so automatic updates are skipped. Install a published release tag to track official updates.",
+    "manual-bridge": "This starting version needs a manual upgrade. See INSTALL.md.",
+    "request-stale": "An invalid or expired request is waiting. Inspect the host updater before trying again.",
+    incomplete: "Release history is incomplete. Check again before updating.",
     unreachable: `${view.check?.last?.error ?? "Couldn't reach GitHub"}. Argus tries again at the next check.`,
     "check-off": "Update check is off, so Argus doesn't ask GitHub whether a release is waiting.",
-    "unknown-version": "This image was built without install.sh, so Argus doesn't know which version it runs. Update with the command below.",
+    "unknown-version": "This image was built without install.sh, so Argus doesn't know which version it runs. Check the installation with ./install.sh doctor.",
     "not-checked": "Not checked yet. Press Check now to ask GitHub.",
   };
   if (view.block === "branch") {
@@ -610,4 +608,9 @@ function StateSummary({ view }: { view: UpdateView }) {
   }
   const msg = view.block ? text[view.block] : undefined;
   return msg ? <p className="text-sm text-fg-2">{msg}</p> : null;
+}
+
+function selectionKey(view: UpdateView | null | undefined) {
+  const last = view?.check?.last;
+  return [last?.latestCommit, last?.latestVersion, last?.notesHash].join(":");
 }

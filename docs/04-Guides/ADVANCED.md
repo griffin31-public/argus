@@ -25,7 +25,7 @@ bun run dev:isolated    # isolated dev → http://localhost:8101 (./data/argus-d
 
 ### Docker (manual Compose)
 
-There is no prebuilt image: `docker-compose.yml` builds `argus:local` from `container/Dockerfile` in the checkout. Data goes to the host folders `./data` and `./backups`, and the master key to `./secrets/argus_master_key` (a Compose secret). [container/README.md](../../container/README.md) explains each file and how to run the image without Compose.
+There is no prebuilt image: `docker-compose.yml` builds `argus-<project>:local` from `container/Dockerfile` in the checkout. Data goes to the host folders `./data` and `./backups`, and the master key to `./secrets/argus_master_key` (a Compose secret). [container/README.md](../../container/README.md) explains each file and how to run the image without Compose.
 
 ```bash
 cp .env.example .env

@@ -15,7 +15,8 @@ import {
   type JobRunPayload,
 } from "@/services/run-queue";
 import type { EnforceLease } from "@/services/automations/engine";
-import { ensureSchedulerStarted, stopScheduler } from "@/services/scheduler";
+import { held, acknowledgeDrain } from "./update/hold";
+import { ensureSchedulerStarted, stopScheduler, schedulerIdle } from "@/services/scheduler";
 
 /**
  * Run worker: claims rows from `run_queue`, runs them and keeps their lease
@@ -178,13 +179,17 @@ export async function tick(s: WorkerState = g.__argusWorker!): Promise<RunQueueI
       beat(s, now);
       runQueueDao.renew(s.held, s.id, LEASE_MS, now);
     }
+    if (held()) {
+      if (!s.active.size && !s.held.size && schedulerIdle()) acknowledgeDrain();
+      return [];
+    }
     const { requeued, failed } = runQueueDao.recoverExpired(now);
     if (requeued.length) {
       log("warn", `re-queued ${requeued.length} run(s) whose worker stopped`);
       recordLost(requeued, true);
     }
     if (failed.length) recordLost(failed, false);
-    while (!s.stopping) {
+    while (!s.stopping && !held()) {
       const item = runQueueDao.claim({ owner: s.id, leaseMs: LEASE_MS, caps: caps() });
       if (!item) break;
       claimed.push(item);
@@ -291,7 +296,7 @@ export function ensureBackgroundStarted(): void {
   // handler imported by a test (e.g. GET /api/health) must not start a worker
   // that drains other tests' queue rows. Next sets NEXT_RUNTIME in its server.
   if (role === "all" && !process.env.NEXT_RUNTIME) return;
-  ensureSchedulerStarted();
+  if (!held()) ensureSchedulerStarted();
   try {
     startWorker();
   } catch (err) {

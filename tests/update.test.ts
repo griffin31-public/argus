@@ -114,6 +114,7 @@ function mockGitHub(opts: {
   globalThis.fetch = (async (url: string | URL | Request) => {
     const u = String(url);
     calls.push(u);
+    if (u.includes("/contents/")) return Response.json([{from:"v0.7.0",to:"v0.7.1",layout:"stock-bind-v2"}]);
     if (u.includes("/releases")) {
       const r = opts.releases ?? { status: 200, body: [RELEASE_071] };
       return new Response(JSON.stringify(r.body), { status: r.status, headers: { "content-type": "application/json" } });
@@ -245,12 +246,49 @@ describe("interpretCompare", () => {
 });
 
 describe("runUpdateCheck", () => {
-  test("asks GitHub releases then compares this commit against the latest stable tag", async () => {
+  test("retains instructions from skipped releases and the diff, without authorizing a partial list", async () => {
+    const older = { ...RELEASE_071, tag_name: "v0.7.1", body: "**Upgrading:** Keep the recovery file." };
+    const newest = { ...RELEASE_071, tag_name: "v0.7.2" };
+    mockGitHub({ releases: { status: 200, body: [newest, older] } });
+    const last = await runUpdateCheck();
+    expect(last?.upgradeNotes).toContain("Keep the recovery file");
+    expect(last?.upgradeNotes).toContain("Operators become Viewers");
+    mockGitHub({ releases: { status: 200, body: [newest, { ...older, body: older.body + "x".repeat(6200) }] } });
+    expect((await runUpdateCheck())?.truncated).toBe(true);
+  });
+  test("pins the highest published stable version across pages before comparing", async () => {
+    const seen: string[] = [];
+    const result = await runUpdateCheck({ fetchImpl: async (url) => {
+      seen.push(url);
+      if (url.includes("/releases?")) return Response.json(url.endsWith("&page=2") ? [RELEASE_071] :
+        Array.from({ length: 20 }, (_, i) => ({ ...RELEASE_071, tag_name: `v0.6.${i}` })));
+      if (url.includes("/commits/")) return Response.json({ sha: NEW });
+      return Response.json(compareBody());
+    }});
+    expect(result?.latestVersion).toBe("v0.7.1");
+    expect(seen.at(-2)).toEndWith(`/compare/${OLD}...${NEW}`);
+  });
+  test("rejects a moved release or partial history", async () => {
+    for (const body of [[null], [RELEASE_071, RELEASE_071], [{ ...RELEASE_071, published_at: null }]]) {
+      mockGitHub({ releases: { status: 200, body } });
+      expect((await runUpdateCheck())?.state).toBe("incomplete");
+    }
+    mockGitHub({ commit: { status: 200, body: { sha: "d".repeat(40) } } });
+    expect((await runUpdateCheck())?.state).toBe("incomplete");
+  });
+  test("empty feed cannot certify the current version", async () => {
+    mockGitHub({ releases: { status: 200, body: [] } });
+    expect((await runUpdateCheck())?.state).toBe("incomplete");
+    expect(updateView(true).canUpdate).toBe(false);
+  });
+  test("compares against the resolved stable release SHA", async () => {
     const calls = mockGitHub({});
     const r = await runUpdateCheck();
     expect(calls).toEqual([
       "https://api.github.com/repos/griffin31-public/argus/releases?per_page=20",
-      `https://api.github.com/repos/griffin31-public/argus/compare/${OLD}...v0.7.1`,
+      "https://api.github.com/repos/griffin31-public/argus/commits/v0.7.1",
+      `https://api.github.com/repos/griffin31-public/argus/compare/${OLD}...${NEW}`,
+      `https://api.github.com/repos/griffin31-public/argus/contents/release/upgrade-paths.json?ref=${NEW}`,
     ]);
     expect(r?.state).toBe("available");
     expect(r?.latestVersion).toBe("v0.7.1");
@@ -290,8 +328,8 @@ describe("runUpdateCheck", () => {
     const r = await runUpdateCheck();
     expect(calls).toEqual([
       "https://api.github.com/repos/griffin31-public/argus/releases?per_page=20",
-      `https://api.github.com/repos/griffin31-public/argus/compare/${OLD}...v0.7.1`,
       "https://api.github.com/repos/griffin31-public/argus/commits/v0.7.1",
+      `https://api.github.com/repos/griffin31-public/argus/compare/${OLD}...${NEW}`,
     ]);
     expect(r?.truncated).toBe(true);
     expect(r?.latestCommit).toBe(NEW);
@@ -326,10 +364,10 @@ describe("host files", () => {
     expect(() => writeUpdateRequest("main", "rohi", updDir)).toThrow();
     expect(() => writeUpdateRequest("abc", "rohi", updDir)).toThrow();
     expect(() => writeUpdateRequest(NEW, "rohi", updDir, "main")).toThrow();
-    writeUpdateRequest(NEW, "rohi", updDir, "v0.7.1");
+    writeUpdateRequest(NEW, "rohi", updDir, "v0.7.1", "d".repeat(64), OLD);
     const path = join(updDir, "update-request.json");
     const body = JSON.parse(readFileSync(path, "utf8"));
-    expect(Object.keys(body).sort()).toEqual(["by", "requestedAt", "target", "version"]);
+    expect(Object.keys(body).sort()).toEqual(["by", "from", "id", "notesHash", "protocol", "requestedAt", "target", "version"]);
     expect(body.target).toBe(NEW);
     expect(body.version).toBe("v0.7.1");
     expect(statSync(path).mode & 0o777).toBe(0o640);
@@ -347,7 +385,7 @@ describe("host files", () => {
   });
   test("updater.json says the updater is set up", () => {
     expect(readUpdater(updDir).installed).toBe(false);
-    writeFileSync(join(updDir, "updater.json"), JSON.stringify({ unit: "argus-updater-1234abcd", installedAt: "x" }));
+    writeFileSync(join(updDir, "updater.json"), JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
     expect(readUpdater(updDir)).toMatchObject({ installed: true, unit: "argus-updater-1234abcd" });
     expect(readUpdateLog(updDir)).toBeNull();
   });
@@ -362,6 +400,19 @@ describe("blockReason", () => {
     status: null,
     requested: false,
   };
+  for (const [branch, state, installed, truncated, expected] of [
+    ["v0.7.1", "up-to-date", false, false, "up-to-date"],
+    ["v0.7.1", "available", false, false, "branch"],
+    ["v0.7.1", "available", true, false, "branch"],
+    ["HEAD", "available", false, false, "no-updater"],
+    ["HEAD", "available", true, false, undefined],
+    ["HEAD", "available", true, true, "truncated"],
+  ] as const) {
+    test(`eligibility: ${branch} ${state} installed=${installed} truncated=${truncated}`, () => {
+      expect(blockReason({ ...base, build: { ...base.build, branch }, updater: { installed },
+        last: { ...base.last, state, truncated } })).toBe(expected);
+    });
+  }
   test("nothing blocks an install on main with the updater and news", () => {
     expect(blockReason(base)).toBeUndefined();
   });
@@ -395,13 +446,15 @@ describe("/api/system/update", () => {
     expect((await route.GET(new Request("http://t/api/system/update?log=1", asViewer()))).status).toBe(403);
   });
   test("Update now waits for the notes tick, then asks the updater for the release commit", async () => {
-    writeFileSync(join(updDir, "updater.json"), JSON.stringify({ unit: "u" }));
+    writeFileSync(join(updDir, "updater.json"), JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
     mockGitHub({});
-    const noTick = await post({ action: "update" });
+    const last = await runUpdateCheck();
+    const approval={ expectedCommit: NEW, expectedVersion: "v0.7.1", expectedNotesHash: last?.notesHash };
+    const noTick = await post({ action: "update", ...approval });
     expect(noTick.status).toBe(400);
     expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
 
-    const res = await post({ action: "update", notesRead: true, expectedCommit: NEW });
+    const res = await post({ action: "update", notesRead: true, ...approval });
     expect(res.status).toBe(200);
     const req = JSON.parse(readFileSync(join(updDir, "update-request.json"), "utf8"));
     expect(req).toMatchObject({ target: NEW, version: "v0.7.1", by: "rohi" });
@@ -417,15 +470,15 @@ describe("/api/system/update", () => {
   test("Update now is refused without the updater, and when up to date", async () => {
     mockGitHub({});
     expect((await post({ action: "update", notesRead: true })).status).toBe(409);
-    writeFileSync(join(updDir, "updater.json"), JSON.stringify({ unit: "u" }));
+    writeFileSync(join(updDir, "updater.json"), JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
     mockGitHub({ compare: { status: 200, body: { status: "identical" } } });
     expect((await post({ action: "update", notesRead: true })).status).toBe(409);
     expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
   });
   test("Update now rejects stale expectedCommit and truncated compares", async () => {
-    writeFileSync(join(updDir, "updater.json"), JSON.stringify({ unit: "u" }));
+    writeFileSync(join(updDir, "updater.json"), JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
     mockGitHub({});
-    expect((await post({ action: "update", notesRead: true, expectedCommit: "c".repeat(40) })).status).toBe(409);
+    expect((await post({ action: "update", notesRead: true, expectedCommit: "c".repeat(40), expectedVersion:"v0.7.1",expectedNotesHash:"a".repeat(64) })).status).toBe(409);
     expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
 
     mockGitHub({ compare: { status: 200, body: { ...compareBody(), files: [{ filename: "CHANGELOG.md", status: "modified" }] } } });
@@ -439,7 +492,7 @@ describe("/api/system/update", () => {
     expect(settingsDao.get().updateCheckEnabled).toBe(false);
     expect((await post({ action: "check" })).status).toBe(409);
     expect((await post({ action: "setCheck", enabled: true })).status).toBe(200);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(4);
     process.env.ARGUS_UPDATE_CHECK = "off";
     expect((await post({ action: "setCheck", enabled: true })).status).toBe(409);
   });
@@ -451,4 +504,45 @@ describe("/api/system/update", () => {
     expect(res.headers.get("content-disposition")).toContain("argus-update.log");
     expect(await res.text()).toContain("Argus is updated");
   });
+});
+
+test("missing approved commit and changed notices cannot queue a release",async()=>{
+  writeFileSync(join(updDir,"updater.json"),JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
+  mockGitHub({});
+  expect((await post({action:"update",notesRead:true})).status).toBe(400);
+  expect((await post({action:"update",expectedCommit:NEW,expectedVersion:"v0.7.1",expectedNotesHash:"1".repeat(64),notesRead:true})).status).toBe(409);
+  expect(existsSync(join(updDir,"update-request.json"))).toBe(false);
+});
+test("registration protocol rejects malformed and old markers",()=>{
+  for(const value of [{},{unit:"u"},{unit:"argus-updater-1234abcd",protocol:2,installedAt:"x"}]){
+    writeFileSync(join(updDir,"updater.json"),JSON.stringify(value));
+    expect(readUpdater(updDir).installed).toBe(false);
+  }
+});
+test("request collision keeps original and request expiry does not spin indefinitely",async()=>{
+  const f=join(updDir,"update-request.json");
+  writeUpdateRequest(NEW,"first",updDir,"v0.7.1","e".repeat(64),OLD);
+  const raw=readFileSync(f,"utf8");
+  expect(()=>writeUpdateRequest(OLD,"next",updDir,"v0.7.2","e".repeat(64),NEW)).toThrow();
+  expect(readFileSync(f,"utf8")).toBe(raw);
+  const {pendingState}=await import("../src/services/update/host");
+  const time=Date.parse(JSON.parse(raw).requestedAt);
+  expect(pendingState(updDir,time+600_000)).toBe("pending");
+  expect(pendingState(updDir,time+601_000)).toBe("expired");
+  expect(pendingState(updDir,time-1)).toBe("invalid");
+  writeFileSync(f,"{}");
+  expect(updateView(true)).toMatchObject({block:"request-stale",requested:false,canUpdate:false});
+});
+
+test("missing qualified route leaves discovery visible but blocks the portal",async()=>{
+  writeFileSync(join(updDir,"updater.json"),JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
+  mockGitHub({});const mocked=globalThis.fetch;
+  globalThis.fetch=(async (url:string)=>url.includes("/contents/")?Response.json([]):mocked(url)) as typeof fetch;
+  expect((await runUpdateCheck())?.state).toBe("available");
+  expect(updateView(true)).toMatchObject({block:"manual-bridge",canUpdate:false});
+});
+
+test("malformed running status is not an infinite spinner",()=>{
+  writeFileSync(join(updDir,"update-status.json"),JSON.stringify({state:"running",startedAt:"invalid"}));
+  expect(readUpdateStatus(updDir)?.state).toBe("failed");
 });
