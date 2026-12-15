@@ -1,6 +1,6 @@
 import { requireRole } from "@/services/auth/identity";
 import { automationPoliciesDao, automationRunsDao } from "@/db/dao/automations";
-import { assertAutomationOfferable, getAutomation } from "@/services/automations/registry";
+import { getAutomation } from "@/services/automations/registry";
 import {
   addOrReplaceAutomationPolicy,
   removeAutomationPolicy,
@@ -59,9 +59,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     const raw = (await req.clone().json().catch(() => ({}))) as Record<string, unknown>;
     const patch = await parseBody(req, automationPolicyUpdateSchema);
     if (patch.automationType !== undefined && patch.automationType !== current.automationType) {
-      const target = getAutomation(patch.automationType);
-      if (!target) throw new ValidationError(missingAutomationMessage(patch.automationType), { automationType: "Unknown automation" });
-      assertAutomationOfferable(target);
+      if (!getAutomation(patch.automationType)) throw new ValidationError(missingAutomationMessage(patch.automationType), { automationType: "Unknown automation" });
     }
     // A policy whose automation is not in the catalog (deleted, or from another install) stays paused.
     const nextType = patch.automationType ?? current.automationType;

@@ -4,7 +4,6 @@ import { alertsDao } from "@/db/dao/alerts";
 import { automationPoliciesDao, automationRunsDao } from "@/db/dao/automations";
 import {
   AUTOMATION_SOLUTION_PACKS,
-  assertAutomationOfferable,
   defaultParamsForAutomation,
   getAutomation,
 } from "@/services/automations/registry";
@@ -72,7 +71,7 @@ export async function POST(req: Request) {
           continue;
         }
         const def = getAutomation(autoId);
-        if (!def || def.hidden) continue;
+        if (!def) continue;
         const row = automationPoliciesDao.create({
           name: def.name,
           description: def.description,
@@ -102,7 +101,6 @@ export async function POST(req: Request) {
     if (!def) {
       throw new ValidationError(`Unknown catalog automation: ${input.automationType}`);
     }
-    assertAutomationOfferable(def);
     const mergedParams = {
       ...defaultParamsForAutomation(def),
       ...input.params,

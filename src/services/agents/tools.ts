@@ -1,7 +1,7 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { getReport, listReports } from "@/services/reports/registry";
-import { getAutomation, listCatalogAutomations } from "@/services/automations/registry";
+import { getAutomation, listAutomations } from "@/services/automations/registry";
 import { agentProposalsDao } from "@/db/dao/agents";
 import type { AgentFinding, AgentStep } from "@/db/schema";
 import type { AgentGraphTransport } from "@/services/graph/agents-client";
@@ -101,14 +101,6 @@ export function agentRunnableReports() {
   return listReports().filter((r) => r.dataSource !== "usage-csv");
 }
 
-/**
- * Reports offered for new picks (form, templates, "any report"): runnable ones minus
- * retired (`hidden`) reports. A saved investigation that names a retired report still runs it.
- */
-export function agentOfferedReports() {
-  return agentRunnableReports().filter((r) => !r.hidden);
-}
-
 /** Reports run through the agents app; the transport has no CSV/batch, so usage reports fail with a clear error. */
 function reportTransport(t: AgentGraphTransport): GraphTransport {
   return { get: (path) => t.get(path) };
@@ -116,7 +108,7 @@ function reportTransport(t: AgentGraphTransport): GraphTransport {
 
 export function buildAgentTools(ctx: AgentToolContext): ToolSet {
   const allowedReports = () =>
-    ctx.reportIds.length === 0 ? agentOfferedReports() : agentRunnableReports().filter((r) => ctx.reportIds.includes(r.id));
+    ctx.reportIds.length === 0 ? agentRunnableReports() : agentRunnableReports().filter((r) => ctx.reportIds.includes(r.id));
   const tools: ToolSet = {};
 
   if (ctx.tools.includes("run_report")) {
@@ -174,7 +166,7 @@ export function buildAgentTools(ctx: AgentToolContext): ToolSet {
       description: "List automations you can suggest (id, what it changes, parameters).",
       inputSchema: z.object({}),
       execute: logged(ctx, "list_automations", async () =>
-        listCatalogAutomations().map((a) => ({
+        listAutomations().map((a) => ({
           id: a.id,
           name: a.name,
           description: a.description,
@@ -196,7 +188,7 @@ export function buildAgentTools(ctx: AgentToolContext): ToolSet {
         "propose_automation",
         async ({ automationId, params, reason }: { automationId: string; params: Record<string, unknown>; reason: string }) => {
           const def = getAutomation(automationId);
-          if (!def || def.hidden) throw new Error(`Unknown automation "${automationId}". Use list_automations.`);
+          if (!def) throw new Error(`Unknown automation "${automationId}". Use list_automations.`);
           const known = new Set(def.paramSchema.map((f) => f.key));
           const unknown = Object.keys(params).filter((k) => !known.has(k));
           if (unknown.length) throw new Error(`Unknown parameter(s) for ${automationId}: ${unknown.join(", ")}`);

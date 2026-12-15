@@ -10,7 +10,7 @@ import { alertIdsSchema, partialPatch } from "@/lib/validation";
 import { addOrReplaceAgent, removeAgent } from "@/services/scheduler";
 import { modelConnections } from "@/services/ai/connections";
 import { getAgentTemplate } from "./templates";
-import { AGENT_TOOL_IDS, agentOfferedReports } from "./tools";
+import { AGENT_TOOL_IDS, agentRunnableReports } from "./tools";
 import { isAgentRunning } from "./runner";
 
 const baseSchema = z.object({
@@ -36,9 +36,9 @@ function checkSchedule(a: { scheduleType?: string; schedulePreset?: string | nul
   }
 }
 
-/** New picks must be offered reports; ids the investigation already had (even retired ones) may stay. */
+/** New picks must be runnable reports; ids the investigation already had (even removed ones) may stay. */
 function checkReports(ids: readonly string[], kept: readonly string[] = []) {
-  const known = new Set([...agentOfferedReports().map((r) => r.id), ...kept]);
+  const known = new Set([...agentRunnableReports().map((r) => r.id), ...kept]);
   const bad = ids.filter((id) => !known.has(id));
   if (bad.length) throw new ValidationError(`Unknown report(s): ${bad.join(", ")}`, { reportIds: "Unknown report" });
 }
@@ -82,7 +82,7 @@ export const agentsService = {
       templateId: t.id,
       instructions: t.instructions,
       tools: t.tools,
-      reportIds: t.reportIds.filter((id) => agentOfferedReports().some((r) => r.id === id)),
+      reportIds: t.reportIds.filter((id) => agentRunnableReports().some((r) => r.id === id)),
       maxSteps: t.maxSteps,
       scheduleType: manual ? "manual" : "preset",
       schedulePreset: manual ? null : t.schedulePreset,
@@ -150,7 +150,7 @@ export async function decideProposal(
   const { getAutomation, defaultParamsForAutomation } = await import("@/services/automations/registry");
   const { automationPoliciesDao } = await import("@/db/dao/automations");
   const def = getAutomation(proposal.automationType);
-  if (!def || def.hidden) throw new ValidationError(`Automation ${proposal.automationType} is no longer in the catalog.`);
+  if (!def) throw new ValidationError(`Automation ${proposal.automationType} is no longer in the catalog.`);
   const agent = agentsDao.findById(proposal.agentId);
   const policy = automationPoliciesDao.create({
     name: `${def.name} (suggested by ${agent?.name ?? "AI"})`.slice(0, 120),

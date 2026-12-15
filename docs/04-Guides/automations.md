@@ -101,8 +101,6 @@ Intune device retire and ownerless-group owner assignment have no rollback paylo
 
 18 built-in automations, each a YAML file in `automations/` that wires the shared tools in `src/plugins/tools/` (loader: `src/plugins/yaml-automations.ts`; catalog order: `BUILTIN_AUTOMATION_ORDER` in `src/services/automations/registry.ts`). `bun run plugin:new <id> --kind=automation` scaffolds a new one.
 
-**Retired automations.** `hidden: true` in an automation's YAML retires it: it leaves the catalog, the solution packs, policy creation (`POST /api/automations` refuses it) and the AI investigations' suggestions (`listCatalogAutomations()` in `src/services/automations/registry.ts`), but it still resolves, so saved policies keep running and can be rolled back, and its scopes stay in the consent list. `GET /api/automations/catalog` lists a retired automation only while it still has policies, flagged `hidden: true`. No built-in automation is retired today. Deleting an automation is a separate step: a database migration pauses its saved policies (see `drizzle/0040_remove_retired_catalog.sql`, which deleted Expired App Secret Cleanup & Owner Enforcement, `expired-app-secret-hygiene`; its "no active owner" finding lives on in the `app-secrets-expiry` report). A paused policy of a deleted automation keeps its history, its applied changes can still be rolled back, and it can't be switched on again.
-
 ## 7. Verification
 
 `tests/automations-smoke.test.ts` runs every automation Audit → Enforce → Rollback through the engine against a fake unhealthy tenant; `bun test tests/` must stay green when adding automations. `bun run plugin:validate` and `tests/automation-contract.test.ts` check every catalog entry (`src/services/automations/contract.ts`).

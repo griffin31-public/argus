@@ -7,23 +7,6 @@ All notable changes to Argus are documented here. Format follows
 ## [Unreleased]
 
 ### Changed
-- **Reports retired from new jobs:** Teams User Activity (`teams-user-activity`, adoption rather
-  than a problem; License Reclamation covers the cost side), Custom Security Attribute Audit
-  (`custom-attr-audits`, a raw beta log with no judgement), Manual Graph Query
-  (`manual-graph-query`, a free-form read tool, not a check) and Service Principal Risk Detections
-  (`sp-risk-detections`, folded into Risky Service Principals). They leave the catalog, quick
-  enable, the job editor and the AI investigation templates and report picker. They are now
-  deleted (see Removed).
-- **Automations can be retired too:** `hidden: true` in an automation's YAML takes it out of the
-  catalog, the solution packs, policy creation (`POST /api/automations` refuses it) and the AI
-  investigations' suggestions. Existing policies keep running and can still be rolled back.
-  `GET /api/automations/catalog` lists a retired automation only while it has policies, flagged
-  `hidden: true`.
-- **Expired App Secret Cleanup retired from new policies** (`expired-app-secret-hygiene`):
-  removing a secret that has already expired adds little security, can't be undone and needs
-  `Application.ReadWrite.All`. It leaves the Lifecycle Hygiene & FinOps Reclaim pack. It is now
-  deleted (see Removed).
-
 - **Conditional Access Failures** lists one row per user, failing policy and reason, with the number of attempts and when the last one happened, instead of one row per failed sign-in. Each row keeps its fix.
 - **Daily Interactive Sign-in Failures and Legacy Clients** lists legacy-client sign-ins that did not fail per user and protocol, with the fix "Block legacy authentication with a Conditional Access policy". A failed sign-in over a legacy protocol stays in its failure row and gets the same fix added. The failure rows, their error-code table and their row keys are unchanged.
 - **MFA Registration Status** shows whether each user is an admin (from the registration report's `isAdmin`), lists admins without MFA first, and gives a status and a fix per row. The MFA coverage percentage is unchanged.
@@ -55,10 +38,15 @@ All notable changes to Argus are documented here. Format follows
   (`m365-groups-activity`), SharePoint Site Usage (`sharepoint-site-usage`), Service Principal
   Risk Detections (`sp-risk-detections`), Active Users per Service (`active-users-counts`), Teams
   User Activity (`teams-user-activity`), Custom Security Attribute Audit (`custom-attr-audits`) and
-  Manual Graph Query (`manual-graph-query`). Their files, goldens and catalog entries are gone; the
-  catalog now has 20 built-in reports.
-- **Expired App Secret Cleanup & Owner Enforcement deleted** (`expired-app-secret-hygiene`). The
-  catalog now has 18 automations. Its run history stays, and a change it applied can still be
+  Manual Graph Query (`manual-graph-query`). Four are covered by a broader report (see Upgrading);
+  the others showed adoption rather than a problem (Active Users, Teams User Activity), a raw beta
+  log with no judgement (Custom Security Attribute Audit) or a free-form read tool rather than a
+  check (Manual Graph Query). Their files, goldens and catalog entries are gone; the catalog now has
+  20 built-in reports.
+- **Expired App Secret Cleanup & Owner Enforcement deleted** (`expired-app-secret-hygiene`):
+  removing a secret that has already expired adds little security, can't be undone and needed
+  `Application.ReadWrite.All`. It leaves the Lifecycle Hygiene & FinOps Reclaim pack. The catalog
+  now has 18 automations. Its run history stays, and a change it applied can still be
   rolled back from Runs. No Graph permission is added or removed: other automations still use
   `Application.ReadWrite.All`.
 - **Saved jobs and policies whose report or automation is not in the catalog** no longer stop a

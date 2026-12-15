@@ -115,30 +115,8 @@ export const AUTOMATION_SOLUTION_PACKS: readonly AutomationSolutionPack[] = [
   },
 ];
 
-/**
- * Every registered automation, retired (`hidden`) ones included: consent scopes,
- * running and rolling back saved policies, contracts and goldens use this.
- */
 export function listAutomations(): AutomationDefinition[] {
   return [...BUILTIN_AUTOMATIONS];
-}
-
-/**
- * Automations offered for NEW policies: everything registered except `hidden` retirees.
- * Saved policies keep resolving through `getAutomation`; only creation surfaces use this.
- */
-export function listCatalogAutomations(): AutomationDefinition[] {
-  return BUILTIN_AUTOMATIONS.filter((a) => !a.hidden);
-}
-
-/** Refuse a new policy for a retired (`hidden`) automation. */
-export function assertAutomationOfferable(def: AutomationDefinition): void {
-  if (def.hidden) {
-    throw new ValidationError(
-      `"${def.name}" was retired from the catalog — existing policies still run, but no new policy can be created from it.`,
-      { automationType: "Retired automation" },
-    );
-  }
 }
 
 export function getAutomation(id: string): AutomationDefinition | undefined {

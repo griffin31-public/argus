@@ -12,8 +12,6 @@ export const dynamic = "force-dynamic";
 
 /**
  * GET /api/automations/catalog — list the built-in M365 automations, packs, and integration readiness.
- * A retired (`hidden`) automation is listed only while it still has policies, flagged `hidden: true`,
- * so those policies stay visible and manageable; no new policy can be created from it.
  */
 export async function GET() {
   try {
@@ -29,30 +27,27 @@ export async function GET() {
       });
     }
 
-    const items = listAutomations()
-      .filter((a) => !a.hidden || (policiesByType[a.id]?.length ?? 0) > 0)
-      .map((a) => ({
-        id: a.id,
-        version: a.version,
-        name: a.name,
-        category: a.category,
-        riskLevel: a.riskLevel,
-        description: a.description,
-        requiredPermissions: a.requiredPermissions,
-        recommendedSchedule: a.recommendedSchedule,
-        recommendedMode: a.recommendedMode,
-        service: a.service,
-        icon: a.icon,
-        dataSource: a.dataSource,
-        tags: a.tags,
-        pairedReportId: a.pairedReportId ?? null,
-        protects: a.protects ?? [],
-        prerequisites: a.prerequisites ?? [],
-        paramSchema: a.paramSchema,
-        defaultParams: defaultParamsForAutomation(a),
-        policies: policiesByType[a.id] ?? [],
-        ...(a.hidden ? { hidden: true } : {}),
-      }));
+    const items = listAutomations().map((a) => ({
+      id: a.id,
+      version: a.version,
+      name: a.name,
+      category: a.category,
+      riskLevel: a.riskLevel,
+      description: a.description,
+      requiredPermissions: a.requiredPermissions,
+      recommendedSchedule: a.recommendedSchedule,
+      recommendedMode: a.recommendedMode,
+      service: a.service,
+      icon: a.icon,
+      dataSource: a.dataSource,
+      tags: a.tags,
+      pairedReportId: a.pairedReportId ?? null,
+      protects: a.protects ?? [],
+      prerequisites: a.prerequisites ?? [],
+      paramSchema: a.paramSchema,
+      defaultParams: defaultParamsForAutomation(a),
+      policies: policiesByType[a.id] ?? [],
+    }));
 
     return ok({
       items,

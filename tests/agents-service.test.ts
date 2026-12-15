@@ -9,7 +9,7 @@ process.env.ARGUS_MASTER_KEY = "4".repeat(64);
 
 const { agentsService, decideProposal } = await import("../src/services/agents/service");
 const { AGENT_TEMPLATES } = await import("../src/services/agents/templates");
-const { agentOfferedReports } = await import("../src/services/agents/tools");
+const { agentRunnableReports } = await import("../src/services/agents/tools");
 const { agentsDao, agentRunsDao, agentProposalsDao } = await import("../src/db/dao/agents");
 const { deliverAgentRun } = await import("../src/services/agents/deliver");
 const { renderAgentRunEmail } = await import("../src/services/agents/email");
@@ -47,8 +47,8 @@ const baseInput = {
 };
 
 describe("templates", () => {
-  test("every template only references reports an agent can run and that are not retired", () => {
-    const runnable = new Set(agentOfferedReports().map((r) => r.id));
+  test("every template only references reports an agent can run", () => {
+    const runnable = new Set(agentRunnableReports().map((r) => r.id));
     for (const t of AGENT_TEMPLATES) {
       expect(t.instructions.length).toBeGreaterThan(50);
       for (const id of t.reportIds) expect(runnable.has(id)).toBe(true);

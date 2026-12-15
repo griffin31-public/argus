@@ -100,27 +100,12 @@ export function listReports(): ReportDefinition<object>[] {
 }
 
 /**
- * Reports offered for NEW jobs: everything registered except `hidden` retirees.
- * Saved jobs keep resolving through `getReport`; only creation surfaces use this.
- */
-export function listCatalogReports(): ReportDefinition<object>[] {
-  return listReports().filter((r) => !r.hidden);
-}
-
-/** Why a new job can't use a retired (`hidden`) report. */
-export function retiredReportMessage(name: string): string {
-  return `"${name}" was retired from the catalog — existing jobs still run, but no new job can be created from it.`;
-}
-
-/**
- * Refuse a retired (`hidden`) or unknown report for a new job, or for a job switched
- * to it. `currentType` is the job's saved report: keeping it is always allowed.
+ * Refuse an unknown report for a new job, or for a job switched to it.
+ * `currentType` is the job's saved report: keeping it is always allowed.
  */
 export function assertReportOfferable(reportType: string, currentType?: string): void {
   if (reportType === currentType) return;
-  const report = getReport(reportType);
-  if (!report) throw new ValidationError(missingReportMessage(reportType), { reportType: "Unknown report" });
-  if (report.hidden) throw new ValidationError(retiredReportMessage(report.name), { reportType: "Retired report" });
+  if (!getReport(reportType)) throw new ValidationError(missingReportMessage(reportType), { reportType: "Unknown report" });
 }
 
 /**

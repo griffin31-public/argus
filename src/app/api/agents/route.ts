@@ -1,7 +1,7 @@
 import { modelConnections } from "@/services/ai/connections";
 import { aiConfigService } from "@/services/ai/config";
 import { AGENT_TEMPLATES } from "@/services/agents/templates";
-import { AGENT_TOOL_INFO, agentOfferedReports } from "@/services/agents/tools";
+import { AGENT_TOOL_INFO, agentRunnableReports } from "@/services/agents/tools";
 import { agentFromTemplateSchema, agentInputSchema, agentsService } from "@/services/agents/service";
 import { assertAiEnabled } from "@/services/agents/runner";
 import { agentProposalsDao } from "@/db/dao/agents";
@@ -26,7 +26,7 @@ export async function GET() {
         pendingProposals: agentProposalsDao.list("pending").length,
         templates: AGENT_TEMPLATES,
         tools: AGENT_TOOL_INFO,
-        reports: agentOfferedReports().map((r) => ({ id: r.id, name: r.name, category: r.category })),
+        reports: agentRunnableReports().map((r) => ({ id: r.id, name: r.name, category: r.category })),
       },
       { total: agents.length },
     );

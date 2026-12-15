@@ -51,7 +51,7 @@ describe("DLP Alerts moved to the digest", () => {
 
   test("DLP Alerts is gone; the digest is offered", () => {
     expect(getReport("dlp-alerts")).toBeUndefined();
-    expect(getReport("security-alerts-digest")?.hidden).toBeUndefined();
+    expect(getReport("security-alerts-digest")).toBeDefined();
   });
 });
 
@@ -128,6 +128,6 @@ describe("groups and sites replace the removed reports", () => {
 
   test("the removed reports are gone; the combined report is offered", () => {
     for (const id of ["m365-groups-activity", "sharepoint-site-usage"]) expect(getReport(id)).toBeUndefined();
-    expect(getReport("groups-and-sites-activity")?.hidden).toBeUndefined();
+    expect(getReport("groups-and-sites-activity")).toBeDefined();
   });
 });
