@@ -21,6 +21,7 @@ test("sidebar shows Security badge and Update panel renders release highlights a
         commit: OLD_COMMIT,
         state: "available",
         latestVersion: "v0.7.2",
+        notesHash: "c".repeat(64),
         latestDate: "2026-12-18T10:00:00.000Z",
         latestCommit: NEW_COMMIT,
         releaseUrl: "https://github.com/griffin31-public/argus/releases/tag/v0.7.2",
@@ -90,6 +91,8 @@ test("sidebar shows Security badge and Update panel renders release highlights a
     action: "update",
     notesRead: true,
     expectedCommit: NEW_COMMIT,
+    expectedVersion: "v0.7.2",
+    expectedNotesHash: "c".repeat(64),
   });
 });
 

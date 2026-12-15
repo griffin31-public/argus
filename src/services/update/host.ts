@@ -1,7 +1,20 @@
-import { existsSync, readFileSync, chmodSync, renameSync, statSync, writeFileSync, openSync, readSync, closeSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  chmodSync,
+  linkSync,
+  unlinkSync,
+  lstatSync,
+  statSync,
+  writeFileSync,
+  openSync,
+  readSync,
+  closeSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { getEnv } from "@/config/env";
-import { STABLE_TAG_RE } from "./releases";
+import { randomUUID } from "node:crypto";
+import { requestState } from "./request";
 
 /**
  * The files the portal and the host-side updater share, in `<data>/update/`
@@ -59,13 +72,18 @@ function readJson(path: string): unknown {
 }
 
 export function readUpdater(dir = updateDir()): UpdaterInfo {
-  const raw = readJson(join(dir, "updater.json")) as { unit?: unknown; installedAt?: unknown } | null;
-  if (!raw) return { installed: false };
-  return {
-    installed: true,
-    unit: typeof raw.unit === "string" ? raw.unit : undefined,
-    installedAt: typeof raw.installedAt === "string" ? raw.installedAt : undefined,
-  };
+  const raw = readJson(join(dir, "updater.json")) as Record<string, unknown> | null;
+  if (
+    !raw ||
+    raw.protocol !== 2 ||
+    typeof raw.unit !== "string" ||
+    !/^argus-updater-[0-9a-f]{8}$/u.test(raw.unit) ||
+    typeof raw.installedAt !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T/u.test(raw.installedAt) ||
+    !Number.isFinite(Date.parse(raw.installedAt))
+  )
+    return { installed: false };
+  return { installed: true, unit: raw.unit, installedAt: raw.installedAt };
 }
 
 const STATES: UpdateRunState[] = ["running", "succeeded", "failed", "rolled-back", "rollback-failed"];
@@ -88,34 +106,56 @@ export function readUpdateStatus(dir = updateDir(), now = Date.now()): UpdateRun
     backup: str("backup"),
   };
   if (status.state === "running" && status.startedAt && now - Date.parse(status.startedAt) > STALE_RUNNING_MS) {
-    return { ...status, state: "failed", message: "The updater stopped answering. Check the server with ./install.sh update." };
+    return {
+      ...status,
+      state: "failed",
+      message: "The updater stopped answering. Check the server with ./install.sh update.",
+    };
   }
   return status;
 }
 
-/** True while a request waits for the updater to pick it up. */
-export function updateRequested(dir = updateDir()): boolean {
-  return existsSync(join(dir, "update-request.json"));
+export function pendingState(dir = updateDir(), now = Date.now()) {
+  const path = join(dir, "update-request.json");
+  try {
+    const stat = lstatSync(path);
+    if (!stat.isFile() || stat.size > 4096) return "invalid";
+    return requestState(readJson(path), now);
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "ENOENT" ? "absent" : "invalid";
+  }
 }
 
-/**
- * Ask the updater to update to `target` (the release's commit; the updater checks
- * again). Written to a temp file and renamed, so the updater never reads half a file.
- */
-export function writeUpdateRequest(target: string, by: string, dir = updateDir(), version?: string): void {
-  if (!/^[0-9a-f]{40}$/u.test(target)) throw new Error("target must be a full commit id");
-  if (version !== undefined && !STABLE_TAG_RE.test(version)) throw new Error("version must be a stable vX.Y.Z tag");
-  const body = JSON.stringify({
+/** Link, never rename over a second administrator's approved request. */
+export function writeUpdateRequest(
+  target: string,
+  by: string,
+  dir = updateDir(),
+  version?: string,
+  notesHash?: string,
+  from?: string,
+) {
+  const id = randomUUID();
+  const body = {
+    id,
+    protocol: 2,
+    from,
     target,
-    ...(version ? { version } : {}),
+    version,
+    notesHash,
     by: by.slice(0, 100),
     requestedAt: new Date().toISOString(),
-  });
-  const tmp = join(dir, `.update-request.${process.pid}.tmp`);
-  writeFileSync(tmp, `${body}\n`, { mode: 0o640 });
-  // Readable by the folder's group (the updater), whatever the umask.
-  chmodSync(tmp, 0o640);
-  renameSync(tmp, join(dir, "update-request.json"));
+  };
+  if (requestState(body) !== "pending") throw Error("Invalid update approval");
+  const tmp = join(dir, `.update-request.${id}.tmp`);
+  writeFileSync(tmp, JSON.stringify(body), { mode: 0o640, flag: "wx", flush: true });
+  try {
+    chmodSync(tmp, 0o640);
+    linkSync(tmp, join(dir, "update-request.json"));
+  } finally {
+    unlinkSync(tmp);
+  }
+  return id;
 }
 
 /** The last update's log (its end when long), or null. */

@@ -362,10 +362,10 @@ describe("host files", () => {
     expect(() => writeUpdateRequest("main", "rohi", updDir)).toThrow();
     expect(() => writeUpdateRequest("abc", "rohi", updDir)).toThrow();
     expect(() => writeUpdateRequest(NEW, "rohi", updDir, "main")).toThrow();
-    writeUpdateRequest(NEW, "rohi", updDir, "v0.7.1");
+    writeUpdateRequest(NEW, "rohi", updDir, "v0.7.1", "d".repeat(64), OLD);
     const path = join(updDir, "update-request.json");
     const body = JSON.parse(readFileSync(path, "utf8"));
-    expect(Object.keys(body).sort()).toEqual(["by", "requestedAt", "target", "version"]);
+    expect(Object.keys(body).sort()).toEqual(["by", "from", "id", "notesHash", "protocol", "requestedAt", "target", "version"]);
     expect(body.target).toBe(NEW);
     expect(body.version).toBe("v0.7.1");
     expect(statSync(path).mode & 0o777).toBe(0o640);
@@ -383,7 +383,7 @@ describe("host files", () => {
   });
   test("updater.json says the updater is set up", () => {
     expect(readUpdater(updDir).installed).toBe(false);
-    writeFileSync(join(updDir, "updater.json"), JSON.stringify({ unit: "argus-updater-1234abcd", installedAt: "x" }));
+    writeFileSync(join(updDir, "updater.json"), JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
     expect(readUpdater(updDir)).toMatchObject({ installed: true, unit: "argus-updater-1234abcd" });
     expect(readUpdateLog(updDir)).toBeNull();
   });
@@ -444,13 +444,15 @@ describe("/api/system/update", () => {
     expect((await route.GET(new Request("http://t/api/system/update?log=1", asViewer()))).status).toBe(403);
   });
   test("Update now waits for the notes tick, then asks the updater for the release commit", async () => {
-    writeFileSync(join(updDir, "updater.json"), JSON.stringify({ unit: "u" }));
+    writeFileSync(join(updDir, "updater.json"), JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
     mockGitHub({});
-    const noTick = await post({ action: "update" });
+    const last = await runUpdateCheck();
+    const approval={ expectedCommit: NEW, expectedVersion: "v0.7.1", expectedNotesHash: last?.notesHash };
+    const noTick = await post({ action: "update", ...approval });
     expect(noTick.status).toBe(400);
     expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
 
-    const res = await post({ action: "update", notesRead: true, expectedCommit: NEW });
+    const res = await post({ action: "update", notesRead: true, ...approval });
     expect(res.status).toBe(200);
     const req = JSON.parse(readFileSync(join(updDir, "update-request.json"), "utf8"));
     expect(req).toMatchObject({ target: NEW, version: "v0.7.1", by: "rohi" });
@@ -466,15 +468,15 @@ describe("/api/system/update", () => {
   test("Update now is refused without the updater, and when up to date", async () => {
     mockGitHub({});
     expect((await post({ action: "update", notesRead: true })).status).toBe(409);
-    writeFileSync(join(updDir, "updater.json"), JSON.stringify({ unit: "u" }));
+    writeFileSync(join(updDir, "updater.json"), JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
     mockGitHub({ compare: { status: 200, body: { status: "identical" } } });
     expect((await post({ action: "update", notesRead: true })).status).toBe(409);
     expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
   });
   test("Update now rejects stale expectedCommit and truncated compares", async () => {
-    writeFileSync(join(updDir, "updater.json"), JSON.stringify({ unit: "u" }));
+    writeFileSync(join(updDir, "updater.json"), JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
     mockGitHub({});
-    expect((await post({ action: "update", notesRead: true, expectedCommit: "c".repeat(40) })).status).toBe(409);
+    expect((await post({ action: "update", notesRead: true, expectedCommit: "c".repeat(40), expectedVersion:"v0.7.1",expectedNotesHash:"a".repeat(64) })).status).toBe(409);
     expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
 
     mockGitHub({ compare: { status: 200, body: { ...compareBody(), files: [{ filename: "CHANGELOG.md", status: "modified" }] } } });
@@ -500,4 +502,32 @@ describe("/api/system/update", () => {
     expect(res.headers.get("content-disposition")).toContain("argus-update.log");
     expect(await res.text()).toContain("Argus is updated");
   });
+});
+
+test("missing approved commit and changed notices cannot queue a release",async()=>{
+  writeFileSync(join(updDir,"updater.json"),JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
+  mockGitHub({});
+  expect((await post({action:"update",notesRead:true})).status).toBe(400);
+  expect((await post({action:"update",expectedCommit:NEW,expectedVersion:"v0.7.1",expectedNotesHash:"1".repeat(64),notesRead:true})).status).toBe(409);
+  expect(existsSync(join(updDir,"update-request.json"))).toBe(false);
+});
+test("registration protocol rejects malformed and old markers",()=>{
+  for(const value of [{},{unit:"u"},{unit:"argus-updater-1234abcd",protocol:2,installedAt:"x"}]){
+    writeFileSync(join(updDir,"updater.json"),JSON.stringify(value));
+    expect(readUpdater(updDir).installed).toBe(false);
+  }
+});
+test("request collision keeps original and request expiry does not spin indefinitely",async()=>{
+  const f=join(updDir,"update-request.json");
+  writeUpdateRequest(NEW,"first",updDir,"v0.7.1","e".repeat(64),OLD);
+  const raw=readFileSync(f,"utf8");
+  expect(()=>writeUpdateRequest(OLD,"next",updDir,"v0.7.2","e".repeat(64),NEW)).toThrow();
+  expect(readFileSync(f,"utf8")).toBe(raw);
+  const {pendingState}=await import("../src/services/update/host");
+  const time=Date.parse(JSON.parse(raw).requestedAt);
+  expect(pendingState(updDir,time+600_000)).toBe("pending");
+  expect(pendingState(updDir,time+601_000)).toBe("expired");
+  expect(pendingState(updDir,time-1)).toBe("invalid");
+  writeFileSync(f,"{}");
+  expect(updateView(true)).toMatchObject({block:"request-stale",requested:false,canUpdate:false});
 });

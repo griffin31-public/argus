@@ -1,7 +1,7 @@
 import type { UpdateCheckResult } from "@/db/schema";
 import { buildInfo, type BuildInfo } from "./build-info";
 import { lastUpdateCheck, updateCheckAllowed, updateCheckEnabled } from "./check";
-import { readUpdateStatus, readUpdater, updateRequested, type UpdateRunStatus } from "./host";
+import { readUpdateStatus, readUpdater, pendingState, type UpdateRunStatus } from "./host";
 
 /** Why the panel shows the command instead of Update now. */
 export type UpdateBlock =
@@ -10,6 +10,7 @@ export type UpdateBlock =
   | "not-checked"
   | "up-to-date"
   | "custom"
+  | "request-stale"
   | "incomplete"
   | "unreachable"
   | "truncated"
@@ -51,8 +52,9 @@ export function updateView(isAdmin: boolean): UpdateView {
   const last = cached && cached.commit === build.commit ? cached : null;
   const updater = { installed: readUpdater().installed };
   const status = readUpdateStatus();
-  const requested = updateRequested();
-  const block = blockReason({ build, enabled, last, updater, status, requested });
+  const pending = pendingState();
+  const requested = pending === "pending";
+  const block = status?.state !== "running" && (pending === "expired" || pending === "invalid") ? "request-stale" : blockReason({ build, enabled, last, updater, status, requested });
   return {
     build,
     admin: true,

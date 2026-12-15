@@ -280,10 +280,10 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   /** Argus stopped answering mid-update: it is restarting on the new version. */
   const [restarting, setRestarting] = useState(false);
   const target = useRef<string | undefined>(undefined);
-  const lastCommitRef = useRef<string | undefined>(initial?.check?.last?.latestCommit);
+  const lastCommitRef = useRef(selectionKey(initial));
 
   const apply = useCallback((v: UpdateView) => {
-    const nextCommit = v.check?.last?.latestCommit;
+    const nextCommit = selectionKey(v);
     if (nextCommit !== lastCommitRef.current) {
       lastCommitRef.current = nextCommit;
       setNotesRead(false);
@@ -418,7 +418,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
           variant="solid"
           data-testid="update-now"
           disabled={busy !== null || (!!notes && !notesRead)}
-          onClick={() => void act("update", { action: "update", notesRead, expectedCommit: last?.latestCommit })}
+          onClick={() => void act("update", { action: "update", notesRead, expectedCommit: last?.latestCommit, expectedVersion: last?.latestVersion, expectedNotesHash: last?.notesHash })}
         >
           {busy === "update" ? "Starting…" : failed ? "Try again" : "Update now"}
         </Button>
@@ -596,6 +596,7 @@ function StateSummary({ view }: { view: UpdateView }) {
   const text: Record<string, string | undefined> = {
     "up-to-date": "No newer stable release on GitHub.",
     custom: "This install runs a commit that doesn't match GitHub releases, so Argus doesn't compare it.",
+    "request-stale": "An invalid or expired request is waiting. Inspect the host updater before trying again.",
     incomplete: "Release history is incomplete. Check again before updating.",
     unreachable: `${view.check?.last?.error ?? "Couldn't reach GitHub"}. Argus tries again at the next check.`,
     "check-off": "Update check is off, so Argus doesn't ask GitHub whether a release is waiting.",
@@ -611,4 +612,9 @@ function StateSummary({ view }: { view: UpdateView }) {
   }
   const msg = view.block ? text[view.block] : undefined;
   return msg ? <p className="text-sm text-fg-2">{msg}</p> : null;
+}
+
+function selectionKey(view: UpdateView | null | undefined) {
+  const last = view?.check?.last;
+  return [last?.latestCommit, last?.latestVersion, last?.notesHash].join(":");
 }
