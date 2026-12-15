@@ -5,6 +5,7 @@ def reason($condition;$name): if $condition then $name else empty end;
 $apps[0] as $web |
 (all($rows[];.backups==$backups and .backupDefault) and $web!=null) as $persistent |
 [reason($mode!="stock";"manual"),
+ reason($dirty;"dirty-tree"),
  reason(($apps|length)!=1 or any($rows[]; .project!=$config.project or .file!=$file or
     (.service!="argus" and .service!="argus-worker")); "identity"),
  reason($web.role!=$config.role or ($config.role!="all" and $config.role!="web") or

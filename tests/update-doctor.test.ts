@@ -71,6 +71,7 @@ function fixture() {
   const rows = [web];
   const replies: Record<string, string | null> = {
     "git rev-parse --verify HEAD": commit,
+    "git --no-optional-locks status --porcelain --untracked-files=all --ignore-submodules=none": "",
     [`docker image inspect --format {{.Id}} ${image}`]: imageId,
     'docker ps -a --format {{.Names}} {{.Label "com.docker.compose.project"}}': "blue-argus-1 blue",
     [`systemctl is-enabled --quiet ${unit}.path`]: "",
@@ -148,6 +149,21 @@ test("doctor observes one healthy installation without editing it", () => {
     blockers: [],
   });
   expect(doctor()).toEqual(result);
+});
+
+test("doctor blocks a dirty checkout on both paths and never prints filenames", () => {
+  const { replies, doctor } = fixture();
+  const status = "git --no-optional-locks status --porcelain --untracked-files=all --ignore-submodules=none";
+  for (const prefix of [" M", "M ", "??"]) {
+    replies[status] = `${prefix} ${secret}`;
+    const result = doctor();
+    expect(result.code).toBe(2);
+    expect(JSON.parse(result.stdout)).toMatchObject({ eligible: false, cliEligible: false, blockers: ["dirty-tree"] });
+  }
+  replies[status] = null;
+  const failed = doctor();
+  expect(failed.code).toBe(65);
+  expect(failed.stdout).toBe("");
 });
 
 test("doctor rejects duplicate and foreign identities and ignores other projects' workers", () => {

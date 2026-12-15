@@ -29,6 +29,10 @@ probe() {
   image=$(jq -er '.image|select(test("^[a-z0-9][a-zA-Z0-9._:/@-]*$"))' <<<"$config")
   image_id=$(docker image inspect --format '{{.Id}}' "$image")
   commit=$(git rev-parse --verify HEAD)
+  # Keep filenames local and never refresh the user's index during diagnosis.
+  local changes dirty=false
+  changes=$(git --no-optional-locks status --porcelain --untracked-files=all --ignore-submodules=none)
+  if [[ -n $changes ]]; then dirty=true; fi
   ids=$(docker ps -aq --no-trunc --filter "label=com.docker.compose.project=$project")
   while IFS= read -r id; do
     [[ -n $id ]] || continue
@@ -49,7 +53,7 @@ probe() {
   if [[ -d $data/update && -d $backups && ! -L $backups && ! -L $data && ! -L $data/update && ! -L $root/secrets ]]; then paths=true; fi
   if [[ $paths == true && $mode == stock && -f $marker && ! -L $marker ]] && jq -e --arg unit "$unit" '.unit==$unit and .protocol==2 and (.installedAt|fromdateiso8601|type=="number")' "$marker" >/dev/null; then registered=true; fi
   if [[ $mode == stock ]] && systemctl is-enabled --quiet "$unit.path" && systemctl is-active --quiet "$unit.path"; then active=true; fi
-  jq -n --argjson paths "$paths" --arg mode "$mode" --argjson db "$db" --argjson key "$key" --argjson collision "$collision" --argjson config "$config" --argjson rows "$rows" --arg file "$file" --arg imageId "$image_id" \
+  jq -n --argjson dirty "$dirty" --argjson paths "$paths" --arg mode "$mode" --argjson db "$db" --argjson key "$key" --argjson collision "$collision" --argjson config "$config" --argjson rows "$rows" --arg file "$file" --arg imageId "$image_id" \
     --arg commit "$commit" --arg data "$data" --arg backups "$backups" --arg unit "$unit" \
     --argjson registered "$registered" --argjson active "$active" -f scripts/updater/doctor.jq
 }
