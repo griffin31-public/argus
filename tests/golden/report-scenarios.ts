@@ -122,6 +122,9 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { id: "sps-6", servicePrincipalId: "sp-4", status: { errorCode: 12345, failureReason: "Failed with {placeholder}" }, createdDateTime: daysAgo(0.6) },
         // No status at all: counted as unknown, never as a success or a failure.
         { id: "sps-7" },
+        // Two apps that are not in this tenant: no service principal id, same error code, separate rows.
+        { id: "sps-8", appId: "app-foreign-1", status: { errorCode: 700016 }, createdDateTime: daysAgo(0.7) },
+        { id: "sps-9", appId: "app-foreign-2", status: { errorCode: 700016 }, createdDateTime: daysAgo(0.8) },
       ],
     },
   },
@@ -243,12 +246,12 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
   "license-utilization": {
     json: {
       "/subscribedSkus": [
-        { skuPartNumber: "SPE_E5", prepaidUnits: { enabled: 100 }, consumedUnits: 60 },
-        { skuPartNumber: "SPE_E3", prepaidUnits: { enabled: 50 }, consumedUnits: 55 },
-        { skuPartNumber: "POWER_BI_STANDARD_FREE", prepaidUnits: { enabled: 1000000 }, consumedUnits: 4 },
-        { skuPartNumber: "VISIOCLIENT", prepaidUnits: { enabled: 10 }, consumedUnits: 9 },
-        { skuPartNumber: "PROJECTPROFESSIONAL", prepaidUnits: { enabled: 20 }, consumedUnits: 15 },
-        { skuPartNumber: "NO_UNITS" },
+        { skuId: "sku-e5", skuPartNumber: "SPE_E5", prepaidUnits: { enabled: 100 }, consumedUnits: 60 },
+        { skuId: "sku-e3", skuPartNumber: "SPE_E3", prepaidUnits: { enabled: 50 }, consumedUnits: 55 },
+        { skuId: "sku-pbi", skuPartNumber: "POWER_BI_STANDARD_FREE", prepaidUnits: { enabled: 1000000 }, consumedUnits: 4 },
+        { skuId: "sku-visio", skuPartNumber: "VISIOCLIENT", prepaidUnits: { enabled: 10 }, consumedUnits: 9 },
+        { skuId: "sku-project", skuPartNumber: "PROJECTPROFESSIONAL", prepaidUnits: { enabled: 20 }, consumedUnits: 15 },
+        { skuId: "sku-none", skuPartNumber: "NO_UNITS" },
       ],
     },
   },

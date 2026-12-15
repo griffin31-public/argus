@@ -2,14 +2,14 @@
   "requests": [
     "GET /beta/auditLogs/signIns?$top=500&$filter=(createdDateTime ge 2026-06-14T12:00:00Z and createdDateTime le 2026-06-15T12:00:00Z) and signInEventTypes/any(t:t eq 'servicePrincipal')"
   ],
-  "count": 5,
+  "count": 7,
   "variables": {
-    "totalSignIns": 7,
-    "failed": 5,
+    "totalSignIns": 9,
+    "failed": 7,
     "unknown": 1,
     "distinctApps": 4,
     "failedApps": 4,
-    "errorCodes": "7000215: 2, 7000222: 1, 99999: 1, 12345: 1"
+    "errorCodes": "7000215: 2, 7000222: 1, 99999: 1, 12345: 1, 700016: 2"
   },
   "rows": [
     {
@@ -59,12 +59,38 @@
       "ip": "—",
       "reason": "Sign-in failed (error 12345)",
       "recommendation": "Look up this error code in the Entra sign-in logs (Service principal sign-ins) and check the app's credentials."
+    },
+    {
+      "app": "app-foreign-1",
+      "servicePrincipalId": "—",
+      "errorCode": 700016,
+      "attempts": 1,
+      "lastAttempt": "2026-06-14 19:12",
+      "resource": "—",
+      "credential": "—",
+      "ip": "—",
+      "reason": "App not found in this tenant",
+      "recommendation": "Something signs in with an app ID that isn't here (deleted app or wrong tenant). Find the caller from the IP and stop it or fix its configuration."
+    },
+    {
+      "app": "app-foreign-2",
+      "servicePrincipalId": "—",
+      "errorCode": 700016,
+      "attempts": 1,
+      "lastAttempt": "2026-06-14 16:48",
+      "resource": "—",
+      "credential": "—",
+      "ip": "—",
+      "reason": "App not found in this tenant",
+      "recommendation": "Something signs in with an app ID that isn't here (deleted app or wrong tenant). Find the caller from the IP and stop it or fix its configuration."
     }
   ],
   "rowKeys": [
-    "sp-1|7000215",
-    "sp-2|7000222",
-    "sp-3|99999",
-    "sp-4|12345"
+    "sp-1|Payroll Connector (app-1)|7000215",
+    "sp-2|Backup Bot|7000222",
+    "sp-3|app-only|99999",
+    "sp-4|sp-4|12345",
+    "—|app-foreign-1|700016",
+    "—|app-foreign-2|700016"
   ]
 }

@@ -88,7 +88,7 @@ columns:
     cases:
       - { lookup: { table: spSignInErrors, key: status.errorCode, pick: recommendation } }
       - { else: true, value: Look up this error code in the Entra sign-in logs (Service principal sign-ins) and check the app's credentials. }
-rowKey: "{{servicePrincipalId}}|{{errorCode}}"
+rowKey: "{{servicePrincipalId}}|{{app}}|{{errorCode}}"
 
 fixture:
   value:
