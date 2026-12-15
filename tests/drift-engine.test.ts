@@ -22,6 +22,7 @@ const {
   tcmSafeName,
 } = await import("../src/services/drift/baseline");
 const { syncPackTcmDrifts } = await import("../src/services/drift/sync");
+const { getDriftOverview } = await import("../src/services/drift/overview");
 
 beforeAll(() => {
   runMigrations();
@@ -274,5 +275,85 @@ describe("drift baseline & sync engine", () => {
     expect(status?.status).toBe("approved");
     expect(driftBaselinesDao.latest("identity-core")?.version).toBe(1);
     expect(driftPacksDao.findById("identity-core")?.monitorId).toBe("mon-auto");
+  });
+
+  test("bootstrapPackBaseline keeps enabled false on createSnapshot failure and async snapshot failures revert cleanly", async () => {
+    getRawDb().run("DELETE FROM drift_baselines WHERE pack_id = 'defender-purview-compliance'");
+    getRawDb().run("DELETE FROM drift_packs WHERE id = 'defender-purview-compliance'");
+    getRawDb().run("DELETE FROM drift_baselines WHERE pack_id = 'teams-governance'");
+    getRawDb().run("DELETE FROM drift_packs WHERE id = 'teams-governance'");
+    getRawDb().run("DELETE FROM audit WHERE action = 'drift.snapshot_failed'");
+
+    const failingWriter = {
+      post: async () => {
+        throw new Error("Tenant does not have a valid Purview compliance license");
+      },
+      patch: async () => ({}),
+      delete: async () => {},
+    };
+
+    let caught = "";
+    try {
+      await bootstrapPackBaseline("defender-purview-compliance", "admin", { writer: failingWriter });
+    } catch (e) {
+      caught = e instanceof Error ? e.message : String(e);
+    }
+    expect(caught).toContain("license");
+    expect(driftPacksDao.findById("defender-purview-compliance")?.enabled).toBe(false);
+
+    const overviewAfterSyncFail = await getDriftOverview();
+    const purviewView = overviewAfterSyncFail.packs.find((p) => p.id === "defender-purview-compliance");
+    expect(purviewView?.enabled).toBe(false);
+    expect(purviewView?.lastError?.reason).toBe("license");
+
+    // Async failure path: snapshot starts ok (enabled temporarily while learning), then fails with Access Denied
+    const teamsWriter = {
+      post: async () => ({ id: "snap-teams-fail", status: "notStarted" }),
+      patch: async () => ({}),
+      delete: async () => {},
+    };
+    const bootTeams = await bootstrapPackBaseline("teams-governance", "admin", { writer: teamsWriter });
+    expect(bootTeams.status).toBe("bootstrapping");
+    expect(driftPacksDao.findById("teams-governance")?.enabled).toBe(true);
+
+    const polled = await getPackSnapshotStatus("teams-governance", {
+      tcm: {
+        getOne: async () => ({
+          id: "snap-teams-fail",
+          status: "failed",
+          completedDateTime: "2026-12-15T15:00:00Z",
+          errorDetails: ['microsoft.teams.meetingpolicy: {"code":"Forbidden","message":"Access Denied."}'],
+        }),
+      },
+    });
+    expect(polled?.status).toBe("failed");
+    expect(polled?.failure?.reason).toBe("role");
+    expect(driftPacksDao.findById("teams-governance")?.enabled).toBe(false);
+
+    const overviewAfterAsyncFail = await getDriftOverview();
+    const teamsView = overviewAfterAsyncFail.packs.find((p) => p.id === "teams-governance");
+    expect(teamsView?.lastError?.badge).toBe("Needs tenant role");
+    expect(teamsView?.lastError?.action).toContain("Teams Reader");
+
+    // Approving a baseline later clears lastError from overview
+    await approvePackBaseline("teams-governance", "admin", {
+      resources: [
+        {
+          resourceType: "microsoft.teams.meetingpolicy",
+          displayName: "Global",
+          properties: { AllowAnonymousUsersToJoinMeeting: false },
+        },
+      ],
+      deps: {
+        writer: {
+          post: async () => ({ id: "mon-teams", displayName: "Argus Teams governance", mode: "monitorOnly", status: "active" }),
+          patch: async () => ({}),
+          delete: async () => {},
+        },
+        tcm: { transport: { get: async <T>() => ({ value: [] as T[], latencyMs: 1 }) } },
+      },
+    });
+    const overviewAfterSuccess = await getDriftOverview();
+    expect(overviewAfterSuccess.packs.find((p) => p.id === "teams-governance")?.lastError).toBeNull();
   });
 });

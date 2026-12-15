@@ -2,8 +2,14 @@ import { randomBytes } from "node:crypto";
 import { auditDao } from "@/db/dao/audit";
 import { driftBaselinesDao, driftItemsDao, driftPacksDao } from "@/db/dao/drift";
 import type { DriftBaseline, DriftBaselineResource, DriftItem, DriftPackRow } from "@/db/schema";
-import { NotFoundError, ValidationError } from "@/lib/errors";
-import { groupBaselineResources, type BaselineResourceGroup } from "@/lib/drift-human";
+import { GraphApiError, NotFoundError, ValidationError } from "@/lib/errors";
+import {
+  explainDriftFailure,
+  groupBaselineResources,
+  type BaselineResourceGroup,
+  type DriftPackFailure,
+} from "@/lib/drift-human";
+import { logger } from "@/lib/logger";
 import { loadDriftPacks, type DriftPack } from "@/plugins/yaml-drift-packs";
 import { capturePrivilegedRoleBaselineResources } from "@/services/drift/checks";
 import { activeDriftApp } from "@/services/graph/drift-client";
@@ -31,6 +37,8 @@ export interface PackSnapshotState {
   groups?: BaselineResourceGroup[];
   errorDetails?: string[];
   error?: string;
+  failure?: DriftPackFailure;
+  failureRecorded?: boolean;
   resources?: DriftBaselineResource[];
   autoApprove?: boolean;
   autoApproveActor?: string;
@@ -46,6 +54,7 @@ export interface SnapshotResponse {
   groups?: BaselineResourceGroup[];
   errorDetails?: string[];
   error?: string;
+  failure?: DriftPackFailure;
   autoApprove?: boolean;
 }
 
@@ -118,8 +127,42 @@ function toPublicSnapshot(s: PackSnapshotState): SnapshotResponse {
     ...(s.groups !== undefined ? { groups: s.groups } : {}),
     ...(s.errorDetails !== undefined ? { errorDetails: s.errorDetails } : {}),
     ...(s.error !== undefined ? { error: s.error } : {}),
+    ...(s.failure !== undefined ? { failure: s.failure } : {}),
     ...(s.autoApprove ? { autoApprove: true } : {}),
   };
+}
+
+function recordSnapshotFailure(
+  pack: DriftPack,
+  rawError: string,
+  opts: { errorDetails?: string[]; jobId?: string; revertEnableIfNoBaseline?: boolean } = {},
+): DriftPackFailure {
+  const explained = explainDriftFailure({
+    workload: pack.workload,
+    rawError,
+    errorDetails: opts.errorDetails,
+  });
+  if (opts.revertEnableIfNoBaseline && !driftBaselinesDao.latest(pack.id)) {
+    driftPacksDao.upsert(pack.id, { enabled: false });
+  }
+  auditDao.record({
+    action: "drift.snapshot_failed",
+    provider: "microsoft365-drift",
+    outcome: "error",
+    detail: {
+      packId: pack.id,
+      workload: pack.workload,
+      ...(opts.jobId ? { jobId: opts.jobId } : {}),
+      ...explained,
+    },
+  });
+  logger.warn("drift snapshot failed", {
+    packId: pack.id,
+    ...(opts.jobId ? { jobId: opts.jobId } : {}),
+    reason: explained.reason,
+    summary: explained.summary,
+  });
+  return explained;
 }
 
 const RUNNING_STATUSES = new Set(["notStarted", "running", "inProgress"]);
@@ -132,6 +175,7 @@ export async function startPackSnapshot(packId: string, deps: DriftBaselineDeps 
     throw new ValidationError(`Pack "${pack.name}" has no Microsoft UTCM resource types to snapshot.`);
   }
 
+  snapshotStore().delete(packId);
   const job: TcmSnapshotJob = await createSnapshot(
     {
       displayName: tcmSafeName(pack, randomBytes(3).toString("hex")),
@@ -167,38 +211,66 @@ export async function getPackSnapshotStatus(
   state.errorDetails = job.errorDetails ?? undefined;
 
   if (!RUNNING_STATUSES.has(job.status)) {
+    let downloadedResources: DriftBaselineResource[] | null = null;
     if (job.resourceLocation) {
       const downloaded = await fetchSnapshotBaseline(job.resourceLocation, deps.tcm);
-      const cleaned = stripIgnoredProperties(downloaded.resources, pack.ignore);
-      state.resources = cleaned;
-      state.resourceCount = cleaned.length;
-      state.groups = groupBaselineResources(cleaned);
+      downloadedResources = stripIgnoredProperties(downloaded.resources, pack.ignore);
+      state.resources = downloadedResources;
+      state.resourceCount = downloadedResources.length;
+      state.groups = groupBaselineResources(downloadedResources);
+    }
 
-      if (state.autoApprove && cleaned.length > 0) {
-        try {
-          const captureChecks =
-            deps.captureCheckResources ??
-            ((p: DriftPack) => capturePrivilegedRoleBaselineResources(p, activeDriftApp().transport));
-          await approvePackBaseline(packId, state.autoApproveActor ?? "initial-setup", {
-            resources: cleaned,
-            deps: { ...deps, captureCheckResources: captureChecks },
-          });
-          return {
-            packId,
+    const failed =
+      !job.resourceLocation ||
+      (job.status !== "succeeded" && (!downloadedResources || downloadedResources.length === 0));
+
+    if (failed) {
+      const rawError = job.errorDetails?.join("; ") || `Snapshot finished with status: ${job.status}`;
+      const explained = !state.failureRecorded
+        ? recordSnapshotFailure(pack, rawError, {
+            errorDetails: job.errorDetails ?? undefined,
             jobId: state.jobId,
-            status: "approved",
-            startedAt: state.startedAt,
-            completedAt: state.completedAt,
-            resourceCount: cleaned.length,
-            autoApprove: true,
-          };
-        } catch (err) {
-          state.autoApprove = false;
-          state.error = err instanceof Error ? err.message : String(err);
-        }
+            revertEnableIfNoBaseline: Boolean(state.autoApprove),
+          })
+        : explainDriftFailure({
+            workload: pack.workload,
+            rawError,
+            errorDetails: job.errorDetails ?? undefined,
+          });
+      state.failureRecorded = true;
+      state.failure = explained;
+      state.error = `${explained.summary} ${explained.action}`;
+    } else if (state.autoApprove && downloadedResources && downloadedResources.length > 0) {
+      try {
+        const captureChecks =
+          deps.captureCheckResources ??
+          ((p: DriftPack) => capturePrivilegedRoleBaselineResources(p, activeDriftApp().transport));
+        await approvePackBaseline(packId, state.autoApproveActor ?? "initial-setup", {
+          resources: downloadedResources,
+          deps: { ...deps, captureCheckResources: captureChecks },
+        });
+        return {
+          packId,
+          jobId: state.jobId,
+          status: "approved",
+          startedAt: state.startedAt,
+          completedAt: state.completedAt,
+          resourceCount: downloadedResources.length,
+          autoApprove: true,
+        };
+      } catch (err) {
+        state.autoApprove = false;
+        const msg = err instanceof Error ? err.message : String(err);
+        const explained = !state.failureRecorded
+          ? recordSnapshotFailure(pack, msg, {
+              jobId: state.jobId,
+              revertEnableIfNoBaseline: true,
+            })
+          : explainDriftFailure({ workload: pack.workload, rawError: msg });
+        state.failureRecorded = true;
+        state.failure = explained;
+        state.error = `${explained.summary} ${explained.action}`;
       }
-    } else if (job.status !== "succeeded") {
-      state.error = job.errorDetails?.join("; ") || `Snapshot finished with status: ${job.status}`;
     }
   }
   return toPublicSnapshot(state);
@@ -238,19 +310,34 @@ export async function bootstrapPackBaseline(
   actor = "initial-setup",
   deps: DriftBaselineDeps = {},
 ): Promise<{ status: "active" | "bootstrapping"; baselineVersion: number | null; snapshot: SnapshotResponse | null }> {
-  loadPackOrThrow(packId);
+  const pack = loadPackOrThrow(packId);
   const latest = driftBaselinesDao.latest(packId);
   if (latest) {
     await toggleDriftPack(packId, true, actor, deps);
     return { status: "active", baselineVersion: latest.version, snapshot: null };
   }
 
-  driftPacksDao.upsert(packId, { enabled: true });
   let state = snapshotStore().get(packId);
   if (!state || !RUNNING_STATUSES.has(state.status)) {
-    await startPackSnapshot(packId, deps);
-    state = snapshotStore().get(packId);
+    try {
+      await startPackSnapshot(packId, deps);
+      state = snapshotStore().get(packId);
+    } catch (err) {
+      if (err instanceof ValidationError || err instanceof NotFoundError) throw err;
+      const explained = recordSnapshotFailure(
+        pack,
+        err instanceof Error ? err.message : String(err),
+        { revertEnableIfNoBaseline: true },
+      );
+      throw new GraphApiError(`${explained.summary} ${explained.action}`, {
+        graphStatus: err instanceof GraphApiError ? err.graphStatus : undefined,
+        requestId: err instanceof GraphApiError ? err.requestId : undefined,
+        cause: err,
+      });
+    }
   }
+
+  driftPacksDao.upsert(packId, { enabled: true });
   if (state) {
     state.autoApprove = true;
     state.autoApproveActor = actor;

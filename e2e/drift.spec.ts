@@ -217,4 +217,78 @@ test.describe("Security Drift portal and triage UX", () => {
     await page.getByTestId("catalog-drift-card-exchange-mail-security").click();
     await expect(page.getByTestId("catalog-drift-setup-note")).toContainText("Exchange.ManageAsApp");
   });
+
+  test("Catalog and Jobs surface plain-English license/permission failures instead of stuck Active/All clear", async ({ page }) => {
+    const failedOverview = {
+      configured: true,
+      appChoice: "reporting",
+      provisionedWithReporting: true,
+      lastCheckedAt: "2026-12-15T10:00:00.000Z",
+      counts: { open: 0, accepted: 0, ignored: 0, reverted: 0, all: 0 },
+      packs: [
+        {
+          id: "defender-purview-compliance",
+          name: "Purview compliance",
+          description: "DLP, retention, sensitivity labels, protection alerts.",
+          workload: "purview",
+          workloadLabel: "Defender & Purview",
+          setupNote: "Requires Exchange.ManageAsApp",
+          severity: "high",
+          enabled: false,
+          monitorId: null,
+          baseline: null,
+          watched: {
+            groups: [
+              { id: "purview-dlp", title: "Data Loss Prevention (DLP)", description: "Watches DLP policies", cadence: "Every 6h (Microsoft)", countLabel: "Ready" },
+            ],
+            roleDefinitionsCount: 0,
+          },
+          watchTypes: ["microsoft.securityandcompliance.dlpcompliancepolicy"],
+          snapshot: null,
+          lastError: {
+            reason: "license",
+            badge: "Missing license",
+            summary: "Your tenant doesn't appear to have the Microsoft 365 license required for Defender & Purview.",
+            action: "Add an eligible Defender & Purview license in Microsoft 365, then retry.",
+            technical: "Tenant does not have a valid Purview license.",
+            at: "2026-12-15T10:05:00.000Z",
+          },
+        },
+      ],
+      items: [],
+    };
+
+    await page.route("**/api/drift", (route) => route.fulfill({ json: { success: true, data: failedOverview } }));
+    await page.goto("/jobs?tab=drift");
+    const row = page.getByTestId("drift-job-row-defender-purview-compliance");
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("Missing license");
+    await expect(row).toContainText("Needs setup");
+    await expect(row).not.toContainText("All clear");
+
+    await row.click();
+    const drawer = page.getByTestId("drift-monitor-drawer");
+    await expect(drawer.getByTestId("drift-drawer-error")).toContainText("license required for Defender & Purview");
+
+    // Also verify Catalog shows Missing license + Retry + detail error after a failed enable
+    await page.route("**/api/drift/packs/defender-purview-compliance/enable", (route) =>
+      route.fulfill({
+        status: 502,
+        json: {
+          success: false,
+          error: { code: "GraphApiError", message: failedOverview.packs[0].lastError.summary },
+        },
+      }),
+    );
+    await page.goto("/catalog?type=drift");
+    const enableBtn = page.getByTestId("catalog-drift-enable-defender-purview-compliance");
+    if (await enableBtn.isVisible().catch(() => false)) {
+      await enableBtn.click();
+      const card = page.getByTestId("catalog-drift-card-defender-purview-compliance");
+      await expect(card).toContainText("Missing license");
+      await expect(enableBtn).toContainText("Retry");
+      await card.click();
+      await expect(page.getByTestId("catalog-drift-error")).toContainText("license required for Defender & Purview");
+    }
+  });
 });

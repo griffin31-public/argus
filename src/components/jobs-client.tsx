@@ -112,11 +112,13 @@ export function JobsClient({
       if (lifecycle === "paused" && p.enabled) return false;
       if (lifecycle === "snoozed") return false;
 
+      const learning = Boolean(p.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(p.snapshot.status));
+      const failed = !learning && Boolean(p.lastError || p.snapshot?.status === "failed");
       const openCount = driftState?.openCountByPack[p.id] ?? 0;
-      if (lastRun === "failed") return false;
+      if (lastRun === "failed" && !failed) return false;
       if (lastRun === "attention" && openCount === 0) return false;
-      if (lastRun === "fine" && (openCount > 0 || !driftState?.lastCheckedAt)) return false;
-      if (lastRun === "never" && (openCount > 0 || Boolean(driftState?.lastCheckedAt))) return false;
+      if (lastRun === "fine" && (failed || openCount > 0 || !driftState?.lastCheckedAt || !p.baseline)) return false;
+      if (lastRun === "never" && (failed || openCount > 0 || Boolean(driftState?.lastCheckedAt))) return false;
       return true;
     });
   }, [driftState, tab, query, lifecycle, lastRun, activeTags]);
@@ -372,8 +374,21 @@ export function JobsClient({
                 {filteredDrift.map((pack) => {
                   const openCount = driftState?.openCountByPack[pack.id] ?? 0;
                   const learning = Boolean(pack.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(pack.snapshot.status));
-                  const statusTone: BarTone = learning ? "info" : pack.enabled ? "ok" : "muted";
-                  const statusLabel = learning ? "Learning…" : pack.enabled ? "Active" : "Paused";
+                  const failed = !learning && Boolean(pack.lastError || pack.snapshot?.status === "failed");
+                  const statusTone: BarTone = learning
+                    ? "info"
+                    : failed && !pack.baseline
+                      ? "danger"
+                      : pack.enabled
+                        ? "ok"
+                        : "muted";
+                  const statusLabel = learning
+                    ? "Learning…"
+                    : failed && !pack.baseline
+                      ? "Needs setup"
+                      : pack.enabled
+                        ? "Active"
+                        : "Paused";
                   const scheduleLabel =
                     pack.workload === "entra" ? "Every 30m · 6h (Microsoft)" : "Every 6h (Microsoft)";
 
@@ -388,7 +403,13 @@ export function JobsClient({
                         <div className="text-fg">{pack.name}</div>
                         <div className="text-xs text-fg-muted">
                           {pack.workloadLabel} ·{" "}
-                          {pack.baseline ? `${pack.baseline.resourceCount} saved settings` : "Learning starting settings"}
+                          {pack.baseline
+                            ? `${pack.baseline.resourceCount} saved settings`
+                            : learning
+                              ? "Learning starting settings"
+                              : failed && pack.lastError
+                                ? pack.lastError.summary
+                                : "Not baselined yet"}
                         </div>
                       </td>
                       <td className={`${TD} whitespace-nowrap`}>
@@ -402,14 +423,21 @@ export function JobsClient({
                           </div>
                         )}
                       </td>
-                      <td className={`${TD} whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
-                        {openCount > 0 ? (
-                          <Link href="/drift" className="hover:underline">
+                      <td className={`${TD} whitespace-nowrap`}>
+                        {failed ? (
+                          <span className="inline-flex items-center gap-2">
+                            <BarStatus tone="danger">{pack.lastError?.badge ?? "Failed"}</BarStatus>
+                            {pack.lastError?.at && (
+                              <RelativeTime iso={pack.lastError.at} className="font-mono text-xs text-fg-muted" />
+                            )}
+                          </span>
+                        ) : openCount > 0 ? (
+                          <Link href="/drift" onClick={(e) => e.stopPropagation()} className="hover:underline">
                             <BarStatus tone="warn">
                               {openCount} {openCount === 1 ? "change" : "changes"}
                             </BarStatus>
                           </Link>
-                        ) : driftState?.lastCheckedAt ? (
+                        ) : pack.baseline && driftState?.lastCheckedAt ? (
                           <span className="inline-flex items-center gap-2">
                             <BarStatus tone="ok">All clear</BarStatus>
                             <RelativeTime iso={driftState.lastCheckedAt} className="font-mono text-xs text-fg-muted" />
@@ -423,7 +451,7 @@ export function JobsClient({
                       </td>
                       <td className={`${TD} whitespace-nowrap text-right`} onClick={(e) => e.stopPropagation()}>
                         <div className={cn("flex items-center justify-end gap-0.5", ROW_ACTIONS)}>
-                          {isAdmin && (
+                          {isAdmin && pack.baseline && (
                             <Button
                               variant="link"
                               size="sm"

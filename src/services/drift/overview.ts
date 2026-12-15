@@ -1,9 +1,12 @@
 import { auditDao } from "@/db/dao/audit";
 import { driftBaselinesDao, driftItemsDao, driftPacksDao } from "@/db/dao/drift";
 import {
+  ACTIVE_SNAPSHOT_STATUSES,
   DRIFT_WORKLOAD_LABEL,
   humanizeDriftItem,
   summarizeWatchedGroups,
+  type DriftFailureReason,
+  type DriftPackFailure,
   type HumanDriftItem,
   type WatchedCategorySummary,
 } from "@/lib/drift-human";
@@ -33,6 +36,22 @@ export interface DriftPackView {
   };
   watchTypes: string[];
   snapshot: SnapshotResponse | null;
+  lastError?: DriftPackFailure | null;
+}
+
+const VALID_REASONS = new Set<DriftFailureReason>(["license", "permissions", "role", "unsupported", "error"]);
+
+function failureFromAudit(detail: Record<string, unknown>, createdAt: string): DriftPackFailure | null {
+  const summary = typeof detail.summary === "string" ? detail.summary.trim() : "";
+  const action = typeof detail.action === "string" ? detail.action.trim() : "";
+  const badge = typeof detail.badge === "string" ? detail.badge.trim() : "";
+  if (!summary || !action || !badge) return null;
+  const rawReason = typeof detail.reason === "string" ? detail.reason : "error";
+  const reason: DriftFailureReason = VALID_REASONS.has(rawReason as DriftFailureReason)
+    ? (rawReason as DriftFailureReason)
+    : "error";
+  const technical = typeof detail.technical === "string" ? detail.technical : summary;
+  return { reason, badge, summary, action, technical, at: createdAt };
 }
 
 export interface DriftOverview {
@@ -70,6 +89,17 @@ export async function getDriftOverview(filterStatus?: "open" | "accepted" | "ign
       const row = rowsById.get(pack.id);
       const latest = driftBaselinesDao.latest(pack.id);
       const snapshot = await getPackSnapshotStatus(pack.id).catch(() => null);
+      let lastError: DriftPackFailure | null = null;
+      if (snapshot && ACTIVE_SNAPSHOT_STATUSES.has(snapshot.status)) {
+        lastError = null;
+      } else if (snapshot?.failure) {
+        lastError = { ...snapshot.failure, at: snapshot.completedAt ?? snapshot.startedAt };
+      } else if (!snapshot || snapshot.status !== "succeeded") {
+        const failedAudit = auditDao.findLatest("drift.snapshot_failed", (d) => d.packId === pack.id);
+        if (failedAudit && (!latest || failedAudit.createdAt > latest.approvedAt)) {
+          lastError = failureFromAudit(failedAudit.detail, failedAudit.createdAt);
+        }
+      }
       return {
         id: pack.id,
         name: pack.name,
@@ -91,6 +121,7 @@ export async function getDriftOverview(filterStatus?: "open" | "accepted" | "ign
         watched: summarizeWatchedGroups(pack, latest),
         watchTypes: pack.watch.map((w) => ("tcm" in w ? w.tcm : `argus.check.${w.check}`)),
         snapshot,
+        lastError,
       };
     }),
   );

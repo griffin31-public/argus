@@ -79,6 +79,11 @@ export function CatalogDriftPacks({
     };
   }, [hasRunning]);
 
+  async function refreshPacks() {
+    const refresh = await fetch("/api/drift").then((r) => r.json()).catch(() => null);
+    if (refresh?.success) setPacks((refresh.data as DriftOverview).packs);
+  }
+
   async function enablePack(pack: DriftPackView) {
     setBusyId(pack.id);
     try {
@@ -86,19 +91,21 @@ export function CatalogDriftPacks({
       const body = await res.json();
       if (!body.success) {
         toast.push(body.error?.message ?? `Could not enable ${pack.name}`, "danger");
+        await refreshPacks();
         return;
       }
       const data = body.data as { status: "active" | "bootstrapping"; snapshot: SnapshotResponse | null };
       if (data.status === "bootstrapping") {
-        toast.push(`Turned on "${pack.name}". Learning your current Entra setup in the background (~2 min).`, "success");
+        toast.push(
+          `Turned on "${pack.name}". Learning your current ${pack.workloadLabel} setup in the background (~2 min).`,
+          "success",
+        );
         setPacks((prev) =>
-          prev.map((p) => (p.id === pack.id ? { ...p, enabled: true, snapshot: data.snapshot } : p)),
+          prev.map((p) => (p.id === pack.id ? { ...p, enabled: true, snapshot: data.snapshot, lastError: null } : p)),
         );
       } else {
         toast.push(`"${pack.name}" is now active.`, "success");
-        const refresh = await fetch("/api/drift").then((r) => r.json()).catch(() => null);
-        if (refresh?.success) setPacks((refresh.data as DriftOverview).packs);
-        else setPacks((prev) => prev.map((p) => (p.id === pack.id ? { ...p, enabled: true } : p)));
+        await refreshPacks();
       }
     } catch (e) {
       toast.push(e instanceof Error ? e.message : `Could not enable ${pack.name}`, "danger");
@@ -136,6 +143,7 @@ export function CatalogDriftPacks({
             const learning = Boolean(pack.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(pack.snapshot.status));
             const isActive = pack.enabled && Boolean(pack.baseline);
             const isPaused = !pack.enabled && Boolean(pack.baseline);
+            const failed = !learning && Boolean(pack.lastError);
             const elapsed = learning && pack.snapshot ? formatElapsedSince(pack.snapshot.startedAt, nowMs) : null;
 
             return (
@@ -178,6 +186,8 @@ export function CatalogDriftPacks({
                       <BarStatus tone="info">Learning… {elapsed}</BarStatus>
                     ) : isActive ? (
                       <BarStatus tone="ok">Active</BarStatus>
+                    ) : failed && pack.lastError ? (
+                      <BarStatus tone="danger">{pack.lastError.badge}</BarStatus>
                     ) : isPaused ? (
                       <BarStatus tone="muted">Paused</BarStatus>
                     ) : null}
@@ -186,7 +196,9 @@ export function CatalogDriftPacks({
                         ? "Saving starting settings"
                         : isActive
                           ? "Active in Jobs"
-                          : "Auto-baselines on turn on"}
+                          : failed && pack.lastError
+                            ? pack.lastError.summary
+                            : "Auto-baselines on turn on"}
                     </span>
                   </span>
 
@@ -219,9 +231,11 @@ export function CatalogDriftPacks({
                         void enablePack(pack);
                       }}
                       onKeyDown={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-1 font-medium text-fg-muted transition-colors hover:text-primary-press group-hover:text-primary-press disabled:opacity-50"
+                      className="inline-flex shrink-0 items-center gap-1 font-medium text-fg-muted transition-colors hover:text-primary-press group-hover:text-primary-press disabled:opacity-50"
                     >
-                      <span>{busyId === pack.id ? "Starting…" : isPaused ? "Resume" : "Turn on"}</span>
+                      <span>
+                        {busyId === pack.id ? "Starting…" : isPaused ? "Resume" : failed ? "Retry" : "Turn on"}
+                      </span>
                       <span className="transition-transform duration-150 group-hover:translate-x-0.5">→</span>
                     </button>
                   ) : (
@@ -260,7 +274,9 @@ export function CatalogDriftPacks({
                       ? "Learning setup…"
                       : selected.baseline
                         ? "Resume watching"
-                        : "Turn on & learn setup"}
+                        : selected.lastError
+                          ? "Retry setup"
+                          : "Turn on & learn setup"}
                 </Button>
               )}
             </PanelActions>
@@ -268,6 +284,23 @@ export function CatalogDriftPacks({
         >
           <div className="space-y-4">
             <p className="text-sm leading-relaxed text-fg-2">{selected.description}</p>
+
+            {selected.lastError && !(selected.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(selected.snapshot.status)) && (
+              <div
+                data-testid="catalog-drift-error"
+                role="alert"
+                className="space-y-1.5 rounded-lg border border-danger/30 bg-bg px-3.5 py-2.5 text-xs"
+              >
+                <div className="font-medium text-danger">{selected.lastError.summary}</div>
+                <div className="leading-relaxed text-fg-2">{selected.lastError.action}</div>
+                <details className="pt-0.5 text-fg-muted">
+                  <summary className="cursor-pointer hover:text-fg">Technical details</summary>
+                  <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-fg-muted">
+                    {selected.lastError.technical}
+                  </pre>
+                </details>
+              </div>
+            )}
 
             {selected.setupNote && (
               <div

@@ -39,6 +39,7 @@ export function DriftMonitorDrawer({
 
   const snapRunning = Boolean(snap && ACTIVE_SNAPSHOT_STATUSES.has(snap.status));
   const snapReady = Boolean(snap && !snapRunning && snap.groups && snap.groups.length > 0);
+  const activeError = !snapRunning ? (snap?.failure ?? pack.lastError ?? null) : null;
 
   useEffect(() => {
     if (!snapRunning) return;
@@ -72,13 +73,21 @@ export function DriftMonitorDrawer({
     setError(null);
     setBusy(true);
     try {
-      const res = await fetch(`/api/drift/packs/${encodeURIComponent(pack.id)}/snapshot`, { method: "POST" });
+      const endpoint = pack.baseline
+        ? `/api/drift/packs/${encodeURIComponent(pack.id)}/snapshot`
+        : `/api/drift/packs/${encodeURIComponent(pack.id)}/enable`;
+      const res = await fetch(endpoint, { method: "POST" });
       const body = await res.json();
       if (!body.success) {
         setError(body.error?.message ?? "Could not start snapshot.");
+        await onUpdated();
         return;
       }
-      setSnap(body.data as SnapshotResponse);
+      const nextSnap = pack.baseline
+        ? (body.data as SnapshotResponse)
+        : ((body.data as { snapshot: SnapshotResponse | null }).snapshot ?? null);
+      if (nextSnap) setSnap(nextSnap);
+      await onUpdated();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not start snapshot.");
     } finally {
@@ -168,6 +177,8 @@ export function DriftMonitorDrawer({
               </div>
               {snapRunning ? (
                 <BarStatus tone="info">Learning…</BarStatus>
+              ) : activeError && !pack.baseline ? (
+                <BarStatus tone="danger">{activeError.badge}</BarStatus>
               ) : pack.enabled ? (
                 <BarStatus tone="ok">Active</BarStatus>
               ) : (
@@ -191,11 +202,26 @@ export function DriftMonitorDrawer({
               </div>
             )}
 
-            {snap?.error && (
+            {activeError ? (
+              <div
+                data-testid="drift-drawer-error"
+                role="alert"
+                className="mt-3 space-y-1.5 rounded-md border border-danger/30 bg-surface p-3 text-xs"
+              >
+                <div className="font-medium text-danger">{activeError.summary}</div>
+                <div className="leading-relaxed text-fg-2">{activeError.action}</div>
+                <details className="pt-0.5 text-fg-muted">
+                  <summary className="cursor-pointer hover:text-fg">Technical details</summary>
+                  <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-fg-muted">
+                    {activeError.technical}
+                  </pre>
+                </details>
+              </div>
+            ) : snap?.error ? (
               <p className="mt-2 text-xs text-danger" role="alert">
                 {snap.error}
               </p>
-            )}
+            ) : null}
 
             {isAdmin && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -218,7 +244,13 @@ export function DriftMonitorDrawer({
                     onClick={() => void startSnapshot()}
                     data-testid="drift-drawer-update-baseline"
                   >
-                    {snapRunning ? "Reading settings…" : pack.baseline ? "Update normal" : "Save current settings as normal"}
+                    {snapRunning
+                      ? "Reading settings…"
+                      : pack.baseline
+                        ? "Update normal"
+                        : activeError
+                          ? "Retry setup"
+                          : "Save current settings as normal"}
                   </Button>
                 )}
 

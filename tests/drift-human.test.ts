@@ -1,7 +1,7 @@
 import { describe, test, expect } from "bun:test";
 import type { DriftItem } from "../src/db/schema";
 import { loadDriftPacks } from "../src/plugins/yaml-drift-packs";
-import { groupBaselineResources, humanizeDriftItem, summarizeWatchedGroups } from "../src/lib/drift-human";
+import { explainDriftFailure, groupBaselineResources, humanizeDriftItem, summarizeWatchedGroups } from "../src/lib/drift-human";
 
 function makeItem(over: Partial<DriftItem>): DriftItem {
   return {
@@ -178,5 +178,70 @@ describe("summarizeWatchedGroups and groupBaselineResources", () => {
       expect(summary.groups).toHaveLength(3);
       expect(summary.roleDefinitionsCount).toBe(0);
     }
+  });
+});
+
+describe("explainDriftFailure", () => {
+  test("classifies missing license, missing scopes, unsupported types, workload roles, and generic fallback", () => {
+    const lic = explainDriftFailure({
+      workload: "purview",
+      rawError: "Tenant does not have a valid Purview compliance license",
+    });
+    expect(lic.reason).toBe("license");
+    expect(lic.badge).toBe("Missing license");
+    expect(lic.summary).toContain("license");
+
+    const scopes = explainDriftFailure({
+      workload: "intune",
+      errorDetails: [
+        'Error during Export: [Forbidden] : {"Message":"Application is not authorized to perform this operation. Application must have one of the following scopes: DeviceManagementConfiguration.Read.All, DeviceManagementConfiguration.ReadWrite.All - Operation ID"}',
+        'Application must have one of the following scopes: DeviceManagementApps.Read.All, DeviceManagementApps.ReadWrite.All - Url',
+      ],
+    });
+    expect(scopes.reason).toBe("permissions");
+    expect(scopes.badge).toBe("Missing permissions");
+    expect(scopes.action).toContain("DeviceManagementConfiguration.Read.All");
+    expect(scopes.action).toContain("DeviceManagementApps.Read.All");
+    expect(scopes.action).not.toContain("ReadWrite");
+
+    const unsupported = explainDriftFailure({
+      workload: "purview",
+      rawError: "ResourceType 'microsoft.securityandcompliance.sensitivitylabel' is not supported.",
+    });
+    expect(unsupported.reason).toBe("unsupported");
+    expect(unsupported.badge).toBe("Unsupported");
+    expect(unsupported.action).toContain("microsoft.securityandcompliance.sensitivitylabel");
+
+    const teams = explainDriftFailure({
+      workload: "teams",
+      errorDetails: ['Error retrieving data: {"code":"Forbidden","message":"Access Denied."}'],
+    });
+    expect(teams.reason).toBe("role");
+    expect(teams.badge).toBe("Needs tenant role");
+    expect(teams.action).toContain("Teams Reader");
+
+    const exo = explainDriftFailure({
+      workload: "exchange",
+      errorDetails: ["microsoft.exchange.antiphishpolicy: Errors encountered while establishing connection with underlying workload"],
+    });
+    expect(exo.reason).toBe("role");
+    expect(exo.badge).toBe("Needs tenant role");
+    expect(exo.action).toContain("Exchange.ManageAsApp");
+
+    const purviewDenied = explainDriftFailure({
+      workload: "purview",
+      errorDetails: ["Errors encountered while establishing connection with underlying workload"],
+    });
+    expect(purviewDenied.reason).toBe("role");
+    expect(purviewDenied.badge).toBe("License or role needed");
+    expect(purviewDenied.summary).toContain("Purview");
+
+    const generic = explainDriftFailure({
+      workload: "entra",
+      rawError: "Upstream gateway timed out\nstack frame",
+    });
+    expect(generic.reason).toBe("error");
+    expect(generic.badge).toBe("Setup failed");
+    expect(generic.action).toBe("Upstream gateway timed out");
   });
 });

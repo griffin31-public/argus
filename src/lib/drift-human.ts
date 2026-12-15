@@ -660,6 +660,141 @@ export function groupBaselineResources(resources: DriftBaselineResource[]): Base
 
 export const ACTIVE_SNAPSHOT_STATUSES = new Set(["notStarted", "running", "inProgress"]);
 
+export type DriftFailureReason = "license" | "permissions" | "role" | "unsupported" | "error";
+
+export interface DriftPackFailure {
+  reason: DriftFailureReason;
+  badge: string;
+  summary: string;
+  action: string;
+  technical: string;
+  at?: string;
+}
+
+const UTCM_SP_ID = "03b07b79-c5bc-4b5e-9bfa-13acf4a99998";
+const SCOPE_TOKEN_RE = /[A-Za-z]+\.[A-Za-z.]+\.(?:All|Directory|AuthenticationMethod)/g;
+
+/** Translate raw Graph / UTCM snapshot or create errors into calm plain English with next steps. */
+export function explainDriftFailure(input: {
+  workload: DriftPack["workload"];
+  rawError?: string;
+  errorDetails?: string[];
+}): DriftPackFailure {
+  const workloadLabel = DRIFT_WORKLOAD_LABEL[input.workload];
+  const parts = [
+    input.rawError?.trim() ?? "",
+    ...(input.errorDetails ?? []).map((d) => d.trim()),
+  ].filter(Boolean);
+  const technical = [...new Set(parts)].join("\n").slice(0, 2000) || "Unknown error";
+
+  if (
+    /licen[cs]e|not entitled|no valid.*(subscription|plan)|subscription.*not found|tenant.*not.*(licensed|enabled)|does not have.*(e5|p2|purview|intune|defender)/i.test(
+      technical,
+    )
+  ) {
+    return {
+      reason: "license",
+      badge: "Missing license",
+      summary: `Your tenant doesn't appear to have the Microsoft 365 license required for ${workloadLabel}.`,
+      action: `Add an eligible ${workloadLabel} license in Microsoft 365, then retry.`,
+      technical,
+    };
+  }
+
+  const scopeMatches = [...technical.matchAll(/must have one of the following scopes:\s*([^-\n\r"]+)/gi)];
+  if (scopeMatches.length > 0 || /Application is not authorized/i.test(technical)) {
+    const readScopes = new Set<string>();
+    const allScopes = new Set<string>();
+    for (const m of scopeMatches) {
+      const clause = m[1] ?? "";
+      const found = clause.match(SCOPE_TOKEN_RE) ?? [];
+      const clauseReads = found.filter((s) => /\.Read\./i.test(s) || /\.Read$/i.test(s));
+      for (const s of clauseReads.length > 0 ? clauseReads : found) readScopes.add(s);
+      for (const s of found) allScopes.add(s);
+    }
+    const chosen = readScopes.size > 0 ? [...readScopes] : [...allScopes];
+    const scopesList = chosen.length > 0 ? chosen.join(", ") : `${workloadLabel} read scopes`;
+    return {
+      reason: "permissions",
+      badge: "Missing permissions",
+      summary: `Microsoft's UTCM service principal is missing ${workloadLabel} read permissions.`,
+      action: `Grant ${scopesList} to Microsoft's UTCM service principal (${UTCM_SP_ID}) in Settings → Integrations or Entra, then retry.`,
+      technical,
+    };
+  }
+
+  const unsupportedMatches = [...technical.matchAll(/ResourceType '([^']+)' is not supported/gi)];
+  if (unsupportedMatches.length > 0) {
+    const types = [...new Set(unsupportedMatches.map((m) => m[1]).filter(Boolean))];
+    return {
+      reason: "unsupported",
+      badge: "Unsupported",
+      summary: "Microsoft UTCM doesn't support one or more setting types in this tenant yet.",
+      action: `Rejected by Microsoft Graph: ${types.join(", ")}.`,
+      technical,
+    };
+  }
+
+  if (
+    /Errors encountered while establishing connection with underlying workload|Access Denied|Forbidden|Unauthorized|Insufficient privileges/i.test(
+      technical,
+    )
+  ) {
+    switch (input.workload) {
+      case "teams":
+        return {
+          reason: "role",
+          badge: "Needs tenant role",
+          summary: "Teams access denied for Microsoft's UTCM service principal.",
+          action: `Assign the Teams Reader (or Global Reader) Entra role to UTCM (${UTCM_SP_ID}), then retry.`,
+          technical,
+        };
+      case "exchange":
+        return {
+          reason: "role",
+          badge: "Needs tenant role",
+          summary: "Exchange Online couldn't connect for Microsoft's UTCM service principal.",
+          action: `Grant Exchange.ManageAsApp and an Exchange read-only RBAC role (e.g. View-Only Configuration) to UTCM (${UTCM_SP_ID}), then retry.`,
+          technical,
+        };
+      case "purview":
+        return {
+          reason: "role",
+          badge: "License or role needed",
+          summary: "Purview / Compliance isn't licensed or UTCM lacks read access.",
+          action: `Verify this tenant has a Purview license and grant Exchange.ManageAsApp plus a Security & Compliance read-only RBAC role to UTCM (${UTCM_SP_ID}), then retry.`,
+          technical,
+        };
+      case "intune":
+        return {
+          reason: "role",
+          badge: "Missing permissions",
+          summary: "Intune access denied for Microsoft's UTCM service principal.",
+          action: `Grant DeviceManagementConfiguration.Read.All and DeviceManagementApps.Read.All to UTCM (${UTCM_SP_ID}) and verify an Intune license is active.`,
+          technical,
+        };
+      case "entra":
+      default:
+        return {
+          reason: "role",
+          badge: "Missing permissions",
+          summary: "Entra ID read access denied for Microsoft's UTCM service principal.",
+          action: "Re-run Drift permission setup in Settings → Integrations, then retry.",
+          technical,
+        };
+    }
+  }
+
+  const firstLine = input.rawError?.split(/\r?\n/)[0]?.trim() ?? "";
+  return {
+    reason: "error",
+    badge: "Setup failed",
+    summary: `Could not read ${workloadLabel} settings from Microsoft.`,
+    action: firstLine ? firstLine.slice(0, 220) : "Check server logs or technical details and try again.",
+    technical,
+  };
+}
+
 /** Format elapsed seconds/minutes since an ISO timestamp for calm progress indicators. */
 export function formatElapsedSince(iso: string, nowMs: number): string {
   const start = Date.parse(iso);
@@ -678,9 +813,11 @@ export interface JobsDriftState {
   openCountByPack: Record<string, number>;
 }
 
-/** Extract active/paused/bootstrapping Drift monitors and open finding counts for /jobs. */
+/** Extract active/paused/bootstrapping/failed Drift monitors and open finding counts for /jobs. */
 export function toJobsDriftState(overview: DriftOverview): JobsDriftState {
-  const packs = overview.packs.filter((p) => p.enabled || p.baseline !== null || Boolean(p.snapshot));
+  const packs = overview.packs.filter(
+    (p) => p.enabled || p.baseline !== null || Boolean(p.snapshot) || Boolean(p.lastError),
+  );
   const openCountByPack: Record<string, number> = {};
   for (const item of overview.items) {
     if (item.status === "open") {
