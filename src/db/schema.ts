@@ -50,6 +50,7 @@ export interface UpdateCheckResult {
   behindBy?: number;
   /** available: the target release commit and its date (ISO). */
   /** Binds an approval to the full instructions, including skipped releases. */
+  managedPath?: boolean;
   notesHash?: string;
   latestCommit?: string;
   latestDate?: string;

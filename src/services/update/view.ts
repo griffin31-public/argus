@@ -10,6 +10,7 @@ export type UpdateBlock =
   | "not-checked"
   | "up-to-date"
   | "custom"
+  | "manual-bridge"
   | "request-stale"
   | "incomplete"
   | "unreachable"
@@ -54,7 +55,11 @@ export function updateView(isAdmin: boolean): UpdateView {
   const status = readUpdateStatus();
   const pending = pendingState();
   const requested = pending === "pending";
-  const block = status?.state !== "running" && (pending === "expired" || pending === "invalid") ? "request-stale" : blockReason({ build, enabled, last, updater, status, requested });
+  const initial =
+    status?.state !== "running" && (pending === "expired" || pending === "invalid")
+      ? "request-stale"
+      : blockReason({ build, enabled, last, updater, status, requested });
+  const block = (!initial || initial === "no-updater") && !last?.managedPath ? "manual-bridge" : initial;
   return {
     build,
     admin: true,

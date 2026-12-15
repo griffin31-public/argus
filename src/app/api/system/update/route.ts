@@ -130,6 +130,8 @@ export async function POST(req: Request) {
 
 function blockMessage(block: string | undefined): string {
   switch (block) {
+    case "manual-bridge":
+      return "Use the manual bridge in INSTALL.md for this release pair.";
     case "request-stale":
       return "Invalid or expired request. Inspect the host updater.";
     case "running":
@@ -147,7 +149,7 @@ function blockMessage(block: string | undefined): string {
     case "unreachable":
       return "Couldn't reach GitHub to check for updates. Try again later.";
     case "truncated":
-      return "Too many changes to summarize in the portal. Run ./install.sh update on the server so every upgrade note is shown.";
+      return "Incomplete change list. Review all release notes and the manual bridge in INSTALL.md.";
     case "check-off":
       return "The update check is off.";
     case "unknown-version":

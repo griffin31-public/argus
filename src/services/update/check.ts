@@ -69,7 +69,7 @@ async function doCheck({ fetchImpl, force }: { fetchImpl?: FetchLike; force?: bo
   const fetchGitHub = (path: string) =>
     doFetch(`https://api.github.com/repos/${UPDATE_REPO}/${path}`, {
       headers: {
-        Accept: "application/vnd.github+json",
+        Accept: path.startsWith("contents/") ? "application/vnd.github.raw+json" : "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "argus-update-check",
       },

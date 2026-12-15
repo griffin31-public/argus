@@ -114,6 +114,7 @@ function mockGitHub(opts: {
   globalThis.fetch = (async (url: string | URL | Request) => {
     const u = String(url);
     calls.push(u);
+    if (u.includes("/contents/")) return Response.json([{from:"v0.7.0",to:"v0.7.1",layout:"stock-bind-v2"}]);
     if (u.includes("/releases")) {
       const r = opts.releases ?? { status: 200, body: [RELEASE_071] };
       return new Response(JSON.stringify(r.body), { status: r.status, headers: { "content-type": "application/json" } });
@@ -265,7 +266,7 @@ describe("runUpdateCheck", () => {
       return Response.json(compareBody());
     }});
     expect(result?.latestVersion).toBe("v0.7.1");
-    expect(seen.at(-1)).toEndWith(`/compare/${OLD}...${NEW}`);
+    expect(seen.at(-2)).toEndWith(`/compare/${OLD}...${NEW}`);
   });
   test("rejects a moved release or partial history", async () => {
     for (const body of [[null], [RELEASE_071, RELEASE_071], [{ ...RELEASE_071, published_at: null }]]) {
@@ -287,6 +288,7 @@ describe("runUpdateCheck", () => {
       "https://api.github.com/repos/griffin31-public/argus/releases?per_page=20",
       "https://api.github.com/repos/griffin31-public/argus/commits/v0.7.1",
       `https://api.github.com/repos/griffin31-public/argus/compare/${OLD}...${NEW}`,
+      `https://api.github.com/repos/griffin31-public/argus/contents/release/upgrade-paths.json?ref=${NEW}`,
     ]);
     expect(r?.state).toBe("available");
     expect(r?.latestVersion).toBe("v0.7.1");
@@ -490,7 +492,7 @@ describe("/api/system/update", () => {
     expect(settingsDao.get().updateCheckEnabled).toBe(false);
     expect((await post({ action: "check" })).status).toBe(409);
     expect((await post({ action: "setCheck", enabled: true })).status).toBe(200);
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
     process.env.ARGUS_UPDATE_CHECK = "off";
     expect((await post({ action: "setCheck", enabled: true })).status).toBe(409);
   });
@@ -530,4 +532,12 @@ test("request collision keeps original and request expiry does not spin indefini
   expect(pendingState(updDir,time-1)).toBe("invalid");
   writeFileSync(f,"{}");
   expect(updateView(true)).toMatchObject({block:"request-stale",requested:false,canUpdate:false});
+});
+
+test("missing qualified route leaves discovery visible but blocks the portal",async()=>{
+  writeFileSync(join(updDir,"updater.json"),JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
+  mockGitHub({});const mocked=globalThis.fetch;
+  globalThis.fetch=(async (url:string)=>url.includes("/contents/")?Response.json([]):mocked(url)) as typeof fetch;
+  expect((await runUpdateCheck())?.state).toBe("available");
+  expect(updateView(true)).toMatchObject({block:"manual-bridge",canUpdate:false});
 });

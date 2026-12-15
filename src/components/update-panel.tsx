@@ -382,7 +382,6 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   const headerDate = available ? latestDateLabel : ranDate;
   const needsTerminal =
     view.block === "no-updater" ||
-    view.block === "truncated" ||
     view.block === "branch" ||
     view.block === "custom" ||
     view.block === "unknown-version";
@@ -472,10 +471,10 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
               <StateSummary view={view} />
             ) : (
               <>
+                {(view.block === "manual-bridge" || view.block === "request-stale") && <StateSummary view={view} />}
                 {view.block === "truncated" && (
                   <p className="text-sm text-fg-2">
-                    GitHub truncated the change list because there are too many changes to summarize here. Run{" "}
-                    <code className="font-mono text-[13px]">./install.sh update</code> on the server so every upgrade note is shown.
+                    The change list or upgrade notes are incomplete. Review the GitHub Releases and follow the manual bridge in INSTALL.md.
                   </p>
                 )}
                 {last?.highlights && last.highlights.length > 0 ? (
@@ -596,6 +595,7 @@ function StateSummary({ view }: { view: UpdateView }) {
   const text: Record<string, string | undefined> = {
     "up-to-date": "No newer stable release on GitHub.",
     custom: "This install runs a commit that doesn't match GitHub releases, so Argus doesn't compare it.",
+    "manual-bridge": "This starting version needs a manual upgrade. See INSTALL.md.",
     "request-stale": "An invalid or expired request is waiting. Inspect the host updater before trying again.",
     incomplete: "Release history is incomplete. Check again before updating.",
     unreachable: `${view.check?.last?.error ?? "Couldn't reach GitHub"}. Argus tries again at the next check.`,

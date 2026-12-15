@@ -1,4 +1,5 @@
 // Shared by the portal and the installer. Never import the application database or settings here.
+import { eligible } from "./compatibility";
 import { createHash } from "node:crypto";
 import type { UpdateCheckResult } from "@/db/schema";
 import { aggregateReleases, extractUpgradingBlocks, STABLE_TAG_RE, type GitHubRelease } from "./releases";
@@ -98,9 +99,15 @@ class Unavailable extends Error {}
 
 async function json(response: Response): Promise<unknown> {
   if (!response.ok) {
-    throw new Unavailable([403, 429].includes(response.status) ? "GitHub rate limit" : `GitHub answered ${response.status}`);
+    throw new Unavailable(
+      [403, 429].includes(response.status) ? "GitHub rate limit" : `GitHub answered ${response.status}`,
+    );
   }
-  try { return await response.json(); } catch { throw new Incomplete(); }
+  try {
+    return await response.json();
+  } catch {
+    throw new Incomplete();
+  }
 }
 
 export async function published(read: Read): Promise<GitHubRelease[]> {
@@ -112,14 +119,28 @@ export async function published(read: Read): Promise<GitHubRelease[]> {
     const data = await json(response);
     if (!Array.isArray(data) || data.length > 20) throw new Incomplete();
     for (const item of data) {
-      if (!item || typeof item.draft !== "boolean" || typeof item.prerelease !== "boolean" ||
-          typeof item.tag_name !== "string") throw new Incomplete();
+      if (
+        !item ||
+        typeof item.draft !== "boolean" ||
+        typeof item.prerelease !== "boolean" ||
+        typeof item.tag_name !== "string"
+      )
+        throw new Incomplete();
       if (item.draft || item.prerelease) continue;
       const tag: string = item.tag_name;
       if (!STABLE_TAG_RE.test(tag.trim())) continue;
-      if (tag !== tag.trim() || !tag.slice(1).split(".").every(n => Number.isSafeInteger(+n) && String(+n) === n) ||
-          seen.has(tag) || typeof item.published_at !== "string" || !Number.isFinite(Date.parse(item.published_at)) ||
-          (item.body != null && typeof item.body !== "string")) throw new Incomplete();
+      if (
+        tag !== tag.trim() ||
+        !tag
+          .slice(1)
+          .split(".")
+          .every((n) => Number.isSafeInteger(+n) && String(+n) === n) ||
+        seen.has(tag) ||
+        typeof item.published_at !== "string" ||
+        !Number.isFinite(Date.parse(item.published_at)) ||
+        (item.body != null && typeof item.body !== "string")
+      )
+        throw new Incomplete();
       releases.push(item);
       seen.add(tag);
     }
@@ -129,22 +150,25 @@ export async function published(read: Read): Promise<GitHubRelease[]> {
 }
 
 export async function selectRelease(read: Read, version?: string | null, date?: string | null) {
-  const agg = aggregateReleases(await published(read), {currentVersion: version, currentDate: date});
+  const agg = aggregateReleases(await published(read), { currentVersion: version, currentDate: date });
   const tag = agg?.latest.tag_name;
   if (!agg || !tag) throw new Incomplete();
-  const head = await json(await read(`commits/${tag}`)) as CompareCommit | null;
+  const head = (await json(await read(`commits/${tag}`))) as CompareCommit | null;
   if (!head || typeof head.sha !== "string" || !COMMIT_SHA_RE.test(head.sha)) throw new Incomplete();
-  return {agg, tag, sha: head.sha};
+  return { agg, tag, sha: head.sha };
 }
 
-export async function fetchLatestUpdate(read: Read, info: {commit: string | null; version?: string | null; date?: string | null},
-  checkedAt: string): Promise<UpdateCheckResult> {
+export async function fetchLatestUpdate(
+  read: Read,
+  info: { commit: string | null; version?: string | null; date?: string | null },
+  checkedAt: string,
+): Promise<UpdateCheckResult> {
   const commit = info.commit!;
   try {
-    const {agg, tag, sha} = await selectRelease(read, info.version, info.date);
+    const { agg, tag, sha } = await selectRelease(read, info.version, info.date);
     const response = await read(`compare/${commit}...${sha}`);
-    if (response.status === 404) return {checkedAt, commit, state: "custom"};
-    const body = await json(response) as CompareResponse | null;
+    if (response.status === 404) return { checkedAt, commit, state: "custom" };
+    const body = (await json(response)) as CompareResponse | null;
     if (!body || !["ahead", "behind", "diverged", "identical"].includes(body.status ?? "")) throw new Incomplete();
     const result = interpretCompare(commit, body, checkedAt);
     if (result.state === "custom") return result;
@@ -161,11 +185,12 @@ export async function fetchLatestUpdate(read: Read, info: {commit: string | null
     const notes = [...new Set([agg.releaseUpgradeNotes, result.upgradeNotes].filter(Boolean))].join("\n\n");
     if (agg.notesIncomplete || notes.length > 6000) result.truncated = true;
     result.upgradeNotes = notes.slice(0, 6000) || undefined;
+    result.managedPath = !result.truncated && (await eligible(read, sha, info.version, tag));
     result.notesHash = createHash("sha256").update(notes).digest("hex");
     return result;
   } catch (error) {
-    if (error instanceof Incomplete) return {checkedAt, commit, state: "incomplete"};
-    if (error instanceof Unavailable) return {checkedAt, commit, state: "unreachable", error: error.message};
+    if (error instanceof Incomplete) return { checkedAt, commit, state: "incomplete" };
+    if (error instanceof Unavailable) return { checkedAt, commit, state: "unreachable", error: error.message };
     throw error;
   }
 }

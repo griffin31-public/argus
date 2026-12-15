@@ -12,14 +12,26 @@ export async function resolveTarget(read: (path: string) => Promise<Response>, v
   if (last.state !== "available" || last.truncated || !last.latestCommit || !last.latestVersion || !last.notesHash) {
     throw new Error("No complete release comparison");
   }
-  return { tag: last.latestVersion, sha: last.latestCommit, notes: last.upgradeNotes ?? "", notesHash: last.notesHash };
+  return {
+    managedPath: last.managedPath,
+    tag: last.latestVersion,
+    sha: last.latestCommit,
+    notes: last.upgradeNotes ?? "",
+    notesHash: last.notesHash,
+  };
 }
 
 if (import.meta.main) {
-  const read = (path: string) => fetch(`https://api.github.com/repos/${UPDATE_REPO}/${path}`, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "argus-update-check", "X-GitHub-Api-Version": "2022-11-28" },
-    redirect: "error", signal: AbortSignal.timeout(10_000),
-  });
+  const read = (path: string) =>
+    fetch(`https://api.github.com/repos/${UPDATE_REPO}/${path}`, {
+      headers: {
+        Accept: path.startsWith("contents/") ? "application/vnd.github.raw+json" : "application/vnd.github+json",
+        "User-Agent": "argus-update-check",
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
   try {
     console.log(JSON.stringify(await resolveTarget(read, process.argv[2], process.argv[3])));
   } catch {
