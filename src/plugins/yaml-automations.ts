@@ -13,6 +13,7 @@ import type {
   ProtectedAccounts,
 } from "@/services/automations/types";
 import { PartialApplyError } from "@/services/automations/types";
+import { GraphApiError } from "@/lib/errors";
 import type { QuarantinedPlugin } from "./declarative";
 import {
   buildGraphPath,
@@ -33,6 +34,15 @@ import {
   type Row,
   type ValueEnv,
 } from "./tools";
+
+/**
+ * `optional` covers a feature the tenant lacks (Graph answers 4xx). Throttling and
+ * outages (429, 5xx) still fail the plan: acting on an empty list could remove what
+ * that list was read to spare, such as active PIM activations.
+ */
+function isTransient(err: unknown): boolean {
+  return err instanceof GraphApiError && err.retryable;
+}
 
 /**
  * Catalog automations written in YAML (`automations/<id>.yaml`).
@@ -588,7 +598,7 @@ export function buildYamlAutomation(
           try {
             fetched = await fetchRows(c.from, { input, lists });
           } catch (err) {
-            if (!c.optional) throw err;
+            if (!c.optional || isTransient(err)) throw err;
           }
           const { rows } = await runSteps(fetched, c.steps);
           list = c.value
@@ -616,7 +626,7 @@ export function buildYamlAutomation(
         try {
           fetched = await fetchRows(src.from, base, false);
         } catch (err) {
-          if (!src.optional) throw err;
+          if (!src.optional || isTransient(err)) throw err;
           continue;
         }
         const { rows, seen } = await runSteps(fetched, src.steps);

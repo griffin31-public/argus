@@ -72,6 +72,7 @@ as new once.
 ### Fixed
 
 - **Ownerless M365 Group & Team Custodian Assignment** is now paired with the Groups and Sites Activity report instead of the retired M365 Groups Activity report.
+- **Automation engine:** an `optional` read now fails the run when Microsoft Graph is throttling or down (429 or 5xx) instead of carrying on with an empty list. Only a feature the tenant lacks (a 4xx answer) still gives an empty list. Before, a throttled read of active PIM activations made the Privileged role drift guard treat them as standing assignments and remove them.
 - **Automation engine:** a per-row read with `cache: true` and `onError: mark` now marks every row that reads a failed path, not only the first one, so a later row is never treated as read successfully.
 
 **Upgrading:** Existing installations must follow the [manual bridge](INSTALL.md#manual-bridge) unless their exact path is qualified. Keep a verified independent backup, the matching key and a local administrator account. Do not start an empty replacement database.

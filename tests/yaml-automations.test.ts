@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadYamlAutomations, resolveInputs } from "../src/plugins/yaml-automations";
 import type { AutomationGraphTransport } from "../src/services/automations/types";
+import { GraphApiError } from "../src/lib/errors";
 
 /** The loader for catalog automations written in YAML (`automations/*.yaml`). */
 
@@ -424,6 +425,58 @@ describe("built-in catalog folders", () => {
     } finally {
       if (prev === undefined) delete process.env.ARGUS_BUILTIN_REPORTS_DIR;
       else process.env.ARGUS_BUILTIN_REPORTS_DIR = prev;
+    }
+  });
+});
+
+describe("optional reads", () => {
+  // A collected list the plan relies on to spare targets (like active PIM activations):
+  // an empty list here would turn every spared target into a removal.
+  const yaml = `id: optional-read
+version: 1.0.0
+title: Optional read
+summary: Removes members unless a collected list spares them.
+category: governance
+riskLevel: low
+service: Microsoft Entra ID
+icon: entra
+permissions: [Group.ReadWrite.All]
+protects: []
+schedule: daily
+recommendedMode: audit
+tags: [sample]
+plan:
+  collect:
+    spared: { optional: true, read: { path: /spared }, value: { field: id } }
+  sources:
+    - optional: true
+      read: { path: /members }
+      where: [{ field: id, notInList: lists.spared }]
+      action: { targetType: user, targetId: "{{id}}", targetLabel: "{{id}}", actionType: remove_member, reason: x, beforeState: {}, rollback: null, irreversible: true }
+  summary: { some: "{{count}} removal(s).", none: "Nothing." }
+apply:
+  writes: [{ method: DELETE, path: "/groups/g/members/{{targetId}}" }]
+  afterState: { removed: true }
+`;
+  const failing = (failPath: string, graphStatus: number): AutomationGraphTransport =>
+    ({
+      async get<T>(path: string) {
+        if (path === failPath) throw new GraphApiError("Graph read failed", { graphStatus });
+        const rows: Record<string, unknown[]> = { "/spared": [{ id: "pim-1" }], "/members": [{ id: "pim-1" }, { id: "u-2" }] };
+        return { value: (rows[path] ?? []) as T[], latencyMs: 0 };
+      },
+    }) as unknown as AutomationGraphTransport;
+  const def = () => loadYamlAutomations(dirWith({ "optional-read.yaml": yaml }), { now: () => NOW }).entries[0].definition;
+
+  test("a feature the tenant lacks (4xx) gives an empty list and the plan goes on", async () => {
+    const plan = await def().plan(failing("/spared", 403), {});
+    expect(plan.actions.map((a) => a.targetId)).toEqual(["pim-1", "u-2"]);
+  });
+
+  test("throttling or an outage fails the plan instead of acting on an empty list", async () => {
+    for (const status of [429, 503]) {
+      await expect(def().plan(failing("/spared", status), {})).rejects.toThrow("Graph read failed");
+      await expect(def().plan(failing("/members", status), {})).rejects.toThrow("Graph read failed");
     }
   });
 });
