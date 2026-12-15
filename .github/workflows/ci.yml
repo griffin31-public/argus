@@ -116,6 +116,8 @@ jobs:
           retention-days: 7
 
   docker:
+    env:
+      COMPOSE_PROJECT_NAME: ci
     name: Docker (lint · build · scan · smoke)
     needs: quality
     runs-on: ubuntu-latest
@@ -148,14 +150,14 @@ jobs:
           file: container/Dockerfile
           push: false
           load: true
-          tags: argus:local
+          tags: argus-ci:local
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Scan image (warning only)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: argus:local
+          image-ref: argus-ci:local
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "0"

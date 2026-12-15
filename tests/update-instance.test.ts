@@ -1,0 +1,68 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+function rendered(project: string) {
+  const p = Bun.spawnSync(["docker", "compose", "--project-name", project, "--profile", "worker", "config", "--format", "json"], {
+    env: { PATH: process.env.PATH ?? "", DOCKER_HOST: "unix:///nonexistent/argus-test.sock" },
+  });
+  expect(p.exitCode, p.stderr.toString()).toBe(0);
+  return JSON.parse(p.stdout.toString()).services;
+}
+
+test("Compose scopes image aliases and both roles to a single project", () => {
+  for (const project of ["blue", "green"]) {
+    const services = rendered(project);
+    for (const name of ["argus", "argus-worker"]) {
+      expect(services[name].container_name).toBeUndefined();
+      expect(services[name].image).toBe(`argus-${project}:local`);
+      expect(services[name].pull_policy).toBe("never");
+    }
+  }
+});
+
+test("CI builds and scans the image it boots without publishing it", () => {
+  const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+  expect(ci).toContain("COMPOSE_PROJECT_NAME: ci");
+  expect(ci).toContain("tags: argus-ci:local");
+  expect(ci).toContain("image-ref: argus-ci:local");
+  expect(ci).toContain("push: false");
+  expect(readFileSync("container/Dockerfile", "utf8")).toContain('org.opencontainers.image.revision="${ARGUS_COMMIT}"');
+});
+
+test("installer never addresses an ambient container or erases other projects' images", () => {
+  const script = readFileSync("install.sh", "utf8");
+  expect(script.match(/docker (?:container inspect argus|exec argus|image prune|stop \$OLD_CONTAINERS)|--remove-orphans|argus:(?:local|previous|before-update)/g)).toBeNull();
+});
+
+function shell(script: string) {
+  return Bun.spawnSync(["bash","-euo","pipefail","-c",`source scripts/updater/instance.sh; ROOT=/fixture; ${script}`],{
+    env:{PATH:"/usr/bin:/bin",DOCKER_HOST:"unix:///nonexistent/argus.sock"},
+  });
+}
+test("split services use explicit files and names; ambiguity never selects the first id",()=>{
+  const args=shell('docker(){ echo "$*"; }; configure_instance blue web; compose ps');
+  expect(args.stdout.toString().trim()).toBe("compose --project-name blue -f /fixture/docker-compose.yml --profile worker ps");
+  for(const ids of ["", "not-id", "a".repeat(64)+"\n"+"b".repeat(64)]){
+    const result=shell(`configure_instance blue all; docker(){ echo '${ids}'; }; service_id argus`);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stdout.toString()).toBe("");
+  }
+});
+test("an existing database or old volume blocks fresh setup",()=>{
+  for(const flags of ["true false", "false true", "true true"]) expect(shell(`require_fresh ${flags}`).exitCode).not.toBe(0);
+  expect(shell("require_fresh false false").exitCode).toBe(0);
+});
+
+test("checkout mismatch and version mismatch never qualify as a published release",()=>{
+  const sha="b".repeat(40);
+  for(const [candidate, tag,expected] of [[sha,"v1.2.3",0],["a".repeat(40),"v1.2.3",1],[sha,"v1.2.2",1]] as const){
+    const result=shell(`pinned_release '${JSON.stringify({tag,sha:candidate})}' '${sha}' '1.2.3'`);
+    expect(result.exitCode).toBe(expected);
+  }
+});
+
+test("preflight refuses an unsafe or unavailable local inspection before mutating the checkout",()=>{
+  const p=Bun.spawnSync(["bash","install.sh","update","--yes"],{env:{PATH:"/usr/bin:/bin", DOCKER_HOST:"unix:///nonexistent/argus.sock"}});
+  expect(p.exitCode).not.toBe(0);
+  expect(p.stderr.toString()).toContain("Inspect installation");
+});

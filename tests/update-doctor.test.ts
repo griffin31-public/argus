@@ -167,3 +167,19 @@ test("inspection failures never expose tool output or allow a false positive",()
   replies["docker compose config --format json"]=secret;
   const result=doctor(); expect(result.code).toBe(65); expect(result.stdout).toBe("");
 });
+
+test("readiness modes: systemd is optional, unrelated literal names cannot select a worker",()=>{
+  const {replies,unit,doctor}=fixture();
+  replies[`systemctl is-active --quiet ${unit}.path`]=null;
+  replies['docker ps -a --format {{.Names}} {{.Label "com.docker.compose.project"}}']="argus-worker other";
+  expect(JSON.parse(doctor().stdout)).toMatchObject({eligible:false, cliEligible:true, blockers:["registration"],legacyNameCollision:true});
+});
+
+test("missing build metadata and nested storage cannot be trusted",()=>{
+  const {web,doctor}=fixture();
+  web.Config.Env[3]="ARGUS_VERSION=";
+  web.Mounts.push({...web.Mounts[0],Destination:"/app/data/update"});
+  const {blockers}=JSON.parse(doctor().stdout);
+  expect(blockers).toContain("metadata");
+  expect(blockers).toContain("paths");
+});

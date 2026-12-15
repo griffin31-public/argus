@@ -8,6 +8,7 @@ select(length==1 and .[0].Id==$id) | .[0] |
  image:.Config.Image, imageId:.Image, commit:envval("ARGUS_COMMIT"), branch:envval("ARGUS_BRANCH"),
  version:envval("ARGUS_VERSION"),role:envval("ARGUS_PROCESS_ROLE"),
  data:mount("/app/data"), backups:mount("/app/backups"),
+ nested:any(.Mounts[]; .Destination|test("^/app/(data|backups)/")),
  dbDefault:(envval("ARGUS_DB_PATH")=="/app/data/argus.db"),
  backupDefault:(envval("ARGUS_BACKUP_DIR")=="/app/backups"),
  keyPath:([.Mounts[]|select(.Type=="bind" and .RW==false and .Destination=="/run/secrets/argus_master_key")|.Source][0]),
