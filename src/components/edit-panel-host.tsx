@@ -8,6 +8,7 @@ import { PolicyEditor, type PolicyEditorProps } from "@/components/automations/p
 import { Button, LinkButton, Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { isSnoozed } from "@/lib/snooze";
+import { Notice } from "@/components/ui/notice";
 
 /**
  * Opens the edit side panel from the address, on any page:
@@ -46,6 +47,7 @@ interface JobMeta {
   reportType: string;
   status: "active" | "disabled";
   snoozedUntil: string | null;
+  catalogMessage: string | null;
 }
 
 const REPORT_FORM_ID = "report-form";
@@ -80,6 +82,7 @@ function ReportPanel({ jobId, onClose }: { jobId: string; onClose: () => void })
             reportType: b.data.reportType,
             status: b.data.status,
             snoozedUntil: b.data.snoozedUntil ?? null,
+            catalogMessage: b.data.catalogMessage ?? null,
           });
         }
       });
@@ -111,6 +114,8 @@ function ReportPanel({ jobId, onClose }: { jobId: string; onClose: () => void })
 
   const snoozed = isSnoozed(meta?.snoozedUntil);
   const paused = meta?.status === "disabled";
+  // Its report was removed: running, sending or resuming it can only fail.
+  const gone = Boolean(meta?.catalogMessage);
 
   return (
     <SidePanel
@@ -121,66 +126,73 @@ function ReportPanel({ jobId, onClose }: { jobId: string; onClose: () => void })
       wide
       footer={<ReportFormActions busy={saving} label="Save changes" onCancel={onClose} />}
     >
+      {gone && (
+        <Notice tone="warn" title="This job can't run" testId="job-report-removed">
+          {meta?.catalogMessage}
+        </Notice>
+      )}
       <JobForm sourceJobId={jobId} jobId={jobId} formId={REPORT_FORM_ID} onBusyChange={setSaving} onDone={onClose} />
 
-      <PanelSection title="Actions" className="border-t border-border-subtle pt-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy !== null}
-            data-testid="panel-run-job"
-            onClick={() => void act("run", () => fetch(`/api/jobs/${encodeURIComponent(jobId)}/run`, { method: "POST" }), "Run started")}
-          >
-            {busy === "run" ? "Running…" : "Run now"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy !== null}
-            data-testid="test-send"
-            onClick={() => void act("test-send", () => fetch(`/api/jobs/${encodeURIComponent(jobId)}/test-send`, { method: "POST" }), "Sample email sent")}
-          >
-            {busy === "test-send" ? "Sending…" : "Test-send"}
-          </Button>
-          {meta && (
+      {!gone && (
+        <PanelSection title="Actions" className="border-t border-border-subtle pt-4">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
               disabled={busy !== null}
-              data-testid="panel-toggle-job"
-              onClick={() =>
-                void act(
-                  "toggle",
-                  () =>
-                    fetch(`/api/jobs/${encodeURIComponent(jobId)}`, {
-                      method: "PUT",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({ status: paused ? "active" : "disabled" }),
-                    }),
-                  paused ? "Report resumed" : "Report paused",
-                )
-              }
+              data-testid="panel-run-job"
+              onClick={() => void act("run", () => fetch(`/api/jobs/${encodeURIComponent(jobId)}/run`, { method: "POST" }), "Run started")}
             >
-              {paused ? "Resume" : "Pause"}
+              {busy === "run" ? "Running…" : "Run now"}
             </Button>
-          )}
-          {snoozed && (
             <Button
               variant="outline"
               size="sm"
               disabled={busy !== null}
-              data-testid="unsnooze-job"
-              onClick={() => void act("unsnooze", () => fetch(`/api/jobs/${encodeURIComponent(jobId)}/snooze`, { method: "DELETE" }), "Snooze cleared")}
+              data-testid="test-send"
+              onClick={() => void act("test-send", () => fetch(`/api/jobs/${encodeURIComponent(jobId)}/test-send`, { method: "POST" }), "Sample email sent")}
             >
-              Un-snooze
+              {busy === "test-send" ? "Sending…" : "Test-send"}
             </Button>
-          )}
-          <LinkButton href={`${pathname}?new=clone:${encodeURIComponent(jobId)}`} scroll={false} variant="outline" size="sm" data-testid="duplicate-job">
-            Duplicate
-          </LinkButton>
-        </div>
-      </PanelSection>
+            {meta && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy !== null}
+                data-testid="panel-toggle-job"
+                onClick={() =>
+                  void act(
+                    "toggle",
+                    () =>
+                      fetch(`/api/jobs/${encodeURIComponent(jobId)}`, {
+                        method: "PUT",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({ status: paused ? "active" : "disabled" }),
+                      }),
+                    paused ? "Report resumed" : "Report paused",
+                  )
+                }
+              >
+                {paused ? "Resume" : "Pause"}
+              </Button>
+            )}
+            {snoozed && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy !== null}
+                data-testid="unsnooze-job"
+                onClick={() => void act("unsnooze", () => fetch(`/api/jobs/${encodeURIComponent(jobId)}/snooze`, { method: "DELETE" }), "Snooze cleared")}
+              >
+                Un-snooze
+              </Button>
+            )}
+            <LinkButton href={`${pathname}?new=clone:${encodeURIComponent(jobId)}`} scroll={false} variant="outline" size="sm" data-testid="duplicate-job">
+              Duplicate
+            </LinkButton>
+          </div>
+        </PanelSection>
+      )}
 
       <PanelSection title="Danger zone" className="border-t border-border-subtle pt-4">
         {confirmDelete ? (

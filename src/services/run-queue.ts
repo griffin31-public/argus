@@ -14,6 +14,10 @@ import {
   isRetryable,
 } from "@/lib/errors";
 import type { ExecutorDeps } from "@/services/executor";
+import { automationPoliciesDao } from "@/db/dao/automations";
+import { missingAutomationMessage } from "@/lib/removed-catalog";
+import { getAutomation } from "@/services/automations/registry";
+import { assertReportRunnable } from "@/services/reports/registry";
 
 /**
  * Durable run queue (review findings 2, 14, 16).
@@ -140,8 +144,13 @@ export function enqueueJobRun(jobId: string, payload: JobRunPayload, opts?: Enqu
   return enqueue("job", jobId, { ...payload }, opts);
 }
 
-/** Queue an automation run. Null when the policy already has a queued or running run. */
+/**
+ * Queue an automation run. Null when the policy already has a queued or running run.
+ * A policy whose automation is no longer in the catalog is refused here, not in the worker.
+ */
 export function enqueueAutomationRun(policyId: string, payload: AutomationRunPayload, opts?: EnqueueOptions): RunQueueItem | null {
+  const policy = automationPoliciesDao.findById(policyId);
+  if (policy && !getAutomation(policy.automationType)) throw new ValidationError(missingAutomationMessage(policy.automationType));
   return enqueue("automation", policyId, { ...payload }, opts);
 }
 
@@ -262,6 +271,8 @@ export async function enqueueRun(
   deps: Pick<ExecutorDeps, "trigger" | "deliver"> = {},
   wait: Omit<WaitOptions, "until"> = {},
 ): Promise<EnqueueResult> {
+  // A job whose report is no longer in the catalog could only fail: refuse it before queueing.
+  assertReportRunnable(job.reportType);
   const item = enqueueJobRun(job.id, { trigger: deps.trigger ?? "scheduled", deliver: deps.deliver });
   if (!item) return { ran: false, reason: "already running" };
   const done = await waitForRun(item.id, { ...wait, until: "done" });
