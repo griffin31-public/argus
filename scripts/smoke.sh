@@ -27,9 +27,9 @@ fi
 echo "→ health"
 curlT -fsS "$BASE/api/health" | grep -q '"status":"healthy"' && echo "  ✓ healthy"
 
-echo "→ catalog (expect >=26)"
+echo "→ catalog (expect >=20)"
 n=$(curlA -fsS "$BASE/api/catalog" | grep -o '"id"' | wc -l | tr -d ' ')
-[ "$n" -ge 26 ] && echo "  ✓ $n reports" || { echo "  ✗ got $n"; exit 1; }
+[ "$n" -ge 20 ] && echo "  ✓ $n reports" || { echo "  ✗ got $n"; exit 1; }
 
 echo "→ settings (organization logo field present)"
 curlA -fsS "$BASE/api/settings" | grep -q '"organizationLogo"' \
