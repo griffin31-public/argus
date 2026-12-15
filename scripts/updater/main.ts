@@ -10,7 +10,7 @@ export function takeRequest(dir: string, state: string): UpdateRequest {
   const claimed = join(dir, `.claimed-${randomUUID()}`);
   renameSync(join(dir, "update-request.json"), claimed);
   const st = lstatSync(claimed);
-  requireFact(st.isFile() && st.size <= 4096 && st.uid === 1000 && (st.mode & 0o777) === 0o640);
+  requireFact(st.isFile() && st.size <= 4096 && st.uid === process.getuid?.() && (st.mode & 0o777) === 0o640);
   const req = JSON.parse(readFileSync(claimed, "utf8"));
   requireFact(requestState(req) === "pending");
   writeFileSync(join(state, `used-${req.id}`), "accepted", { mode: 0o600, flag: "wx", flush: true });

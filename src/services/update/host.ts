@@ -105,7 +105,8 @@ export function readUpdateStatus(dir = updateDir(), now = Date.now()): UpdateRun
     message: str("message"),
     backup: str("backup"),
   };
-  if (status.state === "running" && status.startedAt && now - Date.parse(status.startedAt) > STALE_RUNNING_MS) {
+  const started = Date.parse(status.startedAt ?? "");
+  if (status.state === "running" && (!Number.isFinite(started) || started > now || now - started > STALE_RUNNING_MS)) {
     return {
       ...status,
       state: "failed",

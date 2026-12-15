@@ -541,3 +541,8 @@ test("missing qualified route leaves discovery visible but blocks the portal",as
   expect((await runUpdateCheck())?.state).toBe("available");
   expect(updateView(true)).toMatchObject({block:"manual-bridge",canUpdate:false});
 });
+
+test("malformed running status is not an infinite spinner",()=>{
+  writeFileSync(join(updDir,"update-status.json"),JSON.stringify({state:"running",startedAt:"invalid"}));
+  expect(readUpdateStatus(updDir)?.state).toBe("failed");
+});

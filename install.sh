@@ -68,9 +68,7 @@ esac
 
 # Where the portal and the updater meet (src/services/update/host.ts).
 UPDATE_DIR=data/update
-STATUS_FILE="$UPDATE_DIR/update-status.json"
 REQUEST_FILE="$UPDATE_DIR/update-request.json"
-LOG_FILE="$UPDATE_DIR/update.log"
 source "$ROOT/scripts/updater/instance.sh"
 
 # What the image runs, shown in the portal: passed to the build as args (docker-compose.yml).
@@ -162,7 +160,7 @@ setup() {
       [ "$(stat -c %u "$p")" = "1000" ] && continue
       as_root chown 1000:1000 "$p"
     done
-    as_root chmod 700 data backups
+    [[ $(stat -c %a data) == 700 && $(stat -c %a backups) == 700 ]] || as_root chmod 700 data backups
     local gid; gid="$(stat -c %g "$ROOT")"
     if [ "$(stat -c '%u:%g:%a' "$UPDATE_DIR")" != "1000:$gid:2770" ]; then
       as_root chown "1000:$gid" "$UPDATE_DIR" && as_root chmod 2770 "$UPDATE_DIR"
@@ -177,7 +175,7 @@ install_and_start() {
   setup
   if [[ $START == 0 ]]; then say "Prepared. Run ./install.sh to verify and start."; return; fi
   export_build_info
-  if [[ $EDGE == 1 ]]; then export ARGUS_BRANCH=edge; fi
+  if [[ $EDGE == 1 ]]; then export ARGUS_BRANCH=edge; else export ARGUS_VERSION="$VERIFIED_TAG"; fi
   compose build argus
   compose up -d --no-build --pull never "${SERVICES[@]}"
   wait_healthy || die "A selected Argus service did not become healthy."

@@ -122,3 +122,19 @@ test("two consumers cannot take the same request or replay it", async () => {
   for (const bad of [{ tag: "v1.2.4" }, { sha: "f".repeat(40) }, { notesHash: "0".repeat(64) }])
     expect(() => checkApproval(req, body.from, { ...release, ...bad })).toThrow();
 });
+
+test("fresh verification refuses foreign origin and unrelated main before setup", () => {
+  const tag = "v" + JSON.parse(readFileSync("package.json", "utf8")).version;
+  for (const scenario of ["untrusted", "unreachable", "clean"]) {
+    const result = shell(`
+    die(){ exit 19; }; bun(){ printf '%s' '{"tag":"${tag}","sha":"${"f".repeat(40)}"}'; }
+    git(){ case "$1" in
+      rev-parse) echo '${"f".repeat(40)}' ;;
+      status) : ;;
+      remote) echo '${scenario === "untrusted" ? "https://example.invalid/argus.git" : "https://github.com/griffin31-public/argus.git"}' ;;
+      merge-base) ${scenario === "unreachable" ? "return 1" : "return 0"} ;;
+      *) return 1;; esac; }
+    verify_fresh`);
+    expect(result.exitCode, scenario).toBe(scenario === "clean" ? 0 : 19);
+  }
+});

@@ -45,10 +45,11 @@ probe() {
   [[ -d $data && ! -L $data && -f $data/argus.db && ! -L $data/argus.db && -s $data/argus.db ]] && db=true
   key_path=$(jq -r '.keyFile // empty' <<<"$config")
   [[ $key_path == /* && -f $key_path && ! -L $key_path && -s $key_path ]] && key=true
-  local marker=$data/update/updater.json
-  if [[ $mode == stock && -f $marker && ! -L $marker ]] && jq -e --arg unit "$unit" '.unit==$unit and .protocol==2' "$marker" >/dev/null; then registered=true; fi
+  local marker=$data/update/updater.json paths=false
+  if [[ -d $data/update && -d $backups && ! -L $backups && ! -L $data && ! -L $data/update && ! -L $root/secrets ]]; then paths=true; fi
+  if [[ $paths == true && $mode == stock && -f $marker && ! -L $marker ]] && jq -e --arg unit "$unit" '.unit==$unit and .protocol==2 and (.installedAt|fromdateiso8601|type=="number")' "$marker" >/dev/null; then registered=true; fi
   if [[ $mode == stock ]] && systemctl is-enabled --quiet "$unit.path" && systemctl is-active --quiet "$unit.path"; then active=true; fi
-  jq -n --arg mode "$mode" --argjson db "$db" --argjson key "$key" --argjson collision "$collision" --argjson config "$config" --argjson rows "$rows" --arg file "$file" --arg imageId "$image_id" \
+  jq -n --argjson paths "$paths" --arg mode "$mode" --argjson db "$db" --argjson key "$key" --argjson collision "$collision" --argjson config "$config" --argjson rows "$rows" --arg file "$file" --arg imageId "$image_id" \
     --arg commit "$commit" --arg data "$data" --arg backups "$backups" --arg unit "$unit" \
     --argjson registered "$registered" --argjson active "$active" -f scripts/updater/doctor.jq
 }

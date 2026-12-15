@@ -11,7 +11,7 @@ $apps[0] as $web |
    ($workers|length)!=(if $config.role=="web" then 1 else 0 end) or any($workers[];.role!="worker");"topology"),
  reason(any($rows[];.healthy!=true);"health"),
  reason(($imageId|test("^sha256:[a-f0-9]{64}$")|not) or any($rows[];.imageId!=$imageId or .image!=$config.image);"image"),
- reason(any($rows[];.nested or .data!=$data or (.dbDefault|not));"paths"),
+ reason(($paths|not) or any($rows[];.nested or .data!=$data or (.dbDefault|not));"paths"),
  reason($db|not;"database"),
  reason($persistent|not;"backups"),
  reason(($key|not) or any($rows[];.key!="file" or .keyPath!=$config.keyFile);"key"),
