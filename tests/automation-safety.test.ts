@@ -52,6 +52,14 @@ function addRun(policyId: string, mode: "audit" | "enforce", status: "success" |
 }
 
 describe("new automations start in audit mode", () => {
+  test("a policy for a removed automation is refused with the reason", async () => {
+    const res = await createRoute.POST(
+      req("POST", { name: "x", automationType: "expired-app-secret-hygiene", mode: "audit", scheduleType: "manual" }),
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toMatch(/"Expired App Secret Cleanup & Owner Enforcement" automation was removed from Argus/);
+  });
+
   test("creating a policy directly in enforce is refused", async () => {
     const res = await createRoute.POST(
       req("POST", { name: "x", automationType: def.id, mode: "enforce", scheduleType: "manual" }),

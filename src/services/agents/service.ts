@@ -12,6 +12,7 @@ import { modelConnections } from "@/services/ai/connections";
 import { getAgentTemplate } from "./templates";
 import { AGENT_TOOL_IDS, agentRunnableReports } from "./tools";
 import { isAgentRunning } from "./runner";
+import { missingAutomationMessage } from "@/lib/removed-catalog";
 
 const baseSchema = z.object({
   modelConnectionId: z.string().min(1).max(80).nullable().optional(),
@@ -150,7 +151,7 @@ export async function decideProposal(
   const { getAutomation, defaultParamsForAutomation } = await import("@/services/automations/registry");
   const { automationPoliciesDao } = await import("@/db/dao/automations");
   const def = getAutomation(proposal.automationType);
-  if (!def) throw new ValidationError(`Automation ${proposal.automationType} is no longer in the catalog.`);
+  if (!def) throw new ValidationError(missingAutomationMessage(proposal.automationType));
   const agent = agentsDao.findById(proposal.agentId);
   const policy = automationPoliciesDao.create({
     name: `${def.name} (suggested by ${agent?.name ?? "AI"})`.slice(0, 120),

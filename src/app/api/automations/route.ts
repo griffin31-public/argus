@@ -11,6 +11,7 @@ import { addOrReplaceAutomationPolicy } from "@/services/scheduler";
 import { automationPolicyInputSchema, parseBody } from "@/lib/validation";
 import { ValidationError } from "@/lib/errors";
 import { ok, fail } from "@/lib/api";
+import { missingAutomationMessage } from "@/lib/removed-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +100,7 @@ export async function POST(req: Request) {
     }
     const def = getAutomation(input.automationType);
     if (!def) {
-      throw new ValidationError(`Unknown catalog automation: ${input.automationType}`);
+      throw new ValidationError(missingAutomationMessage(input.automationType), { automationType: "Unknown automation" });
     }
     const mergedParams = {
       ...defaultParamsForAutomation(def),
