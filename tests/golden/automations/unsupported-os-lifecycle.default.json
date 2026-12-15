@@ -15,8 +15,8 @@
   ],
   "planError": null,
   "plan": {
-    "evaluatedCount": 4,
-    "summary": "3 device membership change(s) for \"Unsupported OS\".",
+    "evaluatedCount": 5,
+    "summary": "2 device(s) to add to and 1 to remove from \"Unsupported OS\"; 2 device(s) not evaluated (no OS version or no Entra device object), listed for review.",
     "actions": [
       {
         "targetType": "device",
@@ -98,6 +98,32 @@
           "groupId": "00000000-0000-4000-8000-000000000131",
           "op": "remove"
         }
+      },
+      {
+        "targetType": "managedDevice",
+        "targetId": "md-noaad",
+        "targetLabel": "NOAAD (Windows 10.0.10240)",
+        "actionType": "report_device_not_evaluated",
+        "reason": "Windows 10.0.10240 has no Entra device object, so Argus cannot add it to the group. Join or register the device in Entra ID, or add its name to Exempt Device Names.",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "managedDevice",
+        "targetId": "md-nover",
+        "targetLabel": "NOVER (Windows)",
+        "actionType": "report_device_not_evaluated",
+        "reason": "Intune reports no OS version for this Windows device, so Argus could not compare it with the minimum 10.0.22000. Make sure the device still checks in (sync it in Intune), then run again.",
+        "beforeState": {
+          "groupId": "00000000-0000-4000-8000-000000000131",
+          "groupName": "Unsupported OS"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
       }
     ]
   },

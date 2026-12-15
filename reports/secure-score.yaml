@@ -1,7 +1,7 @@
 id: secure-score
-version: 1.1.0
+version: 1.2.0
 title: Secure Score Snapshot and Change
-summary: Secure Score and achieved control points from the first snapshot returned by Graph, with change direction when a dated prior snapshot is available. Points do not establish implementation status.
+summary: "Secure Score from the first snapshot returned by Graph, with change direction when a dated prior snapshot is available. The table lists the controls with the most points still available first, with Microsoft's remediation text and the page to act on. Points do not establish implementation status."
 category: security
 service: Microsoft Defender
 icon: defender
@@ -9,7 +9,7 @@ dataSource: graph-v1
 metrics:
   - Current vs max score
   - Change since prior snapshot
-  - Control categories
+  - Points still available per control
 permissions:
   - SecurityEvents.Read.All
 schedule: weekly
@@ -21,12 +21,46 @@ tags:
 graph:
   path: /security/secureScores
   top: 7
+# Microsoft's description of each control (title, max points, remediation, action link), keyed by
+# control name. Same SecurityEvents.Read.All scope as the scores.
+lookups:
+  profiles:
+    graph:
+      path: /security/secureScoreControlProfiles
+    key: id
 # The DSL cannot sort raw snapshots before selecting one or computing summary stats.
 enrich:
   - { key: snapshotAge, ageDays: createdDateTime }
+  # Each control score gets its profile's fields (lookups are only readable while fetching).
+  - key: controlScores
+    each:
+      items: controlScores
+      shape:
+        controlCategory: { field: item.controlCategory }
+        controlName: { field: item.controlName }
+        score: { field: item.score }
+        description: { field: item.description }
+        title: { lookup: { table: profiles, key: item.controlName, pick: title } }
+        maxScore: { lookup: { table: profiles, key: item.controlName, pick: maxScore } }
+        deprecated: { lookup: { table: profiles, key: item.controlName, pick: deprecated } }
+        userImpact: { lookup: { table: profiles, key: item.controlName, pick: userImpact } }
+        remediation: { lookup: { table: profiles, key: item.controlName, pick: remediation } }
+        actionUrl: { lookup: { table: profiles, key: item.controlName, pick: actionUrl } }
 unnest:
   each: controlScores
   only: first
+derive:
+  # Points still available: unknown when Microsoft returned no profile (no max score) for the control.
+  - key: pointsLeft
+    cases:
+      - { when: [{ field: maxScore, notEmpty: true }], difference: [maxScore, score] }
+  - { key: remediationText, field: remediation, format: text }
+# Controls with points left (or no known maximum); deprecated controls can no longer earn points.
+where:
+  - { field: deprecated, notEquals: true }
+  - any:
+      - { field: pointsLeft, greaterThan: 0 }
+      - { field: pointsLeft, isEmpty: true }
 count: currentScore
 stats:
   snapshots: { count: input }
@@ -61,19 +95,35 @@ stats:
   deviceControls: { sum: score, where: [{ field: controlCategory, equals: Device }], round: true }
   appsControls: { sum: score, where: [{ field: controlCategory, equals: Apps }], round: true }
   infrastructureControls: { sum: score, where: [{ field: controlCategory, equals: Infrastructure }], round: true }
+  controlsWithPointsLeft: { count: matched, where: [{ field: pointsLeft, greaterThan: 0 }] }
+  pointsAvailable: { sum: pointsLeft, from: matched, round: true }
   activeUsers: { pick: activeUserCount, from: input, default: 0 }
   licensedUsers: { pick: licensedUserCount, from: input, default: 0 }
   enabledServices: { pick: enabledServices, from: input, default: "—" }
   snapshotDate: { pick: createdDateTime, from: input, format: date, default: "—" }
   comparisonDate: { pick: createdDateTime, from: input, index: 1, format: date, default: unavailable }
 display:
-  # Lowest-scoring controls first.
-  sort: [{ field: score }, { field: controlName }]
+  # Most points still available first: that is where the score can grow.
+  sort: [{ field: pointsLeft, desc: true }, { field: score }, { field: controlName }]
 columns:
   - { key: category, field: controlCategory }
   - { key: control, field: controlName }
+  - { key: title, field: title, default: "—", defaultOnEmpty: true }
   - { key: score, field: score }
+  - { key: maxScore, field: maxScore, default: unknown }
+  - { key: pointsLeft, field: pointsLeft, format: round, default: unknown }
+  - { key: userImpact, field: userImpact, default: "—", defaultOnEmpty: true }
   - { key: description, field: description, format: text, default: "—", defaultOnEmpty: true }
+  # Microsoft's remediation text as plain text: whole when short, else cut after the last full
+  # sentence within 400 characters (else whole).
+  - key: remediation
+    cases:
+      - { regex: { field: remediationText, pattern: "^(.{1,400})$" } }
+      - { regex: { field: remediationText, pattern: "^(.{1,400}[.!?])(?=\\s)" } }
+      - { field: remediationText }
+    default: "—"
+    defaultOnEmpty: true
+  - { key: actionUrl, field: actionUrl, default: "—", defaultOnEmpty: true }
 rowKey: "{{control}}"
 
 fixture:

@@ -1,4 +1,4 @@
-import { listCatalogReports, getQuarantinedPlugins } from "@/services/reports/registry";
+import { listReports, getQuarantinedPlugins } from "@/services/reports/registry";
 import { ok, fail } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 /** GET /api/catalog — available report plugins with metadata (PRD §10). Hidden retirees are excluded (saved jobs still resolve them). */
 export async function GET() {
   try {
-    const catalog = listCatalogReports().map((r) => ({
+    const catalog = listReports().map((r) => ({
       id: r.id,
       version: r.version ?? "1.0.0",
       name: r.name,

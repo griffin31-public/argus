@@ -19,8 +19,8 @@
   ],
   "planError": null,
   "plan": {
-    "evaluatedCount": 5,
-    "summary": "Identified 3 stale/unredeemed B2B guest account(s) for disable.",
+    "evaluatedCount": 9,
+    "summary": "Identified 3 stale/unredeemed B2B guest account(s) for disable; 3 guest(s) with unknown activity (no sign-in recorded, or not Accepted) listed for review and not changed.",
     "actions": [
       {
         "targetType": "user",
@@ -34,7 +34,7 @@
           "mail": "old-invite@vendor.example",
           "accountEnabled": true,
           "externalUserState": "PendingAcceptance",
-          "lastActivityIso": "2026-05-01T12:00:00.000Z"
+          "lastActivityIso": null
         },
         "plannedAfterState": {
           "id": "00000000-0000-4000-8000-000000000031",
@@ -86,31 +86,85 @@
         "targetType": "user",
         "targetId": "00000000-0000-4000-8000-000000000038",
         "targetLabel": "No Mail Guest",
-        "actionType": "disable_stale_guest",
-        "reason": "No B2B guest sign-in activity for 400 days (threshold: 90d)",
+        "actionType": "report_guest_activity_unknown",
+        "reason": "No sign-in recorded for this guest (invited or created 400 days ago), so its activity is unknown and Argus did not disable it. Ask its sponsor whether access is still needed, then remove it by hand or add it to the exclusions.",
         "beforeState": {
           "id": "00000000-0000-4000-8000-000000000038",
           "userPrincipalName": null,
           "mail": null,
+          "homeDomain": null,
           "accountEnabled": true,
           "externalUserState": null,
-          "lastActivityIso": "2025-05-11T12:00:00.000Z"
+          "lastActivityIso": null
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000172",
+        "targetLabel": "frank_smith@vendor.example",
+        "actionType": "disable_stale_guest",
+        "reason": "No B2B guest sign-in activity for 150 days (threshold: 90d)",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000172",
+          "userPrincipalName": "frank_smith_vendor.example#EXT#@contoso.example",
+          "mail": "frank_smith@vendor.example",
+          "accountEnabled": true,
+          "externalUserState": "Accepted",
+          "lastActivityIso": "2026-01-16T12:00:00.000Z"
         },
         "plannedAfterState": {
-          "id": "00000000-0000-4000-8000-000000000038",
+          "id": "00000000-0000-4000-8000-000000000172",
           "accountEnabled": false
         },
         "rollbackPayload": {
           "method": "PATCH",
-          "path": "/users/00000000-0000-4000-8000-000000000038",
+          "path": "/users/00000000-0000-4000-8000-000000000172",
           "body": {
             "accountEnabled": true
           },
-          "description": "Re-enable guest account \"No Mail Guest\""
+          "description": "Re-enable guest account \"frank_smith@vendor.example\""
         },
         "meta": {
           "actionMode": "disable"
         }
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000173",
+        "targetLabel": "silent@vendor.example",
+        "actionType": "report_guest_activity_unknown",
+        "reason": "No sign-in recorded for this guest (invited or created 200 days ago), so its activity is unknown and Argus did not disable it. Ask its sponsor whether access is still needed, then remove it by hand or add it to the exclusions.",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000173",
+          "userPrincipalName": "silent_vendor.example#EXT#@contoso.example",
+          "mail": "silent@vendor.example",
+          "homeDomain": "vendor.example",
+          "accountEnabled": true,
+          "externalUserState": "Accepted",
+          "lastActivityIso": "0001-01-01T00:00:00Z"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000175",
+        "targetLabel": "legacy@vendor.example",
+        "actionType": "report_guest_activity_unknown",
+        "reason": "No sign-in for 400 days, but the invitation state is not set, not Accepted, so Argus did not disable it. Review it by hand.",
+        "beforeState": {
+          "id": "00000000-0000-4000-8000-000000000175",
+          "userPrincipalName": "legacy_vendor.example#EXT#@contoso.example",
+          "mail": "legacy@vendor.example",
+          "homeDomain": "vendor.example",
+          "accountEnabled": true,
+          "externalUserState": null,
+          "lastActivityIso": "2025-05-11T12:00:00.000Z"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
       }
     ]
   },
@@ -170,12 +224,12 @@
       }
     },
     {
-      "targetId": "00000000-0000-4000-8000-000000000038",
+      "targetId": "00000000-0000-4000-8000-000000000172",
       "actionType": "disable_stale_guest",
       "writes": [
         {
           "method": "PATCH",
-          "path": "/users/00000000-0000-4000-8000-000000000038",
+          "path": "/users/00000000-0000-4000-8000-000000000172",
           "body": {
             "accountEnabled": false
           }
@@ -183,16 +237,16 @@
       ],
       "result": {
         "afterState": {
-          "id": "00000000-0000-4000-8000-000000000038",
+          "id": "00000000-0000-4000-8000-000000000172",
           "accountEnabled": false
         },
         "rollbackPayload": {
           "method": "PATCH",
-          "path": "/users/00000000-0000-4000-8000-000000000038",
+          "path": "/users/00000000-0000-4000-8000-000000000172",
           "body": {
             "accountEnabled": true
           },
-          "description": "Re-enable guest account \"No Mail Guest\""
+          "description": "Re-enable guest account \"frank_smith@vendor.example\""
         }
       }
     }

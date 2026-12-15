@@ -6,18 +6,15 @@ import { requireReport } from "../src/services/reports/registry";
 const auditLogSummaryReport = requireReport("audit-log-summary");
 const conditionalAccessFailuresReport = requireReport("conditional-access-failures");
 const deviceComplianceReport = requireReport("device-compliance");
-const dlpAlertsReport = requireReport("dlp-alerts");
 const dormantLicensedUsersReport = requireReport("dormant-licensed-users");
 const inactiveGuestUsersReport = requireReport("inactive-guest-users");
-const manualGraphQueryReport = requireReport("manual-graph-query");
 const securityAlertsDigestReport = requireReport("security-alerts-digest");
 
-const tx = (rows: unknown[]): GraphTransport => ({ get: async () => ({ value: rows as never[], latencyMs: 1 }) });
 const old = new Date(Date.now() - 200 * 86_400_000).toISOString();
 
 describe("full catalog", () => {
-  test("registers all 28 reports", () => {
-    expect(listReports().filter((r) => r.source === "builtin").length).toBe(28);
+  test("registers all 20 reports", () => {
+    expect(listReports().filter((r) => r.source === "builtin").length).toBe(20);
   });
 });
 
@@ -70,16 +67,6 @@ test("security-alerts-digest counts active + severity", () => {
   expect(s.variables.high).toBe(1);
 });
 
-test("dlp-alerts counts distinct Purview DLP alerts only", () => {
-  const s = dlpAlertsReport.summarize([
-    { id: "1", severity: "high", serviceSource: "dataLossPrevention" },
-    { id: "1", severity: "high", serviceSource: "dataLossPrevention" },
-    { id: "2", severity: "high", serviceSource: "microsoftDefenderForEndpoint" },
-  ]);
-  expect(s.count).toBe(1);
-  expect(s.variables.high).toBe(1);
-});
-
 test("conditional-access-failures shows users, apps, policies, reason, and remediation", () => {
   const s = conditionalAccessFailuresReport.summarize([
     { id: "1", userId: "u1", userPrincipalName: "a@x", appId: "app1", appDisplayName: "App1", conditionalAccessStatus: "failure", status: { failureReason: "Multi-factor authentication required" }, appliedConditionalAccessPolicies: [{ displayName: "Require MFA", result: "failure" }, { displayName: "Block legacy auth", result: "success" }] },
@@ -92,9 +79,34 @@ test("conditional-access-failures shows users, apps, policies, reason, and remed
   // Only the failed policy is attributed, never the ones that passed.
   expect(s.variables.policies).toContain("Require MFA: 1");
   expect(String(s.variables.policies)).not.toContain("Block legacy auth");
-  const byId = (id: string) => s.rows?.find((r) => r.id === id);
-  expect(byId("1")).toMatchObject({ user: "a@x", app: "App1", policy: "Require MFA", reason: "Multi-factor authentication required", recommendation: "Complete MFA registration/enrollment or review the MFA Conditional Access policy." });
-  expect(byId("2")).toMatchObject({ app: "App2", policy: "Require compliant device", reason: "Conditional Access failure (details unavailable)" });
+  const byPolicy = (policy: string) => s.rows?.find((r) => r.policy === policy);
+  expect(byPolicy("Require MFA")).toMatchObject({ user: "a@x", reason: "Multi-factor authentication required", attempts: 1, recommendation: "Complete MFA registration/enrollment or review the MFA Conditional Access policy." });
+  expect(byPolicy("Require compliant device")).toMatchObject({ user: "a@x", reason: "Conditional Access failure (details unavailable)", attempts: 1 });
+});
+
+test("conditional-access-failures groups repeat failures by user, policy and reason", () => {
+  const fail = (id: string, user: string, at: string, reason: string, policy = "Require MFA") => ({
+    id,
+    userId: user,
+    userPrincipalName: `${user}@x`,
+    createdDateTime: at,
+    conditionalAccessStatus: "failure",
+    status: { failureReason: reason },
+    appliedConditionalAccessPolicies: [{ displayName: policy, result: "failure" }],
+  });
+  const s = conditionalAccessFailuresReport.summarize([
+    fail("1", "a", "2026-06-10T08:00:00Z", "MFA required"),
+    fail("2", "a", "2026-06-12T08:00:00Z", "MFA required"),
+    fail("3", "a", "2026-06-11T08:00:00Z", "MFA required"),
+    fail("4", "a", "2026-06-11T09:00:00Z", "Device is not compliant"),
+    fail("5", "b", "2026-06-09T08:00:00Z", "MFA required"),
+  ]);
+  // Every failed sign-in still counts; the table has one row per user + policy + reason.
+  expect(s.count).toBe(5);
+  expect(s.rows).toHaveLength(3);
+  expect(s.rows?.[0]).toMatchObject({ user: "a@x", policy: "Require MFA", reason: "MFA required", attempts: 3, lastSeen: "2026-06-12 08:00:00Z" });
+  const keys = (s.rows ?? []).map((r) => conditionalAccessFailuresReport.rowKey!(r));
+  expect(new Set(keys).size).toBe(3);
 });
 
 test("conditional-access-failures fetches last-week failures with policy detail", async () => {
@@ -124,31 +136,15 @@ test("device-compliance counts noncompliant", () => {
   expect(s.variables.compliant).toBe(1);
 });
 
-test("audit-log-summary buckets categories + failures", () => {
+test("audit-log-summary lists only high-risk changes and counts the rest", () => {
   const s = auditLogSummaryReport.summarize([
-    { id: "1", category: "UserManagement", result: "success" },
-    { id: "2", category: "RoleManagement", result: "failure" },
+    { id: "1", activityDisplayName: "Update user", category: "UserManagement", result: "success" },
+    { id: "2", activityDisplayName: "Add member to role", category: "RoleManagement", result: "failure" },
   ]);
-  expect(s.count).toBe(2);
+  expect(s.count).toBe(1);
+  expect(s.variables.totalEvents).toBe(2);
   expect(s.variables.failures).toBe(1);
+  expect(s.rows?.[0]).toMatchObject({ id: "2", area: "Role assignment" });
+  expect(String(s.rows?.[0]?.whatToCheck)).toContain("approved");
 });
 
-describe("manual-graph-query", () => {
-  test("builds path from params and counts rows", async () => {
-    let path = "";
-    const transport: GraphTransport = {
-      get: async (p: string) => {
-        path = p;
-        return { value: [{ id: "1", displayName: "x" }] as never[], latencyMs: 1 };
-      },
-    };
-    const rows = await manualGraphQueryReport.fetch(transport, { endpoint: "/groups", select: "id,displayName" });
-    expect(path).toBe("/groups?$select=id,displayName");
-    const s = manualGraphQueryReport.summarize(rows);
-    expect(s.count).toBe(1);
-  });
-
-  test("throws without endpoint", async () => {
-    await expect(manualGraphQueryReport.fetch(tx([]), {})).rejects.toThrow();
-  });
-});

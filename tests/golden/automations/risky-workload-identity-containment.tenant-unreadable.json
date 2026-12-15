@@ -1,0 +1,17 @@
+{
+  "params": {
+    "minRiskLevel": "high",
+    "confirmCompromised": false,
+    "protectedAppIds": []
+  },
+  "reads": [
+    "GET /organization?$select=id"
+  ],
+  "planError": null,
+  "plan": {
+    "evaluatedCount": 0,
+    "summary": "Could not read this tenant's id from /organization, so Argus could not tell own apps from third-party apps and planned nothing.",
+    "actions": []
+  },
+  "applies": []
+}

@@ -1,7 +1,7 @@
 id: inactive-user-disable
-version: 1.1.0
+version: 1.2.0
 title: Inactive Member Account Disable
-summary: "Blocks sign-in for cloud member accounts with no interactive or non-interactive sign-in for N days. Skips AD-synced and excluded accounts. Rollback re-enables."
+summary: "Blocks sign-in for cloud member accounts with no interactive or non-interactive sign-in for N days. Lists enabled accounts with no sign-in recorded for review without disabling them. Skips AD-synced and excluded accounts. Rollback re-enables."
 category: identity
 riskLevel: high
 service: Microsoft Entra ID
@@ -71,24 +71,52 @@ plan:
   derive:
     - { key: lastActivity, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime] }
     - { key: idleDays, ageDays: lastActivity }
+    - { key: createdDays, ageDays: createdDateTime }
+  # Inactive by recorded sign-ins, or enabled with no sign-in recorded at all (no date, or
+  # Graph's 0001-01-01 "never"). An account created within the threshold is new, not unused:
+  # it is left out of both.
   where:
-    - { field: idleDays, atLeast: input.days }
-  action:
-    targetType: user
-    targetId: "{{id}}"
-    targetLabel: { $: { fields: [userPrincipalName, id] } }
-    actionType: disable_inactive_user
-    reason: "No sign-in for {{idleDays}} days (threshold {{input.days}}d)"
-    beforeState: { accountEnabled: true, lastActivity: { $: { field: lastActivity } } }
-    plannedAfterState: { accountEnabled: false }
-    rollback:
-      method: PATCH
-      path: "/users/{{id}}"
-      body: { accountEnabled: true }
-      description: 'Re-enable sign-in for "{{@targetLabel}}"'
+    - any:
+        - { field: idleDays, atLeast: input.days }
+        - all:
+            - { field: idleDays, isEmpty: true }
+            - any:
+                - { field: createdDays, atLeast: input.days }
+                - { field: createdDays, isEmpty: true }
+  actions:
+    - when: [{ field: idleDays, atLeast: input.days }]
+      targetType: user
+      targetId: "{{id}}"
+      targetLabel: { $: { fields: [userPrincipalName, id] } }
+      actionType: disable_inactive_user
+      reason: "No sign-in for {{idleDays}} days (threshold {{input.days}}d)"
+      beforeState: { accountEnabled: true, lastActivity: { $: { field: lastActivity } } }
+      plannedAfterState: { accountEnabled: false }
+      rollback:
+        method: PATCH
+        path: "/users/{{id}}"
+        body: { accountEnabled: true }
+        description: 'Re-enable sign-in for "{{@targetLabel}}"'
+    # No sign-in on record is not proof of inactivity (sign-in data starts in April 2020 and
+    # some sign-ins are not recorded), so these accounts are listed for a person, never disabled.
+    - when: [{ field: idleDays, isEmpty: true }]
+      reportOnly: true
+      targetType: user
+      targetId: "{{id}}"
+      targetLabel: { $: { fields: [userPrincipalName, id] } }
+      actionType: report_never_signed_in_user
+      reason: "Enabled, no sign-in recorded[[ (created {{createdDays}} days ago)]]. Argus did not disable it: confirm with the owner whether the account is needed, then disable or delete it by hand, or add it to Excluded User UPNs."
+      beforeState:
+        accountEnabled: true
+        lastActivity: { $: { field: lastActivity } }
+        createdDateTime: { $: { field: createdDateTime, default: null } }
+      rollback: null
   summary:
+    cases:
+      - when: [{ field: "byType.report_never_signed_in_user", atLeast: 1 }]
+        text: "{{byType.disable_inactive_user|0}} member account(s) inactive ≥ {{input.days}} days; {{byType.report_never_signed_in_user|0}} enabled account(s) with no sign-in recorded (accounts created in the last {{input.days}} days left out), listed for review and not disabled."
     some: "{{count}} member account(s) inactive ≥ {{input.days}} days."
-    none: "No evaluated member account(s) with recorded sign-in inactivity ≥ {{input.days}} days (accounts without sign-in evidence are left alone)."
+    none: "No evaluated member account(s) with recorded sign-in inactivity ≥ {{input.days}} days, and none without a recorded sign-in."
 apply:
   writes:
     - { method: PATCH, path: "/users/{{targetId}}", body: { accountEnabled: false } }

@@ -1,7 +1,7 @@
 id: stale-b2b-guest-cleanup
-version: 1.0.0
+version: 1.1.0
 title: Stale & Unredeemed B2B Guest Cleanup
-summary: "Two-stage external guest hygiene: disables unredeemed B2B invitations or long-inactive guest accounts, or soft-deletes disabled guests to the 30-day Entra recycle bin."
+summary: "Two-stage external guest hygiene: disables unredeemed B2B invitations or accepted guests with no sign-in for N days, or soft-deletes disabled guests to the 30-day Entra recycle bin. Guests whose activity is unknown (no sign-in recorded, or not in the Accepted state) are listed for review, never changed."
 category: identity
 riskLevel: medium
 service: Microsoft Entra ID
@@ -41,7 +41,7 @@ params:
   - key: excludedDomains
     label: Partner Allowlist Domains
     type: string_list
-    description: Email domains never touched by guest cleanup (e.g. partnercorp.com).
+    description: "Partner domains never touched by guest cleanup (e.g. partnercorp.com). A guest is skipped when its home domain (from the #EXT# part of its UPN) or its mail domain is listed. Exact match: list each subdomain you need."
     defaultValue: []
   - key: excludedGuestUpns
     label: Excluded Guest UPNs / Emails
@@ -88,10 +88,17 @@ plan:
     select: [id, userPrincipalName, mail, displayName, accountEnabled, externalUserState, externalUserStateChangeDateTime, createdDateTime, signInActivity]
     top: 999
   derive:
-    - { key: domain, regex: { field: mail, pattern: "^[^@]*@([^@]*)" } }
+    # The partner allowlist matches the guest's home domain: the address it was invited with,
+    # which Entra writes into the UPN as alias_domain#EXT#@tenant. `mail` can be empty or
+    # edited later, so it is checked as well: a guest is skipped when either domain is listed,
+    # which never skips fewer guests than matching `mail` alone did.
+    - { key: homeDomain, regex: { field: userPrincipalName, pattern: "_([^_@#]+)#EXT#@" }, format: lower }
+    - { key: mailDomain, regex: { field: mail, pattern: "^[^@]*@([^@]*)" }, format: lower }
     - { key: inviteDate, fields: [externalUserStateChangeDateTime, createdDateTime] }
     - { key: inviteAge, ageDays: inviteDate }
-    - { key: lastActivityIso, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime, createdDateTime] }
+    # Last activity is a recorded sign-in only. The creation date is not activity: a guest with
+    # no sign-in on record has unknown activity, not stale activity.
+    - { key: lastActivityIso, latest: [signInActivity.lastSignInDateTime, signInActivity.lastNonInteractiveSignInDateTime] }
     - { key: inactiveAge, ageDays: lastActivityIso }
     # Delete waits longer than disable, so the two runs never act on a guest at once.
     - key: waitDays
@@ -104,8 +111,22 @@ plan:
       cases:
         - when: [{ field: externalUserState, equals: PendingAcceptance }, { field: inviteAge, atLeast: inviteLimit }]
           template: "Unredeemed B2B invitation pending for {{inviteAge}} days (threshold: {{inviteLimit}}d)"
-        - when: [{ field: inactiveAge, atLeast: inactiveLimit }]
+        # The inactivity rule only applies to guests who accepted their invitation.
+        - when: [{ field: externalUserState, equals: Accepted }, { field: inactiveAge, atLeast: inactiveLimit }]
           template: "No B2B guest sign-in activity for {{inactiveAge}} days (threshold: {{inactiveLimit}}d)"
+    # Guests Argus can't call stale: listed for a person, never changed.
+    - key: unknownReason
+      cases:
+        - when:
+            - { field: externalUserState, notEquals: PendingAcceptance }
+            - { field: inactiveAge, isEmpty: true }
+            - { field: inviteAge, atLeast: inactiveLimit }
+          template: "No sign-in recorded for this guest (invited or created {{inviteAge}} days ago), so its activity is unknown and Argus did not {{input.mode}} it. Ask its sponsor whether access is still needed, then remove it by hand or add it to the exclusions."
+        - when:
+            - { field: externalUserState, notEquals: PendingAcceptance }
+            - { field: externalUserState, notEquals: Accepted }
+            - { field: inactiveAge, atLeast: inactiveLimit }
+          template: "No sign-in for {{inactiveAge}} days, but the invitation state is {{externalUserState||not set}}, not Accepted, so Argus did not {{input.mode}} it. Review it by hand."
   evaluate:
     - { field: id, notEmpty: true }
     - { field: id, notInList: lists.privileged, ignoreCase: true }
@@ -113,45 +134,73 @@ plan:
     - { field: id, notInList: lists.roleGroupMembers, ignoreCase: true }
     - { field: userPrincipalName, notInList: input.excludedUpns, ignoreCase: true }
     - { field: mail, notInList: input.excludedUpns, ignoreCase: true }
-    - { field: domain, notInList: input.excludedDomains, ignoreCase: true }
+    # Partner allowlist: neither the home domain nor the mail domain is listed.
+    - all:
+        - { field: homeDomain, notInList: input.excludedDomains, ignoreCase: true }
+        - { field: mailDomain, notInList: input.excludedDomains, ignoreCase: true }
     # Two stages: disable mode blocks enabled guests; delete mode only removes guests
     # that are already disabled (by an earlier disable run or an admin).
     - any:
         - { all: [{ field: input.mode, equals: delete }, { field: accountEnabled, equals: false }] }
         - { all: [{ field: input.mode, notEquals: delete }, { field: accountEnabled, notEquals: false }] }
   where:
-    - { field: staleReason, notEmpty: true }
-  action:
-    targetType: user
-    targetId: "{{id}}"
-    targetLabel: { $: { fields: [mail, userPrincipalName, displayName, id] } }
-    actionType: { $if: [{ field: input.mode, equals: delete }], then: delete_stale_guest, else: disable_stale_guest }
-    reason: "{{staleReason}}"
-    beforeState:
-      id: "{{id}}"
-      userPrincipalName: { $: { field: userPrincipalName, default: null } }
-      mail: { $: { field: mail, default: null } }
-      accountEnabled: { $: { field: accountEnabled, default: true } }
-      externalUserState: { $: { field: externalUserState, default: null } }
-      lastActivityIso: { $: { field: lastActivityIso } }
-    plannedAfterState:
-      $if: [{ field: input.mode, equals: delete }]
-      then: { deletedToRecycleBin: true }
-      else: { id: "{{id}}", accountEnabled: false }
-    rollback:
-      $if: [{ field: input.mode, equals: delete }]
-      then:
-        method: POST
-        path: "/directory/deletedItems/{{id}}/restore"
-        body: {}
-        description: 'Restore soft-deleted guest "{{@targetLabel}}" from Entra recycle bin'
-      else:
-        method: PATCH
-        path: "/users/{{id}}"
-        body: { accountEnabled: { $: { field: accountEnabled, default: true } } }
-        description: 'Re-enable guest account "{{@targetLabel}}"'
-    meta: { actionMode: "{{input.mode}}" }
+    - any:
+        - { field: staleReason, notEmpty: true }
+        - { field: unknownReason, notEmpty: true }
+  actions:
+    - when: [{ field: staleReason, notEmpty: true }]
+      targetType: user
+      targetId: "{{id}}"
+      targetLabel: { $: { fields: [mail, userPrincipalName, displayName, id] } }
+      actionType: { $if: [{ field: input.mode, equals: delete }], then: delete_stale_guest, else: disable_stale_guest }
+      reason: "{{staleReason}}"
+      beforeState:
+        id: "{{id}}"
+        userPrincipalName: { $: { field: userPrincipalName, default: null } }
+        mail: { $: { field: mail, default: null } }
+        accountEnabled: { $: { field: accountEnabled, default: true } }
+        externalUserState: { $: { field: externalUserState, default: null } }
+        lastActivityIso: { $: { field: lastActivityIso } }
+      plannedAfterState:
+        $if: [{ field: input.mode, equals: delete }]
+        then: { deletedToRecycleBin: true }
+        else: { id: "{{id}}", accountEnabled: false }
+      rollback:
+        $if: [{ field: input.mode, equals: delete }]
+        then:
+          method: POST
+          path: "/directory/deletedItems/{{id}}/restore"
+          body: {}
+          description: 'Restore soft-deleted guest "{{@targetLabel}}" from Entra recycle bin'
+        else:
+          method: PATCH
+          path: "/users/{{id}}"
+          body: { accountEnabled: { $: { field: accountEnabled, default: true } } }
+          description: 'Re-enable guest account "{{@targetLabel}}"'
+      meta: { actionMode: "{{input.mode}}" }
+    # Activity unknown: reported for a person, never disabled or deleted.
+    - when: [{ field: staleReason, isEmpty: true }, { field: unknownReason, notEmpty: true }]
+      reportOnly: true
+      targetType: user
+      targetId: "{{id}}"
+      targetLabel: { $: { fields: [mail, userPrincipalName, displayName, id] } }
+      actionType: report_guest_activity_unknown
+      reason: "{{unknownReason}}"
+      beforeState:
+        id: "{{id}}"
+        userPrincipalName: { $: { field: userPrincipalName, default: null } }
+        mail: { $: { field: mail, default: null } }
+        homeDomain: { $: { fields: [homeDomain, mailDomain], default: null } }
+        accountEnabled: { $: { field: accountEnabled, default: true } }
+        externalUserState: { $: { field: externalUserState, default: null } }
+        lastActivityIso: { $: { field: lastActivityIso } }
+      rollback: null
   summary:
+    cases:
+      - when: [{ field: "byType.report_guest_activity_unknown", atLeast: 1 }, { field: input.mode, equals: delete }]
+        text: "Identified {{byType.delete_stale_guest|0}} stale/unredeemed B2B guest account(s) for delete; {{byType.report_guest_activity_unknown|0}} guest(s) with unknown activity (no sign-in recorded, or not Accepted) listed for review and not changed."
+      - when: [{ field: "byType.report_guest_activity_unknown", atLeast: 1 }]
+        text: "Identified {{byType.disable_stale_guest|0}} stale/unredeemed B2B guest account(s) for disable; {{byType.report_guest_activity_unknown|0}} guest(s) with unknown activity (no sign-in recorded, or not Accepted) listed for review and not changed."
     some: "Identified {{count}} stale/unredeemed B2B guest account(s) for {{input.mode}}."
     none: "All {{evaluated}} in-scope B2B guest accounts are within activity thresholds."
 apply:

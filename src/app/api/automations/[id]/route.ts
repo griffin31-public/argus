@@ -7,6 +7,7 @@ import {
 } from "@/services/scheduler";
 import { automationPolicyUpdateSchema, parseBody } from "@/lib/validation";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { missingAutomationMessage } from "@/lib/removed-catalog";
 import {
   ENFORCE_CONFIRM_FIELD,
   actorFrom,
@@ -57,6 +58,14 @@ export async function PUT(req: Request, { params }: Ctx) {
     }
     const raw = (await req.clone().json().catch(() => ({}))) as Record<string, unknown>;
     const patch = await parseBody(req, automationPolicyUpdateSchema);
+    if (patch.automationType !== undefined && patch.automationType !== current.automationType) {
+      if (!getAutomation(patch.automationType)) throw new ValidationError(missingAutomationMessage(patch.automationType), { automationType: "Unknown automation" });
+    }
+    // A policy whose automation is not in the catalog (deleted, or from another install) stays paused.
+    const nextType = patch.automationType ?? current.automationType;
+    if (patch.status === "active" && !getAutomation(nextType)) {
+      throw new ValidationError(missingAutomationMessage(nextType), { status: "Automation not in the catalog" });
+    }
     const actor = actorFrom(req);
     const paramsChanged = patch.params !== undefined && JSON.stringify(patch.params) !== JSON.stringify(current.params);
 

@@ -10,7 +10,6 @@ export const BUILTIN_REPORT_ORDER: readonly string[] = [
   "inactive-guest-users",
   "dormant-licensed-users",
   "security-alerts-digest",
-  "dlp-alerts",
   "conditional-access-failures",
   "license-utilization",
   "app-secrets-expiry",
@@ -19,18 +18,11 @@ export const BUILTIN_REPORT_ORDER: readonly string[] = [
   "secure-score",
   "provisioning-summary",
   "risky-service-principals",
-  "teams-user-activity",
   "mailbox-quota",
-  "m365-groups-activity",
   "groups-and-sites-activity",
   "onedrive-usage",
-  "sharepoint-site-usage",
-  "active-users-counts",
   "risk-detections",
-  "sp-risk-detections",
-  "custom-attr-audits",
   "sp-sign-ins",
-  "manual-graph-query",
 ];
 
 /** Sort ids into catalog order. */

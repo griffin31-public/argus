@@ -76,15 +76,21 @@ export function unnestRows(rows: Row[], spec: z.infer<typeof unnestSchema>): Row
 /**
  * Rows with the same `key` (a template) become one: the first row of the group,
  * plus `count` (rows in the group) and, with `latest`, that field taken from the
- * row with the most recent date in it.
+ * row with the most recent date in it. With `row: latest` the whole row with the
+ * most recent `latest` date stands for the group (so its other fields, such as an
+ * IP address, belong to that same newest event); rows without a valid date lose
+ * to any row that has one.
  */
 export const groupBySchema = z
   .object({
     key: z.string().min(1).max(300),
     count: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).optional(),
     latest: field.optional(),
+    /** Which row stands for the group: the first (default) or the one with the latest `latest` date. */
+    row: z.enum(["first", "latest"]).optional(),
   })
-  .strict();
+  .strict()
+  .refine((g) => g.row !== "latest" || Boolean(g.latest), "row: latest needs a latest field");
 
 export function groupRows(rows: Row[], spec: z.infer<typeof groupBySchema>): Row[] {
   const groups = new Map<string, { row: Row; count: number; latestMs: number }>();
@@ -102,6 +108,14 @@ export function groupRows(rows: Row[], spec: z.infer<typeof groupBySchema>): Row
       continue;
     }
     g.count += 1;
+    if (spec.row === "latest") {
+      // A row with a valid date beats one without; among valid dates the newest wins.
+      if (!Number.isNaN(t) && (Number.isNaN(g.latestMs) || t > g.latestMs)) {
+        g.row = { ...row };
+        g.latestMs = t;
+      }
+      continue;
+    }
     if (spec.latest && t > g.latestMs) {
       g.latestMs = t;
       const v = getField(row, spec.latest);

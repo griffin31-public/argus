@@ -14,7 +14,7 @@
   "planError": null,
   "plan": {
     "evaluatedCount": 5,
-    "summary": "2 member account(s) inactive ≥ 90 days.",
+    "summary": "2 member account(s) inactive ≥ 90 days; 1 enabled account(s) with no sign-in recorded (accounts created in the last 90 days left out), listed for review and not disabled.",
     "actions": [
       {
         "targetType": "user",
@@ -37,6 +37,20 @@
           },
           "description": "Re-enable sign-in for \"idle@contoso.example\""
         }
+      },
+      {
+        "targetType": "user",
+        "targetId": "00000000-0000-4000-8000-000000000005",
+        "targetLabel": "never-old@contoso.example",
+        "actionType": "report_never_signed_in_user",
+        "reason": "Enabled, no sign-in recorded (created 200 days ago). Argus did not disable it: confirm with the owner whether the account is needed, then disable or delete it by hand, or add it to Excluded User UPNs.",
+        "beforeState": {
+          "accountEnabled": true,
+          "lastActivity": null,
+          "createdDateTime": "2025-11-27T12:00:00.000Z"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
       },
       {
         "targetType": "user",

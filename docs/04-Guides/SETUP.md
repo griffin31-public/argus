@@ -48,7 +48,7 @@ Each new report is automatically covered by any alert set to **Every job** or **
 
 ## What next?
 
-- **Add more reports:** click **+ Add from catalog** on the Dashboard to browse all 26 built-in reports, set schedules, and choose when Argus should email you. See the [Report catalog](./report-catalog.md).
+- **Add more reports:** click **+ Add from catalog** on the Dashboard to browse all 20 built-in reports, set schedules, and choose when Argus should email you. See the [Report catalog](./report-catalog.md).
 - **Automations (optional):** connect the separate Automation app under **Settings → Integrations** when you want Argus to fix findings. Every new automation starts in **Audit** mode — it previews what *would* change and changes nothing in Microsoft 365 until an admin reviews the run and switches it to **Enforce**. See [Automations](./automations.md).
 - **AI investigations (optional):** disabled by default. To enable read-only AI agents, review and accept the data-handling notice in **Settings → AI**, connect a model provider (cloud or local Ollama), and connect the separate read-only AI Agents app. Agents can only propose automations for an admin to approve. See [AI investigations](./ai-investigations.md).
 - **Backups:** Argus snapshots its database daily at 03:17. Set up encrypted off-server copies to S3 or Azure Blob under **Settings → Backups**. See [Backups](./BACKUPS.md).

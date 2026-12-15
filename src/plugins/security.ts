@@ -47,10 +47,7 @@ export const pluginManifestSchema = z.object({
  * Enforce read-only Graph permission boundaries for catalog report plugins.
  * Prevents a report plugin from escalating privileges with write/mail/role scopes.
  */
-export function isAllowedReadOnlyPermission(scope: string, pluginId: string): boolean {
-  if (scope === "(depends on endpoint)") {
-    return pluginId === "manual-graph-query";
-  }
+export function isAllowedReadOnlyPermission(scope: string): boolean {
   if (PRIVILEGED_SCOPE_RE.test(scope)) return false;
   return READ_ONLY_SCOPE_RE.test(scope);
 }
@@ -76,7 +73,7 @@ export function validatePlugin(candidate: unknown, expectedFolderId?: string): P
       errors.push(`id "${parsed.data.id}" must match folder name "${expectedFolderId}"`);
     }
     for (const scope of parsed.data.requiredPermissions) {
-      if (!isAllowedReadOnlyPermission(scope, parsed.data.id)) {
+      if (!isAllowedReadOnlyPermission(scope)) {
         errors.push(`Forbidden or non-read-only Graph scope "${scope}"`);
       }
     }

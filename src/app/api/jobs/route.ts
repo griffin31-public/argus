@@ -3,6 +3,7 @@ import { alertsDao } from "@/db/dao/alerts";
 import { jobsDao } from "@/db/dao/jobs";
 import { executionsDao } from "@/db/dao/executions";
 import { addOrReplaceJob } from "@/services/scheduler";
+import { assertReportOfferable } from "@/services/reports/registry";
 import { ok, fail } from "@/lib/api";
 import { parseBody, jobInputSchema } from "@/lib/validation";
 
@@ -27,6 +28,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const { alertIds, ...input } = await parseBody(req, jobInputSchema);
+    assertReportOfferable(input.reportType);
     const created = getDb().transaction(() => {
       const job = jobsDao.create(input);
       if (alertIds?.length) alertsDao.addItem("report", job.id, alertIds);

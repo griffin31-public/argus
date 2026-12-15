@@ -36,8 +36,9 @@ function checkSchedule(a: { scheduleType?: string; schedulePreset?: string | nul
   }
 }
 
-function checkReports(ids: readonly string[]) {
-  const known = new Set(agentRunnableReports().map((r) => r.id));
+/** New picks must be runnable reports; ids the investigation already had (even removed ones) may stay. */
+function checkReports(ids: readonly string[], kept: readonly string[] = []) {
+  const known = new Set([...agentRunnableReports().map((r) => r.id), ...kept]);
   const bad = ids.filter((id) => !known.has(id));
   if (bad.length) throw new ValidationError(`Unknown report(s): ${bad.join(", ")}`, { reportIds: "Unknown report" });
 }
@@ -100,7 +101,7 @@ export const agentsService = {
     const merged = { ...existing, ...patch };
     if (patch.modelConnectionId !== undefined) modelConnections.assertExists(patch.modelConnectionId);
     checkSchedule(merged);
-    if (patch.reportIds) checkReports(patch.reportIds);
+    if (patch.reportIds) checkReports(patch.reportIds, existing.reportIds);
     const updated = agentsDao.update(id, patch)!;
     addOrReplaceAgent(id);
     auditDao.record({ action: "agent.updated", provider: "ai", outcome: "success", detail: { agentId: id, fields: Object.keys(patch), actor } });

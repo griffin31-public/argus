@@ -5,7 +5,6 @@ import { requireReport } from "../src/services/reports/registry";
 const riskDetectionsReport = requireReport("risk-detections");
 const riskyServicePrincipalsReport = requireReport("risky-service-principals");
 const riskyUsersReport = requireReport("risky-users");
-const spRiskDetectionsReport = requireReport("sp-risk-detections");
 
 /** Records every path the report asks the transport for. */
 function recordingTransport(): { transport: GraphTransport; paths: string[] } {
@@ -27,7 +26,7 @@ describe("Identity Protection reports cap $top at 500 (not 999 → 400)", () => 
     { name: "riskyServicePrincipals", report: riskyServicePrincipalsReport, endpoint: "/identityProtection/riskyServicePrincipals" },
     { name: "riskDetections", report: riskDetectionsReport, endpoint: "/identityProtection/riskDetections" },
     // The workload risk event API documents no $top: it pages with the default size.
-    { name: "spRiskDetections", report: spRiskDetectionsReport, endpoint: "/identityProtection/servicePrincipalRiskDetections", noTop: true },
+    { name: "servicePrincipalRiskDetections", report: riskyServicePrincipalsReport, endpoint: "/identityProtection/servicePrincipalRiskDetections", noTop: true },
   ];
 
   for (const c of cases) {

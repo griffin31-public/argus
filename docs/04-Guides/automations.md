@@ -39,7 +39,7 @@ Packs (`src/services/automations/registry.ts`, `AUTOMATION_SOLUTION_PACKS`):
 |------|-------------|
 | Zero-Trust & Lockout Guardrails | break-glass-ca-exclusion-guardrail, ca-baseline-and-named-location-guardrail, privileged-role-drift-guard, tenant-authorization-policy-guardrail |
 | Active Threat Containment | high-risk-user-containment, risky-workload-identity-containment, external-mailbox-forwarding-remediation, risky-oauth-consent-revocation |
-| Lifecycle Hygiene & FinOps Reclaim | disabled-user-license-group-reclaim, dormant-user-license-reclaim, stale-b2b-guest-cleanup, expired-app-secret-hygiene |
+| Lifecycle Hygiene & FinOps Reclaim | disabled-user-license-group-reclaim, dormant-user-license-reclaim, stale-b2b-guest-cleanup |
 | User & Device Lifecycle | joiner-mover-group-sync, leaver-offboarding, inactive-user-disable, disabled-user-cleanup, unsupported-os-lifecycle, stale-device-hygiene |
 
 ## 3. Audit vs Enforce
@@ -59,22 +59,22 @@ Report-only findings (for example stale Entra devices from Stale Intune & Entra 
 - Exclusion lists on every user-affecting automation (break-glass and service accounts). Inactive-user disable, leaver offboarding, disabled-user cleanup and stale guest cleanup also skip every directory role holder: standing assignments, PIM-eligible assignments and members of role-assignable groups. High-risk user containment lists those admins for a person to handle instead of disabling them, and skips accounts that are already disabled.
 - AD-synced users and dynamic / on-prem groups are skipped — they cannot be changed from the cloud.
 - Graph timestamps of `0001-01-01` count as unknown (`src/services/automations/helpers.ts`, `daysSinceIso`): a never-set `employeeLeaveDateTime` or `lastSyncDateTime` means "don't act", never "act now".
-- Since PR #52, a planned tenant change without a rollback payload carries `irreversible: true` (`src/services/automations/contract.ts`, `checkPlannedActions`). The run and the UI show a red **Irreversible** badge. Today that is three actions: `retire_intune_device` (Stale Intune & Entra Device Lifecycle Hygiene, off by default), `remove_expired_app_secret` (Expired App Secret Cleanup & Owner Enforcement) and `assign_group_owner` (Ownerless M365 Group, because removing the only owner again would leave the group ownerless). An irreversible action and a rollback payload are a contradiction, so nothing marked irreversible can be rolled back after Enforce.
+- Since PR #52, a planned tenant change without a rollback payload carries `irreversible: true` (`src/services/automations/contract.ts`, `checkPlannedActions`). The run and the UI show a red **Irreversible** badge. Today that is two actions: `retire_intune_device` (Stale Intune & Entra Device Lifecycle Hygiene, off by default) and `assign_group_owner` (Ownerless M365 Group, because removing the only owner again would leave the group ownerless). An irreversible action and a rollback payload are a contradiction, so nothing marked irreversible can be rolled back after Enforce.
 - Enforce applies an irreversible change only to a target that the latest finished audit run of the current settings already listed. A new target is held (status `skipped`, with the reason) and the run ends in `warning`; run audit, review the plan, then enforce. Reversible changes are not held, so scheduled enforcement keeps working.
 - Break-glass exclusions need at least two configured users that exist; a break-glass group may hold only those users. The CA baseline guardrail reports, instead of enabling, a mandatory policy for all users or for admin roles that does not exclude the configured break-glass IDs (or, with none configured, excludes nobody), and leaves a named location's trust flag alone unless told otherwise.
 - Stale guest cleanup in delete mode waits the threshold plus **Extra Days Before Delete** (default 30), so a guest disabled by the last disable run is not deleted straight away.
 - Global Admin removal needs two approved Global Admins to remain; PIM activations are never removed.
-- Fallback custodians (app secret hygiene, ownerless groups) must be enabled member accounts.
+- Fallback custodians (ownerless groups) must be enabled member accounts.
 - A failed read is reported as "not checked" (mailbox forwarding, OAuth consent), never counted as clean or revoked.
 - If an action's first write reaches Graph and a later write fails, the action is saved as failed with `afterState.partial = true` and the writes that landed. It can still be rolled back.
 - **Protected accounts.** Settings → Protected accounts holds users (UPN or object ID), groups (all their members) and apps (appId) that no automation changes. Each automation declares what it protects (`protects: [users]`, `[apps]`, `[breakGlass]` or `[]` in its YAML), and the engine resolves the list with read-only calls before every plan. An entry that isn't in the tenant fails the run, so a typo never leaves an account unprotected. A planned change on a protected target becomes a report-only `skip_protected` line, or with **Skip quietly** is left out and counted in the summary. Entries tagged break-glass are the default break-glass list for the two Conditional Access guardrails. **Check against the tenant** shows what each entry resolves to.
-- **Tier-0 automations.** Expired App Secret Cleanup and Compromised Workload Identity Containment need `Application.ReadWrite.All`, and the Privileged Role Drift Guard needs `RoleManagement.ReadWrite.Directory`. With either, the automation app can give itself or anyone more access, so the catalog marks these automations **Tier-0** and the automation integration page warns once the app holds such a scope (`src/lib/tier0-permissions.ts`). Protect that app like a Global Admin: certificate credentials only, a Conditional Access policy for workload identities that limits where it can sign in from, and alerts on its sign-ins and on any new credential added to it. Use **active-policy scopes** so the app only holds these permissions while such a policy is enabled.
+- **High-risk automations.** Compromised Workload Identity Containment needs `Application.ReadWrite.All`, and the Privileged Role Drift Guard needs `RoleManagement.ReadWrite.Directory`. With either, the automation app can give itself or anyone more access, so the catalog marks these automations as high risk and the automation integration page warns once the app holds such a scope (`src/lib/tier0-permissions.ts`). Protect that app like a Global Admin: certificate credentials only, a Conditional Access policy for workload identities that limits where it can sign in from, and alerts on its sign-ins and on any new credential added to it. Use **active-policy scopes** so the app only holds these permissions while such a policy is enabled.
 
 ## 5. Roll back
 
 In **Runs**, expand a run and click **Roll back** on an applied change. Argus replays the stored rollback request (re-enable a user, restore from the recycle bin, re-add or remove a group member, restore a policy state).
 
-Intune device retire, expired app secret removal and ownerless-group owner assignment have no rollback payload and cannot be undone — Enforce only applies them to targets a reviewed Audit run listed. Containment rollbacks re-enable the account but cannot undo revoked sessions or a compromise confirmation.
+Intune device retire and ownerless-group owner assignment have no rollback payload and cannot be undone — Enforce only applies them to targets a reviewed Audit run listed. Containment rollbacks re-enable the account but cannot undo revoked sessions or a compromise confirmation.
 
 ## 6. Catalog
 
@@ -87,20 +87,19 @@ Intune device retire, expired app secret removal and ownerless-group owner assig
 | External Mailbox Forwarding Rule Remediation | security | medium | Disables inbox rules forwarding outside verified domains | Re-enable rule | No |
 | Unverified OAuth2 Phishing Consent Revocation | security | medium | Deletes high-risk delegated grants | Re-create grant | No |
 | Entra Tenant Authorization Policy Guardrail | identity | high | Keeps `authorizationPolicy` settings (app and tenant creation, guest invitations, MSOnline); does not change consent | Previous settings | No |
-| Stale & Unredeemed B2B Guest Cleanup | identity | medium | Disables stale and unredeemed B2B guests; delete mode only removes guests that are already disabled | Re-enable / restore | No |
+| Stale & Unredeemed B2B Guest Cleanup | identity | medium | Disables unredeemed B2B invitations and accepted guests with no sign-in for N days; lists guests with unknown activity for review; delete mode only removes guests that are already disabled | Re-enable / restore | No |
 | Disabled User License & Group Reclaim | licensing | medium | Removes named direct licenses from disabled users; group removal is opt-in | Re-assign licenses | No |
 | Dormant Premium & Add-On License Reclaim | licensing | medium | Removes add-on SKUs from inactive users | Re-assign | No |
-| Privileged Tier-0 Role Drift Guard | governance | high | Removes unapproved standing role assignments; keeps two approved Global Admins and skips PIM activations | Re-assign | No |
-| Expired App Secret Cleanup & Owner Enforcement | governance | medium | Removes expired client secrets; assigns a fallback owner to ownerless App Registrations | Owner change reversible; secret removal has no rollback | Yes — secret removal |
+| Privileged Role Drift Guard | governance | high | Removes unapproved standing privileged role assignments; lists unapproved PIM-eligible ones for review; keeps two approved Global Admins and skips PIM activations | Re-assign | No |
 | Ownerless M365 Group & Team Custodian Assignment | governance | low | Assigns an active member or a verified fallback owner to ownerless groups and teams | None (hand over manually) | Yes — owner assignment |
 | Stale Intune & Entra Device Lifecycle Hygiene | devices | medium | Retires stale Intune devices when a threshold is set (off by default); reports stale Entra devices without deleting them | None for Intune retire; Entra findings are report-only | Yes — Intune retire |
 | Leaver Offboarding (Leave Date) | identity | high | Disables sign-in and revokes sessions once `employeeLeaveDateTime` passed (plus grace days) | Re-enable sign-in | No |
-| Inactive Member Account Disable | identity | high | Disables cloud members with no sign-in for N days (default 90) | Re-enable | No |
+| Inactive Member Account Disable | identity | high | Disables cloud members with no sign-in for N days (default 90); lists enabled accounts with no sign-in recorded for review | Re-enable | No |
 | Disabled Account Cleanup (Soft-Delete) | identity | high | Soft-deletes disabled accounts idle N days (default 180); objects stay restorable 30 days | Restore from the 30-day recycle bin | No |
-| Joiner / Mover Group Sync | governance | medium | Adds members per `attribute=value => groupId` rules; removal is opt-in; refuses role-assignable and mail-enabled groups | Inverse membership | No |
+| Joiner / Mover Group Sync | governance | medium | Adds members per `attribute=value => groupId` rules; removal is opt-in (otherwise members who no longer match are listed); refuses role-assignable and mail-enabled groups | Inverse membership | No |
 | Minimum OS Version Device Group | devices | low | Keeps devices below the per-platform minimum OS in an "Argus - Unsupported OS Devices" group; removes upgraded ones; exempt devices by name | Inverse membership | No |
 
-19 built-in automations, each a YAML file in `automations/` that wires the shared tools in `src/plugins/tools/` (loader: `src/plugins/yaml-automations.ts`; catalog order: `BUILTIN_AUTOMATION_ORDER` in `src/services/automations/registry.ts`). `bun run plugin:new <id> --kind=automation` scaffolds a new one.
+18 built-in automations, each a YAML file in `automations/` that wires the shared tools in `src/plugins/tools/` (loader: `src/plugins/yaml-automations.ts`; catalog order: `BUILTIN_AUTOMATION_ORDER` in `src/services/automations/registry.ts`). `bun run plugin:new <id> --kind=automation` scaffolds a new one.
 
 ## 7. Verification
 

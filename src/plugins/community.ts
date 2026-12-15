@@ -348,7 +348,7 @@ export function loadCommunityReports(
       const spec = parsed.data;
       if (spec.id !== stem) errors.push(`file name must be ${spec.id}.yaml (matches id)`);
       for (const scope of spec.permissions) {
-        if (!isAllowedReadOnlyPermission(scope, spec.id)) {
+        if (!isAllowedReadOnlyPermission(scope)) {
           errors.push(
             `permission "${scope}" is not allowed: use a read-only application permission name like User.Read.All (no Write/ReadWrite, no delegated-only names)`,
           );

@@ -53,6 +53,8 @@ describe("report goldens", () => {
       const rows = await plugin.fetch(transport, scenario.params ?? {});
       const summary = plugin.summarize(rows);
       const rowKeys = plugin.rowKey ? (summary.rows ?? []).map((r) => plugin.rowKey!(r)) : null;
+      // Row keys tell new rows from seen ones between runs: two rows must never share one.
+      if (rowKeys) expect(new Set(rowKeys).size).toBe(rowKeys.length);
       expectGolden("reports", plugin.id, {
         requests: requests.sort(),
         count: summary.count,
