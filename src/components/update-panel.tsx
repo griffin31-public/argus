@@ -380,11 +380,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   const latestDateLabel = formatBuildDate(last?.latestDate);
   const headerVersion = available && last?.latestVersion ? last.latestVersion : view.build.version;
   const headerDate = available ? latestDateLabel : ranDate;
-  const needsTerminal =
-    view.block === "no-updater" ||
-    view.block === "branch" ||
-    view.block === "custom" ||
-    view.block === "unknown-version";
+  const needsTerminal = view.block === "no-updater";
   const tracksLabel =
     view.build.branch && view.build.branch !== "HEAD" && view.build.branch !== "main"
       ? view.build.branch
@@ -533,7 +529,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
         <>
           {available && view.canUpdate && (
             <p className="text-[13px] text-fg-muted">
-              Builds while Argus runs, backs up the database ({migrationSummary}), and rolls back automatically if it doesn&apos;t come up.
+              Builds while Argus runs and backs up the database ({migrationSummary}). If recovery cannot be verified, service stays paused for manual inspection.
             </p>
           )}
 
@@ -582,7 +578,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
                 </label>
               )}
             </div>
-            {!needsTerminal && <CopyCommand compact />}
+            {view.canUpdate && <CopyCommand compact />}
           </div>
         </>
       )}
@@ -600,7 +596,7 @@ function StateSummary({ view }: { view: UpdateView }) {
     incomplete: "Release history is incomplete. Check again before updating.",
     unreachable: `${view.check?.last?.error ?? "Couldn't reach GitHub"}. Argus tries again at the next check.`,
     "check-off": "Update check is off, so Argus doesn't ask GitHub whether a release is waiting.",
-    "unknown-version": "This image was built without install.sh, so Argus doesn't know which version it runs. Update with the command below.",
+    "unknown-version": "This image was built without install.sh, so Argus doesn't know which version it runs. Check the installation with ./install.sh doctor.",
     "not-checked": "Not checked yet. Press Check now to ask GitHub.",
   };
   if (view.block === "branch") {
