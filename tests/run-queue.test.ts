@@ -11,6 +11,7 @@ process.env.ARGUS_MAX_CONCURRENT_AGENTS = "1";
 
 const { runQueueDao, workerHeartbeatsDao } = await import("../src/db/dao/run-queue");
 const { jobsDao } = await import("../src/db/dao/jobs");
+const { automationPoliciesDao } = await import("../src/db/dao/automations");
 const { executionsDao } = await import("../src/db/dao/executions");
 const rq = await import("../src/services/run-queue");
 const { createWorker, tick } = await import("../src/services/worker");
@@ -297,6 +298,18 @@ describe("enqueue and wait", () => {
     const job = jobsDao.create({ name: "Dup", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" });
     rq.enqueueJobRun(job.id, { trigger: "scheduled" });
     expect(await rq.enqueueRun(job, { trigger: "manual" })).toEqual({ ran: false, reason: "already running" });
+  });
+
+  test("a job whose report was removed is refused before it is queued", async () => {
+    const job = jobsDao.create({ name: "Old", reportType: "teams-user-activity", scheduleType: "preset", schedulePreset: "daily" });
+    await expect(rq.enqueueRun(job, { trigger: "manual" })).rejects.toThrow(/"Teams User Activity" report was removed from Argus/);
+    expect(getRawDb().query("select 1 from run_queue where target_id = ?").get(job.id)).toBeFalsy();
+  });
+
+  test("a policy whose automation was removed is refused before it is queued", () => {
+    const policy = automationPoliciesDao.create({ name: "Old", automationType: "expired-app-secret-hygiene", mode: "audit" });
+    expect(() => rq.enqueueAutomationRun(policy.id, { trigger: "manual" })).toThrow(/automation was removed from Argus/);
+    expect(getRawDb().query("select 1 from run_queue where target_id = ?").get(policy.id)).toBeFalsy();
   });
 
   test("waitForRun rebuilds the run's typed error", async () => {

@@ -22,7 +22,7 @@ const { scheduledAgentIds } = await import("../src/services/scheduler");
 const agentsRoute = await import("../src/app/api/agents/route");
 const proposalRoute = await import("../src/app/api/agents/proposals/[id]/route");
 const { runMigrations } = await import("../src/db/migrate");
-const { closeDb } = await import("../src/db/client");
+const { closeDb, getRawDb } = await import("../src/db/client");
 
 beforeAll(() => runMigrations());
 afterAll(() => {
@@ -132,6 +132,12 @@ describe("proposals", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(started).toEqual([policy!.id]);
     await expect(decideProposal(p.id, "reject", "admin")).rejects.toThrow(/already approved/);
+  });
+
+  test("approving a suggestion for a removed automation says why it can't", async () => {
+    const p = pendingProposal();
+    getRawDb().query("update agent_proposals set automation_type = 'expired-app-secret-hygiene' where id = ?").run(p.id);
+    await expect(decideProposal(p.id, "approve", "admin")).rejects.toThrow(/automation was removed from Argus/);
   });
 
   test("reject creates nothing", async () => {
