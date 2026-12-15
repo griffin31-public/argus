@@ -41,6 +41,7 @@ services:
       dockerfile: container/Dockerfile
       # What the image runs, shown in the portal. install.sh sets them from git.
       args:
+        ARGUS_VERSION: ${ARGUS_VERSION:-}
         ARGUS_COMMIT: ${ARGUS_COMMIT:-}
         ARGUS_COMMIT_DATE: ${ARGUS_COMMIT_DATE:-}
         ARGUS_BRANCH: ${ARGUS_BRANCH:-}
@@ -67,7 +68,7 @@ services:
       ARGUS_ADMIN_PASSWORD_FILE: /run/secrets/argus_admin_password
       ARGUS_PUBLIC_ORIGIN: ${ARGUS_PUBLIC_ORIGIN:-}
       ARGUS_TLS_HOSTNAMES: ${ARGUS_TLS_HOSTNAMES:-}
-      # Twice a day Argus asks GitHub's public API whether main has newer changes.
+      # Twice a day Argus asks GitHub's public API whether a newer release is available.
       # Set ARGUS_UPDATE_CHECK=off in .env for a server that must never call out.
       ARGUS_UPDATE_CHECK: ${ARGUS_UPDATE_CHECK:-on}
       # Only for that call: a proxy, when the server reaches the internet through one.

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, chmodSync, renameSync, statSync, writeFileSync, openSync, readSync, closeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { getEnv } from "@/config/env";
+import { STABLE_TAG_RE } from "./releases";
 
 /**
  * The files the portal and the host-side updater share, in `<data>/update/`
@@ -98,12 +99,18 @@ export function updateRequested(dir = updateDir()): boolean {
 }
 
 /**
- * Ask the updater to update to `target` (must be main's newest commit; the updater
- * checks again). Written to a temp file and renamed, so the updater never reads half a file.
+ * Ask the updater to update to `target` (the release's commit; the updater checks
+ * again). Written to a temp file and renamed, so the updater never reads half a file.
  */
-export function writeUpdateRequest(target: string, by: string, dir = updateDir()): void {
+export function writeUpdateRequest(target: string, by: string, dir = updateDir(), version?: string): void {
   if (!/^[0-9a-f]{40}$/u.test(target)) throw new Error("target must be a full commit id");
-  const body = JSON.stringify({ target, by: by.slice(0, 100), requestedAt: new Date().toISOString() });
+  if (version !== undefined && !STABLE_TAG_RE.test(version)) throw new Error("version must be a stable vX.Y.Z tag");
+  const body = JSON.stringify({
+    target,
+    ...(version ? { version } : {}),
+    by: by.slice(0, 100),
+    requestedAt: new Date().toISOString(),
+  });
   const tmp = join(dir, `.update-request.${process.pid}.tmp`);
   writeFileSync(tmp, `${body}\n`, { mode: 0o640 });
   // Readable by the folder's group (the updater), whatever the umask.

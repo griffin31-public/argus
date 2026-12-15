@@ -51,7 +51,7 @@ type Body =
  *   { action: "check" }                  ask GitHub now ("Check now")
  *   { action: "setCheck", enabled }      the "Check GitHub for updates" switch
  *   { action: "update", notesRead }      Update now: checks again, then asks the server's
- *                                        updater to update to main's newest commit
+ *                                        updater to update to the latest release commit
  */
 export async function POST(req: Request) {
   try {
@@ -88,18 +88,24 @@ export async function POST(req: Request) {
       const last = view.check?.last;
       if (!last?.latestCommit) throw new ConflictError("Check for updates again, then try once more.");
       if (typeof body.expectedCommit === "string" && body.expectedCommit !== last.latestCommit) {
-        throw new ConflictError("A newer change landed on main since you opened this panel. Review the updated list and try again.");
+        throw new ConflictError("A newer release landed on GitHub since you opened this panel. Review the updated list and try again.");
       }
       if (last.upgradeNotes && body.notesRead !== true) {
         throw new ValidationError("Read the upgrade notes first, then tick that you read them.", {
           notesRead: "required",
         });
       }
-      writeUpdateRequest(last.latestCommit, actor);
+      writeUpdateRequest(last.latestCommit, actor, undefined, last.latestVersion);
       auditDao.record({
         action: "system.update_requested",
         outcome: "success",
-        detail: { actor, from: view.build.commit, to: last.latestCommit, changes: last.behindBy ?? null },
+        detail: {
+          actor,
+          from: view.build.commit,
+          to: last.latestCommit,
+          version: last.latestVersion ?? null,
+          changes: last.behindBy ?? null,
+        },
       });
       return ok(updateView(true));
     }
@@ -119,9 +125,9 @@ function blockMessage(block: string | undefined): string {
     case "up-to-date":
       return "Argus is up to date.";
     case "custom":
-      return "This install runs a commit that isn't on main. Update it on the server.";
+      return "This install runs a commit that doesn't match GitHub releases. Update it on the server.";
     case "branch":
-      return "This install follows another branch than main. Update it on the server.";
+      return "This install follows a custom branch instead of releases. Update it on the server.";
     case "unreachable":
       return "Couldn't reach GitHub to check for updates. Try again later.";
     case "truncated":

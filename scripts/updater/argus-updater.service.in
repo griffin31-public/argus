@@ -1,8 +1,8 @@
 # Installed by ./install.sh updater on. Runs the same update as
 # ./install.sh update, as the user who owns the Argus folder. The request
-# only says "go": the update goes to main's newest commit and nothing else.
+# only says "go": the update goes to the latest release and nothing else.
 [Unit]
-Description=Argus updater: update Argus to the newest main
+Description=Argus updater: update Argus to the latest release
 After=docker.service network-online.target
 Wants=network-online.target
 

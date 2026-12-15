@@ -84,6 +84,19 @@ as new once.
 - **Ownerless M365 Group & Team Custodian Assignment** is now paired with the Groups and Sites Activity report instead of the retired M365 Groups Activity report.
 - **Automation engine:** a per-row read with `cache: true` and `onError: mark` now marks every row that reads a failed path, not only the first one, so a later row is never treated as read successfully.
 
+## [0.7.1] — 2026-12-14
+
+### Added
+
+- **Release-based updates:** Argus and `./install.sh update` now track stable `vX.Y.Z` GitHub Releases instead of every commit on `main`, so docs and README edits no longer trigger rebuilds (`./install.sh update --edge` still follows `main`).
+- **Changelog summary & security urgency in the portal:** The update panel aggregates `Security`, `Added`, `Fixed`, `Changed`, and `Upgrading` notes across skipped releases into an expandable summary, and highlights security releases in the sidebar and panel.
+- **Release automation:** Added `bun run release` using `CHANGELOG.md` as the single source of truth, and updated `.github/workflows/release.yml` to verify `main` ancestry and `package.json` / `CHANGELOG.md` parity before creating a GitHub Release.
+
+### Changed
+
+- **Update panel & sidebar layout:** Unified the update dialog into a single Release card, simplified the sidebar footer to show the installed version (`ARGUS_VERSION`), and hid the manual terminal block when Argus is already up to date.
+- **Upgrade docs:** Documented one-time upgrade paths in `README.md` and `INSTALL.md` for `v0.7.0` and older pre-updater (`0.6.x`) installs.
+
 ## [0.7.0] — 2026-12-13
 
 **Before upgrading from 0.6.3**, stop the app and worker and back up the database, configuration,

@@ -1,7 +1,8 @@
 import { sqliteTable, text, integer, real, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import type { AlertCovers, AlertKind, AlertWhen } from "../lib/alerts";
-export type { AlertCovers, AlertKind, AlertWhen };
+import type { UpdateHighlightCategory } from "../services/update/releases";
+export type { AlertCovers, AlertKind, AlertWhen, UpdateHighlightCategory };
 
 /**
  * Argus schema (PRD §7). Conventions:
@@ -24,27 +25,37 @@ export interface ProtectedPrincipal {
   /** Break-glass account or group: the default for the Conditional Access guardrails. */
   breakGlass?: boolean;
 }
-/** The last answer of the update check against GitHub's main (src/services/update/check.ts). */
+/** The last answer of the update check against GitHub Releases (src/services/update/check.ts). */
 export interface UpdateCheckResult {
   /** When Argus last asked GitHub (ISO). */
   checkedAt: string;
-  /** The running commit that was compared with main. */
+  /** The running commit that was compared with the latest release. */
   commit: string;
   /**
-   * up-to-date: main has nothing newer · available: main has newer changes ·
-   * custom: the commit isn't on main (a fork or local changes) · unreachable: GitHub didn't answer.
+   * up-to-date: no newer release · available: a newer stable release exists ·
+   * custom: the commit isn't comparable (a fork or local changes) · unreachable: GitHub didn't answer.
    */
   state: "up-to-date" | "available" | "custom" | "unreachable";
-  /** available: how many changes main has that this install doesn't. */
+  /** Latest stable release tag on GitHub (e.g. "v0.7.1"). */
+  latestVersion?: string;
+  /** Web URL to the latest GitHub Release page. */
+  releaseUrl?: string;
+  /** Number of stable releases between the running version and latestVersion. */
+  releasesAhead?: number;
+  /** True when any skipped or target release contains a Security section. */
+  hasSecurity?: boolean;
+  /** Categorized highlights (Security, New features, Bug fixes, Changed) across pending releases. */
+  highlights?: UpdateHighlightCategory[];
+  /** available: how many commits the target release has that this install doesn't. */
   behindBy?: number;
-  /** available: the newest commit on main and its date (ISO). */
+  /** available: the target release commit and its date (ISO). */
   latestCommit?: string;
   latestDate?: string;
   /** available: the newest change titles, newest first (at most 10). */
   changes?: { sha: string; title: string; date: string }[];
   /** available: database migrations among the changes. */
   migrations?: number;
-  /** available: the "Upgrading" notes added to CHANGELOG.md, as Markdown. */
+  /** available: the "Upgrading" notes from CHANGELOG.md or release notes, as Markdown. */
   upgradeNotes?: string;
   /** available: GitHub truncated the compare commits or files list, so notes/migrations may be incomplete. */
   truncated?: boolean;
