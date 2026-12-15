@@ -5,6 +5,7 @@
 #   ./install.sh update [--yes] [--edge]  update to the latest release (or main with --edge)
 #   ./install.sh rollback [--yes] go back to the version before the last update
 #   ./install.sh updater on|off|status   let admins update from the portal (Linux with systemd)
+#   ./install.sh doctor              inspect local update readiness (read-only)
 #   ./install.sh --help
 # Safe to re-run. It never replaces or duplicates an existing master key.
 set -euo pipefail
@@ -45,6 +46,7 @@ UPDATER_ACTION=""
 case "${1:-}" in
   "") ;;
   --no-start) START=0 ;;
+  doctor) shift; exec bash "$ROOT/scripts/updater/doctor.sh" "$@" ;;
   update|rollback)
     CMD="$1"; shift
     for a in "$@"; do
@@ -60,7 +62,7 @@ case "${1:-}" in
     CMD=updater; UPDATER_ACTION="${2:-status}"
     case "$UPDATER_ACTION" in on|off|status) ;; *) die "Use: ./install.sh updater on|off|status" ;; esac
     ;;
-  -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) die "Unknown option '$1'. See ./install.sh --help" ;;
 esac
 

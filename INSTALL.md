@@ -67,6 +67,22 @@ Argus listens on `127.0.0.1` only by default. Either:
 
 ## Updating
 
+Inspect an existing installation first with `./install.sh doctor` (Linux, Bash, jq 1.6+, Git and Docker Compose v2).
+It reports the local checkout, selected Compose services, persistent mounts and host updater registration as JSON.
+It never downloads a release, opens the database, prints credentials or changes the installation.
+Exit 0 means local checks passed, 2 lists blockers, 64 means invalid arguments and 65 means inspection failed.
+Neither a healthy container nor a successful local check proves a backup is restorable or the build is current upstream.
+
+For a custom Compose layout, use `./install.sh doctor --profile /absolute/path/profile.json` with an owner-only
+regular file (mode 0600). Supply absolute canonical paths, for example:
+
+```json
+{"mode":"manual","project":"example","compose":"/srv/example/compose.yaml","data":"/srv/example/data","backups":"/srv/example/backups"}
+```
+
+Custom profiles are diagnostic only, never a way to authorize an automatic update. Resolve reported issues
+before changing any service. The `registration` blocker alone means the optional portal updater is unavailable.
+
 From the Argus folder:
 
 ```bash
