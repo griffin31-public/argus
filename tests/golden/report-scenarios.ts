@@ -142,6 +142,8 @@ export const REPORT_SCENARIOS: Record<string, ReportScenario> = {
         { id: "da-8", activityDisplayName: "Update Domain", activityDateTime: daysAgo(0.4), category: "DirectoryManagement", result: "success" },
         { id: "da-9", activityDisplayName: "Add partner to company", activityDateTime: daysAgo(0.6), category: "DirectoryManagement", result: "success", targetResources: [] },
         { id: "da-10", activityDisplayName: "add verified domain", activityDateTime: daysAgo(0.7), category: "DirectoryManagement", result: "success", targetResources: [{ id: "contoso.example" }] },
+        // Entra writes this name with an en dash and a trailing space.
+        { id: "da-11", activityDisplayName: "Update application – Certificates and secrets management ", activityDateTime: daysAgo(0.8), category: "ApplicationManagement", result: "success", initiatedBy: { user: { userPrincipalName: "dev@contoso.example" } }, targetResources: [{ type: "Application", displayName: "Payroll Connector", id: "obj-1" }] },
       ],
     },
   },

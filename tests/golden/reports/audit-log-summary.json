@@ -2,13 +2,13 @@
   "requests": [
     "GET /auditLogs/directoryAudits?$filter=activityDateTime ge 2026-06-14T12:00:00Z and activityDateTime le 2026-06-15T12:00:00Z&$top=999"
   ],
-  "count": 5,
+  "count": 6,
   "variables": {
-    "totalEvents": 10,
-    "highRisk": 5,
+    "totalEvents": 11,
+    "highRisk": 6,
     "failures": 2,
-    "riskAreas": "Role assignment: 1, Conditional Access: 1, App credential or consent: 1, Tenant trust: 1, Federation or domain: 1",
-    "categories": "UserManagement: 2, GroupManagement: 1, other: 1, RoleManagement: 1, Policy: 1, ApplicationManagement: 1, DirectoryManagement: 3"
+    "riskAreas": "Role assignment: 1, Conditional Access: 1, App credential or consent: 2, Tenant trust: 1, Federation or domain: 1",
+    "categories": "UserManagement: 2, GroupManagement: 1, other: 1, RoleManagement: 1, Policy: 1, ApplicationManagement: 2, DirectoryManagement: 3"
   },
   "rows": [
     {
@@ -45,6 +45,17 @@
       "whatToCheck": "Confirm the person and role were requested and approved, the assignment is time-bound (PIM) where possible, and the account has phishing-resistant MFA."
     },
     {
+      "id": "da-11",
+      "time": "2026-06-14 16:48:00Z",
+      "area": "App credential or consent",
+      "activity": "Update application – Certificates and secrets management ",
+      "target": "Payroll Connector",
+      "by": "dev@contoso.example",
+      "result": "success",
+      "whyItMatters": "A new secret or certificate lets anyone who holds it sign in as the app with all of its permissions.",
+      "whatToCheck": "Confirm the app owner added it, the expiry is short, and the app's permissions are still needed; remove credentials nobody claims."
+    },
+    {
       "id": "da-9",
       "time": "2026-06-14 21:36:00Z",
       "area": "Tenant trust",
@@ -71,6 +82,7 @@
     "da-6",
     "da-7",
     "da-5",
+    "da-11",
     "da-9",
     "da-10"
   ]

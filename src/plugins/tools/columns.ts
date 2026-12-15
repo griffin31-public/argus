@@ -39,7 +39,7 @@ const lookupSchema = z
     pick: field.optional(),
     /** Use the key itself when the table has no entry for it. */
     keepKey: z.literal(true).optional(),
-    /** The table's keys are lower case: look the key up in lower case too. */
+    /** The table's keys are lower case: look the key up trimmed and in lower case too. */
     ignoreCase: z.literal(true).optional(),
   })
   .strict();
@@ -176,7 +176,8 @@ function lookupValue(spec: z.infer<typeof lookupSchema>, row: Row, out: Record<s
   const table = env.tables?.[spec.table] ?? {};
   const one = (k: unknown) => {
     if (k === null || k === undefined) return undefined;
-    const entry = table[spec.ignoreCase ? String(k).toLowerCase() : String(k)];
+    // ignoreCase also trims: Graph pads some display names (e.g. Entra audit activities) with spaces.
+    const entry = table[spec.ignoreCase ? String(k).trim().toLowerCase() : String(k)];
     if (entry === undefined) return spec.keepKey ? k : undefined;
     return spec.pick ? getField(entry as Row, spec.pick) : entry;
   };
