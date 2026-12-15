@@ -1,6 +1,7 @@
 import { jobsDao } from "@/db/dao/jobs";
 import { addOrReplaceJob, removeJob } from "@/services/scheduler";
-import { assertReportOfferable, assertReportRunnable } from "@/services/reports/registry";
+import { assertReportOfferable, assertReportRunnable, getReport } from "@/services/reports/registry";
+import { missingReportMessage } from "@/lib/removed-catalog";
 import { ok, fail } from "@/lib/api";
 import { parseBody, jobUpdateSchema } from "@/lib/validation";
 import { NotFoundError } from "@/lib/errors";
@@ -15,7 +16,8 @@ export async function GET(_req: Request, { params }: Ctx) {
     const { id } = await params;
     const job = jobsDao.findById(id);
     if (!job) throw new NotFoundError(`Job ${id} not found`);
-    return ok(job);
+    // Why the job can't run, when its report is no longer in the catalog (the panel shows it).
+    return ok({ ...job, catalogMessage: getReport(job.reportType) ? null : missingReportMessage(job.reportType) });
   } catch (err) {
     return fail(err);
   }

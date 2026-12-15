@@ -91,6 +91,13 @@ describe("removed reports", () => {
     }
   });
 
+  test("reading a job says when its report is no longer in the catalog", async () => {
+    const get = async (id: string) => (await jobRoute.GET(new Request("http://x"), { params: Promise.resolve({ id }) })).json();
+    const gone = job({ reportType: "teams-user-activity", status: "disabled" });
+    expect((await get(gone.id)).data.catalogMessage).toMatch(/"Teams User Activity" report was removed from Argus/);
+    expect((await get(job().id)).data.catalogMessage).toBeNull();
+  });
+
   test("a paused job on a removed report can still be edited, but not switched on", async () => {
     const saved = job({ reportType: "teams-user-activity", status: "disabled" });
     const keep = await put(saved.id, { description: "edited", reportType: "teams-user-activity" });
