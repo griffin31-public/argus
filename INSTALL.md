@@ -76,6 +76,7 @@ Inspect an existing installation first with `./install.sh doctor` (Linux, Bash, 
 It reports the local checkout, selected Compose services, persistent mounts and host updater registration as JSON.
 It never downloads a release, opens the database, prints credentials or changes the installation.
 Exit 0 means local checks passed, 2 lists blockers, 64 means invalid arguments and 65 means inspection failed.
+`dirty-tree` means staged, unstaged or untracked changes prevent both CLI and portal updates. Preserve them separately and use a clean release checkout.
 Neither a healthy container nor a successful local check proves a backup is restorable or the build is current upstream.
 
 For a custom Compose layout, use `./install.sh doctor --profile /absolute/path/profile.json` with an owner-only
@@ -99,6 +100,10 @@ For a qualified route the host resolves source, checks out no code before approv
 **Portal, optional:** on a systemd host `./install.sh updater on` installs a project-specific watcher. `./install.sh updater status` reports its state and `./install.sh updater off` disables it. The portal records a single approval for the source and target commits, tag and reviewed notes. Requests expire after ten minutes. Run `doctor` to check actual registration and activity; the portal cannot see the host's service manager. Never edit a pending request to change its target.
 
 **Rollback:** `./install.sh rollback` is interactive. Confirm the previous image and database pair in `.argus-state/previous.json`, retain an independent copy of current writes and verify compatibility first. Restoring that snapshot discards later changes; `--yes` cannot consent to this. If a stop, restore or health check fails, inspect the private `.argus-state/<id>/phase.json`, matching backup receipt and any `data/.recovery-*/swap.json`. Keep writers stopped and retain every file set. Never clear a maintenance directory to force startup or mix one database with another's WAL.
+
+During a restore the updater first copies the original database and its sidecars into a private recovery directory. It asks SQLite to checkpoint any committed WAL frames before replacing the live file with a single rename. An interruption leaves the hold in place. Keep the recovery copy, compare the live file with the recorded snapshot checksum and verify its integrity and key before deciding which code to start. Do not infer success from the presence of `swap.json` alone.
+
+After bootstrapping, the stock container records `backups/.argus-initialized`. Keep it with the backup mount: it prevents reseeding if the data mount disappears. The worker never creates the database. If both mounts are lost, the marker cannot protect you; keep an independent offline backup and set `ARGUS_EXISTING_INSTALL=1` when recreating an existing installation.
 
 ## Manual bridge
 

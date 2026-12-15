@@ -4,9 +4,7 @@ import { readFileSync } from "node:fs";
 function rendered(project: string) {
   const p = Bun.spawnSync(
     ["docker", "compose", "--project-name", project, "--profile", "worker", "config", "--format", "json"],
-    {
-      env: { PATH: process.env.PATH ?? "", DOCKER_HOST: "unix:///nonexistent/argus-test.sock" },
-    },
+    { env: { PATH: process.env.PATH ?? "", DOCKER_HOST: "unix:///nonexistent/argus-test.sock" } },
   );
   expect(p.exitCode, p.stderr.toString()).toBe(0);
   return JSON.parse(p.stdout.toString()).services;
@@ -44,9 +42,7 @@ test("installer never addresses an ambient container or erases other projects' i
 function shell(script: string) {
   return Bun.spawnSync(
     ["bash", "-euo", "pipefail", "-c", `source scripts/updater/instance.sh; ROOT=/fixture; ${script}`],
-    {
-      env: { PATH: "/usr/bin:/bin", DOCKER_HOST: "unix:///nonexistent/argus.sock" },
-    },
+    { env: { PATH: "/usr/bin:/bin", DOCKER_HOST: "unix:///nonexistent/argus.sock" } },
   );
 }
 test("split services use explicit files and names; ambiguity never selects the first id", () => {
@@ -64,6 +60,29 @@ test("an existing database or old volume blocks fresh setup", () => {
   for (const flags of ["true false", "false true", "true true"])
     expect(shell(`require_fresh ${flags}`).exitCode).not.toBe(0);
   expect(shell("require_fresh false false").exitCode).toBe(0);
+});
+
+test("fresh preflight rejects leftover journals and previous bootstrap evidence", async () => {
+  const { mkdirSync, mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  for (const path of ["", "data/argus.db-journal", "backups/.argus-initialized"]) {
+    const dir = mkdtempSync(tmpdir() + "/argus-fresh-");
+    mkdirSync(dir + "/backups");
+    mkdirSync(dir + "/data");
+    if (path) writeFileSync(dir + "/" + path, "");
+    const result = shell(`
+      cd '${dir}'
+      die() { exit 19; }
+      docker() {
+        case "$1" in
+          compose) printf '%s' '{"name":"blue","services":{"argus":{"environment":{"ARGUS_PROCESS_ROLE":"all"}}}}' ;;
+          ps|volume) : ;;
+          *) exit 37 ;;
+        esac
+      }
+      fresh_instance`);
+    expect(result.exitCode, path).toBe(path ? 19 : 0);
+  }
 });
 
 test("checkout mismatch and version mismatch never qualify as a published release", () => {

@@ -28,7 +28,10 @@ fresh_instance() {
   [[ -z $ids ]] || die "Compose project already in use. Inspect with ./install.sh doctor."
   volumes=$(docker volume ls --format '{{.Name}}')
   if grep -Fxq "${PROJECT}_argus-data" <<<"$volumes"; then old=true; fi
-  if [[ -e data/argus.db || -e data/argus.db-wal || -e data/argus.db-shm ]]; then db=true; fi
+  local path
+  for path in data/argus.db{,-wal,-shm,-journal} backups/.argus-initialized; do
+    if [[ -e $path || -L $path ]]; then db=true; fi
+  done
   require_fresh "$db" "$old" || die "Existing storage detected. Follow the manual bridge in INSTALL.md."
   for path in .env data backups secrets data/update data/argus.db secrets/argus_master_key secrets/argus_admin_password; do
     [[ ! -L $path ]] || die "Refusing a symlink in the installation."

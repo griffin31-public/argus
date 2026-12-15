@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
@@ -37,8 +37,51 @@ test("held workers do not claim queued work before acknowledgement", async () =>
   }
 });
 
+test("a restart with lost data cannot reseed over a known installation", () => {
+  const root = mkdtempSync(join(tmpdir(), "argus-bootstrap-"));
+  const file = join(root, "app.db");
+  const backups = join(root, "backups");
+  mkdirSync(backups);
+  writeFileSync(join(root, "bun"), '#!/bin/sh\nprintf "started" > "$ARGUS_DB_PATH"\n', { mode: 0o700 });
+  const start = (role: string) =>
+    Bun.spawnSync(["sh", "container/entrypoint.sh", "true"], {
+      env: {
+        PATH: `${root}:/bin`,
+        ARGUS_MASTER_KEY: "test",
+        ARGUS_PROCESS_ROLE: role,
+        ARGUS_DB_PATH: file,
+        ARGUS_BACKUP_DIR: backups,
+      },
+    }).exitCode;
+  expect(start("all")).toBe(0);
+  expect(start("all")).toBe(0);
+  expect(start("worker")).toBe(0);
+  renameSync(file, file + ".saved");
+  expect(start("all")).toBe(1);
+  expect(existsSync(file)).toBe(false);
+  expect(start("worker")).toBe(1);
+});
+
+test("a worker, an empty database or a leftover journal cannot bootstrap", () => {
+  for (const kind of ["worker", "empty", "-journal", "-wal", "-shm"]) {
+    const root = mkdtempSync(join(tmpdir(), "argus-empty-"));
+    const file = join(root, "app.db");
+    writeFileSync(join(root, "bun"), "#!/bin/sh\nexit 42\n", { mode: 0o700 });
+    if (kind !== "worker") writeFileSync(file + (kind === "empty" ? "" : kind), "");
+    const result = Bun.spawnSync(["sh", "container/entrypoint.sh", "true"], {
+      env: {
+        PATH: `${root}:/bin`,
+        ARGUS_MASTER_KEY: "test",
+        ARGUS_DB_PATH: file,
+        ARGUS_PROCESS_ROLE: kind === "worker" ? "worker" : "all",
+      },
+    });
+    expect(result.exitCode, kind).toBe(1);
+  }
+});
+
 test("existing-install entrypoint refuses a missing database before running migrations", () => {
-  writeFileSync(join(dir, "bun"), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+  writeFileSync(join(dir, "bun"), '#!/bin/sh\nprintf "seeded" > "$ARGUS_DB_PATH"\n', { mode: 0o700 });
   for (const existing of ["1", "0"]) {
     const p = Bun.spawnSync(["sh", "container/entrypoint.sh", "true"], {
       env: {
