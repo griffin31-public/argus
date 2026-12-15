@@ -362,6 +362,19 @@ describe("blockReason", () => {
     status: null,
     requested: false,
   };
+  for (const [branch, state, installed, truncated, expected] of [
+    ["v0.7.1", "up-to-date", false, false, "up-to-date"],
+    ["v0.7.1", "available", false, false, "branch"],
+    ["v0.7.1", "available", true, false, "branch"],
+    ["HEAD", "available", false, false, "no-updater"],
+    ["HEAD", "available", true, false, undefined],
+    ["HEAD", "available", true, true, "truncated"],
+  ] as const) {
+    test(`eligibility: ${branch} ${state} installed=${installed} truncated=${truncated}`, () => {
+      expect(blockReason({ ...base, build: { ...base.build, branch }, updater: { installed },
+        last: { ...base.last, state, truncated } })).toBe(expected);
+    });
+  }
   test("nothing blocks an install on main with the updater and news", () => {
     expect(blockReason(base)).toBeUndefined();
   });
