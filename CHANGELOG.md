@@ -6,6 +6,8 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-15
+
 ### Changed
 - Resolve stable GitHub Releases for local builds and bind portal approval to a specific source, target and set of upgrade notes.
 - Scope Compose services by installation and check backup integrity before rotation or recovery.
