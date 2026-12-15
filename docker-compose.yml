@@ -60,6 +60,7 @@ services:
       ARGUS_MASTER_KEY_FILE: /run/secrets/argus_master_key
       # all = UI, scheduler and runs in one container. With the worker profile, set web.
       ARGUS_PROCESS_ROLE: ${ARGUS_PROCESS_ROLE:-all}
+      ARGUS_EXISTING_INSTALL: ${ARGUS_EXISTING_INSTALL:-0}
       # The first admin, created once on an empty database. The password comes
       # from secrets/argus_admin_password, so it never shows in `docker inspect`;
       # leave that file empty and Argus generates one and prints it to the log.

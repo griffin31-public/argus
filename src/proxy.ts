@@ -1,3 +1,4 @@
+import { held } from "@/services/update/hold";
 import { NextResponse, type NextRequest } from "next/server";
 import { ROLE_HEADER, SESSION_COOKIE, USER_HEADER, authenticateRequest, isPublicPath } from "@/lib/auth/access";
 import { ROLE_LABEL, hasRole, requiredRole } from "@/lib/auth/roles";
@@ -56,6 +57,9 @@ export async function proxy(req: NextRequest) {
       { success: false, error: { code: "ForbiddenError", message: "Cross-site request refused." } },
       { status: 403 },
     );
+  }
+  if (held() && !(req.method === "GET" && (pathname === "/api/health" || pathname === "/api/system/update"))) {
+    return apiError(503, "Maintenance", "An update is in progress. Try again shortly.");
   }
   // Never trust a client-supplied identity or role header.
   const headers = new Headers(req.headers);
