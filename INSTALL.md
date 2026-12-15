@@ -4,32 +4,37 @@ Argus runs in Docker, built from this repository on your server, or directly fro
 
 ## Requirements
 
-| Mode | Needs |
-|------|-------|
-| Docker (recommended) | Docker with Compose v2, `git`, `openssl`, about 2 GB of free memory for the build |
-| Local (from source) | [Bun](https://bun.sh) 1.3+, `openssl` |
-
-Server too small to build? Build on another machine with the same CPU architecture, then copy the image over:
-
-```bash
-docker compose build && docker save argus:local | gzip > argus.tar.gz
-# on the server, from the same checkout:
-gunzip -c argus.tar.gz | docker load && docker compose up -d
-```
+For the standard installer use Linux, Bash, Git, curl, jq 1.6+, OpenSSL, Docker with Compose v2, and [Bun](https://bun.sh) (tested with 1.4.0). Allow at least 2 GB free RAM for the build. The host resolver uses only Bun built-ins and repository code. A local build still needs the base image and build dependencies. No published Argus image is required.
 
 ## Install
 
-Clone, check out a release tag (or stay on `main`), and run the installer:
+**New installations only.** Existing database, volume or key? Start with the [manual bridge](#manual-bridge), not a fresh bootstrap. Give each installation its own checkout, Compose project, port, key and data. Avoid overrides and synced folders. The default network binding is loopback.
+
+Review a stable [GitHub Release](https://github.com/griffin31-public/argus/releases) and its full source commit independently. Set `TAG` and `SHA` in Bash to those exact values. Use this procedure only for releases containing the new installer. Older releases have different instructions and do not gain these checks retroactively.
 
 ```bash
-git clone https://github.com/griffin31-public/argus.git && cd argus
-git checkout vX.Y.Z   # optional: the latest release tag
+set -euo pipefail
+: "${TAG:?review the exact stable release tag first}" "${SHA:?review its full source commit first}"
+[[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $SHA =~ ^[a-f0-9]{40}$ ]]
+repo=griffin31-public/argus
+curl -fsS --max-time 15 "https://api.github.com/repos/$repo/releases/tags/$TAG" |
+ jq -e --arg t "$TAG" '.tag_name==$t and .draft==false and .prerelease==false and .published_at!=null' >/dev/null
+test ! -e argus
+git clone --no-checkout "https://github.com/$repo.git" argus
+cd argus
+test "$(git rev-parse --verify "refs/tags/$TAG^{commit}")" = "$SHA"
+git merge-base --is-ancestor "$SHA" origin/main
+git checkout --detach "$SHA"
+jq -e --arg v "${TAG#v}" '.version==$v' package.json >/dev/null
+bun --no-env-file scripts/updater/resolve.ts | jq -e --arg t "$TAG" --arg s "$SHA" '.tag==$t and .sha==$s' >/dev/null
 ./install.sh
 ```
 
-`./install.sh` copies `.env.example` to `.env`, writes a new master key to `secrets/argus_master_key` (never a second one) and the first admin password file `secrets/argus_admin_password` (empty unless you set one), creates the `data/` and `backups/` folders, builds the image and starts it (`docker compose up -d --build`), waits until Argus is healthy, and prints the admin password it generated and `https://localhost:8100`. Re-running it is safe. `./install.sh --no-start` only prepares the files; `./install.sh --help` lists the options.
+This verifies the published record, peeled tag, ancestry and package before running release code. The resolver confirms the highest published stable version and commit. If it changed or GitHub is unavailable, stop and review again. A hash check does not authenticate a compromised upstream.
 
-Without the installer (e.g. on Windows):
+`./install.sh` prepares `.env`, private key and password files, `data` and `backups`, builds locally, starts the selected services and waits for health. For two installs, set distinct `COMPOSE_PROJECT_NAME` and `PORT` in each checkout's `.env` **before** starting. Set `ARGUS_PROCESS_ROLE=web` for the separate worker. `./install.sh --no-start` prepares files only. `./install.sh --edge` is development-only: it builds the checked-out source without release verification. Never use it to upgrade data.
+
+Manual Compose on a **new** empty checkout only, after verifying source as above. This is not a managed install:
 
 ```bash
 cp .env.example .env
@@ -39,7 +44,7 @@ touch secrets/argus_admin_password && chmod 600 secrets/argus_admin_password   #
 docker compose up -d --build
 ```
 
-On Linux, the container user (uid 1000) must own the data folders and both secret files: `sudo chown 1000:1000 data backups secrets/argus_master_key secrets/argus_admin_password`. The installer does this for you. After that, read the key on the host with `sudo cat secrets/argus_master_key`.
+On Linux, the container user (uid 1000) must own the data folders and both secret files: `sudo chown 1000:1000 data backups secrets/argus_master_key secrets/argus_admin_password`. The installer does this for you. Keep the key private; do not copy it to a log or support ticket.
 
 To run from source with Bun instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -50,7 +55,7 @@ Using an AI coding agent? Point it at [argus.griffin31.com/llms.txt](https://arg
 ## First sign-in
 
 1. Open **`https://localhost:8100`** (`http://localhost:8100` for local Bun installs). Your browser will warn about the self-signed certificate once; accept it to continue.
-2. Sign in as **`admin`** with the password `./install.sh` printed. Argus asks you to choose your own right away.
+2. Sign in as **`admin`** with the first password shown privately in the selected project’s local server logs. Argus asks you to choose your own right away.
    - Prefer to pick the first password? Before the first start, set `ARGUS_ADMIN_USERNAME` in `.env` and put the password in `secrets/argus_admin_password` (only used while the database has no account; you still choose your own at first sign-in). `ARGUS_ADMIN_PASSWORD` in `.env` works too: `./install.sh` moves it into that file, so it never shows in `docker inspect`.
    - Missed the password? `docker compose logs argus 2>&1 | grep "Admin password"` (local: the server output), or set a new one with `docker compose exec argus bun run auth:reset-password admin`.
    - Add your email under **Users** so your first reports reach you.
@@ -83,42 +88,27 @@ regular file (mode 0600). Supply absolute canonical paths, for example:
 Custom profiles are diagnostic only, never a way to authorize an automatic update. Resolve reported issues
 before changing any service. The `registration` blocker alone means the optional portal updater is unavailable.
 
-From the Argus folder:
+### Managed updates
 
-```bash
-./install.sh update
-```
+`./install.sh update` checks the same GitHub Releases and upgrade notes as the portal. It requires the exact starting version and target in the **target commit's** `release/upgrade-paths.json` for `stock-bind-v2`. The initial list is empty. Seeing an update is not approval to install it. A missing manifest, unsupported layout, incomplete comparison or unverified key is a stop, not permission to use a floating branch.
 
-It checks for the latest stable release tag (`vX.Y.Z`) on `main` (pass `--edge` to follow `main` commits directly) and shows any upgrade notes, then:
+The built-in host path is intentionally narrow: local Docker on Linux, checkout owner and container uid 1000, readable Docker storage capacity, Git, Bun, jq, tar, coreutils and `flock`. Use a clean dedicated release checkout, unmodified stock mounts, non-symlink paths, a private `backups` directory, and `secrets/argus_master_key`. The updater checks the vault against that key; an empty vault without independent key evidence needs a manual upgrade. A separate operator backup is still required.
 
-1. checks `.env` against the new version's settings and stops if a new setting is required,
-2. checks out the release tag and builds the new version while Argus keeps running,
-3. stops Argus and copies the database to `backups/pre-update-<time>/`,
-4. starts the new version, which applies its database changes on the first start,
-5. waits until the new version answers.
+For a qualified route the host resolves source, checks out no code before approval, builds an isolated archive, drains work, stops the selected services and takes a verified SQLite snapshot. It checks the replacement's identity, migration ledger, vault and health under a maintenance hold. A failure after reopening is **not** an invitation to restore stale data. Investigate it before allowing another change.
 
-Argus is offline from step 3 to step 5, usually under a minute. Secrets, the master key and `.env` stay as they are. If the new version doesn't start, the update puts back the old version and the database copy. To go back later yourself:
+**Portal, optional:** on a systemd host `./install.sh updater on` installs a project-specific watcher. `./install.sh updater status` reports its state and `./install.sh updater off` disables it. The portal records a single approval for the source and target commits, tag and reviewed notes. Requests expire after ten minutes. Run `doctor` to check actual registration and activity; the portal cannot see the host's service manager. Never edit a pending request to change its target.
 
-```bash
-./install.sh rollback
-```
+**Rollback:** `./install.sh rollback` is interactive. Confirm the previous image and database pair in `.argus-state/previous.json`, retain an independent copy of current writes and verify compatibility first. Restoring that snapshot discards later changes; `--yes` cannot consent to this. If a stop, restore or health check fails, inspect the private `.argus-state/<id>/phase.json`, matching backup receipt and any `data/.recovery-*/swap.json`. Keep writers stopped and retain every file set. Never clear a maintenance directory to force startup or mix one database with another's WAL.
 
-Rollback puts back the version from before the last update. When that update changed the database, it also puts back the copy from step 3, and asks first, because anything saved since then is lost.
+## Manual bridge
 
-**Update from the portal.** On a Linux server with systemd, `./install.sh updater on` lets admins press **Update now** in the update panel (the version line in the sidebar). It adds a small systemd service that runs the same `./install.sh update` as the user who owns the Argus folder; the portal can only ask it to update to the latest stable release, and the web container gets no access to Docker. `./install.sh updater off` removes it. Without it, the panel shows the command to run.
+Applies to [historical releases](docs/release-history.md), custom Compose layouts and any source/target pair not listed for automatic replacement. Do this first in a disposable copy. Keep the original checkout, image ID, data, key and configuration intact. Do **not** run an old updater that follows `main` or a globally named container.
 
-Argus checks GitHub twice a day for new stable releases and shows them in the panel. Turn the check off with the switch in the panel, or for good with `ARGUS_UPDATE_CHECK=off` in `.env`.
-
-### Upgrading from an older version
-
-- **Already on `v0.7.0`:** running `./install.sh update` once upgrades to the release-based updater; future updates track stable `vX.Y.Z` tags automatically.
-- **Installs from before `./install.sh update` existed (such as `0.6.x`):** update once by hand from the Argus folder:
-
-```bash
-git fetch --tags origin && git checkout main && git pull --ff-only && ./install.sh
-```
-
-This keeps `.env`, migrates a legacy Docker volume and master key automatically if needed (see below), and installs `./install.sh update` for future releases.
+1. Record the source version, commit, Docker project, actual service IDs and mounts. Check for a second worker or writer using the same storage. Verify a local administrator can sign in; read every intervening upgrade notice, especially the sign-in changes below. Save the exact master key separately and verify a restore with it.
+2. Build the reviewed target in a separate clean checkout with a unique project name. Use the source checks above **without the final `./install.sh`**. Run `./install.sh --no-start` only against fresh staging paths. Do not start the app or seed a new database. Restore the original key securely into the staged secret file; a newly generated key cannot open the old vault.
+3. Block ingress and scheduling and drain jobs. Stop only the positively identified source services. Verify no writers remain. Make an independent, owner-only offline backup including the complete data directory, TLS material and matching SQLite sidecars. For a named volume, use its inspected exact name as a read-only source; never infer a name, create an empty source volume or overwrite existing data. Restore a **copy** to the staged bind directory. Verify size, checksums, ownership and `PRAGMA integrity_check` on an isolated copy before proceeding.
+4. Preserve relevant settings, not obsolete image or volume overrides. Build with the reviewed version and commit, use persistent `data` and `backups`, and set `ARGUS_EXISTING_INSTALL=1` so a missing database stops startup. Keep ingress and external work isolated. Verify the migration ledger, integrity and foreign keys, local sign-in, vault decryption, jobs, execution history and fresh worker heartbeat. Check a harmless synthetic job before cutting over. Never run two active schedulers against one database.
+5. If rehearsal fails, stop the copy and keep the original intact. For an actual cutover repeat the offline copy from the quiescent source. Reopen only after verification; after real writes are admitted, reconcile them before any restore. Keep the original backup and the matching source image until recovery has been demonstrated.
 
 ## Where the data lives
 
@@ -134,18 +124,6 @@ Both are plain folders, so `docker compose down -v` does not delete them. They s
 ### Before you update: sign-in changes
 
 Updating to this version disables accounts that signed in with Microsoft and turns Operators (users and API tokens) into Viewers. If your only admin signed in with Microsoft, run `docker compose exec argus bun run auth:reset-password <username>` after the update to get back in. See the upgrade notes in [CHANGELOG.md](CHANGELOG.md#070--2026-12-13).
-
-### Moving from an older install (Docker volume)
-
-Older versions kept the data in a Docker volume named `argus_argus-data`. Run `./install.sh` to update: while `./data` has no database, it stops the old container, copies the volume into `./data` and gives the files to uid 1000. It never copies over an existing database. It also moves the old `ARGUS_MASTER_KEY` from `.env` to `secrets/argus_master_key`, so the data still decrypts. The old volume stays untouched; remove it (`docker volume rm argus_argus-data`) once everything works.
-
-Argus prints a warning at start when it creates a new, empty database. Without the installer, copy the volume by hand before the first start:
-
-```bash
-docker compose down
-mkdir -p data
-docker run --rm -v argus_argus-data:/from -v "$PWD/data":/to alpine sh -c 'cp -a /from/. /to/ && chown -R 1000:1000 /to'
-```
 
 ## Main settings
 

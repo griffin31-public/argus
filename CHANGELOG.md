@@ -6,6 +6,12 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+- Resolve stable GitHub Releases for local builds and bind portal approval to a specific source, target and set of upgrade notes.
+- Scope Compose services by installation and check backup integrity before rotation or recovery.
+
+**Upgrading:** Existing installations must follow the [manual bridge](INSTALL.md#manual-bridge) unless their exact path is qualified. Keep a verified independent backup, the matching key and a local administrator account. Do not start an empty replacement database.
+
 ## [0.7.1] — 2026-12-14
 
 ### Added
