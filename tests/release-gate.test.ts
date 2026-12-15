@@ -34,10 +34,14 @@ test("release gate rejects wrong workflow, malformed metadata and a newer pendin
 });
 test("release workflow gates publication separately and never builds a registry image", async () => {
   const yaml = await Bun.file(".github/workflows/release.yml").text();
-  const flow = Bun.YAML.parse(yaml) as { jobs: Record<string, { if?: string; steps: { run?: string }[] }> };
+  const flow = Bun.YAML.parse(yaml) as {
+    jobs: Record<string, { if?: string; needs?: string; outputs?: Record<string, string>; steps: { run?: string }[] }>;
+  };
   const creators = Object.values(flow.jobs).filter((j) => j.steps.some((s) => s.run?.includes("gh release create")));
   expect(creators).toHaveLength(1);
-  expect(creators[0].if).toBe("${{ false }}");
+  expect(flow.jobs.validate.outputs?.publication_enabled).toBe("false");
+  expect(creators[0].needs).toBe("validate");
+  expect(creators[0].if).toBe("${{ needs.validate.outputs.publication_enabled == 'true' }}");
   expect(yaml).toContain("--verify-tag");
   expect(yaml).toContain("scripts/verify-release.sh");
   expect(yaml).not.toMatch(/git tag |push: true/);

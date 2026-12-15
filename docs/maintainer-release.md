@@ -30,6 +30,6 @@ Preparation writes only the two review files. Review and sign off the commit sep
 
 ## Publication gate
 
-The workflow validates the peeled tag, checkout, canonical repository, main tip, CI result, version and release history. Publication is deliberately **disabled**. Before enabling it in a separately approved change, configure and verify required reviewers on the protected `release` environment, assign that environment to `publish`, and replace the constant-false condition. Never rely on an environment name alone. The single publisher rechecks evidence and uses `gh release create --verify-tag`; there is no image push. Prereleases and historical backfills are outside this workflow.
+The workflow validates the peeled tag, checkout, canonical repository, main tip, CI result, version and release history. Publication is deliberately **disabled**. Before enabling it in a separately approved change, configure and verify required reviewers on the protected `release` environment, assign that environment to `publish`, and change the hard-coded `validate.outputs.publication_enabled` from `"false"` to `"true"`. Never rely on an environment name alone. The single publisher rechecks evidence and uses `gh release create --verify-tag`; there is no image push. Prereleases and historical backfills are outside this workflow.
 
 After publication independently compare the public Release, tag, full commit, notes and resolver output. Rehearse installation from that source in isolation. Release publication does not authorize deploying to an existing installation.

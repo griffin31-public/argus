@@ -10,6 +10,9 @@ permissions: { contents: read, actions: read }
 
 jobs:
   validate:
+    # Code-level lock: no tag, repository variable or dispatch input can turn this on.
+    outputs:
+      publication_enabled: "false"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -38,7 +41,7 @@ jobs:
 
   # Do not enable until required reviewers on a protected release environment are verified.
   publish:
-    if: ${{ false }}
+    if: ${{ needs.validate.outputs.publication_enabled == 'true' }}
     needs: validate
     runs-on: ubuntu-latest
     permissions: { contents: write, actions: read }
