@@ -1,6 +1,6 @@
 # Installed by ./install.sh updater on. Runs the same update as
 # ./install.sh update, as the user who owns the Argus folder. The request
-# only says "go": the update goes to the latest release and nothing else.
+# binds the reviewed source, target, version and upgrade notices.
 [Unit]
 Description=Argus updater: update Argus to the latest release
 After=docker.service network-online.target
@@ -11,6 +11,7 @@ Type=oneshot
 User=@USER@
 Group=@GROUP@
 WorkingDirectory=@ROOT@
-ExecStart=@ROOT@/install.sh update --yes --from-portal
+Environment="PATH=@BINDIR@:/usr/local/bin:/usr/bin:/bin"
+ExecStart=@ROOT@/install.sh update --from-portal
 TimeoutStartSec=3600
 NoNewPrivileges=true

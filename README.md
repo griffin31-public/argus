@@ -37,17 +37,10 @@ Argus runs in Docker on your own server, over HTTPS, behind its own sign-in.
 
 ## Quick start
 
-You need Docker with Compose v2, `git` and `openssl`, and about 2 GB of free memory for the build.
-
-```bash
-git clone https://github.com/griffin31-public/argus.git && cd argus
-./install.sh
-```
-
-`install.sh` builds Argus from this checkout (there's no image to pull), starts it and prints the admin password.
+Start from the [verified release bootstrap](INSTALL.md#install). Use a published GitHub Release and its full source commit, not the default branch. The standard installer needs Linux, Bash, Docker Compose v2, Git, curl, jq, OpenSSL and Bun. Argus builds its own image locally. A registry-hosted Argus image is not needed.
 
 1. Open `https://localhost:8100` and accept the self-signed certificate warning once.
-2. Sign in as `admin` with the printed password, then choose your own.
+2. Sign in as `admin` with the initial password from the private local server logs, then choose your own.
 3. Follow the four-step checklist on the Dashboard to connect Microsoft 365 and turn on your first reports.
 
 > **Keep a copy of `secrets/argus_master_key` off this server**, for example in a password manager. It decrypts your stored credentials and backups, and nothing can recover them without it.
@@ -56,23 +49,11 @@ Argus listens on this machine only. To reach it from other machines, pick the fi
 
 ## Updating
 
-```bash
-./install.sh update     # update to the latest stable release
-./install.sh rollback   # go back to the version before the last update
-```
+Check an existing installation with `./install.sh doctor` where supported. Release discovery works independently of the optional systemd watcher. Only an explicitly qualified source/target pair can use `./install.sh update` or **Update now**. There are no qualified historical pairs in this revision.
 
-The update checks out the latest release tag (`--edge` follows `main`), builds while Argus keeps running, copies the database during a short stop, and goes back to the old version if the new one doesn't start. On a Linux server with systemd, `./install.sh updater on` adds an **Update now** button to the update panel in the portal. Details: [INSTALL.md → Updating](INSTALL.md#updating).
-
-**Upgrading from an older version**
-
-- **Already on `v0.7.0`:** run `./install.sh update` once to pick up the release-based updater; every update after that tracks stable `vX.Y.Z` releases automatically.
-- **Older installs without `./install.sh update` (such as `0.6.x`):** run a one-time manual update in the Argus folder:
-  ```bash
-  git fetch --tags origin && git checkout main && git pull --ff-only && ./install.sh
-  ```
-  It keeps `.env`, automatically moves a legacy `argus_argus-data` Docker volume into `./data` and `ARGUS_MASTER_KEY` into `secrets/argus_master_key` if needed, and installs the release-based updater so future updates use `./install.sh update` (or **Update now** in the portal after `./install.sh updater on`).
-
-> **Upgrading from 0.6.x?** Read the [0.7.0 upgrade notes](CHANGELOG.md#070--2026-12-13) first: accounts that signed in with Microsoft are disabled and Operators become Viewers.
+- [Upgrade and recovery](INSTALL.md#updating) — approval, backups and rollback limits.
+- [Manual bridge](INSTALL.md#manual-bridge) — older versions, named volumes and custom layouts. Before crossing 0.7.0, ensure a local admin works: Microsoft accounts are disabled and Operators become Viewers.
+- [Release history](docs/release-history.md) and [maintainer procedure](docs/maintainer-release.md).
 
 ## Features
 

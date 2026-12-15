@@ -6,7 +6,8 @@
 # image is pulled from a registry.
 
 x-argus: &argus
-  image: argus:local
+  image: argus-${COMPOSE_PROJECT_NAME}:local
+  pull_policy: never
   # Always the non-root bun user, even if the image's USER line changes.
   user: "1000:1000"
   # Hardening: read-only root filesystem, no Linux capabilities, no privilege
@@ -45,7 +46,6 @@ services:
         ARGUS_COMMIT: ${ARGUS_COMMIT:-}
         ARGUS_COMMIT_DATE: ${ARGUS_COMMIT_DATE:-}
         ARGUS_BRANCH: ${ARGUS_BRANCH:-}
-    container_name: argus
     mem_limit: ${ARGUS_MEM_LIMIT:-2g}
     # The admin password file is only read by the web container.
     secrets: [argus_master_key, argus_admin_password]
@@ -60,6 +60,7 @@ services:
       ARGUS_MASTER_KEY_FILE: /run/secrets/argus_master_key
       # all = UI, scheduler and runs in one container. With the worker profile, set web.
       ARGUS_PROCESS_ROLE: ${ARGUS_PROCESS_ROLE:-all}
+      ARGUS_EXISTING_INSTALL: ${ARGUS_EXISTING_INSTALL:-0}
       # The first admin, created once on an empty database. The password comes
       # from secrets/argus_admin_password, so it never shows in `docker inspect`;
       # leave that file empty and Argus generates one and prints it to the log.
@@ -83,9 +84,6 @@ services:
   argus-worker:
     <<: *argus
     profiles: [worker]
-    # Uses the image the argus service builds; never pulled.
-    pull_policy: never
-    container_name: argus-worker
     command: ["bun", "run", "worker"]
     mem_limit: ${ARGUS_WORKER_MEM_LIMIT:-2g}
     # The worker writes its heartbeat file here.

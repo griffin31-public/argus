@@ -44,7 +44,7 @@ export async function GET(req: Request) {
 type Body =
   | { action: "check" }
   | { action: "setCheck"; enabled: boolean }
-  | { action: "update"; notesRead?: boolean; expectedCommit?: string };
+  | { action: "update"; notesRead?: boolean; expectedCommit?: string; expectedVersion?: string; expectedNotesHash?: string };
 
 /**
  * POST /api/system/update — admin only.
@@ -81,13 +81,18 @@ export async function POST(req: Request) {
     }
 
     if (body?.action === "update") {
-      // Check again first, so the request names main's newest commit right now.
+      // Re-resolve; an approval cannot follow a moving release or edited notes.
       if (updateCheckEnabled()) await runUpdateCheck();
       const view = updateView(true);
       if (!view.canUpdate) throw new ConflictError(blockMessage(view.block));
       const last = view.check?.last;
       if (!last?.latestCommit) throw new ConflictError("Check for updates again, then try once more.");
-      if (typeof body.expectedCommit === "string" && body.expectedCommit !== last.latestCommit) {
+      if (typeof body.expectedCommit !== "string" || !/^[0-9a-f]{40}$/u.test(body.expectedCommit) ||
+        typeof body.expectedVersion !== "string" || !/^v\d+\.\d+\.\d+$/u.test(body.expectedVersion) ||
+        typeof body.expectedNotesHash !== "string" || !/^[0-9a-f]{64}$/u.test(body.expectedNotesHash)) {
+        throw new ValidationError("Review the exact release, commit and notes first.");
+      }
+      if (body.expectedCommit !== last.latestCommit || body.expectedVersion !== last.latestVersion || body.expectedNotesHash !== last.notesHash) {
         throw new ConflictError("A newer release landed on GitHub since you opened this panel. Review the updated list and try again.");
       }
       if (last.upgradeNotes && body.notesRead !== true) {
@@ -95,12 +100,19 @@ export async function POST(req: Request) {
           notesRead: "required",
         });
       }
-      writeUpdateRequest(last.latestCommit, actor, undefined, last.latestVersion);
+      let requestId: string;
+      try {
+        requestId = writeUpdateRequest(last.latestCommit, actor, undefined, last.latestVersion, last.notesHash, last.commit);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "EEXIST") throw new ConflictError("Another request is pending.");
+        throw err;
+      }
       auditDao.record({
         action: "system.update_requested",
         outcome: "success",
         detail: {
           actor,
+          requestId,
           from: view.build.commit,
           to: last.latestCommit,
           version: last.latestVersion ?? null,
@@ -118,6 +130,10 @@ export async function POST(req: Request) {
 
 function blockMessage(block: string | undefined): string {
   switch (block) {
+    case "manual-bridge":
+      return "Use the manual bridge in INSTALL.md for this release pair.";
+    case "request-stale":
+      return "Invalid or expired request. Inspect the host updater.";
     case "running":
       return "An update is already running.";
     case "no-updater":
@@ -125,13 +141,15 @@ function blockMessage(block: string | undefined): string {
     case "up-to-date":
       return "Argus is up to date.";
     case "custom":
-      return "This install runs a commit that doesn't match GitHub releases. Update it on the server.";
+      return "Built from a custom or unreleased commit, not a published GitHub Release. Update it manually on the server.";
     case "branch":
       return "This install follows a custom branch instead of releases. Update it on the server.";
+    case "incomplete":
+      return "Incomplete release history. Check again before updating.";
     case "unreachable":
       return "Couldn't reach GitHub to check for updates. Try again later.";
     case "truncated":
-      return "Too many changes to summarize in the portal. Run ./install.sh update on the server so every upgrade note is shown.";
+      return "Incomplete change list. Review all release notes and the manual bridge in INSTALL.md.";
     case "check-off":
       return "The update check is off.";
     case "unknown-version":

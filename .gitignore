@@ -77,3 +77,6 @@ docs/redesign-frontend.md
 # Docker host folders (docker-compose.yml)
 backups/
 docker-compose.override.yml
+
+# Private installer receipts and recovery snapshots
+/.argus-state/

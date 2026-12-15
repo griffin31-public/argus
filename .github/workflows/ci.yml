@@ -48,6 +48,7 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -116,6 +117,8 @@ jobs:
           retention-days: 7
 
   docker:
+    env:
+      COMPOSE_PROJECT_NAME: ci
     name: Docker (lint · build · scan · smoke)
     needs: quality
     runs-on: ubuntu-latest
@@ -128,15 +131,7 @@ jobs:
       - name: Lint Dockerfile
         run: docker run --rm -i hadolint/hadolint:v2.15.1 < container/Dockerfile
 
-      # Creates .env, the key file and the folders (owned by uid 1000), as a user would.
-      - name: Prepare with install.sh
-        run: ./install.sh --no-start
-
-      - name: Check docker-compose.yml
-        run: |
-          docker compose config --quiet
-          docker compose --profile worker config --quiet
-
+      # Build from the clean checkout before install.sh locks data/ and backups/ to uid 1000.
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -148,17 +143,26 @@ jobs:
           file: container/Dockerfile
           push: false
           load: true
-          tags: argus:local
+          tags: argus-ci:local
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Scan image (warning only)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: argus:local
+          image-ref: argus-ci:local
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "0"
+
+      # Creates .env, the key file and the folders (owned by uid 1000), as a user would.
+      - name: Prepare with install.sh
+        run: ./install.sh --no-start
+
+      - name: Check docker-compose.yml
+        run: |
+          docker compose config --quiet
+          docker compose --profile worker config --quiet
 
       - name: Boot with docker compose and run smoke checks
         run: |

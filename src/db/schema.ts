@@ -35,7 +35,7 @@ export interface UpdateCheckResult {
    * up-to-date: no newer release · available: a newer stable release exists ·
    * custom: the commit isn't comparable (a fork or local changes) · unreachable: GitHub didn't answer.
    */
-  state: "up-to-date" | "available" | "custom" | "unreachable";
+  state: "up-to-date" | "available" | "custom" | "unreachable" | "incomplete";
   /** Latest stable release tag on GitHub (e.g. "v0.7.1"). */
   latestVersion?: string;
   /** Web URL to the latest GitHub Release page. */
@@ -49,6 +49,9 @@ export interface UpdateCheckResult {
   /** available: how many commits the target release has that this install doesn't. */
   behindBy?: number;
   /** available: the target release commit and its date (ISO). */
+  /** Binds an approval to the full instructions, including skipped releases. */
+  managedPath?: boolean;
+  notesHash?: string;
   latestCommit?: string;
   latestDate?: string;
   /** available: the newest change titles, newest first (at most 10). */

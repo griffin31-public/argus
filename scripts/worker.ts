@@ -45,6 +45,7 @@ log(`worker starting (db ${env.ARGUS_DB_PATH}, env ${env.ARGUS_ENV})`);
 ensureBackgroundStarted();
 
 const touch = () => {
+  ensureBackgroundStarted(); // Resume scheduling after a verified maintenance hold is released.
   try {
     writeFileSync(HEARTBEAT_FILE, new Date().toISOString());
   } catch {

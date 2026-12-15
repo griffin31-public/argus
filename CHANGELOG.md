@@ -7,6 +7,8 @@ All notable changes to Argus are documented here. Format follows
 ## [Unreleased]
 
 ### Changed
+- Resolve stable GitHub Releases for local builds and bind portal approval to a specific source, target and set of upgrade notes.
+- Scope Compose services by installation and check backup integrity before rotation or recovery.
 - **Conditional Access Failures** lists one row per user, failing policy and reason, with the number of attempts and when the last one happened, instead of one row per failed sign-in. Each row keeps its fix.
 - **Daily Interactive Sign-in Failures and Legacy Clients** lists legacy-client sign-ins that did not fail per user and protocol, with the fix "Block legacy authentication with a Conditional Access policy". A failed sign-in over a legacy protocol stays in its failure row and gets the same fix added. The failure rows, their error-code table and their row keys are unchanged.
 - **MFA Registration Status** shows whether each user is an admin (from the registration report's `isAdmin`), lists admins without MFA first, and gives a status and a fix per row. The MFA coverage percentage is unchanged.
@@ -71,6 +73,8 @@ as new once.
 
 - **Ownerless M365 Group & Team Custodian Assignment** is now paired with the Groups and Sites Activity report instead of the retired M365 Groups Activity report.
 - **Automation engine:** a per-row read with `cache: true` and `onError: mark` now marks every row that reads a failed path, not only the first one, so a later row is never treated as read successfully.
+
+**Upgrading:** Existing installations must follow the [manual bridge](INSTALL.md#manual-bridge) unless their exact path is qualified. Keep a verified independent backup, the matching key and a local administrator account. Do not start an empty replacement database.
 
 ## [0.7.1] — 2026-12-14
 
