@@ -131,15 +131,7 @@ jobs:
       - name: Lint Dockerfile
         run: docker run --rm -i hadolint/hadolint:v2.15.1 < container/Dockerfile
 
-      # Creates .env, the key file and the folders (owned by uid 1000), as a user would.
-      - name: Prepare with install.sh
-        run: ./install.sh --no-start
-
-      - name: Check docker-compose.yml
-        run: |
-          docker compose config --quiet
-          docker compose --profile worker config --quiet
-
+      # Build from the clean checkout before install.sh locks data/ and backups/ to uid 1000.
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -162,6 +154,15 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "0"
+
+      # Creates .env, the key file and the folders (owned by uid 1000), as a user would.
+      - name: Prepare with install.sh
+        run: ./install.sh --no-start
+
+      - name: Check docker-compose.yml
+        run: |
+          docker compose config --quiet
+          docker compose --profile worker config --quiet
 
       - name: Boot with docker compose and run smoke checks
         run: |

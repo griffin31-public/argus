@@ -27,6 +27,8 @@ test("CI builds and scans the image it boots without publishing it", () => {
   expect(ci).toContain("tags: argus-ci:local");
   expect(ci).toContain("image-ref: argus-ci:local");
   expect(ci).toContain("push: false");
+  expect(ci.indexOf("Build Docker image")).toBeLessThan(ci.indexOf("Prepare with install.sh"));
+  expect(readFileSync("install.sh", "utf8")).toContain("git archive --format=tar HEAD");
   expect(readFileSync("container/Dockerfile", "utf8")).toContain('org.opencontainers.image.revision="${ARGUS_COMMIT}"');
 });
 

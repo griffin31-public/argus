@@ -168,6 +168,26 @@ setup() {
   fi
 }
 
+build_image() {
+  if command -v git >/dev/null 2>&1 && git rev-parse --verify HEAD >/dev/null 2>&1; then
+    local ctx rc=0
+    ctx="$(mktemp -d)"
+    if git archive --format=tar HEAD | tar -xf - -C "$ctx"; then
+      docker build -t "$IMAGE" -f "$ctx/container/Dockerfile" \
+        --build-arg "ARGUS_VERSION=${ARGUS_VERSION:-}" \
+        --build-arg "ARGUS_COMMIT=${ARGUS_COMMIT:-}" \
+        --build-arg "ARGUS_COMMIT_DATE=${ARGUS_COMMIT_DATE:-}" \
+        --build-arg "ARGUS_BRANCH=${ARGUS_BRANCH:-}" \
+        "$ctx" || rc=$?
+    else
+      rc=1
+    fi
+    rm -rf "$ctx"
+    return "$rc"
+  fi
+  compose build argus
+}
+
 # ── ./install.sh (fresh install or re-run) ────────────────────────────────────
 install_and_start() {
   if [[ $START == 1 && $EDGE == 0 ]]; then verify_fresh; fi
@@ -176,7 +196,7 @@ install_and_start() {
   if [[ $START == 0 ]]; then say "Prepared. Run ./install.sh to verify and start."; return; fi
   export_build_info
   if [[ $EDGE == 1 ]]; then export ARGUS_BRANCH=edge; else export ARGUS_VERSION="$VERIFIED_TAG"; fi
-  compose build argus
+  build_image
   compose up -d --no-build --pull never "${SERVICES[@]}"
   wait_healthy || die "A selected Argus service did not become healthy."
 
