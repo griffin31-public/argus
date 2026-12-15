@@ -116,10 +116,7 @@ columns:
         each:
           items: owners
           derive: [{ key: name, fields: [item.userPrincipalName, item.displayName, item.id] }]
-          value:
-            cases:
-              - { when: [{ field: item.accountEnabled, equals: false }], template: "{{name}} (disabled)" }
-              - { else: true, field: name }
+          value: { field: name }
           join: ", "
       - { else: true, value: none }
   - { key: level, field: currentLevel, default: none }
