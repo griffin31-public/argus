@@ -9,12 +9,14 @@ import { mapScopesToRoleIds, buildRequiredResourceAccess, GRAPH_APP_ID } from ".
 import { auditDao } from "@/db/dao/audit";
 import { settingsDao } from "@/db/dao/settings";
 import { provisionSharedMailboxViaExo } from "./exchange-admin";
-import { AUTHORIZE_CALLBACK_PATH, isAlreadyAssignedError } from "@/lib/graph-consent";
+import { AUTHORIZE_CALLBACK_PATH } from "@/lib/graph-consent";
 import { GraphApiError, NotFoundError, VaultError, ValidationError } from "@/lib/errors";
 import { applySenderScope, graphBetaCall, type SenderScopeResult } from "./sender-scope";
 import { configuredSenders } from "@/services/bounce/watcher";
 import { integrationsDao } from "@/db/dao/integrations";
 import { setupFlow, authorizeOrigin } from "./authorize-attempts";
+import { driftOnReportingApp, requiredDriftScopes, requiredUtcmScopes, UTCM_APP_ID } from "./drift-client";
+import { ensureServicePrincipal, grantAppRoles, graphReq, GraphStepError, mustGraphReq, provisionCompanionSp } from "./provision-helpers";
 
 // Microsoft's well-known first-party public client ID (Microsoft Graph Command Line Tools)
 // used for one-time delegated Device Code sign-in to provision Argus's own app registration.
@@ -59,6 +61,7 @@ export type DeployStepId =
   | "app"
   | "sp"
   | "grants"
+  | "companion"
   | "mailbox"
   | "vault"
   | "mailscope";
@@ -123,6 +126,8 @@ interface InternalDeploySession extends DeploySessionSnapshot {
   expiresAtMs: number;
   lastPollMs: number;
   pipelineStarted?: boolean;
+  /** Opt-in during first-run setup: include Drift Monitoring (UTCM) on the Reporting app. */
+  includeDrift: boolean;
   /**
    * First-time setup with an app the operator already created (Authorization Code):
    * keep its certificate and app, grant and finish setup instead of creating a second app.
@@ -147,24 +152,30 @@ function store(): Map<string, InternalDeploySession> {
   return g.__argusDeploySessions;
 }
 
-function initialSteps(mode: "create" | "upgrade" | "scope"): DeployStep[] {
+function initialSteps(mode: "create" | "upgrade" | "scope", includeDrift = false): DeployStep[] {
   if (mode === "scope") {
     return [
       { id: "login", label: "Sign in to Microsoft 365", status: "running", detail: "Waiting for device code authentication" },
       { id: "mailscope", label: "Limit Argus to its sender mailbox", status: "pending" },
     ];
   }
-  return [
+  const steps: DeployStep[] = [
     { id: "login", label: "Sign in to Microsoft 365", status: "running", detail: "Waiting for device code authentication" },
     { id: "tenant", label: "Discover tenant & mailboxes", status: "pending" },
     { id: "cert", label: "Generate X.509 certificate locally", status: "pending" },
     { id: "app", label: mode === "upgrade" ? "Attach certificate to existing App Registration" : "Create Entra ID App Registration", status: "pending" },
     { id: "sp", label: "Provision Enterprise Service Principal", status: "pending" },
     { id: "grants", label: "Grant Microsoft Graph permissions", status: "pending" },
+  ];
+  if (includeDrift) {
+    steps.push({ id: "companion", label: "Configure Microsoft UTCM service principal", status: "pending" });
+  }
+  steps.push(
     { id: "mailbox", label: "Create & configure sender mailbox", status: "pending" },
     { id: "vault", label: "Store encrypted keys & verify connection", status: "pending" },
     { id: "mailscope", label: "Limit Argus to its sender mailbox", status: "pending" },
-  ];
+  );
+  return steps;
 }
 
 function setStep(s: InternalDeploySession, id: DeployStepId, patch: Partial<DeployStep>) {
@@ -193,6 +204,7 @@ export async function startDeploySession(
     appName?: string;
     mailbox?: string;
     mailboxMode?: "existing" | "create";
+    includeDrift?: boolean;
     origin?: string;
     req?: Request;
   },
@@ -212,10 +224,11 @@ export async function startDeploySession(
   const origin = opts.origin ?? (opts.req ? authorizeOrigin(opts.req) : "http://localhost:8100");
   const redirectUri = `${origin}${AUTHORIZE_CALLBACK_PATH}`;
   const appName = opts.appName?.trim() || "Argus M365";
+  const includeDrift = Boolean(opts.includeDrift) && mode !== "scope";
   const flow = setupFlow();
   const firstApp = mode === "create" && !vaultService.get("tenantId") && !vaultService.get("clientId");
   if (flow === "auth-code" || (flow === "auto" && !firstApp)) {
-    return startAuthCodeSession({ mode, appName, mailbox: opts.mailbox, mailboxMode: opts.mailboxMode, redirectUri });
+    return startAuthCodeSession({ mode, appName, mailbox: opts.mailbox, mailboxMode: opts.mailboxMode, includeDrift, redirectUri });
   }
   const f = deps.fetch ?? fetch;
 
@@ -258,7 +271,7 @@ export async function startDeploySession(
     mode,
     phase: "awaiting_login",
     authFlow: "device-code",
-    steps: initialSteps(mode),
+    steps: initialSteps(mode, includeDrift),
     deviceCode: {
       userCode: body.user_code,
       verificationUri: body.verification_uri,
@@ -268,6 +281,7 @@ export async function startDeploySession(
     appName,
     mailbox: opts.mailbox?.trim() || undefined,
     mailboxMode: opts.mailboxMode ?? "existing",
+    includeDrift,
     redirectUri,
     deviceCodeSecret: body.device_code,
     createdAtMs: now,
@@ -289,6 +303,7 @@ function startAuthCodeSession(opts: {
   appName: string;
   mailbox?: string;
   mailboxMode?: "existing" | "create";
+  includeDrift: boolean;
   redirectUri: string;
 }): DeploySessionSnapshot {
   if (!vaultService.get("tenantId") || !vaultService.get("clientId")) {
@@ -304,7 +319,7 @@ function startAuthCodeSession(opts: {
     );
   }
   const now = Date.now();
-  const steps = initialSteps(opts.mode);
+  const steps = initialSteps(opts.mode, opts.includeDrift);
   steps[0] = { ...steps[0], detail: "Waiting for Microsoft sign-in" };
   const session: InternalDeploySession = {
     id: crypto.randomUUID(),
@@ -315,6 +330,7 @@ function startAuthCodeSession(opts: {
     appName: opts.appName,
     mailbox: opts.mailbox?.trim() || undefined,
     mailboxMode: opts.mailboxMode ?? "existing",
+    includeDrift: opts.includeDrift,
     redirectUri: opts.redirectUri,
     deviceCodeSecret: "",
     createdAtMs: now,
@@ -387,38 +403,11 @@ function vaultCert(): GeneratedCert {
   };
 }
 
-class GraphStepError extends Error {
-  readonly correlationId?: string;
-  constructor(message: string, correlationId?: string) {
-    super(message);
-    this.correlationId = correlationId;
-  }
-}
-
 /** Remember what was applied (shown on the Microsoft 365 page) and audit it. */
 function saveMailScope(scope: SenderScopeResult): void {
   const cfg = (integrationsDao.findByProvider("microsoft365")?.config ?? {}) as Record<string, unknown>;
   integrationsDao.upsert("microsoft365", { config: { ...cfg, mailScope: { ...scope, appliedAt: new Date().toISOString() } } });
   auditDao.record({ action: "mail_scope_applied", provider: "microsoft365", outcome: "success", detail: { ...scope } });
-}
-
-async function graphReq(
-  f: typeof fetch,
-  token: string,
-  path: string,
-  init?: RequestInit,
-): Promise<{ status: number; ok: boolean; json: Record<string, unknown>; correlationId?: string }> {
-  const res = await f(`https://graph.microsoft.com/v1.0${path}`, {
-    ...init,
-    headers: {
-      authorization: `Bearer ${token}`,
-      "content-type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
-  const correlationId = res.headers.get("request-id") ?? res.headers.get("x-ms-request-id") ?? undefined;
-  const json = (res.status === 204 ? {} : await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return { status: res.status, ok: res.ok, json, correlationId };
 }
 
 async function runProvisioningPipeline(
@@ -429,16 +418,7 @@ async function runProvisioningPipeline(
   const f = deps.fetch ?? fetch;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const probe = deps.testConnection ?? testConnection;
-
-  const must = async (path: string, init?: RequestInit) => {
-    const r = await graphReq(f, accessToken, path, init);
-    if (!r.ok) {
-      const errObj = r.json.error as { message?: string; innerError?: { "request-id"?: string } } | undefined;
-      const cid = errObj?.innerError?.["request-id"] ?? r.correlationId;
-      throw new GraphStepError(errObj?.message ?? `Graph ${path} returned HTTP ${r.status}`, cid);
-    }
-    return r;
-  };
+  const must = (path: string, init?: RequestInit) => mustGraphReq(f, accessToken, path, init);
 
   let activeStep: DeployStepId = "tenant";
   try {
@@ -522,7 +502,10 @@ async function runProvisioningPipeline(
     const graphSp = (graphSpRes.json.value as Array<{ id: string; appRoles?: Array<{ id: string; value: string }> }> | undefined)?.[0];
     if (!graphSp) throw new GraphStepError("Microsoft Graph service principal not found in tenant", graphSpRes.correlationId);
 
-    const scopes = requiredScopes();
+    const driftScopes = session.includeDrift ? await requiredDriftScopes() : [];
+    const scopes = session.includeDrift
+      ? [...new Set([...requiredScopes(), ...driftScopes])].sort()
+      : requiredScopes();
     const roles = mapScopesToRoleIds(graphSp.appRoles ?? [], scopes);
     const keyCredential = {
       type: "AsymmetricX509Cert",
@@ -582,52 +565,42 @@ async function runProvisioningPipeline(
     // 4. Ensure Service Principal exists (retry briefly for Entra replication)
     activeStep = "sp";
     setStep(session, "sp", { status: "running" });
-    let spId: string | undefined;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const lookup = await must(`/servicePrincipals?$filter=appId eq '${appId}'&$select=id`);
-      spId = (lookup.json.value as Array<{ id: string }> | undefined)?.[0]?.id;
-      if (spId) break;
-      const createSp = await graphReq(f, accessToken, "/servicePrincipals", {
-        method: "POST",
-        body: JSON.stringify({ appId }),
-      });
-      if (createSp.ok && typeof createSp.json.id === "string") {
-        spId = createSp.json.id;
-        break;
-      }
-      await sleep(1000);
-    }
+    const spId = await ensureServicePrincipal(f, accessToken, sleep, appId);
     if (!spId) throw new GraphStepError("Failed to provision Enterprise Service Principal for the app");
     setStep(session, "sp", { status: "done", detail: `Service Principal ${spId}` });
 
     // 5. Grant all required Graph application permissions
     activeStep = "grants";
     setStep(session, "grants", { status: "running" });
-    const granted: string[] = [];
-    for (const role of roles) {
-      const assign = await graphReq(f, accessToken, `/servicePrincipals/${spId}/appRoleAssignments`, {
-        method: "POST",
-        body: JSON.stringify({
-          principalId: spId,
-          resourceId: graphSp.id,
-          appRoleId: role.id,
-        }),
-      });
-      const errMsg = (assign.json.error as { message?: string } | undefined)?.message;
-      if (assign.ok || isAlreadyAssignedError(assign.status, errMsg)) {
-        granted.push(role.value);
-      } else {
-        throw new GraphStepError(
-          `Failed to grant ${role.value}: ${errMsg ?? `HTTP ${assign.status}`}`,
-          assign.correlationId,
-        );
-      }
-    }
+    const granted = await grantAppRoles(f, accessToken, spId, graphSp.id, roles);
     const missingScopes = scopes.filter((s) => !granted.includes(s));
     setStep(session, "grants", {
       status: "done",
       detail: `${granted.length}/${scopes.length} Graph permissions granted`,
     });
+
+    // 5b. Optional: provision Microsoft's UTCM companion SP when Drift Monitoring is opted in
+    let companionMissing: string[] = [];
+    if (session.includeDrift) {
+      activeStep = "companion";
+      setStep(session, "companion", { status: "running" });
+      const companion = await provisionCompanionSp({
+        f,
+        accessToken,
+        sleep,
+        graphSp,
+        companion: {
+          appId: UTCM_APP_ID,
+          label: "Unified Tenant Configuration Management",
+          requiredScopes: requiredUtcmScopes,
+        },
+      });
+      companionMissing = companion.missingScopes;
+      setStep(session, "companion", {
+        status: "done",
+        detail: `${companion.grantedCount}/${companion.grantedCount + companionMissing.length} UTCM read scopes granted`,
+      });
+    }
 
     // 6. Create or activate dedicated Exchange Shared Mailbox automatically (fallback to admin mailbox if blocked)
     activeStep = "mailbox";
@@ -722,7 +695,34 @@ async function runProvisioningPipeline(
       settingsDao.update(settingsPatch);
     }
     clearTokenCache();
+    driftOnReportingApp.clearTokenCache();
+    driftOnReportingApp.resetGraphClient();
     resetGraphClient();
+
+    if (session.includeDrift) {
+      const driftMissing = driftScopes.filter((s) => !granted.includes(s));
+      const driftGranted = driftScopes.filter((s) => granted.includes(s));
+      integrationsDao.upsert("microsoft365-drift", {
+        status: driftMissing.length === 0 && companionMissing.length === 0 ? "connected" : "error",
+        errorMessage: companionMissing.length > 0 ? `UTCM service principal missing scopes: ${companionMissing.join(", ")}` : null,
+        lastHealthCheck: new Date().toISOString(),
+        config: {
+          app: "reporting",
+          provisionedWithReporting: true,
+          tenantId: org.id,
+          tenantDisplayName: org.displayName ?? org.id,
+          appDisplayName,
+          authMode: "certificate",
+          grantedScopes: driftGranted,
+          missingScopes: driftMissing,
+        },
+      });
+      if (driftMissing.length === 0 && companionMissing.length === 0 && process.env.NODE_ENV !== "test") {
+        void import("@/services/drift/baseline")
+          .then(({ bootstrapPackBaseline }) => bootstrapPackBaseline("identity-core", "initial-setup"))
+          .catch((err) => console.warn("[argus] drift auto-baseline failed to start:", err));
+      }
+    }
 
     let verifiedOk = false;
     let lastVerifyErr: string | undefined;
@@ -745,6 +745,7 @@ async function runProvisioningPipeline(
         clientId: appId,
         certThumbprint: cert.thumbprintSha1Hex,
         grantedCount: granted.length,
+        includeDrift: session.includeDrift,
         mailbox: resolvedMailbox || null,
         mailboxCreated,
         ...(mailboxNote ? { mailboxNote } : {}),

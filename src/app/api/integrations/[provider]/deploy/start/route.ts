@@ -19,6 +19,7 @@ const bodySchema = z.object({
   appName: z.string().min(1).max(80).optional(),
   mailbox: z.string().email().optional().or(z.literal("")),
   mailboxMode: z.enum(["existing", "create"]).default("existing"),
+  includeDrift: z.boolean().default(false),
   // Omitted: "all" for a new app, "active" for an upgrade (see defaultScopeMode).
   scopeMode: z.enum(["all", "active"]).optional(),
 });
@@ -37,7 +38,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
     const app = dedicatedApp(provider);
     if (app) {
-      if (isSharedApp(app)) throw new ValidationError("Drift Monitoring runs on the Reporting app. Choose \"Its own Drift Monitoring app\" in its settings to set up a separate app.");
+      if (isSharedApp(app)) throw new ValidationError("Drift Monitoring is already configured to run on the Reporting app.");
       // The sender-mailbox limit is a Reporting app setting only.
       if (parsed.data.mode === "scope") throw new ValidationError("The sender-mailbox limit applies to the Reporting app");
       const session = await startAutomationDeploySession({
@@ -64,6 +65,7 @@ export async function POST(req: Request, { params }: Ctx) {
       appName: parsed.data.appName,
       mailbox: parsed.data.mailbox || undefined,
       mailboxMode: parsed.data.mailboxMode,
+      includeDrift: parsed.data.includeDrift,
       req,
     });
     if (session.authFlow !== "auth-code") return ok(session);

@@ -1,0 +1,278 @@
+import { describe, test, expect, beforeAll, afterAll, beforeEach } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const dir = mkdtempSync(join(tmpdir(), "argus-drift-engine-"));
+process.env.ARGUS_DB_PATH = join(dir, "test.db");
+process.env.ARGUS_MASTER_KEY = "d2".repeat(32);
+
+const { runMigrations } = await import("../src/db/migrate");
+const { closeDb, getRawDb } = await import("../src/db/client");
+const { driftBaselinesDao, driftItemsDao, driftPacksDao } = await import("../src/db/dao/drift");
+const { auditDao } = await import("../src/db/dao/audit");
+const {
+  acceptDriftIntoBaseline,
+  approvePackBaseline,
+  bootstrapPackBaseline,
+  clearSnapshotCacheForTests,
+  getPackSnapshotStatus,
+  startPackSnapshot,
+  stripIgnoredProperties,
+  tcmSafeName,
+} = await import("../src/services/drift/baseline");
+const { syncPackTcmDrifts } = await import("../src/services/drift/sync");
+
+beforeAll(() => {
+  runMigrations();
+});
+beforeEach(() => {
+  clearSnapshotCacheForTests();
+});
+afterAll(() => {
+  closeDb();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe("drift baseline & sync engine", () => {
+  test("stripIgnoredProperties removes noisy timestamps case-insensitively", () => {
+    const cleaned = stripIgnoredProperties(
+      [
+        {
+          resourceType: "microsoft.entra.conditionalaccesspolicy",
+          displayName: "CA1",
+          properties: { State: "enabled", ModifiedDateTime: "2026-12-15", createdDateTime: "2026-01-01" },
+        },
+      ],
+      [{ property: "ModifiedDateTime" }, { property: "CreatedDateTime" }],
+    );
+    expect(cleaned[0].properties).toEqual({ State: "enabled" });
+  });
+
+  test("snapshot start -> poll -> approve creates baseline v1, syncs TCM monitor, and deletes temp snapshot job", async () => {
+    const calls: Array<{ method: string; path: string; body?: unknown }> = [];
+    const writer = {
+      post: async (path: string, body: unknown) => {
+        calls.push({ method: "POST", path, body });
+        if (path.includes("createSnapshot")) return { id: "snap-1", status: "notStarted" };
+        return { id: "mon-1", displayName: "Argus Identity core", mode: "monitorOnly", status: "active" };
+      },
+      patch: async (path: string, body: unknown) => {
+        calls.push({ method: "PATCH", path, body });
+        return {};
+      },
+      delete: async (path: string) => {
+        calls.push({ method: "DELETE", path });
+      },
+    };
+
+    const started = await startPackSnapshot("identity-core", { writer });
+    expect(started.jobId).toBe("snap-1");
+    expect(started.status).toBe("notStarted");
+
+    const polled = await getPackSnapshotStatus("identity-core", {
+      tcm: {
+        getOne: async (path) => {
+          if (path.includes("configurationSnapshotJobs/snap-1")) {
+            return {
+              id: "snap-1",
+              status: "succeeded",
+              resourceLocation: "https://graph.microsoft.com/beta/admin/configurationManagement/configurationSnapshots('s1')",
+            };
+          }
+          return {
+            id: "s1",
+            displayName: "Argus Identity core Snap",
+            resources: [
+              {
+                displayName: "AADSecurityDefaults",
+                resourceType: "microsoft.entra.securitydefaults",
+                properties: { IsEnabled: true, ModifiedDateTime: "2026-12-15" },
+              },
+            ],
+          };
+        },
+      },
+    });
+    expect(polled?.status).toBe("succeeded");
+    expect(polled?.resourceCount).toBe(1);
+    expect(polled?.groups).toHaveLength(1);
+
+    const approved = await approvePackBaseline("identity-core", "admin", {
+      deps: {
+        writer,
+        tcm: { transport: { get: async () => ({ value: [], latencyMs: 1 }) } },
+      },
+    });
+    expect(approved.baseline.version).toBe(1);
+    expect(approved.baseline.resources[0].properties).toEqual({ IsEnabled: true });
+    expect(approved.monitorId).toBe("mon-1");
+    expect(driftPacksDao.findById("identity-core")?.enabled).toBe(true);
+    expect(calls.some((c) => c.method === "DELETE" && c.path.includes("configurationSnapshotJobs/snap-1"))).toBe(true);
+    expect(auditDao.findLatest("drift.baseline_approved")).toBeTruthy();
+  });
+
+  test("syncPackTcmDrifts ingests TCM drifts with audit attribution and acceptDriftIntoBaseline creates v2 + patches monitor", async () => {
+    const syncRes = await syncPackTcmDrifts("identity-core", {
+      transport: {
+        get: async <T>() => ({
+          value: [
+            {
+              id: "td-1",
+              monitorId: "mon-1",
+              resourceType: "microsoft.entra.securitydefaults",
+              baselineResourceDisplayName: "AADSecurityDefaults",
+              firstReportedDateTime: "2026-12-15T11:00:00Z",
+              status: "active",
+              resourceInstanceIdentifier: { IsSingleInstance: "Yes" },
+              driftedProperties: [
+                { propertyName: "IsEnabled", desiredValue: true, currentValue: false },
+                { propertyName: "ModifiedDateTime", desiredValue: "a", currentValue: "b" },
+              ],
+            },
+          ] as T[],
+          latencyMs: 5,
+        }),
+        getOne: async <T>() => ({
+          data: {
+            value: [
+              {
+                id: "aud-1",
+                activityDisplayName: "Update security defaults",
+                activityDateTime: "2026-12-15T10:59:00Z",
+                initiatedBy: { user: { userPrincipalName: "alice@contoso.com", ipAddress: "10.0.0.5" } },
+                targetResources: [{ displayName: "Security Defaults" }],
+              },
+            ],
+          } as T,
+          latencyMs: 3,
+        }),
+      },
+    });
+    expect(syncRes.synced).toBe(1);
+
+    const open = driftItemsDao.listOpen();
+    expect(open).toHaveLength(1);
+    expect(open[0].diffs).toEqual([{ property: "IsEnabled", expected: true, current: false }]);
+    expect(open[0].label).toBe("suspicious");
+
+    let patchedMonitor = false;
+    const accepted = await acceptDriftIntoBaseline(open[0].id, "admin", {
+      writer: {
+        post: async () => ({}),
+        patch: async () => {
+          patchedMonitor = true;
+          return {};
+        },
+        delete: async () => {},
+      },
+      tcm: {
+        transport: {
+          get: async <T>() => ({
+            value: [{ id: "mon-1", displayName: "Argus Identity core", mode: "monitorOnly", status: "active" }] as T[],
+            latencyMs: 1,
+          }),
+        },
+      },
+    });
+    expect(accepted.item.status).toBe("accepted");
+    expect(accepted.baselineVersion).toBe(2);
+    expect(patchedMonitor).toBe(true);
+    expect(driftBaselinesDao.latest("identity-core")?.resources[0].properties).toEqual({ IsEnabled: false });
+  });
+
+  test("tcmSafeName keeps suffix intact within 32 chars and startPackSnapshot uses distinct names", async () => {
+    const longName = tcmSafeName({ id: "long", name: "Very Long Workload Security Pack Name" }, "a1b2c3");
+    expect(longName.length).toBeLessThanOrEqual(32);
+    expect(longName.endsWith(" a1b2c3")).toBe(true);
+    expect(longName).toMatch(/^[A-Za-z0-9 ]{8,32}$/);
+    expect(tcmSafeName({ id: "identity-core", name: "Identity core" })).toBe("Argus Identity core");
+    expect(tcmSafeName({ id: "identity-core", name: "Identity core" }, "Base")).toBe("Argus Identity core Base");
+
+    const seenNames: string[] = [];
+    const writer = {
+      post: async (_path: string, body: unknown) => {
+        const payload = body as { displayName: string };
+        seenNames.push(payload.displayName);
+        return { id: `snap-${seenNames.length}`, status: "notStarted" };
+      },
+      patch: async () => ({}),
+      delete: async () => {},
+    };
+
+    await startPackSnapshot("identity-core", { writer });
+    await startPackSnapshot("identity-core", { writer });
+    expect(seenNames).toHaveLength(2);
+    expect(seenNames[0]).toMatch(/^[A-Za-z0-9 ]{8,32}$/);
+    expect(seenNames[1]).toMatch(/^[A-Za-z0-9 ]{8,32}$/);
+    expect(seenNames[0]).not.toBe(seenNames[1]);
+  });
+
+  test("bootstrapPackBaseline starts auto-approve snapshot when empty and resumes without rescan when baselined", async () => {
+    // 1. Existing baseline -> immediately active without starting a new snapshot
+    let postCalls = 0;
+    const activeRes = await bootstrapPackBaseline("identity-core", "admin", {
+      writer: {
+        post: async () => {
+          postCalls++;
+          return {};
+        },
+        patch: async () => ({}),
+        delete: async () => {},
+      },
+    });
+    expect(activeRes.status).toBe("active");
+    expect(activeRes.baselineVersion).toBe(2);
+    expect(postCalls).toBe(0);
+
+    // 2. Fresh pack with no baseline -> starts snapshot with autoApprove and auto-approves on completion
+    getRawDb().run("DELETE FROM drift_baselines WHERE pack_id = 'identity-core'");
+    getRawDb().run("DELETE FROM drift_packs WHERE id = 'identity-core'");
+    const writer = {
+      post: async (path: string) => {
+        if (path.includes("createSnapshot")) return { id: "snap-auto", status: "notStarted" };
+        return { id: "mon-auto", displayName: "Argus Identity core", mode: "monitorOnly", status: "active" };
+      },
+      patch: async () => ({}),
+      delete: async () => {},
+    };
+    const tcm = {
+      transport: {
+        get: async <T>() => ({ value: [] as T[], latencyMs: 1 }),
+      },
+      getOne: async (path: string) => {
+        if (path.includes("snap-auto") && !path.includes("$value")) {
+          return {
+            id: "snap-auto",
+            status: "succeeded",
+            resourceLocation: "https://graph.microsoft.com/v1.0/admin/configurationManagement/configurationSnapshotJobs('snap-auto')/$value",
+          };
+        }
+        return {
+          displayName: "Argus Identity core Snap",
+          resources: [
+            {
+              resourceType: "microsoft.entra.securitydefaults",
+              displayName: "AADSecurityDefaults",
+              properties: { IsEnabled: true },
+            },
+          ],
+        };
+      },
+    };
+
+    const boot = await bootstrapPackBaseline("identity-core", "initial-setup", { writer, tcm });
+    expect(boot.status).toBe("bootstrapping");
+    expect(boot.snapshot?.autoApprove).toBe(true);
+    expect(driftPacksDao.findById("identity-core")?.enabled).toBe(true);
+
+    const status = await getPackSnapshotStatus("identity-core", {
+      writer,
+      tcm,
+      captureCheckResources: async () => [],
+    });
+    expect(status?.status).toBe("approved");
+    expect(driftBaselinesDao.latest("identity-core")?.version).toBe(1);
+    expect(driftPacksDao.findById("identity-core")?.monitorId).toBe("mon-auto");
+  });
+});

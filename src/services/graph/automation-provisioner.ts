@@ -6,9 +6,17 @@ import { automationApp, type testAutomationConnection } from "./automation-clien
 import type { EntraAppClient } from "./entra-app-client";
 import { appVaultKeys } from "./entra-apps";
 import { auditDao } from "@/db/dao/audit";
-import { AUTHORIZE_CALLBACK_PATH, isAlreadyAssignedError } from "@/lib/graph-consent";
+import { AUTHORIZE_CALLBACK_PATH } from "@/lib/graph-consent";
 import { GraphApiError, NotFoundError, VaultError, ValidationError } from "@/lib/errors";
 import { setupFlow, authorizeOrigin } from "./authorize-attempts";
+import {
+  ensureServicePrincipal,
+  grantAppRoles,
+  graphReq,
+  GraphStepError,
+  mustGraphReq,
+  provisionCompanionSp,
+} from "./provision-helpers";
 
 const AZURE_PUBLIC_CLIENT_ID = "14d82eec-204b-4c2f-b7e8-296a70dab67e";
 const DEPLOY_SCOPES = [
@@ -363,33 +371,6 @@ export function failAutomationDeployLogin(sessionId: string, message: string): v
   setStep(session, "login", { status: "error", detail: message });
 }
 
-class GraphStepError extends Error {
-  readonly correlationId?: string;
-  constructor(message: string, correlationId?: string) {
-    super(message);
-    this.correlationId = correlationId;
-  }
-}
-
-async function graphReq(
-  f: typeof fetch,
-  token: string,
-  path: string,
-  init?: RequestInit,
-): Promise<{ status: number; ok: boolean; json: Record<string, unknown>; correlationId?: string }> {
-  const res = await f(`https://graph.microsoft.com/v1.0${path}`, {
-    ...init,
-    headers: {
-      authorization: `Bearer ${token}`,
-      "content-type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
-  const correlationId = res.headers.get("request-id") ?? res.headers.get("x-ms-request-id") ?? undefined;
-  const json = (res.status === 204 ? {} : await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return { status: res.status, ok: res.ok, json, correlationId };
-}
-
 async function runAutomationProvisioningPipeline(
   session: InternalAutomationDeploySession,
   accessToken: string,
@@ -400,16 +381,7 @@ async function runAutomationProvisioningPipeline(
   const app = session.app;
   const keys = appVaultKeys(app.profile);
   const probe = deps.testConnection ?? app.testConnection;
-
-  const must = async (path: string, init?: RequestInit) => {
-    const r = await graphReq(f, accessToken, path, init);
-    if (!r.ok) {
-      const errObj = r.json.error as { message?: string; innerError?: { "request-id"?: string } } | undefined;
-      const cid = errObj?.innerError?.["request-id"] ?? r.correlationId;
-      throw new GraphStepError(errObj?.message ?? `Graph ${path} returned HTTP ${r.status}`, cid);
-    }
-    return r;
-  };
+  const must = (path: string, init?: RequestInit) => mustGraphReq(f, accessToken, path, init);
 
   let activeStep: AutomationDeployStepId = "tenant";
   try {
@@ -516,49 +488,15 @@ async function runAutomationProvisioningPipeline(
     }
     setStep(session, "app", { status: "done", detail: `${appDisplayName} (${appId})` });
 
-    const ensureServicePrincipal = async (forAppId: string): Promise<string | undefined> => {
-      const safeId = forAppId.replace(/'/g, "''");
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const lookup = await must(`/servicePrincipals?$filter=appId eq '${safeId}'&$select=id`);
-        const found = (lookup.json.value as Array<{ id: string }> | undefined)?.[0]?.id;
-        if (found) return found;
-        const created = await graphReq(f, accessToken, "/servicePrincipals", {
-          method: "POST",
-          body: JSON.stringify({ appId: forAppId }),
-        });
-        if (created.ok && typeof created.json.id === "string") return created.json.id;
-        await sleep(1000);
-      }
-      return undefined;
-    };
-    const grantRoles = async (principalId: string, toGrant: typeof roles, failContext = ""): Promise<string[]> => {
-      const done: string[] = [];
-      for (const role of toGrant) {
-        const assign = await graphReq(f, accessToken, `/servicePrincipals/${principalId}/appRoleAssignments`, {
-          method: "POST",
-          body: JSON.stringify({ principalId, resourceId: graphSp.id, appRoleId: role.id }),
-        });
-        const errMsg = (assign.json.error as { message?: string } | undefined)?.message;
-        if (!assign.ok && !isAlreadyAssignedError(assign.status, errMsg)) {
-          throw new GraphStepError(
-            `Failed to grant ${role.value}${failContext}: ${errMsg ?? `HTTP ${assign.status}`}`,
-            assign.correlationId,
-          );
-        }
-        done.push(role.value);
-      }
-      return done;
-    };
-
     activeStep = "sp";
     setStep(session, "sp", { status: "running" });
-    const spId = await ensureServicePrincipal(appId);
+    const spId = await ensureServicePrincipal(f, accessToken, sleep, appId);
     if (!spId) throw new GraphStepError(`Failed to provision Enterprise Service Principal for the ${app.profile.label} app`);
     setStep(session, "sp", { status: "done", detail: `Service Principal ${spId}` });
 
     activeStep = "grants";
     setStep(session, "grants", { status: "running" });
-    const granted = await grantRoles(spId, roles);
+    const granted = await grantAppRoles(f, accessToken, spId, graphSp.id, roles);
     const missingScopes = scopes.filter((s) => !granted.includes(s));
     setStep(session, "grants", {
       status: "done",
@@ -567,30 +505,12 @@ async function runAutomationProvisioningPipeline(
 
     let companionResult: AutomationDeployResult["companionSp"];
     if (app.companionSp) {
-      const companion = app.companionSp;
       activeStep = "companion";
       setStep(session, "companion", { status: "running" });
-      const companionScopes = await companion.requiredScopes();
-      const companionSpId = await ensureServicePrincipal(companion.appId);
-      if (!companionSpId) {
-        throw new GraphStepError(
-          `Failed to provision Microsoft's ${companion.label} service principal (${companion.appId})`,
-        );
-      }
-      const companionGranted = await grantRoles(
-        companionSpId,
-        mapScopesToRoleIds(graphSp.appRoles ?? [], companionScopes),
-        ` on ${companion.label}`,
-      );
-      companionResult = {
-        appId: companion.appId,
-        spId: companionSpId,
-        grantedCount: companionGranted.length,
-        missingScopes: companionScopes.filter((s) => !companionGranted.includes(s)),
-      };
+      companionResult = await provisionCompanionSp({ f, accessToken, sleep, graphSp, companion: app.companionSp });
       setStep(session, "companion", {
         status: "done",
-        detail: `${companionGranted.length}/${companionScopes.length} scopes granted`,
+        detail: `${companionResult.grantedCount}/${companionResult.grantedCount + companionResult.missingScopes.length} scopes granted`,
       });
     }
 
@@ -652,6 +572,11 @@ async function runAutomationProvisioningPipeline(
       ...(companionResult ? { companionSp: companionResult } : {}),
     };
     session.phase = "succeeded";
+    if (app.profile.provider === "microsoft365-drift" && allScopesGranted && process.env.NODE_ENV !== "test") {
+      void import("@/services/drift/baseline")
+        .then(({ bootstrapPackBaseline }) => bootstrapPackBaseline("identity-core", "initial-setup"))
+        .catch((err) => console.warn("[argus] drift auto-baseline failed to start:", err));
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const cid = err instanceof GraphStepError ? err.correlationId : undefined;

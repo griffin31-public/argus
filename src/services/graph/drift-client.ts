@@ -60,9 +60,37 @@ const UTCM_RESOURCE_SCOPES: Record<string, string[]> = {
   "microsoft.entra.crosstenantaccesspolicyconfigurationdefault": ["Policy.Read.All"],
   "microsoft.entra.externalidentitypolicy": ["Policy.Read.All"],
   "microsoft.entra.roledefinition": ["RoleManagement.Read.Directory"],
+  "microsoft.intune.devicecompliancepolicywindows10": ["DeviceManagementConfiguration.Read.All", "DeviceManagementManagedDevices.Read.All", "Group.Read.All"],
+  "microsoft.intune.devicecompliancepolicymacos": ["DeviceManagementConfiguration.Read.All", "DeviceManagementManagedDevices.Read.All", "Group.Read.All"],
+  "microsoft.intune.devicecompliancepolicyios": ["DeviceManagementConfiguration.Read.All", "DeviceManagementManagedDevices.Read.All", "Group.Read.All"],
+  "microsoft.intune.devicecompliancepolicyandroid": ["DeviceManagementConfiguration.Read.All", "DeviceManagementManagedDevices.Read.All", "Group.Read.All"],
+  "microsoft.intune.antiviruspolicywindows10settingcatalog": ["DeviceManagementConfiguration.Read.All", "Group.Read.All"],
+  "microsoft.intune.attacksurfacereductionrulespolicywindows10configmanager": ["DeviceManagementConfiguration.Read.All", "Group.Read.All"],
+  "microsoft.intune.deviceconfigurationendpointprotectionpolicywindows10": ["DeviceManagementConfiguration.Read.All", "Group.Read.All"],
+  "microsoft.intune.endpointdetectionandresponsepolicywindows10": ["DeviceManagementConfiguration.Read.All", "Group.Read.All"],
+  "microsoft.intune.appprotectionpolicyios": ["DeviceManagementApps.Read.All", "Group.Read.All"],
+  "microsoft.intune.appprotectionpolicyandroid": ["DeviceManagementApps.Read.All", "Group.Read.All"],
 };
 
-const UTCM_ENTRA_FALLBACK_SCOPES = ["Directory.Read.All", "Policy.Read.All"];
+const UTCM_FALLBACK_SCOPES: Record<string, string[]> = {
+  entra: ["Directory.Read.All", "Policy.Read.All"],
+  intune: ["DeviceManagementConfiguration.Read.All", "DeviceManagementApps.Read.All", "Group.Read.All"],
+  teams: ["Organization.Read.All"],
+};
+
+/** Optional extra UTCM SP role setup note for workloads that require Entra/Exchange/Purview roles beyond Graph scopes. */
+export function utcmWorkloadSetupNote(workload: DriftPack["workload"]): string | null {
+  switch (workload) {
+    case "teams":
+      return `Requires the Teams Reader (or Global Reader) Entra role on Microsoft's UTCM service principal (${UTCM_APP_ID}) in Entra → Tenant Governance → Configuration management permissions.`;
+    case "exchange":
+      return `Requires Exchange.ManageAsApp and an Exchange read-only RBAC role (e.g. View-Only Configuration) on Microsoft's UTCM service principal (${UTCM_APP_ID}) in Entra → Tenant Governance → Configuration management permissions.`;
+    case "purview":
+      return `Requires Exchange.ManageAsApp and a Security & Compliance read-only RBAC role on Microsoft's UTCM service principal (${UTCM_APP_ID}) in Entra → Tenant Governance → Configuration management permissions.`;
+    default:
+      return null;
+  }
+}
 
 /** Graph read permissions Microsoft's first-party UTCM SP needs for the TCM watches in `packs`. */
 export function utcmScopesFor(packs: Pick<DriftPack, "watch">[]): string[] {
@@ -70,9 +98,8 @@ export function utcmScopesFor(packs: Pick<DriftPack, "watch">[]): string[] {
   for (const pack of packs) {
     for (const w of pack.watch) {
       if (!("tcm" in w)) continue;
-      const scopes =
-        UTCM_RESOURCE_SCOPES[w.tcm] ??
-        (w.tcm.startsWith("microsoft.entra.") ? UTCM_ENTRA_FALLBACK_SCOPES : []);
+      const prefix = w.tcm.split(".")[1] ?? "";
+      const scopes = UTCM_RESOURCE_SCOPES[w.tcm] ?? UTCM_FALLBACK_SCOPES[prefix] ?? [];
       for (const s of scopes) set.add(s);
     }
   }
@@ -118,11 +145,22 @@ export const driftOnReportingApp = createEntraAppClient({ ...DRIFT_APP, vaultPre
 export const DRIFT_APP_CHOICES = ["reporting", "dedicated"] as const;
 export type DriftAppChoice = (typeof DRIFT_APP_CHOICES)[number];
 
-/** Which Entra app drift runs on: the admin's choice, else its own app if one is set up, else Reporting. */
+/** True when Drift Monitoring was provisioned alongside the Reporting app in Initial Setup. */
+export function isDriftProvisionedWithReporting(): boolean {
+  return integrationsDao.findByProvider(DRIFT_APP.provider)?.config?.provisionedWithReporting === true;
+}
+
+/**
+ * Which Entra app drift runs on:
+ * - dedicated app if its own credentials are stored in the vault,
+ * - reporting app if provisioned with Reporting or explicitly configured,
+ * - otherwise dedicated (ready for standalone setup in Settings → Integrations).
+ */
 export function driftAppChoice(): DriftAppChoice {
-  const chosen = integrationsDao.findByProvider(DRIFT_APP.provider)?.config?.app;
-  if (chosen === "reporting" || chosen === "dedicated") return chosen;
-  return vaultService.get(appVaultKeys(DRIFT_APP).clientId) ? "dedicated" : "reporting";
+  if (vaultService.get(appVaultKeys(DRIFT_APP).clientId)) return "dedicated";
+  const cfg = integrationsDao.findByProvider(DRIFT_APP.provider)?.config;
+  if (cfg?.provisionedWithReporting === true || cfg?.app === "reporting") return "reporting";
+  return "dedicated";
 }
 
 /** The client every drift call goes through, per the admin's choice. */

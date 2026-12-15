@@ -9,6 +9,7 @@ process.env.ARGUS_MASTER_KEY = "0".repeat(64);
 
 const { startDeploySession, pollDeploySession } = await import("../src/services/graph/provisioner");
 const { requiredScopes } = await import("../src/services/graph/connection-test");
+const { requiredDriftScopes, requiredUtcmScopes, UTCM_APP_ID } = await import("../src/services/graph/drift-client");
 const { vaultService } = await import("../src/services/vault/vault");
 const { integrationsDao } = await import("../src/db/dao/integrations");
 const { runMigrations } = await import("../src/db/migrate");
@@ -37,12 +38,17 @@ function makeMockFetch(
   opts: {
     mode?: "create" | "upgrade";
     denyLogin?: boolean;
+    includeDrift?: boolean;
+    utcmRoles?: Array<{ id: string; value: string }>;
     existingMailboxes?: Array<{ displayName: string; mail: string }>;
     exoStatus?: number;
   } = {},
 ) {
   const scopes = requiredScopes();
-  const appRoles = scopes.map((value, i) => ({ id: `role-${i}`, value }));
+  const appRoles = [...new Set([...scopes, ...(opts.utcmRoles?.map((r) => r.value) ?? [])])].map((value, i) => ({
+    id: `role-${i}`,
+    value,
+  }));
   let tokenPolls = 0;
   let patchedApp = false;
   let createdApp = false;
@@ -136,6 +142,12 @@ function makeMockFetch(
     }
     if (url.includes("/v1.0/servicePrincipals") && url.includes(APP_ID) && method === "GET") {
       return jsonRes({ value: [{ id: "argus-sp-id" }] });
+    }
+    if (url.includes("/v1.0/servicePrincipals") && url.includes(UTCM_APP_ID) && method === "GET") {
+      return jsonRes({ value: [] });
+    }
+    if (url.endsWith("/v1.0/servicePrincipals") && method === "POST") {
+      return jsonRes({ id: "utcm-sp-id" }, 201);
     }
     if (url.endsWith("/v1.0/applications") && method === "POST") {
       createdApp = true;
@@ -386,6 +398,52 @@ test("automatic bootstrap creates the tenant app and saves a certificate without
     expect(later.deviceCode).toBeUndefined();
   } finally {
     if (flow === undefined) delete process.env.ARGUS_M365_SETUP_FLOW; else process.env.ARGUS_M365_SETUP_FLOW = flow;
+    if (tenant === undefined) vaultService.remove("tenantId"); else vaultService.set("tenantId", tenant);
+    if (client === undefined) vaultService.remove("clientId"); else vaultService.set("clientId", client);
+  }
+});
+
+test("includeDrift opts Reporting deploy into Drift scopes, UTCM SP provisioning, and marks Drift shared", async () => {
+  const tenant = vaultService.get("tenantId");
+  const client = vaultService.get("clientId");
+  vaultService.remove("tenantId");
+  vaultService.remove("clientId");
+  try {
+    const dScopes = await requiredDriftScopes();
+    const uScopes = await requiredUtcmScopes();
+    const extraRoles = [...new Set([...dScopes, ...uScopes])].map((value, i) => ({ id: `d-${i}`, value }));
+    const mock = makeMockFetch({ mode: "create", includeDrift: true, utcmRoles: extraRoles });
+
+    const session = await startDeploySession(
+      { mode: "create", includeDrift: true, origin: "https://argus.contoso.com" },
+      { fetch: mock.fetchImpl },
+    );
+    expect(session.steps).toHaveLength(10);
+    expect(session.steps.map((s) => s.id)).toContain("companion");
+
+    await pollDeploySession(session.id, { fetch: mock.fetchImpl });
+    const done = await pollDeploySession(session.id, {
+      fetch: mock.fetchImpl,
+      sleep: async () => {},
+      waitForPipeline: true,
+      testConnection: async () => ({
+        ok: true,
+        authMode: "certificate",
+        steps: {
+          auth: { ok: true, latencyMs: 10 },
+          permissions: { ok: true, readable: true, granted: [...new Set([...requiredScopes(), ...dScopes])], missing: [] },
+          mailbox: { ok: true },
+        },
+      }),
+    });
+
+    expect(done.phase).toBe("succeeded");
+    expect(done.steps.find((s) => s.id === "companion")?.status).toBe("done");
+    const driftRow = integrationsDao.findByProvider("microsoft365-drift");
+    expect(driftRow?.status).toBe("connected");
+    expect(driftRow?.config?.provisionedWithReporting).toBe(true);
+    expect(driftRow?.config?.app).toBe("reporting");
+  } finally {
     if (tenant === undefined) vaultService.remove("tenantId"); else vaultService.set("tenantId", tenant);
     if (client === undefined) vaultService.remove("clientId"); else vaultService.set("clientId", client);
   }

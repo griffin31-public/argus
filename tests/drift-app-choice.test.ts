@@ -53,11 +53,18 @@ afterAll(() => {
 });
 
 describe("which app drift runs on", () => {
-  test("defaults to the Reporting app, sharing its vault keys", () => {
+  test("defaults to dedicated so standalone Drift setup is available when skipped in the wizard", () => {
+    expect(driftAppChoice()).toBe("dedicated");
+    expect(activeDriftApp()).toBe(driftApp);
+    expect(dedicatedApp(DRIFT)?.profile.vaultPrefix).toBe("drift_");
+    expect(dedicatedApp(DRIFT)?.profile.provider).toBe(DRIFT);
+  });
+
+  test("uses Reporting when provisioned alongside Reporting in Initial Setup", () => {
+    integrationsDao.upsert(DRIFT, { config: { app: "reporting", provisionedWithReporting: true } });
     expect(driftAppChoice()).toBe("reporting");
     expect(activeDriftApp()).toBe(driftOnReportingApp);
     expect(dedicatedApp(DRIFT)?.profile.vaultPrefix).toBe("");
-    expect(dedicatedApp(DRIFT)?.profile.provider).toBe(DRIFT);
   });
 
   test("an install that already set up its own drift app keeps it", () => {
@@ -65,17 +72,11 @@ describe("which app drift runs on", () => {
     expect(driftAppChoice()).toBe("dedicated");
     expect(activeDriftApp()).toBe(driftApp);
   });
-
-  test("the admin's choice wins over the default", () => {
-    vaultService.set("drift_clientId", "44444444-4444-4444-4444-444444444444");
-    integrationsDao.upsert(DRIFT, { config: { app: "reporting" } });
-    expect(driftAppChoice()).toBe("reporting");
-  });
 });
 
 describe("PUT/GET /api/integrations/:provider/app", () => {
   test("stores the choice, clears the old test result and audits the switch", async () => {
-    integrationsDao.upsert(DRIFT, { status: "connected", config: { grantedScopes: ["Policy.Read.All"] } });
+    integrationsDao.upsert(DRIFT, { status: "connected", config: { app: "reporting", grantedScopes: ["Policy.Read.All"] } });
     const res = await appRoute.PUT(json("PUT", { app: "dedicated" }), ctx(DRIFT));
     expect(res.status).toBe(200);
     expect((await (await appRoute.GET(json("GET", undefined), ctx(DRIFT))).json()).data.app).toBe("dedicated");
@@ -92,6 +93,10 @@ describe("PUT/GET /api/integrations/:provider/app", () => {
 });
 
 describe("on the Reporting app, drift never touches Reporting's app or certificate", () => {
+  beforeEach(() => {
+    integrationsDao.upsert(DRIFT, { config: { app: "reporting", provisionedWithReporting: true } });
+  });
+
   test("one-click deploy is refused", async () => {
     const req = new Request(`http://localhost/api/integrations/${DRIFT}/deploy/start`, {
       method: "POST",
@@ -113,6 +118,7 @@ describe("on the Reporting app, drift never touches Reporting's app or certifica
 
 describe("Grant Missing provisions Microsoft's UTCM service principal", () => {
   test("creates the UTCM SP and grants its read scopes", async () => {
+    integrationsDao.upsert(DRIFT, { config: { app: "reporting", provisionedWithReporting: true } });
     const driftScopes = await requiredDriftScopes();
     const utcmScopes = await requiredUtcmScopes();
     const appRoles = [...new Set([...driftScopes, ...utcmScopes])].map((value, i) => ({ id: `role-${i}`, value }));
@@ -182,6 +188,7 @@ describe("Grant Missing provisions Microsoft's UTCM service principal", () => {
 
 describe("TCM calls follow the choice", () => {
   test("on the Reporting app they go through the Reporting app's client", async () => {
+    integrationsDao.upsert(DRIFT, { config: { app: "reporting", provisionedWithReporting: true } });
     const paths: string[] = [];
     const api = (path: string) => {
       const req = {

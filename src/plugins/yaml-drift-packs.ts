@@ -18,7 +18,7 @@ export const TCM_TYPE = /^microsoft\.[a-z]+\.[a-z0-9]+$/;
 
 const tcmWatchSchema = z
   .object({
-    tcm: z.string().regex(TCM_TYPE, "must look like microsoft.entra.<lowercase name>"),
+    tcm: z.string().regex(TCM_TYPE, "must look like microsoft.<workload>.<lowercase name>"),
     /** Report items that appear and aren't in the baseline (e.g. a new CA policy). */
     newItems: z.boolean().default(false),
   })
@@ -46,9 +46,10 @@ export const driftPackSchema = z
     id: z.string().regex(/^[a-z0-9][a-z0-9-]{2,48}$/),
     name: z.string().min(3).max(80),
     description: z.string().min(10).max(600),
+    workload: z.enum(["entra", "intune", "exchange", "teams", "purview"]).default("entra"),
     severity: z.enum(["high", "medium", "low"]),
     /** Licences the tenant needs for every watch in the pack to work. */
-    requires: z.array(z.enum(["entraP1", "entraP2"])).default([]),
+    requires: z.array(z.enum(["entraP1", "entraP2", "intune", "exchange", "teams", "purview"])).default([]),
     watch: z.array(watchSchema).min(1).max(60),
     /** Properties never reported as drift (noise such as modifiedDateTime). */
     ignore: z.array(z.object({ property: z.string().min(1).max(120) }).strict()).max(60).default([]),

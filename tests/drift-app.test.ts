@@ -110,7 +110,11 @@ describe("drift permissions & UTCM companion permissions", () => {
     expect(utcmScopes).toEqual([
       "Agreement.Read.All",
       "Application.Read.All",
+      "DeviceManagementApps.Read.All",
+      "DeviceManagementConfiguration.Read.All",
+      "DeviceManagementManagedDevices.Read.All",
       "Group.Read.All",
+      "Organization.Read.All",
       "Policy.Read.All",
       "RoleManagement.Read.Directory",
       "User.Read.All",

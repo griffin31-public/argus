@@ -49,10 +49,23 @@ describe("loadDriftPacks", () => {
   test("loads the shipped packs with no quarantine", () => {
     const { entries, quarantined } = loadDriftPacks();
     expect(quarantined).toEqual([]);
+    const ids = entries.map((e) => e.pack.id).sort();
+    expect(ids).toEqual([
+      "defender-purview-compliance",
+      "exchange-mail-security",
+      "identity-core",
+      "intune-endpoint-security",
+      "teams-governance",
+    ]);
     const core = entries.find((e) => e.pack.id === "identity-core")?.pack;
+    expect(core?.workload).toBe("entra");
     expect(core?.severity).toBe("high");
     expect(core?.watch.some((w) => "check" in w && w.check === "privileged-role-holders")).toBe(true);
     expect(core?.watch.find((w) => "tcm" in w && w.tcm === "microsoft.entra.conditionalaccesspolicy")).toMatchObject({ newItems: true });
+    expect(entries.find((e) => e.pack.id === "intune-endpoint-security")?.pack.workload).toBe("intune");
+    expect(entries.find((e) => e.pack.id === "exchange-mail-security")?.pack.workload).toBe("exchange");
+    expect(entries.find((e) => e.pack.id === "teams-governance")?.pack.workload).toBe("teams");
+    expect(entries.find((e) => e.pack.id === "defender-purview-compliance")?.pack.workload).toBe("purview");
   });
 
   test("quarantines a bad pack and a file whose name doesn't match its id", () => {

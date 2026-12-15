@@ -1,0 +1,35 @@
+# Mail-flow rules, accepted/remote domains, DKIM signing, and anti-phishing / malware policies.
+# Resource types: https://learn.microsoft.com/en-us/graph/utcm-exchange-resources
+id: exchange-mail-security
+name: Exchange mail security
+workload: exchange
+description: >-
+  Anti-phishing, anti-spam, malware, Safe Links, Safe Attachments, mail-flow transport rules,
+  accepted and remote domains, and DKIM signing configuration in Exchange Online.
+severity: high
+requires: [exchange]
+watch:
+  - tcm: microsoft.exchange.antiphishpolicy
+    newItems: true
+  - tcm: microsoft.exchange.hostedcontentfilterpolicy
+    newItems: true
+  - tcm: microsoft.exchange.malwarefilterpolicy
+    newItems: true
+  - tcm: microsoft.exchange.safelinkspolicy
+    newItems: true
+  - tcm: microsoft.exchange.safeattachmentpolicy
+    newItems: true
+  - tcm: microsoft.exchange.atppolicyforo365
+  - tcm: microsoft.exchange.transportrule
+    newItems: true
+  - tcm: microsoft.exchange.transportconfig
+  - tcm: microsoft.exchange.remotedomain
+    newItems: true
+  - tcm: microsoft.exchange.accepteddomain
+    newItems: true
+  - tcm: microsoft.exchange.dkimsigningconfig
+ignore:
+  - property: WhenChanged
+  - property: WhenChangedUTC
+  - property: WhenCreated
+  - property: WhenCreatedUTC
