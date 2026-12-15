@@ -68,7 +68,7 @@ against a live tenant. Updated as we work through them.
 |---|---|---|---|---|
 | Daily Interactive Sign-in Failures and Legacy Clients | `sign-in-anomalies` | graph-v1 | stable | `AuditLog.Read.All` |
 | Risky Users Report | `risky-users` | graph-v1 | stable | `IdentityRiskyUser.Read.All` |
-| MFA Registration Status | `mfa-registration` | graph-v1 | stable | `AuditLog.Read.All` |
+| MFA Registration Status | `mfa-registration` | graph-v1 | stable | `AuditLog.Read.All`, `User.Read.All` |
 | Users Relying on Phone (SMS/Voice) MFA | `phone-mfa-reliance` | graph-v1 | stable | `AuditLog.Read.All`, `UserAuthenticationMethod.Read.All`, `User.Read.All` |
 | Guest Sign-in Activity Review | `inactive-guest-users` | graph-v1 | stable | `User.Read.All`, `AuditLog.Read.All` |
 | Dormant and Disabled Licensed Users | `dormant-licensed-users` | graph-v1 | stable | `User.Read.All`, `AuditLog.Read.All`, `LicenseAssignment.Read.All` |
@@ -123,7 +123,7 @@ Read-only Microsoft Graph **application** permissions needed to run every built-
 - `Reports.Read.All` — `mailbox-quota`, `groups-and-sites-activity`, `onedrive-usage`
 - `SecurityAlert.Read.All` — `security-alerts-digest`
 - `SecurityEvents.Read.All` — `secure-score`
-- `User.Read.All` — `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`, `app-secrets-expiry`, `risky-service-principals`
+- `User.Read.All` — `mfa-registration`, `phone-mfa-reliance`, `inactive-guest-users`, `dormant-licensed-users`, `app-secrets-expiry`, `risky-service-principals`
 - `UserAuthenticationMethod.Read.All` — `phone-mfa-reliance`
 
 <!-- END GENERATED: report-catalog -->
