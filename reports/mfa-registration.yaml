@@ -13,6 +13,8 @@ metrics:
   - Admins without MFA
 permissions:
   - AuditLog.Read.All
+  # The join reads /users to leave disabled accounts out.
+  - User.Read.All
 prerequisites:
   - "Microsoft Entra ID P1 or P2 (authentication methods registration report)"
 schedule: weekly
