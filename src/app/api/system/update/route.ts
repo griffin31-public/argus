@@ -128,6 +128,8 @@ function blockMessage(block: string | undefined): string {
       return "This install runs a commit that doesn't match GitHub releases. Update it on the server.";
     case "branch":
       return "This install follows a custom branch instead of releases. Update it on the server.";
+    case "incomplete":
+      return "Incomplete release history. Check again before updating.";
     case "unreachable":
       return "Couldn't reach GitHub to check for updates. Try again later.";
     case "truncated":

@@ -245,12 +245,48 @@ describe("interpretCompare", () => {
 });
 
 describe("runUpdateCheck", () => {
-  test("asks GitHub releases then compares this commit against the latest stable tag", async () => {
+  test("retains instructions from skipped releases and the diff, without authorizing a partial list", async () => {
+    const older = { ...RELEASE_071, tag_name: "v0.7.1", body: "**Upgrading:** Keep the recovery file." };
+    const newest = { ...RELEASE_071, tag_name: "v0.7.2" };
+    mockGitHub({ releases: { status: 200, body: [newest, older] } });
+    const last = await runUpdateCheck();
+    expect(last?.upgradeNotes).toContain("Keep the recovery file");
+    expect(last?.upgradeNotes).toContain("Operators become Viewers");
+    mockGitHub({ releases: { status: 200, body: [newest, { ...older, body: older.body + "x".repeat(6200) }] } });
+    expect((await runUpdateCheck())?.truncated).toBe(true);
+  });
+  test("pins the highest published stable version across pages before comparing", async () => {
+    const seen: string[] = [];
+    const result = await runUpdateCheck({ fetchImpl: async (url) => {
+      seen.push(url);
+      if (url.includes("/releases?")) return Response.json(url.endsWith("&page=2") ? [RELEASE_071] :
+        Array.from({ length: 20 }, (_, i) => ({ ...RELEASE_071, tag_name: `v0.6.${i}` })));
+      if (url.includes("/commits/")) return Response.json({ sha: NEW });
+      return Response.json(compareBody());
+    }});
+    expect(result?.latestVersion).toBe("v0.7.1");
+    expect(seen.at(-1)).toEndWith(`/compare/${OLD}...${NEW}`);
+  });
+  test("rejects a moved release or partial history", async () => {
+    for (const body of [[null], [RELEASE_071, RELEASE_071], [{ ...RELEASE_071, published_at: null }]]) {
+      mockGitHub({ releases: { status: 200, body } });
+      expect((await runUpdateCheck())?.state).toBe("incomplete");
+    }
+    mockGitHub({ commit: { status: 200, body: { sha: "d".repeat(40) } } });
+    expect((await runUpdateCheck())?.state).toBe("incomplete");
+  });
+  test("empty feed cannot certify the current version", async () => {
+    mockGitHub({ releases: { status: 200, body: [] } });
+    expect((await runUpdateCheck())?.state).toBe("incomplete");
+    expect(updateView(true).canUpdate).toBe(false);
+  });
+  test("compares against the resolved stable release SHA", async () => {
     const calls = mockGitHub({});
     const r = await runUpdateCheck();
     expect(calls).toEqual([
       "https://api.github.com/repos/griffin31-public/argus/releases?per_page=20",
-      `https://api.github.com/repos/griffin31-public/argus/compare/${OLD}...v0.7.1`,
+      "https://api.github.com/repos/griffin31-public/argus/commits/v0.7.1",
+      `https://api.github.com/repos/griffin31-public/argus/compare/${OLD}...${NEW}`,
     ]);
     expect(r?.state).toBe("available");
     expect(r?.latestVersion).toBe("v0.7.1");
@@ -290,8 +326,8 @@ describe("runUpdateCheck", () => {
     const r = await runUpdateCheck();
     expect(calls).toEqual([
       "https://api.github.com/repos/griffin31-public/argus/releases?per_page=20",
-      `https://api.github.com/repos/griffin31-public/argus/compare/${OLD}...v0.7.1`,
       "https://api.github.com/repos/griffin31-public/argus/commits/v0.7.1",
+      `https://api.github.com/repos/griffin31-public/argus/compare/${OLD}...${NEW}`,
     ]);
     expect(r?.truncated).toBe(true);
     expect(r?.latestCommit).toBe(NEW);
@@ -452,7 +488,7 @@ describe("/api/system/update", () => {
     expect(settingsDao.get().updateCheckEnabled).toBe(false);
     expect((await post({ action: "check" })).status).toBe(409);
     expect((await post({ action: "setCheck", enabled: true })).status).toBe(200);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
     process.env.ARGUS_UPDATE_CHECK = "off";
     expect((await post({ action: "setCheck", enabled: true })).status).toBe(409);
   });

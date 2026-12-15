@@ -596,6 +596,7 @@ function StateSummary({ view }: { view: UpdateView }) {
   const text: Record<string, string | undefined> = {
     "up-to-date": "No newer stable release on GitHub.",
     custom: "This install runs a commit that doesn't match GitHub releases, so Argus doesn't compare it.",
+    incomplete: "Release history is incomplete. Check again before updating.",
     unreachable: `${view.check?.last?.error ?? "Couldn't reach GitHub"}. Argus tries again at the next check.`,
     "check-off": "Update check is off, so Argus doesn't ask GitHub whether a release is waiting.",
     "unknown-version": "This image was built without install.sh, so Argus doesn't know which version it runs. Update with the command below.",
