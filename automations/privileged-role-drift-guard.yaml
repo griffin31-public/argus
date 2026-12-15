@@ -189,16 +189,7 @@ plan:
           eligibleUntil: "{{eligibleUntil}}"
         rollback: null
   summary:
-    cases:
-      - when:
-          - { field: "byType.report_held_global_admin_assignment", atLeast: 1 }
-          - { field: "byType.report_unapproved_eligible_assignment", atLeast: 1 }
-        text: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing privileged role assignment(s) to remove; {{byType.report_held_global_admin_assignment|0}} unapproved Global Admin assignment(s) held by the lockout guard (fewer than two approved Global Admins remain) and {{byType.report_unapproved_eligible_assignment|0}} unapproved PIM-eligible privileged role assignment(s) reported for manual review — not removed."
-      - when: [{ field: "byType.report_held_global_admin_assignment", atLeast: 1 }]
-        text: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing privileged role assignment(s) to remove; {{byType.report_held_global_admin_assignment|0}} unapproved Global Admin assignment(s) held by the lockout guard (fewer than two approved Global Admins remain) and reported for manual review — not removed."
-      - when: [{ field: "byType.report_unapproved_eligible_assignment", atLeast: 1 }]
-        text: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing privileged role assignment(s) to remove; {{byType.report_unapproved_eligible_assignment|0}} unapproved PIM-eligible privileged role assignment(s) reported for review in PIM — not removed."
-    some: "Detected {{count}} unauthorized standing privileged role assignment(s)."
+    some: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing privileged role assignment(s) to remove.[[ {{byType.report_held_global_admin_assignment}} unapproved Global Admin assignment(s) held by the lockout guard (fewer than two approved Global Admins remain) and reported for manual review, not removed.]][[ {{byType.report_unapproved_eligible_assignment}} unapproved PIM-eligible privileged role assignment(s) reported for review in PIM, not removed.]]"
     none: "All {{evaluated}} standing and PIM-eligible privileged role assignment(s) match approved principals."
 apply:
   writes:

@@ -16,7 +16,7 @@
   "planError": null,
   "plan": {
     "evaluatedCount": 4,
-    "summary": "Detected 1 unauthorized standing privileged role assignment(s) to remove; 2 unapproved Global Admin assignment(s) held by the lockout guard (fewer than two approved Global Admins remain) and reported for manual review — not removed.",
+    "summary": "Detected 1 unauthorized standing privileged role assignment(s) to remove. 2 unapproved Global Admin assignment(s) held by the lockout guard (fewer than two approved Global Admins remain) and reported for manual review, not removed.",
     "actions": [
       {
         "targetType": "unifiedRoleAssignment",
