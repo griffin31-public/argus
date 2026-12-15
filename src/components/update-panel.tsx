@@ -590,7 +590,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
 function StateSummary({ view }: { view: UpdateView }) {
   const text: Record<string, string | undefined> = {
     "up-to-date": "No newer stable release on GitHub.",
-    custom: "This install runs a commit that doesn't match GitHub releases, so Argus doesn't compare it.",
+    custom: "Built from a custom or unreleased commit, not a published GitHub Release, so automatic updates are skipped. Install a published release tag to track official updates.",
     "manual-bridge": "This starting version needs a manual upgrade. See INSTALL.md.",
     "request-stale": "An invalid or expired request is waiting. Inspect the host updater before trying again.",
     incomplete: "Release history is incomplete. Check again before updating.",

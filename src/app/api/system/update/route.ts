@@ -141,7 +141,7 @@ function blockMessage(block: string | undefined): string {
     case "up-to-date":
       return "Argus is up to date.";
     case "custom":
-      return "This install runs a commit that doesn't match GitHub releases. Update it on the server.";
+      return "Built from a custom or unreleased commit, not a published GitHub Release. Update it manually on the server.";
     case "branch":
       return "This install follows a custom branch instead of releases. Update it on the server.";
     case "incomplete":
