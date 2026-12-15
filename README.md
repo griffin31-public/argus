@@ -49,6 +49,8 @@ Argus listens on this machine only. To reach it from other machines, pick the fi
 
 ## Updating
 
+The current release is [v0.8.1](https://github.com/griffin31-public/argus/releases/latest). An installation on 0.7.x sees it in the portal, but **Update now** stays off: update through the [manual bridge](INSTALL.md#manual-bridge). Version 0.8.0 removes eight reports and one automation; on first start, migration 0040 moves saved jobs to the report that replaces them, or pauses them when nothing does, and lists each change on the Activity page. See the [changelog](CHANGELOG.md) for the details.
+
 Check an existing installation with `./install.sh doctor` where supported. Release discovery works independently of the optional systemd watcher. Only an explicitly qualified source/target pair can use `./install.sh update` or **Update now**. There are no qualified historical pairs in this revision.
 
 - [Upgrade and recovery](INSTALL.md#updating) — approval, backups and rollback limits.

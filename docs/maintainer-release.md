@@ -16,20 +16,32 @@ Keep changes under `[Unreleased]`. Do not advance the package version, stamp a h
 
 ## Release day only
 
-After authorization refresh the canonical remote with full history. Confirm branch and tag protections, a clean `origin/dev` and a new `release/vX.Y.Z` branch at that exact commit. Use the chosen bump or explicit numeric target. The preview must produce the intended version and a nonempty section.
+After authorization refresh the canonical remote with full history and confirm `origin/dev` is correct, up to date and green. Releases go from `dev` itself; there are no release branches.
 
-```bash
-bun run release prepare patch --dry-run
-bun run release prepare patch
-git diff -- package.json CHANGELOG.md
-bun run typecheck && bun run lint && bun run build
-bun test tests/ && CI=1 bun run e2e:app
-```
+1. On a branch from `dev`, stamp the version. Use the chosen bump or explicit numeric target; the preview must produce the intended version and a nonempty section. Also update the version in `docs/INDEX.md`.
 
-Preparation writes only the two review files. Review and sign off the commit separately; promote through reviewed changes. Do not rerun prepare on main. Verify the actual approved main commit with `bun run release verify "$TAG"` and `bun run scripts/release-notes.ts "$TAG"`. Confirm the latest **push** run of `ci.yml` on that exact main tip succeeded, and that the tag and release do not exist. Only the authorized maintainer creates a single annotated tag at that SHA and pushes that exact tag after approval. Do not move tags to repair a release.
+   ```bash
+   bun run release prepare patch --dry-run
+   bun run release prepare patch
+   git diff -- package.json CHANGELOG.md
+   bun run typecheck && bun run lint && bun run build
+   bun test tests/ && CI=1 bun run e2e:app
+   ```
+
+   Preparation writes only the two review files. Sign off the commit and merge it into `dev` through a reviewed pull request. Do not rerun prepare on `main`.
+2. Open one pull request with `dev` as its head and `main` as its base, and squash it once its checks pass.
+3. Verify the merged main commit with `bun run release verify "$TAG"`. Confirm the latest **push** run of `ci.yml` on that exact main tip succeeded, and that the tag and release do not exist. Only the authorized maintainer creates a single annotated tag at that SHA and pushes that exact tag. Do not move tags to repair a release.
+4. Create the GitHub Release by hand while publication stays disabled (below). Installations only see published Releases, never bare tags:
+
+   ```bash
+   bun run scripts/release-notes.ts "$TAG" > notes.md
+   gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md
+   ```
+
+   Generate the notes from a checkout of that tag, so the package version matches.
 
 ## Publication gate
 
-The workflow validates the peeled tag, checkout, canonical repository, main tip, CI result, version and release history. Publication is deliberately **disabled**. Before enabling it in a separately approved change, configure and verify required reviewers on the protected `release` environment, assign that environment to `publish`, and change the hard-coded `validate.outputs.publication_enabled` from `"false"` to `"true"`. Never rely on an environment name alone. The single publisher rechecks evidence and uses `gh release create --verify-tag`; there is no image push. Prereleases and historical backfills are outside this workflow.
+The workflow validates the peeled tag, checkout, canonical repository, main tip, CI result, version and release history. Publication is deliberately **disabled**, so the workflow only validates and the Release is created by hand (step 4 above). Before enabling it in a separately approved change, configure and verify required reviewers on the protected `release` environment, assign that environment to `publish`, and change the hard-coded `validate.outputs.publication_enabled` from `"false"` to `"true"`. Never rely on an environment name alone. The single publisher rechecks evidence and uses `gh release create --verify-tag`; there is no image push. Prereleases and historical backfills are outside this workflow.
 
 After publication independently compare the public Release, tag, full commit, notes and resolver output. Rehearse installation from that source in isolation. Release publication does not authorize deploying to an existing installation.
