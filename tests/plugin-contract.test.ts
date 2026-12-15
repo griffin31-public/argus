@@ -44,7 +44,7 @@ describe("Plugin SDK, Security Sandbox & Fixture Contracts", () => {
 
   test("every built-in YAML report is registered", () => {
     const yamlIds = loadYamlReports().entries.map((e) => e.spec.id);
-    expect(yamlIds.length).toBeGreaterThanOrEqual(26);
+    expect(yamlIds.length).toBeGreaterThanOrEqual(20);
     expect(getQuarantinedPlugins()).toEqual([]);
     const builtinIds = listReports()
       .filter((r) => r.source === "builtin")
@@ -111,14 +111,13 @@ describe("Plugin SDK, Security Sandbox & Fixture Contracts", () => {
   });
 
   test("read-only permission boundary rejects write and mail scopes", () => {
-    expect(isAllowedReadOnlyPermission("AuditLog.Read.All", "my-report")).toBe(true);
-    expect(isAllowedReadOnlyPermission("Directory.Read.All", "my-report")).toBe(true);
-    expect(isAllowedReadOnlyPermission("User.ReadBasic.All", "my-report")).toBe(true);
-    expect(isAllowedReadOnlyPermission("User.ReadWrite.All", "my-report")).toBe(false);
-    expect(isAllowedReadOnlyPermission("Mail.Send", "my-report")).toBe(false);
-    expect(isAllowedReadOnlyPermission("RoleManagement.ReadWrite.Directory", "my-report")).toBe(false);
-    expect(isAllowedReadOnlyPermission("(depends on endpoint)", "manual-graph-query")).toBe(true);
-    expect(isAllowedReadOnlyPermission("(depends on endpoint)", "other-plugin")).toBe(false);
+    expect(isAllowedReadOnlyPermission("AuditLog.Read.All")).toBe(true);
+    expect(isAllowedReadOnlyPermission("Directory.Read.All")).toBe(true);
+    expect(isAllowedReadOnlyPermission("User.ReadBasic.All")).toBe(true);
+    expect(isAllowedReadOnlyPermission("User.ReadWrite.All")).toBe(false);
+    expect(isAllowedReadOnlyPermission("Mail.Send")).toBe(false);
+    expect(isAllowedReadOnlyPermission("RoleManagement.ReadWrite.Directory")).toBe(false);
+    expect(isAllowedReadOnlyPermission("(depends on endpoint)")).toBe(false);
   });
 
   test("declarative runtime loader loads valid YAML/JSON plugins and quarantines unsafe ones", async () => {

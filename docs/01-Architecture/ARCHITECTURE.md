@@ -121,7 +121,7 @@ src/
 └── services/
     ├── reports/          26 report plugins + registry
     ├── report-engine/    conditions, baselines, diff, templates
-    ├── automations/      19 automations, engine, contract, provisioning
+    ├── automations/      18 automations, engine, contract, provisioning
     ├── agents/, ai/      investigations, model providers and connections
     ├── graph/            Entra app clients, one-click provisioners, permissions, groups, mailboxes
     ├── dispatch/         email, webhooks, failure alerts

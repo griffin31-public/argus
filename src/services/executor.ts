@@ -26,6 +26,7 @@ import {
 } from "@/services/dispatch/webhook";
 import { resolveOrganizationName } from "@/lib/org-name";
 import { ValidationError } from "@/lib/errors";
+import { missingReportMessage } from "@/lib/removed-catalog";
 import { deliveryPreflight } from "@/services/job-readiness";
 import type { Execution, NewExecution, NewLog, NewExecutionRow } from "@/db/schema";
 
@@ -111,7 +112,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
 
   try {
     const report = getReport(job.reportType);
-    if (!report) throw new ValidationError(`Unknown report type: ${job.reportType}`);
+    if (!report) throw new ValidationError(missingReportMessage(job.reportType));
 
     // 1. Fetch (critical). On a 403, name the exact permissions this report needs.
     const fetchStart = performance.now();

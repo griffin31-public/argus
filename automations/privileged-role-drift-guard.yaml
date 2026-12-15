@@ -1,7 +1,7 @@
 id: privileged-role-drift-guard
-version: 1.1.0
-title: Privileged Tier-0 Role Drift Guard
-summary: "Detects and removes standing direct assignments on Tier-0 Entra directory roles (Global Admin, Privileged Role Admin, Security Admin, Conditional Access Admin, Application Admin) held by principals outside your approved allowlist. Never removes a Global Admin unless at least two approved Global Admins remain, and leaves PIM activations alone."
+version: 1.2.0
+title: Privileged Role Drift Guard
+summary: "Detects and removes standing direct assignments on highly privileged Entra directory roles (Global, Privileged Role, Privileged Authentication, Security, Conditional Access, Application, Cloud Application, Hybrid Identity, Domain Name and External Identity Provider Admin) held by principals outside your approved allowlist. Lists unapproved PIM-eligible assignments for review without removing them. Never removes a Global Admin unless at least two approved Global Admins remain, and leaves PIM activations alone."
 category: governance
 riskLevel: high
 service: Microsoft Entra ID
@@ -10,23 +10,32 @@ permissions: [RoleManagement.ReadWrite.Directory, Directory.Read.All]
 protects: [users]
 schedule: hourly
 recommendedMode: audit
-tags: [tier-0, global-admin, rbac, pim, privilege-escalation]
+tags: [privileged-roles, global-admin, rbac, pim, privilege-escalation]
 params:
   - key: approvedPrincipalIds
-    label: Approved Tier-0 Principal Object IDs
+    label: Approved Principal Object IDs
     type: string_list
-    description: User, Group, or Service Principal GUIDs authorized to hold standing Tier-0 roles.
+    description: User, Group, or Service Principal GUIDs authorized to hold standing or PIM-eligible privileged roles.
     defaultValue: []
   - key: monitoredRoleTemplateIds
     label: Monitored Role Template IDs
     type: string_list
-    description: Defaults to Global Admin, Privileged Role Admin, Security Admin, CA Admin, App Admin.
+    description: "Defaults to these privileged roles: Global, Privileged Role, Privileged Authentication, Security, Conditional Access, Application, Cloud Application, Hybrid Identity, Domain Name and External Identity Provider Admin."
+    # Role template IDs from Microsoft's built-in roles reference (all marked privileged there).
+    # Each one can reach Global Admin or the tenant's sign-in trust: assign roles, reset any
+    # admin's credentials, change Conditional Access, add credentials to privileged apps, or
+    # change federation and directory sync.
     defaultValue:
-      - 62e90394-69f5-4237-9190-012177145e10
-      - e8611ab8-c189-46e8-94e1-60213ab1f814
-      - 194ae4cb-b126-40b2-bd5b-6091b380977d
-      - b1be1c3e-b65d-4f19-8427-f6fa0d97feb9
-      - 9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3
+      - 62e90394-69f5-4237-9190-012177145e10 # Global Administrator
+      - e8611ab8-c189-46e8-94e1-60213ab1f814 # Privileged Role Administrator
+      - 7be44c8a-adaf-4e2a-84d6-ab2649e08a13 # Privileged Authentication Administrator
+      - 194ae4cb-b126-40b2-bd5b-6091b380977d # Security Administrator
+      - b1be1c3e-b65d-4f19-8427-f6fa0d97feb9 # Conditional Access Administrator
+      - 9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3 # Application Administrator
+      - 158c047a-c907-4556-b7ef-446551a6b5f7 # Cloud Application Administrator
+      - 8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2 # Hybrid Identity Administrator
+      - 8329153b-31d0-4727-b945-745eb3bc5f31 # Domain Name Administrator
+      - be2f45a1-457d-42af-a067-6ec1fa63bc45 # External Identity Provider Administrator
 inputs:
   approved: { list: approvedPrincipalIds }
   monitored: { list: monitoredRoleTemplateIds, default: [62e90394-69f5-4237-9190-012177145e10] }
@@ -44,94 +53,144 @@ plan:
   # Safety guard: with no allowlist every admin would look unauthorized.
   stop:
     - when: [{ field: input.approved, isEmpty: true }]
-      summary: Configure Approved Tier-0 Principal Object IDs before evaluating standing role drift (safety guard prevents removing all admins).
-  read:
-    path: /roleManagement/directory/roleAssignments
-    select: [id, principalId, roleDefinitionId, directoryScopeId]
-    expand: principal($select=id,displayName,userPrincipalName)
-  evaluate:
-    - { field: id, notEmpty: true }
-    - { field: principalId, notEmpty: true }
-    - { field: roleDefinitionId, inList: input.monitored, ignoreCase: true }
-  steps:
-    - derive:
-        - { key: assignmentKey, template: "{{principalId}}|{{roleDefinitionId}}|{{directoryScopeId}}" }
-    - where:
-        - { field: assignmentKey, notInList: lists.pimActive, ignoreCase: true }
-    # Lockout guard: never remove a Global Admin unless two approved ones remain
-    # (Microsoft's emergency-access guidance: at least two).
-    - stats:
-        approvedGlobalAdmins:
-          count: all
-          where:
-            - { field: roleDefinitionId, equals: 62e90394-69f5-4237-9190-012177145e10, ignoreCase: true }
-            - { field: principalId, inList: input.approved, ignoreCase: true }
-    # Lockout guard flag: an unapproved Global Admin is only removable when at least two
-    # approved Global Admins remain (Microsoft's emergency-access guidance: at least two).
-    # Held assignments are reported below instead of being silently dropped, so a run with
-    # only held drift never reads as "all match approved".
-    - derive:
-        - key: heldByLockoutGuard
-          cases:
-            - when:
-                - { field: roleDefinitionId, equals: 62e90394-69f5-4237-9190-012177145e10, ignoreCase: true }
-                - { field: stats.approvedGlobalAdmins, lessThan: 2 }
-              value: true
-            - { else: true, value: false }
-        - { key: principalName, fields: [principal.userPrincipalName, principal.displayName, principalId] }
-        - { key: roleShort, regex: { field: roleDefinitionId, pattern: "^.{0,8}", group: 0 } }
-        - { key: scope, field: directoryScopeId, default: / }
-  actions:
-    - when:
-        - { field: principalId, notInList: input.approved, ignoreCase: true }
-        - { field: heldByLockoutGuard, falsy: true }
-      targetType: unifiedRoleAssignment
-      targetId: "{{id}}"
-      targetLabel: "{{principalName}} (role {{roleShort}}…)"
-      principals: ["{{principalId}}", "{{principal.userPrincipalName}}"]
-      actionType: remove_unauthorized_role_assignment
-      reason: "Standing Tier-0 role assignment ({{roleDefinitionId}}) is not in approvedPrincipalIds"
-      beforeState:
-        assignmentId: "{{id}}"
-        principalId: "{{principalId}}"
-        principalName: "{{principalName}}"
-        roleDefinitionId: "{{roleDefinitionId}}"
-        directoryScopeId: "{{scope}}"
-      plannedAfterState: { removed: true }
-      rollback:
-        method: POST
+      summary: Configure Approved Principal Object IDs before evaluating standing role drift (safety guard prevents removing all admins).
+  sources:
+    # 1. Standing (active) assignments: unapproved ones are removed.
+    - read:
         path: /roleManagement/directory/roleAssignments
-        body:
-          "@odata.type": "#microsoft.graph.unifiedRoleAssignment"
+        select: [id, principalId, roleDefinitionId, directoryScopeId]
+        expand: principal($select=id,displayName,userPrincipalName)
+      evaluate:
+        - { field: id, notEmpty: true }
+        - { field: principalId, notEmpty: true }
+        - { field: roleDefinitionId, inList: input.monitored, ignoreCase: true }
+      steps:
+        - derive:
+            - { key: assignmentKey, template: "{{principalId}}|{{roleDefinitionId}}|{{directoryScopeId}}" }
+        - where:
+            - { field: assignmentKey, notInList: lists.pimActive, ignoreCase: true }
+        - stats:
+            approvedGlobalAdmins:
+              count: all
+              where:
+                - { field: roleDefinitionId, equals: 62e90394-69f5-4237-9190-012177145e10, ignoreCase: true }
+                - { field: principalId, inList: input.approved, ignoreCase: true }
+        # Lockout guard flag: an unapproved Global Admin is only removable when at least two
+        # approved Global Admins remain (Microsoft's emergency-access guidance: at least two).
+        # Held assignments are reported below instead of being silently dropped, so a run with
+        # only held drift never reads as "all match approved".
+        - derive:
+            - key: heldByLockoutGuard
+              cases:
+                - when:
+                    - { field: roleDefinitionId, equals: 62e90394-69f5-4237-9190-012177145e10, ignoreCase: true }
+                    - { field: stats.approvedGlobalAdmins, lessThan: 2 }
+                  value: true
+                - { else: true, value: false }
+            - { key: principalName, fields: [principal.userPrincipalName, principal.displayName, principalId] }
+            # The role's name for the default privileged roles; any other monitored role shows its template ID.
+            - key: roleName
+              cases: &roleNames
+                - { when: [{ field: roleDefinitionId, equals: 62e90394-69f5-4237-9190-012177145e10, ignoreCase: true }], value: Global Administrator }
+                - { when: [{ field: roleDefinitionId, equals: e8611ab8-c189-46e8-94e1-60213ab1f814, ignoreCase: true }], value: Privileged Role Administrator }
+                - { when: [{ field: roleDefinitionId, equals: 7be44c8a-adaf-4e2a-84d6-ab2649e08a13, ignoreCase: true }], value: Privileged Authentication Administrator }
+                - { when: [{ field: roleDefinitionId, equals: 194ae4cb-b126-40b2-bd5b-6091b380977d, ignoreCase: true }], value: Security Administrator }
+                - { when: [{ field: roleDefinitionId, equals: b1be1c3e-b65d-4f19-8427-f6fa0d97feb9, ignoreCase: true }], value: Conditional Access Administrator }
+                - { when: [{ field: roleDefinitionId, equals: 9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3, ignoreCase: true }], value: Application Administrator }
+                - { when: [{ field: roleDefinitionId, equals: 158c047a-c907-4556-b7ef-446551a6b5f7, ignoreCase: true }], value: Cloud Application Administrator }
+                - { when: [{ field: roleDefinitionId, equals: 8ac3fc64-6eca-42ea-9e69-59f4c7b60eb2, ignoreCase: true }], value: Hybrid Identity Administrator }
+                - { when: [{ field: roleDefinitionId, equals: 8329153b-31d0-4727-b945-745eb3bc5f31, ignoreCase: true }], value: Domain Name Administrator }
+                - { when: [{ field: roleDefinitionId, equals: be2f45a1-457d-42af-a067-6ec1fa63bc45, ignoreCase: true }], value: External Identity Provider Administrator }
+                - { else: true, template: "role {{roleDefinitionId}}" }
+            - { key: scope, field: directoryScopeId, default: / }
+      actions:
+        - when:
+            - { field: principalId, notInList: input.approved, ignoreCase: true }
+            - { field: heldByLockoutGuard, falsy: true }
+          targetType: unifiedRoleAssignment
+          targetId: "{{id}}"
+          targetLabel: "{{principalName}} ({{roleName}})"
+          principals: ["{{principalId}}", "{{principal.userPrincipalName}}"]
+          actionType: remove_unauthorized_role_assignment
+          reason: "Standing {{roleName}} assignment (scope {{scope}}) is not in approvedPrincipalIds. Remove it, or add the principal to the allowlist and make the role PIM-eligible instead of standing."
+          beforeState:
+            assignmentId: "{{id}}"
+            principalId: "{{principalId}}"
+            principalName: "{{principalName}}"
+            roleDefinitionId: "{{roleDefinitionId}}"
+            roleName: "{{roleName}}"
+            directoryScopeId: "{{scope}}"
+          plannedAfterState: { removed: true }
+          rollback:
+            method: POST
+            path: /roleManagement/directory/roleAssignments
+            body:
+              "@odata.type": "#microsoft.graph.unifiedRoleAssignment"
+              principalId: "{{principalId}}"
+              roleDefinitionId: "{{roleDefinitionId}}"
+              directoryScopeId: "{{scope}}"
+            description: 'Restore {{roleName}} assignment for "{{principalName}}"'
+        # Held by the lockout guard: reported for manual review, never removed automatically.
+        - when:
+            - { field: principalId, notInList: input.approved, ignoreCase: true }
+            - { field: heldByLockoutGuard, truthy: true }
+          reportOnly: true
+          targetType: unifiedRoleAssignment
+          targetId: "{{id}}"
+          targetLabel: "{{principalName}} ({{roleName}})"
+          principals: ["{{principalId}}", "{{principal.userPrincipalName}}"]
+          actionType: report_held_global_admin_assignment
+          reason: "Unapproved standing Global Admin assignment held by the lockout guard: fewer than two approved Global Admins remain, so Argus did not remove it. Review manually and approve a second Global Admin before removal."
+          beforeState:
+            assignmentId: "{{id}}"
+            principalId: "{{principalId}}"
+            principalName: "{{principalName}}"
+            roleDefinitionId: "{{roleDefinitionId}}"
+            roleName: "{{roleName}}"
+            directoryScopeId: "{{scope}}"
+            approvedGlobalAdminsRemaining: { $: { field: stats.approvedGlobalAdmins } }
+          rollback: null
+    # 2. PIM-eligible assignments: an eligible principal can activate the role at any time,
+    # so an unapproved one is reported. Never removed: an eligibility is changed in PIM by a
+    # person. Tenants without PIM (no P2) fail this read: no eligible assignments.
+    - optional: true
+      read:
+        path: /roleManagement/directory/roleEligibilityScheduleInstances
+        select: [id, principalId, roleDefinitionId, directoryScopeId, memberType, endDateTime]
+        expand: principal($select=id,displayName,userPrincipalName)
+      evaluate:
+        - { field: id, notEmpty: true }
+        - { field: principalId, notEmpty: true }
+        - { field: roleDefinitionId, inList: input.monitored, ignoreCase: true }
+        # Eligibility through a role-assignable group is listed once, on the group itself.
+        - { field: memberType, notEquals: Group, ignoreCase: true }
+      derive:
+        - { key: principalName, fields: [principal.userPrincipalName, principal.displayName, principalId] }
+        - { key: roleName, cases: *roleNames }
+        - { key: scope, field: directoryScopeId, default: / }
+        - { key: eligibleUntil, field: endDateTime, format: date, default: no end date }
+      action:
+        when:
+          - { field: principalId, notInList: input.approved, ignoreCase: true }
+        reportOnly: true
+        targetType: unifiedRoleAssignment
+        targetId: "{{id}}"
+        targetLabel: "{{principalName}} ({{roleName}}, PIM-eligible)"
+        principals: ["{{principalId}}", "{{principal.userPrincipalName}}"]
+        actionType: report_unapproved_eligible_assignment
+        reason: "PIM-eligible {{roleName}} assignment (scope {{scope}}, until {{eligibleUntil}}) is not in approvedPrincipalIds. Argus does not remove eligibilities: remove it in PIM, or add the principal to the allowlist."
+        beforeState:
+          eligibilityInstanceId: "{{id}}"
           principalId: "{{principalId}}"
+          principalName: "{{principalName}}"
           roleDefinitionId: "{{roleDefinitionId}}"
+          roleName: "{{roleName}}"
           directoryScopeId: "{{scope}}"
-        description: 'Restore role assignment ({{roleDefinitionId}}) for "{{principalName}}"'
-    # Held by the lockout guard: reported for manual review, never removed automatically.
-    - when:
-        - { field: principalId, notInList: input.approved, ignoreCase: true }
-        - { field: heldByLockoutGuard, truthy: true }
-      reportOnly: true
-      targetType: unifiedRoleAssignment
-      targetId: "{{id}}"
-      targetLabel: "{{principalName}} (role {{roleShort}}…)"
-      principals: ["{{principalId}}", "{{principal.userPrincipalName}}"]
-      actionType: report_held_global_admin_assignment
-      reason: "Unapproved standing Global Admin assignment held by the lockout guard: fewer than two approved Global Admins remain, so Argus did not remove it. Review manually and approve a second Global Admin before removal."
-      beforeState:
-        assignmentId: "{{id}}"
-        principalId: "{{principalId}}"
-        principalName: "{{principalName}}"
-        roleDefinitionId: "{{roleDefinitionId}}"
-        directoryScopeId: "{{scope}}"
-        approvedGlobalAdminsRemaining: { $: { field: stats.approvedGlobalAdmins } }
-      rollback: null
+          eligibleUntil: "{{eligibleUntil}}"
+        rollback: null
   summary:
-    cases:
-      - when: [{ field: "byType.report_held_global_admin_assignment", atLeast: 1 }]
-        text: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing Tier-0 role assignment(s) to remove; {{byType.report_held_global_admin_assignment|0}} unapproved Global Admin assignment(s) held by the lockout guard (fewer than two approved Global Admins remain) and reported for manual review — not removed."
-    some: "Detected {{count}} unauthorized standing Tier-0 role assignment(s)."
-    none: "All {{evaluated}} standing Tier-0 role assignment(s) match approved principals."
+    some: "Detected {{byType.remove_unauthorized_role_assignment|0}} unauthorized standing privileged role assignment(s) to remove.[[ {{byType.report_held_global_admin_assignment}} unapproved Global Admin assignment(s) held by the lockout guard (fewer than two approved Global Admins remain) and reported for manual review, not removed.]][[ {{byType.report_unapproved_eligible_assignment}} unapproved PIM-eligible privileged role assignment(s) reported for review in PIM, not removed.]]"
+    none: "All {{evaluated}} standing and PIM-eligible privileged role assignment(s) match approved principals."
 apply:
   writes:
     - { method: DELETE, path: "/roleManagement/directory/roleAssignments/{{targetId}}" }

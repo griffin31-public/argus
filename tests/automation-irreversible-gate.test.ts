@@ -25,22 +25,23 @@ afterAll(() => {
  * held, so nothing Argus cannot undo happens to an object nobody has seen.
  */
 
-const APP = (n: number) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const expired = { keyId: "k1", displayName: "old", endDateTime: "2020-01-01T00:00:00Z" };
+const DEVICE = (n: number) => `dddddddd-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const longAgo = "2020-01-01T00:00:00Z";
 
-function tenant(apps: Array<{ id: string }>) {
+/** Intune devices that stopped syncing (each an irreversible retire), and one stale Entra device (report-only). */
+function tenant(devices: Array<{ id: string }>) {
   const writes: string[] = [];
   const transport: AutomationGraphTransport = {
     get: async <T,>(path: string) => {
       const p = path.split("?")[0];
-      const value = p === "/applications"
-        ? apps.map((a) => ({ ...a, appId: a.id, displayName: `App ${a.id.slice(-2)}`, passwordCredentials: [expired] }))
-        : p.endsWith("/owners")
-          ? [{ id: "owner-1", userPrincipalName: "owner@contoso.com", accountEnabled: true }]
+      const value = p === "/deviceManagement/managedDevices"
+        ? devices.map((d) => ({ ...d, deviceName: `PC ${d.id.slice(-2)}`, operatingSystem: "Windows", lastSyncDateTime: longAgo }))
+        : p === "/devices"
+          ? [{ id: "entra-1", deviceId: "dev-1", displayName: "Old laptop", approximateLastSignInDateTime: longAgo, onPremisesSyncEnabled: false, physicalIds: [] }]
           : [];
       return { value: value as T[], latencyMs: 1 };
     },
-    getOne: async <T,>() => ({ data: { id: "owner-1", accountEnabled: true } as T, latencyMs: 1 }),
+    getOne: async <T,>() => ({ data: {} as T, latencyMs: 1 }),
     post: async <T,>(path: string) => (writes.push(`POST ${path}`), { data: {} as T, latencyMs: 1 }),
     patch: async <T,>(path: string) => (writes.push(`PATCH ${path}`), { data: {} as T, latencyMs: 1 }),
     delete: async (path: string) => (writes.push(`DELETE ${path}`), { latencyMs: 1 }),
@@ -56,10 +57,10 @@ const quietDeps = {
 
 function policy() {
   return automationPoliciesDao.create({
-    name: `secrets ${crypto.randomUUID()}`,
-    automationType: "expired-app-secret-hygiene",
+    name: `devices ${crypto.randomUUID()}`,
+    automationType: "stale-device-hygiene",
     mode: "audit",
-    params: { removeExpiredSecrets: true, assignFallbackOwner: false },
+    params: { retireIntuneAfterDays: 30, deleteEntraAfterDays: 60, excludedDeviceNames: [] },
     scheduleType: "manual",
     maxActionsPerRun: 50,
   });
@@ -67,7 +68,7 @@ function policy() {
 
 describe("irreversible changes need a reviewed audit", () => {
   test("enforce without any audit holds every irreversible change", async () => {
-    const t = tenant([{ id: APP(1) }]);
+    const t = tenant([{ id: DEVICE(1) }]);
     const run = await runAutomationPolicy(policy(), { ...quietDeps, transport: t.transport, modeOverride: "enforce" });
     const actions = automationActionsDao.forRun(run.id);
     const writes = actions.filter((a) => a.irreversible);
@@ -77,28 +78,27 @@ describe("irreversible changes need a reviewed audit", () => {
       expect(a.status).toBe("skipped");
       expect(a.errorMessage).toMatch(/audit/i);
     }
-    const findings = actions.filter((a) => a.actionType === "report_unowned_app_no_fallback");
+    const findings = actions.filter((a) => a.actionType === "report_stale_entra_device");
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({ status: "skipped", irreversible: false, errorMessage: null });
   });
 
   test("targets listed by the reviewed audit are applied; new ones are held", async () => {
     const p = policy();
-    await runAutomationPolicy(p, { ...quietDeps, transport: tenant([{ id: APP(1) }]).transport });
+    await runAutomationPolicy(p, { ...quietDeps, transport: tenant([{ id: DEVICE(1) }]).transport });
 
-    const t = tenant([{ id: APP(1) }, { id: APP(2) }]);
+    const t = tenant([{ id: DEVICE(1) }, { id: DEVICE(2) }]);
     const run = await runAutomationPolicy(p, { ...quietDeps, transport: t.transport, modeOverride: "enforce" });
     const actions = automationActionsDao.forRun(run.id);
-    const byApp = (id: string) => actions.filter((a) => a.irreversible && a.targetId.startsWith(`${id}:`));
+    const byDevice = (id: string) => actions.filter((a) => a.irreversible && a.targetId === id);
 
-    expect(byApp(APP(1))).toHaveLength(1);
-    expect(byApp(APP(2))).toHaveLength(1);
-    expect(byApp(APP(1)).every((a) => a.status === "applied")).toBe(true);
-    expect(byApp(APP(2)).every((a) => a.status === "skipped")).toBe(true);
-    const findings = actions.filter((a) => a.actionType === "report_unowned_app_no_fallback");
-    expect(findings.map((a) => a.targetId).sort()).toEqual([APP(1), APP(2)]);
+    expect(byDevice(DEVICE(1))).toHaveLength(1);
+    expect(byDevice(DEVICE(2))).toHaveLength(1);
+    expect(byDevice(DEVICE(1)).every((a) => a.status === "applied")).toBe(true);
+    expect(byDevice(DEVICE(2)).every((a) => a.status === "skipped")).toBe(true);
+    const findings = actions.filter((a) => a.actionType === "report_stale_entra_device");
     expect(findings.every((a) => a.status === "skipped" && a.errorMessage === null)).toBe(true);
-    expect(t.writes.some((w) => w.includes(APP(2)))).toBe(false);
-    expect(t.writes.some((w) => w.includes(APP(1)))).toBe(true);
+    expect(t.writes.some((w) => w.includes(DEVICE(2)))).toBe(false);
+    expect(t.writes).toContain(`POST /deviceManagement/managedDevices/${DEVICE(1)}/retire`);
   });
 });

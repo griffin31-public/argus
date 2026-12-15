@@ -3,29 +3,45 @@
     "GET /reports/authenticationMethods/userRegistrationDetails?$filter=userType eq 'member'",
     "GET /users?$filter=accountEnabled eq false&$select=id,accountEnabled&$top=999"
   ],
-  "count": 2,
+  "count": 3,
   "variables": {
-    "totalUsers": 5,
-    "registered": 2,
-    "capable": 2,
+    "totalUsers": 7,
+    "registered": 3,
+    "capable": 3,
     "unknownRegistration": 1,
-    "notRegistered": 2,
-    "knownRegistration": 4,
+    "notRegistered": 3,
+    "adminsNotRegistered": 1,
+    "knownRegistration": 6,
     "registeredPercent": 50
   },
   "rows": [
     {
-      "user": "b@contoso.example",
+      "user": "z.admin@contoso.example",
+      "status": "Admin not registered",
+      "admin": "yes",
       "registered": "false",
-      "capable": "true"
+      "capable": "false",
+      "recommendation": "Urgent: register Microsoft Authenticator or a passkey for this admin and confirm it works, then require MFA for admin roles with Conditional Access. For an emergency-access account, register a passkey (FIDO2) and store it securely."
+    },
+    {
+      "user": "b@contoso.example",
+      "status": "Not registered",
+      "admin": "no",
+      "registered": "false",
+      "capable": "true",
+      "recommendation": "Register Microsoft Authenticator or a passkey and confirm it works."
     },
     {
       "user": "c@contoso.example",
+      "status": "Not registered",
+      "admin": "unknown",
       "registered": "false",
-      "capable": "false"
+      "capable": "false",
+      "recommendation": "Register Microsoft Authenticator or a passkey and confirm it works."
     }
   ],
   "rowKeys": [
+    "z.admin@contoso.example",
     "b@contoso.example",
     "c@contoso.example"
   ]

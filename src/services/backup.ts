@@ -11,6 +11,9 @@ import { addOrReplaceJob, removeAutomationPolicy, removeJob, rescheduleAll } fro
 import { ValidationError } from "@/lib/errors";
 import type { Alert, AutomationPolicy, Job, MaintenanceWindow, ProtectedPrincipal, Settings } from "@/db/schema";
 import { organizationLogoSchema, protectedPrincipalsSchema } from "@/lib/validation";
+import { auditDao } from "@/db/dao/audit";
+import { getReport } from "@/services/reports/registry";
+import { CATALOG_REMOVAL_ACTION, migrateSavedReport, removedAutomation, removedReport } from "@/lib/removed-catalog";
 
 /**
  * What a bundle exported before Alerts carried instead (DESIGN.md → Alerts): per-job and
@@ -176,7 +179,16 @@ export interface ImportPreviewItem {
 }
 
 export interface ImportPreviewJob extends ImportPreviewItem {
+  /** The report the job will run after import (a deleted report's replacement, see `catalog`). */
   reportType: string;
+  /**
+   * moved: the bundle names a deleted report, and the job moves to its replacement.
+   * removed: the bundle names a deleted report with no replacement, so the job stays paused.
+   * unknown: the report is not in this catalog at all, so the job stays paused.
+   */
+  catalog?: "moved" | "removed" | "unknown";
+  /** The report the bundle names, when `catalog` says it changed or is missing. */
+  bundleReportType?: string;
   /** True when the job carries a schedule (preset or cron) that would fire once activated. */
   scheduled: boolean;
   /** Status in the bundle. */
@@ -211,7 +223,19 @@ function hasSchedule(j: Job): boolean {
   return j.scheduleType === "cron" ? !!j.cronExpression : !!j.schedulePreset;
 }
 
+/** The job's report and params after import: a deleted report moves to its replacement. */
+function importedReport(j: Job): { reportType: string; params: Record<string, unknown>; catalog?: ImportPreviewJob["catalog"] } {
+  const params = j.params && typeof j.params === "object" && !Array.isArray(j.params) ? j.params : {};
+  const m = migrateSavedReport(j.reportType, params);
+  if (m.change === "moved") return { reportType: m.reportType, params: m.params, catalog: "moved" };
+  if (m.change === "paused") return { reportType: m.reportType, params: m.params, catalog: "removed" };
+  return getReport(m.reportType) ? { reportType: m.reportType, params: m.params } : { reportType: m.reportType, params: m.params, catalog: "unknown" };
+}
+
+/** A job whose report is not in this catalog always lands paused: switched on, it could only fail. */
 function importedStatus(j: Job, activate: boolean): Job["status"] {
+  const c = importedReport(j).catalog;
+  if (c === "removed" || c === "unknown") return "disabled";
   return activate && j.status !== "disabled" ? "active" : "disabled";
 }
 
@@ -251,6 +275,30 @@ function withoutLegacy<T extends LegacyRecipients>(row: T): Omit<T, keyof Legacy
   return rest;
 }
 
+/**
+ * The Activity event migration 0040 writes, for a job or policy an import moved or
+ * paused because its catalog item was deleted (a bundle exported before the deletion).
+ */
+function recordRemoval(kind: "report" | "automation", id: string, name: string, removedId: string): void {
+  const removed = kind === "report" ? removedReport(removedId) : removedAutomation(removedId);
+  if (!removed) return;
+  auditDao.record({
+    action: CATALOG_REMOVAL_ACTION,
+    outcome: removed.replacement ? "success" : "partial",
+    detail: {
+      kind,
+      ...(kind === "report" ? { jobId: id } : { policyId: id }),
+      name,
+      removedId,
+      removedName: removed.name,
+      replacementId: removed.replacement?.id ?? null,
+      replacementName: removed.replacement?.name ?? null,
+      change: removed.replacement ? "moved" : "paused",
+      source: "import",
+    },
+  });
+}
+
 /** Dry run (H6): validate the bundle and describe what an import would do. Writes nothing. */
 export function previewImport(payload: unknown, opts: { activate?: boolean } = {}): ImportPreview {
   assertValid(payload);
@@ -259,13 +307,17 @@ export function previewImport(payload: unknown, opts: { activate?: boolean } = {
   const existingAlerts = new Set(alertsDao.list().map((a) => a.id));
   const existingWindows = new Set(maintenanceWindowsDao.list().map((w) => w.id));
   const jobs = summarize(payload.jobs, (id) => existingJobs.has(id));
-  const jobItems: ImportPreviewJob[] = payload.jobs.map((j, i) => ({
-    ...jobs.items[i],
-    reportType: j.reportType,
-    scheduled: hasSchedule(j),
-    bundleStatus: j.status === "disabled" ? "disabled" : "active",
-    importedStatus: importedStatus(j, activate),
-  }));
+  const jobItems: ImportPreviewJob[] = payload.jobs.map((j, i) => {
+    const target = importedReport(j);
+    return {
+      ...jobs.items[i],
+      reportType: target.reportType,
+      ...(target.catalog ? { catalog: target.catalog, bundleReportType: j.reportType } : {}),
+      scheduled: hasSchedule(j),
+      bundleStatus: j.status === "disabled" ? "disabled" : "active",
+      importedStatus: importedStatus(j, activate),
+    };
+  });
   const status = integrationsDao.findByProvider("microsoft365")?.status ?? "disconnected";
   return {
     exportedAt: typeof payload.exportedAt === "string" ? payload.exportedAt : null,
@@ -328,10 +380,12 @@ export function importBackup(
     let jobs = 0;
     let pausedJobs = 0;
     for (const j of payload.jobs) {
-      const row = { ...withoutLegacy(j), status: importedStatus(j, activate) };
+      const target = importedReport(j);
+      const row = { ...withoutLegacy(j), reportType: target.reportType, params: target.params, status: importedStatus(j, activate) };
       if (row.status === "disabled") pausedJobs++;
       if (existingJobs.has(j.id)) jobsDao.update(j.id, row);
       else jobsDao.create(row);
+      if (target.catalog === "moved" || target.catalog === "removed") recordRemoval("report", j.id, j.name, j.reportType);
       jobs++;
     }
     let windows = 0;
@@ -345,6 +399,7 @@ export function importBackup(
       const row = { ...withoutLegacy(p), status: "disabled" as const, mode: "audit" as const };
       if (existingPolicies.has(p.id)) automationPoliciesDao.update(p.id, row);
       else automationPoliciesDao.create(row);
+      if (removedAutomation(p.automationType)) recordRemoval("automation", p.id, p.name, p.automationType);
       automationPolicies++;
     }
     // Alerts last: they name the jobs and policies above. A name already used by another alert gets " (imported)".

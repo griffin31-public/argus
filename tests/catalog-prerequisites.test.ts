@@ -44,7 +44,6 @@ describe("licence prerequisites", () => {
     "risky-users": /P2/,
     "risk-detections": /P1|P2/,
     "risky-service-principals": /Workload ID/,
-    "sp-risk-detections": /Workload ID/,
     "conditional-access-failures": /P1/,
     "sign-in-anomalies": /P1/,
     "sp-sign-ins": /P1/,

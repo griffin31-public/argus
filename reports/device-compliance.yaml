@@ -1,15 +1,15 @@
 id: device-compliance
-version: 1.1.0
+version: 1.2.0
 title: Device Compliance (Intune)
-summary: Intune managed-device compliance by reported state, with OS version and last sync for noncompliant devices. Other states are not treated as noncompliant.
+summary: "Intune managed devices that are noncompliant, in their grace period, in conflict or in error, each with the signals Intune reports on the device (encryption off, jailbroken, a reported threat, no recent check-in) and a fix for its state. The count is noncompliant devices only. The failing policy setting itself needs DeviceManagementConfiguration.Read.All, which this report does not request: open the device's Device compliance page in Intune to see it."
 category: infrastructure
 service: Microsoft Intune
 icon: intune
 dataSource: graph-v1
 metrics:
   - Non-compliant devices
-  - OS breakdown
-  - Last sync age
+  - Devices in grace period
+  - Signals and fix per device
 permissions:
   - DeviceManagementManagedDevices.Read.All
 prerequisites:
@@ -23,12 +23,49 @@ tags:
 graph:
   path: /deviceManagement/managedDevices
   top: 999
-  select: [id, deviceName, complianceState, operatingSystem, osVersion, lastSyncDateTime]
+  # The device's own security properties hint at why it fails; the per-policy setting states
+  # (deviceCompliancePolicyStates) need a scope this report does not have.
+  select: [id, deviceName, userPrincipalName, complianceState, complianceGracePeriodExpirationDateTime, operatingSystem, osVersion, lastSyncDateTime, isEncrypted, jailBroken, partnerReportedThreatState]
+derive:
+  - { key: daysSinceSync, ageDays: lastSyncDateTime }
+  - { key: graceEnds, field: complianceGracePeriodExpirationDateTime, format: date }
+  - key: notEncrypted
+    cases:
+      - { when: [{ field: isEncrypted, equals: false }], value: true }
+      - { else: true, value: false }
+  - key: jailbroken
+    cases:
+      - { when: [{ field: jailBroken, equals: "true", ignoreCase: true }], value: true }
+      - { else: true, value: false }
+  - key: threat
+    cases:
+      - { when: [{ field: partnerReportedThreatState, in: [lowSeverity, mediumSeverity, highSeverity, compromised] }], value: true }
+      - { else: true, value: false }
+  # The threat-defence app is set up but not reporting: a policy that requires a threat level can't be met.
+  - key: threatAppSilent
+    cases:
+      - { when: [{ field: partnerReportedThreatState, in: [unresponsive, deactivated, misconfigured] }], value: true }
+      - { else: true, value: false }
+  - key: stale
+    cases:
+      - { when: [{ field: daysSinceSync, greaterThan: 30 }], value: true }
+      - { else: true, value: false }
+  # Riskiest first: noncompliant is blocked by Conditional Access now, grace period soon.
+  - key: stateOrder
+    cases:
+      - { when: [{ field: complianceState, equals: noncompliant }], value: 4 }
+      - { when: [{ field: complianceState, equals: inGracePeriod }], value: 3 }
+      - { when: [{ field: complianceState, equals: error }], value: 2 }
+      - { else: true, value: 1 }
 where:
-  - { field: complianceState, equals: noncompliant }
+  - { field: complianceState, in: [noncompliant, inGracePeriod, conflict, error] }
+count: nonCompliant
 stats:
   totalDevices: { count: all }
-  nonCompliant: { count: matched }
+  nonCompliant: { count: all, where: [{ field: complianceState, equals: noncompliant }] }
+  inGracePeriod: { count: all, where: [{ field: complianceState, equals: inGracePeriod }] }
+  conflictOrError: { count: all, where: [{ field: complianceState, in: [conflict, error] }] }
+  notEncrypted: { count: matched, where: [{ field: notEncrypted, equals: true }] }
   compliant: { count: all, where: [{ field: complianceState, equals: compliant }] }
   unknownCompliance: { count: all, where: [{ any: [{ field: complianceState, isEmpty: true }, { field: complianceState, in: [unknown, unknownFutureValue] }] }] }
   otherCompliance: { count: all, where: [{ field: complianceState, notEmpty: true }, { field: complianceState, notIn: [compliant, noncompliant, unknown, unknownFutureValue] }] }
@@ -36,22 +73,69 @@ stats:
 columns:
   - { key: id, field: id }
   - { key: device, field: deviceName, default: "—" }
+  - { key: user, field: userPrincipalName, default: "—", defaultOnEmpty: true }
   - { key: os, template: "{{operatingSystem|?}} {{osVersion|}}", format: trim }
-  - { key: state, field: complianceState, default: unknown }
+  - key: state
+    cases:
+      - { when: [{ field: complianceState, equals: noncompliant }], value: Noncompliant }
+      - { when: [{ field: complianceState, equals: inGracePeriod }], value: In grace period }
+      - { when: [{ field: complianceState, equals: conflict }], value: Conflict }
+      - { when: [{ field: complianceState, equals: error }], value: Error }
+    default: unknown
+  - key: graceEnds
+    cases:
+      - { when: [{ field: complianceState, equals: inGracePeriod }], field: graceEnds }
+    default: "—"
+  # What Intune reports on the device itself. It is a likely cause, not the policy's verdict.
+  - key: signals
+    parts:
+      items:
+        - { when: [{ field: notEncrypted, equals: true }], value: Storage not encrypted }
+        - { when: [{ field: jailbroken, equals: true }], value: Jailbroken or rooted }
+        - { when: [{ field: threat, equals: true }], template: "Threat reported ({{partnerReportedThreatState}})" }
+        - { when: [{ field: threatAppSilent, equals: true }], template: "Threat-defence app not reporting ({{partnerReportedThreatState}})" }
+        - { when: [{ field: stale, equals: true }], template: "No check-in for {{daysSinceSync}} days" }
+      separator: "; "
+    default: None reported on the device
   - { key: lastSync, field: lastSyncDateTime, format: datetime, default: unknown }
-  - { key: daysSinceSync, ageDays: lastSyncDateTime, default: unknown }
+  - { key: daysSinceSync, field: daysSinceSync, default: unknown }
+  - key: fix
+    cases:
+      - when: [{ field: complianceState, equals: conflict }]
+        value: "Two compliance policies give this device different results for the same setting. Review the policies assigned to it and remove the overlap."
+      - when: [{ field: complianceState, equals: error }]
+        value: "Intune could not evaluate compliance. Sync the device; if the error stays, check Devices > this device > Device compliance in Intune."
+      - when: [{ any: [{ field: notEncrypted, equals: true }, { field: jailbroken, equals: true }, { field: threat, equals: true }, { field: threatAppSilent, equals: true }, { field: stale, equals: true }] }]
+        parts:
+          items:
+            - { when: [{ field: jailbroken, equals: true }], value: "Treat the device as untrusted: retire or wipe it and enrol a clean one." }
+            - { when: [{ field: threat, equals: true }], value: "Investigate the threat in Microsoft Defender (or the partner console) and remediate it." }
+            - { when: [{ field: notEncrypted, equals: true }], value: "Turn on device encryption (BitLocker, FileVault or the platform's own) or assign an encryption policy." }
+            - { when: [{ field: threatAppSilent, equals: true }], value: "Make sure the threat-defence app is installed, signed in and connected on the device." }
+            - { when: [{ field: stale, equals: true }], value: "Confirm the device is still in use; retire it in Intune if it is lost or replaced." }
+            - { when: [{ field: complianceState, equals: inGracePeriod }], template: "[[Fix it before {{graceEnds}}, when it becomes noncompliant.]]" }
+            - { value: "Then sync the device and check Device compliance in Intune for any other failing setting." }
+          separator: " "
+      - when: [{ field: complianceState, equals: inGracePeriod }]
+        value: "Not blocked yet. Open Devices > this device > Device compliance in Intune to see the failing setting and fix it before the grace period ends."
+      - else: true
+        value: "Open Devices > this device > Device compliance in Intune to see which setting failed, fix it on the device, then sync."
 rowKey: "{{id}}"
 display:
-  # Oldest sync first: a noncompliant device that has not reported in a long time needs attention before a fresh one.
-  sort: [{ field: lastSyncDateTime }]
+  # Noncompliant first, then grace period; within a state, the oldest sync first.
+  sort: [{ field: stateOrder, desc: true }, { field: lastSyncDateTime }]
 
 fixture:
   value:
     - id: dev-1
       deviceName: CORP-LAPTOP-042
+      userPrincipalName: alex@contoso.com
       complianceState: noncompliant
       operatingSystem: Windows
       osVersion: 10.0.22631
       lastSyncDateTime: '2026-11-24T09:00:00Z'
-    - { id: dev-2, deviceName: CORP-LAPTOP-042, complianceState: inGracePeriod }
+      isEncrypted: false
+      jailBroken: Unknown
+      partnerReportedThreatState: unknown
+    - { id: dev-2, deviceName: CORP-LAPTOP-042, complianceState: inGracePeriod, complianceGracePeriodExpirationDateTime: '2026-12-01T00:00:00Z' }
     - { id: dev-3, deviceName: Unknown state }

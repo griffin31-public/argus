@@ -1,7 +1,7 @@
-import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { lstatSync, chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { getEnv } from "@/config/env";
-import { getRawDb } from "@/db/client";
+import { getRawDb, openSnapshot } from "@/db/client";
 
 /**
  * Whole-database snapshots (review finding 1).
@@ -90,6 +90,18 @@ export function createDbBackup(reason: BackupReason, now: Date = new Date()): Ba
   // VACUUM INTO takes a string literal, not a bound parameter.
   getRawDb().exec(`VACUUM INTO '${path.replace(/'/gu, "''")}'`);
   chmodSync(path, 0o600);
+  verifySnapshot(path);
   const removed = rotateBackups(reason, keepFor(reason), dir);
   return { path, bytes: statSync(path).size, removed };
+}
+
+/** Never let a broken new copy displace a known-good backup. */
+export function verifySnapshot(path: string): void {
+  const st = lstatSync(path);
+  if (!st.isFile() || !st.size || (st.mode & 0o077)) throw Error("Not a private database snapshot");
+  const db = openSnapshot(path);
+  try {
+    if (db.query("PRAGMA integrity_check").values()[0]?.[0] !== "ok" || db.query("PRAGMA foreign_key_check").get() ||
+        !db.query("SELECT 1 FROM __drizzle_migrations LIMIT 1").get()) throw Error("Invalid database snapshot");
+  } finally { db.close(); }
 }

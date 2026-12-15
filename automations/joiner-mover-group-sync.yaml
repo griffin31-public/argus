@@ -1,7 +1,7 @@
 id: joiner-mover-group-sync
-version: 1.0.0
+version: 1.1.0
 title: Joiner / Mover Group Sync
-summary: "Keeps assigned cloud groups in sync with HR attributes (department, jobTitle, company, office, country, employeeType). Adds joiners/movers and, optionally, removes users who no longer match. No Entra P1 dynamic groups needed."
+summary: "Keeps assigned cloud groups in sync with HR attributes (department, jobTitle, company, office, country, employeeType). Adds joiners/movers and, optionally, removes users who no longer match; with removal off, they are listed for review. No Entra P1 dynamic groups needed."
 category: governance
 riskLevel: medium
 service: Microsoft Entra ID
@@ -22,7 +22,7 @@ params:
   - key: removeNonMatching
     label: Remove Users Who No Longer Match (Movers/Leavers)
     type: boolean
-    description: Also remove group members whose attribute no longer matches. Off (default) = add-only.
+    description: Also remove group members whose attribute no longer matches. Off (default) = add-only, and members who no longer match are listed as report-only lines.
     defaultValue: false
   - key: excludedUserUpns
     label: Excluded User UPNs
@@ -171,8 +171,22 @@ plan:
         body: { "@odata.id": "https://graph.microsoft.com/v1.0/directoryObjects/{{item.id}}" }
         description: 'Re-add "{{item.label}}" to group "{{groupName}}"'
       meta: { groupId: "{{value}}", op: remove }
+    # Removal off: movers keep their old access, so show them instead of staying silent.
+    - forEach: leavers
+      when: [{ field: input.removeStale, falsy: true }]
+      reportOnly: true
+      targetType: user
+      targetId: "{{item.id}}"
+      targetLabel: "{{item.label}}"
+      actionType: report_group_member_no_longer_matches
+      reason: 'Member of "{{groupName}}" but no longer matches {{rulesText}}. Argus did not remove it because Remove Users Who No Longer Match is off: remove the member by hand, or turn removal on.'
+      beforeState: { groupId: "{{value}}", groupName: "{{groupName}}", member: true }
+      rollback: null
   evaluated: lists.users
   summary:
+    cases:
+      - when: [{ field: "byType.report_group_member_no_longer_matches", atLeast: 1 }]
+        text: "{{byType.add_group_member|0}} member(s) to add across {{counts.groupIds}} group(s); {{byType.report_group_member_no_longer_matches|0}} member(s) no longer match a rule and keep their access (removal is off), listed for review."
     some: "{{count}} membership change(s) across {{counts.groupIds}} group(s)."
     none: "All {{counts.groupIds}} rule group(s) are in sync."
 apply:

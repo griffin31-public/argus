@@ -281,6 +281,13 @@
       "when": 1797185957866,
       "tag": "0039_alert_review",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1797249289453,
+      "tag": "0040_remove_retired_catalog",
+      "breakpoints": true
     }
   ]
 }

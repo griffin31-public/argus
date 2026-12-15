@@ -1,7 +1,7 @@
 import type { UpdateCheckResult } from "@/db/schema";
 import { buildInfo, type BuildInfo } from "./build-info";
 import { lastUpdateCheck, updateCheckAllowed, updateCheckEnabled } from "./check";
-import { readUpdateStatus, readUpdater, updateRequested, type UpdateRunStatus } from "./host";
+import { readUpdateStatus, readUpdater, pendingState, type UpdateRunStatus } from "./host";
 
 /** Why the panel shows the command instead of Update now. */
 export type UpdateBlock =
@@ -10,6 +10,9 @@ export type UpdateBlock =
   | "not-checked"
   | "up-to-date"
   | "custom"
+  | "manual-bridge"
+  | "request-stale"
+  | "incomplete"
   | "unreachable"
   | "truncated"
   | "branch"
@@ -50,8 +53,13 @@ export function updateView(isAdmin: boolean): UpdateView {
   const last = cached && cached.commit === build.commit ? cached : null;
   const updater = { installed: readUpdater().installed };
   const status = readUpdateStatus();
-  const requested = updateRequested();
-  const block = blockReason({ build, enabled, last, updater, status, requested });
+  const pending = pendingState();
+  const requested = pending === "pending";
+  const initial =
+    status?.state !== "running" && (pending === "expired" || pending === "invalid")
+      ? "request-stale"
+      : blockReason({ build, enabled, last, updater, status, requested });
+  const block = (!initial || initial === "no-updater") && !last?.managedPath ? "manual-bridge" : initial;
   return {
     build,
     admin: true,
@@ -79,6 +87,7 @@ export function blockReason(v: {
   if (v.last.state === "up-to-date") return "up-to-date";
   if (v.last.state === "custom") return "custom";
   if (v.last.state === "unreachable") return "unreachable";
+  if (v.last.state === "incomplete") return "incomplete";
   if (v.last.truncated) return "truncated";
   if (!followsMain(v.build.branch)) return "branch";
   if (!v.updater.installed) return "no-updater";

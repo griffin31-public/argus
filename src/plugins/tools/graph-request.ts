@@ -29,8 +29,8 @@ export const graphQuerySchema = z
 export type GraphQuery = z.infer<typeof graphQuerySchema>;
 
 /**
- * A request an operator types into the job (Manual Graph Query): each key names
- * the job parameter that holds it. Only for built-in reports.
+ * A request an operator types into the job: each key names the job parameter that
+ * holds it. Only for built-in reports (no built-in report uses it today).
  */
 export const graphFromParamsSchema = z
   .object({
@@ -71,7 +71,7 @@ function assertOptionText(name: "filter" | "select", value: string): void {
   if (/[&#?]|:\/\//.test(value)) throw new Error(`The ${name} parameter can't contain &, #, ? or a URL`);
 }
 
-/** Build the request from job parameters (Manual Graph Query). */
+/** Build the request from job parameters (`graphFromParams`). */
 export function buildGraphPathFromParams(spec: z.infer<typeof graphFromParamsSchema>, params: Record<string, unknown>): string {
   const text = (k?: string) => (k && typeof params[k] === "string" ? (params[k] as string) : "");
   const endpoint = text(spec.path).trim();

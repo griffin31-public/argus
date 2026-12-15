@@ -2,60 +2,95 @@
   "requests": [
     "GET /beta/auditLogs/signIns?$top=500&$filter=(createdDateTime ge 2026-06-14T12:00:00Z and createdDateTime le 2026-06-15T12:00:00Z) and signInEventTypes/any(t:t eq 'servicePrincipal')"
   ],
-  "count": 4,
+  "count": 7,
   "variables": {
-    "totalSignIns": 4,
-    "failed": 2,
+    "totalSignIns": 9,
+    "failed": 7,
     "unknown": 1,
-    "distinctApps": 2,
-    "failedApps": 2
+    "distinctApps": 4,
+    "failedApps": 4,
+    "errorCodes": "7000215: 2, 7000222: 1, 99999: 1, 12345: 1, 700016: 2"
   },
   "rows": [
     {
-      "id": "sps-1",
-      "app": "Payroll Connector",
+      "app": "Payroll Connector (app-1)",
       "servicePrincipalId": "sp-1",
-      "ipAddress": "203.0.113.9",
-      "created": "2026-06-14 12:00:00Z",
-      "result": "success",
-      "errorCode": 0,
-      "failureReason": "—"
-    },
-    {
-      "id": "sps-2",
-      "app": "Payroll Connector",
-      "servicePrincipalId": "sp-1",
-      "ipAddress": "203.0.113.9",
-      "created": "2026-06-13 12:00:00Z",
-      "result": "failed",
       "errorCode": 7000215,
-      "failureReason": "Invalid client secret provided"
+      "attempts": 2,
+      "lastAttempt": "2026-06-15 07:12",
+      "resource": "Microsoft Graph",
+      "credential": "clientSecret (key key-1)",
+      "ip": "203.0.113.9",
+      "reason": "Invalid client secret",
+      "recommendation": "The app sends a wrong secret (often the secret ID instead of its value, or a deleted secret). Update the app's configuration with a current secret."
     },
     {
-      "id": "sps-3",
       "app": "Backup Bot",
       "servicePrincipalId": "sp-2",
-      "ipAddress": "—",
-      "created": "2026-06-12 12:00:00Z",
-      "result": "failed",
       "errorCode": 7000222,
-      "failureReason": "—"
+      "attempts": 1,
+      "lastAttempt": "2026-06-15 02:24",
+      "resource": "—",
+      "credential": "certificate",
+      "ip": "—",
+      "reason": "Client secret expired",
+      "recommendation": "Add a new secret, switch the app to it, then remove the expired one."
     },
     {
-      "id": "sps-4",
-      "app": "—",
+      "app": "app-only",
+      "servicePrincipalId": "sp-3",
+      "errorCode": 99999,
+      "attempts": 1,
+      "lastAttempt": "2026-06-15 00:00",
+      "resource": "—",
+      "credential": "—",
+      "ip": "—",
+      "reason": "Something odd happened",
+      "recommendation": "Look up this error code in the Entra sign-in logs (Service principal sign-ins) and check the app's credentials."
+    },
+    {
+      "app": "sp-4",
+      "servicePrincipalId": "sp-4",
+      "errorCode": 12345,
+      "attempts": 1,
+      "lastAttempt": "2026-06-14 21:36",
+      "resource": "—",
+      "credential": "—",
+      "ip": "—",
+      "reason": "Sign-in failed (error 12345)",
+      "recommendation": "Look up this error code in the Entra sign-in logs (Service principal sign-ins) and check the app's credentials."
+    },
+    {
+      "app": "app-foreign-1",
       "servicePrincipalId": "—",
-      "ipAddress": "—",
-      "created": "—",
-      "result": "unknown",
-      "errorCode": "—",
-      "failureReason": "—"
+      "errorCode": 700016,
+      "attempts": 1,
+      "lastAttempt": "2026-06-14 19:12",
+      "resource": "—",
+      "credential": "—",
+      "ip": "—",
+      "reason": "App not found in this tenant",
+      "recommendation": "Something signs in with an app ID that isn't here (deleted app or wrong tenant). Find the caller from the IP and stop it or fix its configuration."
+    },
+    {
+      "app": "app-foreign-2",
+      "servicePrincipalId": "—",
+      "errorCode": 700016,
+      "attempts": 1,
+      "lastAttempt": "2026-06-14 16:48",
+      "resource": "—",
+      "credential": "—",
+      "ip": "—",
+      "reason": "App not found in this tenant",
+      "recommendation": "Something signs in with an app ID that isn't here (deleted app or wrong tenant). Find the caller from the IP and stop it or fix its configuration."
     }
   ],
   "rowKeys": [
-    "sps-1",
-    "sps-2",
-    "sps-3",
-    "sps-4"
+    "sp-1|Payroll Connector (app-1)|7000215",
+    "sp-2|Backup Bot|7000222",
+    "sp-3|app-only|99999",
+    "sp-4|sp-4|12345",
+    "—|app-foreign-1|700016",
+    "—|app-foreign-2|700016"
   ]
 }

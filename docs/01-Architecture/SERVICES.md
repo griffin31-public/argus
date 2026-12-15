@@ -11,10 +11,10 @@ so tests inject fakes and production uses the live implementations (`live…`).
 
 | Area | Files | What it does |
 |---|---|---|
-| Reports | `reports/` | Registry for the 26 built-in YAML reports (root `reports/*.yaml`, loaded by `src/plugins/yaml-reports.ts`), community reports (`community-reports/`) and runtime `data/plugins` files; all three compile into the same shared-tools pipeline (`buildReportRuntime`); `plugin-contract.ts` is the CI contract |
+| Reports | `reports/` | Registry for the 20 built-in YAML reports (root `reports/*.yaml`, loaded by `src/plugins/yaml-reports.ts`), community reports (`community-reports/`) and runtime `data/plugins` files; all three compile into the same shared-tools pipeline (`buildReportRuntime`); `plugin-contract.ts` is the CI contract |
 | Report engine | `report-engine/` | conditions (`conditions.ts`), baselines, row diff, and built-in Markdown/email rendering |
 | Executor | `executor.ts` | one report run: fetch → baseline → condition → render → deliver → store |
-| Automations | `automations/` | 19 automations in `catalog/`, `engine.ts` (plan, circuit breaker, enforce, rollback), `contract.ts`, `provision.ts`, `safety.ts` |
+| Automations | `automations/` | 18 automations in `catalog/`, `engine.ts` (plan, circuit breaker, enforce, rollback), `contract.ts`, `provision.ts`, `safety.ts` |
 | AI investigations | `agents/`, `ai/` | `agents/runner.ts` runs one investigation with read-only tools (`tools.ts`); `ai/` holds providers, model connections and live model lists |
 | Run queue | `run-queue.ts` | enqueue a run (one queued or running per target), wait for its result, detect writes from the other process |
 | Worker | `worker.ts` | claims queued rows with a 30-second lease renewed every 10 seconds, runs them within the concurrency caps, retries lost runs with backoff |

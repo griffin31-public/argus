@@ -32,3 +32,40 @@ describe("sign-in-anomalies summarize", () => {
     expect(weird?.reason).toBe("Sign-in failed (error 99999)");
   });
 });
+
+describe("sign-in-anomalies legacy clients", () => {
+  const rows: SignIn[] = [
+    { id: "1", userPrincipalName: "a@x", appDisplayName: "Exchange", appId: "exo", clientAppUsed: "IMAP4", status: { errorCode: 0 }, createdDateTime: "2026-06-16T05:00:00Z" },
+    { id: "2", userPrincipalName: "a@x", appDisplayName: "Exchange", appId: "exo", clientAppUsed: "IMAP4", status: { errorCode: 0 }, createdDateTime: "2026-06-16T07:00:00Z" },
+    { id: "3", userPrincipalName: "a@x", appDisplayName: "Exchange", appId: "exo", clientAppUsed: "Authenticated SMTP", status: { errorCode: 0 }, createdDateTime: "2026-06-16T06:00:00Z" },
+    { id: "4", userPrincipalName: "b@x", appDisplayName: "Exchange", appId: "exo", clientAppUsed: "POP3", status: { errorCode: 50126 }, createdDateTime: "2026-06-16T08:00:00Z" },
+    { id: "5", userPrincipalName: "c@x", appDisplayName: "Teams", clientAppUsed: "Browser", status: { errorCode: 0 }, createdDateTime: "2026-06-16T09:00:00Z" },
+  ];
+
+  test("lists legacy sign-ins per user and protocol with the block-legacy fix", () => {
+    const s = signInAnomaliesReport.summarize(rows);
+    // The main number is still failed sign-ins only.
+    expect(s.count).toBe(1);
+    expect(s.variables.failedSignIns).toBe(1);
+    expect(s.variables.legacyAuthSignIns).toBe(4);
+    expect(s.variables.usersWithFailures).toBe("b@x");
+    const legacy = (s.rows ?? []).filter((r) => r.status === "Legacy client");
+    expect(legacy.map((r) => [r.user, r.protocol, r.attempts])).toEqual([
+      ["a@x", "imap4", 2],
+      ["a@x", "authenticated smtp", 1],
+    ]);
+    for (const r of legacy) expect(r.recommendation).toBe("Block legacy authentication with a Conditional Access policy.");
+    expect(String(legacy[0].date)).toContain("2026-06-16 07:00");
+    // Same user and app, two protocols: two row keys.
+    const keys = legacy.map((r) => signInAnomaliesReport.rowKey!(r));
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  test("a failed legacy sign-in stays a failure row, keeps its key and adds the legacy fix", () => {
+    const failed = (signInAnomaliesReport.summarize(rows).rows ?? []).find((r) => r.user === "b@x");
+    expect(failed).toMatchObject({ status: "Failed", errorCode: 50126, client: "pop3", reason: "Wrong username or password" });
+    expect(failed?.protocol).toBeUndefined();
+    expect(String(failed?.recommendation)).toEndWith("Also block legacy authentication with a Conditional Access policy.");
+    expect(signInAnomaliesReport.rowKey!(failed!)).toBe("b@x|Exchange (exo)|50126");
+  });
+});

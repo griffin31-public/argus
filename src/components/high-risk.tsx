@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 /**
- * The one marker for Tier-0 Graph permissions (they let an app give itself or anyone more
+ * The one marker for high-risk Graph permissions (they let an app give itself or anyone more
  * access). Every screen that flags them uses this badge and, for the longer warning, HighRiskNote.
  */
 export function HighRiskBadge({ className }: { className?: string }) {

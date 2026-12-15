@@ -1,6 +1,17 @@
 {
   "v1.0": {
     "types": {
+      "AppRoleAssignment": {
+        "appRoleId": "string",
+        "createdDateTime": "string",
+        "deletedDateTime": "string",
+        "id": "string",
+        "principalDisplayName": "string",
+        "principalId": "string",
+        "principalType": "string",
+        "resourceDisplayName": "string",
+        "resourceId": "string"
+      },
       "Application": {
         "addIns": "array",
         "api": "object",
@@ -487,6 +498,28 @@
         "id": "string",
         "licensedUserCount": "number",
         "maxScore": "number",
+        "vendorInformation": "object"
+      },
+      "SecureScoreControlProfile": {
+        "actionType": "string",
+        "actionUrl": "string",
+        "azureTenantId": "string",
+        "complianceInformation": "array",
+        "controlCategory": "string",
+        "controlStateUpdates": "array",
+        "deprecated": "boolean",
+        "id": "string",
+        "implementationCost": "string",
+        "lastModifiedDateTime": "string",
+        "maxScore": "number",
+        "rank": "number",
+        "remediation": "string",
+        "remediationImpact": "string",
+        "service": "string",
+        "threats": "array",
+        "tier": "string",
+        "title": "string",
+        "userImpact": "string",
         "vendorInformation": "object"
       },
       "SecurityNamespace.Alert": {
@@ -1220,6 +1253,17 @@
   },
   "beta": {
     "types": {
+      "AppRoleAssignment": {
+        "appRoleId": "string",
+        "creationTimestamp": "string",
+        "deletedDateTime": "string",
+        "id": "string",
+        "principalDisplayName": "string",
+        "principalId": "string",
+        "principalType": "string",
+        "resourceDisplayName": "string",
+        "resourceId": "string"
+      },
       "Application": {
         "api": "object",
         "appId": "string",
@@ -1798,6 +1842,28 @@
         "id": "string",
         "licensedUserCount": "number",
         "maxScore": "number",
+        "vendorInformation": "object"
+      },
+      "SecureScoreControlProfile": {
+        "actionType": "string",
+        "actionUrl": "string",
+        "azureTenantId": "string",
+        "complianceInformation": "array",
+        "controlCategory": "string",
+        "controlStateUpdates": "array",
+        "deprecated": "boolean",
+        "id": "string",
+        "implementationCost": "string",
+        "lastModifiedDateTime": "string",
+        "maxScore": "number",
+        "rank": "number",
+        "remediation": "string",
+        "remediationImpact": "string",
+        "service": "string",
+        "threats": "array",
+        "tier": "string",
+        "title": "string",
+        "userImpact": "string",
         "vendorInformation": "object"
       },
       "SecurityNamespace.Alert": {

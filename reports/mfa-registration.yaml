@@ -1,7 +1,7 @@
 id: mfa-registration
-version: 1.1.0
+version: 1.2.0
 title: MFA Registration Status
-summary: MFA registration and capability for member users in the authentication methods registration report; guests are left out. Neither metric shows MFA enforcement or bypass.
+summary: MFA registration and capability for member users in the authentication methods registration report; guests are left out. Users without MFA are listed with a fix, admins first. Neither metric shows MFA enforcement or bypass.
 category: identity
 service: Microsoft Entra ID
 icon: entra
@@ -10,8 +10,11 @@ metrics:
   - MFA registration percentage
   - Unregistered users
   - MFA capability
+  - Admins without MFA
 permissions:
   - AuditLog.Read.All
+  # The join reads /users to leave disabled accounts out.
+  - User.Read.All
 prerequisites:
   - "Microsoft Entra ID P1 or P2 (authentication methods registration report)"
 schedule: weekly
@@ -38,6 +41,18 @@ join:
     - { key: accountEnabled, field: other.accountEnabled, default: true }
 keep:
   - { field: accountEnabled, notEquals: false }
+derive:
+  - key: status
+    cases:
+      # isAdmin is the registration report's own flag: the user holds an admin role in the tenant.
+      - { when: [{ field: isMfaRegistered, equals: false }, { field: isAdmin, equals: true }], value: adminNotRegistered }
+      - { when: [{ field: isMfaRegistered, equals: false }], value: notRegistered }
+      - { when: [{ field: isMfaRegistered, equals: true }], value: registered }
+      - { else: true, value: unknown }
+  - key: riskOrder
+    cases:
+      - { when: [{ field: status, equals: adminNotRegistered }], value: 2 }
+      - { else: true, value: 1 }
 where:
   - { field: isMfaRegistered, equals: false }
 stats:
@@ -46,19 +61,38 @@ stats:
   capable: { count: all, where: [{ field: isMfaCapable, equals: true }] }
   unknownRegistration: { count: all, where: [{ field: isMfaRegistered, isEmpty: true }] }
   notRegistered: { count: matched }
+  adminsNotRegistered: { count: matched, where: [{ field: status, equals: adminNotRegistered }] }
   knownRegistration: { count: all, where: [{ field: isMfaRegistered, in: [true, false] }] }
   registeredPercent: { percent: [registered, knownRegistration] }
+display:
+  # Admins without MFA first: a stolen admin password with no second factor is the worst case here.
+  sort: [{ field: riskOrder, desc: true }, { field: userPrincipalName }]
 columns:
   - { key: user, field: userPrincipalName }
+  - key: status
+    cases:
+      - { when: [{ field: status, equals: adminNotRegistered }], value: Admin not registered }
+      - { else: true, value: Not registered }
+  - key: admin
+    cases:
+      - { when: [{ field: isAdmin, equals: true }], value: "yes" }
+      - { when: [{ field: isAdmin, equals: false }], value: "no" }
+      - { else: true, value: unknown }
   - { key: registered, field: isMfaRegistered, default: unknown }
   - { key: capable, field: isMfaCapable, default: unknown }
+  - key: recommendation
+    cases:
+      - { when: [{ field: status, equals: adminNotRegistered }], value: "Urgent: register Microsoft Authenticator or a passkey for this admin and confirm it works, then require MFA for admin roles with Conditional Access. For an emergency-access account, register a passkey (FIDO2) and store it securely." }
+      - { else: true, value: Register Microsoft Authenticator or a passkey and confirm it works. }
 rowKey: "{{user}}"
 
 fixture:
   value:
     - userPrincipalName: carol@contoso.com
+      isAdmin: false
       isMfaRegistered: false
       isMfaCapable: false
+    - { userPrincipalName: admin@contoso.com, isAdmin: true, isMfaRegistered: false, isMfaCapable: false }
     - { userPrincipalName: registered@example.test, isMfaRegistered: true, isMfaCapable: false }
     - { userPrincipalName: capable@example.test, isMfaRegistered: true, isMfaCapable: true }
     - { userPrincipalName: unknown@example.test }

@@ -4,6 +4,8 @@ import { loadDeclarativePlugins, type DeclarativePluginEntry, type QuarantinedPl
 import { loadCommunityReports, type CommunityReportEntry } from "@/plugins/community";
 import { compareBuiltinOrder } from "./builtin-order";
 import { loadYamlReports, type YamlReportEntry } from "@/plugins/yaml-reports";
+import { ValidationError } from "@/lib/errors";
+import { missingReportMessage } from "@/lib/removed-catalog";
 
 interface LoadedCatalog {
   reports: Map<string, ReportDefinition<object>>;
@@ -98,11 +100,20 @@ export function listReports(): ReportDefinition<object>[] {
 }
 
 /**
- * Reports offered for NEW jobs: everything registered except `hidden` retirees.
- * Saved jobs keep resolving through `getReport`; only creation surfaces use this.
+ * Refuse an unknown report for a new job, or for a job switched to it.
+ * `currentType` is the job's saved report: keeping it is always allowed.
  */
-export function listCatalogReports(): ReportDefinition<object>[] {
-  return listReports().filter((r) => !r.hidden);
+export function assertReportOfferable(reportType: string, currentType?: string): void {
+  if (reportType === currentType) return;
+  if (!getReport(reportType)) throw new ValidationError(missingReportMessage(reportType), { reportType: "Unknown report" });
+}
+
+/**
+ * Refuse switching a job on when its report is not in the catalog (deleted, or a
+ * bundle from another install): it could only fail. It may stay saved, paused.
+ */
+export function assertReportRunnable(reportType: string): void {
+  if (!getReport(reportType)) throw new ValidationError(missingReportMessage(reportType), { status: "Report not in the catalog" });
 }
 
 export function getQuarantinedPlugins(): QuarantinedPlugin[] {

@@ -1,14 +1,14 @@
 id: audit-log-summary
-version: 1.0.0
+version: 1.1.0
 title: Entra Directory Audit Summary
-summary: Microsoft Entra directory audit events from the last 24 hours (UTC), including user, role and policy changes. This is not the Purview Unified Audit Log.
+summary: "High-risk Microsoft Entra directory changes from the last 24 hours (UTC): admin role assignments, Conditional Access and sign-in policy changes, app credentials and consent, federation, domain and tenant-trust changes. Each row says why the change matters and what to check. All other directory events are only counted. This is not the Purview Unified Audit Log."
 category: infrastructure
 service: Microsoft Entra ID
 icon: entra
 dataSource: graph-v1
 metrics:
-  - Directory changes
-  - Activity breakdown
+  - High-risk directory changes
+  - Changes by risk area
   - Failed operations
 permissions:
   - AuditLog.Read.All
@@ -22,21 +22,94 @@ graph:
   path: /auditLogs/directoryAudits
   filter: "activityDateTime ge {{daysAgo:1}} and activityDateTime le {{now}}"
   top: 999
-count: all
+# High-risk activities, keyed by activityDisplayName in lower case (names from Microsoft's
+# "Microsoft Entra audit log categories and activities" reference). An activity not listed here is
+# counted but not shown. `order` ranks the rows: 5 = can hand over the tenant, 3 = worth a look.
+tables:
+  highRiskActivities:
+    "add member to role": { area: "Role assignment", order: 5, kind: roleAssignment }
+    "add scoped member to role": { area: "Role assignment", order: 5, kind: roleAssignment }
+    "add member to role outside of pim (permanent)": { area: "Role assignment", order: 5, kind: roleAssignment }
+    "add member to role in pim completed (permanent)": { area: "Role assignment", order: 5, kind: roleAssignment }
+    "add member to role in pim completed (timebound)": { area: "Role assignment", order: 5, kind: roleAssignment }
+    "add eligible member to role": { area: "Role assignment", order: 5, kind: roleAssignment }
+    "add eligible member to role in pim completed (permanent)": { area: "Role assignment", order: 5, kind: roleAssignment }
+    "add eligible member to role in pim completed (timebound)": { area: "Role assignment", order: 5, kind: roleAssignment }
+    "add conditional access policy": { area: "Conditional Access", order: 5, kind: conditionalAccess }
+    "update conditional access policy": { area: "Conditional Access", order: 5, kind: conditionalAccess }
+    "delete conditional access policy": { area: "Conditional Access", order: 5, kind: conditionalAccess }
+    "add named location": { area: "Conditional Access", order: 4, kind: namedLocation }
+    "update named location": { area: "Conditional Access", order: 4, kind: namedLocation }
+    "delete named location": { area: "Conditional Access", order: 4, kind: namedLocation }
+    "update security defaults": { area: "Sign-in policy", order: 5, kind: securityDefaults }
+    "authentication methods policy update": { area: "Sign-in policy", order: 4, kind: authMethods }
+    "update authorization policy": { area: "Sign-in policy", order: 4, kind: authorizationPolicy }
+    "disable strong authentication": { area: "Sign-in policy", order: 4, kind: perUserMfa }
+    "admin registered security info": { area: "Sign-in policy", order: 3, kind: adminSecurityInfo }
+    "add service principal credentials": { area: "App credential or consent", order: 5, kind: appCredential }
+    "update application – certificates and secrets management": { area: "App credential or consent", order: 5, kind: appCredential }
+    "consent to application": { area: "App credential or consent", order: 5, kind: consent }
+    "add delegated permission grant": { area: "App credential or consent", order: 4, kind: consent }
+    "add app role assignment to service principal": { area: "App credential or consent", order: 4, kind: appPermission }
+    "add owner to application": { area: "App credential or consent", order: 3, kind: appOwner }
+    "add owner to service principal": { area: "App credential or consent", order: 3, kind: appOwner }
+    "set federation settings on domain": { area: "Federation or domain", order: 5, kind: federation }
+    "set domain authentication": { area: "Federation or domain", order: 5, kind: domainAuthentication }
+    "add verified domain": { area: "Federation or domain", order: 3, kind: domainAdded }
+    "verify domain": { area: "Federation or domain", order: 3, kind: domainAdded }
+    "remove verified domain": { area: "Federation or domain", order: 3, kind: domainRemoved }
+    "add partner to company": { area: "Tenant trust", order: 4, kind: partner }
+    "add a partner to cross-tenant access setting": { area: "Tenant trust", order: 3, kind: crossTenant }
+    "update a partner cross-tenant access setting": { area: "Tenant trust", order: 3, kind: crossTenant }
+    "update the company default cross-tenant access setting": { area: "Tenant trust", order: 3, kind: crossTenant }
+  # Why each kind of change matters and what to check, shared by its activities above.
+  riskKinds:
+    roleAssignment: { why: "Admin roles grant control of the tenant; an unexpected assignment is a common way attackers keep access.", check: "Confirm the person and role were requested and approved, the assignment is time-bound (PIM) where possible, and the account has phishing-resistant MFA." }
+    conditionalAccess: { why: "Conditional Access decides who must use MFA or a compliant device; a changed, deleted or new policy can open a gap for every user.", check: "Review the policy's before/after values in the audit entry, confirm the change was planned, and check that no user, group or app was newly excluded." }
+    namedLocation: { why: "Named locations are trusted or blocked by Conditional Access; a new trusted range can let sign-ins skip MFA.", check: "Check the IP ranges or countries that were added or marked trusted and confirm they belong to your organisation." }
+    securityDefaults: { why: "Turning security defaults off removes baseline MFA for the tenant unless Conditional Access replaces it.", check: "Confirm Conditional Access policies now require MFA for all users and admins and block legacy authentication." }
+    authMethods: { why: "The authentication methods policy decides which sign-in methods users may register, including weaker ones such as SMS.", check: "Check which methods were turned on or off and for which groups; weaker methods should not be newly allowed." }
+    authorizationPolicy: { why: "The authorization policy controls tenant-wide defaults such as whether users may consent to apps or invite guests.", check: "Compare the old and new values, especially user consent, guest invites and default user permissions." }
+    perUserMfa: { why: "Per-user MFA was turned off for an account, which can leave it with password-only sign-in.", check: "Confirm the account is covered by a Conditional Access MFA policy instead, or turn MFA back on." }
+    adminSecurityInfo: { why: "An admin added a sign-in method to a user's account; an attacker with admin rights can use this to take the account over.", check: "Confirm the user asked for it and that the method (phone number, key) belongs to them." }
+    appCredential: { why: "A new secret or certificate lets anyone who holds it sign in as the app with all of its permissions.", check: "Confirm the app owner added it, the expiry is short, and the app's permissions are still needed; remove credentials nobody claims." }
+    consent: { why: "Consent gives an app access to your organisation's data; illicit consent grants are a common phishing outcome.", check: "Review which permissions were granted, who granted them and to which app; revoke the grant if the app is not known and needed." }
+    appPermission: { why: "An application permission was granted to an app, so it can read or change data without a signed-in user.", check: "Check which permission was granted (for example Mail.Read or Directory.ReadWrite.All) and confirm the app needs it." }
+    appOwner: { why: "An app owner can add credentials to the app and use its permissions.", check: "Confirm the new owner should manage this app, especially if the app holds high permissions." }
+    federation: { why: "Federation settings decide who vouches for your users' sign-ins; a changed federation lets an outside identity provider sign in as your users.", check: "Compare the issuer, sign-in URLs and signing certificate with your identity provider's; treat an unknown change as an incident." }
+    domainAuthentication: { why: "The domain was switched between managed and federated sign-in, which changes who authenticates its users.", check: "Compare the issuer, sign-in URLs and signing certificate with your identity provider's; treat an unknown change as an incident." }
+    domainAdded: { why: "A verified domain can be used for user names and can be federated with another identity provider.", check: "Confirm the domain belongs to your organisation and was added on purpose." }
+    domainRemoved: { why: "Removing a domain changes the sign-in names and email addresses that use it.", check: "Confirm no users, groups or apps still use the domain and that removal was planned." }
+    partner: { why: "A partner relationship can give an outside company admin access to your tenant.", check: "Confirm you know the partner and review which admin roles the relationship grants." }
+    crossTenant: { why: "Cross-tenant access settings decide whether other tenants' users can reach your resources and whether their MFA or device claims are trusted.", check: "Check which tenant and which inbound or outbound settings changed, and that trusting their MFA or devices is intended." }
+derive:
+  - { key: riskArea, lookup: { table: highRiskActivities, key: activityDisplayName, pick: area, ignoreCase: true } }
+  - { key: riskOrder, lookup: { table: highRiskActivities, key: activityDisplayName, pick: order, ignoreCase: true } }
+  - { key: riskKind, lookup: { table: highRiskActivities, key: activityDisplayName, pick: kind, ignoreCase: true } }
+where:
+  - { field: riskArea, notEmpty: true }
 stats:
   totalEvents: { count: all }
+  highRisk: { count: matched }
   failures: { count: all, where: [{ field: result, equals: failure }] }
+  riskAreas: { breakdown: riskArea, from: matched }
   categories: { breakdown: category, default: other }
 display:
-  from: all
-  sort: [{ field: activityDateTime, desc: true }]
+  # Riskiest kind of change first, newest first within it.
+  sort: [{ field: riskOrder, desc: true }, { field: activityDateTime, desc: true }]
 columns:
   - { key: id, field: id }
   - { key: time, field: activityDateTime, format: datetime, default: unknown }
+  - { key: area, field: riskArea }
   - { key: activity, field: activityDisplayName, default: "—" }
-  - { key: category, field: category, default: "—" }
+  - key: target
+    each: { items: targetResources, value: { fields: [item.userPrincipalName, item.displayName, item.id] }, unique: true, join: ", " }
+    default: "—"
+    defaultOnEmpty: true
   - { key: by, fields: [initiatedBy.user.userPrincipalName, initiatedBy.app.displayName, initiatedBy.app.servicePrincipalId, initiatedBy.app.appId, initiatedBy.user.id], default: unknown }
   - { key: result, field: result, default: "—" }
+  - { key: whyItMatters, lookup: { table: riskKinds, key: riskKind, pick: why } }
+  - { key: whatToCheck, lookup: { table: riskKinds, key: riskKind, pick: check } }
 rowKey: "{{id}}"
 
 fixture:
@@ -49,5 +122,7 @@ fixture:
       initiatedBy:
         user:
           userPrincipalName: admin@contoso.com
+      targetResources:
+        - { type: User, userPrincipalName: new.admin@contoso.com }
     - { id: audit-2, activityDisplayName: Update application, activityDateTime: '2026-11-24T10:01:00Z', result: failure, initiatedBy: { app: { displayName: Directory sync } } }
-    - { id: audit-3, activityDisplayName: Update policy, initiatedBy: {} }
+    - { id: audit-3, activityDisplayName: Update Conditional Access policy, initiatedBy: {} }

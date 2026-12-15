@@ -72,6 +72,15 @@ describe("agentsService", () => {
     expect(() => agentsService.create({ ...baseInput, reportIds: ["does-not-exist"] }, "a")).toThrow();
   });
 
+  test("a removed report can't be picked for a new investigation, but a saved pick may stay", () => {
+    expect(() => agentsService.create({ ...baseInput, reportIds: ["sp-risk-detections"] }, "a")).toThrow(/Unknown report/);
+    const saved = agentsDao.create({ ...baseInput, name: "Saved pick", reportIds: ["sp-risk-detections"], createdBy: "a" });
+    expect(agentsService.update(saved.id, { reportIds: ["sp-risk-detections", "risky-service-principals"] }, "a").reportIds).toContain(
+      "sp-risk-detections",
+    );
+    expect(() => agentsService.update(saved.id, { reportIds: ["custom-attr-audits"] }, "a")).toThrow(/Unknown report/);
+  });
+
   test("create, update and remove keep the scheduler in sync", () => {
     const a = agentsService.create(baseInput, "alice");
     expect(scheduledAgentIds()).not.toContain(a.id);

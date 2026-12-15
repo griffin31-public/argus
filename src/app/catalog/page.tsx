@@ -1,4 +1,4 @@
-import { listCatalogReports, getQuarantinedPlugins } from "@/services/reports/registry";
+import { listReports, getQuarantinedPlugins } from "@/services/reports/registry";
 import {
   AUTOMATION_SOLUTION_PACKS,
   defaultParamsForAutomation,
@@ -27,7 +27,7 @@ export default async function CatalogPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const initialType = parseCatalogTypeParam(params.type);
 
-  const reports: CatalogReport[] = listCatalogReports().map((r) => ({
+  const reports: CatalogReport[] = listReports().map((r) => ({
     id: r.id,
     version: r.version ?? "1.0.0",
     name: r.name,

@@ -21,6 +21,7 @@ test("sidebar shows Security badge and Update panel renders release highlights a
         commit: OLD_COMMIT,
         state: "available",
         latestVersion: "v0.7.2",
+        notesHash: "c".repeat(64),
         latestDate: "2026-12-18T10:00:00.000Z",
         latestCommit: NEW_COMMIT,
         releaseUrl: "https://github.com/griffin31-public/argus/releases/tag/v0.7.2",
@@ -90,6 +91,8 @@ test("sidebar shows Security badge and Update panel renders release highlights a
     action: "update",
     notesRead: true,
     expectedCommit: NEW_COMMIT,
+    expectedVersion: "v0.7.2",
+    expectedNotesHash: "c".repeat(64),
   });
 });
 
@@ -202,4 +205,40 @@ test("clicking Update now when GitHub says up-to-date clears the error banner in
 
   await expect(page.getByTestId("update-panel")).toContainText("No newer stable release on GitHub.");
   await expect(page.getByTestId("update-panel")).not.toContainText("Couldn't do that");
+});
+
+for (const [block, text] of [
+  ["manual-bridge", "This starting version needs a manual upgrade"],
+  ["request-stale", "invalid or expired request"],
+  ["truncated", "upgrade notes are incomplete"],
+] as const) {
+  test(`discovery still works but ${block} never offers an update`, async ({page}) => {
+    await page.route("**/api/system/update", async route => {
+      await route.fulfill({json:{success:true,data:{
+        build:{version:"v0.7.0",commit:OLD_COMMIT,shortCommit:"aaaaaaa",branch:"HEAD",date:null},
+        admin:true,check:{allowed:true,enabled:true,last:{state:"available",commit:OLD_COMMIT,latestCommit:NEW_COMMIT,latestVersion:"v0.7.1",checkedAt:new Date().toISOString()}},
+        updater:{installed:true},status:null,requested:false,canUpdate:false,block,
+      }}});
+    });
+    await page.goto("/dashboard");
+    await page.getByTestId("update-line").click();
+    await expect(page.getByTestId("update-panel")).toContainText(text);
+    await expect(page.getByTestId("update-panel")).not.toContainText("./install.sh update");
+    await expect(page.getByTestId("update-now")).toHaveCount(0);
+    await expect(page.getByTestId("update-notes-read")).toHaveCount(0);
+  });
+}
+
+test("real update endpoint and the panel agree on installed build and check policy", async ({page,request})=>{
+  const response=await request.get("/api/system/update");
+  expect(response.status()).toBe(200);
+  const {data}=await response.json();
+  expect(data.admin).toBe(true);
+  await page.goto("/dashboard");
+  await page.getByTestId("update-line").click();
+  await expect(page.getByTestId("update-panel")).toBeVisible();
+  if(data.build.version)await expect(page.getByTestId("update-panel")).toContainText(data.build.version);
+  await expect(page.getByTestId("update-now")).toHaveCount(data.canUpdate?1:0);
+  if(!data.check.allowed) await expect(page.getByTestId("update-check-switch")).toHaveCount(0);
+  else await expect(page.getByTestId("update-check-switch")).toHaveJSProperty("checked",data.check.enabled);
 });

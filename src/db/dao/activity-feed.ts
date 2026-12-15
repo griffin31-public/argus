@@ -11,6 +11,7 @@ import {
 } from "@/lib/activity";
 import { automationRunOutcome, MODE_LABEL, OUTCOME_BAR, runHref, type BarTone } from "@/lib/work-items";
 import { RUN_PAGE_MAX } from "@/lib/validation";
+import { CATALOG_REMOVAL_ACTION } from "@/lib/removed-catalog";
 
 export interface ActivityFeedFilters {
   area?: ActivityAreaFilter;
@@ -375,6 +376,7 @@ const PLAIN_ACTION_LABEL: Record<string, string> = {
   "backup.remote_uploaded": "Backup uploaded to remote storage",
   "backup.remote_saved": "Remote backup configured",
   "backup.remote_removed": "Remote backup removed",
+  [CATALOG_REMOVAL_ACTION]: "Saved job changed: its report was removed",
 };
 
 /** Older builds wrote these actions with dots; read them as the current names. */
@@ -491,6 +493,28 @@ function formatAuditEvent(r: RawFeedRow): ActivityFeedItem {
     title = isError ? "Log retention cleanup failed" : "Log retention cleanup completed";
     subtitle = "Expired logs and snapshots pruned";
     actor = "System";
+  } else if (action === CATALOG_REMOVAL_ACTION) {
+    // Written by migration 0040 (and backup import) for each job or policy whose catalog item was deleted.
+    const removedName = str("removedName") || str("removedId");
+    const replacementName = str("replacementName") || str("replacementId");
+    const moved = str("change") === "moved";
+    const isPolicy = str("kind") === "automation";
+    title = moved
+      ? `Job moved to ${replacementName}`
+      : isPolicy
+        ? "Automation policy paused: its automation was removed"
+        : "Job paused: its report was removed";
+    subtitle = [displayName, removedName ? `${removedName} is no longer in Argus` : ""].filter(Boolean).join(" · ") || null;
+    note = moved
+      ? `${removedName} was removed from Argus, so this job now runs ${replacementName} with matching settings. Its first run after the move may list every row as new.`
+      : isPolicy
+        ? `${removedName} was removed from Argus and nothing replaces it. The policy is paused; its runs stay viewable and applied changes can still be rolled back.`
+        : `${removedName} was removed from Argus and nothing replaces it. The job is paused and keeps its history. Delete it when you no longer need it.`;
+    const jobId = str("jobId");
+    const policyId = str("policyId");
+    if (jobId) contextLink = { label: "Open job →", href: `/jobs?edit=job:${encodeURIComponent(jobId)}` };
+    else if (policyId) contextLink = { label: "Open policy →", href: `/jobs?edit=automation:${encodeURIComponent(policyId)}` };
+    actor = "System";
   } else {
     if (isError && !/failed|bounced|rejected|error/i.test(title)) {
       title = `${title} failed`;
@@ -523,6 +547,10 @@ function formatAuditEvent(r: RawFeedRow): ActivityFeedItem {
   pushIf("Resource", displayName);
   pushIf("Integration", providerDisplay);
   pushIf("Graph request ID", graphRequestId);
+  if (action === CATALOG_REMOVAL_ACTION) {
+    pushIf("Removed", str("removedId"));
+    pushIf("Replaced by", str("replacementId"));
+  }
   details.push({ label: "Action key", value: r.name });
   details.push({ label: "Event ID", value: r.id });
 

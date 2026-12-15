@@ -10,7 +10,9 @@ import { ok, fail } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/automations/catalog — list all built-in M365 automations, packs, and integration readiness. */
+/**
+ * GET /api/automations/catalog — list the built-in M365 automations, packs, and integration readiness.
+ */
 export async function GET() {
   try {
     const policies = automationPoliciesDao.findAll();

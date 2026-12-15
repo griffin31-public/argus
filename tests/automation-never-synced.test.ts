@@ -68,9 +68,10 @@ describe("user inactivity ignores a never-set sign-in sentinel", () => {
   const def = getAutomation("inactive-user-disable")!;
   const sentinelOnly = { id: "u-unknown", userPrincipalName: "unknown@x.test", signInActivity: { lastSignInDateTime: NEVER, lastNonInteractiveSignInDateTime: NEVER } };
 
-  test("a user whose only activity dates are the sentinel is not disabled", async () => {
+  test("a user whose only activity dates are the sentinel is not disabled, only listed for review", async () => {
     const plan = await def.plan(readOnlyGraph(() => [sentinelOnly]), { inactivityDays: 90 });
-    expect(plan.actions).toHaveLength(0);
+    expect(plan.actions.filter((a) => !a.reportOnly)).toHaveLength(0);
+    expect(plan.actions.map((a) => a.actionType)).toEqual(["report_never_signed_in_user"]);
   });
 
   test("a new user with sentinel sign-ins falls back to createdDateTime", async () => {

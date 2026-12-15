@@ -46,8 +46,8 @@
 
 | App | Permissions | Notes |
 |---|---|---|
-| Reporting | the read scopes of the 26 reports, plus `Mail.Send` | read-only except `Mail.Send` (Argus never writes Entra groups for email) |
-| Automation | the read and write scopes of the 19 automations | used only by automation runs; a new app gets every catalog scope, an upgrade adds the active policies' scopes |
+| Reporting | the read scopes of the 20 reports, plus `Mail.Send` | read-only except `Mail.Send` (Argus never writes Entra groups for email) |
+| Automation | the read and write scopes of the 18 automations | used only by automation runs; a new app gets every catalog scope, an upgrade adds the active policies' scopes |
 | AI Agents | read scopes only | a scope that writes (`ReadWrite`, `Send`, `Manage`) is never requested |
 
 All three authenticate app-only (client credentials) with a certificate (`RS256` client assertion)

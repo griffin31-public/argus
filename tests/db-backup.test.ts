@@ -95,3 +95,11 @@ describe("database backups", () => {
     expect(dailyBackupDue(new Date("2026-04-02T04:00:00Z"))).toBe(true);
   });
 });
+
+test("reject empty snapshot and non-databases before rotation",async()=>{
+  const {verifySnapshot}=await import("../src/services/db-backup");
+  expect(typeof verifySnapshot).toBe("function");
+  const file=join(dir,"invalid.db");
+  for(const body of ["","invalid"]){ writeFileSync(file,body,{mode:0o600}); expect(()=>verifySnapshot(file)).toThrow(); }
+  expect(()=>verifySnapshot(createDbBackup("manual")!.path)).not.toThrow();
+});

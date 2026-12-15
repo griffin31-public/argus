@@ -1,7 +1,7 @@
 id: risky-oauth-consent-revocation
-version: 1.0.0
+version: 1.1.0
 title: Unverified OAuth2 Phishing Consent Revocation
-summary: "Neutralizes illicit consent-phishing grants by revoking delegated oauth2PermissionGrants from unverified external publishers holding high-impact mail, files, or directory scopes, read-only ones included."
+summary: "Neutralizes illicit consent-phishing grants by revoking delegated oauth2PermissionGrants from unverified external publishers holding high-impact mail, files, or directory scopes, read-only ones included. App-only (application) permissions of such apps on Microsoft Graph and Exchange Online are reported for review, never removed. Grants or apps it cannot read are listed as not checked."
 category: security
 riskLevel: medium
 service: Microsoft Entra ID
@@ -30,6 +30,28 @@ params:
       - Sites.ReadWrite.All
       - Directory.AccessAsUser.All
       - RoleManagement.ReadWrite.Directory
+  - key: highRiskAppRoles
+    label: High-Risk App-Only Permissions
+    type: string_list
+    description: Application permissions (app roles on Microsoft Graph or Exchange Online) reported when an unverified external app holds them. Report only, never removed.
+    defaultValue:
+      - Mail.Read
+      - Mail.ReadWrite
+      - Mail.Send
+      - MailboxSettings.ReadWrite
+      - Files.Read.All
+      - Files.ReadWrite.All
+      - Sites.Read.All
+      - Sites.ReadWrite.All
+      - Sites.FullControl.All
+      - User.ReadWrite.All
+      - Group.ReadWrite.All
+      - Directory.ReadWrite.All
+      - Application.ReadWrite.All
+      - AppRoleAssignment.ReadWrite.All
+      - RoleManagement.ReadWrite.Directory
+      - full_access_as_app
+      - Exchange.ManageAsApp
   - key: onlyUserConsented
     label: Only User-Consented Grants (consentType = Principal)
     type: boolean
@@ -42,85 +64,187 @@ params:
     defaultValue: []
 inputs:
   riskyScopes: { list: highRiskScopes }
+  riskyAppRoles: { list: highRiskAppRoles }
   onlyUserConsented: { boolean: onlyUserConsented, default: true }
   approved: { list: approvedClientAppIds }
 plan:
   collect:
     # Apps owned by this tenant are its own, not consent phishing.
     tenant: { read: { path: /organization, select: [id] }, value: { field: id } }
-  read: { path: /oauth2PermissionGrants, top: 999 }
-  evaluate:
-    - { field: id, notEmpty: true }
-    - { field: clientId, notEmpty: true }
-  where:
-    - any: [{ field: input.onlyUserConsented, falsy: true }, { field: consentType, equals: Principal }]
-  steps:
-    - derive:
-        - { key: scopes, split: { field: scope, pattern: "\\s+" } }
-        - key: matchedScopes
-          each: { items: scopes, where: [{ field: item, inList: input.riskyScopes, ignoreCase: true }] }
-    - where: [{ field: matchedScopes, notEmpty: true }]
-    # The API the scopes are for: only Microsoft Graph and Exchange Online scopes are judged.
-    - read:
-        path: "/servicePrincipals/{{resourceId}}?$select=id,appId,displayName"
-        as: resource
-        onError: skip
-        cache: true
-    - where:
-        - { field: resource.appId, in: ["00000003-0000-0000-c000-000000000000", "00000002-0000-0ff1-ce00-000000000000"] }
-    # The client app, read once per app. A failed read is reported, never revoked.
-    - read:
-        path: "/servicePrincipals/{{clientId}}?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher"
-        as: sp
-        onError: mark
-    - where:
-        - { field: sp.appOwnerOrganizationId, notEquals: f8cdef31-a31e-4b4a-93e4-5f571e91255a }
-        - { field: sp.appOwnerOrganizationId, notInList: lists.tenant }
-        - { field: sp.appId, notInList: input.approved, ignoreCase: true }
-        - { field: sp.verifiedPublisher.verifiedPublisherId, falsy: true }
-    - derive:
-        - { key: appLabel, fields: [sp.displayName, sp.appId, clientId] }
-        - { key: matchedText, each: { items: matchedScopes, join: ", " } }
-  actions:
-    - when: [{ field: spError, notEmpty: true }]
-      reportOnly: true
-      targetType: oauth2PermissionGrant
-      targetId: "{{id}}"
-      targetLabel: "{{clientId}} ({{consentType|Principal}})"
-      actionType: oauth2_grant_not_checked
-      reason: "Client app could not be read ({{spError}}); grant with [{{matchedText}}] not checked"
-      beforeState: { id: "{{id}}", clientId: "{{clientId}}", scope: { $: { field: scope, default: "" } } }
-      rollback: null
-    - when: [{ field: spError, isEmpty: true }]
-      targetType: oauth2PermissionGrant
-      targetId: "{{id}}"
-      targetLabel: "{{appLabel}} ({{consentType|Principal}})"
-      principals: ["{{clientId}}", "{{sp.appId}}"]
-      actionType: revoke_oauth2_grant
-      reason: "Unverified external app holds high-risk delegated scope(s): [{{matchedText}}]"
-      beforeState:
-        id: "{{id}}"
-        clientId: "{{clientId}}"
-        clientAppId: { $: { field: sp.appId, default: null } }
-        clientDisplayName: "{{appLabel}}"
-        consentType: "{{consentType|Principal}}"
-        principalId: { $: { field: principalId, default: null } }
-        resourceId: "{{resourceId}}"
-        scope: { $: { field: scope, default: "" } }
-      plannedAfterState: { revoked: true }
-      rollback:
-        method: POST
-        path: /oauth2PermissionGrants
-        body:
-          clientId: "{{clientId}}"
-          consentType: "{{consentType|Principal}}"
-          principalId: { $: { cases: [{ when: [{ field: principalId, truthy: true }], field: principalId }] } }
-          resourceId: "{{resourceId}}"
-          scope: { $: { field: scope, default: "" } }
-        description: 'Recreate delegated OAuth2 grant for "{{appLabel}}"'
+    # The APIs whose app-only permissions are judged: Microsoft Graph and Exchange Online.
+    apis:
+      read:
+        path: /servicePrincipals
+        filter: "appId in ('00000003-0000-0000-c000-000000000000', '00000002-0000-0ff1-ce00-000000000000')"
+        select: [id, appId, displayName, appRoles]
+    # Every app-only permission on those APIs, named by its app role. An API whose
+    # assignments can't be read gives one "not checked" entry instead.
+    appRoleGrants:
+      rows: lists.apis
+      steps:
+        - read: { path: "/servicePrincipals/{{value.id}}/appRoleAssignedTo?$top=999", as: assigned, list: true, onError: mark }
+      value:
+        cases:
+          - when: [{ field: assignedError, notEmpty: true }]
+            each: { items: value.id, shape: { apiId: { field: value.id }, api: { fields: [value.displayName, value.appId] }, error: { field: assignedError } } }
+          - else: true
+            each:
+              items: assigned
+              derive:
+                - { key: role, each: { items: value.appRoles, as: r, where: [{ field: r.id, notEmpty: true }, { field: r.id, sameAs: item.appRoleId, ignoreCase: true }], value: { field: r.value }, first: true } }
+              shape:
+                id: { field: item.id }
+                apiId: { field: value.id }
+                api: { fields: [value.displayName, value.appId] }
+                principalId: { field: item.principalId }
+                principalType: { field: item.principalType }
+                principalName: { field: item.principalDisplayName }
+                role: { field: role }
+                granted: { field: item.createdDateTime, format: date }
+  sources:
+    # Delegated grants: revoked when an unverified external app holds a high-risk scope.
+    - read: { path: /oauth2PermissionGrants, top: 999 }
+      evaluate:
+        - { field: id, notEmpty: true }
+        - { field: clientId, notEmpty: true }
+      where:
+        - any: [{ field: input.onlyUserConsented, falsy: true }, { field: consentType, equals: Principal }]
+      steps:
+        - derive:
+            - { key: scopes, split: { field: scope, pattern: "\\s+" } }
+            - key: matchedScopes
+              each: { items: scopes, where: [{ field: item, inList: input.riskyScopes, ignoreCase: true }] }
+        - where: [{ field: matchedScopes, notEmpty: true }]
+        # The API the scopes are for: only Microsoft Graph and Exchange Online scopes are judged.
+        # An API that can't be read is reported below, never revoked and never silently skipped.
+        - read:
+            path: "/servicePrincipals/{{resourceId}}?$select=id,appId,displayName"
+            as: resource
+            onError: mark
+            cache: true
+        - where:
+            - any:
+                - { field: resourceError, notEmpty: true }
+                - { field: resource.appId, in: ["00000003-0000-0000-c000-000000000000", "00000002-0000-0ff1-ce00-000000000000"] }
+        # The client app, read once per app. A failed read is reported, never revoked.
+        - read:
+            path: "/servicePrincipals/{{clientId}}?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher"
+            as: sp
+            onError: mark
+        - where:
+            - { field: sp.appOwnerOrganizationId, notEquals: f8cdef31-a31e-4b4a-93e4-5f571e91255a }
+            - { field: sp.appOwnerOrganizationId, notInList: lists.tenant }
+            - { field: sp.appId, notInList: input.approved, ignoreCase: true }
+            - { field: sp.verifiedPublisher.verifiedPublisherId, falsy: true }
+        - derive:
+            - { key: appLabel, fields: [sp.displayName, sp.appId, clientId] }
+            - { key: matchedText, each: { items: matchedScopes, join: ", " } }
+      actions:
+        - when: [{ field: spError, notEmpty: true }]
+          reportOnly: true
+          targetType: oauth2PermissionGrant
+          targetId: "{{id}}"
+          targetLabel: "{{clientId}} ({{consentType|Principal}})"
+          actionType: oauth2_grant_not_checked
+          reason: "Client app could not be read ({{spError}}); grant with [{{matchedText}}] not checked"
+          beforeState: { id: "{{id}}", clientId: "{{clientId}}", scope: { $: { field: scope, default: "" } } }
+          rollback: null
+        - when: [{ field: spError, isEmpty: true }, { field: resourceError, notEmpty: true }]
+          reportOnly: true
+          targetType: oauth2PermissionGrant
+          targetId: "{{id}}"
+          targetLabel: "{{appLabel}} ({{consentType|Principal}})"
+          actionType: oauth2_grant_not_checked
+          reason: "The API this grant is for ({{resourceId}}) could not be read ({{resourceError}}); grant with [{{matchedText}}] not checked. Check it in Entra ID > Enterprise applications > {{appLabel}} > Permissions."
+          beforeState: { id: "{{id}}", clientId: "{{clientId}}", resourceId: "{{resourceId}}", scope: { $: { field: scope, default: "" } } }
+          rollback: null
+        - when: [{ field: spError, isEmpty: true }, { field: resourceError, isEmpty: true }]
+          targetType: oauth2PermissionGrant
+          targetId: "{{id}}"
+          targetLabel: "{{appLabel}} ({{consentType|Principal}})"
+          principals: ["{{clientId}}", "{{sp.appId}}"]
+          actionType: revoke_oauth2_grant
+          reason: "Unverified external app holds high-risk delegated scope(s): [{{matchedText}}]"
+          beforeState:
+            id: "{{id}}"
+            clientId: "{{clientId}}"
+            clientAppId: { $: { field: sp.appId, default: null } }
+            clientDisplayName: "{{appLabel}}"
+            consentType: "{{consentType|Principal}}"
+            principalId: { $: { field: principalId, default: null } }
+            resourceId: "{{resourceId}}"
+            scope: { $: { field: scope, default: "" } }
+          plannedAfterState: { revoked: true }
+          rollback:
+            method: POST
+            path: /oauth2PermissionGrants
+            body:
+              clientId: "{{clientId}}"
+              consentType: "{{consentType|Principal}}"
+              principalId: { $: { cases: [{ when: [{ field: principalId, truthy: true }], field: principalId }] } }
+              resourceId: "{{resourceId}}"
+              scope: { $: { field: scope, default: "" } }
+            description: 'Recreate delegated OAuth2 grant for "{{appLabel}}"'
+    # App-only permissions: an app holds them with no user signed in. Report only, never removed.
+    - rows: lists.appRoleGrants
+      evaluate:
+        - any:
+            - { field: value.error, notEmpty: true }
+            - all: [{ field: value.principalType, equals: ServicePrincipal }, { field: value.role, inList: input.riskyAppRoles, ignoreCase: true }]
+      steps:
+        - read:
+            path: "/servicePrincipals/{{value.principalId}}?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher"
+            as: sp
+            onError: mark
+            cache: true
+            when: [{ field: value.error, isEmpty: true }]
+        - where:
+            - any:
+                - { field: value.error, notEmpty: true }
+                - { field: spError, notEmpty: true }
+                - all:
+                    - { field: sp.appOwnerOrganizationId, notEquals: f8cdef31-a31e-4b4a-93e4-5f571e91255a }
+                    - { field: sp.appOwnerOrganizationId, notInList: lists.tenant }
+                    - { field: sp.appId, notInList: input.approved, ignoreCase: true }
+                    - { field: sp.verifiedPublisher.verifiedPublisherId, falsy: true }
+        - derive:
+            - { key: appLabel, fields: [sp.displayName, value.principalName, sp.appId, value.principalId] }
+      actions:
+        - when: [{ field: value.error, notEmpty: true }]
+          reportOnly: true
+          targetType: servicePrincipal
+          targetId: "{{value.apiId}}"
+          targetLabel: "{{value.api}}"
+          actionType: app_role_assignments_not_checked
+          reason: "The app-only permissions granted on {{value.api}} could not be read ({{value.error}}), so they were not checked."
+          beforeState: { resourceId: "{{value.apiId}}" }
+          rollback: null
+        - when: [{ field: value.error, isEmpty: true }, { field: spError, notEmpty: true }]
+          reportOnly: true
+          targetType: servicePrincipal
+          targetId: "{{value.id}}"
+          targetLabel: "{{appLabel}}: {{value.role}} on {{value.api}}"
+          actionType: app_role_assignments_not_checked
+          reason: "Client app could not be read ({{spError}}); its app-only permission {{value.role}} on {{value.api}} was not checked."
+          beforeState: { assignmentId: "{{value.id}}", clientId: "{{value.principalId}}", resourceId: "{{value.apiId}}", role: "{{value.role}}" }
+          rollback: null
+        - when: [{ field: value.error, isEmpty: true }, { field: spError, isEmpty: true }]
+          reportOnly: true
+          targetType: servicePrincipal
+          targetId: "{{value.id}}"
+          targetLabel: "{{appLabel}}: {{value.role}} on {{value.api}}"
+          actionType: report_app_only_permission
+          reason: "Unverified external app holds the app-only permission {{value.role}} on {{value.api}}[[ (granted {{value.granted}})]]: it works with no user signed in. Argus never removes app-only permissions. If the app does not need it, remove it in Entra ID > Enterprise applications > {{appLabel}} > Permissions, or disable the app."
+          beforeState:
+            assignmentId: "{{value.id}}"
+            clientId: "{{value.principalId}}"
+            clientAppId: { $: { field: sp.appId, default: null } }
+            resourceId: "{{value.apiId}}"
+            role: "{{value.role}}"
+          rollback: null
   summary:
-    some: "Detected {{count}} unverified high-risk OAuth2 consent grant(s) to revoke."
-    none: "Evaluated {{evaluated}} OAuth2 permission grant(s); zero unverified high-risk grants detected."
+    some: "Detected {{byType.revoke_oauth2_grant|0}} unverified high-risk OAuth2 consent grant(s) to revoke.[[ {{byType.report_app_only_permission}} high-risk app-only permission(s) held by unverified external apps to review (report only).]][[ {{byType.oauth2_grant_not_checked}} grant(s) not checked.]][[ {{byType.app_role_assignments_not_checked}} app-only permission check(s) could not run.]]"
+    none: "Evaluated {{evaluated}} OAuth2 permission grant(s) and high-risk app-only permission(s); zero unverified high-risk grants detected."
 apply:
   writes:
     - { method: DELETE, path: "/oauth2PermissionGrants/{{targetId}}" }

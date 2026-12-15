@@ -1,7 +1,7 @@
 id: risky-users
-version: 1.1.0
+version: 1.2.0
 title: Risky Users Report
-summary: Non-deleted users currently marked at risk or confirmed compromised in Microsoft Entra ID Protection.
+summary: "Non-deleted users currently marked at risk or confirmed compromised in Microsoft Entra ID Protection, riskiest first, with why Entra last changed their risk, when, and the fix for their state: contain confirmed-compromised accounts, and give at-risk users a secure password reset and revoke their sessions."
 category: identity
 service: Microsoft Entra ID
 icon: entra
@@ -9,7 +9,7 @@ dataSource: graph-v1
 metrics:
   - High & medium risk
   - Confirmed compromised users
-  - Current risk state
+  - Current risk state and fix
 permissions:
   - IdentityRiskyUser.Read.All
 prerequisites:
@@ -25,11 +25,16 @@ graph:
   path: /identityProtection/riskyUsers
   # Identity Protection caps $top at 500; the transport pages the rest.
   top: 500
-  select: [id, userPrincipalName, isDeleted, riskLevel, riskState]
+  select: [id, userPrincipalName, isDeleted, riskLevel, riskState, riskDetail, riskLastUpdatedDateTime]
 where:
   - { field: isDeleted, notEquals: true }
   - { field: riskState, in: [atRisk, confirmedCompromised] }
 derive:
+  # Confirmed compromise first, then by risk level.
+  - key: stateOrder
+    cases:
+      - { when: [{ field: riskState, equals: confirmedCompromised }], value: 1 }
+      - { else: true, value: 0 }
   - key: severityOrder
     cases:
       - { when: [{ field: riskLevel, equals: high }], value: 3 }
@@ -37,7 +42,7 @@ derive:
       - { when: [{ field: riskLevel, equals: low }], value: 1 }
       - { else: true, value: 0 }
 display:
-  sort: [{ field: severityOrder, desc: true }, { field: userPrincipalName }]
+  sort: [{ field: stateOrder, desc: true }, { field: severityOrder, desc: true }, { field: riskLastUpdatedDateTime, desc: true }, { field: userPrincipalName }]
 stats:
   totalFlagged: { count: matched }
   highRisk: { count: matched, where: [{ field: riskLevel, equals: high }] }
@@ -50,6 +55,20 @@ columns:
   - { key: user, field: userPrincipalName }
   - { key: level, field: riskLevel, default: none }
   - { key: state, field: riskState, default: "—" }
+  # Why Entra last changed the risk (for example adminConfirmedUserCompromised); "none" while nothing has changed it.
+  - { key: riskDetail, field: riskDetail, default: "—" }
+  - { key: riskUpdated, field: riskLastUpdatedDateTime, format: datetime, default: "—" }
+  - key: recommendation
+    cases:
+      # The high-risk-user-containment automation reads only users still at risk, so it never picks these up.
+      - when: [{ field: riskState, equals: confirmedCompromised }]
+        value: "Contain the account now: block sign-in, revoke all sessions and reset the password, then review its MFA methods, inbox rules and app consents before turning sign-in back on. Do this by hand: the high-risk-user-containment automation acts only on users still at risk."
+      - when: [{ field: riskLevel, equals: high }]
+        value: "Require a secure password reset (self-service with MFA, or an admin reset), then revoke the user's sessions. To contain the account first, the high-risk-user-containment automation blocks sign-in and revokes sessions for high-risk users."
+      - when: [{ field: riskLevel, equals: medium }]
+        value: "Require a secure password reset (self-service with MFA, or an admin reset), then revoke the user's sessions. The high-risk-user-containment automation contains medium-risk users only when its minimum risk level is Medium & High."
+      - else: true
+        value: "Require a secure password reset (self-service with MFA, or an admin reset), then revoke the user's sessions; if the activity was the user's own, dismiss the risk in Entra instead."
 rowKey: "{{id}}"
 
 fixture:
@@ -58,7 +77,9 @@ fixture:
       userPrincipalName: bob@contoso.com
       riskLevel: high
       riskState: atRisk
+      riskDetail: none
+      riskLastUpdatedDateTime: '2026-11-24T08:00:00Z'
       isDeleted: false
     - { id: ru-2, userPrincipalName: dismissed@example.test, riskLevel: high, riskState: dismissed, isDeleted: false }
     - { id: ru-3, userPrincipalName: deleted@example.test, riskLevel: high, riskState: atRisk, isDeleted: true }
-    - { id: ru-4, userPrincipalName: compromised@example.test, riskLevel: medium, riskState: confirmedCompromised, isDeleted: false }
+    - { id: ru-4, userPrincipalName: compromised@example.test, riskLevel: medium, riskState: confirmedCompromised, riskDetail: adminConfirmedUserCompromised, riskLastUpdatedDateTime: '2026-11-23T09:30:00Z', isDeleted: false }

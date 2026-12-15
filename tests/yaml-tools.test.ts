@@ -16,6 +16,7 @@ import {
   resolveDateTokens,
   statSchema,
   testCondition,
+  groupBySchema,
   groupRows,
   sortRows,
   unnestRows,
@@ -304,6 +305,22 @@ describe("more tools: numbers, groups, lookups and row shaping", () => {
       { u: "a", t: "2026-06-03T00:00:00Z", n: 2 },
       { u: "b", t: "2026-06-02T00:00:00Z", n: 1 },
     ]);
+    // row: latest — the newest row stands for the group; a row without a valid date never wins.
+    expect(
+      groupRows(
+        [
+          { u: "a", t: "not-a-date", ip: "1" },
+          { u: "a", t: "2026-06-03T00:00:00Z", ip: "3" },
+          { u: "a", t: "2026-06-01T00:00:00Z", ip: "2" },
+          { u: "b", ip: "4" },
+        ],
+        { key: "{{u}}", count: "n", latest: "t", row: "latest" },
+      ),
+    ).toEqual([
+      { u: "a", t: "2026-06-03T00:00:00Z", ip: "3", n: 3 },
+      { u: "b", ip: "4", n: 1 },
+    ]);
+    expect(groupBySchema.safeParse({ key: "{{u}}", row: "latest" }).success).toBe(false);
     expect(sortRows([{ a: 1, b: "y" }, { a: 2, b: "x" }, { a: 1, b: "x" }], [{ field: "a", desc: true }, { field: "b" }])).toEqual([
       { a: 2, b: "x" },
       { a: 1, b: "x" },

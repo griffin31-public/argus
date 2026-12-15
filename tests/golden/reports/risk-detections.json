@@ -1,78 +1,94 @@
 {
   "requests": [
     "GET /identityProtection/riskDetections?$top=500&$filter=detectedDateTime ge 2026-06-08T12:00:00.000Z&$select=id,userId,userPrincipalName,userDisplayName,riskEventType,riskLevel,riskState,riskDetail,detectedDateTime,lastUpdatedDateTime,ipAddress,location",
-    "GET /identityProtection/riskyUsers?$top=500&$select=id,riskState,riskLevel"
+    "GET /identityProtection/riskyUsers?$top=500&$select=id,riskState,riskLevel,isDeleted"
   ],
   "count": 4,
   "variables": {
-    "totalDetections": 4,
-    "highRisk": 1,
-    "activeEvents": 1,
-    "activeUsers": 0,
-    "types": "unfamiliarFeatures: 1, leakedCredentials: 1, anonymizedIPAddress: 1, impossibleTravel: 1"
+    "totalDetections": 10,
+    "highRisk": 5,
+    "activeEvents": 6,
+    "activeUsers": 4,
+    "compromisedUsers": 1,
+    "types": "unfamiliarFeatures: 2, leakedCredentials: 1, nationStateIP: 1, someFutureDetection: 1, passwordSpray: 1"
   },
   "rows": [
     {
-      "id": "rd-1",
-      "user": "Alice@contoso.example",
-      "type": "unfamiliarFeatures",
+      "user": "erin@contoso.example",
+      "userId": "ru-e",
+      "currentState": "confirmedCompromised",
+      "currentLevel": "high",
+      "type": "nationStateIP",
+      "detection": "Verified threat actor IP",
+      "detections": 1,
       "level": "high",
-      "eventState": "atRisk",
-      "riskDetail": "none",
-      "currentState": "unknown",
-      "currentLevel": "unknown",
-      "detected": "2026-06-14 12:00:00Z",
-      "eventUpdated": "2026-06-14 12:00:00Z",
+      "lastDetected": "2026-06-13 12:00:00Z",
+      "ipAddress": "198.51.100.66",
+      "country": "—",
+      "recommendation": "The user is confirmed compromised: block sign-in and revoke sessions first. Treat as compromised: block sign-in, revoke sessions, reset the password, then review MFA methods, inbox rules and app consents before turning sign-in back on."
+    },
+    {
+      "user": "Alice@contoso.example",
+      "userId": "ru-a",
+      "currentState": "atRisk",
+      "currentLevel": "high",
+      "type": "unfamiliarFeatures",
+      "detection": "Unfamiliar sign-in properties",
+      "detections": 2,
+      "level": "high",
+      "lastDetected": "2026-06-14 12:00:00Z",
       "ipAddress": "203.0.113.5",
-      "country": "—"
+      "country": "NL",
+      "recommendation": "Confirm the sign-in with the user. If it was them, confirm it safe in Entra; if not, reset the password and revoke their sessions."
     },
     {
-      "id": "rd-4",
-      "user": "dave@contoso.example",
-      "type": "impossibleTravel",
-      "level": "medium",
-      "eventState": "confirmedSafe",
-      "riskDetail": "—",
-      "currentState": "unknown",
-      "currentLevel": "unknown",
-      "detected": "2026-06-13 12:00:00Z",
-      "eventUpdated": "—",
-      "ipAddress": "—",
-      "country": "—"
-    },
-    {
-      "id": "rd-2",
-      "user": "bob@contoso.example",
+      "user": "Alice@contoso.example",
+      "userId": "ru-a",
+      "currentState": "atRisk",
+      "currentLevel": "high",
       "type": "leakedCredentials",
-      "level": "medium",
-      "eventState": "remediated",
-      "riskDetail": "userPerformedSecuredPasswordReset",
-      "currentState": "unknown",
-      "currentLevel": "unknown",
-      "detected": "2026-06-12 12:00:00Z",
-      "eventUpdated": "2026-06-14 09:15:00Z",
+      "detection": "Leaked credentials",
+      "detections": 1,
+      "level": "high",
+      "lastDetected": "2026-06-13 12:00:00Z",
       "ipAddress": "—",
-      "country": "—"
+      "country": "—",
+      "recommendation": "The current password is known to others: have the user do a secure password reset (or reset it as an admin), then revoke their sessions."
     },
     {
-      "id": "rd-3",
-      "user": "carol@contoso.example",
-      "type": "anonymizedIPAddress",
-      "level": "low",
-      "eventState": "dismissed",
-      "riskDetail": "adminDismissedAllRiskForUser",
+      "user": "hal@contoso.example",
+      "userId": "ru-h",
       "currentState": "unknown",
       "currentLevel": "unknown",
-      "detected": "2026-06-09 12:00:00Z",
-      "eventUpdated": "2026-05-26 12:00:00Z",
+      "type": "passwordSpray",
+      "detection": "Password spray",
+      "detections": 1,
+      "level": "high",
+      "lastDetected": "2026-06-14 12:00:00Z",
       "ipAddress": "—",
-      "country": "—"
+      "country": "—",
+      "recommendation": "The user's current risk is unknown here (not read, or not in the risky users list): check in Entra that the user is still at risk. An attacker guessed the password: reset it, revoke the user's sessions, and check the user's sign-ins for success from the spraying IP."
+    },
+    {
+      "user": "frank@contoso.example",
+      "userId": "ru-f",
+      "currentState": "atRisk",
+      "currentLevel": "medium",
+      "type": "someFutureDetection",
+      "detection": "someFutureDetection",
+      "detections": 1,
+      "level": "medium",
+      "lastDetected": "2026-06-11 12:00:00Z",
+      "ipAddress": "—",
+      "country": "—",
+      "recommendation": "Review this detection in Entra ID Protection and confirm the activity with the user; if it wasn't them, reset the password and revoke their sessions."
     }
   ],
   "rowKeys": [
-    "rd-1",
-    "rd-4",
-    "rd-2",
-    "rd-3"
+    "ru-e|nationStateIP",
+    "ru-a|unfamiliarFeatures",
+    "ru-a|leakedCredentials",
+    "ru-h|passwordSpray",
+    "ru-f|someFutureDetection"
   ]
 }

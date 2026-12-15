@@ -95,10 +95,10 @@ function logged<I extends Record<string, unknown>, O>(ctx: AgentToolContext, nam
 
 /**
  * Reports an agent can run: usage reports need the CSV download path, which the
- * agents transport does not offer, and the manual query report is what graph_get does.
+ * agents transport does not offer.
  */
 export function agentRunnableReports() {
-  return listReports().filter((r) => r.dataSource !== "usage-csv" && r.id !== "manual-graph-query");
+  return listReports().filter((r) => r.dataSource !== "usage-csv");
 }
 
 /** Reports run through the agents app; the transport has no CSV/batch, so usage reports fail with a clear error. */
@@ -108,7 +108,7 @@ function reportTransport(t: AgentGraphTransport): GraphTransport {
 
 export function buildAgentTools(ctx: AgentToolContext): ToolSet {
   const allowedReports = () =>
-    agentRunnableReports().filter((r) => ctx.reportIds.length === 0 || ctx.reportIds.includes(r.id));
+    ctx.reportIds.length === 0 ? agentRunnableReports() : agentRunnableReports().filter((r) => ctx.reportIds.includes(r.id));
   const tools: ToolSet = {};
 
   if (ctx.tools.includes("run_report")) {

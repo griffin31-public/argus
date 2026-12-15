@@ -11,17 +11,17 @@ Everything that builds the Argus image. The image is always built locally from t
 
 ## Building and running without Compose
 
-Run from the repo root (the build context is the whole checkout):
+For a new, empty manual installation only. Start from [verified source](../INSTALL.md#install). Use a unique name and port. This example is outside managed updates; existing installations use the [manual bridge](../INSTALL.md#manual-bridge).
 
 ```bash
-docker build -f container/Dockerfile -t argus:local .
+docker build -f container/Dockerfile -t argus-example:local .
 
 mkdir -p data backups secrets
 (umask 077; openssl rand -hex 32 > secrets/argus_master_key)
 # Linux only: the container runs as uid 1000
 sudo chown 1000:1000 data backups secrets/argus_master_key
 
-docker run -d --name argus \
+docker run -d --name argus-example \
   --read-only --cap-drop ALL --security-opt no-new-privileges:true \
   --tmpfs /tmp:size=256m,mode=1777,noexec,nosuid,nodev \
   --tmpfs /app/.next/cache:size=256m,uid=1000,gid=1000,noexec,nosuid,nodev \
@@ -30,9 +30,9 @@ docker run -d --name argus \
   -v "$PWD/backups":/app/backups \
   -v "$PWD/secrets/argus_master_key":/run/secrets/argus_master_key:ro \
   -e ARGUS_MASTER_KEY_FILE=/run/secrets/argus_master_key \
-  argus:local
+  argus-example:local
 ```
 
-Then open `https://localhost:8100`. The first admin's password is in `docker logs argus 2>&1 | grep "Admin password"`.
+Then open `https://localhost:8100`. The first admin's password is in `docker logs argus-example 2>&1 | grep "Admin password"`.
 
 Mount both folders: without `-v`, the database lives only inside the container and is lost when it is removed.

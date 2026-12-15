@@ -3,11 +3,33 @@
     "highRiskScopes": [
       "Mail.Send"
     ],
+    "highRiskAppRoles": [
+      "Mail.Read",
+      "Mail.ReadWrite",
+      "Mail.Send",
+      "MailboxSettings.ReadWrite",
+      "Files.Read.All",
+      "Files.ReadWrite.All",
+      "Sites.Read.All",
+      "Sites.ReadWrite.All",
+      "Sites.FullControl.All",
+      "User.ReadWrite.All",
+      "Group.ReadWrite.All",
+      "Directory.ReadWrite.All",
+      "Application.ReadWrite.All",
+      "AppRoleAssignment.ReadWrite.All",
+      "RoleManagement.ReadWrite.Directory",
+      "full_access_as_app",
+      "Exchange.ManageAsApp"
+    ],
     "onlyUserConsented": false,
     "approvedClientAppIds": []
   },
   "reads": [
     "GET /organization?$select=id",
+    "GET /servicePrincipals?$filter=appId in ('00000003-0000-0000-c000-000000000000', '00000002-0000-0ff1-ce00-000000000000')&$select=id,appId,displayName,appRoles",
+    "GET /servicePrincipals/sp-graph/appRoleAssignedTo?$top=999",
+    "GET /servicePrincipals/sp-exo/appRoleAssignedTo?$top=999",
     "GET /oauth2PermissionGrants?$top=999",
     "GET1 /servicePrincipals/sp-graph?$select=id,appId,displayName",
     "GET1 /servicePrincipals/sp-phish?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
@@ -15,12 +37,22 @@
     "GET1 /servicePrincipals/sp-ms?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
     "GET1 /servicePrincipals/sp-own?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
     "GET1 /servicePrincipals/sp-approved?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
-    "GET1 /servicePrincipals/sp-gone?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher"
+    "GET1 /servicePrincipals/sp-gone?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-broken?$select=id,appId,displayName",
+    "GET1 /servicePrincipals/sp-phish?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-phish?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-ms?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-phish?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-verified?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-own?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-gone?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-approved?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher",
+    "GET1 /servicePrincipals/sp-ms?$select=id,appId,displayName,appOwnerOrganizationId,verifiedPublisher"
   ],
   "planError": null,
   "plan": {
-    "evaluatedCount": 8,
-    "summary": "Detected 4 unverified high-risk OAuth2 consent grant(s) to revoke.",
+    "evaluatedCount": 18,
+    "summary": "Detected 3 unverified high-risk OAuth2 consent grant(s) to revoke. 2 high-risk app-only permission(s) held by unverified external apps to review (report only). 3 grant(s) not checked. 2 app-only permission check(s) could not run.",
     "actions": [
       {
         "targetType": "oauth2PermissionGrant",
@@ -127,6 +159,95 @@
           "id": "gr-7",
           "clientId": "sp-gone",
           "scope": "Sites.ReadWrite.All Mail.Send"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "oauth2PermissionGrant",
+        "targetId": "gr-9",
+        "targetLabel": "Free PDF Tool (Principal)",
+        "actionType": "oauth2_grant_not_checked",
+        "reason": "The API this grant is for (sp-broken) could not be read (Graph 500: transient); grant with [Mail.Send] not checked. Check it in Entra ID > Enterprise applications > Free PDF Tool > Permissions.",
+        "beforeState": {
+          "id": "gr-9",
+          "clientId": "sp-phish",
+          "resourceId": "sp-broken",
+          "scope": "Mail.Send"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "oauth2PermissionGrant",
+        "targetId": "gr-10",
+        "targetLabel": "Free PDF Tool (Principal)",
+        "actionType": "oauth2_grant_not_checked",
+        "reason": "The API this grant is for (sp-broken) could not be read (Graph 500: transient); grant with [Mail.Send] not checked. Check it in Entra ID > Enterprise applications > Free PDF Tool > Permissions.",
+        "beforeState": {
+          "id": "gr-10",
+          "clientId": "sp-phish",
+          "resourceId": "sp-broken",
+          "scope": "Mail.Send"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "servicePrincipal",
+        "targetId": "ara-1",
+        "targetLabel": "Free PDF Tool: Mail.Read on Microsoft Graph",
+        "actionType": "report_app_only_permission",
+        "reason": "Unverified external app holds the app-only permission Mail.Read on Microsoft Graph (granted 2026-06-03): it works with no user signed in. Argus never removes app-only permissions. If the app does not need it, remove it in Entra ID > Enterprise applications > Free PDF Tool > Permissions, or disable the app.",
+        "beforeState": {
+          "assignmentId": "ara-1",
+          "clientId": "sp-phish",
+          "clientAppId": "app-phish",
+          "resourceId": "sp-graph",
+          "role": "Mail.Read"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "servicePrincipal",
+        "targetId": "ara-6",
+        "targetLabel": "Gone App: Sites.Read.All on Microsoft Graph",
+        "actionType": "app_role_assignments_not_checked",
+        "reason": "Client app could not be read (Request_ResourceNotFound); its app-only permission Sites.Read.All on Microsoft Graph was not checked.",
+        "beforeState": {
+          "assignmentId": "ara-6",
+          "clientId": "sp-gone",
+          "resourceId": "sp-graph",
+          "role": "Sites.Read.All"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "servicePrincipal",
+        "targetId": "ara-7",
+        "targetLabel": "app-approved: Mail.Read on Microsoft Graph",
+        "actionType": "report_app_only_permission",
+        "reason": "Unverified external app holds the app-only permission Mail.Read on Microsoft Graph: it works with no user signed in. Argus never removes app-only permissions. If the app does not need it, remove it in Entra ID > Enterprise applications > app-approved > Permissions, or disable the app.",
+        "beforeState": {
+          "assignmentId": "ara-7",
+          "clientId": "sp-approved",
+          "clientAppId": "app-approved",
+          "resourceId": "sp-graph",
+          "role": "Mail.Read"
+        },
+        "reportOnly": true,
+        "rollbackPayload": null
+      },
+      {
+        "targetType": "servicePrincipal",
+        "targetId": "sp-exo",
+        "targetLabel": "Office 365 Exchange Online",
+        "actionType": "app_role_assignments_not_checked",
+        "reason": "The app-only permissions granted on Office 365 Exchange Online could not be read (Graph 503: service unavailable), so they were not checked.",
+        "beforeState": {
+          "resourceId": "sp-exo"
         },
         "reportOnly": true,
         "rollbackPayload": null

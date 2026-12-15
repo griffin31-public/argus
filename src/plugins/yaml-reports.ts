@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import type { GraphPage } from "@/services/graph/client";
 import type { PluginIconKey, ReportPlugin, ReportSummary } from "@/services/reports/types";
 import { PLUGIN_API_VERSION } from "./sdk";
 import type { QuarantinedPlugin } from "./declarative";
@@ -85,7 +86,8 @@ const joinSchema = z
  * `{{field}}` tokens in `path` are URL-encoded; a row without the value is not read. A failed read
  * keeps the row with an empty list, the error text in `<as>Error` and Graph's HTTP status in
  * `<as>ErrorCode`, so the row can show as "not checked", never as clean. Rows past `max` are not
- * read. Any of these marks the result incomplete (see `isIncomplete`).
+ * read. Any of these marks the result incomplete (see `isIncomplete`). Rows whose path comes out
+ * the same share one request.
  */
 const readEachSchema = z
   .object({
@@ -160,8 +162,6 @@ export const yamlReportSchema = z
       .optional(),
     tags: z.array(z.string().min(1).max(32)).max(8).optional(),
     maturity: z.enum(["stable", "preview"]).optional(),
-    /** Retired from the new-job catalog; still resolves for saved jobs (see ReportDefinition.hidden). */
-    hidden: z.boolean().optional(),
     baselineSupport: z.boolean().default(true),
     concealmentNote: z.boolean().optional(),
     /** Licences or services the tenant needs for this to return data (e.g. "Microsoft Entra ID P1"). */
@@ -396,6 +396,8 @@ export function buildReportRuntime(
           const reason = code ? `${message} (${code})` : message;
           notRead.set(reason, [...(notRead.get(reason) ?? []), path ?? renderTemplate(rd.path, out[i])]);
         };
+        // Rows that ask for the same path (e.g. several detections of one app) share one read.
+        const pages = new Map<string, Promise<GraphPage<Row>>>();
         const readOne = async (i: number) => {
           let empty = false;
           const path = rd.path.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (_m, name: string) => {
@@ -405,7 +407,8 @@ export function buildReportRuntime(
           });
           if (empty) return fail(i, "Not read: the row has no value for the request path");
           try {
-            const page = await transport.get<Row>(path);
+            if (!pages.has(path)) pages.set(path, transport.get<Row>(path));
+            const page = await pages.get(path)!;
             if (page.truncated) return fail(i, "Not read: Graph returned more items than Argus reads in one run", "", path);
             const items = rd.typeAs
               ? page.value.map((item) => {
@@ -477,7 +480,6 @@ export function buildYamlReport(
     requiredPermissions: Object.freeze([...spec.permissions]) as string[],
     baselineSupport: spec.baselineSupport,
     ...(spec.maturity ? { maturity: spec.maturity } : {}),
-    ...(spec.hidden ? { hidden: true } : {}),
     ...(spec.tags ? { tags: Object.freeze([...spec.tags]) as string[] } : {}),
     recommendedSchedule: spec.schedule,
     ...(spec.kpi ? { kpi: { ...spec.kpi } } : {}),

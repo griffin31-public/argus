@@ -50,7 +50,50 @@ describe("release changelog helpers", () => {
     });
     expect(proc.exitCode).toBe(0);
     const out = proc.stdout.toString();
-    expect(out).toContain("./install.sh update");
+    expect(out).toContain("./install.sh doctor");
+    expect(out).toContain("manual bridge");
+    expect(out).toContain("local build");
     expect(out).toMatch(/^### /mu);
   });
+});
+
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+function releaseFixture() {
+  const cwd = mkdtempSync(resolve(tmpdir(), "argus-cut-"));
+  const run = (...args: string[]) =>
+    Bun.spawnSync(args, { cwd, env: { HOME: mkdtempSync(resolve(tmpdir(), "argus-release-home-")), PATH: process.env.PATH ?? "", GIT_CONFIG_NOSYSTEM: "1" } });
+  const git = (...args: string[]) => {
+    const p = run("git", ...args);
+    expect(p.exitCode).toBe(0);
+    return p.stdout.toString().trim();
+  };
+  git("init", "-q", "-b", "release/v0.7.1");
+  writeFileSync(resolve(cwd, "package.json"), '{\n  "version": "0.7.0"\n}\n');
+  writeFileSync(resolve(cwd, "CHANGELOG.md"), SAMPLE_CHANGELOG);
+  git("add", "package.json", "CHANGELOG.md");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture");
+  git("update-ref", "refs/remotes/origin/dev", git("rev-parse", "HEAD"));
+  const call = (...args: string[]) => run(process.execPath, "--no-env-file", resolve("scripts/release.ts"), ...args);
+  return { cwd, git, call };
+}
+test("prepare only edits the version and changelog", () => {
+  const { git, call } = releaseFixture(),
+    before = git("rev-parse", "HEAD");
+  expect(call("prepare", "patch", "--dry-run").exitCode).toBe(0);
+  expect(git("status", "--porcelain")).toBe("");
+  expect(call("prepare", "patch").exitCode).toBe(0);
+  expect(git("diff", "--name-only").split("\n")).toEqual(["CHANGELOG.md", "package.json"]);
+  expect(git("diff", "--cached", "--name-only")).toBe("");
+  expect(git("tag")).toBe("");
+  expect(git("rev-parse", "HEAD")).toBe(before);
+  expect(call("prepare", "patch").exitCode).not.toBe(0);
+});
+test("verify is read only and requires the exact stamped version", () => {
+  const { git, call } = releaseFixture();
+  expect(call("verify", "v0.7.0").exitCode).toBe(0);
+  expect(call("verify", "v0.7.1").exitCode).not.toBe(0);
+  expect(call("patch").exitCode).not.toBe(0);
+  expect(git("status", "--porcelain")).toBe("");
+  expect(git("tag")).toBe("");
 });

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { jobsDao } from "@/db/dao/jobs";
-import { getReport } from "@/services/reports/registry";
+import { assertReportOfferable, getReport } from "@/services/reports/registry";
 import { addOrReplaceJob } from "@/services/scheduler";
 import { fail } from "@/lib/api";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { NotFoundError } from "@/lib/errors";
 import { parseBody } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -21,12 +21,7 @@ export async function POST(req: Request) {
     if (!report) {
       throw new NotFoundError(`Report type "${reportType}" not found in catalog`);
     }
-    if (report.id === "manual-graph-query") {
-      throw new ValidationError("Manual Graph Query requires a custom Graph endpoint — use Customize job.");
-    }
-    if (report.hidden) {
-      throw new ValidationError(`"${report.name}" was retired from the catalog — existing jobs still run, but no new job can be created from it.`);
-    }
+    assertReportOfferable(report.id);
 
     // Who gets it is up to the alerts (the "Everything" alert from setup covers new jobs).
     const job = jobsDao.create({

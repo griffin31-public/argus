@@ -162,6 +162,7 @@ export interface AggregatedReleases {
   hasSecurity: boolean;
   highlights: UpdateHighlightCategory[];
   releaseUpgradeNotes?: string;
+  notesIncomplete?: boolean;
 }
 
 /**
@@ -240,6 +241,8 @@ export function aggregateReleases(
   return {
     latest,
     releasesAhead: pending.length,
+    notesIncomplete: joinedNotes.length > MAX_NOTES_CHARS || pending.some((r) => !r.body?.trim() ||
+      (r.tag_name === "v0.7.0" && !upgradeNotesFromBody(r.body))),
     hasSecurity,
     highlights,
     ...(releaseUpgradeNotes ? { releaseUpgradeNotes } : {}),

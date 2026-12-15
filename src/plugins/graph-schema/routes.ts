@@ -21,6 +21,8 @@ interface GraphRoute {
 
 export const GRAPH_ROUTES: GraphRoute[] = [
   { path: "/applications", types: ["Application"] },
+  // An app registration by its appId (alternate key), e.g. the app behind a service principal.
+  { path: "/applications(appId='{id}')", types: ["Application"] },
   { path: "/auditLogs/directoryAudits", types: ["DirectoryAudit"] },
   { path: "/auditLogs/provisioning", types: ["ProvisioningObjectSummary"] },
   { path: "/auditLogs/signIns", types: ["SignIn"] },
@@ -46,8 +48,12 @@ export const GRAPH_ROUTES: GraphRoute[] = [
   { path: "/roleManagement/directory/roleAssignments", types: ["UnifiedRoleAssignment"] },
   { path: "/roleManagement/directory/roleEligibilityScheduleInstances", types: ["UnifiedRoleEligibilityScheduleInstance"] },
   { path: "/security/alerts_v2", types: ["SecurityNamespace.Alert"] },
+  { path: "/security/secureScoreControlProfiles", types: ["SecureScoreControlProfile"], noSelect: "documented query options are $count, $filter, $skip and $top only" },
   { path: "/security/secureScores", types: ["SecureScore"] },
+  { path: "/servicePrincipals", types: ["ServicePrincipal"] },
   { path: "/servicePrincipals/{id}", types: ["ServicePrincipal"] },
+  { path: "/servicePrincipals/{id}/owners", types: ["DirectoryObject", "User", "ServicePrincipal"] },
+  { path: "/servicePrincipals/{id}/appRoleAssignedTo", types: ["AppRoleAssignment"] },
   { path: "/subscribedSkus", types: ["SubscribedSku"] },
   { path: "/users", types: ["User"] },
   { path: "/users/{id}", types: ["User"] },

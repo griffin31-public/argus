@@ -1,5 +1,7 @@
 # Argus catalog — implementation report
 
+> **Update: deleted.** Every item this page kept for compatibility is now deleted from Argus: the reports `active-users-counts`, `custom-attr-audits`, `dlp-alerts`, `m365-groups-activity`, `manual-graph-query`, `sharepoint-site-usage`, `sp-risk-detections` and `teams-user-activity`, and the automation `expired-app-secret-hygiene`. Their YAML files named below no longer exist. Migration `drizzle/0040_remove_retired_catalog.sql` moved saved jobs to a replacement (`dlp-alerts` to `security-alerts-digest` with `source=dataLossPrevention` and `statusMode=all`; `m365-groups-activity` and `sharepoint-site-usage` to `groups-and-sites-activity`; `sp-risk-detections` to `risky-service-principals`) and paused the rest, with an Activity event for each. The rest of this page is kept as it was written.
+
 **Status: verified on the local branch; not approved for deployment or hard deletion.**
 
 Branch `fix/catalog-audit-improvements` · implementation base `0b7d2ed2b3589733a5c1f4fecb23531ad1ebe46d` · verified code `1457453215c107406c436f5ad7f542f7674dfe1e`. No push, PR, deployment, live Graph, or live tenant DB. The [historical audit](before.html) examined a divergent checkout; counts here are measured against the actual dev base, not the 51 historical audit definitions.

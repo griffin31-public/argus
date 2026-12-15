@@ -12,7 +12,7 @@ export const TIER0_PERMISSIONS = [
 
 const TIER0 = new Set<string>(TIER0_PERMISSIONS.map((p) => p.toLowerCase()));
 
-/** The Tier-0 permissions in a permission list, in its order. */
+/** The high-risk permissions in a permission list, in its order. */
 export function tier0Permissions(permissions: readonly string[]): string[] {
   return permissions.filter((p) => TIER0.has(p.toLowerCase()));
 }

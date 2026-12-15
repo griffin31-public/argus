@@ -10,7 +10,15 @@ export interface ImportPreviewData {
     create: number;
     update: number;
     scheduled: number;
-    items: Array<{ id: string; name: string; action: "create" | "update"; scheduled: boolean; importedStatus: "active" | "disabled" }>;
+    items: Array<{
+      id: string;
+      name: string;
+      action: "create" | "update";
+      scheduled: boolean;
+      importedStatus: "active" | "disabled";
+      catalog?: "moved" | "removed" | "unknown";
+      reportType?: string;
+    }>;
   };
   alerts: { create: number; update: number };
   maintenanceWindows: { create: number; update: number };
@@ -18,6 +26,13 @@ export interface ImportPreviewData {
   integration: { provider: string; status: string; connected: boolean };
   activate: boolean;
 }
+
+/** Why a job's report changed or is missing on import (its report was deleted, or isn't in this catalog). */
+const CATALOG_NOTE: Record<"moved" | "removed" | "unknown", (reportType: string) => string> = {
+  moved: (reportType) => `report removed, moves to ${reportType}`,
+  removed: () => "report removed, stays paused",
+  unknown: () => "report not in this catalog, stays paused",
+};
 
 function CountRow({ label, c }: { label: string; c: { create: number; update: number } }) {
   return (
@@ -80,6 +95,7 @@ export function BackupImportPreview({
               <span className="truncate text-fg">{j.name}</span>
               <span className="shrink-0 text-fg-muted">
                 {j.action === "create" ? "new" : "update"} · {j.importedStatus === "active" ? "active" : "paused"}
+                {j.catalog && <> · {CATALOG_NOTE[j.catalog](j.reportType ?? "")}</>}
               </span>
             </li>
           ))}

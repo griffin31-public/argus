@@ -109,6 +109,7 @@ function scheduleTask(job: Job): boolean {
   const id = job.id;
   const tz = timezone();
   const task = cron.schedule(expr, () => {
+    if (held()) return;
     const fresh = jobsDao.findById(id);
     if (!fresh || fresh.status !== "active") {
       removeJob(id);
@@ -196,6 +197,7 @@ function scheduleAutomationTask(policy: AutomationPolicy): boolean {
   const task = cron.schedule(
     expr,
     () => {
+      if (held()) return;
       const fresh = automationPoliciesDao.findById(id);
       if (!fresh || fresh.status !== "active") {
         removeAutomationPolicy(id);
@@ -241,6 +243,7 @@ function scheduleAgentTask(agent: Agent): boolean {
   const task = cron.schedule(
     expr,
     () => {
+      if (held()) return;
       const fresh = agentsDao.findById(id);
       if (!fresh || fresh.status !== "active") {
         removeAgent(id);
@@ -285,13 +288,19 @@ export function removeAgent(id: string): void {
   dropTask(`agent:${id}`);
 }
 
+import { held } from "./update/hold";
+let pendingSystemTasks = 0;
+export function schedulerIdle() { return !bouncePolling && !pendingSystemTasks; }
+
 const MAINTENANCE_KEY = "system:maintenance";
 /** Delay before a catch-up backup at boot, so it never competes with startup. */
 const MAINTENANCE_CATCHUP_MS = 2 * 60_000;
 
 function safeMaintenance(): void {
   // runMaintenance records its own failures; this only guards the cron callback.
-  runMaintenance().catch((err) => {
+  if (held()) return;
+  pendingSystemTasks++;
+  runMaintenance().finally(() => { pendingSystemTasks--; }).catch((err) => {
     console.error("[argus] maintenance failed:", err);
   });
 }
@@ -302,7 +311,7 @@ let bouncePolling = false;
 
 /** Read the sender mailbox(es) for bounces of Argus's mail (src/services/bounce/watcher.ts). */
 function safeBouncePoll(): void {
-  if (bouncePolling || !vaultService.isConfigured()) return;
+  if (held() || bouncePolling || !vaultService.isConfigured()) return;
   bouncePolling = true;
   pollBounces()
     .catch((err) => console.error("[argus] bounce poll failed:", err))
@@ -317,7 +326,9 @@ const UPDATE_CHECK_CATCHUP_MS = 60_000;
 
 /** Ask GitHub whether main has newer changes (src/services/update/check.ts). Never throws. */
 function safeUpdateCheck(): void {
-  runUpdateCheck().catch((err) => console.error("[argus] update check failed:", err));
+  if (held()) return;
+  pendingSystemTasks++;
+  runUpdateCheck().finally(() => { pendingSystemTasks--; }).catch((err) => console.error("[argus] update check failed:", err));
 }
 
 /** Daily database snapshot + history cleanup (src/services/maintenance.ts), plus the bounce poll and the update check. */
@@ -493,6 +504,7 @@ export function syncSchedules(): number {
 function startSyncLoop(): void {
   if (state.syncTimer || process.env.NODE_ENV === "test") return;
   state.syncTimer = setInterval(() => {
+    if (held()) return;
     try {
       syncSchedules();
     } catch (err) {
@@ -557,7 +569,7 @@ export function scheduledAgentIds(): string[] {
  * too (where node-cron's node: builtins can't resolve).
  */
 export function ensureSchedulerStarted(): void {
-  if (state.started || !schedulesHere()) return;
+  if (held() || state.started || !schedulesHere()) return;
   try {
     startScheduler();
   } catch (err) {
