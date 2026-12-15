@@ -3,7 +3,7 @@
 #   ./install.sh                  set up and start      -> https://localhost:8100
 #   ./install.sh --no-start       only create .env, the secret files and the folders
 #   ./install.sh update [--yes]     update to a verified stable release
-#   ./install.sh rollback [--yes] go back to the version before the last update
+#   ./install.sh rollback         go back to the version before the last update
 #   ./install.sh updater on|off|status   let admins update from the portal (Linux with systemd)
 #   ./install.sh doctor              inspect local update readiness (read-only)
 #   ./install.sh --help
@@ -53,7 +53,7 @@ case "${1:-}" in
     for a in "$@"; do
       case "$a" in
         --yes|-y) YES=1 ;;
-        --from-portal) FROM_PORTAL=1; YES=1 ;;
+        --from-portal) FROM_PORTAL=1 ;;
         *) die "Unknown option '$a'. See ./install.sh --help" ;;
       esac
     done
@@ -189,48 +189,18 @@ install_and_start() {
   offer_updater
 }
 
-# The new version's .env.schema against .env. A new required setting that .env
-# doesn't set, and that has no default, stops the update before anything changes.
-FAIL_MESSAGE=""
-check_settings() {
-  local old new
-  old="$(git show "$1:.env.schema" 2>/dev/null || true)"
-  new="$(git show "$2:.env.schema" 2>/dev/null || true)"
-  if [ -z "$new" ] || [ -z "$old" ]; then return 0; fi
-  local keys_old keys_new missing="" k
-  keys_old="$(printf '%s\n' "$old" | sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' | sort -u)"
-  keys_new="$(printf '%s\n' "$new" | sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' | sort -u)"
-  for k in $(comm -13 <(printf '%s\n' "$keys_old") <(printf '%s\n' "$keys_new")); do
-    # The comment block right above the key says whether it's required.
-    local block default
-    block="$(printf '%s\n' "$new" | awk -v k="$k" '
-      /^#/ { b = b $0 "\n"; next }
-      index($0, k "=") == 1 { printf "%s", b; exit }
-      { b = "" }')"
-    default="$(printf '%s\n' "$new" | sed -n "s/^$k=//p" | head -1)"
-    if printf '%s' "$block" | grep -q 'Required' && [ -z "$(env_get "$k")" ] && [ -z "$default" ]; then
-      missing="$missing $k"
-    else
-      say "New setting $k${default:+ (default $default)}. Optional; set it in .env to change it."
-    fi
-  done
-  for k in $(comm -23 <(printf '%s\n' "$keys_old") <(printf '%s\n' "$keys_new")); do
-    if grep -q "^$k=" .env 2>/dev/null; then warn "$k in .env is no longer used by Argus. You can remove it."; fi
-  done
-  if [ -n "$missing" ]; then
-    FAIL_MESSAGE="The new version needs a setting that .env doesn't have:$missing. Add it to .env (see .env.schema), then update again."
-    return 1
-  fi
-}
-
-
 # ── ./install.sh updater on|off|status ────────────────────────────────────────
 updater_unit() { printf 'argus-updater-%s' "$(printf '%s' "$ROOT" | sha256sum | cut -c1-8)"; }
 
 updater_on() {
   has_systemd || die "The updater needs Linux with systemd. Update with ./install.sh update instead."
-  case "$ROOT" in *[[:space:]]*) die "The updater can't watch a folder whose path has spaces: $ROOT" ;; esac
-  [ -d "$UPDATE_DIR" ] || die "Run ./install.sh first."
+  [[ $ROOT =~ ^/[a-zA-Z0-9_./-]+$ && -O $ROOT && $(id -u) == 1000 ]] || die "Use a stock path owned by uid 1000."
+  [[ -d $UPDATE_DIR && ! -L data && ! -L $UPDATE_DIR && ! -e $REQUEST_FILE ]] || die "Inspect the installation first."
+  local probe rc=0 bin marker
+  probe=$(bash scripts/updater/doctor.sh) || rc=$?
+  [[ $rc == 0 || $rc == 2 ]] && jq -e '.cliEligible==true' <<<"$probe" >/dev/null || die "Not ready. Run ./install.sh doctor."
+  bin=$(dirname "$(command -v bun)")
+  [[ $bin =~ ^/[a-zA-Z0-9_./-]+$ ]] || die "Bun needs an absolute installation path."
   local unit user group
   unit="$(updater_unit)"
   # The updater runs as whoever owns the checkout, so git always runs as that user.
@@ -240,15 +210,18 @@ updater_on() {
   fi
   local tmp ext; tmp="$(mktemp -d)"
   for ext in path service; do
-    sed -e "s#@ROOT@#$ROOT#g" -e "s#@USER@#$user#g" -e "s#@GROUP@#$group#g" -e "s#@UNIT@#$unit#g" \
+    sed -e "s#@BINDIR@#$bin#g" -e "s#@ROOT@#$ROOT#g" -e "s#@USER@#$user#g" -e "s#@GROUP@#$group#g" -e "s#@UNIT@#$unit#g" \
       "scripts/updater/argus-updater.$ext.in" > "$tmp/$unit.$ext"
     as_root install -m 0644 "$tmp/$unit.$ext" "/etc/systemd/system/$unit.$ext"
   done
   rm -rf "$tmp"
   as_root systemctl daemon-reload
   as_root systemctl enable --now "$unit.path" >/dev/null
-  printf '{"unit":"%s","installedAt":"%s"}\n' "$unit" "$(now_iso)" > "$UPDATE_DIR/updater.json"
-  chmod 0644 "$UPDATE_DIR/updater.json"
+  systemctl is-enabled --quiet "$unit.path" && systemctl is-active --quiet "$unit.path" || die "Host watcher did not start."
+  marker=$(mktemp "$UPDATE_DIR/.registration.XXXXXXXX")
+  printf '{"protocol":2,"unit":"%s","installedAt":"%s"}\n' "$unit" "$(now_iso)" > "$marker"
+  chmod 0644 "$marker"
+  mv -T "$marker" "$UPDATE_DIR/updater.json"
   say "The updater is on ($unit). Admins can now press Update now in the portal."
   say "It runs ./install.sh update as $user. Turn it off with: ./install.sh updater off"
 }

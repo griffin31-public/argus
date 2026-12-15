@@ -1,10 +1,16 @@
-# Do not allow a manual profile (or a stale marker) to opt into replacement.
+# Host-only serialization. Never source files from data/update or a caller profile.
 transaction() {
-  local report rc=0
-  report=$(bash scripts/updater/doctor.sh) || rc=$?
-  [[ $rc == 0 || $rc == 2 ]] || die "Inspect installation with ./install.sh doctor."
-  jq -e --argjson portal "$FROM_PORTAL" 'if $portal==1 then .eligible else .cliEligible end' <<<"$report" >/dev/null ||
-    die "Inspect installation with ./install.sh doctor."
-  configure_instance "$(jq -r .project <<<"$report")" "$(jq -r .role <<<"$report")"
-  die "Managed cutover requires a qualified release pair. See INSTALL.md."
+  local state="$ROOT/.argus-state" report rc=0
+  [[ $FROM_PORTAL == 0 || ( $CMD == update && $YES == 0 ) ]] || die "Invalid portal arguments."
+  if [[ $FROM_PORTAL == 0 ]]; then
+    report=$(bash scripts/updater/doctor.sh) || rc=$?
+    [[ $rc == 0 || $rc == 2 ]] && jq -e '.cliEligible==true' <<<"$report" >/dev/null || die "Inspect installation with ./install.sh doctor."
+  fi
+  [[ $(id -u) == 1000 && -O $ROOT && ! -L $state && ! -L $state/backups && ! -L $state/lock ]] || die "Use the stock installer owner."
+  umask 077
+  mkdir -p "$state/backups"
+  [[ -O $state && $(stat -c %a "$state") == 700 && -O $state/backups ]] || die "Unsafe installer state."
+  exec 9>>"$state/lock"
+  flock -n 9 || exit 75
+  exec bun --no-env-file scripts/updater/main.ts "$CMD" "$FROM_PORTAL" "$YES"
 }
