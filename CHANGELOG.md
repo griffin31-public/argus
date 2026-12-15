@@ -6,6 +6,8 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.8.1] — 2026-12-15
+
 ### Fixed
 
 - **Runs of removed reports and automations** are refused at once with the reason, instead of being queued and failing later. A new policy or an approved AI suggestion for a removed automation now says it was removed, not "Unknown catalog automation".
