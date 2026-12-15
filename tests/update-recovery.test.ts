@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -96,3 +97,91 @@ test("snapshot includes committed WAL, preserves failed state and checks the rec
   symlinkSync(file, join(dir, "unsafe"));
   expect(() => snapshot(join(dir, "unsafe"), keyFile, join(dir, "out"))).toThrow();
 });
+
+test("restore refuses a busy WAL without replacing the live database", async () => {
+  const { dir, db, file, keyFile } = fixture();
+  const { snapshot, restore } = await import("../scripts/updater/storage");
+  const receipt = snapshot(file, keyFile, join(dir, "private"));
+  const before = statSync(file).ino;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    expect(() => restore(file, keyFile, receipt)).toThrow();
+    expect(statSync(file).ino).toBe(before);
+  } finally {
+    db.exec("ROLLBACK");
+    db.close();
+  }
+});
+
+test("restore refuses a dangling sidecar even when its target is missing", async () => {
+  const { dir, db, file, keyFile } = fixture();
+  const { snapshot, restore } = await import("../scripts/updater/storage");
+  db.close();
+  const receipt = snapshot(file, keyFile, join(dir, "private"));
+  const before = statSync(file).ino;
+  const missing = join(dir, "missing");
+  symlinkSync(missing, file + "-journal");
+  expect(() => restore(file, keyFile, receipt)).toThrow();
+  expect(statSync(file).ino).toBe(before);
+  expect(existsSync(missing)).toBe(false);
+});
+
+// Kill only disposable children. The original SQLite connection is gone, but its committed
+// WAL is deliberately left on disk, just as it can be after a failed migration.
+for (const boundary of ["before", "after"]) {
+  test(`restore survives interruption ${boundary} the atomic replacement with committed WAL`, async () => {
+    const { dir, db, file, keyFile } = fixture();
+    const { snapshot, restore } = await import("../scripts/updater/storage");
+    db.exec("CREATE TABLE marker(v); INSERT INTO marker VALUES(1)");
+    db.close();
+    const receipt = snapshot(file, keyFile, join(dir, "private"));
+    const child = (code: string) => {
+      const p = Bun.spawnSync([process.execPath, "--no-env-file", "-e", code], {
+        env: { FILE: file, KEY_FILE: keyFile, BOUNDARY: boundary, RECEIPT: JSON.stringify(receipt) },
+      });
+      expect(p.signalCode, p.stderr.toString()).toBe("SIGKILL");
+    };
+    child(`
+      import { Database } from "bun:sqlite";
+      const db = new Database(process.env.FILE, { create: false, readwrite: true });
+      db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; INSERT INTO marker VALUES(2)");
+      process.kill(process.pid, "SIGKILL");
+    `);
+    const wal = readFileSync(file + "-wal");
+    expect(wal.length).toBeGreaterThan(0);
+    child(`
+      import { mock } from "bun:test";
+      import * as fs from "node:fs";
+      const { FILE, KEY_FILE, RECEIPT, BOUNDARY } = process.env;
+      const rename = fs.renameSync;
+      mock.module("node:fs", () => ({ ...fs, renameSync(from, to) {
+        if (to === FILE && BOUNDARY === "before") process.kill(process.pid, "SIGKILL");
+        rename(from, to);
+        if (to === FILE && BOUNDARY === "after") process.kill(process.pid, "SIGKILL");
+      }}));
+      const { restore } = await import("./scripts/updater/storage.ts");
+      restore(FILE, KEY_FILE, JSON.parse(RECEIPT));
+    `);
+    const dirs = readdirSync(dir).filter((path) => path.startsWith(".recovery-"));
+    expect(dirs).toHaveLength(1);
+    const failed = join(dir, dirs[0]);
+    const prior = join(failed, "argus.db");
+    expect(JSON.parse(readFileSync(join(failed, "swap.json"), "utf8"))).toMatchObject({ file, sha: receipt.sha });
+    expect(readFileSync(prior + "-wal").equals(wal)).toBe(true);
+    expect(existsSync(file)).toBe(true);
+    const markers = (path: string) => {
+      const connection = new Database(path, { readonly: true, create: false });
+      try {
+        expect(connection.query("PRAGMA integrity_check").values()).toEqual([["ok"]]);
+        return connection.query("SELECT v FROM marker ORDER BY v").values();
+      } finally {
+        connection.close();
+      }
+    };
+    expect(markers(file)).toEqual(boundary === "before" ? [[1], [2]] : [[1]]);
+    expect(markers(prior)).toEqual([[1], [2]]);
+    restore(file, keyFile, receipt);
+    expect(markers(file)).toEqual([[1]]);
+    expect(markers(prior)).toEqual([[1], [2]]);
+  });
+}

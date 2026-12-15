@@ -2,12 +2,14 @@ import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
+  closeSync,
   constants,
   copyFileSync,
-  existsSync,
+  fsyncSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -49,6 +51,20 @@ export function verifyCopy(receipt: Receipt, keyFile: string) {
     throw Error("Snapshot mismatch");
 }
 
+function syncPath(path: string) {
+  const fd = openSync(path, "r");
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+const sidecars = ["-wal", "-shm", "-journal"];
+function hasSidecar(file: string) {
+  return sidecars.some((suffix) => lstatSync(file + suffix, { throwIfNoEntry: false }));
+}
+
 /** Only after verified stop. Stage and retain the interrupted set on the DB filesystem. */
 export function restore(file: string, keyFile: string, receipt: Receipt) {
   verifyCopy(receipt, keyFile);
@@ -60,19 +76,47 @@ export function restore(file: string, keyFile: string, receipt: Receipt) {
   chmodSync(stage, 0o600);
   verifyCopy({ ...receipt, path: stage }, keyFile);
   const prior = join(failed, "argus.db");
-  const suffixes = ["", "-wal", "-shm", "-journal"].filter((s) => existsSync(file + s));
-  for (const s of suffixes) {
-    const stat = lstatSync(file + s);
+  const suffixes = ["", ...sidecars].filter((s) => {
+    const stat = lstatSync(file + s, { throwIfNoEntry: false });
+    if (!stat) return false;
     if (!stat.isFile() || stat.nlink !== 1) throw Error("Unexpected database sidecar");
+    return true;
+  });
+  if (!suffixes.includes("") && suffixes.length) throw Error("Orphan database sidecar");
+  // Preserve the failed set byte-for-byte before SQLite can checkpoint or recover it.
+  syncPath(stage);
+  for (const s of suffixes) {
+    copyFileSync(file + s, prior + s, constants.COPYFILE_EXCL);
+    chmodSync(prior + s, 0o600);
+    syncPath(prior + s);
   }
-  // A crash leaves the hold in place and this swap record for manual recovery.
   writeFileSync(join(failed, "swap.json"), JSON.stringify({ file, suffixes, sha: receipt.sha }), {
     flag: "wx",
     mode: 0o600,
     flush: true,
   });
-  for (const s of suffixes) renameSync(file + s, prior + s);
+  syncPath(failed);
+  syncPath(root);
+
+  // Moving the WAL away first would lose committed rows if interrupted. Let SQLite
+  // recover any hot journal and fold committed frames into the still-live old DB.
+  if (hasSidecar(file)) {
+    const db = new Database(file, { readwrite: true, create: false });
+    try {
+      db.exec("PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=0; PRAGMA synchronous=FULL");
+      const checkpoint = db.query("PRAGMA wal_checkpoint(TRUNCATE)").values()[0];
+      if (checkpoint?.[0] !== 0) throw Error("Database checkpoint busy");
+    } finally {
+      db.close();
+    }
+    syncPath(file);
+    syncPath(root);
+  }
+  if (hasSidecar(file) || hasSidecar(stage)) throw Error("Unresolved database sidecar");
+  // One same-filesystem replacement: the live name is never moved out of the way.
   renameSync(stage, file);
+  syncPath(root);
+  syncPath(failed);
   verifyCopy({ ...receipt, path: file }, keyFile);
   return prior;
 }
