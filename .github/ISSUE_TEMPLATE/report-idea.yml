@@ -6,17 +6,39 @@ body:
     attributes:
       value: |
         New reports are two small files (YAML + Markdown). Guide: [Write your first report in 15 minutes](https://github.com/griffin31-public/argus/blob/dev/docs/04-Guides/write-a-report.md).
+
+        Every report answers the five questions below. If one is hard to answer, say so: that is useful too. Please don't paste names, addresses or IDs from your tenant.
   - type: textarea
-    id: finds
+    id: problem
     attributes:
-      label: What should the report find?
-      placeholder: "e.g. App registrations whose owners are all disabled users"
+      label: What real problem does this solve?
+      placeholder: "e.g. App registrations whose owners are all disabled users, so nobody renews their secrets"
+    validations:
+      required: true
+  - type: dropdown
+    id: recipient
+    attributes:
+      label: Who should receive it?
+      options: [Identity admins, Security, Helpdesk, IT operations, Management]
     validations:
       required: true
   - type: textarea
-    id: why
+    id: action
     attributes:
-      label: Why does it matter to an admin?
+      label: What should that person do when they get it?
+    validations:
+      required: true
+  - type: textarea
+    id: silent
+    attributes:
+      label: When should Argus stay silent?
+      placeholder: "e.g. Send nothing when no app is affected"
+    validations:
+      required: true
+  - type: textarea
+    id: existing
+    attributes:
+      label: Why isn't an existing report enough?
     validations:
       required: true
   - type: dropdown
