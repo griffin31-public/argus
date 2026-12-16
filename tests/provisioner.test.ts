@@ -453,7 +453,7 @@ test("includeDrift opts Reporting deploy into Drift scopes, UTCM SP provisioning
 
     expect(done.phase).toBe("succeeded");
     expect(done.steps.find((s) => s.id === "companion")?.status).toBe("done");
-    expect(mock.stats().utcmDirectoryRoles.sort()).toEqual(["def-Compliance Administrator", "def-Global Reader"]);
+    expect(mock.stats().utcmDirectoryRoles.sort()).toEqual(["def-Compliance Administrator", "def-Global Reader", "def-Security Reader"]);
     const driftRow = integrationsDao.findByProvider("microsoft365-drift");
     expect(driftRow?.status).toBe("connected");
     expect(driftRow?.config?.provisionedWithReporting).toBe(true);

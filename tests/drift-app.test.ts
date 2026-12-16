@@ -238,13 +238,13 @@ describe("one-click deploy & connection test provision and verify Microsoft's UT
       expect(createdSps).toEqual([newDriftAppId, UTCM_APP_ID]);
       expect((roleGrantsBySp.get("sp-drift") ?? []).sort()).toEqual(driftScopes);
       expect((roleGrantsBySp.get("sp-utcm") ?? []).sort()).toEqual([...utcmScopes, "Exchange.ManageAsApp"].sort());
-      expect(dirAssignments.sort()).toEqual(["def-Compliance Administrator", "def-Global Reader"]);
+      expect(dirAssignments.sort()).toEqual(["def-Compliance Administrator", "def-Global Reader", "def-Security Reader"]);
       expect(done.result?.companionSp).toEqual({
         appId: UTCM_APP_ID,
         spId: "sp-utcm",
         grantedCount: utcmScopes.length,
         missingScopes: [],
-        rolesAssigned: ["Exchange.ManageAsApp", "Global Reader", "Compliance Administrator"],
+        rolesAssigned: ["Exchange.ManageAsApp", "Global Reader", "Security Reader", "Compliance Administrator"],
       });
     } finally {
       if (prevFlow === undefined) delete process.env.ARGUS_M365_SETUP_FLOW;
