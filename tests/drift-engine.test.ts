@@ -11,6 +11,7 @@ const { runMigrations } = await import("../src/db/migrate");
 const { closeDb, getRawDb } = await import("../src/db/client");
 const { driftBaselinesDao, driftItemsDao, driftPacksDao } = await import("../src/db/dao/drift");
 const { auditDao } = await import("../src/db/dao/audit");
+const { integrationsDao } = await import("../src/db/dao/integrations");
 const {
   acceptDriftIntoBaseline,
   approvePackBaseline,
@@ -300,6 +301,8 @@ describe("drift baseline & sync engine", () => {
     }
     expect(caught).toContain("license");
     expect(driftPacksDao.findById("defender-purview-compliance")?.enabled).toBe(false);
+    // A license failure is not a permission problem: the integration status stays as it was.
+    expect(integrationsDao.findByProvider("microsoft365-drift")?.status).not.toBe("error");
 
     const overviewAfterSyncFail = await getDriftOverview();
     const purviewView = overviewAfterSyncFail.packs.find((p) => p.id === "defender-purview-compliance");
@@ -329,6 +332,10 @@ describe("drift baseline & sync engine", () => {
     expect(polled?.status).toBe("failed");
     expect(polled?.failure?.reason).toBe("role");
     expect(driftPacksDao.findById("teams-governance")?.enabled).toBe(false);
+    // A permission/role failure must not leave the Drift integration looking healthy.
+    const driftRow = integrationsDao.findByProvider("microsoft365-drift");
+    expect(driftRow?.status).toBe("error");
+    expect(driftRow?.errorMessage).toContain("Teams");
 
     const overviewAfterAsyncFail = await getDriftOverview();
     const teamsView = overviewAfterAsyncFail.packs.find((p) => p.id === "teams-governance");

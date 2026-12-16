@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { auditDao } from "@/db/dao/audit";
 import { driftBaselinesDao, driftItemsDao, driftPacksDao } from "@/db/dao/drift";
+import { integrationsDao } from "@/db/dao/integrations";
 import type { DriftBaseline, DriftBaselineResource, DriftItem, DriftPackRow } from "@/db/schema";
 import { GraphApiError, NotFoundError, ValidationError } from "@/lib/errors";
 import {
@@ -13,7 +14,7 @@ import { logger } from "@/lib/logger";
 import { loadDriftPacks, type DriftPack } from "@/plugins/yaml-drift-packs";
 import { capturePrivilegedRoleBaselineResources } from "@/services/drift/checks";
 import { activeDriftApp } from "@/services/graph/drift-client";
-import { appVaultKeys } from "@/services/graph/entra-apps";
+import { appVaultKeys, DRIFT_APP } from "@/services/graph/entra-apps";
 import { vaultService } from "@/services/vault/vault";
 import {
   createSnapshot,
@@ -156,6 +157,15 @@ function recordSnapshotFailure(
       ...explained,
     },
   });
+  // The integration's stored health only reflects the last connection test, which checks
+  // Graph scopes but not UTCM's tenant roles. Mark it so the Drift integration stops showing healthy.
+  if (explained.reason === "permissions" || explained.reason === "role") {
+    integrationsDao.upsert(DRIFT_APP.provider, {
+      name: DRIFT_APP.label,
+      status: "error",
+      errorMessage: `${explained.summary} ${explained.action}`,
+    });
+  }
   logger.warn("drift snapshot failed", {
     packId: pack.id,
     ...(opts.jobId ? { jobId: opts.jobId } : {}),
