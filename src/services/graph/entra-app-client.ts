@@ -114,6 +114,10 @@ export interface CompanionServicePrincipal {
   appId: string;
   label: string;
   requiredScopes: () => Promise<string[]>;
+  /** App roles on other Microsoft resources, granted at deploy (e.g. Exchange.ManageAsApp). */
+  resourceAppRoles?: ReadonlyArray<{ resourceAppId: string; value: string }>;
+  /** Built-in Entra roles assigned tenant-wide at deploy (needs RoleManagement.ReadWrite.Directory). */
+  directoryRoles?: readonly string[];
 }
 
 export function createEntraAppClient(

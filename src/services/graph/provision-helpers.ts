@@ -92,14 +92,82 @@ export async function grantAppRoles(
   return done;
 }
 
+/** App roles on another Microsoft resource (e.g. Exchange.ManageAsApp on Office 365 Exchange Online). */
+export interface ResourceAppRole {
+  resourceAppId: string;
+  value: string;
+}
+
+async function grantResourceAppRoles(
+  f: typeof fetch,
+  accessToken: string,
+  principalId: string,
+  wanted: readonly ResourceAppRole[],
+  failContext: string,
+): Promise<string[]> {
+  const done: string[] = [];
+  for (const resourceAppId of [...new Set(wanted.map((w) => w.resourceAppId))]) {
+    const lookup = await mustGraphReq(
+      f,
+      accessToken,
+      `/servicePrincipals?$filter=appId eq '${resourceAppId}'&$select=id,appRoles`,
+    );
+    const resource = (lookup.json.value as Array<{ id: string; appRoles?: Array<{ id: string; value: string }> }> | undefined)?.[0];
+    if (!resource) throw new GraphStepError(`Microsoft resource ${resourceAppId} is not in this tenant${failContext}`);
+    const values = wanted.filter((w) => w.resourceAppId === resourceAppId).map((w) => w.value);
+    const roles = (resource.appRoles ?? []).filter((r) => values.includes(r.value));
+    done.push(...(await grantAppRoles(f, accessToken, principalId, resource.id, roles, failContext)));
+  }
+  return done;
+}
+
+/** Assign built-in Entra directory roles (tenant-wide) to `principalId` idempotently. */
+async function assignDirectoryRoles(
+  f: typeof fetch,
+  accessToken: string,
+  principalId: string,
+  roleNames: readonly string[],
+  failContext: string,
+): Promise<string[]> {
+  const done: string[] = [];
+  for (const name of roleNames) {
+    const defs = await mustGraphReq(
+      f,
+      accessToken,
+      `/roleManagement/directory/roleDefinitions?$filter=${encodeURIComponent(`displayName eq '${name}'`)}&$select=id`,
+    );
+    const defId = (defs.json.value as Array<{ id: string }> | undefined)?.[0]?.id;
+    if (!defId) throw new GraphStepError(`Entra role "${name}" not found${failContext}`);
+    const existing = await mustGraphReq(
+      f,
+      accessToken,
+      `/roleManagement/directory/roleAssignments?$filter=${encodeURIComponent(`principalId eq '${principalId}' and roleDefinitionId eq '${defId}'`)}`,
+    );
+    if (((existing.json.value as unknown[] | undefined) ?? []).length === 0) {
+      await mustGraphReq(f, accessToken, "/roleManagement/directory/roleAssignments", {
+        method: "POST",
+        body: JSON.stringify({ principalId, roleDefinitionId: defId, directoryScopeId: "/" }),
+      });
+    }
+    done.push(name);
+  }
+  return done;
+}
+
 /** Provision and grant a companion first-party service principal (e.g. Microsoft's UTCM SP). */
 export async function provisionCompanionSp(opts: {
   f: typeof fetch;
   accessToken: string;
   sleep: (ms: number) => Promise<void>;
   graphSp: { id: string; appRoles?: Array<{ id: string; value: string }> };
-  companion: { appId: string; label: string; requiredScopes: () => Promise<string[]> };
-}): Promise<{ appId: string; spId: string; grantedCount: number; missingScopes: string[] }> {
+  companion: {
+    appId: string;
+    label: string;
+    requiredScopes: () => Promise<string[]>;
+    resourceAppRoles?: readonly ResourceAppRole[];
+    directoryRoles?: readonly string[];
+  };
+}): Promise<{ appId: string; spId: string; grantedCount: number; missingScopes: string[]; rolesAssigned?: string[] }> {
   const { f, accessToken, sleep, graphSp, companion } = opts;
   const companionScopes = await companion.requiredScopes();
   const spId = await ensureServicePrincipal(f, accessToken, sleep, companion.appId);
@@ -116,10 +184,16 @@ export async function provisionCompanionSp(opts: {
     mapScopesToRoleIds(graphSp.appRoles ?? [], companionScopes),
     ` on ${companion.label}`,
   );
+  const context = ` on ${companion.label}`;
+  const rolesAssigned = [
+    ...(await grantResourceAppRoles(f, accessToken, spId, companion.resourceAppRoles ?? [], context)),
+    ...(await assignDirectoryRoles(f, accessToken, spId, companion.directoryRoles ?? [], context)),
+  ];
   return {
     appId: companion.appId,
     spId,
     grantedCount: granted.length,
     missingScopes: companionScopes.filter((s) => !granted.includes(s)),
+    ...(rolesAssigned.length > 0 ? { rolesAssigned } : {}),
   };
 }

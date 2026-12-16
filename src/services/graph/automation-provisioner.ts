@@ -28,12 +28,21 @@ const DEPLOY_SCOPES = [
 ].join(" ");
 
 /**
- * Delegated scopes for the Authorization Code sign-in (through the Reporting app):
- * the Device Code set without a refresh token.
+ * Delegated scopes for the Device Code sign-in. Assigning Entra roles to a companion SP
+ * (UTCM for drift) needs RoleManagement.ReadWrite.Directory, so only that app asks for it.
  */
-export const AUTH_CODE_DEPLOY_SCOPES = DEPLOY_SCOPES.split(" ")
-  .filter((s) => s !== "offline_access")
-  .join(" ");
+export function deviceDeployScopesFor(app: EntraAppClient): string {
+  if (!app.companionSp?.directoryRoles?.length) return DEPLOY_SCOPES;
+  return `${DEPLOY_SCOPES} RoleManagement.ReadWrite.Directory`;
+}
+
+/** Delegated scopes for the Authorization Code sign-in: the Device Code set without a refresh token. */
+export function authCodeDeployScopesFor(app: EntraAppClient): string {
+  return deviceDeployScopesFor(app)
+    .split(" ")
+    .filter((s) => s !== "offline_access")
+    .join(" ");
+}
 
 /** Sign-in window for an Authorization Code deploy (matches the attempt lifetime). */
 const AUTH_CODE_LOGIN_MS = 10 * 60_000;
@@ -66,6 +75,7 @@ export interface AutomationDeployResult {
     spId: string;
     grantedCount: number;
     missingScopes: string[];
+    rolesAssigned?: string[];
   };
 }
 
@@ -238,7 +248,7 @@ export async function startAutomationDeploySession(
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         client_id: AZURE_PUBLIC_CLIENT_ID,
-        scope: DEPLOY_SCOPES,
+        scope: deviceDeployScopesFor(app),
       }),
     });
   } catch (err) {
@@ -510,7 +520,9 @@ async function runAutomationProvisioningPipeline(
       companionResult = await provisionCompanionSp({ f, accessToken, sleep, graphSp, companion: app.companionSp });
       setStep(session, "companion", {
         status: "done",
-        detail: `${companionResult.grantedCount}/${companionResult.grantedCount + companionResult.missingScopes.length} scopes granted`,
+        detail: `${companionResult.grantedCount}/${companionResult.grantedCount + companionResult.missingScopes.length} scopes granted${
+          companionResult.rolesAssigned?.length ? `; roles: ${companionResult.rolesAssigned.join(", ")}` : ""
+        }`,
       });
     }
 

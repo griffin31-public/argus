@@ -24,6 +24,7 @@ const { dedicatedApp, DEDICATED_APPS } = await import("../src/services/graph/ded
 const { appVaultKeys, DRIFT_APP } = await import("../src/services/graph/entra-apps");
 const { GRAPH_APP_ID } = await import("../src/services/graph/permissions-grant");
 const {
+  authCodeDeployScopesFor,
   completeAutomationDeployLogin,
   startAutomationDeploySession,
 } = await import("../src/services/graph/automation-provisioner");
@@ -124,6 +125,14 @@ describe("drift permissions & UTCM companion permissions", () => {
 });
 
 describe("one-click deploy & connection test provision and verify Microsoft's UTCM SP", () => {
+  test("the drift deploy sign-in can assign Entra roles; other dedicated apps can't", () => {
+    expect(authCodeDeployScopesFor(driftApp).split(" ")).toContain("RoleManagement.ReadWrite.Directory");
+    expect(authCodeDeployScopesFor(driftApp).split(" ")).not.toContain("offline_access");
+    for (const app of DEDICATED_APPS.filter((a) => !a.companionSp)) {
+      expect(authCodeDeployScopesFor(app).split(" ")).not.toContain("RoleManagement.ReadWrite.Directory");
+    }
+  });
+
   test("deploys the drift app AND provisions + grants Microsoft's UTCM SP (03b07b79-...)", async () => {
     // Reporting app identity is needed to start an auth-code deploy session.
     const reportingCert = generateSelfSignedCert({ commonName: "Argus Reporting" });
@@ -141,6 +150,8 @@ describe("one-click deploy & connection test provision and verify Microsoft's UT
     }));
 
     const createdSps: string[] = [];
+    const dirAssignments: string[] = [];
+    const EXO_APP_ID = "00000002-0000-0ff1-ce00-000000000000";
     const roleGrantsBySp = new Map<string, string[]>();
     const newDriftAppId = "33333333-3333-3333-3333-333333333333";
 
@@ -165,6 +176,24 @@ describe("one-click deploy & connection test provision and verify Microsoft's UT
       if (method === "GET" && url.includes(`appId eq '${UTCM_APP_ID}'`)) {
         return json(200, { value: createdSps.includes(UTCM_APP_ID) ? [{ id: "sp-utcm" }] : [] });
       }
+      if (method === "GET" && url.includes(`appId eq '${EXO_APP_ID}'`)) {
+        return json(200, { value: [{ id: "sp-exo", appRoles: [{ id: "exo-manage-as-app", value: "Exchange.ManageAsApp" }] }] });
+      }
+      if (method === "GET" && url.includes("/roleManagement/directory/roleDefinitions")) {
+        const name = decodeURIComponent(url).match(/displayName eq '([^']+)'/)?.[1] ?? "";
+        return json(200, { value: [{ id: `def-${name}` }] });
+      }
+      if (method === "GET" && url.includes("/roleManagement/directory/roleAssignments")) {
+        const def = decodeURIComponent(url).match(/roleDefinitionId eq '([^']+)'/)?.[1] ?? "";
+        return json(200, { value: dirAssignments.includes(def) ? [{ id: "existing" }] : [] });
+      }
+      if (method === "POST" && url.endsWith("/roleManagement/directory/roleAssignments")) {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { principalId: string; roleDefinitionId: string; directoryScopeId: string };
+        expect(body.principalId).toBe("sp-utcm");
+        expect(body.directoryScopeId).toBe("/");
+        dirAssignments.push(body.roleDefinitionId);
+        return json(201, { id: `ra-${body.roleDefinitionId}` });
+      }
       if (method === "POST" && url.endsWith("/servicePrincipals")) {
         const { appId } = JSON.parse(String(init?.body ?? "{}")) as { appId: string };
         createdSps.push(appId);
@@ -173,7 +202,8 @@ describe("one-click deploy & connection test provision and verify Microsoft's UT
       if (method === "POST" && url.includes("/appRoleAssignments")) {
         const spId = url.split("/servicePrincipals/")[1]?.split("/")[0] ?? "";
         const { appRoleId } = JSON.parse(String(init?.body ?? "{}")) as { appRoleId: string };
-        const roleName = appRoles.find((r) => r.id === appRoleId)?.value ?? appRoleId;
+        const roleName =
+          appRoleId === "exo-manage-as-app" ? "Exchange.ManageAsApp" : (appRoles.find((r) => r.id === appRoleId)?.value ?? appRoleId);
         roleGrantsBySp.set(spId, [...(roleGrantsBySp.get(spId) ?? []), roleName]);
         return json(201, { id: `grant-${spId}-${appRoleId}` });
       }
@@ -207,12 +237,14 @@ describe("one-click deploy & connection test provision and verify Microsoft's UT
       expect(done.phase).toBe("succeeded");
       expect(createdSps).toEqual([newDriftAppId, UTCM_APP_ID]);
       expect((roleGrantsBySp.get("sp-drift") ?? []).sort()).toEqual(driftScopes);
-      expect((roleGrantsBySp.get("sp-utcm") ?? []).sort()).toEqual(utcmScopes);
+      expect((roleGrantsBySp.get("sp-utcm") ?? []).sort()).toEqual([...utcmScopes, "Exchange.ManageAsApp"].sort());
+      expect(dirAssignments.sort()).toEqual(["def-Compliance Administrator", "def-Global Reader"]);
       expect(done.result?.companionSp).toEqual({
         appId: UTCM_APP_ID,
         spId: "sp-utcm",
         grantedCount: utcmScopes.length,
         missingScopes: [],
+        rolesAssigned: ["Exchange.ManageAsApp", "Global Reader", "Compliance Administrator"],
       });
     } finally {
       if (prevFlow === undefined) delete process.env.ARGUS_M365_SETUP_FLOW;

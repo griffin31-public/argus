@@ -57,6 +57,7 @@ function makeMockFetch(
   let addedMembers = 0;
   let exoCreatedMailbox = false;
   let assignedExoRole = false;
+  const utcmDirectoryRoles: string[] = [];
   let revokedExoRole = false;
   let revokedExoAppRole = false;
   let capturedAnchor = "";
@@ -170,7 +171,19 @@ function makeMockFetch(
       revokedExoAppRole = true;
       return jsonRes({}, 204);
     }
+    if (url.includes("/v1.0/roleManagement/directory/roleDefinitions?") && method === "GET") {
+      const name = decodeURIComponent(url).match(/displayName eq '([^']+)'/)?.[1] ?? "";
+      return jsonRes({ value: [{ id: `def-${name}` }] });
+    }
+    if (url.includes("/v1.0/roleManagement/directory/roleAssignments?") && method === "GET") {
+      return jsonRes({ value: [] });
+    }
     if (url.endsWith("/v1.0/roleManagement/directory/roleAssignments") && method === "POST") {
+      const parsed = init?.body ? (JSON.parse(String(init.body)) as { principalId?: string; roleDefinitionId?: string }) : {};
+      if (parsed.principalId === "utcm-sp-id") {
+        utcmDirectoryRoles.push(String(parsed.roleDefinitionId));
+        return jsonRes({ id: `utcm-${parsed.roleDefinitionId}` }, 201);
+      }
       assignedExoRole = true;
       return jsonRes({ id: "exo-dir-role-1" }, 201);
     }
@@ -202,6 +215,7 @@ function makeMockFetch(
       addedMembers,
       exoCreatedMailbox,
       assignedExoRole,
+      utcmDirectoryRoles,
       revokedExoRole,
       revokedExoAppRole,
       capturedAnchor,
@@ -439,6 +453,7 @@ test("includeDrift opts Reporting deploy into Drift scopes, UTCM SP provisioning
 
     expect(done.phase).toBe("succeeded");
     expect(done.steps.find((s) => s.id === "companion")?.status).toBe("done");
+    expect(mock.stats().utcmDirectoryRoles.sort()).toEqual(["def-Compliance Administrator", "def-Global Reader"]);
     const driftRow = integrationsDao.findByProvider("microsoft365-drift");
     expect(driftRow?.status).toBe("connected");
     expect(driftRow?.config?.provisionedWithReporting).toBe(true);

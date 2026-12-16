@@ -125,11 +125,24 @@ export async function requiredUtcmScopes(): Promise<string[]> {
   return utcmScopesFor(await loadShippedPacks());
 }
 
-const companionSp = {
+/**
+ * Tenant roles UTCM needs beyond Graph scopes (https://learn.microsoft.com/graph/utcm-teams-resources,
+ * utcm-exchange-resources, utcm-securityandcompliance-resources): Global Reader reads Teams and,
+ * with Exchange.ManageAsApp, Exchange; Purview needs Compliance Administrator, Microsoft's least
+ * role even for reads (it can also change compliance settings).
+ */
+const EXCHANGE_ONLINE_APP_ID = "00000002-0000-0ff1-ce00-000000000000";
+export const UTCM_RESOURCE_APP_ROLES = [{ resourceAppId: EXCHANGE_ONLINE_APP_ID, value: "Exchange.ManageAsApp" }] as const;
+export const UTCM_DIRECTORY_ROLES = ["Global Reader", "Compliance Administrator"] as const;
+
+export const utcmCompanionSp = {
   appId: UTCM_APP_ID,
   label: UTCM_APP_LABEL,
   requiredScopes: () => requiredUtcmScopes(),
+  resourceAppRoles: UTCM_RESOURCE_APP_ROLES,
+  directoryRoles: UTCM_DIRECTORY_ROLES,
 };
+const companionSp = utcmCompanionSp;
 
 /** The dedicated drift monitoring app. Never shares tokens with Reporting, Automation or AI Agents. */
 export const driftApp = createEntraAppClient(DRIFT_APP, () => requiredDriftScopes(), { companionSp });

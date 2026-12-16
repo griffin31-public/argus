@@ -15,7 +15,7 @@ import { applySenderScope, graphBetaCall, type SenderScopeResult } from "./sende
 import { configuredSenders } from "@/services/bounce/watcher";
 import { integrationsDao } from "@/db/dao/integrations";
 import { setupFlow, authorizeOrigin } from "./authorize-attempts";
-import { driftOnReportingApp, requiredDriftScopes, requiredUtcmScopes, UTCM_APP_ID } from "./drift-client";
+import { driftOnReportingApp, requiredDriftScopes, utcmCompanionSp } from "./drift-client";
 import { ensureServicePrincipal, grantAppRoles, graphReq, GraphStepError, mustGraphReq, provisionCompanionSp } from "./provision-helpers";
 
 // Microsoft's well-known first-party public client ID (Microsoft Graph Command Line Tools)
@@ -589,11 +589,7 @@ async function runProvisioningPipeline(
         accessToken,
         sleep,
         graphSp,
-        companion: {
-          appId: UTCM_APP_ID,
-          label: "Unified Tenant Configuration Management",
-          requiredScopes: requiredUtcmScopes,
-        },
+        companion: utcmCompanionSp,
       });
       companionMissing = companion.missingScopes;
       setStep(session, "companion", {

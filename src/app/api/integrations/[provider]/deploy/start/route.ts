@@ -3,7 +3,7 @@ import { authCodeDeployScopes, failDeployLogin, startDeploySession, setDeployAut
 import { beginAuthorize, type AttemptPurpose } from "@/services/graph/authorize-attempts";
 import { vaultService } from "@/services/vault/vault";
 import {
-  AUTH_CODE_DEPLOY_SCOPES,
+  authCodeDeployScopesFor,
   failAutomationDeployLogin,
   startAutomationDeploySession,
   setAutomationDeployAuthorizeUrl,
@@ -49,7 +49,7 @@ export async function POST(req: Request, { params }: Ctx) {
         req,
       });
       if (session.authFlow !== "auth-code") return ok(session);
-      return withSignIn(req, session, { kind: "dedicated-deploy", sessionId: session.id }, AUTH_CODE_DEPLOY_SCOPES, () =>
+      return withSignIn(req, session, { kind: "dedicated-deploy", sessionId: session.id }, authCodeDeployScopesFor(app), () =>
         failAutomationDeployLogin(session.id, "Could not start the Microsoft sign-in."),
       );
     }
