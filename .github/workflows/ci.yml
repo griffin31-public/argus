@@ -23,7 +23,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -32,12 +31,6 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
-
-      # A report PR may change only its two files and the generated catalog doc;
-      # also lists every link for the review (see the job summary).
-      - name: Community report contribution guard
-        if: github.event_name == 'pull_request'
-        run: bun run scripts/check-contribution.ts --base "origin/${{ github.base_ref }}"
 
       - name: Validate plugin registry, manifests & security sandbox
         run: bun run plugin:validate

@@ -1,7 +1,7 @@
 /**
  * Contribution guard for community report pull requests (CI).
  *
- *   bun run scripts/check-contribution.ts --base origin/dev
+ *   bun scripts/check-contribution.ts --base origin/dev [--head pr/head]
  *
  * A pull request that adds or changes a community report may touch only
  * `community-reports/<id>.yaml`, `community-reports/<id>.md` and the generated
@@ -10,9 +10,14 @@
  * real-looking email addresses or tenant/object IDs. Every link is listed so
  * the review can check where it goes. Pull requests that touch no report file
  * pass untouched.
+ *
+ * In CI it runs from the base branch (`contribution-guard.yml`, on
+ * `pull_request_target`), so a pull request can't change the guard that checks
+ * it. It reads the pull request's files with `git show` as text and never runs
+ * them. Node built-ins only: CI runs it without `bun install`.
  */
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync } from "node:fs";
 
 export const CATALOG_DOC = "docs/04-Guides/report-catalog.md";
 const REPORT_DIR = "community-reports/";
@@ -89,19 +94,37 @@ export function checkContribution(changedFiles: string[], readFile: (path: strin
   return result;
 }
 
-function changedSince(base: string): string[] {
-  const out = execFileSync("git", ["diff", "--name-only", "--no-renames", `${base}...HEAD`], { encoding: "utf8" });
-  return out.split("\n").map((l) => l.trim()).filter(Boolean);
+const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+
+function changedFiles(base: string, head: string): string[] {
+  return git(["diff", "--name-only", "--no-renames", `${base}...${head}`])
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
 }
 
+/** A file's text at `head`, or null when the pull request deleted it. */
+function fileAt(head: string, path: string): string | null {
+  try {
+    return git(["show", `${head}:${path}`]);
+  } catch {
+    return null;
+  }
+}
+
+const arg = (name: string) => {
+  const i = process.argv.indexOf(name);
+  return i > 0 ? process.argv[i + 1] : undefined;
+};
+
 function main(): void {
-  const i = process.argv.indexOf("--base");
-  const base = i > 0 ? process.argv[i + 1] : undefined;
+  const base = arg("--base");
+  const head = arg("--head") ?? "HEAD";
   if (!base) {
-    console.error("usage: bun run scripts/check-contribution.ts --base <git ref>");
+    console.error("usage: bun scripts/check-contribution.ts --base <git ref> [--head <git ref>]");
     process.exit(2);
   }
-  const result = checkContribution(changedSince(base), (p) => (existsSync(p) ? readFileSync(p, "utf8") : null));
+  const result = checkContribution(changedFiles(base, head), (p) => fileAt(head, p));
   if (!result.reportPr) {
     console.log("No community report changes: contribution guard not needed.");
     return;
