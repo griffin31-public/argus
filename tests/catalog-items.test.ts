@@ -252,6 +252,8 @@ describe("pairing + type param", () => {
     expect(parseCatalogTypeParam("automation")).toBe("automation");
     expect(parseCatalogTypeParam("automations")).toBe("automation");
     expect(parseCatalogTypeParam(["report"])).toBe("report");
+    expect(parseCatalogTypeParam("drafts")).toBe("draft");
+    expect(parseCatalogTypeParam("draft")).toBe("draft");
     expect(parseCatalogTypeParam(undefined)).toBe("all");
     expect(parseCatalogTypeParam("bogus")).toBe("all");
     expect(parseCatalogTypeParam("agents")).toBe("agent");

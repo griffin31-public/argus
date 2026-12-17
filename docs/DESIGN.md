@@ -21,7 +21,7 @@ on Settings.
 | **List page** | Many things of one kind: Jobs, Alerts, Users, Activity | One line saying what the page is for, `New …` / `+ Add …` button top right (when items are created there), one full-width table. Clicking a row opens the side panel (or `/runs/:id` for a run row on Activity). |
 | **Detail page** | One investigation | A card with what it is and its actions (main action `solid`, last on the right), then the latest result, then a full-width table of runs. A run opens in the side panel. |
 | **Settings page** | One-off settings: Settings, Backups, Integrations | Titled groups of **rows**. Each row: name on the left, its current value in grey (a status is a `BarStatus`), `›` on the right. Clicking a row opens the side panel, Integrations too. |
-| **Catalog** | Everything Argus can run | `TabBar` for the kind (Everything / Reports / Automations), the search field on its own full-width line, one line of filter dropdowns, then the count, `Solution packs`, sort and view. Cards two to a row (the one exception to one column). A card opens its details in the side panel; Solution packs open in the side panel too, stacked. No filter sidebar. |
+| **Catalog** | Everything Argus can run | `TabBar` for the kind (Everything / Reports / Automations / Drift packs), with `My drafts` (dashed, amber) at its right end only when `data/community-drafts/` has report drafts, then the search field on its own full-width line, one line of filter dropdowns, then the count, `Solution packs`, sort and view. Cards two to a row (the one exception to one column). A card opens its details in the side panel; Solution packs open in the side panel too, stacked. No filter sidebar. `My drafts` swaps all of that for one line about the drafts folder and the draft cards (dashed border, `Draft` tag); a draft's panel lists what to fix, or has one action, `Check on live data`. |
 
 Pages are full width. No tabs inside a page; split into rows or sidebar entries instead.
 
@@ -83,8 +83,8 @@ Owner decision, fixed: an integration opens in the side panel from its row on In
   - An on/off state → an action button (`Pause` / `Resume`, `Disable` / `Activate`).
 - **One column, never two.** No side-by-side fields or list/detail split panes (see `CLAUDE.md`). One exception: the Catalog shows its cards in a grid of two.
 - Tabs are allowed only for switching what a list shows (Jobs and Catalog: All / Reports / Automations).
-  Use `TabBar` (`src/components/ui/tabs.tsx`): one full-width bar, equal tabs, a 2px accent line
-  under the active one. Activity has no tabs: one timeline of runs and events, narrowed by the
+  Use `TabBar` (`src/components/ui/tabs.tsx`): compact labels on the left on one bottom rule, a 2px
+  accent line under the active one, counts in mono; `aside` puts one extra control at the rule's right end. Activity has no tabs: one timeline of runs and events, narrowed by the
   area and status dropdowns.
 - Row actions in tables are `link` text buttons at the end of the row (`Run`, `Logs`, `Edit`),
   hidden until the row is hovered or focused.

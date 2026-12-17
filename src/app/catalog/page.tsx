@@ -1,4 +1,5 @@
-import { listReports, getQuarantinedPlugins } from "@/services/reports/registry";
+import { listReports, getQuarantinedPlugins, listCatalogDrafts } from "@/services/reports/registry";
+import { draftsFolderLabel } from "@/plugins/community";
 import {
   AUTOMATION_SOLUTION_PACKS,
   defaultParamsForAutomation,
@@ -139,6 +140,7 @@ export default async function CatalogPage({ searchParams }: PageProps) {
         quarantinedCount={quarantinedCount}
         agents={agents}
         drift={drift}
+        drafts={isBuild ? null : { folder: draftsFolderLabel(), items: listCatalogDrafts() }}
       />
     </AppShell>
   );

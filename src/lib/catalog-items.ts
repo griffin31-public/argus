@@ -12,7 +12,7 @@ import { tier0Permissions } from "./tier0-permissions";
 export type CatalogItemType = "report" | "automation";
 export type CatalogTypeFilter = "all" | CatalogItemType;
 /** The Type facet: catalog item types plus Drift packs and built-in AI investigations. */
-export type CatalogTypeView = CatalogTypeFilter | "drift" | "agent";
+export type CatalogTypeView = CatalogTypeFilter | "drift" | "agent" | "draft";
 
 /** The four category chips shared by reports and automations. */
 export type CatalogCategory = "identity" | "security" | "infrastructure" | "custom";
@@ -246,6 +246,7 @@ export function parseCatalogTypeParam(value: string | string[] | undefined | nul
   const v = Array.isArray(value) ? value[0] : value;
   if (v === "agent" || v === "agents" || v === "investigation" || v === "investigations") return "agent";
   if (v === "drift" || v === "drifts") return "drift";
+  if (v === "draft" || v === "drafts") return "draft";
   if (v === "automation" || v === "automations") return "automation";
   if (v === "report" || v === "reports") return "report";
   return "all";

@@ -1,0 +1,384 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { WorkloadIcon } from "@/components/icons";
+import { BarStatus, type BarTone } from "@/components/ui/bar-status";
+import { Notice } from "@/components/ui/notice";
+import { Button, Input, Label } from "@/components/ui/primitives";
+import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
+import { TD, TH } from "@/components/ui/table";
+import type { CatalogDraft } from "@/lib/catalog-drafts";
+import { cn } from "@/lib/utils";
+import type { LiveCheckResult, LiveCheckStatus } from "@/services/community/live-check";
+
+const STATUS_LABEL: Record<LiveCheckStatus, string> = { included: "Included", excluded: "Left out", uncertain: "Can't tell" };
+const STATUS_TONE: Record<LiveCheckStatus, BarTone> = { included: "ok", excluded: "muted", uncertain: "warn" };
+
+/** Dashed tag on a draft's card and panel: not part of the catalog. */
+export function DraftTag() {
+  return (
+    <span className="inline-flex w-fit shrink-0 items-center rounded-full border border-dashed border-warning px-2 py-0.5 text-[11px] font-medium text-warning">
+      Draft
+    </span>
+  );
+}
+
+/** "My drafts" at the right end of the Catalog's tabs; shown only when there are drafts. */
+export function MyDraftsButton({ count, active, onClick }: { count: number; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      data-testid="catalog-type-draft"
+      className={cn(
+        "inline-flex items-center gap-2 rounded-md border border-dashed px-3 py-1.5 text-sm text-fg transition-colors",
+        active ? "border-warning bg-warning/15 font-medium" : "border-warning/70 bg-warning/5 hover:bg-warning/10",
+      )}
+    >
+      My drafts <span className="font-mono text-xs text-warning">{count}</span>
+    </button>
+  );
+}
+
+/**
+ * The Catalog's drafts view: reports a coding agent put in
+ * `data/community-drafts/`. A draft never runs on a schedule and never sends
+ * email; the only thing it does is a live check, on request.
+ */
+export function CatalogDraftsView({ drafts, folder }: { drafts: CatalogDraft[]; folder: string }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = drafts.find((d) => d.id === openId) ?? null;
+
+  return (
+    <div className="space-y-3" data-testid="catalog-drafts">
+      <p className="text-sm text-fg-muted">
+        Reports your coding agent put in <code className="font-mono text-xs">{folder}</code>. Check one on your tenant before you open a
+        pull request. Drafts never run on a schedule or send email.
+      </p>
+      <p className="font-mono text-xs text-fg-muted" data-testid="catalog-drafts-count">
+        {drafts.length} {drafts.length === 1 ? "draft" : "drafts"}
+      </p>
+      <div className="@container">
+        <div className="grid gap-3 @2xl:grid-cols-2">
+          {drafts.map((d) => (
+            <DraftCard key={d.id} draft={d} onOpen={() => setOpenId(d.id)} />
+          ))}
+        </div>
+      </div>
+      {open && <DraftPanel key={open.id} initial={open} folder={folder} onClose={() => setOpenId(null)} />}
+    </div>
+  );
+}
+
+function DraftCard({ draft, onOpen }: { draft: CatalogDraft; onOpen: () => void }) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      data-testid={`catalog-draft-${draft.id}`}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      className="group flex h-full cursor-pointer flex-col gap-2.5 rounded-lg border border-dashed border-border bg-surface p-4 shadow-sm transition-colors duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-bg-subtle">
+            <WorkloadIcon icon={draft.icon ?? "graph"} className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="truncate text-sm font-semibold leading-snug text-fg">{draft.title ?? draft.id}</h3>
+            <p className="truncate font-mono text-xs text-fg-muted">{draft.fileName}</p>
+          </div>
+        </div>
+        <DraftTag />
+      </div>
+      <p className="line-clamp-2 flex-1 text-xs leading-relaxed text-fg-muted">
+        {draft.summary ?? "This draft doesn't pass its checks yet, so Argus can't read its summary."}
+      </p>
+      <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5 text-xs text-fg-muted">
+        <span className="truncate">
+          {draft.author && <span className="font-medium text-fg">{draft.author} · </span>}
+          {draft.ready ? (
+            draft.inCatalog ? "Ready to check · changes a report in the catalog" : "Ready to check"
+          ) : (
+            <span className="font-medium text-warning">{draft.problems.length} to fix</span>
+          )}
+        </span>
+        <span className="shrink-0 font-medium text-fg-2 group-hover:text-fg">{draft.ready ? "Check" : "Open"} →</span>
+      </div>
+    </div>
+  );
+}
+
+function DraftPanel({ initial, folder, onClose }: { initial: CatalogDraft; folder: string; onClose: () => void }) {
+  const [draft, setDraft] = useState<CatalogDraft | null>(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<LiveCheckResult | null>(null);
+
+  // The files may have changed since the page loaded (the agent keeps editing them): read them again.
+  useEffect(() => {
+    let live = true;
+    fetch("/api/catalog/drafts")
+      .then((r) => r.json())
+      .then((body) => {
+        if (live && body.success) setDraft((body.data.drafts as CatalogDraft[]).find((d) => d.id === initial.id) ?? null);
+      })
+      .catch(() => {
+        /* keep what the page loaded */
+      });
+    return () => {
+      live = false;
+    };
+  }, [initial.id]);
+
+  async function runCheck() {
+    setBusy(true);
+    setError(null);
+    try {
+      const body = await (await fetch(`/api/catalog/drafts/${encodeURIComponent(initial.id)}/check`, { method: "POST" })).json();
+      if (body.success) setResult(body.data);
+      else setError(body.error?.message ?? "The check failed.");
+    } catch {
+      setError("Argus could not be reached. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const title = draft?.title ?? initial.title ?? initial.id;
+  return (
+    <SidePanel
+      title={title}
+      subtitle={`Report draft${draft?.product ? ` · ${draft.product}` : ""}`}
+      icon={
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-surface">
+          <WorkloadIcon icon={draft?.icon ?? initial.icon ?? "graph"} className="h-5 w-5" />
+        </span>
+      }
+      onClose={onClose}
+      wide
+      testId="catalog-draft-panel"
+      footer={
+        <PanelActions onCancel={onClose} cancelLabel="Close">
+          {draft?.ready && (
+            <Button type="button" variant="solid" onClick={runCheck} disabled={busy} data-testid="catalog-draft-check">
+              {busy ? "Checking…" : result ? "Check again" : "Check on live data"}
+            </Button>
+          )}
+        </PanelActions>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+        <DraftTag />
+        <span>
+          {initial.inCatalog ? "Changes a report in the catalog" : "Not in the catalog yet"} · read-only · <span className="font-mono">{initial.fileName}</span>
+          {draft?.author && ` · ${draft.author}`}
+        </span>
+      </div>
+
+      {!draft ? (
+        <Notice tone="warn" title="This draft is gone">
+          Its files are no longer in the drafts folder.
+        </Notice>
+      ) : (
+        <>
+          {draft.summary && <p className="text-sm text-fg-2">{draft.summary}</p>}
+
+          {!draft.ready && (
+            <>
+              <Notice tone="warn" title="Not ready to check yet">
+                Copy the list below to your coding agent. Open this panel again after it fixes the files.
+              </Notice>
+              <PanelSection title={`What to fix (${draft.problems.length})`}>
+                <FixList text={fixListText(draft, folder)} />
+              </PanelSection>
+            </>
+          )}
+
+          {draft.ready && !result && !error && (
+            <PanelSection title="Try it on your tenant">
+              <p className="text-sm text-fg-muted">
+                Runs this draft once on your tenant&apos;s data and shows which rows it would report, and why. Nothing is saved and no
+                email is sent.
+              </p>
+            </PanelSection>
+          )}
+        </>
+      )}
+
+      {error && (
+        <Notice tone="danger" title="The check didn't finish" testId="catalog-draft-error">
+          {error}
+        </Notice>
+      )}
+
+      {result && <CheckResult result={result} draftId={initial.id} />}
+    </SidePanel>
+  );
+}
+
+function CountTile({ n, label, tone, testId }: { n: number; label: string; tone?: string; testId: string }) {
+  return (
+    <div className="flex-1 rounded-lg border border-border-subtle bg-surface px-3.5 py-3" data-testid={testId}>
+      <div className={cn("font-mono text-2xl", tone ?? "text-fg")}>{n}</div>
+      <div className="text-xs text-fg-muted">{label}</div>
+    </div>
+  );
+}
+
+function CheckResult({ result, draftId }: { result: LiveCheckResult; draftId: string }) {
+  const { counts } = result;
+  // The report's first column names the row (a user, a guest, a device…).
+  const nameColumn = result.columns[0];
+  return (
+    <>
+      <PanelSection title="Result on your tenant">
+        <div className="flex gap-2">
+          <CountTile n={counts.included} label="would be reported" testId="catalog-draft-included" />
+          <CountTile n={counts.excluded} label="left out" tone="text-fg-muted" testId="catalog-draft-excluded" />
+          <CountTile n={counts.uncertain} label="can't tell" tone={counts.uncertain > 0 ? "text-warning" : "text-fg-muted"} testId="catalog-draft-uncertain" />
+        </div>
+        <p className="text-xs text-fg-muted">
+          Checked just now · {counts.total} {counts.total === 1 ? "row" : "rows"} read · nothing saved, no email sent
+        </p>
+      </PanelSection>
+      {result.truncated && (
+        <Notice tone="warn" title="Not every row was read">
+          Graph had more rows than Argus reads in one run, so these numbers are a lower bound.
+        </Notice>
+      )}
+      {counts.uncertain > 0 && (
+        <Notice tone="warn" title={counts.uncertain === 1 ? "1 row is missing a value" : `${counts.uncertain} rows are missing a value`}>
+          A real run would leave {counts.uncertain === 1 ? "it" : "them"} out without saying so. Ask your coding agent to select or test
+          another field.
+        </Notice>
+      )}
+      {result.rows.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface">
+          <table className="w-full text-sm" data-testid="catalog-draft-rows">
+            <thead className="bg-bg-subtle/50">
+              <tr>
+                <th className={TH}>Result</th>
+                <th className={TH}>{nameColumn}</th>
+                <th className={TH}>Why</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-subtle">
+              {result.rows.map((r, i) => (
+                <tr key={i}>
+                  <td className={`${TD} whitespace-nowrap`}>
+                    <BarStatus tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</BarStatus>
+                  </td>
+                  <td className={`${TD} max-w-56 truncate`} title={String(r.cells[nameColumn] ?? "")}>
+                    {r.cells[nameColumn] ?? "—"}
+                  </td>
+                  <td className={`${TD} text-fg-2`}>{r.reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {result.rowsShown < counts.total && (
+        <p className="text-xs text-fg-muted">
+          Showing the first {result.rowsShown} of {counts.total} rows, the ones that can&apos;t be told first.
+        </p>
+      )}
+      <PanelSection title="The email">
+        <p className="text-xs text-fg-muted">What a real run would send now. This is a preview: nothing was sent.</p>
+        <p className="text-sm" data-testid="catalog-draft-email-subject">
+          <span className="text-fg-muted">Subject: </span>
+          {result.email.subject}
+        </p>
+        {/* Empty sandbox: the email's HTML can't run scripts or reach this page. */}
+        <iframe
+          title="Email preview"
+          sandbox=""
+          srcDoc={result.email.html}
+          className="h-[36rem] w-full rounded-lg border border-border-subtle bg-white"
+          data-testid="catalog-draft-email"
+        />
+        <SendEmail draftId={draftId} />
+      </PanelSection>
+    </>
+  );
+}
+
+/** The "What to fix" text as a coding agent gets it: which file, then one problem per line. */
+function fixListText(draft: CatalogDraft, folder: string): string {
+  return [`Fix ${draft.fileName} in ${folder}:`, ...draft.problems].join("\n");
+}
+
+function FixList({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+  return (
+    <div className="relative">
+      <pre
+        className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-border-subtle bg-surface-2/40 p-3 pr-20 font-mono text-[12px] leading-relaxed text-fg"
+        data-testid="catalog-draft-problems"
+      >
+        {text}
+      </pre>
+      <Button variant="outline" size="sm" className="absolute right-2 top-2" onClick={copy} data-testid="catalog-draft-problems-copy">
+        {copied ? "Copied" : "Copy"}
+      </Button>
+    </div>
+  );
+}
+
+/** Send the email above to one address, marked [TEST], to see it in a real inbox. */
+function SendEmail({ draftId }: { draftId: string }) {
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ tone: "ok" | "danger"; text: string } | null>(null);
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setNote(null);
+    try {
+      const res = await fetch(`/api/catalog/drafts/${encodeURIComponent(draftId)}/send`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ to }),
+      });
+      const body = await res.json();
+      setNote(body.success ? { tone: "ok", text: `Sent to ${body.data.to}, marked [TEST].` } : { tone: "danger", text: body.error?.message ?? "Not sent." });
+    } catch {
+      setNote({ tone: "danger", text: "Argus could not be reached. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={send} className="space-y-2" data-testid="catalog-draft-send">
+      <Label htmlFor="draft-send-to">Send it to</Label>
+      <div className="flex gap-2">
+        <Input id="draft-send-to" type="email" required placeholder="you@company.com" value={to} onChange={(e) => setTo(e.target.value)} />
+        <Button type="submit" variant="solid" disabled={busy || !to.trim()} data-testid="catalog-draft-send-button">
+          {busy ? "Sending…" : "Send"}
+        </Button>
+      </div>
+      <p className="text-xs text-fg-muted">Checks the tenant again and sends that email once, with [TEST] in the subject.</p>
+      {note && (
+        <p className={cn("text-sm", note.tone === "ok" ? "text-success" : "text-danger")} role="status" data-testid="catalog-draft-send-note">
+          {note.text}
+        </p>
+      )}
+    </form>
+  );
+}
