@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   buildGraphRequest,
   communityReportSchema,
+  formatProblem,
   loadCommunityReports,
   materializeFixture,
   readCommunityGuide,
@@ -273,6 +274,18 @@ describe("validateReportFiles", () => {
     const yaml = baseYaml().replace("permissions: [User.Read.All]", "permissions: [Sites.Read.All]");
     const { problems } = validateReportFiles({ stem: "test-report", yaml, md: null, allowedScopes: READ_LIST });
     expect(problems.map((p) => p.line ?? p.message)).toEqual([9, 11, "missing test-report.md (every report needs a .md: what it finds, why, how to fix)"]);
+  });
+
+  test("a missing top-level field says so, with no line to point at", () => {
+    const yaml = baseYaml().replace("title: Test report\n", "");
+    const { problems } = validateReportFiles({ stem: "test-report", yaml, md: DOC, allowedScopes: READ_LIST });
+    expect(problems.map(formatProblem)).toEqual(['title is missing: add "title:"']);
+  });
+
+  test("a missing nested field points at its parent's line", () => {
+    const yaml = baseYaml().replace("  path: /users\n", "");
+    const { problems } = validateReportFiles({ stem: "test-report", yaml, md: DOC, allowedScopes: READ_LIST });
+    expect(problems.map(formatProblem)).toEqual(['Line 10, graph.path is missing: add "path:" under graph']);
   });
 
   test("broken YAML is one plain problem", () => {

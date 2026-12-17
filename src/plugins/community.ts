@@ -351,8 +351,13 @@ export interface ReportProblem {
 
 /** "Line 14, graph.filter: can't contain & # or ?" */
 export function formatProblem(p: ReportProblem): string {
-  if (p.line && p.path) return `Line ${p.line}, ${p.path}: ${p.message}`;
-  return p.path ? `${p.path}: ${p.message}` : p.message;
+  const where = p.line ? `Line ${p.line}, ` : "";
+  return p.path ? `${where}${p.path}: ${p.message}` : `${where}${p.message}`;
+}
+
+/** The value at a parsed-YAML path, or undefined when any step is absent. */
+function valueAt(root: unknown, path: readonly PropertyKey[]): unknown {
+  return path.reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Record<PropertyKey, unknown>)[k] : undefined), root);
 }
 
 /**
@@ -403,7 +408,24 @@ export function validateReportFiles(input: {
   }
   const parsed = communityReportSchema.safeParse(raw);
   if (!parsed.success) {
-    problems.push(...parsed.error.issues.map((i) => at(i.path, i.message)));
+    problems.push(
+      ...parsed.error.issues.map((i) => {
+        const key = i.path.at(-1);
+        const parent = i.path.slice(0, -1);
+        const absent =
+          i.code === "invalid_type" &&
+          typeof key === "string" &&
+          valueAt(raw, parent) !== undefined &&
+          valueAt(raw, i.path) === undefined;
+        if (!absent) return at(i.path, i.message);
+        // A missing key has no line of its own: point at its parent's line, if it has one.
+        const under = parent.length ? ` under ${parent.map(String).join(".")}` : "";
+        return {
+          line: parent.length ? locateYamlLine(yaml, parent) : undefined,
+          message: `${i.path.map(String).join(".")} is missing: add "${key}:"${under}`,
+        };
+      }),
+    );
     return { problems };
   }
   const spec = parsed.data;
