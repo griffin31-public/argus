@@ -55,7 +55,12 @@ describe("loadDriftPacks", () => {
       "exchange-mail-security",
       "identity-core",
       "intune-endpoint-security",
+      "purview-retention",
       "teams-governance",
+    ]);
+    // Only the retention pack needs a role beyond the read-only ones, and only an admin grants it.
+    expect(entries.filter((e) => e.pack.utcmRole).map((e) => [e.pack.id, e.pack.utcmRole])).toEqual([
+      ["purview-retention", "Compliance Administrator"],
     ]);
     const core = entries.find((e) => e.pack.id === "identity-core")?.pack;
     expect(core?.workload).toBe("entra");

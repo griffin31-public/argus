@@ -8,6 +8,7 @@ import { Button, LinkButton } from "@/components/ui/primitives";
 import { PanelActions, SidePanel } from "@/components/ui/side-panel";
 import { useToast } from "@/components/ui/toast";
 import { ACTIVE_SNAPSHOT_STATUSES, formatElapsedSince } from "@/lib/drift-human";
+import { integrationPanelHref } from "@/lib/integration-settings";
 import { useCurrentUser } from "@/lib/use-current-user";
 import type { SnapshotResponse } from "@/services/drift/baseline";
 import type { DriftOverview, DriftPackView } from "@/services/drift/overview";
@@ -221,6 +222,10 @@ export function CatalogDriftPacks({
                       <span>Manage in Jobs</span>
                       <span className="transition-transform duration-150 group-hover:translate-x-0.5">→</span>
                     </Link>
+                  ) : pack.utcmRole && !pack.utcmRole.granted ? (
+                    <span className="shrink-0 text-fg-muted" data-testid={`catalog-drift-needs-role-${pack.id}`}>
+                      Needs {pack.utcmRole.name}
+                    </span>
                   ) : isAdmin ? (
                     <button
                       type="button"
@@ -259,7 +264,7 @@ export function CatalogDriftPacks({
               <LinkButton href={selected.enabled || selected.baseline ? "/jobs?tab=drift" : "/drift"} variant="outline" size="sm">
                 {selected.enabled || selected.baseline ? "Manage in Jobs" : "Open Drift"}
               </LinkButton>
-              {configured && isAdmin && !(selected.enabled && selected.baseline) && (
+              {configured && isAdmin && !(selected.enabled && selected.baseline) && !(selected.utcmRole && !selected.utcmRole.granted) && (
                 <Button
                   type="button"
                   variant="solid"
@@ -299,6 +304,22 @@ export function CatalogDriftPacks({
                     {selected.lastError.technical}
                   </pre>
                 </details>
+              </div>
+            )}
+
+            {selected.utcmRole && !selected.utcmRole.granted && (
+              <div
+                data-testid="catalog-drift-role-optin"
+                className="space-y-1.5 rounded-lg border border-warning/40 bg-bg px-3.5 py-2.5 text-xs leading-relaxed"
+              >
+                <div className="font-medium text-fg">Needs {selected.utcmRole.name} for Microsoft&apos;s UTCM service principal</div>
+                <div className="text-fg-2">
+                  Microsoft only lets UTCM read these settings with this role, and it can also change compliance settings.
+                  Argus never assigns it unless an admin grants it.{" "}
+                  <Link href={integrationPanelHref("drift")} className="font-medium text-primary-press hover:underline">
+                    Grant it in Settings → Integrations → Drift Monitoring
+                  </Link>
+                </div>
               </div>
             )}
 

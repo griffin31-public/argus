@@ -13,7 +13,7 @@ import {
 import { logger } from "@/lib/logger";
 import { loadDriftPacks, type DriftPack } from "@/plugins/yaml-drift-packs";
 import { capturePrivilegedRoleBaselineResources } from "@/services/drift/checks";
-import { activeDriftApp } from "@/services/graph/drift-client";
+import { activeDriftApp, utcmRoleAssigned } from "@/services/graph/drift-client";
 import { appVaultKeys, DRIFT_APP } from "@/services/graph/entra-apps";
 import { vaultService } from "@/services/vault/vault";
 import {
@@ -325,6 +325,11 @@ export async function bootstrapPackBaseline(
   if (latest) {
     await toggleDriftPack(packId, true, actor, deps);
     return { status: "active", baselineVersion: latest.version, snapshot: null };
+  }
+  if (pack.utcmRole && !utcmRoleAssigned(pack.utcmRole)) {
+    throw new ValidationError(
+      `"${pack.name}" needs the ${pack.utcmRole} role for Microsoft's UTCM service principal. Grant it from this pack first.`,
+    );
   }
 
   let state = snapshotStore().get(packId);

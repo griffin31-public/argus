@@ -278,6 +278,22 @@ describe("drift baseline & sync engine", () => {
     expect(driftPacksDao.findById("identity-core")?.monitorId).toBe("mon-auto");
   });
 
+  test("a pack that needs Compliance Administrator won't turn on until an admin grants it", async () => {
+    getRawDb().run("DELETE FROM audit WHERE action IN ('drift_one_click_deploy', 'drift_cert_upgrade')");
+    const view = (await getDriftOverview()).packs.find((p) => p.id === "purview-retention");
+    expect(view?.utcmRole).toEqual({ name: "Compliance Administrator", granted: false });
+    await expect(bootstrapPackBaseline("purview-retention", "admin")).rejects.toThrow("Compliance Administrator");
+    expect(driftPacksDao.findById("purview-retention")?.enabled ?? false).toBe(false);
+
+    auditDao.record({
+      action: "drift_cert_upgrade",
+      provider: "microsoft365-drift",
+      outcome: "success",
+      detail: { companionSp: { rolesAssigned: ["Exchange.ManageAsApp", "Global Reader", "Security Reader", "Compliance Administrator"] } },
+    });
+    expect((await getDriftOverview()).packs.find((p) => p.id === "purview-retention")?.utcmRole?.granted).toBe(true);
+  });
+
   test("bootstrapPackBaseline keeps enabled false on createSnapshot failure and async snapshot failures revert cleanly", async () => {
     getRawDb().run("DELETE FROM drift_baselines WHERE pack_id = 'defender-purview-compliance'");
     getRawDb().run("DELETE FROM drift_packs WHERE id = 'defender-purview-compliance'");

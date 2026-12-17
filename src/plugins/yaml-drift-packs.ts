@@ -51,6 +51,11 @@ export const driftPackSchema = z
     /** Licences the tenant needs for every watch in the pack to work. */
     requires: z.array(z.enum(["entraP1", "entraP2", "intune", "exchange", "teams", "purview"])).default([]),
     watch: z.array(watchSchema).min(1).max(60),
+    /**
+     * A role Microsoft's UTCM service principal needs beyond the read-only ones every deploy gives it.
+     * Argus never assigns it on its own: an admin grants it from the pack, after a warning.
+     */
+    utcmRole: z.literal("Compliance Administrator").optional(),
     /** Properties never reported as drift (noise such as modifiedDateTime). */
     ignore: z.array(z.object({ property: z.string().min(1).max(120) }).strict()).max(60).default([]),
   })

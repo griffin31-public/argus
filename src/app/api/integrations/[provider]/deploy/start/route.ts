@@ -9,6 +9,7 @@ import {
   setAutomationDeployAuthorizeUrl,
 } from "@/services/graph/automation-provisioner";
 import { dedicatedApp, isSharedApp } from "@/services/graph/dedicated-apps";
+import { UTCM_OPT_IN_ROLES } from "@/services/graph/drift-client";
 import { ok, fail } from "@/lib/api";
 import { ValidationError } from "@/lib/errors";
 
@@ -22,6 +23,8 @@ const bodySchema = z.object({
   includeDrift: z.boolean().default(false),
   // Omitted: "all" for a new app, "active" for an upgrade (see defaultScopeMode).
   scopeMode: z.enum(["all", "active"]).optional(),
+  // Opt-in roles for Microsoft's UTCM service principal (Drift app only), e.g. Compliance Administrator.
+  utcmExtraRoles: z.array(z.enum(UTCM_OPT_IN_ROLES)).max(UTCM_OPT_IN_ROLES.length).optional(),
 });
 
 type Ctx = { params: Promise<{ provider: string }> };
@@ -46,6 +49,7 @@ export async function POST(req: Request, { params }: Ctx) {
         mode: parsed.data.mode,
         appName: parsed.data.appName,
         scopeMode: parsed.data.scopeMode,
+        extraCompanionRoles: app.companionSp ? parsed.data.utcmExtraRoles : undefined,
         req,
       });
       if (session.authFlow !== "auth-code") return ok(session);

@@ -1,0 +1,21 @@
+# Purview retention policies. Kept apart from defender-purview-compliance on purpose: reading them
+# needs Compliance Administrator on Microsoft's UTCM service principal, a role that can also change
+# compliance settings, so an admin must grant it knowingly from this pack.
+# Resource types: https://learn.microsoft.com/en-us/graph/utcm-securityandcompliance-resources
+id: purview-retention
+name: Purview retention policies
+workload: purview
+description: >-
+  Retention policies in Microsoft Purview. Needs the Compliance Administrator role for Microsoft's
+  UTCM service principal, which you grant from this pack.
+severity: high
+requires: [purview]
+utcmRole: Compliance Administrator
+watch:
+  - tcm: microsoft.securityandcompliance.retentioncompliancepolicy
+    newItems: true
+ignore:
+  - property: WhenChanged
+  - property: WhenChangedUTC
+  - property: WhenCreated
+  - property: WhenCreatedUTC

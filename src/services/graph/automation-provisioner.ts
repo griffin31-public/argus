@@ -103,6 +103,8 @@ interface InternalAutomationDeploySession extends AutomationDeploySnapshot {
   app: EntraAppClient;
   appName: string;
   scopeMode: "all" | "active";
+  /** Extra Entra roles for the companion SP that the admin opted into for this deploy. */
+  extraCompanionRoles: string[];
   redirectUri: string;
   deviceCodeSecret: string;
   createdAtMs: number;
@@ -217,6 +219,8 @@ export async function startAutomationDeploySession(
     mode?: "create" | "upgrade";
     appName?: string;
     scopeMode?: "all" | "active";
+    /** Extra Entra roles for the companion SP, only when the admin asked for them (e.g. Compliance Administrator). */
+    extraCompanionRoles?: string[];
     origin?: string;
     req?: Request;
     /** The dedicated app to deploy; the Automation app by default. */
@@ -237,7 +241,14 @@ export async function startAutomationDeploySession(
   const redirectUri = `${origin}${AUTHORIZE_CALLBACK_PATH}`;
   const appName = opts.appName?.trim() || app.profile.defaultAppName;
   if (setupFlow() !== "device-code") {
-    return startAuthCodeSession({ app, mode, appName, scopeMode: opts.scopeMode, redirectUri });
+    return startAuthCodeSession({
+      app,
+      mode,
+      appName,
+      scopeMode: opts.scopeMode,
+      extraCompanionRoles: opts.extraCompanionRoles,
+      redirectUri,
+    });
   }
   const f = deps.fetch ?? fetch;
 
@@ -289,6 +300,7 @@ export async function startAutomationDeploySession(
     app,
     appName,
     scopeMode: opts.scopeMode ?? defaultScopeMode(mode),
+    extraCompanionRoles: opts.extraCompanionRoles ?? [],
     redirectUri,
     deviceCodeSecret: body.device_code,
     createdAtMs: now,
@@ -309,6 +321,7 @@ function startAuthCodeSession(opts: {
   mode: "create" | "upgrade";
   appName: string;
   scopeMode?: "all" | "active";
+  extraCompanionRoles?: string[];
   redirectUri: string;
 }): AutomationDeploySnapshot {
   if (!vaultService.get("tenantId") || !vaultService.get("clientId")) {
@@ -333,6 +346,7 @@ function startAuthCodeSession(opts: {
     app: opts.app,
     appName: opts.appName,
     scopeMode: opts.scopeMode ?? defaultScopeMode(opts.mode),
+    extraCompanionRoles: opts.extraCompanionRoles ?? [],
     redirectUri: opts.redirectUri,
     deviceCodeSecret: "",
     createdAtMs: now,
@@ -517,7 +531,11 @@ async function runAutomationProvisioningPipeline(
     if (app.companionSp) {
       activeStep = "companion";
       setStep(session, "companion", { status: "running" });
-      companionResult = await provisionCompanionSp({ f, accessToken, sleep, graphSp, companion: app.companionSp });
+      const extra = session.extraCompanionRoles.filter((r) => !app.companionSp?.directoryRoles?.includes(r));
+      const companion = extra.length
+        ? { ...app.companionSp, directoryRoles: [...(app.companionSp.directoryRoles ?? []), ...extra] }
+        : app.companionSp;
+      companionResult = await provisionCompanionSp({ f, accessToken, sleep, graphSp, companion });
       setStep(session, "companion", {
         status: "done",
         detail: `${companionResult.grantedCount}/${companionResult.grantedCount + companionResult.missingScopes.length} scopes granted${

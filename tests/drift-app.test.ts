@@ -19,6 +19,7 @@ const {
   utcmScopesFor,
   UTCM_APP_ID,
   UTCM_DIRECTORY_ROLES,
+  utcmRoleAssigned,
 } = await import("../src/services/graph/drift-client");
 const { isReadOnlyScope } = await import("../src/services/graph/agents-client");
 const { dedicatedApp, DEDICATED_APPS } = await import("../src/services/graph/dedicated-apps");
@@ -172,6 +173,12 @@ describe("one-click deploy & connection test provision and verify Microsoft's UT
       if (url.includes(`appId eq '${GRAPH_APP_ID}'`)) {
         return json(200, { value: [{ id: "sp-graph", appId: GRAPH_APP_ID, appRoles }] });
       }
+      if (method === "GET" && url.includes("/applications?") && url.includes(`appId eq '${newDriftAppId}'`)) {
+        return json(200, { value: [{ id: "obj-drift-app", appId: newDriftAppId, displayName: "Argus M365 Drift Monitoring", keyCredentials: [], requiredResourceAccess: [] }] });
+      }
+      if (method === "PATCH" && url.endsWith("/applications/obj-drift-app")) {
+        return new Response(null, { status: 204 });
+      }
       if (method === "POST" && url.endsWith("/applications")) {
         return json(201, { id: "obj-drift-app", appId: newDriftAppId, displayName: "Argus M365 Drift Monitoring" });
       }
@@ -251,6 +258,32 @@ describe("one-click deploy & connection test provision and verify Microsoft's UT
         missingScopes: [],
         rolesAssigned: ["Exchange.ManageAsApp", "Global Reader", "Security Reader"],
       });
+      expect(utcmRoleAssigned("Compliance Administrator")).toBe(false);
+
+      // Re-deploy updates the same app; Compliance Administrator only when the admin opts in.
+      const upgrade = await startAutomationDeploySession(
+        { app: driftApp, mode: "upgrade", extraCompanionRoles: ["Compliance Administrator"], origin: "http://localhost:8100" },
+        { fetch: fakeFetch },
+      );
+      const upgraded = await completeAutomationDeployLogin(upgrade.id, "delegated-admin-token", {
+        fetch: fakeFetch,
+        sleep: async () => {},
+        waitForPipeline: true,
+        testConnection: async () => ({
+          ok: true,
+          authMode: "certificate",
+          steps: {
+            auth: { ok: true, latencyMs: 5 },
+            permissions: { ok: true, readable: true, granted: driftScopes, missing: [] },
+            mailbox: { ok: true },
+          },
+        }),
+      });
+      expect(upgraded.phase).toBe("succeeded");
+      expect(createdSps).toEqual([newDriftAppId, UTCM_APP_ID]);
+      expect(dirAssignments).toContain("def-Compliance Administrator");
+      expect(upgraded.result?.companionSp?.rolesAssigned).toContain("Compliance Administrator");
+      expect(utcmRoleAssigned("Compliance Administrator")).toBe(true);
     } finally {
       if (prevFlow === undefined) delete process.env.ARGUS_M365_SETUP_FLOW;
       else process.env.ARGUS_M365_SETUP_FLOW = prevFlow;

@@ -1,3 +1,4 @@
+import { auditDao } from "@/db/dao/audit";
 import { integrationsDao } from "@/db/dao/integrations";
 import { vaultService } from "@/services/vault/vault";
 import { createEntraAppClient } from "./entra-app-client";
@@ -82,11 +83,10 @@ const UTCM_FALLBACK_SCOPES: Record<string, string[]> = {
 export function utcmWorkloadSetupNote(workload: DriftPack["workload"]): string | null {
   switch (workload) {
     case "teams":
-      return `Requires the Teams Reader (or Global Reader) Entra role on Microsoft's UTCM service principal (${UTCM_APP_ID}) in Entra → Tenant Governance → Configuration management permissions.`;
+      return `Needs the Global Reader role on Microsoft's UTCM service principal (${UTCM_APP_ID}). Deploying the Drift app assigns it; a new role can take up to an hour to apply.`;
     case "exchange":
-      return `Requires Exchange.ManageAsApp and an Exchange read-only RBAC role (e.g. View-Only Configuration) on Microsoft's UTCM service principal (${UTCM_APP_ID}) in Entra → Tenant Governance → Configuration management permissions.`;
     case "purview":
-      return `Requires Exchange.ManageAsApp and a Security & Compliance read-only RBAC role on Microsoft's UTCM service principal (${UTCM_APP_ID}) in Entra → Tenant Governance → Configuration management permissions.`;
+      return `Needs Exchange.ManageAsApp and the Global Reader and Security Reader roles on Microsoft's UTCM service principal (${UTCM_APP_ID}). Deploying the Drift app assigns them; a new role can take up to an hour to apply.`;
     default:
       return null;
   }
@@ -136,6 +136,17 @@ export async function requiredUtcmScopes(): Promise<string[]> {
 const EXCHANGE_ONLINE_APP_ID = "00000002-0000-0ff1-ce00-000000000000";
 export const UTCM_RESOURCE_APP_ROLES = [{ resourceAppId: EXCHANGE_ONLINE_APP_ID, value: "Exchange.ManageAsApp" }] as const;
 export const UTCM_DIRECTORY_ROLES = ["Global Reader", "Security Reader"] as const;
+/** Roles an admin can knowingly add for packs that need them; never part of a normal deploy. */
+export const UTCM_OPT_IN_ROLES = ["Compliance Administrator"] as const;
+
+/** True when a Drift app deploy recorded assigning `role` to UTCM (roles are never removed by Argus). */
+export function utcmRoleAssigned(role: string): boolean {
+  const assigned = (d: Record<string, unknown>) => {
+    const companion = d.companionSp as { rolesAssigned?: unknown } | undefined;
+    return Array.isArray(companion?.rolesAssigned) && companion.rolesAssigned.includes(role);
+  };
+  return [DRIFT_APP.deployAuditAction, DRIFT_APP.upgradeAuditAction].some((a) => auditDao.findLatest(a, assigned));
+}
 
 export const utcmCompanionSp = {
   appId: UTCM_APP_ID,

@@ -147,6 +147,7 @@ export function DedicatedIntegration({
   const [loadError, setLoadError] = useState(false);
   const [failureReason, setFailureReason] = useState<string | null>(null);
   const [replaceApp, setReplaceApp] = useState(false);
+  const [grantCompliance, setGrantCompliance] = useState(false);
   const [scopeMode, setScopeMode] = useState<"all" | "active">("all");
   const [advAuthMode, setAdvAuthMode] = useState<"certificate" | "secret">("certificate");
   // Drift only: true when provisioned alongside Reporting in Initial Setup.
@@ -268,7 +269,7 @@ export function DedicatedIntegration({
     return () => clearTimeout(pollRef.current);
   }, [PROVIDER, deploySession, refreshState]);
 
-  async function startDeploy(mode: "create" | "upgrade") {
+  async function startDeploy(mode: "create" | "upgrade", utcmExtraRoles?: string[]) {
     const popup = authorizeWindow();
     setDeployBusy(true);
     try {
@@ -276,7 +277,7 @@ export function DedicatedIntegration({
         method: "POST",
         headers: { "content-type": "application/json" },
         // The scope choice is shown for a new app only; an upgrade lets the server default to "active".
-        body: JSON.stringify(mode === "create" ? { mode, scopeMode } : { mode }),
+        body: JSON.stringify({ ...(mode === "create" ? { mode, scopeMode } : { mode }), ...(utcmExtraRoles ? { utcmExtraRoles } : {}) }),
       });
       const body = await res.json();
       if (body.success) {
@@ -482,6 +483,18 @@ export function DedicatedIntegration({
                           {granting ? "Granting…" : `Grant Missing (${configInfo.missingScopes?.length ?? 0})`}
                         </Button>
                       )}
+                      {!shared && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={deployBusy || keyMissing}
+                          onClick={() => void startDeploy("upgrade")}
+                          data-testid={`${v.tid}-redeploy-btn`}
+                        >
+                          Re-deploy
+                        </Button>
+                      )}
 
                     </div>
                   </div>
@@ -492,6 +505,54 @@ export function DedicatedIntegration({
                       anyone more access. Protect it like a Global Admin: certificate credentials only, a Conditional Access
                       policy for the app, and alerts on its sign-ins.
                     </HighRiskNote>
+                  )}
+
+                  {!shared && (
+                    <p className="text-xs text-fg-muted">
+                      Re-deploy signs you in as an admin and updates this same app: a new certificate and any missing
+                      permissions{variant === "drift" ? ", plus the read-only access Microsoft's UTCM service principal needs" : ""}.
+                    </p>
+                  )}
+
+                  {variant === "drift" && !shared && (
+                    <div className="space-y-2 rounded-lg border border-border-subtle bg-surface-2/30 p-3.5 text-xs" data-testid="drift-compliance-optin">
+                      <p className="font-semibold text-fg">Purview retention policies (optional)</p>
+                      <p className="text-fg-muted">
+                        Microsoft only lets UTCM read retention policies with the Compliance Administrator role. That role can
+                        also change compliance settings, so Argus never assigns it unless you grant it here.
+                      </p>
+                      {!grantCompliance ? (
+                        <Button type="button" variant="outline" size="sm" onClick={() => setGrantCompliance(true)} data-testid="drift-compliance-optin-start">
+                          Grant Compliance Administrator…
+                        </Button>
+                      ) : (
+                        <>
+                          <HighRiskNote testId="drift-compliance-optin-warning">
+                            You are giving Microsoft&apos;s UTCM service principal Compliance Administrator in this tenant. It can
+                            change DLP, retention and other compliance settings, not only read them. Remove it in Entra → Roles
+                            and administrators if you stop using the retention pack.
+                          </HighRiskNote>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="solid"
+                              size="sm"
+                              disabled={deployBusy || keyMissing}
+                              onClick={() => {
+                                setGrantCompliance(false);
+                                void startDeploy("upgrade", ["Compliance Administrator"]);
+                              }}
+                              data-testid="drift-compliance-optin-confirm"
+                            >
+                              Sign in and grant
+                            </Button>
+                            <Button type="button" variant="ghost" size="sm" onClick={() => setGrantCompliance(false)}>
+                              Cancel
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </div>
                   )}
 
                   <div className="flex flex-wrap items-center gap-2">

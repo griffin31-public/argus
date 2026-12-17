@@ -11,7 +11,7 @@ import {
   type WatchedCategorySummary,
 } from "@/lib/drift-human";
 import { loadDriftPacks, type DriftPack } from "@/plugins/yaml-drift-packs";
-import { driftAppChoice, isDriftProvisionedWithReporting, utcmWorkloadSetupNote, type DriftAppChoice } from "@/services/graph/drift-client";
+import { driftAppChoice, isDriftProvisionedWithReporting, utcmRoleAssigned, utcmWorkloadSetupNote, type DriftAppChoice } from "@/services/graph/drift-client";
 import { getPackSnapshotStatus, isDriftConfigured, type SnapshotResponse } from "./baseline";
 
 export interface DriftPackView {
@@ -21,6 +21,8 @@ export interface DriftPackView {
   workload: DriftPack["workload"];
   workloadLabel: string;
   setupNote: string | null;
+  /** A role UTCM needs that only an admin's explicit grant adds, and whether a deploy has assigned it. */
+  utcmRole: { name: string; granted: boolean } | null;
   severity: "high" | "medium" | "low";
   enabled: boolean;
   monitorId: string | null;
@@ -107,6 +109,7 @@ export async function getDriftOverview(filterStatus?: "open" | "accepted" | "ign
         workload: pack.workload,
         workloadLabel: DRIFT_WORKLOAD_LABEL[pack.workload],
         setupNote: utcmWorkloadSetupNote(pack.workload),
+        utcmRole: pack.utcmRole ? { name: pack.utcmRole, granted: utcmRoleAssigned(pack.utcmRole) } : null,
         severity: pack.severity,
         enabled: row?.enabled ?? false,
         monitorId: row?.monitorId ?? null,
