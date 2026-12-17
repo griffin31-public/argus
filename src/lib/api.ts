@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ArgusError, GraphApiError, statusOf, ValidationError } from "./errors";
+import { ArgusError, ConflictError, GraphApiError, statusOf, ValidationError } from "./errors";
 import { logger } from "./logger";
 
 export interface ApiMeta {
@@ -20,7 +20,10 @@ export function ok<T>(data: T, meta?: ApiMeta): NextResponse {
  * Error envelope: { success: false, error: { code, message, fields?, requestId? } }.
  * Never leaks stack traces or secrets — only the typed code + safe message.
  */
-export function fail(err: unknown): NextResponse {
+export function fail(raw: unknown): NextResponse {
+  // Two requests racing to create the same thing: the database refuses the
+  // second one. That is a conflict, not a server fault.
+  const err = isUniqueViolation(raw) ? new ConflictError("This already exists. Refresh the page and try again.") : raw;
   const status = statusOf(err);
   // Log unexpected (non-typed) errors server-side; the client only sees a safe
   // generic message. Typed ArgusErrors are expected and not noise-logged.
@@ -44,4 +47,9 @@ export function fail(err: unknown): NextResponse {
     },
     { status },
   );
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return code === "SQLITE_CONSTRAINT_UNIQUE" || code === "SQLITE_CONSTRAINT_PRIMARYKEY";
 }

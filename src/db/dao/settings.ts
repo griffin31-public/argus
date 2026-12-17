@@ -15,7 +15,8 @@ export const settingsDao = {
 
   update(patch: Partial<Omit<Settings, "id">>): Settings {
     const db = getDb();
-    this.get(); // ensure row exists
+    const current = this.get(); // ensure row exists
+    if (Object.keys(patch).length === 0) return current; // nothing to set (an empty or unknown-field body)
     return db.update(settings).set(patch).where(eq(settings.id, SINGLETON)).returning().get();
   },
 };
