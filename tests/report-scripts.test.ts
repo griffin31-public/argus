@@ -58,4 +58,15 @@ describe("report:test", () => {
     expect(all.out).toContain("✗ half-done is not valid yet");
     expect(all.out).toContain("1 of 2 passed");
   });
+
+  test("report:new --drafts writes the draft straight into the drafts folder", () => {
+    const env = { ARGUS_COMMUNITY_DRAFTS_DIR: drafts };
+    const made = run("report-new", ["--drafts", "zz-draft-scaffold"], env);
+    expect(made.code).toBe(0);
+    expect(existsSync(join(drafts, "zz-draft-scaffold.yaml"))).toBe(true);
+    expect(existsSync(join(drafts, "zz-draft-scaffold.md"))).toBe(true);
+    expect(existsSync(join(ROOT, "community-reports", "zz-draft-scaffold.yaml"))).toBe(false);
+    expect(made.out).toContain("report:test --drafts zz-draft-scaffold");
+    expect(run("report-new", ["--drafts", "zz-draft-scaffold"], env).code).toBe(1);
+  });
 });

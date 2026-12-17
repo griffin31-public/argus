@@ -68,11 +68,14 @@ Before writing YAML, confirm on learn.microsoft.com/graph (Microsoft Learn MCP i
 
 ### 3. Scaffold
 
+Ask the user whether they run Argus from this checkout (from source, or Docker with `./data` here). If they do, work in the drafts folder, so they can check the report on their own tenant at any point without copying:
+
 ```bash
-bun run report:new <id>
+bun run report:new --drafts <id>   # data/community-drafts/<id>.yaml and .md; shows in Catalog → My drafts
+bun run report:new <id>            # community-reports/<id>.yaml and .md, when they don't run Argus here
 ```
 
-This creates `community-reports/<id>.yaml` and `<id>.md` with TODOs.
+If Argus runs from another folder, set `ARGUS_COMMUNITY_DRAFTS_DIR` to its drafts folder. Both create the two files with TODOs. With `--drafts`, every later `report:test <id>` is `report:test --drafts <id>`.
 
 ### 4. Fill in the YAML
 
@@ -129,7 +132,7 @@ Both must pass. Show the user the `report:test` output.
 
 ### 6b. Check it on the user's own tenant (optional)
 
-If the user runs Argus with Microsoft 365 connected, copy the two files into its drafts folder, `data/community-drafts/` (with Docker, the host's `./data/community-drafts/`). Tell the user to open **Catalog → My drafts**, open the draft and choose **Check on live data**. Argus shows every row as Included, Left out or Can't tell (left out only because a value is missing), with the reason, and sends nothing. Many "Can't tell" rows usually mean a field is missing from `graph.select`. Fix the files in `community-reports/`, copy them again, and remove the copies before the PR. `bun run report:test --drafts <id>` runs the same checks on the copy in the drafts folder. Never put real tenant data from the check into the fixture.
+If the user runs Argus with Microsoft 365 connected and you scaffolded with `--drafts`, the draft is already there. Otherwise copy the two files into its drafts folder, `data/community-drafts/` (with Docker, the host's `./data/community-drafts/`). Tell the user to open **Catalog → My drafts**, open the draft and choose **Check on live data**. Argus shows every row as Included, Left out or Can't tell (left out only because a value is missing), with the reason, and sends nothing. Many "Can't tell" rows usually mean a field is missing from `graph.select`. Fix the files where they are (if you copied them, fix the originals and copy again). `bun run report:test --drafts <id>` checks the file in the drafts folder. Never put real tenant data from the check into the fixture.
 
 ### 6c. Review it like a maintainer would
 
@@ -139,7 +142,7 @@ Before you offer to submit, go through the review standard at the end of `.githu
 
 Only when the user asks to submit. Never push to `dev` or `main` yourself.
 
-1. Run `bun run report:test <id>` and `bun run plugin:validate`. Both must pass; keep the test counts `report:test` printed.
+1. If the draft is in the drafts folder, move it into the repo: `mv data/community-drafts/<id>.yaml data/community-drafts/<id>.md community-reports/` (a copy you made earlier: delete it). Then run `bun run report:test <id>` and `bun run plugin:validate`. Both must pass; keep the test counts `report:test` printed.
 2. Reuse the five answers from step 1, in the user's words. Ask for any that are still missing; don't make them up, because maintainers read them as the contributor's own case for the report. Answer 2 must agree with `recipient`, and answer 3 with `nextAction`. Check answer 5 against the catalog again: the user may have compared with one report and missed another. If a report already covers the idea, stop and say so; "submit" was asked before anyone knew.
 3. If the user ran **Check on live data**, ask for its three counts and use them with "Data: live tenant". Counts only: never names, addresses, IDs or domains from their tenant. Otherwise use the `report:test` counts with "Data: fictional fixture".
 4. Branch from `dev`: `git fetch origin dev && git switch -c report/<id> origin/dev`. Without write access, fork first (`gh repo fork --remote`) and push to the fork.

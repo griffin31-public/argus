@@ -162,16 +162,17 @@ If something is wrong, it says exactly what, e.g. `permission "Mail.Read.All" is
 
 ### Optional: check it on your own tenant
 
-If you run Argus, put a copy of the two files in its drafts folder, `data/community-drafts/` (with Docker that is the `./data` folder next to `docker-compose.yml`):
+If you run Argus from this checkout, start the report in its drafts folder, `data/community-drafts/` (with Docker that is the `./data` folder next to `docker-compose.yml`), instead of `community-reports/`:
 
 ```bash
-mkdir -p data/community-drafts
-cp community-reports/stale-guest-accounts.* data/community-drafts/
+bun run report:new --drafts stale-guest-accounts
 ```
+
+A report you already started can be copied there instead: `cp community-reports/stale-guest-accounts.* data/community-drafts/`.
 
 Open **Catalog** and choose **My drafts** (next to the tabs; it shows only when the folder has drafts). Open your draft and choose **Check on live data**: Argus runs it once with the Reporting app and shows every row as **Included**, **Left out** or **Can't tell** (left out only because a value is missing), with the reason. It only reads: nothing is saved, no report is added and no email is sent. If the draft has problems, the panel lists them with their line numbers instead.
 
-Edit the files in `community-reports/` and copy them again until the rows look right. `bun run report:test --drafts` runs the same checks on every draft in the folder (`--drafts <id>` for one). Delete the copies when you are done; a draft never runs on its own.
+Edit the draft until the rows look right; Argus reads it again each time. `bun run report:test --drafts` runs the same checks on every draft in the folder (`--drafts <id>` for one). When you are ready to submit, move the two files into `community-reports/` (`mv data/community-drafts/stale-guest-accounts.* community-reports/`). A draft never runs on its own.
 
 ## 6. Run the checks and open a pull request (1 min)
 
