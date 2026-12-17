@@ -76,17 +76,18 @@ This creates `community-reports/<id>.yaml` and `<id>.md` with TODOs.
 
 ### 4. Fill in the YAML
 
-- `author`: the contributor's GitHub handle (`@handle`), not the placeholder.
+- `author`: the contributor's GitHub handle (`@handle`), not the placeholder. Ask the user for it. Don't take it from `git log` or `gh`: the checkout may belong to someone else, and the handle is the contributor's credit.
 - `recipient`: the answer to question 2, as one of `identity-admins`, `security`, `helpdesk`, `it-operations`, `management`.
 - `nextAction`: the answer to question 3 as one sentence about one row, e.g. `Confirm with the person who invited {{displayName}} that the guest is expected`. `{{field}}` must be a column field. `report:new` leaves a TODO here, and `report:test` fails until it is replaced.
 - `rule`: from question 4. "Silent when nothing new" is `new_items`; "silent when there are none" is `count_gt` with `threshold: 0`.
 - `argus`: leave what `report:new` wrote (the oldest Argus that can run the report).
 - `permissions`: the one least-privileged read scope that matches `graph.path`.
-- `graph.select`: only the fields you show or check. Keep it small.
+- `graph.select`: only the fields you show or check. Every field in it must appear in `columns`, a `where` check, `rowKey` or `{{field}}` in `nextAction`; drop the rest before you test. Reviewers fail reports that read more than they show.
 - `graph.expand`: only when needed, and the expanded data must be readable with a permission the app has.
 - `where`: up to 5 checks (`equals`, `notEquals`, `isEmpty`, `notEmpty`, `withinDays`, `olderThanDays`).
 - `columns`: 1–10, unique. Include the field you use as `rowKey` (usually `id`).
 - `fixture.value`: 2–4 fake rows, shaped like what Graph returns *after* `filter` and `select` (the test replays them as-is; `graph.filter` is not applied to the fixture). If you use `where`, **include at least one row that `where` drops**, so the test proves the check works. Use `"{{daysAgo:N}}"` for dates so the fixture never goes stale.
+- Missing values: a `where` check can't decide a row whose field is empty or absent (a guest who never signed in has no `signInActivity`). Such a row is left out of the email and shows as **Can't tell** in `report:test` and the live check; community reports can't keep it the way some built-in reports do. Decide with the user whether that's acceptable. Say in the `.md` under "What it finds" which rows the report can't see; if they matter most, it may need a built-in report (a Report idea issue). Put one such row in the fixture, so the test shows what happens to it.
 
 ### 5. Write the .md
 
@@ -150,6 +151,7 @@ Only when the user asks to submit. Never push to `dev` or `main` yourself.
 
 | `report:test` says | Fix |
 |---|---|
+| `file name must be <id>.yaml (matches id)` | Name the copy `<id>.yaml`, the same as its `id`; `report:test` finds the `.md` next to it by that name. |
 | `permission "X" is not in the Reporting app's read list` | Pick a scope a built-in report uses, or stop and suggest a Report idea issue. |
 | `graph.path "…" is not in the list of supported Graph paths yet` | Use a supported path, or suggest a Report idea issue. Don't edit `PATH_PERMISSIONS` yourself unless a maintainer asked. |
 | `graph.path "/x…" needs one of these permissions` | Add one of the listed scopes (the least-privileged one). |
