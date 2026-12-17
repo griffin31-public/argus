@@ -144,10 +144,24 @@ export const organizationLogoSchema = z
     return Boolean(m && decodedBase64Bytes(m[2]) <= ORG_LOGO_MAX_BYTES);
   }, "Logo must be a PNG, JPEG or GIF image, 200 KB or smaller");
 
+/** A time zone Intl (and so the scheduler and every date on the pages) understands. */
+export const timeZoneSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .refine((tz) => {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: tz });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Unknown time zone. Use an IANA name such as Europe/London or UTC.");
+
 export const settingsInputSchema = z.object({
   language: z.enum(["en", "he"]).optional(),
   permissionStatus: z.enum(["ok", "missing", "error"]).optional(),
-  timezone: z.string().min(1).max(64).optional(),
+  timezone: timeZoneSchema.optional(),
   retentionDays: z.number().int().min(7).max(3650).optional(),
   fromAddress: z.string().email().nullable().optional(),
   replyTo: z.string().email().nullable().optional(),

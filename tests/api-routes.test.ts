@@ -50,6 +50,22 @@ test("GET /api/logs filters by execution", async () => {
   expect(body.data.length).toBeGreaterThan(0);
 });
 
+test("PUT /api/settings refuses an unknown time zone and keeps the old one", async () => {
+  const put = (timezone: string) =>
+    settingsRoute.PUT(
+      new Request("http://t/api/settings", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ timezone }),
+      }),
+    );
+  expect((await put("Europe/London")).status).toBe(200);
+  const bad = await put("Mars/Olympus");
+  expect(bad.status).toBe(400);
+  expect((await bad.json()).error.fields.timezone).toMatch(/Unknown time zone/);
+  expect((await (await settingsRoute.GET()).json()).data.timezone).toBe("Europe/London");
+});
+
 test("PUT /api/settings saves, clears, and validates organizationLogo", async () => {
   const png = "data:image/png;base64,iVBORw0KGgo=";
   const saveRes = await settingsRoute.PUT(
