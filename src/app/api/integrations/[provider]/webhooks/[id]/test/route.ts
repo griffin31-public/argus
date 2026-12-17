@@ -13,7 +13,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ provid
     if (!wh) throw new NotFoundError(`Webhook ${id} not found`);
 
     const [result] = await dispatchWebhooks(
-      [{ id: wh.id, name: wh.name, url: wh.url, secret: wh.secret, enabled: true, includeFullHtml: wh.includeFullHtml }],
+      [{ ...webhooksDao.target(wh), enabled: true }],
       {
         executionId: "test",
         jobId: "test",

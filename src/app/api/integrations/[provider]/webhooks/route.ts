@@ -1,5 +1,5 @@
 import { integrationsDao } from "@/db/dao/integrations";
-import { webhooksDao } from "@/db/dao/webhooks";
+import { publicWebhook, webhooksDao } from "@/db/dao/webhooks";
 import { ok, fail } from "@/lib/api";
 import { parseBody, webhookInputSchema } from "@/lib/validation";
 import { assertOutboundUrl } from "@/lib/outbound-url";
@@ -11,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ provide
   try {
     const { provider } = await params;
     const integration = integrationsDao.upsert(provider, {});
-    return ok(webhooksDao.forIntegration(integration.id));
+    return ok(webhooksDao.forIntegration(integration.id).map(publicWebhook));
   } catch (err) {
     return fail(err);
   }
@@ -24,7 +24,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
     const input = await parseBody(req, webhookInputSchema);
     await assertOutboundUrl(input.url, "public");
     const integration = integrationsDao.upsert(provider, {});
-    return ok(webhooksDao.create({ ...input, integrationId: integration.id }));
+    return ok(publicWebhook(webhooksDao.create({ ...input, integrationId: integration.id })));
   } catch (err) {
     return fail(err);
   }

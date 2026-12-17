@@ -1,4 +1,4 @@
-import { webhooksDao } from "@/db/dao/webhooks";
+import { publicWebhook, webhooksDao } from "@/db/dao/webhooks";
 import { ok, fail } from "@/lib/api";
 import { parseBody, webhookUpdateSchema } from "@/lib/validation";
 import { NotFoundError } from "@/lib/errors";
@@ -15,7 +15,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     if (patch.url) await assertOutboundUrl(patch.url, "public");
     const updated = webhooksDao.update(id, patch);
     if (!updated) throw new NotFoundError(`Webhook ${id} not found`);
-    return ok(updated);
+    return ok(publicWebhook(updated));
   } catch (err) {
     return fail(err);
   }
