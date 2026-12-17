@@ -18,6 +18,7 @@ const execPreview = await import("../src/app/api/executions/[id]/preview/route")
 const webhooksRoute = await import("../src/app/api/integrations/[provider]/webhooks/route");
 const healthRoute = await import("../src/app/api/health/route");
 const { jobsDao } = await import("../src/db/dao/jobs");
+const { integrationsDao } = await import("../src/db/dao/integrations");
 const { auditDao } = await import("../src/db/dao/audit");
 const { executionsDao, logsDao } = await import("../src/db/dao/executions");
 const { baselinesDao } = await import("../src/db/dao/baselines");
@@ -114,6 +115,7 @@ test("execution preview returns HTML", async () => {
 });
 
 test("webhooks route create + list", async () => {
+  integrationsDao.upsert("m365", {});
   const created = await (
     await webhooksRoute.POST(post("http://t", { name: "wh", url: "https://example.com/h" }), { params: Promise.resolve({ provider: "m365" }) })
   ).json();
