@@ -9,6 +9,8 @@ import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
 import { liveEmailTransport } from "@/services/dispatch/email";
 import { buildTestSendEmail } from "@/services/dispatch/alerts";
+import { auditDao } from "@/db/dao/audit";
+import { USER_HEADER } from "@/lib/auth/access";
 import { parseBody } from "@/lib/validation";
 import { ok, fail } from "@/lib/api";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -37,8 +39,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const settings = settingsDao.get();
     assertMailSendGranted(settings, integrationsDao.findByProvider("microsoft365")?.config ?? {});
     let email;
+    let counts;
     try {
-      ({ email } = await runLiveCheck(draft.spec, liveGraphTransport, { context: renderContext() }));
+      ({ email, counts } = await runLiveCheck(draft.spec, liveGraphTransport, { context: renderContext() }));
     } catch (err) {
       if (err instanceof LiveCheckTimeoutError) throw new ValidationError(err.message);
       throw err;
@@ -52,6 +55,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         replyTo: settings.replyTo ?? undefined,
       }),
     );
+    auditDao.record({
+      action: "community.draft_test_send",
+      outcome: "success",
+      detail: { actor: req.headers.get(USER_HEADER) ?? "unknown", report: id, to, counts },
+    });
     return ok({ sent: true, to });
   } catch (err) {
     return fail(err);
