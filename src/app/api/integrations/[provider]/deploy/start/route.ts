@@ -3,12 +3,13 @@ import { authCodeDeployScopes, failDeployLogin, startDeploySession, setDeployAut
 import { beginAuthorize, type AttemptPurpose } from "@/services/graph/authorize-attempts";
 import { vaultService } from "@/services/vault/vault";
 import {
-  AUTH_CODE_DEPLOY_SCOPES,
+  authCodeDeployScopesFor,
   failAutomationDeployLogin,
   startAutomationDeploySession,
   setAutomationDeployAuthorizeUrl,
 } from "@/services/graph/automation-provisioner";
-import { dedicatedApp } from "@/services/graph/dedicated-apps";
+import { dedicatedApp, isSharedApp } from "@/services/graph/dedicated-apps";
+import { UTCM_OPT_IN_ROLES } from "@/services/graph/drift-client";
 import { ok, fail } from "@/lib/api";
 import { ValidationError } from "@/lib/errors";
 
@@ -19,8 +20,11 @@ const bodySchema = z.object({
   appName: z.string().min(1).max(80).optional(),
   mailbox: z.string().email().optional().or(z.literal("")),
   mailboxMode: z.enum(["existing", "create"]).default("existing"),
+  includeDrift: z.boolean().default(false),
   // Omitted: "all" for a new app, "active" for an upgrade (see defaultScopeMode).
   scopeMode: z.enum(["all", "active"]).optional(),
+  // Opt-in roles for Microsoft's UTCM service principal (Drift app only), e.g. Compliance Administrator.
+  utcmExtraRoles: z.array(z.enum(UTCM_OPT_IN_ROLES)).max(UTCM_OPT_IN_ROLES.length).optional(),
 });
 
 type Ctx = { params: Promise<{ provider: string }> };
@@ -37,6 +41,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
     const app = dedicatedApp(provider);
     if (app) {
+      if (isSharedApp(app)) throw new ValidationError("Drift Monitoring is already configured to run on the Reporting app.");
       // The sender-mailbox limit is a Reporting app setting only.
       if (parsed.data.mode === "scope") throw new ValidationError("The sender-mailbox limit applies to the Reporting app");
       const session = await startAutomationDeploySession({
@@ -44,17 +49,18 @@ export async function POST(req: Request, { params }: Ctx) {
         mode: parsed.data.mode,
         appName: parsed.data.appName,
         scopeMode: parsed.data.scopeMode,
+        extraCompanionRoles: app.companionSp ? parsed.data.utcmExtraRoles : undefined,
         req,
       });
       if (session.authFlow !== "auth-code") return ok(session);
-      return withSignIn(req, session, { kind: "dedicated-deploy", sessionId: session.id }, AUTH_CODE_DEPLOY_SCOPES, () =>
+      return withSignIn(req, session, { kind: "dedicated-deploy", sessionId: session.id }, authCodeDeployScopesFor(app), () =>
         failAutomationDeployLogin(session.id, "Could not start the Microsoft sign-in."),
       );
     }
 
     if (provider !== "microsoft365") {
       throw new ValidationError(
-        "One-click deployment is only supported for microsoft365 and microsoft365-automation",
+        "One-click deployment is only supported for microsoft365 and the dedicated Microsoft 365 apps",
       );
     }
 
@@ -63,6 +69,7 @@ export async function POST(req: Request, { params }: Ctx) {
       appName: parsed.data.appName,
       mailbox: parsed.data.mailbox || undefined,
       mailboxMode: parsed.data.mailboxMode,
+      includeDrift: parsed.data.includeDrift,
       req,
     });
     if (session.authFlow !== "auth-code") return ok(session);

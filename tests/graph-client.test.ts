@@ -1,6 +1,7 @@
 import { describe, test, expect, beforeEach } from "bun:test";
 
 const {
+  graphErrorMessage,
   liveGraphTransport,
   retryAfterMsFromError,
   resetGraphClient,
@@ -97,5 +98,31 @@ describe("$batch chunking (AC-G5)", () => {
     const res = await liveGraphTransport.batch!(reqs);
     expect(res).toHaveLength(45);
     expect(chunkSizes).toEqual([20, 20, 5]);
+  });
+});
+
+describe("graphErrorMessage", () => {
+  test("surfaces Graph body error.details[] validation messages on 400", () => {
+    const msg = graphErrorMessage(
+      {
+        statusCode: 400,
+        code: "BadRequest",
+        message: "One or more validation errors occurred.",
+        body: JSON.stringify({
+          error: {
+            code: "BadRequest",
+            message: "One or more validation errors occurred.",
+            details: [
+              { code: "BadRequest", message: "ResourceType 'microsoft.foo.bar' is not supported." },
+              { code: "BadRequest", message: "ResourceType 'microsoft.foo.baz' is not supported." },
+            ],
+          },
+        }),
+      },
+      "/admin/configurationManagement/configurationSnapshots/createSnapshot",
+    );
+    expect(msg).toContain("Bad request (400)");
+    expect(msg).toContain("ResourceType 'microsoft.foo.bar' is not supported.");
+    expect(msg).toContain("ResourceType 'microsoft.foo.baz' is not supported.");
   });
 });

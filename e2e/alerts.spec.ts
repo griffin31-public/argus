@@ -10,12 +10,12 @@ async function listAlerts(request: APIRequestContext): Promise<AlertRow[]> {
 
 const coversJob = (c: Covers, jobId: string) => c.all || c.kinds.includes("report") || c.ids.report.includes(jobId);
 
-test("sidebar: Alerts sits between Jobs and Catalog, and there is no Groups", async ({ page }) => {
+test("sidebar: Alerts sits between Drift and Catalog, and there is no Groups", async ({ page }) => {
   await page.goto("/dashboard");
   const aside = page.locator("aside").first();
   const labels = await aside.locator("nav a").allTextContents();
   const at = labels.indexOf("Alerts");
-  expect(labels.slice(at - 1, at + 2)).toEqual(["Jobs", "Alerts", "Catalog"]);
+  expect(labels.slice(at - 1, at + 2)).toEqual(["Drift", "Alerts", "Catalog"]);
   await expect(aside.getByTestId("nav-groups")).toHaveCount(0);
   await aside.getByTestId("nav-alerts").click();
   await expect(page).toHaveURL(/\/alerts$/);

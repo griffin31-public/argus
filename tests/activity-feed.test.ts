@@ -264,3 +264,17 @@ describe("GET /api/activity", () => {
     }
   });
 });
+
+describe("dedicated app audit events", () => {
+  test("a Drift Monitoring deploy reads as Drift, not Automation", () => {
+    const id = auditDao.record({
+      action: "drift_one_click_deploy",
+      provider: "microsoft365-drift",
+      outcome: "success",
+      detail: { displayName: "Argus M365 Drift Monitoring" },
+    }).id;
+    const row = activityFeedDao.page({ area: "integrations" }, { limit: 50 }).rows.find((r) => r.id === id)!;
+    expect(row.title).toBe("Drift Monitoring app deployed");
+    expect(row.actor).toBe("Microsoft 365 Drift Monitoring");
+  });
+});

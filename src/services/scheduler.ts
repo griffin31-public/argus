@@ -290,7 +290,8 @@ export function removeAgent(id: string): void {
 
 import { held } from "./update/hold";
 let pendingSystemTasks = 0;
-export function schedulerIdle() { return !bouncePolling && !pendingSystemTasks; }
+let driftPolling = false;
+export function schedulerIdle() { return !bouncePolling && !driftPolling && !pendingSystemTasks; }
 
 const MAINTENANCE_KEY = "system:maintenance";
 /** Delay before a catch-up backup at boot, so it never competes with startup. */
@@ -331,6 +332,22 @@ function safeUpdateCheck(): void {
   runUpdateCheck().finally(() => { pendingSystemTasks--; }).catch((err) => console.error("[argus] update check failed:", err));
 }
 
+const DRIFT_CHECKS_KEY = "system:drift-checks";
+const DRIFT_CHECKS_CRON = "*/30 * * * *";
+const DRIFT_TCM_KEY = "system:drift-tcm";
+const DRIFT_TCM_CRON = "0 * * * *";
+
+function safeDriftRun(includeTcm: boolean): void {
+  if (held() || driftPolling) return;
+  driftPolling = true;
+  import("@/services/drift/sync")
+    .then(({ runAllEnabledDriftChecks }) => runAllEnabledDriftChecks({ includeTcm }))
+    .catch((err) => console.error("[argus] drift check failed:", err))
+    .finally(() => {
+      driftPolling = false;
+    });
+}
+
 /** Daily database snapshot + history cleanup (src/services/maintenance.ts), plus the bounce poll and the update check. */
 function scheduleMaintenanceTask(): void {
   const tz = timezone();
@@ -338,6 +355,12 @@ function scheduleMaintenanceTask(): void {
   if (!state.tasks.has(BOUNCE_KEY)) setTask(BOUNCE_KEY, BOUNCE_CRON, "UTC", cron.schedule(BOUNCE_CRON, safeBouncePoll, { timezone: "UTC" }));
   if (!state.tasks.has(UPDATE_CHECK_KEY)) {
     setTask(UPDATE_CHECK_KEY, UPDATE_CHECK_CRON, "UTC", cron.schedule(UPDATE_CHECK_CRON, safeUpdateCheck, { timezone: "UTC" }));
+  }
+  if (!state.tasks.has(DRIFT_CHECKS_KEY)) {
+    setTask(DRIFT_CHECKS_KEY, DRIFT_CHECKS_CRON, "UTC", cron.schedule(DRIFT_CHECKS_CRON, () => safeDriftRun(false), { timezone: "UTC" }));
+  }
+  if (!state.tasks.has(DRIFT_TCM_KEY)) {
+    setTask(DRIFT_TCM_KEY, DRIFT_TCM_CRON, "UTC", cron.schedule(DRIFT_TCM_CRON, () => safeDriftRun(true), { timezone: "UTC" }));
   }
 }
 

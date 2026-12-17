@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, EmptyState, Input, LinkButton, Select } from "@/components/ui/primitives";
@@ -8,13 +8,17 @@ import { BarStatus, OUTCOME_BAR, WorkItemKindBar, type BarTone } from "@/compone
 import { RelativeTime } from "@/components/ui/relative-time";
 import { IconSearch } from "@/components/icons";
 import { useToast } from "@/components/ui/toast";
+import { DriftMonitorDrawer } from "@/components/drift/drift-monitor-drawer";
+import { ACTIVE_SNAPSHOT_STATUSES, toJobsDriftState, type JobsDriftState } from "@/lib/drift-human";
 import { ALL, jobLifecycle, lastOutcome, type JobLifecycle, type LastOutcome } from "@/lib/job-filter";
 import { countByKind, filterWorkItems, type WorkItem } from "@/lib/work-items";
+import { useCurrentUser } from "@/lib/use-current-user";
 import { cn } from "@/lib/utils";
 import { TabBar } from "@/components/ui/tabs";
 import { ROW_ACTIONS, TD, TH } from "@/components/ui/table";
+import type { DriftOverview, DriftPackView } from "@/services/drift/overview";
 
-type KindTab = "all" | "report" | "automation";
+type KindTab = "all" | "report" | "automation" | "drift";
 
 /** "Last run" filter: the outcomes grouped the way people ask about them. */
 const LAST_RUN_FILTERS: Array<{ id: string; label: string; outcomes: LastOutcome[] }> = [
@@ -32,16 +36,51 @@ const LIFECYCLE: Record<JobLifecycle, { tone: BarTone; label: string }> = {
 };
 
 
-export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
+export function JobsClient({
+  jobs,
+  drift = null,
+  initialTab = "all",
+}: {
+  jobs: WorkItem[];
+  drift?: JobsDriftState | null;
+  initialTab?: KindTab;
+}) {
   const router = useRouter();
   const toast = useToast();
-  const [tab, setTab] = useState<KindTab>("all");
+  const me = useCurrentUser();
+  const isAdmin = me?.role === "admin";
+  const [tab, setTab] = useState<KindTab>(initialTab);
   const [query, setQuery] = useState("");
   const [lifecycle, setLifecycle] = useState<string>(ALL);
   const [lastRun, setLastRun] = useState<string>(ALL);
   const [activeTags, setActiveTags] = useState<Set<string>>(new Set());
   const [runningId, setRunningId] = useState<string | null>(null);
+  const [driftState, setDriftState] = useState<JobsDriftState | null>(drift);
+  const [selectedDriftId, setSelectedDriftId] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
+
+  const reloadDrift = useCallback(async () => {
+    try {
+      const res = await fetch("/api/drift");
+      const body = await res.json();
+      if (body?.success) setDriftState(toJobsDriftState(body.data as DriftOverview));
+    } catch {
+      // keep existing state
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/drift")
+      .then((r) => r.json())
+      .then((body) => {
+        if (active && body?.success) setDriftState(toJobsDriftState(body.data as DriftOverview));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const counts = useMemo(() => countByKind(jobs), [jobs]);
   const allTags = useMemo(() => {
@@ -51,6 +90,7 @@ export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
   }, [jobs]);
 
   const filtered = useMemo(() => {
+    if (tab === "drift") return [];
     const outcomes = LAST_RUN_FILTERS.find((f) => f.id === lastRun)?.outcomes ?? [];
     return filterWorkItems(
       jobs,
@@ -59,7 +99,33 @@ export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
     ).filter((j) => outcomes.length === 0 || outcomes.includes(lastOutcome(j)));
   }, [jobs, query, tab, lifecycle, lastRun, activeTags, now]);
 
-  const anyFilter = tab !== "all" || query !== "" || lifecycle !== ALL || lastRun !== ALL || activeTags.size > 0;
+  const filteredDrift = useMemo<DriftPackView[]>(() => {
+    const packs = driftState?.packs ?? [];
+    if (tab !== "all" && tab !== "drift") return [];
+    if (activeTags.size > 0) return [];
+    const q = query.trim().toLowerCase();
+    return packs.filter((p) => {
+      if (q && ![p.name, p.description, p.workloadLabel, "drift", p.id].join(" ").toLowerCase().includes(q)) {
+        return false;
+      }
+      if (lifecycle === "active" && !p.enabled) return false;
+      if (lifecycle === "paused" && p.enabled) return false;
+      if (lifecycle === "snoozed") return false;
+
+      const learning = Boolean(p.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(p.snapshot.status));
+      const failed = !learning && Boolean(p.lastError || p.snapshot?.status === "failed");
+      const openCount = driftState?.openCountByPack[p.id] ?? 0;
+      if (lastRun === "failed" && !failed) return false;
+      if (lastRun === "attention" && openCount === 0) return false;
+      if (lastRun === "fine" && (failed || openCount > 0 || !driftState?.lastCheckedAt || !p.baseline)) return false;
+      if (lastRun === "never" && (failed || openCount > 0 || Boolean(driftState?.lastCheckedAt))) return false;
+      return true;
+    });
+  }, [driftState, tab, query, lifecycle, lastRun, activeTags]);
+
+  const totalVisible = filtered.length + filteredDrift.length;
+  const hasSubFilter = query !== "" || lifecycle !== ALL || lastRun !== ALL || activeTags.size > 0;
+  const anyFilter = hasSubFilter || (tab !== "all" && !(tab === "drift" && (driftState?.packs.length ?? 0) === 0));
 
   function clearFilters() {
     setTab("all");
@@ -100,11 +166,31 @@ export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
     }
   }
 
+  async function checkDriftNow(pack: DriftPackView) {
+    setRunningId(`drift:${pack.id}`);
+    try {
+      const res = await fetch("/api/drift/check", { method: "POST" });
+      const body = await res.json();
+      if (!body.success) toast.push(body.error?.message ?? "Drift check failed", "danger");
+      else toast.push("Drift check finished", "success");
+      await reloadDrift();
+    } catch (err) {
+      toast.push(err instanceof Error ? err.message : String(err), "danger");
+    } finally {
+      setRunningId(null);
+    }
+  }
+
+  const driftPacksCount = driftState?.packs.length ?? 0;
   const tabs: Array<{ id: KindTab; label: string; count: number }> = [
-    { id: "all", label: "All", count: jobs.length },
+    { id: "all", label: "All", count: jobs.length + driftPacksCount },
     { id: "report", label: "Reports", count: counts.report },
     { id: "automation", label: "Automations", count: counts.automation },
+    ...(driftPacksCount > 0 || tab === "drift"
+      ? [{ id: "drift" as KindTab, label: "Drift", count: driftPacksCount }]
+      : []),
   ];
+  const selectedDrift = selectedDriftId ? driftState?.packs.find((p) => p.id === selectedDriftId) ?? null : null;
 
   return (
     <div className="space-y-5" data-testid="jobs-page">
@@ -158,23 +244,35 @@ export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
             </div>
           )}
           <span className="ml-auto font-mono text-xs text-fg-muted" data-testid="job-count">
-            {filtered.length} {filtered.length === 1 ? "job" : "jobs"}
+            {totalVisible} {totalVisible === 1 ? "job" : "jobs"}
           </span>
         </div>
 
-        {filtered.length === 0 ? (
+        {totalVisible === 0 ? (
           <div className="border-t border-border-subtle p-4">
             <EmptyState
-              title={anyFilter ? "Nothing matches these filters" : "No jobs yet"}
-              hint={anyFilter ? "Try clearing the search or the filters." : "Add a report or an automation from the Catalog."}
+              title={
+                anyFilter
+                  ? "Nothing matches these filters"
+                  : tab === "drift"
+                    ? "No drift monitors turned on yet"
+                    : "No jobs yet"
+              }
+              hint={
+                anyFilter
+                  ? "Try clearing the search or the filters."
+                  : tab === "drift"
+                    ? "Turn on a security drift pack from the Catalog."
+                    : "Add a report, automation, or drift pack from the Catalog."
+              }
               action={
                 anyFilter ? (
                   <Button variant="outline" size="sm" data-testid="clear-filters" onClick={clearFilters}>
                     Clear filters
                   </Button>
                 ) : (
-                  <LinkButton href="/catalog" variant="solid" size="sm">
-                    Browse catalog
+                  <LinkButton href={tab === "drift" ? "/catalog?type=drift" : "/catalog"} variant="solid" size="sm">
+                    {tab === "drift" ? "Browse drift packs in Catalog" : "Browse catalog"}
                   </LinkButton>
                 )
               }
@@ -273,11 +371,120 @@ export function JobsClient({ jobs }: { jobs: WorkItem[] }) {
                     </tr>
                   );
                 })}
+                {filteredDrift.map((pack) => {
+                  const openCount = driftState?.openCountByPack[pack.id] ?? 0;
+                  const learning = Boolean(pack.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(pack.snapshot.status));
+                  const failed = !learning && Boolean(pack.lastError || pack.snapshot?.status === "failed");
+                  const statusTone: BarTone = learning
+                    ? "info"
+                    : failed && !pack.baseline
+                      ? "danger"
+                      : pack.enabled
+                        ? "ok"
+                        : "muted";
+                  const statusLabel = learning
+                    ? "Learning…"
+                    : failed && !pack.baseline
+                      ? "Needs setup"
+                      : pack.enabled
+                        ? "Active"
+                        : "Paused";
+                  const scheduleLabel =
+                    pack.workload === "entra" ? "Every 30m · 6h (Microsoft)" : "Every 6h (Microsoft)";
+
+                  return (
+                    <tr
+                      key={`drift:${pack.id}`}
+                      data-testid={`drift-job-row-${pack.id}`}
+                      onClick={() => setSelectedDriftId(pack.id)}
+                      className="group cursor-pointer transition-colors hover:bg-bg-subtle/70"
+                    >
+                      <td className={TD}>
+                        <div className="text-fg">{pack.name}</div>
+                        <div className="text-xs text-fg-muted">
+                          {pack.workloadLabel} ·{" "}
+                          {pack.baseline
+                            ? `${pack.baseline.resourceCount} saved settings`
+                            : learning
+                              ? "Learning starting settings"
+                              : failed && pack.lastError
+                                ? pack.lastError.summary
+                                : "Not baselined yet"}
+                        </div>
+                      </td>
+                      <td className={`${TD} whitespace-nowrap`}>
+                        <BarStatus tone="info">Drift</BarStatus>
+                      </td>
+                      <td className={`${TD} text-fg-2`}>
+                        {scheduleLabel}
+                        {pack.baseline && (
+                          <div className="font-mono text-xs text-fg-muted">
+                            saved <RelativeTime iso={pack.baseline.approvedAt} />
+                          </div>
+                        )}
+                      </td>
+                      <td className={`${TD} whitespace-nowrap`}>
+                        {failed ? (
+                          <span className="inline-flex items-center gap-2">
+                            <BarStatus tone="danger">{pack.lastError?.badge ?? "Failed"}</BarStatus>
+                            {pack.lastError?.at && (
+                              <RelativeTime iso={pack.lastError.at} className="font-mono text-xs text-fg-muted" />
+                            )}
+                          </span>
+                        ) : openCount > 0 ? (
+                          <Link href="/drift" onClick={(e) => e.stopPropagation()} className="hover:underline">
+                            <BarStatus tone="warn">
+                              {openCount} {openCount === 1 ? "change" : "changes"}
+                            </BarStatus>
+                          </Link>
+                        ) : pack.baseline && driftState?.lastCheckedAt ? (
+                          <span className="inline-flex items-center gap-2">
+                            <BarStatus tone="ok">All clear</BarStatus>
+                            <RelativeTime iso={driftState.lastCheckedAt} className="font-mono text-xs text-fg-muted" />
+                          </span>
+                        ) : (
+                          <span className="text-fg-muted">Never</span>
+                        )}
+                      </td>
+                      <td className={`${TD} whitespace-nowrap`}>
+                        <BarStatus tone={statusTone}>{statusLabel}</BarStatus>
+                      </td>
+                      <td className={`${TD} whitespace-nowrap text-right`} onClick={(e) => e.stopPropagation()}>
+                        <div className={cn("flex items-center justify-end gap-0.5", ROW_ACTIONS)}>
+                          {isAdmin && pack.baseline && (
+                            <Button
+                              variant="link"
+                              size="sm"
+                              disabled={runningId !== null}
+                              onClick={() => void checkDriftNow(pack)}
+                            >
+                              {runningId === `drift:${pack.id}` ? "Checking…" : "Check now"}
+                            </Button>
+                          )}
+                          <Button variant="link" size="sm" onClick={() => setSelectedDriftId(pack.id)}>
+                            Manage
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </section>
+
+      {selectedDrift && (
+        <DriftMonitorDrawer
+          pack={selectedDrift}
+          configured={driftState?.configured ?? false}
+          isAdmin={isAdmin}
+          openCount={driftState?.openCountByPack[selectedDrift.id] ?? 0}
+          onClose={() => setSelectedDriftId(null)}
+          onUpdated={reloadDrift}
+        />
+      )}
     </div>
   );
 }

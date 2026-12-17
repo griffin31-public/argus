@@ -24,26 +24,48 @@ import { PanelButton } from "@/components/ui/panel-button";
 import { authorizeWindow, openAuthorizeWindow } from "@/lib/authorize-popup";
 import { GraphPermissionsTable } from "@/components/graph-permissions-table";
 import { HighRiskNote } from "@/components/high-risk";
+import { AGENTS_APP, AUTOMATION_APP, DRIFT_APP } from "@/services/graph/entra-apps";
+import { REPORTING_SETTINGS } from "@/lib/integration-settings";
 
-/** Automation and AI Agents share the controls for their dedicated Entra apps. */
+/** Automation, AI Agents and Drift Monitoring share the controls for their dedicated Entra apps. */
 const VARIANTS = {
   automation: {
-    provider: "microsoft365-automation",
-    prefix: "auto_",
+    provider: AUTOMATION_APP.provider,
+    prefix: AUTOMATION_APP.vaultPrefix,
     tid: "automation",
     name: "Automation",
-    appName: "Argus M365 Automation",
+    appName: AUTOMATION_APP.defaultAppName,
     workspaceHref: "/dashboard",
     workspaceLabel: "Open Dashboard →",
+    doneLabel: "Configure Automations →",
+    scopeNote: null,
+    permissionsNote: "This app uses separate Microsoft Graph permissions for your configured automations.",
   },
   agents: {
-    provider: "microsoft365-agents",
-    prefix: "agent_",
+    provider: AGENTS_APP.provider,
+    prefix: AGENTS_APP.vaultPrefix,
     tid: "agents",
     name: "AI Agents",
-    appName: "Argus M365 AI Agents",
+    appName: AGENTS_APP.defaultAppName,
     workspaceHref: "/settings/ai",
     workspaceLabel: "Open AI settings →",
+    doneLabel: "Open AI settings →",
+    scopeNote:
+      "The app gets the read-only Graph scopes the report catalog uses (for example User.Read.All, AuditLog.Read.All). It never gets a write scope.",
+    permissionsNote: "The AI Agents app only requests Microsoft Graph read permissions.",
+  },
+  drift: {
+    provider: DRIFT_APP.provider,
+    prefix: DRIFT_APP.vaultPrefix,
+    tid: "drift",
+    name: "Drift Monitoring",
+    appName: DRIFT_APP.defaultAppName,
+    workspaceHref: "/drift",
+    workspaceLabel: "Open Drift →",
+    doneLabel: "Open Drift →",
+    scopeNote:
+      "The app can create and update Microsoft's configuration monitors and snapshots (ConfigurationMonitoring.ReadWrite.All). Everything else it gets is read-only: what the drift packs need to read, plus sign-in and audit logs to explain a change. It never changes a tenant setting.",
+    permissionsNote: "The Drift Monitoring app manages configuration monitors and reads everything else.",
   },
 } as const;
 
@@ -125,8 +147,12 @@ export function DedicatedIntegration({
   const [loadError, setLoadError] = useState(false);
   const [failureReason, setFailureReason] = useState<string | null>(null);
   const [replaceApp, setReplaceApp] = useState(false);
+  const [grantCompliance, setGrantCompliance] = useState(false);
   const [scopeMode, setScopeMode] = useState<"all" | "active">("all");
   const [advAuthMode, setAdvAuthMode] = useState<"certificate" | "secret">("certificate");
+  // Drift only: true when provisioned alongside Reporting in Initial Setup.
+  const [driftAppChoice, setDriftAppChoice] = useState<"reporting" | "dedicated" | null>(null);
+  const shared = variant === "drift" && driftAppChoice === "reporting";
 
   const [status, setStatus] = useState<ConnStatus>("disconnected");
   const [configured, setConfigured] = useState(false);
@@ -173,12 +199,14 @@ export function DedicatedIntegration({
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
 
   const refreshState = useCallback(async () => {
-    const [vaultRes, intRes, certRes, auditRes] = await Promise.all([
+    const [vaultRes, intRes, certRes, auditRes, appRes] = await Promise.all([
       fetch("/api/vault").then((r) => r.json()),
       fetch("/api/integrations").then((r) => r.json()),
       fetch(`/api/integrations/${PROVIDER}/cert`).then((r) => r.json()),
       fetch(`/api/integrations/${PROVIDER}/audit`).then((r) => r.json()),
+      variant === "drift" ? fetch(`/api/integrations/${PROVIDER}/app`).then((r) => r.json()) : null,
     ]);
+    if (appRes?.success) setDriftAppChoice(appRes.data.app);
     if (!vaultRes.success || !intRes.success) throw new Error("Could not load connection details");
     if (vaultRes.success) {
       setKeyMissing(!vaultRes.data.masterKeyPresent);
@@ -203,7 +231,7 @@ export function DedicatedIntegration({
     if (certRes.success) setCertInfo(certRes.data);
     if (auditRes.success) setAuditLog(auditRes.data);
     setReady(true);
-  }, [PROVIDER]);
+  }, [PROVIDER, variant]);
 
   const refreshPage = useCallback(async () => {
     setLoadError(false);
@@ -241,7 +269,7 @@ export function DedicatedIntegration({
     return () => clearTimeout(pollRef.current);
   }, [PROVIDER, deploySession, refreshState]);
 
-  async function startDeploy(mode: "create" | "upgrade") {
+  async function startDeploy(mode: "create" | "upgrade", utcmExtraRoles?: string[]) {
     const popup = authorizeWindow();
     setDeployBusy(true);
     try {
@@ -249,7 +277,7 @@ export function DedicatedIntegration({
         method: "POST",
         headers: { "content-type": "application/json" },
         // The scope choice is shown for a new app only; an upgrade lets the server default to "active".
-        body: JSON.stringify(mode === "create" ? { mode, scopeMode } : { mode }),
+        body: JSON.stringify({ ...(mode === "create" ? { mode, scopeMode } : { mode }), ...(utcmExtraRoles ? { utcmExtraRoles } : {}) }),
       });
       const body = await res.json();
       if (body.success) {
@@ -306,7 +334,11 @@ export function DedicatedIntegration({
         });
         await refreshState();
       } else {
-        setTestResult({ ok: false, message: body.error?.message ?? "Grant failed" });
+        const msg = String(body.error?.message ?? "Grant failed");
+        const hint = msg.includes("Insufficient privileges") || msg.includes("AppRoleAssignment.ReadWrite.All")
+          ? " Re-deploy via One-Click Setup (or run the setup script) as a Global Administrator to grant missing scopes."
+          : "";
+        setTestResult({ ok: false, message: `${msg}${hint}` });
       }
     } finally {
       setGranting(false);
@@ -429,7 +461,7 @@ export function DedicatedIntegration({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-fg">
-                        {configInfo.appDisplayName ?? v.appName}
+                        {configInfo.appDisplayName ?? (shared ? "Microsoft 365 Reporting app" : v.appName)}
                       </p>
                       <p className="mt-0.5 text-xs text-fg-muted">
                         {authMode === "certificate"
@@ -440,7 +472,7 @@ export function DedicatedIntegration({
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      {(configInfo.missingScopes?.length ?? 0) > 0 && (
+                      {((configInfo.missingScopes?.length ?? 0) > 0 || (shared && status !== "connected")) && (
                         <Button
                           type="button"
                           variant="outline"
@@ -448,7 +480,19 @@ export function DedicatedIntegration({
                           disabled={granting}
                           onClick={() => void grantMissing()}
                         >
-                          {granting ? "Granting…" : `Grant Missing (${configInfo.missingScopes?.length})`}
+                          {granting ? "Granting…" : `Grant Missing (${configInfo.missingScopes?.length ?? 0})`}
+                        </Button>
+                      )}
+                      {!shared && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={deployBusy || keyMissing}
+                          onClick={() => void startDeploy("upgrade")}
+                          data-testid={`${v.tid}-redeploy-btn`}
+                        >
+                          Re-deploy
                         </Button>
                       )}
 
@@ -463,18 +507,72 @@ export function DedicatedIntegration({
                     </HighRiskNote>
                   )}
 
+                  {!shared && (
+                    <p className="text-xs text-fg-muted">
+                      Re-deploy signs you in as an admin and updates this same app: a new certificate and any missing
+                      permissions{variant === "drift" ? ", plus the read-only access Microsoft's UTCM service principal needs" : ""}.
+                    </p>
+                  )}
+
+                  {variant === "drift" && !shared && (
+                    <div className="space-y-2 rounded-lg border border-border-subtle bg-surface-2/30 p-3.5 text-xs" data-testid="drift-compliance-optin">
+                      <p className="font-semibold text-fg">Purview retention policies (optional)</p>
+                      <p className="text-fg-muted">
+                        Microsoft only lets UTCM read retention policies with the Compliance Administrator role. That role can
+                        also change compliance settings, so Argus never assigns it unless you grant it here.
+                      </p>
+                      {!grantCompliance ? (
+                        <Button type="button" variant="outline" size="sm" onClick={() => setGrantCompliance(true)} data-testid="drift-compliance-optin-start">
+                          Grant Compliance Administrator…
+                        </Button>
+                      ) : (
+                        <>
+                          <HighRiskNote testId="drift-compliance-optin-warning">
+                            You are giving Microsoft&apos;s UTCM service principal Compliance Administrator in this tenant. It can
+                            change DLP, retention and other compliance settings, not only read them. Remove it in Entra → Roles
+                            and administrators if you stop using the retention pack.
+                          </HighRiskNote>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="solid"
+                              size="sm"
+                              disabled={deployBusy || keyMissing}
+                              onClick={() => {
+                                setGrantCompliance(false);
+                                void startDeploy("upgrade", ["Compliance Administrator"]);
+                              }}
+                              data-testid="drift-compliance-optin-confirm"
+                            >
+                              Sign in and grant
+                            </Button>
+                            <Button type="button" variant="ghost" size="sm" onClick={() => setGrantCompliance(false)}>
+                              Cancel
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap items-center gap-2">
                     <LinkButton href={v.workspaceHref} variant="secondary" size="sm">
                       {v.workspaceLabel}
                     </LinkButton>
                   </div>
                 </div>
+              ) : ready && shared ? (
+                <p className="text-xs text-fg-muted" data-testid="drift-needs-reporting">
+                  Connect the Microsoft 365 Reporting app first. Drift then runs on it: no second app or certificate.{" "}
+                  <Link href={REPORTING_SETTINGS} className="font-medium text-primary hover:underline">
+                    Set up Reporting
+                  </Link>
+                </p>
               ) : ready && !deploySession ? (
                 <div className="space-y-4">
-                  {variant === "agents" ? (
-                    <p className="rounded-lg border border-border-subtle bg-surface-2/30 p-3.5 text-xs text-fg-muted" data-testid="agents-scope-note">
-                      The app gets the read-only Graph scopes the report catalog uses (for example User.Read.All,
-                      AuditLog.Read.All). It never gets a write scope.
+                  {v.scopeNote ? (
+                    <p className="rounded-lg border border-border-subtle bg-surface-2/30 p-3.5 text-xs text-fg-muted" data-testid={`${v.tid}-scope-note`}>
+                      {v.scopeNote}
                     </p>
                   ) : (
                   <fieldset
@@ -600,7 +698,7 @@ export function DedicatedIntegration({
                           href={v.workspaceHref}
                           className="text-xs font-medium text-primary hover:underline"
                         >
-                          {variant === "agents" ? "Open AI settings →" : "Configure Automations →"}
+                          {v.doneLabel}
                         </Link>
                       )}
                     </div>
@@ -620,9 +718,7 @@ export function DedicatedIntegration({
       <div className="flex flex-wrap gap-2">
         {configured && <PanelButton label="Permissions" testId={`${variant}-permissions`}>
         <p className="text-xs text-fg-muted">
-          {variant === "agents"
-            ? "The AI Agents app only requests Microsoft Graph read permissions."
-            : "This app uses separate Microsoft Graph permissions for your configured automations."}{" "}
+          {v.permissionsNote}{" "}
           {grantedCount ? "From the last connection test." : "Run a connection test to verify the granted scopes."}
         </p>
         {(grantedCount > 0 || !!configInfo.missingScopes?.length) && (
@@ -636,7 +732,7 @@ export function DedicatedIntegration({
           />
         )}
         </PanelButton>}
-        <PanelButton label="Advanced settings" subtitle="App credentials and certificate" testId={`${variant === "automation" ? "auto" : "agents"}-seg-advanced`}>
+        {!shared && <PanelButton label="Advanced settings" subtitle="App credentials and certificate" testId={`${variant === "automation" ? "auto" : variant}-seg-advanced`}>
           {configured && <div className="space-y-2">
             {!replaceApp ? <Button variant="outline" size="sm" onClick={() => setReplaceApp(true)}>Replace app…</Button> : <>
               <p className="text-xs text-warning">This creates a new Entra app and replaces the connection when setup finishes.</p>
@@ -787,7 +883,7 @@ export function DedicatedIntegration({
               )}
             </div>
           </CardContent>
-        </PanelButton>
+        </PanelButton>}
       </div>
     </>
   );

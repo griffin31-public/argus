@@ -15,7 +15,7 @@ export async function POST(_req: Request, { params }: Ctx) {
     if (app) return ok(await app.grantMissingPermissions());
     if (provider !== "microsoft365") {
       throw new ValidationError(
-        "Permission grant is only supported for microsoft365 and microsoft365-automation",
+        "Permission grant is only supported for microsoft365 and the dedicated Microsoft 365 apps",
       );
     }
     return ok(await grantMissingPermissions());

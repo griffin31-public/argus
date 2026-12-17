@@ -1,0 +1,25 @@
+# Teams external federation, guest controls, meeting safety, messaging, and app permissions.
+# Resource types: https://learn.microsoft.com/en-us/graph/utcm-teams-resources
+id: teams-governance
+name: Teams governance
+workload: teams
+description: >-
+  External federation and domain access, guest meeting/calling/messaging permissions,
+  meeting lobby and recording policies, and Teams app permission baselines.
+severity: medium
+requires: [teams]
+watch:
+  - tcm: microsoft.teams.federationconfiguration
+  - tcm: microsoft.teams.guestmeetingconfiguration
+  - tcm: microsoft.teams.guestmessagingconfiguration
+  - tcm: microsoft.teams.guestcallingconfiguration
+  - tcm: microsoft.teams.meetingpolicy
+    newItems: true
+  - tcm: microsoft.teams.meetingconfiguration
+  - tcm: microsoft.teams.messagingpolicy
+    newItems: true
+  - tcm: microsoft.teams.apppermissionpolicy
+    newItems: true
+ignore:
+  - property: ModifiedDateTime
+  - property: CreatedDateTime

@@ -706,3 +706,80 @@ export const workerHeartbeats = sqliteTable("worker_heartbeats", {
   seenAt: text("seen_at").notNull(),
 });
 export type WorkerHeartbeat = typeof workerHeartbeats.$inferSelect;
+
+/**
+ * Drift monitoring. A pack (`drift-packs/<id>.yaml`) is switched on here; its
+ * TCM monitor id is kept so Argus updates the same monitor, never a second one.
+ * Changes to drift state go to the shared `audit` table.
+ */
+export const driftPacks = sqliteTable("drift_packs", {
+  /** The pack id from its YAML file. */
+  id: text("id").primaryKey(),
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(false),
+  /** configurationMonitor id in the tenant, once created. */
+  monitorId: text("monitor_id"),
+  createdAt: text("created_at").notNull().default(nowIso),
+  updatedAt: text("updated_at").notNull().default(nowIso),
+});
+export type DriftPackRow = typeof driftPacks.$inferSelect;
+
+/** One approved resource in a baseline: what TCM compares the tenant against. */
+export interface DriftBaselineResource {
+  resourceType: string;
+  displayName: string;
+  properties: Record<string, unknown>;
+}
+
+/** Approved baselines, versioned per pack. The highest version is the one in force. */
+export const driftBaselines = sqliteTable("drift_baselines", {
+  id: text("id").primaryKey(),
+  packId: text("pack_id")
+    .notNull()
+    .references(() => driftPacks.id, { onDelete: "cascade" }),
+  version: integer("version").notNull(),
+  resources: text("resources", { mode: "json" }).$type<DriftBaselineResource[]>().notNull(),
+  /** Snapshot job the baseline was taken from, if any. */
+  snapshotJobId: text("snapshot_job_id"),
+  approvedBy: text("approved_by").notNull(),
+  approvedAt: text("approved_at").notNull(),
+  createdAt: text("created_at").notNull().default(nowIso),
+}, (t) => ({
+  packVersion: uniqueIndex("uq_drift_baselines_pack_version").on(t.packId, t.version),
+}));
+export type DriftBaseline = typeof driftBaselines.$inferSelect;
+
+export interface DriftPropertyDiff {
+  property: string;
+  expected?: unknown;
+  current?: unknown;
+}
+
+/** One drift Argus found: a changed, new or missing resource, and what was done about it. */
+export const driftItems = sqliteTable("drift_items", {
+  id: text("id").primaryKey(),
+  packId: text("pack_id")
+    .notNull()
+    .references(() => driftPacks.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["changed", "new", "missing"] }).notNull(),
+  resourceType: text("resource_type").notNull(),
+  resourceName: text("resource_name").notNull(),
+  /** TCM resourceInstanceIdentifier (or the Argus check's own key), to match repeat sightings. */
+  resourceKey: text("resource_key").notNull(),
+  diffs: text("diffs", { mode: "json" }).$type<DriftPropertyDiff[]>().notNull().default([]),
+  status: text("status", { enum: ["open", "accepted", "ignored", "reverted"] }).notNull().default("open"),
+  /** Argus's read of the change: planned work, needs a look, or looks wrong. */
+  label: text("label", { enum: ["expected", "review", "suspicious"] }).notNull().default("review"),
+  /** Who changed it and when (audit log), change tickets, sign-in risk: whatever explains the label. */
+  context: text("context", { mode: "json" }).$type<Record<string, unknown>>().notNull().default({}),
+  firstSeenAt: text("first_seen_at").notNull(),
+  lastSeenAt: text("last_seen_at").notNull(),
+  resolvedBy: text("resolved_by"),
+  resolvedAt: text("resolved_at"),
+}, (t) => ({
+  packStatus: index("idx_drift_items_pack_status").on(t.packId, t.status),
+  // One open item per resource and kind; a later sighting updates it.
+  openKey: uniqueIndex("uq_drift_items_open")
+    .on(t.packId, t.resourceKey, t.kind)
+    .where(sql`status = 'open'`),
+}));
+export type DriftItem = typeof driftItems.$inferSelect;

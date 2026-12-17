@@ -20,6 +20,9 @@ interface VaultStatus {
 interface RegistryRow {
   provider: string;
   status: IntegrationHealth;
+  config?: {
+    provisionedWithReporting?: boolean;
+  };
 }
 
 async function load<T>(path: string): Promise<T> {
@@ -34,6 +37,12 @@ const LEGACY_FRAGMENTS: Record<string, string> = {
   "#integrations-section-automation": integrationPanelHref("automation"),
   "#integrations-section-agents": integrationPanelHref("ai-agents"),
 };
+
+const DEDICATED_VARIANTS = {
+  automation: "automation",
+  "ai-agents": "agents",
+  drift: "drift",
+} as const;
 
 /** One integration in the side panel (owner decision: integrations never get their own page). */
 function IntegrationPanel({ id, onClose }: { id: string; onClose: () => void }) {
@@ -53,7 +62,7 @@ function IntegrationPanel({ id, onClose }: { id: string; onClose: () => void }) 
       {integration.id === "reporting" ? (
         <ReportingIntegration showConsent={Boolean(query.authorized || query.admin_consent || query.error)} />
       ) : (
-        <DedicatedIntegration variant={integration.id === "automation" ? "automation" : "agents"} consent={dedicatedConsentMessage(query)} />
+        <DedicatedIntegration variant={DEDICATED_VARIANTS[integration.id]} consent={dedicatedConsentMessage(query)} />
       )}
     </SidePanel>
   );
@@ -96,50 +105,57 @@ export function IntegrationOverview() {
       <section className="space-y-2">
         <h2 className="text-lg font-semibold tracking-tight text-fg">Microsoft 365</h2>
         <div className="divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-sm">
-          {M365_INTEGRATIONS.map((integration) => {
-            const configured = integration.id === "reporting" ? Boolean(data?.vault.configured)
-              : Boolean(data?.vault.apps?.[integration.provider]?.configured);
-            const health = data?.rows.find((row) => row.provider === integration.provider)?.status ?? "disconnected";
-            const { action } = integrationStatus(configured, health);
-            const name = (
-              <span className="flex min-w-0 items-center gap-2.5 sm:w-72 sm:shrink-0">
-                <IconMicrosoft365 className="h-5 w-5 shrink-0" />
-                <span className="min-w-0">
-                  <span className="block truncate font-medium text-fg">{integration.title}</span>
-                  <span className="block text-xs text-fg-muted" data-testid={`${integration.id}-integration-need`}>
-                    {integration.id === "reporting" ? "Required" : "Optional"}
+          {(() => {
+            const driftRow = data?.rows.find((row) => row.provider === "microsoft365-drift");
+            const driftOnReporting = Boolean(driftRow?.config?.provisionedWithReporting);
+            return M365_INTEGRATIONS.filter((integration) => !(integration.id === "drift" && driftOnReporting)).map((integration) => {
+              const configured = integration.id === "reporting" ? Boolean(data?.vault.configured)
+                : Boolean(data?.vault.apps?.[integration.provider]?.configured);
+              const health = data?.rows.find((row) => row.provider === integration.provider)?.status ?? "disconnected";
+              const { action } = integrationStatus(configured, health);
+              const needText = integration.id === "reporting"
+                ? (driftOnReporting ? "Required · Includes security drift watch" : "Required")
+                : "Optional";
+              const name = (
+                <span className="flex min-w-0 items-center gap-2.5 sm:w-72 sm:shrink-0">
+                  <IconMicrosoft365 className="h-5 w-5 shrink-0" />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium text-fg">{integration.title}</span>
+                    <span className="block text-xs text-fg-muted" data-testid={`${integration.id}-integration-need`}>
+                      {needText}
+                    </span>
                   </span>
                 </span>
-              </span>
-            );
-            const rowCls = "flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-sm";
-            // AI is not in the first release: not clickable, same note as Settings → AI.
-            if (integration.id === "ai-agents") {
+              );
+              const rowCls = "flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-sm";
+              // AI is not in the first release: not clickable, same note as Settings → AI.
+              if (integration.id === "ai-agents") {
+                return (
+                  <div key={integration.id} className={cn(rowCls, "opacity-70")} data-testid={`${integration.id}-integration-overview`}>
+                    {name}
+                    <span className="min-w-0 flex-1 text-fg-muted" data-testid="ai-agents-coming-soon">Coming soon</span>
+                  </div>
+                );
+              }
               return (
-                <div key={integration.id} className={cn(rowCls, "opacity-70")} data-testid={`${integration.id}-integration-overview`}>
+                <div key={integration.id} data-testid={`${integration.id}-integration-overview`}>
+                <Link
+                  href={integrationPanelHref(integration.id)}
+                  scroll={false}
+                  aria-label={`${action} ${integration.title}`}
+                  className={cn(rowCls, "transition-colors hover:bg-bg-subtle/70")}
+                >
                   {name}
-                  <span className="min-w-0 flex-1 text-fg-muted" data-testid="ai-agents-coming-soon">Coming soon</span>
+                  <span className="min-w-0 flex-1">
+                    {data && !error ? <IntegrationStatusBadge configured={configured} health={health} /> : !error && <Skeleton className="h-5 w-24" />}
+                  </span>
+                  <span className="text-sm text-fg-muted">{action}</span>
+                  <span aria-hidden className="text-fg-muted">›</span>
+                </Link>
                 </div>
               );
-            }
-            return (
-              <div key={integration.id} data-testid={`${integration.id}-integration-overview`}>
-              <Link
-                href={integrationPanelHref(integration.id)}
-                scroll={false}
-                aria-label={`${action} ${integration.title}`}
-                className={cn(rowCls, "transition-colors hover:bg-bg-subtle/70")}
-              >
-                {name}
-                <span className="min-w-0 flex-1">
-                  {data && !error ? <IntegrationStatusBadge configured={configured} health={health} /> : !error && <Skeleton className="h-5 w-24" />}
-                </span>
-                <span className="text-sm text-fg-muted">{action}</span>
-                <span aria-hidden className="text-fg-muted">›</span>
-              </Link>
-              </div>
-            );
-          })}
+            });
+          })()}
         </div>
       </section>
       {open && <IntegrationPanel key={open} id={open} onClose={() => { router.replace(INTEGRATIONS_SETTINGS, { scroll: false }); void refresh(); }} />}

@@ -32,7 +32,7 @@ export interface ConnectionTestResult {
     /** The effective sender used at delivery (Settings "From" first, then the vault mailbox). */
     mailbox: { ok: boolean; note?: string; error?: string; address?: string | null; source?: "settings" | "vault" | "none" };
   };
-  /** Readiness per capability: read reports, deliver mail, write Entra groups (opt-in). */
+  /** Readiness per capability: read reports, deliver mail. */
   capabilities?: CapabilityReport;
 }
 

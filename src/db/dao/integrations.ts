@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "../client";
 import { integrations, type Integration } from "../schema";
+import { AUTOMATION_APP, AGENTS_APP, DRIFT_APP } from "@/services/graph/entra-apps";
 
 const nowIso = () => new Date().toISOString();
 
@@ -42,3 +43,18 @@ export const integrationsDao = {
       .get();
   },
 };
+
+/** Create the reporting row and one row per dedicated Entra app if missing. Returns how many were created. */
+export function ensureIntegrationRows(): number {
+  let created = 0;
+  for (const row of [
+    { provider: "microsoft365", name: "Microsoft 365" },
+    ...[AUTOMATION_APP, AGENTS_APP, DRIFT_APP].map((p) => ({ provider: p.provider, name: p.label })),
+  ]) {
+    if (!integrationsDao.findByProvider(row.provider)) {
+      integrationsDao.upsert(row.provider, { name: row.name, status: "disconnected" });
+      created++;
+    }
+  }
+  return created;
+}

@@ -105,7 +105,26 @@ export interface TestAppConnectionDeps {
 /** Scopes an app should hold; `activeOnly` narrows to what enabled features use. */
 export type RequiredScopesFn = (opts?: { activeOnly?: boolean }) => Promise<string[]>;
 
-export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: RequiredScopesFn) {
+/**
+ * First-party Microsoft service principal an app relies on in the tenant (for
+ * example, Unified Tenant Configuration Management `03b07b79-…`, which runs
+ * background configuration snapshots and drift monitors).
+ */
+export interface CompanionServicePrincipal {
+  appId: string;
+  label: string;
+  requiredScopes: () => Promise<string[]>;
+  /** App roles on other Microsoft resources, granted at deploy (e.g. Exchange.ManageAsApp). */
+  resourceAppRoles?: ReadonlyArray<{ resourceAppId: string; value: string }>;
+  /** Built-in Entra roles assigned tenant-wide at deploy (needs RoleManagement.ReadWrite.Directory). */
+  directoryRoles?: readonly string[];
+}
+
+export function createEntraAppClient(
+  profile: EntraAppProfile,
+  requiredScopes: RequiredScopesFn,
+  opts: { companionSp?: CompanionServicePrincipal } = {},
+) {
   const keys = appVaultKeys(profile);
   let tokenCache: CachedToken | null = null;
   let inFlight: Promise<string> | null = null;
@@ -346,11 +365,11 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
   async function fetchGrantedScopes(
     clientId: string,
     client: GraphClientProbeLike,
-  ): Promise<{ granted: string[]; appDisplayName?: string }> {
+  ): Promise<{ granted: string[]; appDisplayName?: string; spFound: boolean }> {
     const safeId = clientId.replace(/'/g, "''");
     const sp = await client.api("/servicePrincipals").filter(`appId eq '${safeId}'`).select("id,displayName").get();
     const spRow = sp?.value?.[0];
-    if (!spRow?.id) return { granted: [] };
+    if (!spRow?.id) return { granted: [], spFound: false };
 
     const assignmentsRes = await client
       .api(`/servicePrincipals/${spRow.id}/appRoleAssignments`)
@@ -370,7 +389,7 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
       const name = roles.get(a.appRoleId);
       if (name) granted.push(name);
     }
-    return { granted, appDisplayName: spRow.displayName };
+    return { granted, appDisplayName: spRow.displayName, spFound: true };
   }
 
   async function discoverTenant(client: GraphClientProbeLike): Promise<TenantInfo | undefined> {
@@ -450,20 +469,48 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
     let permissions: ConnectionTestResult["steps"]["permissions"];
     let appDisplayName: string | undefined;
     let activeMissing: string[] = [];
+    let companionError: string | null = null;
+    let companionConfig:
+      | { appId: string; label: string; present: boolean; grantedScopes: string[]; missingScopes: string[] }
+      | undefined;
 
     try {
-      const scoped = await fetchGrantedScopes(clientId, client);
+      const companion = opts.companionSp;
+      const companionReq = companion ? await companion.requiredScopes() : [];
+      const [scoped, comp] = await Promise.all([
+        fetchGrantedScopes(clientId, client),
+        companion && companionReq.length > 0 ? fetchGrantedScopes(companion.appId, client) : null,
+      ]);
       appDisplayName = scoped.appDisplayName;
       const missing = computeMissing(required, scoped.granted);
       activeMissing = computeMissing(activeRequired, scoped.granted);
+      if (opts.companionSp) {
+        if (comp) {
+          const compMissing = computeMissing(companionReq, comp.granted);
+          companionConfig = {
+            appId: opts.companionSp.appId,
+            label: opts.companionSp.label,
+            present: comp.spFound,
+            grantedScopes: comp.granted,
+            missingScopes: compMissing,
+          };
+          if (!comp.spFound) {
+            companionError = `Microsoft's ${opts.companionSp.label} service principal (${opts.companionSp.appId}) is not provisioned in this tenant yet. Re-deploy via Settings → Integrations → ${profile.label}, or run the setup script under Permissions, to set it up.`;
+          } else if (compMissing.length > 0) {
+            companionError = `Microsoft's ${opts.companionSp.label} service principal is missing ${compMissing.length} Graph read scope(s) (${compMissing.join(", ")}). Re-deploy via Settings → Integrations → ${profile.label}, or run the setup script under Permissions, to grant them.`;
+          }
+        }
+      }
       permissions = {
-        ok: missing.length === 0,
+        ok: missing.length === 0 && !companionError,
         readable: true,
         granted: scoped.granted,
         missing,
-        ...(missing.length > 0 && activeMissing.length === 0
-          ? { note: "All active policies satisfied (optional catalog scopes ungranted)" }
-          : {}),
+        ...(companionError
+          ? { error: companionError }
+          : missing.length > 0 && activeMissing.length === 0
+            ? { note: "All active policies satisfied (optional catalog scopes ungranted)" }
+            : {}),
       };
     } catch (err) {
       const requestId = (err as { requestId?: string })?.requestId ?? requestIdFromError(err);
@@ -488,8 +535,8 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
         : "isolated Graph remediation app (no Mail.Send granted)",
     };
 
-    // Connected as soon as Entra auth works and active policies aren't missing scopes (or scopes are readable).
-    const ready = permissions.readable && activeMissing.length === 0;
+    // Connected as soon as Entra auth works and active policies + companion SP aren't missing scopes.
+    const ready = permissions.readable && activeMissing.length === 0 && !companionError;
     const integrationStatus = ready ? "connected" : "error";
     const statusError = permissions.ok
       ? null
@@ -514,6 +561,7 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
         grantedScopes: permissions.granted,
         missingScopes: permissions.missing,
         activeMissingScopes: activeMissing,
+        ...(companionConfig ? { companionSp: companionConfig } : {}),
         certExpiresAt: vaultService.get(keys.certExpiresAt) ?? existingConfig.certExpiresAt ?? null,
         certThumbprint: vaultService.get(keys.certThumbprint) ?? existingConfig.certThumbprint ?? null,
       },
@@ -538,7 +586,8 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
 
       const before = await testConnection(deps);
       const missing = before.steps.permissions.missing;
-      if (missing.length === 0) return { granted: [], stillMissing: [] };
+      // ok is also false when the companion service principal is missing or short of scopes.
+      if (missing.length === 0 && before.steps.permissions.ok) return { granted: [], stillMissing: [] };
 
       const graphSpRes = await client
         .api("/servicePrincipals")
@@ -556,27 +605,57 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
         throw new GraphApiError("Could not resolve service principals — grant Application.Read.All first.");
       }
 
+      const assign = async (principalId: string, toGrant: { id: string; value: string }[], on: string) => {
+        const done: string[] = [];
+        for (const role of toGrant) {
+          try {
+            await client.api(`/servicePrincipals/${principalId}/appRoleAssignments`).post({
+              principalId,
+              resourceId: graphSp.id,
+              appRoleId: role.id,
+            });
+            done.push(role.value);
+          } catch (err) {
+            const e = err as { statusCode?: number; message?: string; body?: string };
+            if (isAlreadyAssignedError(e.statusCode, e.message ?? e.body)) {
+              done.push(role.value);
+            } else {
+              throw new GraphApiError(
+                `Failed to grant ${role.value} on ${on}. Re-deploy via Quick Setup or grant admin consent in Entra.${e.message ? ` (${e.message})` : ""}`,
+                { graphStatus: e.statusCode, requestId: requestIdFromError(err), cause: err },
+              );
+            }
+          }
+        }
+        return done;
+      };
+
       const roles = mapScopesToRoleIds(graphSp.appRoles ?? [], missing);
-      const granted: string[] = [];
-      for (const role of roles) {
-        try {
-          await client.api(`/servicePrincipals/${appSp.id}/appRoleAssignments`).post({
-            principalId: appSp.id,
-            resourceId: graphSp.id,
-            appRoleId: role.id,
-          });
-          granted.push(role.value);
-        } catch (err) {
-          const e = err as { statusCode?: number; message?: string; body?: string };
-          if (isAlreadyAssignedError(e.statusCode, e.message ?? e.body)) {
-            granted.push(role.value);
-          } else {
+      const granted = await assign(appSp.id, roles, `the ${profile.label} app`);
+
+      // Microsoft's companion service principal (UTCM for drift): create it if missing, then grant its read scopes.
+      const companion = opts.companionSp;
+      if (companion) {
+        const companionScopes = await companion.requiredScopes();
+        const found = await client
+          .api("/servicePrincipals")
+          .filter(`appId eq '${companion.appId.replace(/'/g, "''")}'`)
+          .select("id,appRoles")
+          .get();
+        let companionSpId = found?.value?.[0]?.id;
+        if (!companionSpId) {
+          try {
+            const created = (await client.api("/servicePrincipals").post({ appId: companion.appId })) as { id?: string };
+            companionSpId = created?.id;
+          } catch (err) {
             throw new GraphApiError(
-              `Failed to grant ${role.value} on the ${profile.label} app. Re-deploy via Quick Setup or grant admin consent in Entra.${e.message ? ` (${e.message})` : ""}`,
-              { graphStatus: e.statusCode, requestId: requestIdFromError(err), cause: err },
+              `Could not create Microsoft's ${companion.label} service principal (${companion.appId}). The app needs Application.ReadWrite.All for that, or create it once in Entra.${err instanceof Error ? ` (${err.message})` : ""}`,
+              { requestId: requestIdFromError(err), cause: err },
             );
           }
         }
+        if (!companionSpId) throw new GraphApiError(`Microsoft's ${companion.label} service principal could not be created.`);
+        await assign(companionSpId, mapScopesToRoleIds(graphSp.appRoles ?? [], companionScopes), companion.label);
       }
 
       let manifestError: string | undefined;
@@ -626,6 +705,7 @@ export function createEntraAppClient(profile: EntraAppProfile, requiredScopes: R
 
   return {
     profile,
+    companionSp: opts.companionSp,
     requiredScopes,
     credsFromVault,
     acquireToken,

@@ -46,11 +46,12 @@
 
 | App | Permissions | Notes |
 |---|---|---|
-| Reporting | the read scopes of the 20 reports, plus `Mail.Send` | read-only except `Mail.Send` (Argus never writes Entra groups for email) |
+| Reporting | the read scopes of the 20 reports, plus `Mail.Send` | read-only except `Mail.Send` (Argus never writes Entra groups for email); also holds the Drift Monitoring scopes when drift runs on it |
 | Automation | the read and write scopes of the 18 automations | used only by automation runs; a new app gets every catalog scope, an upgrade adds the active policies' scopes |
 | AI Agents | read scopes only | a scope that writes (`ReadWrite`, `Send`, `Manage`) is never requested |
+| Drift Monitoring | `ConfigurationMonitoring.ReadWrite.All`, the read scopes of the drift packs, `AuditLog.Read.All` | runs on the Reporting app by default, or on its own app (Settings → Integrations → Drift Monitoring → "Run drift on"); the one write scope manages Microsoft's configuration monitors and snapshots, never a tenant setting. Microsoft's UTCM service principal (`03b07b79-…`) gets read-only scopes to take the snapshots |
 
-All three authenticate app-only (client credentials) with a certificate (`RS256` client assertion)
+All of them authenticate app-only (client credentials) with a certificate (`RS256` client assertion)
 or a client secret; tokens are cached in memory per app. The exact list for each app is on its
 settings page and at `GET /api/integrations/{provider}/required-permissions`.
 
