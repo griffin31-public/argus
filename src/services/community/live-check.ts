@@ -2,13 +2,16 @@ import type { GraphPage, GraphTransport } from "@/services/graph/client";
 import { buildGraphRequest, buildCommunityPlugin, communityPipeline, columnKeys, type CommunityReportSpec } from "@/plugins/community";
 import { buildRow, type ColumnSpec, type Row } from "@/plugins/tools";
 import { explainRows, type ExplainedRow } from "@/plugins/yaml-reports";
+import { renderReport, renderSubject } from "@/services/report-engine/default-template";
+import { buildRenderInput, type RenderContext } from "@/services/report-engine/render-input";
 
 /**
  * Live tenant check of a community report: fetch real Graph data with the
  * Reporting app, then say for every row whether the report would include it,
  * leave it out, or can't tell (a value it tests is missing), and why.
  *
- * It only reads. It stores no run, makes no job and sends no email.
+ * It only reads. It stores no run, makes no job and sends no email: the email
+ * a real run would send is rendered for the screen only.
  */
 
 /** Rows returned to the screen; the counts always cover every row. */
@@ -38,12 +41,22 @@ export interface LiveCheckResult {
   /** Uncertain first, then included, then excluded; at most LIVE_CHECK_ROW_LIMIT. */
   rows: LiveCheckRow[];
   rowsShown: number;
+  /** The email a real run would send now, rendered with the same template. Never sent. */
+  email: { subject: string; html: string };
 }
+
+/** Shown where a real run says why its rule sent the email. */
+export const PREVIEW_REASON = "Preview only: nothing was sent";
 
 const ORDER: Record<LiveCheckStatus, number> = { uncertain: 0, included: 1, excluded: 2 };
 
 /** Explain rows that were already fetched. Pure, so tests can run it on a fixture. */
-export function explainCommunityRows(spec: CommunityReportSpec, input: Row[], now: Date): Omit<LiveCheckResult, "truncated"> {
+export function explainCommunityRows(
+  spec: CommunityReportSpec,
+  input: Row[],
+  now: Date,
+  context: RenderContext = { organizationName: "Your organization" },
+): Omit<LiveCheckResult, "truncated"> {
   const pipeline = communityPipeline(spec);
   const plugin = buildCommunityPlugin(spec, { now: () => now });
   const summary = plugin.summarize(input);
@@ -66,14 +79,32 @@ export function explainCommunityRows(spec: CommunityReportSpec, input: Row[], no
     reportCount: summary.count,
     rows,
     rowsShown: rows.length,
+    email: previewEmail(plugin, summary, context),
   };
+}
+
+function previewEmail(
+  report: { name: string; category?: string },
+  summary: ReturnType<ReturnType<typeof buildCommunityPlugin>["summarize"]>,
+  context: RenderContext,
+): LiveCheckResult["email"] {
+  const input = buildRenderInput({
+    report,
+    summary,
+    executionId: "preview",
+    decisionReason: PREVIEW_REASON,
+    incomplete: false,
+    previousCount: null,
+    context,
+  });
+  return { subject: renderSubject(input), html: renderReport(input) };
 }
 
 /** Fetch with `transport` (the live Reporting app in production) and explain every row. */
 export async function runLiveCheck(
   spec: CommunityReportSpec,
   transport: GraphTransport,
-  opts: { now?: Date; timeoutMs?: number } = {},
+  opts: { now?: Date; timeoutMs?: number; context?: RenderContext } = {},
 ): Promise<LiveCheckResult> {
   const now = opts.now ?? new Date();
   let truncated = false;
@@ -95,7 +126,7 @@ export async function runLiveCheck(
         timer = setTimeout(() => reject(new LiveCheckTimeoutError(timeoutMs)), timeoutMs);
       }),
     ])) as Row[];
-    return { ...explainCommunityRows(spec, input, now), truncated };
+    return { ...explainCommunityRows(spec, input, now, opts.context), truncated };
   } finally {
     if (timer) clearTimeout(timer);
   }

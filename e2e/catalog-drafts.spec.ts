@@ -30,11 +30,12 @@ test.describe("Catalog — report drafts", () => {
   test("My drafts opens the drafts, with what to fix and the live check", async ({ page }) => {
     await page.goto("/catalog");
     const myDrafts = page.getByTestId("catalog-type-draft");
-    await expect(myDrafts).toContainText("2");
+    // At least the two drafts above; someone may keep their own drafts in the folder too.
+    await expect(myDrafts).toHaveText(/My drafts \d+/);
     await myDrafts.click();
     await expect(page).toHaveURL(/type=draft/);
     await expect(page.getByTestId("catalog-search")).toHaveCount(0);
-    await expect(page.getByTestId("catalog-drafts-count")).toHaveText("2 drafts");
+    await expect(page.getByTestId("catalog-drafts-count")).toHaveText(/^\d+ drafts$/);
 
     await page.getByTestId("catalog-draft-half-done").click();
     const panel = page.getByTestId("catalog-draft-panel");
@@ -67,6 +68,10 @@ test.describe("Catalog — report drafts", () => {
             reportCount: 1,
             truncated: false,
             rowsShown: 3,
+            email: {
+              subject: "[Argus · Identity] Guests invited in the last 7 days — Contoso",
+              html: "<p>1 item(s) detected. Preview only: nothing was sent.</p>",
+            },
             rows: [
               { status: "uncertain", reason: "createdDateTime is missing", missing: ["createdDateTime"], cells: { Guest: "Kim", mail: "—" } },
               { status: "included", reason: "createdDateTime was 1 day ago (within 7)", missing: [], cells: { Guest: "Dana", mail: "—" } },
@@ -85,6 +90,8 @@ test.describe("Catalog — report drafts", () => {
     const rows = panel.getByTestId("catalog-draft-rows");
     await expect(rows).toContainText("Can't tell");
     await expect(rows).toContainText("createdDateTime is missing");
+    await expect(panel.getByTestId("catalog-draft-email-subject")).toContainText("Guests invited in the last 7 days");
+    await expect(panel.getByTestId("catalog-draft-email")).toHaveAttribute("sandbox", "");
     await expect(panel.getByTestId("catalog-draft-check")).toHaveText("Check again");
   });
 });

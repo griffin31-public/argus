@@ -291,6 +291,21 @@ function CheckResult({ result }: { result: LiveCheckResult }) {
           Showing the first {result.rowsShown} of {counts.total} rows, the ones that can&apos;t be told first.
         </p>
       )}
+      <PanelSection title="The email">
+        <p className="text-xs text-fg-muted">What a real run would send now. This is a preview: nothing was sent.</p>
+        <p className="text-sm" data-testid="catalog-draft-email-subject">
+          <span className="text-fg-muted">Subject: </span>
+          {result.email.subject}
+        </p>
+        {/* Empty sandbox: the email's HTML can't run scripts or reach this page. */}
+        <iframe
+          title="Email preview"
+          sandbox=""
+          srcDoc={result.email.html}
+          className="h-[36rem] w-full rounded-lg border border-border-subtle bg-white"
+          data-testid="catalog-draft-email"
+        />
+      </PanelSection>
     </>
   );
 }

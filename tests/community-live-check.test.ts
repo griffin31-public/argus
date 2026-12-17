@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { communityReportSchema, materializeFixture, type CommunityReportSpec } from "@/plugins/community";
 import type { GraphTransport } from "@/services/graph/client";
-import { explainCommunityRows, runLiveCheck, LIVE_CHECK_ROW_LIMIT, LiveCheckTimeoutError } from "@/services/community/live-check";
+import { explainCommunityRows, runLiveCheck, LIVE_CHECK_ROW_LIMIT, PREVIEW_REASON, LiveCheckTimeoutError } from "@/services/community/live-check";
 
 const NOW = new Date("2026-12-16T12:00:00Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
@@ -48,6 +48,15 @@ describe("explainCommunityRows", () => {
     const result = explainCommunityRows(spec, materializeFixture(spec, NOW), NOW);
     expect(result.counts.total).toBe(3);
     expect(result.counts.included).toBe(result.reportCount);
+  });
+
+  test("renders the email a real run would send, for the screen only", () => {
+    const spec = load("users-without-manager");
+    const result = explainCommunityRows(spec, materializeFixture(spec, NOW), NOW, { organizationName: "Contoso" });
+    expect(result.email.subject).toContain(spec.title);
+    expect(result.email.subject).toContain("Contoso");
+    expect(result.email.html).toContain(PREVIEW_REASON);
+    expect(result.email.html).toContain(`${result.reportCount} item(s) detected.`);
   });
 
   test("returns at most the row limit, but counts every row", () => {
