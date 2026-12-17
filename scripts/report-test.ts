@@ -57,7 +57,7 @@ const readList = new Set(
     .filter((r) => (r.source ?? "builtin") === "builtin")
     .flatMap((r) => r.requiredPermissions),
 );
-const { entries, quarantined } = loadCommunityReports(readList, dir);
+const { entries, quarantined } = loadCommunityReports(readList, dir, { checkGraphFields: true });
 
 let failed = 0;
 for (const [i, id] of ids.entries()) {
@@ -115,7 +115,7 @@ async function report(entry: CommunityReportEntry): Promise<void> {
   if (counts.uncertain > 0) {
     console.log("");
     console.log(`  ! ${counts.uncertain} row(s) can't be told: a value the report tests is missing, and a real run leaves them out.`);
-    console.log("    Select that field in graph.select, or test another one.");
+    console.log(`    ${result.uncertainAdvice}`);
   }
   console.log("");
   console.log("Test counts for the pull request:");

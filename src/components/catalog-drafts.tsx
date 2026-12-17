@@ -281,8 +281,7 @@ function CheckResult({ result, draftId }: { result: LiveCheckResult; draftId: st
       )}
       {counts.uncertain > 0 && (
         <Notice tone="warn" title={counts.uncertain === 1 ? "1 row is missing a value" : `${counts.uncertain} rows are missing a value`}>
-          A real run would leave {counts.uncertain === 1 ? "it" : "them"} out without saying so. Ask your coding agent to select or test
-          another field.
+          A real run would leave {counts.uncertain === 1 ? "it" : "them"} out without saying so. {result.uncertainAdvice}
         </Notice>
       )}
       {result.rows.length > 0 && (
@@ -437,7 +436,14 @@ function DeleteDraft({ draft, onDeleted }: { draft: CatalogDraft; onDeleted: () 
   return (
     <PanelSection title="Danger zone" className="border-t border-danger/20 pt-5">
       <p className="text-xs text-fg-muted">
-        Deletes <span className="font-mono">{draft.fileName}</span> and its .md from the drafts folder. Your copy in community-reports/ stays.
+        Deletes <span className="font-mono">{draft.fileName}</span> and its .md from the drafts folder.{" "}
+        {draft.repoCopy ? (
+          "The copy in community-reports/ stays."
+        ) : (
+          <span className="font-medium text-danger" data-testid="catalog-draft-only-copy">
+            There is no copy in community-reports/, so this is the only copy and it can&apos;t be undone. Copy the files somewhere first if you want to keep them.
+          </span>
+        )}
       </p>
       {confirm ? (
         <div className="flex gap-2">

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,6 +19,10 @@ const { auditDao } = await import("../src/db/dao/audit");
 const { listReports } = await import("../src/services/reports/registry");
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
+const { vaultService } = await import("../src/services/vault/vault");
+const capabilities = await import("../src/services/graph/capabilities");
+const { liveGraphTransport } = await import("../src/services/graph/client");
+const { liveEmailTransport } = await import("../src/services/dispatch/email");
 
 beforeAll(() => {
   runMigrations();
@@ -49,7 +53,9 @@ describe("report drafts API", () => {
     const byId = Object.fromEntries(body.data.drafts.map((d: { id: string }) => [d.id, d]));
     expect(byId["half-done"].ready).toBe(false);
     expect(byId["half-done"].problems.length).toBeGreaterThan(0);
-    expect(byId["users-without-manager"]).toMatchObject({ ready: true, inCatalog: true, title: "Users without a manager", icon: "entra" });
+    expect(byId["users-without-manager"]).toMatchObject({ ready: true, inCatalog: true, repoCopy: true, title: "Users without a manager", icon: "entra" });
+    // No community-reports/half-done.yaml: deleting this draft deletes the only copy.
+    expect(byId["half-done"].repoCopy).toBe(false);
     expect(listReports().some((r) => r.id === "half-done")).toBe(false);
   });
 
@@ -70,6 +76,31 @@ describe("report drafts API", () => {
     const noTenant = await send("users-without-manager", { to: "a@contoso.example" });
     expect(noTenant.status).toBe(400);
     expect((await noTenant.json()).error.message).toContain("Connect Microsoft 365");
+  });
+
+  test("a [TEST] send is audited with counts and how many got it, never the address", async () => {
+    const spies = [
+      spyOn(vaultService, "isConfigured").mockReturnValue(true),
+      spyOn(capabilities, "assertMailSendGranted").mockImplementation(() => {}),
+      spyOn(liveGraphTransport, "get").mockResolvedValue({ value: [{ id: "u1", displayName: "Kim" }], latencyMs: 1 } as never),
+      spyOn(liveEmailTransport, "send").mockResolvedValue([]),
+    ];
+    try {
+      const res = await sendRoute.POST(
+        new Request("http://t/api/catalog/drafts/users-without-manager/send", {
+          method: "POST",
+          headers: { "x-argus-user": "ada" },
+          body: JSON.stringify({ to: "kim@contoso.example" }),
+        }),
+        { params: Promise.resolve({ id: "users-without-manager" }) },
+      );
+      expect(res.status).toBe(200);
+      const detail = auditDao.findLatest("community.draft_test_send")?.detail as Record<string, unknown>;
+      expect(detail).toMatchObject({ actor: "ada", report: "users-without-manager", recipientCount: 1 });
+      expect(JSON.stringify(detail)).not.toContain("kim@contoso.example");
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
   });
 
   test("deleting removes the draft's files, and only from the drafts folder", async () => {

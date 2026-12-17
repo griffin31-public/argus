@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { checkGraphRead, splitPath } from "@/plugins/graph-schema/check";
 import { isAbsolute, join, relative } from "node:path";
 import { z } from "zod";
 import type { ConditionalRules } from "@/db/schema";
@@ -264,8 +265,16 @@ export function buildGraphRequest(spec: CommunityReportSpec, now: Date = new Dat
   return buildGraphPath({ ...spec.graph, format: "json" }, now);
 }
 
-export function columnKeys(spec: CommunityReportSpec): string[] {
+/** The column `nextAction` fills in for each row, last in the table and the email. */
+export const NEXT_ACTION_COLUMN = "What to do";
+
+function declaredKeys(spec: CommunityReportSpec): string[] {
   return spec.columns.map((c) => (typeof c === "string" ? c : (c.label ?? c.field)));
+}
+
+/** Output column keys every summarized row has, in order: the declared columns, then "What to do" when set. */
+export function columnKeys(spec: CommunityReportSpec): string[] {
+  return [...declaredKeys(spec), ...(spec.nextAction ? [NEXT_ACTION_COLUMN] : [])];
 }
 
 function ruleFor(spec: CommunityReportSpec): ConditionalRules {
@@ -279,7 +288,7 @@ function ruleFor(spec: CommunityReportSpec): ConditionalRules {
  * variables every community template can use.
  */
 export function communityPipeline(spec: CommunityReportSpec): ReportPipeline {
-  const keys = columnKeys(spec);
+  const keys = declaredKeys(spec);
   const fields = spec.columns.map((c) => (typeof c === "string" ? c : c.field));
   const rowKeyColumn = spec.rowKey ? keys[fields.indexOf(spec.rowKey)] : undefined;
   return {
@@ -293,7 +302,10 @@ export function communityPipeline(spec: CommunityReportSpec): ReportPipeline {
       author: { value: spec.author },
     } as ReportPipeline["stats"],
     display: { from: "matched", limit: 50 },
-    columns: fields.map((field, i) => ({ key: keys[i], field, default: "—" })) as ReportPipeline["columns"],
+    columns: [
+      ...fields.map((field, i) => ({ key: keys[i], field, default: "—" })),
+      ...(spec.nextAction ? [{ key: NEXT_ACTION_COLUMN, template: spec.nextAction }] : []),
+    ] as ReportPipeline["columns"],
     ...(rowKeyColumn ? { rowKey: `{{${rowKeyColumn}}}` } : {}),
   };
 }
@@ -383,8 +395,10 @@ export function validateReportFiles(input: {
   md: string | null;
   allowedScopes: ReadonlySet<string>;
   appVersion?: string;
+  /** Check graph.select against Microsoft's Graph types, as plugin:validate does (drafts, report:test). */
+  checkGraphFields?: boolean;
 }): { spec?: CommunityReportSpec; problems: ReportProblem[] } {
-  const { stem, yaml, md, allowedScopes, appVersion = pkg.version } = input;
+  const { stem, yaml, md, allowedScopes, appVersion = pkg.version, checkGraphFields = false } = input;
   const at = (path: PropertyKey[], message: string): ReportProblem => ({
     path: path.map(String).join(".") || "report",
     line: locateYamlLine(yaml, path),
@@ -453,6 +467,15 @@ export function validateReportFiles(input: {
     }
   });
   problems.push(...checkPathPermissions(spec.graph.path, spec.permissions).map((m) => at(["graph", "path"], m)));
+  if (checkGraphFields) {
+    // Same field check plugin:validate runs, so a typo in graph.select shows on the draft, not after the PR.
+    // Only field problems: a path without a Graph type here is plugin:validate's to report.
+    const select = spec.graph.select ?? [];
+    for (const problem of checkGraphRead({ file: "", path: splitPath(spec.graph.path).path, api: spec.graph.api, select })) {
+      const field = /^: "([^"]+)" is not a field of (.+)$/.exec(problem);
+      if (field) problems.push(at(["graph", "select", select.indexOf(field[1])], `"${field[1]}" is not a field of ${field[2]}`));
+    }
+  }
   if (spec.author === "@your-github-handle") problems.push(at(["author"], "set your own GitHub handle"));
   if (/\bTODO\b/.test(`${spec.title} ${spec.summary}`)) problems.push({ message: "title/summary still contain TODO" });
   const keys = columnKeys(spec);
@@ -473,7 +496,7 @@ export function validateReportFiles(input: {
 export function loadCommunityReports(
   allowedScopes: ReadonlySet<string>,
   dirOverride?: string,
-  opts: { now?: () => Date; appVersion?: string } = {},
+  opts: { now?: () => Date; appVersion?: string; checkGraphFields?: boolean } = {},
 ): { entries: CommunityReportEntry[]; quarantined: QuarantinedPlugin[] } {
   const dir = dirOverride ?? process.env.ARGUS_COMMUNITY_REPORTS_DIR ?? COMMUNITY_REPORTS_DIR;
   if (!existsSync(dir)) return { entries: [], quarantined: [] };
@@ -494,6 +517,7 @@ export function loadCommunityReports(
         md: existsSync(docFile) ? readFileSync(docFile, "utf8") : null,
         allowedScopes,
         appVersion: opts.appVersion,
+        checkGraphFields: opts.checkGraphFields,
       });
       if (!spec || problems.length > 0) {
         quarantined.push({ id: spec?.id ?? stem, file, errors: problems.map(formatProblem) });
@@ -569,6 +593,7 @@ export function loadCommunityDrafts(
         md,
         allowedScopes,
         appVersion: opts.appVersion,
+        checkGraphFields: true,
       });
       const times = [statSync(file).mtimeMs, md === null ? 0 : statSync(docFile).mtimeMs];
       drafts.push({

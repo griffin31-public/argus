@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { communityReportSchema, materializeFixture, type CommunityReportSpec } from "@/plugins/community";
 import type { GraphTransport } from "@/services/graph/client";
-import { explainCommunityRows, runLiveCheck, ruleResult, LIVE_CHECK_ROW_LIMIT, PREVIEW_REASON, LiveCheckTimeoutError } from "@/services/community/live-check";
+import { explainCommunityRows, runLiveCheck, ruleResult, uncertainAdvice, LIVE_CHECK_ROW_LIMIT, PREVIEW_REASON, LiveCheckTimeoutError } from "@/services/community/live-check";
 
 const NOW = new Date("2026-12-16T12:00:00Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
@@ -57,6 +57,27 @@ describe("explainCommunityRows", () => {
     expect(result.email.subject).toContain("Contoso");
     expect(result.email.html).toContain(PREVIEW_REASON);
     expect(result.email.html).toContain(`${result.reportCount} item(s) detected.`);
+  });
+
+  test("nextAction becomes a filled-in What to do column, in the rows and the email", () => {
+    const base = load("users-without-manager");
+    const spec = { ...base, nextAction: "Ask HR who manages {{displayName}}" };
+    const result = explainCommunityRows(spec, materializeFixture(spec, NOW), NOW);
+    expect(result.columns.at(-1)).toBe("What to do");
+    const included = result.rows.find((r) => r.status === "included")!;
+    expect(included.cells["What to do"]).toBe(`Ask HR who manages Avery Analyst`);
+    expect(result.email.html.toLowerCase()).toContain("what to do");
+    expect(result.email.html).toContain(`Ask HR who manages Avery Analyst`);
+  });
+
+  test("missing-value advice depends on whether the report reads the field", () => {
+    const spec = load("users-without-manager");
+    expect(uncertainAdvice(spec, [{ missing: [] }])).toBe("");
+    const readList = spec.graph.select ?? [];
+    expect(uncertainAdvice(spec, [{ missing: [readList[0]] }])).toContain(`Graph returned no value for ${readList[0]}`);
+    expect(uncertainAdvice(spec, [{ missing: ["employeeHireDate"] }])).toBe(
+      "The report doesn't read employeeHireDate: add it to graph.select.",
+    );
   });
 
   test("says whether the report's rule would send the email on a first run", () => {

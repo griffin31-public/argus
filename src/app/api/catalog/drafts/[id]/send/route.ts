@@ -34,7 +34,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       throw new ValidationError(`Fix the draft first: ${draft.problems.length} problem(s) in ${draft.fileName}`);
     }
     if (!vaultService.isConfigured()) {
-      throw new ValidationError("Connect Microsoft 365 in Settings → Integrations before sending a draft's email.");
+      throw new ValidationError("Connect Microsoft 365 in Integrations before sending a draft's email.");
     }
     const settings = settingsDao.get();
     assertMailSendGranted(settings, integrationsDao.findByProvider("microsoft365")?.config ?? {});
@@ -58,7 +58,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     auditDao.record({
       action: "community.draft_test_send",
       outcome: "success",
-      detail: { actor: req.headers.get(USER_HEADER) ?? "unknown", report: id, to, counts },
+      detail: { actor: req.headers.get(USER_HEADER) ?? "unknown", report: id, recipientCount: 1, counts },
     });
     return ok({ sent: true, to });
   } catch (err) {

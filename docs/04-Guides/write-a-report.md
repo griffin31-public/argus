@@ -116,7 +116,7 @@ fixture:                               # a fake Graph response — made-up data 
 | `schedule` | no | `hourly`, `daily` or `weekly` (default). |
 | `tags` | no | Up to 8 search tags. |
 | `recipient` | no | Who acts on it: `identity-admins`, `security`, `helpdesk`, `it-operations` or `management`. A role, never an address. |
-| `nextAction` | no | One sentence (3–200 chars): what the recipient does for each row. `{{field}}` must be one of the column fields. |
+| `nextAction` | no | One sentence (3–200 chars): what the recipient does for each row. Argus fills it in per row as a last **What to do** column, in Argus and in the email. `{{field}}` must be one of the column fields, and no column may be labelled "What to do". |
 | `argus` | no | The oldest Argus that can run the report, e.g. `">=0.9.0"`. `report:new` fills in the version you have. |
 | `contributors` | no | Up to 10 more GitHub handles (`@handle`) who helped. |
 | `fixture.value` | yes | A fake Graph response: the rows Graph would return. Made-up data only, never real tenant data. |
@@ -181,7 +181,7 @@ bun run plugin:validate
 bun test tests/community-reports.test.ts
 ```
 
-Commit only the two files (signed off: `git commit -s`), push your branch, and open a pull request to `dev`. The template asks five questions about who the report is for and the test counts `report:test` printed (counts only, never names or IDs from your tenant). A maintainer reviews every report before it ships.
+Run `bun run docs:catalog` so the catalog lists your report, then commit the two files and the updated `docs/04-Guides/report-catalog.md` (signed off: `git commit -s`). Nothing else: CI rejects a report pull request that changes other files. Push your branch and open a pull request to `dev`. The template asks five questions about who the report is for and the test counts `report:test` printed (counts only, never names or IDs from your tenant). A maintainer reviews every report before it ships.
 
 ---
 
@@ -219,7 +219,8 @@ Rules (follow exactly):
   until both pass. Show me the report:test output.
 - Check it against the template's review standard, point by point, and tell me
   what fails.
-- When I say submit: branch from dev, commit only the two files (git commit -s),
+- When I say submit: branch from dev, run bun run docs:catalog, commit the two
+  files and docs/04-Guides/report-catalog.md (git commit -s),
   fill in the template with my five answers and the test counts report:test
   printed, show me the body, and open the pull request to dev only after I say yes.
 ```
