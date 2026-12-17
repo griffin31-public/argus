@@ -3,6 +3,8 @@ import { liveGraphTransport } from "@/services/graph/client";
 import { vaultService } from "@/services/vault/vault";
 import { LiveCheckTimeoutError, runLiveCheck } from "@/services/community/live-check";
 import { renderContext } from "@/services/report-engine/render-input";
+import { auditDao } from "@/db/dao/audit";
+import { USER_HEADER } from "@/lib/auth/access";
 import { ok, fail } from "@/lib/api";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 
@@ -15,7 +17,7 @@ export const dynamic = "force-dynamic";
  * it stores no run and sends no email, like
  * the Live tenant preview, so it runs here instead of through the run queue.
  */
-export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     const draft = getCommunityDraft(id);
@@ -27,7 +29,14 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       throw new ValidationError("Connect Microsoft 365 in Settings → Integrations before checking a draft on live data.");
     }
     try {
-      return ok(await runLiveCheck(draft.spec, liveGraphTransport, { context: renderContext() }));
+      const result = await runLiveCheck(draft.spec, liveGraphTransport, { context: renderContext() });
+      // One line per check: who, which draft, counts only (never row data).
+      auditDao.record({
+        action: "community.draft_check",
+        outcome: "success",
+        detail: { actor: req.headers.get(USER_HEADER) ?? "unknown", report: id, counts: result.counts, truncated: result.truncated },
+      });
+      return ok(result);
     } catch (err) {
       if (err instanceof LiveCheckTimeoutError) throw new ValidationError(err.message);
       throw err;

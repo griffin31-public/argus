@@ -15,6 +15,7 @@ const checkRoute = await import("../src/app/api/catalog/drafts/[id]/check/route"
 const sendRoute = await import("../src/app/api/catalog/drafts/[id]/send/route");
 const draftRoute = await import("../src/app/api/catalog/drafts/[id]/route");
 const { requiredRole } = await import("../src/lib/auth/roles");
+const { auditDao } = await import("../src/db/dao/audit");
 const { listReports } = await import("../src/services/reports/registry");
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
@@ -73,13 +74,14 @@ describe("report drafts API", () => {
 
   test("deleting removes the draft's files, and only from the drafts folder", async () => {
     const del = (id: string) =>
-      draftRoute.DELETE(new Request(`http://t/api/catalog/drafts/${id}`, { method: "DELETE" }), { params: Promise.resolve({ id }) });
+      draftRoute.DELETE(new Request(`http://t/api/catalog/drafts/${id}`, { method: "DELETE", headers: { "x-argus-user": "ada" } }), { params: Promise.resolve({ id }) });
     writeFileSync(join(drafts, "to-delete.yaml"), "id: to-delete\n");
     writeFileSync(join(drafts, "to-delete.md"), "# To delete\n");
     const res = await del("to-delete");
     expect(res.status).toBe(200);
     expect((await res.json()).data.files).toEqual(["to-delete.yaml", "to-delete.md"]);
     expect(existsSync(join(drafts, "to-delete.yaml"))).toBe(false);
+    expect(auditDao.findLatest("community.draft_delete")?.detail).toEqual({ actor: "ada", report: "to-delete", files: ["to-delete.yaml", "to-delete.md"] });
     expect((await del("to-delete")).status).toBe(404);
     expect((await del("../community-drafts/half-done")).status).toBe(404);
     expect(existsSync(join(drafts, "half-done.yaml"))).toBe(true);

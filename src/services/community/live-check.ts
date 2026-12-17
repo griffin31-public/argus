@@ -4,6 +4,7 @@ import { buildRow, type ColumnSpec, type Row } from "@/plugins/tools";
 import { explainRows, type ExplainedRow } from "@/plugins/yaml-reports";
 import { renderReport, renderSubject } from "@/services/report-engine/default-template";
 import { buildRenderInput, type RenderContext } from "@/services/report-engine/render-input";
+import { evaluateCondition } from "@/services/report-engine/conditions";
 
 /**
  * Live tenant check of a community report: fetch real Graph data with the
@@ -43,6 +44,40 @@ export interface LiveCheckResult {
   rowsShown: number;
   /** The email a real run would send now, rendered with the same template. Never sent. */
   email: { subject: string; html: string };
+  /** Whether the report's default rule would send that email on a first run, and why. */
+  rule: RuleResult;
+}
+
+export interface RuleResult {
+  when: CommunityReportSpec["rule"]["when"];
+  send: boolean;
+  text: string;
+}
+
+/**
+ * The report's default rule applied to this check as a first run (a draft has
+ * no earlier run): the same decision the engine makes, in plain words.
+ */
+export function ruleResult(spec: CommunityReportSpec, count: number): RuleResult {
+  const { when } = spec.rule;
+  const threshold = spec.rule.threshold ?? 0;
+  const { send } = evaluateCondition(when === "count_gt" ? { mode: "count_gt", threshold } : { mode: when }, {
+    count,
+    previousCount: null,
+    isAnomaly: false,
+    newItemCount: count,
+  });
+  const rows = `${count} row${count === 1 ? "" : "s"}`;
+  const outcome = send ? "the email would go out" : "Argus would stay silent";
+  const text =
+    when === "always"
+      ? `Sends after every run: ${outcome}.`
+      : when === "count_gt"
+        ? `Sends when there are more than ${threshold} rows. ${rows}: ${outcome}.`
+        : when === "new_items"
+          ? `Sends when there are new rows. On a first run every row is new. ${rows}: ${outcome}. Later runs send only for rows that weren't there before.`
+          : `Sends when the count changes. A first run has nothing to compare with: ${outcome}. Later runs send only when the count differs from the last run.`;
+  return { when, send, text };
 }
 
 /** Shown where a real run says why its rule sent the email. */
@@ -80,6 +115,7 @@ export function explainCommunityRows(
     rows,
     rowsShown: rows.length,
     email: previewEmail(plugin, summary, context),
+    rule: ruleResult(spec, summary.count),
   };
 }
 

@@ -72,6 +72,7 @@ test.describe("Catalog — report drafts", () => {
               subject: "[Argus · Identity] Guests invited in the last 7 days — Contoso",
               html: "<p>1 item(s) detected. Preview only: nothing was sent.</p>",
             },
+            rule: { when: "new_items", send: true, text: "Sends when there are new rows. On a first run every row is new. 1 row: the email would go out." },
             rows: [
               { status: "uncertain", reason: "createdDateTime is missing", missing: ["createdDateTime"], cells: { Guest: "Kim", mail: "—" } },
               { status: "included", reason: "createdDateTime was 1 day ago (within 7)", missing: [], cells: { Guest: "Dana", mail: "—" } },
@@ -91,6 +92,7 @@ test.describe("Catalog — report drafts", () => {
     await expect(rows).toContainText("Can't tell");
     await expect(rows).toContainText("createdDateTime is missing");
     await expect(panel.getByTestId("catalog-draft-email-subject")).toContainText("Guests invited in the last 7 days");
+    await expect(panel.getByTestId("catalog-draft-rule")).toContainText("Would send.");
     await expect(panel.getByTestId("catalog-draft-email")).toHaveAttribute("sandbox", "");
     await page.route("**/api/catalog/drafts/guests-invited-last-7-days/send", (route) =>
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, data: { sent: true, to: "dana@contoso.example" } }) }),

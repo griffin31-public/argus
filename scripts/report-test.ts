@@ -11,7 +11,7 @@
  * why), prints the test counts for the pull request, and writes the email to
  * .report-test/<id>.html.
  */
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import {
   COMMUNITY_REPORTS_DIR,
@@ -40,12 +40,14 @@ const isPath = !!arg && /\.ya?ml$/i.test(arg);
 const dir = drafts ? communityDraftsDir() : isPath ? dirname(resolve(arg!)) : COMMUNITY_REPORTS_DIR;
 const ids = arg
   ? [isPath ? basename(arg).replace(/\.ya?ml$/i, "") : arg]
-  : readdirSync(dir)
+  : !existsSync(dir)
+    ? []
+    : readdirSync(dir)
       .filter((f) => /\.ya?ml$/i.test(f))
       .map((f) => f.replace(/\.ya?ml$/i, ""))
       .sort();
 if (ids.length === 0) {
-  console.error(`✗ no drafts in ${dir}`);
+  console.error(`✗ no drafts in ${dir}. Start one with  bun run report:new --drafts <id>`);
   process.exit(1);
 }
 
@@ -121,6 +123,7 @@ async function report(entry: CommunityReportEntry): Promise<void> {
   console.log(`- Rows excluded: ${counts.excluded}`);
   console.log(`- Rows uncertain (a value the report needs was missing): ${counts.uncertain}`);
   console.log("- Data: fictional fixture");
+  console.log(`\nRule: ${result.rule.send ? "would send" : "would stay silent"}. ${result.rule.text}`);
   console.log("");
   console.log(`Subject: ${result.email.subject}`);
   console.log(`Email preview written to ${outFile}`);

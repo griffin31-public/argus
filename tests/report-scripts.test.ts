@@ -59,6 +59,13 @@ describe("report:test", () => {
     expect(all.out).toContain("1 of 2 passed");
   });
 
+  test("--drafts without a drafts folder says how to start one instead of crashing", () => {
+    const none = run("report-test", ["--drafts"], { ARGUS_COMMUNITY_DRAFTS_DIR: join(drafts, "missing") });
+    expect(none.code).toBe(1);
+    expect(none.out).toContain("no drafts in");
+    expect(none.out).not.toContain("ENOENT");
+  });
+
   test("report:new --drafts writes the draft straight into the drafts folder", () => {
     const env = { ARGUS_COMMUNITY_DRAFTS_DIR: drafts };
     const made = run("report-new", ["--drafts", "zz-draft-scaffold"], env);
