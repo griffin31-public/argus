@@ -1,7 +1,8 @@
 import type { ReportDefinition } from "./types";
 import { validatePlugin } from "@/plugins/security";
 import { loadDeclarativePlugins, type DeclarativePluginEntry, type QuarantinedPlugin } from "@/plugins/declarative";
-import { loadCommunityDrafts, loadCommunityReports, type CommunityDraft, type CommunityReportEntry } from "@/plugins/community";
+import { communityIcon, loadCommunityDrafts, loadCommunityReports, type CommunityDraft, type CommunityReportEntry } from "@/plugins/community";
+import type { CatalogDraft } from "@/lib/catalog-drafts";
 import { compareBuiltinOrder } from "./builtin-order";
 import { loadYamlReports, type YamlReportEntry } from "@/plugins/yaml-reports";
 import { ValidationError } from "@/lib/errors";
@@ -142,6 +143,17 @@ export type CommunityDraftInfo = CommunityDraft & { inCatalog: boolean };
 export function listCommunityDrafts(): CommunityDraftInfo[] {
   const catalog = ensureLoaded();
   return loadCommunityDrafts(catalog.readList).map((d) => ({ ...d, inCatalog: catalog.reports.has(d.id) }));
+}
+
+/** Drafts as the catalog and `GET /api/catalog/drafts` show them (no spec, nothing that runs). */
+export function listCatalogDrafts(): CatalogDraft[] {
+  return listCommunityDrafts().map(({ spec, ...d }) => ({
+    ...d,
+    ready: !!spec,
+    ...(spec
+      ? { title: spec.title, summary: spec.summary, product: spec.product, author: spec.author, icon: communityIcon(spec.product) }
+      : {}),
+  }));
 }
 
 export function getCommunityDraft(id: string): CommunityDraftInfo | undefined {

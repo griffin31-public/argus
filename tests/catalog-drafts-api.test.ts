@@ -40,7 +40,7 @@ describe("report drafts API", () => {
     const byId = Object.fromEntries(body.data.drafts.map((d: { id: string }) => [d.id, d]));
     expect(byId["half-done"].ready).toBe(false);
     expect(byId["half-done"].problems.length).toBeGreaterThan(0);
-    expect(byId["users-without-manager"]).toMatchObject({ ready: true, inCatalog: true, title: "Users without a manager" });
+    expect(byId["users-without-manager"]).toMatchObject({ ready: true, inCatalog: true, title: "Users without a manager", icon: "entra" });
     expect(listReports().some((r) => r.id === "half-done")).toBe(false);
   });
 

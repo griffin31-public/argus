@@ -162,7 +162,7 @@ mkdir -p data/community-drafts
 cp community-reports/stale-guest-accounts.* data/community-drafts/
 ```
 
-Open **Catalog**. Your draft is under **Report drafts**, apart from the real catalog. Open it and choose **Check on live data**: Argus runs it once with the Reporting app and shows every row as **Included**, **Left out** or **Can't tell** (left out only because a value is missing), with the reason. It only reads: nothing is saved, no report is added and no email is sent. If the draft has problems, the panel lists them with their line numbers instead.
+Open **Catalog** and choose **My drafts** (next to the tabs; it shows only when the folder has drafts). Open your draft and choose **Check on live data**: Argus runs it once with the Reporting app and shows every row as **Included**, **Left out** or **Can't tell** (left out only because a value is missing), with the reason. It only reads: nothing is saved, no report is added and no email is sent. If the draft has problems, the panel lists them with their line numbers instead.
 
 Edit the files in `community-reports/` and copy them again until the rows look right. Delete the copies when you are done; a draft never runs on its own.
 

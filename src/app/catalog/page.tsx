@@ -1,4 +1,5 @@
-import { listReports, getQuarantinedPlugins } from "@/services/reports/registry";
+import { listReports, getQuarantinedPlugins, listCatalogDrafts } from "@/services/reports/registry";
+import { draftsFolderLabel } from "@/plugins/community";
 import {
   AUTOMATION_SOLUTION_PACKS,
   defaultParamsForAutomation,
@@ -9,7 +10,6 @@ import { automationPoliciesDao } from "@/db/dao/automations";
 import { describeSchedule } from "@/lib/schedule";
 import { AppShell } from "@/components/app-shell";
 import { CatalogPermissionsBanner } from "@/components/catalog-permissions-banner";
-import { CatalogDrafts } from "@/components/catalog-drafts";
 import { CatalogClient, type CatalogJobRef, type CatalogReport } from "@/components/catalog-client";
 import type { CatalogAutomationItem } from "@/components/automations-client";
 import { automationIntegrationInfo } from "@/services/automations/integration-info";
@@ -128,7 +128,6 @@ export default async function CatalogPage({ searchParams }: PageProps) {
   return (
     <AppShell title="Catalog">
       <CatalogPermissionsBanner />
-      <CatalogDrafts />
       <CatalogClient
         reports={reports}
         initialJobsByReport={jobsByReport}
@@ -141,6 +140,7 @@ export default async function CatalogPage({ searchParams }: PageProps) {
         quarantinedCount={quarantinedCount}
         agents={agents}
         drift={drift}
+        drafts={isBuild ? null : { folder: draftsFolderLabel(), items: listCatalogDrafts() }}
       />
     </AppShell>
   );

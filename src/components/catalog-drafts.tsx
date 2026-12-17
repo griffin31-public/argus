@@ -1,152 +1,148 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { WorkloadIcon } from "@/components/icons";
 import { BarStatus, type BarTone } from "@/components/ui/bar-status";
 import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/primitives";
-import { RelativeTime } from "@/components/ui/relative-time";
 import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
-import { ROW_ACTIONS, ROW_LINK, TD, TH } from "@/components/ui/table";
+import { TD, TH } from "@/components/ui/table";
+import type { CatalogDraft } from "@/lib/catalog-drafts";
+import { cn } from "@/lib/utils";
 import type { LiveCheckResult, LiveCheckStatus } from "@/services/community/live-check";
-
-/** One draft as GET /api/catalog/drafts returns it. */
-export interface CatalogDraft {
-  id: string;
-  fileName: string;
-  ready: boolean;
-  problems: string[];
-  updatedAt: string;
-  inCatalog: boolean;
-  title?: string;
-  summary?: string;
-  product?: string;
-  author?: string;
-}
 
 const STATUS_LABEL: Record<LiveCheckStatus, string> = { included: "Included", excluded: "Left out", uncertain: "Can't tell" };
 const STATUS_TONE: Record<LiveCheckStatus, BarTone> = { included: "ok", excluded: "muted", uncertain: "warn" };
 
-/**
- * Report drafts (`data/community-drafts/`): reports someone is still writing,
- * listed apart from the catalog. A draft never runs on a schedule and never
- * sends email; the only thing it does is a live check, on request.
- * Shows nothing when the folder is empty or missing.
- */
-export function CatalogDrafts() {
-  const [drafts, setDrafts] = useState<CatalogDraft[]>([]);
-  const [folder, setFolder] = useState("data/community-drafts");
-  const [openId, setOpenId] = useState<string | null>(null);
-
-  const load = useCallback(
-    () =>
-      fetch("/api/catalog/drafts")
-        .then((r) => r.json())
-        .then((body) => {
-          if (!body.success) return;
-          setDrafts(body.data.drafts);
-          setFolder(body.data.folder);
-        })
-        .catch(() => {
-          /* drafts are optional; the catalog works without them */
-        }),
-    [],
-  );
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  if (drafts.length === 0) return null;
-  const open = drafts.find((d) => d.id === openId) ?? null;
-
+/** Dashed tag on a draft's card and panel: not part of the catalog. */
+export function DraftTag() {
   return (
-    <section className="mb-4 rounded-lg border border-border bg-surface shadow-sm" data-testid="catalog-drafts">
-      <div className="flex flex-wrap items-baseline gap-2 px-4 pt-3.5">
-        <h2 className="text-base font-semibold">Report drafts</h2>
-        <span className="font-mono text-xs text-fg-muted">{drafts.length}</span>
-      </div>
-      <p className="px-4 pb-3 pt-1 text-sm text-fg-muted">
-        Reports in <code className="font-mono text-xs">{folder}</code> that aren&apos;t in the catalog yet. Check one on your
-        tenant&apos;s data before you open a pull request. Drafts never run on a schedule and never send email.
-      </p>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-y border-border-subtle bg-bg-subtle/50">
-            <tr>
-              <th className={TH}>Draft</th>
-              <th className={TH}>State</th>
-              <th className={TH}>Changed</th>
-              <th className={TH}>
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-subtle">
-            {drafts.map((d) => (
-              <tr
-                key={d.id}
-                className={ROW_LINK}
-                onClick={() => setOpenId(d.id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setOpenId(d.id);
-                  }
-                }}
-                tabIndex={0}
-                data-testid={`catalog-draft-${d.id}`}
-              >
-                <td className={TD}>
-                  <div className="font-medium">{d.title ?? d.id}</div>
-                  <div className="font-mono text-xs text-fg-muted">
-                    {d.fileName}
-                    {d.inCatalog && " · changes a report in the catalog"}
-                  </div>
-                </td>
-                <td className={TD}>
-                  {d.ready ? (
-                    <BarStatus tone="ok">Ready to check</BarStatus>
-                  ) : (
-                    <BarStatus tone="warn">
-                      {d.problems.length} to fix
-                    </BarStatus>
-                  )}
-                </td>
-                <td className={`${TD} font-mono text-xs text-fg-muted`}>
-                  <RelativeTime iso={d.updatedAt} />
-                </td>
-                <td className={`${TD} text-right`}>
-                  <Button size="sm" variant="link" className={ROW_ACTIONS} tabIndex={-1}>
-                    {d.ready ? "Check" : "Open"}
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {open && (
-        <DraftPanel
-          key={open.id}
-          draft={open}
-          onClose={() => setOpenId(null)}
-          onReload={() => void load()}
-        />
-      )}
-    </section>
+    <span className="inline-flex w-fit shrink-0 items-center rounded-full border border-dashed border-warning px-2 py-0.5 text-[11px] font-medium text-warning">
+      Draft
+    </span>
   );
 }
 
-function DraftPanel({ draft, onClose, onReload }: { draft: CatalogDraft; onClose: () => void; onReload: () => void }) {
+/** "My drafts" at the right end of the Catalog's tabs; shown only when there are drafts. */
+export function MyDraftsButton({ count, active, onClick }: { count: number; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      data-testid="catalog-type-draft"
+      className={cn(
+        "inline-flex items-center gap-2 rounded-md border border-dashed px-3 py-1.5 text-sm text-fg transition-colors",
+        active ? "border-warning bg-warning/15 font-medium" : "border-warning/70 bg-warning/5 hover:bg-warning/10",
+      )}
+    >
+      My drafts <span className="font-mono text-xs text-warning">{count}</span>
+    </button>
+  );
+}
+
+/**
+ * The Catalog's drafts view: reports a coding agent put in
+ * `data/community-drafts/`. A draft never runs on a schedule and never sends
+ * email; the only thing it does is a live check, on request.
+ */
+export function CatalogDraftsView({ drafts, folder }: { drafts: CatalogDraft[]; folder: string }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = drafts.find((d) => d.id === openId) ?? null;
+
+  return (
+    <div className="space-y-3" data-testid="catalog-drafts">
+      <p className="text-sm text-fg-muted">
+        Reports your coding agent put in <code className="font-mono text-xs">{folder}</code>. Check one on your tenant before you open a
+        pull request. Drafts never run on a schedule or send email.
+      </p>
+      <p className="font-mono text-xs text-fg-muted" data-testid="catalog-drafts-count">
+        {drafts.length} {drafts.length === 1 ? "draft" : "drafts"}
+      </p>
+      <div className="@container">
+        <div className="grid gap-3 @2xl:grid-cols-2">
+          {drafts.map((d) => (
+            <DraftCard key={d.id} draft={d} onOpen={() => setOpenId(d.id)} />
+          ))}
+        </div>
+      </div>
+      {open && <DraftPanel key={open.id} initial={open} onClose={() => setOpenId(null)} />}
+    </div>
+  );
+}
+
+function DraftCard({ draft, onOpen }: { draft: CatalogDraft; onOpen: () => void }) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      data-testid={`catalog-draft-${draft.id}`}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      className="group flex h-full cursor-pointer flex-col gap-2.5 rounded-lg border border-dashed border-border bg-surface p-4 shadow-sm transition-colors duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-bg-subtle">
+            <WorkloadIcon icon={draft.icon ?? "graph"} className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="truncate text-sm font-semibold leading-snug text-fg">{draft.title ?? draft.id}</h3>
+            <p className="truncate font-mono text-xs text-fg-muted">{draft.fileName}</p>
+          </div>
+        </div>
+        <DraftTag />
+      </div>
+      <p className="line-clamp-2 flex-1 text-xs leading-relaxed text-fg-muted">
+        {draft.summary ?? "This draft doesn't pass its checks yet, so Argus can't read its summary."}
+      </p>
+      <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5 text-xs text-fg-muted">
+        <span className="truncate">
+          {draft.author && <span className="font-medium text-fg">{draft.author} · </span>}
+          {draft.ready ? (
+            draft.inCatalog ? "Ready to check · changes a report in the catalog" : "Ready to check"
+          ) : (
+            <span className="font-medium text-warning">{draft.problems.length} to fix</span>
+          )}
+        </span>
+        <span className="shrink-0 font-medium text-fg-2 group-hover:text-fg">{draft.ready ? "Check" : "Open"} →</span>
+      </div>
+    </div>
+  );
+}
+
+function DraftPanel({ initial, onClose }: { initial: CatalogDraft; onClose: () => void }) {
+  const [draft, setDraft] = useState<CatalogDraft | null>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<LiveCheckResult | null>(null);
+
+  // The files may have changed since the page loaded (the agent keeps editing them): read them again.
+  useEffect(() => {
+    let live = true;
+    fetch("/api/catalog/drafts")
+      .then((r) => r.json())
+      .then((body) => {
+        if (live && body.success) setDraft((body.data.drafts as CatalogDraft[]).find((d) => d.id === initial.id) ?? null);
+      })
+      .catch(() => {
+        /* keep what the page loaded */
+      });
+    return () => {
+      live = false;
+    };
+  }, [initial.id]);
 
   async function runCheck() {
     setBusy(true);
     setError(null);
     try {
-      const body = await (await fetch(`/api/catalog/drafts/${encodeURIComponent(draft.id)}/check`, { method: "POST" })).json();
+      const body = await (await fetch(`/api/catalog/drafts/${encodeURIComponent(initial.id)}/check`, { method: "POST" })).json();
       if (body.success) setResult(body.data);
       else setError(body.error?.message ?? "The check failed.");
     } catch {
@@ -156,19 +152,22 @@ function DraftPanel({ draft, onClose, onReload }: { draft: CatalogDraft; onClose
     }
   }
 
+  const title = draft?.title ?? initial.title ?? initial.id;
   return (
     <SidePanel
-      title={draft.title ?? draft.id}
-      subtitle={`Report draft · ${draft.fileName}`}
+      title={title}
+      subtitle={`Report draft${draft?.product ? ` · ${draft.product}` : ""}`}
+      icon={
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-surface">
+          <WorkloadIcon icon={draft?.icon ?? initial.icon ?? "graph"} className="h-5 w-5" />
+        </span>
+      }
       onClose={onClose}
       wide
       testId="catalog-draft-panel"
       footer={
         <PanelActions onCancel={onClose} cancelLabel="Close">
-          <Button type="button" variant="outline" onClick={onReload}>
-            Read files again
-          </Button>
-          {draft.ready && (
+          {draft?.ready && (
             <Button type="button" variant="solid" onClick={runCheck} disabled={busy} data-testid="catalog-draft-check">
               {busy ? "Checking…" : result ? "Check again" : "Check on live data"}
             </Button>
@@ -176,28 +175,46 @@ function DraftPanel({ draft, onClose, onReload }: { draft: CatalogDraft; onClose
         </PanelActions>
       }
     >
-      {draft.summary && <p className="text-sm text-fg-2">{draft.summary}</p>}
+      <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+        <DraftTag />
+        <span>
+          {initial.inCatalog ? "Changes a report in the catalog" : "Not in the catalog yet"} · read-only · <span className="font-mono">{initial.fileName}</span>
+          {draft?.author && ` · ${draft.author}`}
+        </span>
+      </div>
 
-      {!draft.ready && (
-        <PanelSection title="What to fix">
-          <p className="text-sm text-fg-muted">
-            Fix these in the draft&apos;s files, then read the files again. <code className="font-mono text-xs">bun run report:test</code> shows the same list.
-          </p>
-          <ul className="list-disc space-y-1 pl-5 text-sm" data-testid="catalog-draft-problems">
-            {draft.problems.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        </PanelSection>
-      )}
+      {!draft ? (
+        <Notice tone="warn" title="This draft is gone">
+          Its files are no longer in the drafts folder.
+        </Notice>
+      ) : (
+        <>
+          {draft.summary && <p className="text-sm text-fg-2">{draft.summary}</p>}
 
-      {draft.ready && !result && !error && (
-        <PanelSection title="Live check">
-          <p className="text-sm text-fg-muted">
-            Runs the draft once on your tenant with the Reporting app and shows, for every row, whether the report would include
-            it and why. It only reads: nothing is saved and no email is sent.
-          </p>
-        </PanelSection>
+          {!draft.ready && (
+            <>
+              <Notice tone="warn" title="Not ready to check yet">
+                Give this list to your coding agent. It fixes the files, and this panel shows the new state when you open it again.
+              </Notice>
+              <PanelSection title={`What to fix (${draft.problems.length})`}>
+                <ol className="list-decimal space-y-1.5 pl-5 text-sm" data-testid="catalog-draft-problems">
+                  {draft.problems.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ol>
+              </PanelSection>
+            </>
+          )}
+
+          {draft.ready && !result && !error && (
+            <PanelSection title="Try it on your tenant">
+              <p className="text-sm text-fg-muted">
+                Runs this draft once on your tenant&apos;s data and shows which rows it would report, and why. Nothing is saved and no
+                email is sent.
+              </p>
+            </PanelSection>
+          )}
+        </>
       )}
 
       {error && (
@@ -211,36 +228,50 @@ function DraftPanel({ draft, onClose, onReload }: { draft: CatalogDraft; onClose
   );
 }
 
+function CountTile({ n, label, tone, testId }: { n: number; label: string; tone?: string; testId: string }) {
+  return (
+    <div className="flex-1 rounded-lg border border-border-subtle bg-surface px-3.5 py-3" data-testid={testId}>
+      <div className={cn("font-mono text-2xl", tone ?? "text-fg")}>{n}</div>
+      <div className="text-xs text-fg-muted">{label}</div>
+    </div>
+  );
+}
+
 function CheckResult({ result }: { result: LiveCheckResult }) {
   const { counts } = result;
+  // The report's first column names the row (a user, a guest, a device…).
+  const nameColumn = result.columns[0];
   return (
-    <PanelSection title="Live check">
-      <p className="font-mono text-xs text-fg-muted" data-testid="catalog-draft-counts">
-        {counts.total} rows · {counts.included} included · {counts.excluded} left out · {counts.uncertain} can&apos;t tell
-      </p>
-      <p className="break-all font-mono text-xs text-fg-muted">GET {result.request}</p>
+    <>
+      <PanelSection title="Result on your tenant">
+        <div className="flex gap-2">
+          <CountTile n={counts.included} label="would be reported" testId="catalog-draft-included" />
+          <CountTile n={counts.excluded} label="left out" tone="text-fg-muted" testId="catalog-draft-excluded" />
+          <CountTile n={counts.uncertain} label="can't tell" tone={counts.uncertain > 0 ? "text-warning" : "text-fg-muted"} testId="catalog-draft-uncertain" />
+        </div>
+        <p className="text-xs text-fg-muted">
+          Checked just now · {counts.total} {counts.total === 1 ? "row" : "rows"} read · nothing saved, no email sent
+        </p>
+      </PanelSection>
       {result.truncated && (
         <Notice tone="warn" title="Not every row was read">
-          Graph had more pages than Argus reads in one run, so these counts are a lower bound.
+          Graph had more rows than Argus reads in one run, so these numbers are a lower bound.
         </Notice>
       )}
       {counts.uncertain > 0 && (
-        <Notice tone="warn" title={`${counts.uncertain} row(s) left out because a value is missing`}>
-          A real run leaves these out without saying so. Check whether the report should select or test another field.
+        <Notice tone="warn" title={counts.uncertain === 1 ? "1 row is missing a value" : `${counts.uncertain} rows are missing a value`}>
+          A real run would leave {counts.uncertain === 1 ? "it" : "them"} out without saying so. Ask your coding agent to select or test
+          another field.
         </Notice>
       )}
       {result.rows.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-border-subtle">
+        <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface">
           <table className="w-full text-sm" data-testid="catalog-draft-rows">
             <thead className="bg-bg-subtle/50">
               <tr>
                 <th className={TH}>Result</th>
+                <th className={TH}>{nameColumn}</th>
                 <th className={TH}>Why</th>
-                {result.columns.map((c) => (
-                  <th key={c} className={TH}>
-                    {c}
-                  </th>
-                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
@@ -249,12 +280,10 @@ function CheckResult({ result }: { result: LiveCheckResult }) {
                   <td className={`${TD} whitespace-nowrap`}>
                     <BarStatus tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</BarStatus>
                   </td>
-                  <td className={`${TD} min-w-48 text-fg-2`}>{r.reason}</td>
-                  {result.columns.map((c) => (
-                    <td key={c} className={`${TD} max-w-64 truncate`} title={String(r.cells[c] ?? "")}>
-                      {r.cells[c] ?? "—"}
-                    </td>
-                  ))}
+                  <td className={`${TD} max-w-56 truncate`} title={String(r.cells[nameColumn] ?? "")}>
+                    {r.cells[nameColumn] ?? "—"}
+                  </td>
+                  <td className={`${TD} text-fg-2`}>{r.reason}</td>
                 </tr>
               ))}
             </tbody>
@@ -263,9 +292,9 @@ function CheckResult({ result }: { result: LiveCheckResult }) {
       )}
       {result.rowsShown < counts.total && (
         <p className="text-xs text-fg-muted">
-          Showing the first {result.rowsShown} of {counts.total} rows (rows that can&apos;t be told first).
+          Showing the first {result.rowsShown} of {counts.total} rows, the ones that can&apos;t be told first.
         </p>
       )}
-    </PanelSection>
+    </>
   );
 }

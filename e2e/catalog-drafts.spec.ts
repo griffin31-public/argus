@@ -1,0 +1,82 @@
+import { test, expect } from "@playwright/test";
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * Report drafts (`data/community-drafts/`): "My drafts" appears only when the
+ * folder has drafts, a broken draft lists what to fix, a ready one offers the
+ * live check. The e2e server runs from this folder, so files written here are
+ * the server's drafts.
+ */
+const DIR = join(process.cwd(), "data", "community-drafts");
+const SRC = join(process.cwd(), "community-reports");
+
+test.describe("Catalog — report drafts", () => {
+  test.skip(!!process.env.E2E_BASE_URL, "needs the local e2e server's data folder");
+
+  test.beforeAll(() => {
+    mkdirSync(DIR, { recursive: true });
+    copyFileSync(join(SRC, "guests-invited-last-7-days.yaml"), join(DIR, "guests-invited-last-7-days.yaml"));
+    copyFileSync(join(SRC, "guests-invited-last-7-days.md"), join(DIR, "guests-invited-last-7-days.md"));
+    writeFileSync(join(DIR, "half-done.yaml"), "id: half-done\ntitle: Half done\n");
+  });
+  test.afterAll(() => rmSync(DIR, { recursive: true, force: true }));
+
+  test("My drafts opens the drafts, with what to fix and the live check", async ({ page }) => {
+    await page.goto("/catalog");
+    const myDrafts = page.getByTestId("catalog-type-draft");
+    await expect(myDrafts).toContainText("2");
+    await myDrafts.click();
+    await expect(page).toHaveURL(/type=draft/);
+    await expect(page.getByTestId("catalog-search")).toHaveCount(0);
+    await expect(page.getByTestId("catalog-drafts-count")).toHaveText("2 drafts");
+
+    await page.getByTestId("catalog-draft-half-done").click();
+    const panel = page.getByTestId("catalog-draft-panel");
+    await expect(panel.getByTestId("catalog-draft-problems")).toBeVisible();
+    await expect(panel.getByTestId("catalog-draft-check")).toHaveCount(0);
+    await panel.getByRole("button", { name: "Close" }).last().click();
+
+    await page.getByTestId("catalog-draft-guests-invited-last-7-days").click();
+    await expect(panel).toContainText("Changes a report in the catalog");
+    // No tenant in e2e: the check explains what is missing instead of running.
+    await panel.getByTestId("catalog-draft-check").click();
+    await expect(panel.getByTestId("catalog-draft-error")).toContainText("Connect Microsoft 365");
+  });
+
+  test("the live check shows the three counts and why each row is in or out", async ({ page }) => {
+    await page.route("**/api/catalog/drafts/guests-invited-last-7-days/check", (route) =>
+      route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          data: {
+            reportId: "guests-invited-last-7-days",
+            request: "/users?$filter=userType eq 'Guest'",
+            checkedAt: new Date().toISOString(),
+            columns: ["Guest", "mail"],
+            counts: { total: 3, included: 1, excluded: 1, uncertain: 1 },
+            reportCount: 1,
+            truncated: false,
+            rowsShown: 3,
+            rows: [
+              { status: "uncertain", reason: "createdDateTime is missing", missing: ["createdDateTime"], cells: { Guest: "Kim", mail: "—" } },
+              { status: "included", reason: "createdDateTime was 1 day ago (within 7)", missing: [], cells: { Guest: "Dana", mail: "—" } },
+              { status: "excluded", reason: "createdDateTime was 40 days ago (more than 7)", missing: [], cells: { Guest: "Lee", mail: "—" } },
+            ],
+          },
+        }),
+      }),
+    );
+    await page.goto("/catalog?type=drafts");
+    await page.getByTestId("catalog-draft-guests-invited-last-7-days").click();
+    const panel = page.getByTestId("catalog-draft-panel");
+    await panel.getByTestId("catalog-draft-check").click();
+    await expect(panel.getByTestId("catalog-draft-included")).toContainText("1");
+    await expect(panel.getByTestId("catalog-draft-uncertain")).toContainText("1");
+    const rows = panel.getByTestId("catalog-draft-rows");
+    await expect(rows).toContainText("Can't tell");
+    await expect(rows).toContainText("createdDateTime is missing");
+    await expect(panel.getByTestId("catalog-draft-check")).toHaveText("Check again");
+  });
+});

@@ -26,6 +26,8 @@ import { cn } from "@/lib/utils";
 import { HighRiskBadge, HighRiskNote } from "@/components/high-risk";
 import { CatalogAgents, agentTemplateMatches, type CatalogAgentTemplate } from "@/components/agents/catalog-agents";
 import { CatalogDriftPacks, driftPackMatches } from "@/components/drift/catalog-drift-packs";
+import { CatalogDraftsView, MyDraftsButton } from "@/components/catalog-drafts";
+import type { CatalogDraft } from "@/lib/catalog-drafts";
 import type { DriftPackView } from "@/services/drift/overview";
 import { ConnectStep } from "@/components/setup-card/connect-step";
 import {
@@ -238,6 +240,7 @@ export function CatalogClient({
   firstInvestigation = false,
   quarantinedCount = 0,
   agents = null,
+  drafts = null,
   drift = null,
 }: {
   reports: CatalogReport[];
@@ -256,6 +259,8 @@ export function CatalogClient({
     templates: CatalogAgentTemplate[];
     addedByTemplate: Record<string, { id: string; name: string }[]>;
   } | null;
+  /** Report drafts (`data/community-drafts/`); "My drafts" shows only when there are some. */
+  drafts?: { folder: string; items: CatalogDraft[] } | null;
   /** Drift packs shown in the Drift tab and in Everything. */
   drift?: {
     configured: boolean;
@@ -269,8 +274,11 @@ export function CatalogClient({
   const [typeView, setTypeFilterState] = useState<CatalogTypeView>(initialType);
   const agentView = typeView === "agent";
   const driftView = typeView === "drift";
+  const draftView = typeView === "draft";
+  /** Views with their own content instead of the report/automation grid and its filters. */
+  const ownView = agentView || driftView || draftView;
   /** Item filtering ignores dedicated sections (Drift packs & Investigations). */
-  const typeFilter: CatalogTypeFilter = agentView || driftView ? "all" : typeView;
+  const typeFilter: CatalogTypeFilter = ownView ? "all" : typeView;
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [serviceFilter, setServiceFilter] = useState<string>("all");
   const [originFilter, setOriginFilter] = useState<"all" | CatalogOrigin>("all");
@@ -397,7 +405,7 @@ export function CatalogClient({
     () => (drift?.packs ?? []).filter((p) => driftPackMatches(p, query)),
     [drift, query],
   );
-  const visiblePacks = agentView || driftView ? [] : typeFilter === "all" ? packs : packs.filter((p) => p.type === typeFilter);
+  const visiblePacks = ownView ? [] : typeFilter === "all" ? packs : packs.filter((p) => p.type === typeFilter);
   const activePack = activePackKey ? packs.find((p) => p.key === activePackKey) ?? null : null;
 
   const hasPreviewItems = useMemo(() => items.some((i) => i.maturity === "preview"), [items]);
@@ -686,6 +694,11 @@ export function CatalogClient({
           testIdPrefix="catalog-type"
           value={typeView}
           onChange={(t) => setTypeFilter(t)}
+          aside={
+            drafts && drafts.items.length > 0 ? (
+              <MyDraftsButton count={drafts.items.length} active={draftView} onClick={() => setTypeFilter(draftView ? "all" : "draft")} />
+            ) : undefined
+          }
           tabs={[
             { id: "all" as CatalogTypeView, label: "Everything", count: counts.types.all },
             { id: "report" as CatalogTypeView, label: TYPE_META.report.plural, count: counts.types.report },
@@ -699,6 +712,7 @@ export function CatalogClient({
           ]}
         />
 
+        {!draftView && (
         <div className="flex flex-wrap items-center gap-2">
           <Input
             type="search"
@@ -716,8 +730,9 @@ export function CatalogClient({
             className="w-full"
           />
         </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
-          {!agentView && !driftView && (
+          {!ownView && (
             <>
               <Select
                 aria-label="Category"
@@ -799,7 +814,7 @@ export function CatalogClient({
           )}
         </div>
 
-        {!agentView && !driftView && (
+        {!ownView && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-fg-muted">
             <span className="font-mono" data-testid="catalog-count">
               {filtered.length === items.length ? `${items.length} items` : `${filtered.length} of ${items.length} items`}
@@ -849,7 +864,13 @@ export function CatalogClient({
       </div>
 
       <div className="mt-4 min-w-0">
-          {agentView && agents ? (
+          {draftView ? (
+            drafts && drafts.items.length > 0 ? (
+              <CatalogDraftsView drafts={drafts.items} folder={drafts.folder} />
+            ) : (
+              <EmptyState title="No drafts" hint="Report drafts show here when your coding agent puts them in the drafts folder." />
+            )
+          ) : agentView && agents ? (
             <CatalogAgents firstRun={firstInvestigation} aiEnabled={agents.aiEnabled} templates={agentMatches} addedByTemplate={agents.addedByTemplate} />
           ) : driftView && drift ? (
             driftMatches.length === 0 ? (
@@ -1002,12 +1023,12 @@ export function CatalogClient({
           </div>
         </div>
       )}
-          {!agentView && !driftView && typeFilter === "all" && drift && driftMatches.length > 0 && !anyFilter && (
+          {!ownView && typeFilter === "all" && drift && driftMatches.length > 0 && !anyFilter && (
             <div className="mt-6">
               <CatalogDriftPacks heading configured={drift.configured} packs={driftMatches} />
             </div>
           )}
-          {!agentView && !driftView && agents?.aiEnabled && agentMatches.length > 0 && (
+          {!ownView && agents?.aiEnabled && agentMatches.length > 0 && (
             <div className="mt-6">
               <CatalogAgents heading aiEnabled templates={agentMatches} addedByTemplate={agents.addedByTemplate} />
             </div>

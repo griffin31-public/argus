@@ -105,7 +105,7 @@ Both must pass. Show the user the `report:test` output.
 
 ### 6b. Check it on the user's own tenant (optional)
 
-If the user runs Argus with Microsoft 365 connected, copy the two files into its drafts folder, `data/community-drafts/` (with Docker, the host's `./data/community-drafts/`). Tell the user to open **Catalog → Report drafts**, open the draft and choose **Check on live data**. Argus shows every row as Included, Left out or Can't tell (left out only because a value is missing), with the reason, and sends nothing. Many "Can't tell" rows usually mean a field is missing from `graph.select`. Fix the files in `community-reports/`, copy them again, and remove the copies before the PR. Never put real tenant data from the check into the fixture.
+If the user runs Argus with Microsoft 365 connected, copy the two files into its drafts folder, `data/community-drafts/` (with Docker, the host's `./data/community-drafts/`). Tell the user to open **Catalog → My drafts**, open the draft and choose **Check on live data**. Argus shows every row as Included, Left out or Can't tell (left out only because a value is missing), with the reason, and sends nothing. Many "Can't tell" rows usually mean a field is missing from `graph.select`. Fix the files in `community-reports/`, copy them again, and remove the copies before the PR. Never put real tenant data from the check into the fixture.
 
 ### 7. Open the pull request
 

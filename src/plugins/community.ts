@@ -51,6 +51,11 @@ const PRODUCT_ICON: Record<string, PluginIconKey> = {
 };
 export const COMMUNITY_PRODUCTS = Object.keys(PRODUCT_ICON) as [string, ...string[]];
 
+/** The catalog icon for a community report's `product`. */
+export function communityIcon(product: string): PluginIconKey {
+  return PRODUCT_ICON[product] ?? "graph";
+}
+
 /**
  * Which application permissions can read which Graph paths. A community report's
  * `graph.path` must start with one of these prefixes and list at least one of the
@@ -310,7 +315,7 @@ export function buildCommunityPlugin(
     recommendedSchedule: spec.schedule,
     source: "community",
     service: spec.product,
-    icon: PRODUCT_ICON[spec.product] ?? "graph",
+    icon: communityIcon(spec.product),
     dataSource: spec.graph.api === "beta" ? "graph-beta" : "graph-v1",
     author: spec.author,
     severity: spec.severity,
