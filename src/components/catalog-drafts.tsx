@@ -66,7 +66,7 @@ export function CatalogDraftsView({ drafts, folder }: { drafts: CatalogDraft[]; 
           ))}
         </div>
       </div>
-      {open && <DraftPanel key={open.id} initial={open} onClose={() => setOpenId(null)} />}
+      {open && <DraftPanel key={open.id} initial={open} folder={folder} onClose={() => setOpenId(null)} />}
     </div>
   );
 }
@@ -116,7 +116,7 @@ function DraftCard({ draft, onOpen }: { draft: CatalogDraft; onOpen: () => void 
   );
 }
 
-function DraftPanel({ initial, onClose }: { initial: CatalogDraft; onClose: () => void }) {
+function DraftPanel({ initial, folder, onClose }: { initial: CatalogDraft; folder: string; onClose: () => void }) {
   const [draft, setDraft] = useState<CatalogDraft | null>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -194,14 +194,10 @@ function DraftPanel({ initial, onClose }: { initial: CatalogDraft; onClose: () =
           {!draft.ready && (
             <>
               <Notice tone="warn" title="Not ready to check yet">
-                Give this list to your coding agent. It fixes the files, and this panel shows the new state when you open it again.
+                Copy the list below to your coding agent. Open this panel again after it fixes the files.
               </Notice>
               <PanelSection title={`What to fix (${draft.problems.length})`}>
-                <ol className="list-decimal space-y-1.5 pl-5 text-sm" data-testid="catalog-draft-problems">
-                  {draft.problems.map((p) => (
-                    <li key={p}>{p}</li>
-                  ))}
-                </ol>
+                <FixList text={fixListText(draft, folder)} />
               </PanelSection>
             </>
           )}
@@ -296,5 +292,33 @@ function CheckResult({ result }: { result: LiveCheckResult }) {
         </p>
       )}
     </>
+  );
+}
+
+/** The "What to fix" text as a coding agent gets it: which file, then one problem per line. */
+function fixListText(draft: CatalogDraft, folder: string): string {
+  return [`Fix ${draft.fileName} in ${folder}:`, ...draft.problems].join("\n");
+}
+
+function FixList({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+  return (
+    <div className="relative">
+      <pre
+        className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-border-subtle bg-surface-2/40 p-3 pr-20 font-mono text-[12px] leading-relaxed text-fg"
+        data-testid="catalog-draft-problems"
+      >
+        {text}
+      </pre>
+      <Button variant="outline" size="sm" className="absolute right-2 top-2" onClick={copy} data-testid="catalog-draft-problems-copy">
+        {copied ? "Copied" : "Copy"}
+      </Button>
+    </div>
   );
 }

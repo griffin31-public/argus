@@ -10,9 +10,11 @@ import { join } from "node:path";
  */
 const DIR = join(process.cwd(), "data", "community-drafts");
 const SRC = join(process.cwd(), "community-reports");
+const CREATED = ["guests-invited-last-7-days.yaml", "guests-invited-last-7-days.md", "half-done.yaml"];
 
 test.describe("Catalog — report drafts", () => {
   test.skip(!!process.env.E2E_BASE_URL, "needs the local e2e server's data folder");
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
   test.beforeAll(() => {
     mkdirSync(DIR, { recursive: true });
@@ -20,7 +22,10 @@ test.describe("Catalog — report drafts", () => {
     copyFileSync(join(SRC, "guests-invited-last-7-days.md"), join(DIR, "guests-invited-last-7-days.md"));
     writeFileSync(join(DIR, "half-done.yaml"), "id: half-done\ntitle: Half done\n");
   });
-  test.afterAll(() => rmSync(DIR, { recursive: true, force: true }));
+  // Remove only what this spec wrote: someone may keep their own drafts in the folder.
+  test.afterAll(() => {
+    for (const name of CREATED) rmSync(join(DIR, name), { force: true });
+  });
 
   test("My drafts opens the drafts, with what to fix and the live check", async ({ page }) => {
     await page.goto("/catalog");
@@ -33,7 +38,10 @@ test.describe("Catalog — report drafts", () => {
 
     await page.getByTestId("catalog-draft-half-done").click();
     const panel = page.getByTestId("catalog-draft-panel");
-    await expect(panel.getByTestId("catalog-draft-problems")).toBeVisible();
+    const fixList = panel.getByTestId("catalog-draft-problems");
+    await expect(fixList).toContainText("Fix half-done.yaml in");
+    await panel.getByTestId("catalog-draft-problems-copy").click();
+    await expect(panel.getByTestId("catalog-draft-problems-copy")).toHaveText("Copied");
     await expect(panel.getByTestId("catalog-draft-check")).toHaveCount(0);
     await panel.getByRole("button", { name: "Close" }).last().click();
 
