@@ -199,6 +199,7 @@ test.describe("Security Drift portal and triage UX", () => {
       "exchange-mail-security",
       "teams-governance",
       "defender-purview-compliance",
+      "purview-retention",
     ]) {
       await expect(page.getByTestId(`catalog-drift-card-${id}`)).toBeVisible();
     }
@@ -216,6 +217,62 @@ test.describe("Security Drift portal and triage UX", () => {
 
     await page.getByTestId("catalog-drift-card-exchange-mail-security").click();
     await expect(page.getByTestId("catalog-drift-setup-note")).toContainText("Exchange.ManageAsApp");
+  });
+
+  test("Purview retention pack can't turn on until an admin grants Compliance Administrator", async ({ page }) => {
+    await page.goto("/catalog?type=drift");
+    const card = page.getByTestId("catalog-drift-card-purview-retention");
+    await expect(card).toBeVisible();
+    await expect(page.getByTestId("catalog-drift-enable-purview-retention")).toHaveCount(0);
+
+    await card.click();
+    const optin = page.getByTestId("catalog-drift-role-optin");
+    await expect(optin).toContainText("Needs Compliance Administrator");
+    await expect(optin).toContainText("can also change compliance settings");
+    await expect(optin.getByRole("link")).toHaveAttribute("href", "/settings/integrations?open=drift");
+    await expect(page.getByTestId("catalog-drift-drawer-enable")).toHaveCount(0);
+
+    // Turning it on through the API is refused too, not only hidden in the UI.
+    const res = await page.request.post("/api/drift/packs/purview-retention/enable");
+    expect(res.status()).toBe(400);
+    expect((await res.json()).error.message).toContain("Compliance Administrator");
+  });
+
+  test("Drift panel offers Re-deploy and a warned, opt-in Compliance Administrator grant", async ({ page }) => {
+    const response = (data: unknown) => ({ json: { success: true, data } });
+    await page.route("**/api/vault", (route) => route.fulfill(response({
+      masterKeyPresent: true, configured: true, authMode: "certificate", entries: [],
+      apps: { "microsoft365-drift": { configured: true, authMode: "certificate" } },
+    })));
+    await page.route("**/api/integrations", (route) => route.fulfill(response([
+      { provider: "microsoft365", status: "connected" },
+      { provider: "microsoft365-drift", status: "connected", config: { grantedScopes: ["ConfigurationMonitoring.ReadWrite.All"], missingScopes: [] } },
+    ])));
+    await page.route("**/api/integrations/microsoft365-drift/app", (route) => route.fulfill(response({ app: "dedicated" })));
+    let deployBody: unknown = null;
+    await page.route("**/api/integrations/microsoft365-drift/deploy/start", (route) => {
+      deployBody = route.request().postDataJSON();
+      return route.fulfill({ status: 400, json: { success: false, error: { code: "ValidationError", message: "stubbed" } } });
+    });
+
+    await page.goto("/settings/integrations?open=drift");
+    await expect(page.getByTestId("drift-redeploy-btn")).toBeVisible();
+
+    const optin = page.getByTestId("drift-compliance-optin");
+    await expect(optin).toContainText("Argus never assigns it unless you grant it here");
+    await expect(page.getByTestId("drift-compliance-optin-warning")).toHaveCount(0);
+    await page.getByTestId("drift-compliance-optin-start").click();
+    await expect(page.getByTestId("drift-compliance-optin-warning")).toContainText("can change DLP, retention and other compliance settings");
+    await optin.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByTestId("drift-compliance-optin-warning")).toHaveCount(0);
+
+    await page.getByTestId("drift-compliance-optin-start").click();
+    await page.getByTestId("drift-compliance-optin-confirm").click();
+    await expect.poll(() => deployBody).toEqual({ mode: "upgrade", utcmExtraRoles: ["Compliance Administrator"] });
+
+    deployBody = null;
+    await page.getByTestId("drift-redeploy-btn").click();
+    await expect.poll(() => deployBody).toEqual({ mode: "upgrade" });
   });
 
   test("Catalog and Jobs surface plain-English license/permission failures instead of stuck Active/All clear", async ({ page }) => {
