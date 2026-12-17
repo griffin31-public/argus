@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ValidationError } from "./errors";
-import { isValidCron } from "./cron";
+import { SCHEDULE_PRESETS, isValidCron } from "./cron";
 import { ACTIVITY_AREAS, ACTIVITY_OUTCOMES } from "./activity";
 import { ROLES } from "./auth/roles";
 import { ALERT_KINDS, EMPTY_IDS } from "./alerts";
@@ -57,15 +57,29 @@ const jobBaseSchema = z.object({
   deliveryMode: z.enum(["email", "none"]).default("email"),
 });
 
+type Schedule = { scheduleType?: string | null; schedulePreset?: string | null; cronExpression?: string | null };
+
+/** What is wrong with a schedule, by field (empty when it is valid). */
+function scheduleProblems(s: Schedule): Record<string, string> {
+  if (s.scheduleType === "preset" && !(s.schedulePreset && Object.hasOwn(SCHEDULE_PRESETS, s.schedulePreset))) {
+    return { schedulePreset: `schedulePreset must be one of: ${Object.keys(SCHEDULE_PRESETS).join(", ")}` };
+  }
+  if (s.scheduleType === "cron" && !(s.cronExpression && isValidCron(s.cronExpression))) {
+    return { cronExpression: "a valid 5-field cronExpression is required when scheduleType is 'cron'" };
+  }
+  return {};
+}
+
+/** For a PUT: the schedule after the patch is applied must still be valid. */
+export function assertValidSchedule(current: Schedule, patch: Schedule): void {
+  const problems = scheduleProblems({ ...current, ...patch });
+  if (Object.keys(problems).length) throw new ValidationError("Invalid schedule", problems);
+}
+
 export const jobInputSchema = jobBaseSchema
   .extend({ alertIds: alertIdsSchema.optional() })
-  .refine((j) => j.scheduleType !== "preset" || Boolean(j.schedulePreset), {
-    message: "schedulePreset is required when scheduleType is 'preset'",
-    path: ["schedulePreset"],
-  })
-  .refine((j) => j.scheduleType !== "cron" || (j.cronExpression && isValidCron(j.cronExpression)), {
-    message: "a valid cronExpression is required when scheduleType is 'cron'",
-    path: ["cronExpression"],
+  .superRefine((v, ctx) => {
+    for (const [path, message] of Object.entries(scheduleProblems(v))) ctx.addIssue({ code: "custom", path: [path], message });
   });
 
 /** Partial schema for PUT (any subset of fields; no cross-field refinement). */
@@ -89,13 +103,8 @@ const automationPolicyBaseSchema = z.object({
 
 export const automationPolicyInputSchema = automationPolicyBaseSchema
   .extend({ alertIds: alertIdsSchema.optional() })
-  .refine((p) => p.scheduleType !== "preset" || Boolean(p.schedulePreset), {
-    message: "schedulePreset is required when scheduleType is 'preset'",
-    path: ["schedulePreset"],
-  })
-  .refine((p) => p.scheduleType !== "cron" || (p.cronExpression && isValidCron(p.cronExpression)), {
-    message: "a valid cronExpression is required when scheduleType is 'cron'",
-    path: ["cronExpression"],
+  .superRefine((v, ctx) => {
+    for (const [path, message] of Object.entries(scheduleProblems(v))) ctx.addIssue({ code: "custom", path: [path], message });
   });
 
 export const automationPolicyUpdateSchema = partialPatch(automationPolicyBaseSchema);

@@ -5,7 +5,7 @@ import {
   addOrReplaceAutomationPolicy,
   removeAutomationPolicy,
 } from "@/services/scheduler";
-import { automationPolicyUpdateSchema, parseBody } from "@/lib/validation";
+import { assertValidSchedule, automationPolicyUpdateSchema, parseBody } from "@/lib/validation";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { missingAutomationMessage } from "@/lib/removed-catalog";
 import {
@@ -58,6 +58,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     }
     const raw = (await req.clone().json().catch(() => ({}))) as Record<string, unknown>;
     const patch = await parseBody(req, automationPolicyUpdateSchema);
+    assertValidSchedule(current, patch);
     if (patch.automationType !== undefined && patch.automationType !== current.automationType) {
       if (!getAutomation(patch.automationType)) throw new ValidationError(missingAutomationMessage(patch.automationType), { automationType: "Unknown automation" });
     }
