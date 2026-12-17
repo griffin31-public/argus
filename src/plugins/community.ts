@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 import { z } from "zod";
 import type { ConditionalRules } from "@/db/schema";
@@ -202,7 +202,12 @@ export const communityReportSchema = z
       .regex(/^>=\d+\.\d+\.\d+$/, 'argus must be the oldest Argus that can run the report, e.g. ">=0.9.0"')
       .optional(),
     recipient: z.enum(REPORT_RECIPIENTS).optional(),
-    nextAction: z.string().min(3).max(200).optional(),
+    nextAction: z
+      .string()
+      .min(3)
+      .max(200)
+      .refine((s) => !/\bTODO\b/.test(s), "nextAction still says TODO: say what the recipient does for each row")
+      .optional(),
     contributors: z
       .array(z.string().regex(GITHUB_HANDLE_RE, "contributors must be GitHub handles starting with @, e.g. @octocat"))
       .max(10)
@@ -578,6 +583,22 @@ export function loadCommunityDrafts(
     }
   }
   return drafts;
+}
+
+/**
+ * Delete a draft's files (`<id>.yaml` or `.yml`, and `<id>.md`) from the drafts
+ * folder. Returns the file names removed; none when the id is not a draft.
+ */
+export function deleteCommunityDraft(id: string, dir: string = communityDraftsDir()): string[] {
+  if (!DRAFT_STEM_RE.test(id) || !existsSync(dir)) return [];
+  const removed: string[] = [];
+  for (const name of [`${id}.yaml`, `${id}.yml`, `${id}.md`]) {
+    const file = join(dir, name);
+    if (!existsSync(file)) continue;
+    rmSync(file);
+    removed.push(name);
+  }
+  return removed;
 }
 
 function resolveDeep(value: unknown, now: Date): unknown {

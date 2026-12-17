@@ -1,6 +1,6 @@
 ---
 name: argus-community-report
-description: Build an Argus community report — a read-only YAML + Markdown report in community-reports/ — from an idea to a passing `bun run report:test` and `bun run plugin:validate`. Use when a contributor (or an agent working for one) wants to add a new report to Argus, or fix a community report that fails its checks.
+description: Build an Argus community report — a read-only YAML + Markdown report in community-reports/ — from an idea to a passing `bun run report:test` and `bun run plugin:validate`, then the pull request to `dev`. Use when a contributor (or an agent working for one) wants to add a new report to Argus, or fix a community report that fails its checks.
 ---
 
 # Building an Argus community report
@@ -31,9 +31,27 @@ If the idea can't be done within these rules (needs a write, a new permission, s
 
 ## Workflow
 
-### 1. Pin down the idea
+### 0. Know what Argus already has
 
-Write one sentence: *what* it lists, *who* should act, and *when* it should alert. Decide:
+Before discussing the idea, read what exists, so you can recommend instead of only transcribing:
+
+- `docs/04-Guides/report-catalog.md`: every built-in report by area (Identity, Exchange, SharePoint, Devices, ...), with its id and the question it answers.
+- `community-reports/*.yaml`: the community reports (`title` and `summary` say what each covers).
+- Open report ideas, if `gh` works here: `gh issue list --label "report idea" --state open`. An idea someone already asked for is a good one to build.
+
+Use this in two ways. When the user's idea overlaps a report, say which one, what it already covers and what it doesn't. Then help them choose: drop it, narrow it to the gap, or suggest a change to the existing report in an issue. Names can mislead, so compare what each report answers, not just titles (`inactive-guest-users` already covers guests who haven't signed in for 90 days). When the user has no idea yet, or asks what would be worth building, suggest two or three gaps. Good gaps are an area with few reports, a question an admin asks often that no report answers, or an open report idea. Each must fit the safety rules below: one Graph GET with permissions Argus already holds.
+
+### 1. Pin down the idea with the five questions
+
+The pull request template asks five questions, and maintainers judge the report by the answers. Ask them now, before any YAML, because they decide what you build: who receives it becomes `recipient`, what they do becomes `nextAction`, when Argus stays silent becomes the alert rule. Use the user's own words; offer a suggestion when they're unsure, but don't answer for them.
+
+1. What real problem does this solve?
+2. Who should receive it? (identity admins, security, helpdesk, IT operations or management)
+3. What should that person do when they get it?
+4. When should Argus stay silent?
+5. Why isn't an existing report enough? You already know the catalog from step 0, so name the closest report and help the user say what this one adds.
+
+Keep the answers: the submit step reuses them. Then decide:
 
 - `id`: 3–49 chars, lowercase-with-dashes (e.g. `stale-guest-accounts`).
 - The Graph path, and the property you filter on.
@@ -50,21 +68,29 @@ Before writing YAML, confirm on learn.microsoft.com/graph (Microsoft Learn MCP i
 
 ### 3. Scaffold
 
+Ask the user whether they run Argus from this checkout (from source, or Docker with `./data` here). If they do, work in the drafts folder, so they can check the report on their own tenant at any point without copying:
+
 ```bash
-bun run report:new <id>
+bun run report:new --drafts <id>   # data/community-drafts/<id>.yaml and .md; shows in Catalog → My drafts
+bun run report:new <id>            # community-reports/<id>.yaml and .md, when they don't run Argus here
 ```
 
-This creates `community-reports/<id>.yaml` and `<id>.md` with TODOs.
+If Argus runs from another folder, set `ARGUS_COMMUNITY_DRAFTS_DIR` to its drafts folder. Both create the two files with TODOs. With `--drafts`, every later `report:test <id>` is `report:test --drafts <id>`.
 
 ### 4. Fill in the YAML
 
-- `author`: the contributor's GitHub handle (`@handle`), not the placeholder.
+- `author`: the contributor's GitHub handle (`@handle`), not the placeholder. Ask the user for it. Don't take it from `git log` or `gh`: the checkout may belong to someone else, and the handle is the contributor's credit.
+- `recipient`: the answer to question 2, as one of `identity-admins`, `security`, `helpdesk`, `it-operations`, `management`.
+- `nextAction`: the answer to question 3 as one sentence about one row, e.g. `Confirm with the person who invited {{displayName}} that the guest is expected`. `{{field}}` must be a column field. `report:new` leaves a TODO here, and `report:test` fails until it is replaced.
+- `rule`: from question 4. "Silent when nothing new" is `new_items`; "silent when there are none" is `count_gt` with `threshold: 0`.
+- `argus`: leave what `report:new` wrote (the oldest Argus that can run the report).
 - `permissions`: the one least-privileged read scope that matches `graph.path`.
-- `graph.select`: only the fields you show or check. Keep it small.
+- `graph.select`: only the fields you show or check. Every field in it must appear in `columns`, a `where` check, `rowKey` or `{{field}}` in `nextAction`; drop the rest before you test. Reviewers fail reports that read more than they show.
 - `graph.expand`: only when needed, and the expanded data must be readable with a permission the app has.
 - `where`: up to 5 checks (`equals`, `notEquals`, `isEmpty`, `notEmpty`, `withinDays`, `olderThanDays`).
 - `columns`: 1–10, unique. Include the field you use as `rowKey` (usually `id`).
 - `fixture.value`: 2–4 fake rows, shaped like what Graph returns *after* `filter` and `select` (the test replays them as-is; `graph.filter` is not applied to the fixture). If you use `where`, **include at least one row that `where` drops**, so the test proves the check works. Use `"{{daysAgo:N}}"` for dates so the fixture never goes stale.
+- Missing values: a `where` check can't decide a row whose field is empty or absent (a guest who never signed in has no `signInActivity`). Such a row is left out of the email and shows as **Can't tell** in `report:test` and the live check; community reports can't keep it the way some built-in reports do. Decide with the user whether that's acceptable. Say in the `.md` under "What it finds" which rows the report can't see; if they matter most, it may need a built-in report (a Report idea issue). Put one such row in the fixture, so the test shows what happens to it.
 
 ### 5. Write the .md
 
@@ -89,9 +115,10 @@ An optional `## Notes` section can name the permission and licence.
 bun run report:test <id>
 ```
 
-Fix every error it prints and run it again. A passing run shows the Graph call, the matched row count, the email subject and text, and writes `.report-test/<id>.html`. Check that:
+Fix every error it prints and run it again. A passing run shows the Graph call, every fixture row as Included, Left out or Can't tell with the reason, the test counts for the pull request and the email subject, and writes `.report-test/<id>.html`. Check that:
 
-- the row count is what the fixture should produce (any row `where` should drop is gone),
+- every row lands where it should (any row `where` should drop is Left out, with the reason you expect),
+- no row is Can't tell, unless the fixture shows on purpose that a missing value is handled,
 - the Graph URL looks right (paste it into Graph Explorer on a test tenant if one is available).
 
 Then run the CI checks:
@@ -105,19 +132,29 @@ Both must pass. Show the user the `report:test` output.
 
 ### 6b. Check it on the user's own tenant (optional)
 
-If the user runs Argus with Microsoft 365 connected, copy the two files into its drafts folder, `data/community-drafts/` (with Docker, the host's `./data/community-drafts/`). Tell the user to open **Catalog → My drafts**, open the draft and choose **Check on live data**. Argus shows every row as Included, Left out or Can't tell (left out only because a value is missing), with the reason, and sends nothing. Many "Can't tell" rows usually mean a field is missing from `graph.select`. Fix the files in `community-reports/`, copy them again, and remove the copies before the PR. Never put real tenant data from the check into the fixture.
+If the user runs Argus with Microsoft 365 connected and you scaffolded with `--drafts`, the draft is already there. Otherwise copy the two files into its drafts folder, `data/community-drafts/` (with Docker, the host's `./data/community-drafts/`). Tell the user to open **Catalog → My drafts**, open the draft and choose **Check on live data**. Argus shows every row as Included, Left out or Can't tell (left out only because a value is missing), with the reason, and sends nothing. Many "Can't tell" rows usually mean a field is missing from `graph.select`. Fix the files where they are (if you copied them, fix the originals and copy again). `bun run report:test --drafts <id>` checks the file in the drafts folder. Never put real tenant data from the check into the fixture.
 
-### 7. Open the pull request
+### 6c. Review it like a maintainer would
 
-- Branch from `dev` (fork if no write access), e.g. `report/<id>`.
-- Commit only the two files, signed off: `git commit -s -m "feat(reports): add <id> community report"`.
-- Open the PR to `dev` and fill in the template's community report checklist.
-- `.report-test/` is ignored; don't commit it.
+Before you offer to submit, go through the review standard at the end of `.github/PULL_REQUEST_TEMPLATE.md` point by point, critically, as the maintainer reviewing it would. A report that reaches review with an obvious miss costs the contributor a round trip, so be the stricter reader now. For each point say pass or fail in one line, with the reason. Fix what you can (narrow `graph.select`, a vague `nextAction`, fix steps that change the tenant through a script, a real-looking domain in the fixture). Tell the user plainly when the idea itself fails a point, e.g. an existing report already covers it, instead of submitting anyway.
+
+### 7. Submit
+
+Only when the user asks to submit. Never push to `dev` or `main` yourself.
+
+1. If the draft is in the drafts folder, move it into the repo: `mv data/community-drafts/<id>.yaml data/community-drafts/<id>.md community-reports/` (a copy you made earlier: delete it). Then run `bun run report:test <id>` and `bun run plugin:validate`. Both must pass; keep the test counts `report:test` printed.
+2. Reuse the five answers from step 1, in the user's words. Ask for any that are still missing; don't make them up, because maintainers read them as the contributor's own case for the report. Answer 2 must agree with `recipient`, and answer 3 with `nextAction`. Check answer 5 against the catalog again: the user may have compared with one report and missed another. If a report already covers the idea, stop and say so; "submit" was asked before anyone knew.
+3. If the user ran **Check on live data**, ask for its three counts and use them with "Data: live tenant". Counts only: never names, addresses, IDs or domains from their tenant. Otherwise use the `report:test` counts with "Data: fictional fixture".
+4. Branch from `dev`: `git fetch origin dev && git switch -c report/<id> origin/dev`. Without write access, fork first (`gh repo fork --remote`) and push to the fork.
+5. Commit only the two files, signed off: `git add community-reports/<id>.yaml community-reports/<id>.md && git commit -s -m "feat(reports): add <id> community report"`. Add `docs/04-Guides/report-catalog.md` only if `bun run docs:catalog:check` asks for it. `.report-test/` is ignored; don't commit it.
+6. Write the pull request body from `.github/PULL_REQUEST_TEMPLATE.md`: tick "Feature / bugfix targeting `dev`", fill in the five answers and the test counts, and tick only the review standard points that are true. Show the user the body and wait for their yes.
+7. Push and open it: `git push -u origin report/<id>`, then `gh pr create --base dev --title "feat(reports): add <id> community report" --body-file <body file>`. Give the user the link.
 
 ## Common errors
 
 | `report:test` says | Fix |
 |---|---|
+| `file name must be <id>.yaml (matches id)` | Name the copy `<id>.yaml`, the same as its `id`; `report:test` finds the `.md` next to it by that name. |
 | `permission "X" is not in the Reporting app's read list` | Pick a scope a built-in report uses, or stop and suggest a Report idea issue. |
 | `graph.path "…" is not in the list of supported Graph paths yet` | Use a supported path, or suggest a Report idea issue. Don't edit `PATH_PERMISSIONS` yourself unless a maintainer asked. |
 | `graph.path "/x…" needs one of these permissions` | Add one of the listed scopes (the least-privileged one). |

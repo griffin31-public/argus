@@ -10,7 +10,7 @@ import { join } from "node:path";
  */
 const DIR = join(process.cwd(), "data", "community-drafts");
 const SRC = join(process.cwd(), "community-reports");
-const CREATED = ["guests-invited-last-7-days.yaml", "guests-invited-last-7-days.md", "half-done.yaml"];
+const CREATED = ["guests-invited-last-7-days.yaml", "guests-invited-last-7-days.md", "half-done.yaml", "delete-me.yaml"];
 
 test.describe("Catalog — report drafts", () => {
   test.skip(!!process.env.E2E_BASE_URL, "needs the local e2e server's data folder");
@@ -99,5 +99,17 @@ test.describe("Catalog — report drafts", () => {
     await panel.getByTestId("catalog-draft-send-button").click();
     await expect(panel.getByTestId("catalog-draft-send-note")).toContainText("Sent to dana@contoso.example");
     await expect(panel.getByTestId("catalog-draft-check")).toHaveText("Check again");
+  });
+
+  test("Delete draft asks first, then removes the draft from the folder", async ({ page }) => {
+    writeFileSync(join(DIR, "delete-me.yaml"), "id: delete-me\ntitle: Delete me\n");
+    await page.goto("/catalog?type=draft");
+    await page.getByTestId("catalog-draft-delete-me").click();
+    const panel = page.getByTestId("catalog-draft-panel");
+    await panel.getByTestId("catalog-draft-delete").click();
+    await panel.getByTestId("catalog-draft-delete-confirm").click();
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByTestId("catalog-draft-delete-me")).toHaveCount(0);
+    await expect(page.getByTestId("catalog-draft-half-done")).toBeVisible();
   });
 });
