@@ -318,6 +318,12 @@ function CheckResult({ result, draftId }: { result: LiveCheckResult; draftId: st
       )}
       <PanelSection title="The email">
         <p className="text-xs text-fg-muted">What a real run would send now. This is a preview: nothing was sent.</p>
+        <p className="text-sm" data-testid="catalog-draft-rule">
+          <span className={result.rule.send ? "font-medium text-fg" : "font-medium text-fg-muted"}>
+            {result.rule.send ? "Would send." : "Would stay silent."}
+          </span>{" "}
+          <span className="text-fg-muted">{result.rule.text}</span>
+        </p>
         <p className="text-sm" data-testid="catalog-draft-email-subject">
           <span className="text-fg-muted">Subject: </span>
           {result.email.subject}

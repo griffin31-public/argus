@@ -123,6 +123,7 @@ async function report(entry: CommunityReportEntry): Promise<void> {
   console.log(`- Rows excluded: ${counts.excluded}`);
   console.log(`- Rows uncertain (a value the report needs was missing): ${counts.uncertain}`);
   console.log("- Data: fictional fixture");
+  console.log(`\nRule: ${result.rule.send ? "would send" : "would stay silent"}. ${result.rule.text}`);
   console.log("");
   console.log(`Subject: ${result.email.subject}`);
   console.log(`Email preview written to ${outFile}`);

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { communityReportSchema, materializeFixture, type CommunityReportSpec } from "@/plugins/community";
 import type { GraphTransport } from "@/services/graph/client";
-import { explainCommunityRows, runLiveCheck, LIVE_CHECK_ROW_LIMIT, PREVIEW_REASON, LiveCheckTimeoutError } from "@/services/community/live-check";
+import { explainCommunityRows, runLiveCheck, ruleResult, LIVE_CHECK_ROW_LIMIT, PREVIEW_REASON, LiveCheckTimeoutError } from "@/services/community/live-check";
 
 const NOW = new Date("2026-12-16T12:00:00Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
@@ -57,6 +57,23 @@ describe("explainCommunityRows", () => {
     expect(result.email.subject).toContain("Contoso");
     expect(result.email.html).toContain(PREVIEW_REASON);
     expect(result.email.html).toContain(`${result.reportCount} item(s) detected.`);
+  });
+
+  test("says whether the report's rule would send the email on a first run", () => {
+    const spec = load("users-without-manager");
+    const result = explainCommunityRows(spec, materializeFixture(spec, NOW), NOW);
+    expect(result.rule.send).toBe(result.reportCount > 0);
+    const withRule = (rule: CommunityReportSpec["rule"]) => ({ ...spec, rule });
+    expect(ruleResult(withRule({ when: "count_gt", threshold: 10 }), 11)).toEqual({
+      when: "count_gt",
+      send: true,
+      text: "Sends when there are more than 10 rows. 11 rows: the email would go out.",
+    });
+    expect(ruleResult(withRule({ when: "count_gt", threshold: 0 }), 0).send).toBe(false);
+    expect(ruleResult(withRule({ when: "new_items" }), 0).text).toContain("Argus would stay silent");
+    expect(ruleResult(withRule({ when: "new_items" }), 3).send).toBe(true);
+    expect(ruleResult(withRule({ when: "count_changed" }), 0).send).toBe(true);
+    expect(ruleResult(withRule({ when: "always" }), 0).send).toBe(true);
   });
 
   test("returns at most the row limit, but counts every row", () => {
