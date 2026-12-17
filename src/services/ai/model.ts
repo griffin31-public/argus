@@ -5,6 +5,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createAzure } from "@ai-sdk/azure";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { AiProviderError, ValidationError } from "@/lib/errors";
+import { assertOutboundUrl } from "@/lib/outbound-url";
 import { z } from "zod";
 import { modelConnections } from "./connections";
 import { aiProviderInfo, type AiProviderId } from "./providers";
@@ -17,9 +18,14 @@ export interface AiModelSettings {
   apiKey: string | undefined;
 }
 
-// A configured endpoint must not redirect a request to a different data destination.
+// A configured endpoint must not redirect a request to a different data destination,
+// and every call re-checks the address (a saved URL may predate the check, or its DNS may change).
 const endpointFetch: typeof fetch = Object.assign(
-  (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => fetch(input, { ...init, redirect: "error" }),
+  async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    const url = input instanceof Request ? input.url : String(input);
+    await assertOutboundUrl(url, "model-server", { field: "baseUrl" });
+    return fetch(input, { ...init, redirect: "error" });
+  },
   { preconnect: fetch.preconnect },
 );
 

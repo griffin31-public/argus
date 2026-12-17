@@ -288,6 +288,12 @@ describe("model adapters", () => {
     }
   });
 
+  test("a saved model address is checked again on every call", async () => {
+    const m = languageModel({ provider: "openai-compatible", model: "m", baseUrl: "http://169.254.169.254/v1", apiKey: "k" });
+    const { generateText } = await import("ai");
+    await expect(generateText({ model: m, prompt: "hi", maxRetries: 0 })).rejects.toThrow("link-local");
+  });
+
   test("testModel reports success and safe failures", async () => {
     const s = { provider: "anthropic" as const, model: "m", baseUrl: null, apiKey: "k" };
     const good = await testModel(s, { generate: async () => "OK" });

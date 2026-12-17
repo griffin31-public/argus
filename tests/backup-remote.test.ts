@@ -12,7 +12,7 @@ const { closeDb } = await import("../src/db/client");
 const { runMigrations } = await import("../src/db/migrate");
 const { createDbBackup, backupDir } = await import("../src/services/db-backup");
 const { encryptFile, decryptFile, backupKey } = await import("../src/services/backup-remote/encrypt");
-const { remoteBackupService, normalizePrefix, splitContainerUrl } = await import("../src/services/backup-remote/config");
+const { remoteBackupService, normalizePrefix, splitContainerUrl, assertRemoteTarget } = await import("../src/services/backup-remote/config");
 const { uploadSnapshot, testRemoteConnection, objectName } = await import("../src/services/backup-remote/upload");
 const { vaultService } = await import("../src/services/vault/vault");
 const { auditDao } = await import("../src/db/dao/audit");
@@ -100,6 +100,8 @@ describe("uploads", () => {
         return new Response(null, { status: 200, headers: { etag: '"x"' } });
       },
     });
+    // The local test server stands in for an on-premises MinIO, allowed like one.
+    process.env.ARGUS_ALLOWED_PRIVATE_HOSTS = "127.0.0.1";
     try {
       remoteBackupService.save(
         {
@@ -131,6 +133,7 @@ describe("uploads", () => {
       expect(view.lastUpload?.ok).toBe(true);
       expect(view.lastUpload?.object).toBe(up.object);
     } finally {
+      delete process.env.ARGUS_ALLOWED_PRIVATE_HOSTS;
       server.stop(true);
     }
   });
@@ -183,5 +186,20 @@ describe("uploads", () => {
     expect(v.credentials).toEqual({ s3AccessKey: false, s3Secret: false, azureSas: false });
     expect(remoteBackupService.isActive()).toBe(false);
     expect(existsSync(join(dir, "argus.db"))).toBe(true);
+  });
+});
+
+describe("remote backup addresses", () => {
+  test("loopback, metadata and private addresses are refused unless allowed", async () => {
+    delete process.env.ARGUS_ALLOWED_PRIVATE_HOSTS;
+    for (const endpoint of ["https://127.0.0.1:8191", "https://169.254.169.254", "https://[::1]:8191", "https://10.0.0.5", "http://127.0.0.1:8191"]) {
+      await expect(assertRemoteTarget({ provider: "s3", s3: { endpoint } })).rejects.toThrow();
+    }
+    await expect(assertRemoteTarget({ provider: "azure", azure: { containerUrl: "https://169.254.169.254/c" } })).rejects.toThrow();
+    // AWS S3 (no endpoint) needs no check.
+    await assertRemoteTarget({ provider: "s3", s3: { endpoint: null } });
+    process.env.ARGUS_ALLOWED_PRIVATE_HOSTS = "10.0.0.5";
+    await assertRemoteTarget({ provider: "s3", s3: { endpoint: "https://10.0.0.5" } });
+    delete process.env.ARGUS_ALLOWED_PRIVATE_HOSTS;
   });
 });

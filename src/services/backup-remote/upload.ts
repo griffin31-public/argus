@@ -7,6 +7,7 @@ import {
   VAULT_AZURE_SAS,
   VAULT_S3_ACCESS_KEY_ID,
   VAULT_S3_SECRET_ACCESS_KEY,
+  assertRemoteTarget,
   remoteBackupService,
   type LastUpload,
   type RemoteBackupConfig,
@@ -78,6 +79,7 @@ async function putAzure(cfg: RemoteBackupConfig, object: string, body: Blob, dep
 }
 
 async function put(cfg: RemoteBackupConfig, object: string, body: Blob, deps: UploadDeps): Promise<void> {
+  await assertRemoteTarget(cfg);
   if (cfg.provider === "s3") {
     try {
       await s3Client(cfg).write(object, body, { type: "application/octet-stream" });
