@@ -5,7 +5,8 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { COMMUNITY_REPORTS_DIR } from "@/plugins/community";
+import { COMMUNITY_REPORTS_DIR, REPORT_RECIPIENTS } from "@/plugins/community";
+import pkg from "../package.json";
 
 const id = process.argv[2];
 if (!id || !/^[a-z0-9][a-z0-9-]{2,48}$/.test(id)) {
@@ -33,6 +34,9 @@ license: Microsoft Entra ID Free
 permissions:                 # must already be in the Argus Reporting app's read list
   - User.Read.All
 schedule: weekly             # hourly | daily | weekly
+argus: ">=${pkg.version}"           # the oldest Argus that can run this report
+recipient: identity-admins   # who acts on it: ${REPORT_RECIPIENTS.join(" | ")}
+nextAction: "TODO what the recipient does for each row, e.g. Ask who invited {{displayName}} if the guest still needs access"
 
 graph:
   path: /users               # Graph path, no query string

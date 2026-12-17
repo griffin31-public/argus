@@ -1,6 +1,6 @@
 ---
 name: argus-community-report
-description: Build an Argus community report — a read-only YAML + Markdown report in community-reports/ — from an idea to a passing `bun run report:test` and `bun run plugin:validate`. Use when a contributor (or an agent working for one) wants to add a new report to Argus, or fix a community report that fails its checks.
+description: Build an Argus community report — a read-only YAML + Markdown report in community-reports/ — from an idea to a passing `bun run report:test` and `bun run plugin:validate`, then the pull request to `dev`. Use when a contributor (or an agent working for one) wants to add a new report to Argus, or fix a community report that fails its checks.
 ---
 
 # Building an Argus community report
@@ -59,6 +59,9 @@ This creates `community-reports/<id>.yaml` and `<id>.md` with TODOs.
 ### 4. Fill in the YAML
 
 - `author`: the contributor's GitHub handle (`@handle`), not the placeholder.
+- `recipient`: who acts on it (`identity-admins`, `security`, `helpdesk`, `it-operations`, `management`). Ask the user; it is the answer to "Who should receive it?".
+- `nextAction`: one sentence on what the recipient does for each row. `{{field}}` may name a column field. `report:new` leaves a TODO here, and `report:test` fails until it is replaced.
+- `argus`: leave what `report:new` wrote (the oldest Argus that can run the report).
 - `permissions`: the one least-privileged read scope that matches `graph.path`.
 - `graph.select`: only the fields you show or check. Keep it small.
 - `graph.expand`: only when needed, and the expanded data must be readable with a permission the app has.
@@ -89,9 +92,10 @@ An optional `## Notes` section can name the permission and licence.
 bun run report:test <id>
 ```
 
-Fix every error it prints and run it again. A passing run shows the Graph call, the matched row count, the email subject and text, and writes `.report-test/<id>.html`. Check that:
+Fix every error it prints and run it again. A passing run shows the Graph call, every fixture row as Included, Left out or Can't tell with the reason, the test counts for the pull request and the email subject, and writes `.report-test/<id>.html`. Check that:
 
-- the row count is what the fixture should produce (any row `where` should drop is gone),
+- every row lands where it should (any row `where` should drop is Left out, with the reason you expect),
+- no row is Can't tell, unless the fixture shows on purpose that a missing value is handled,
 - the Graph URL looks right (paste it into Graph Explorer on a test tenant if one is available).
 
 Then run the CI checks:
@@ -105,14 +109,23 @@ Both must pass. Show the user the `report:test` output.
 
 ### 6b. Check it on the user's own tenant (optional)
 
-If the user runs Argus with Microsoft 365 connected, copy the two files into its drafts folder, `data/community-drafts/` (with Docker, the host's `./data/community-drafts/`). Tell the user to open **Catalog → My drafts**, open the draft and choose **Check on live data**. Argus shows every row as Included, Left out or Can't tell (left out only because a value is missing), with the reason, and sends nothing. Many "Can't tell" rows usually mean a field is missing from `graph.select`. Fix the files in `community-reports/`, copy them again, and remove the copies before the PR. Never put real tenant data from the check into the fixture.
+If the user runs Argus with Microsoft 365 connected, copy the two files into its drafts folder, `data/community-drafts/` (with Docker, the host's `./data/community-drafts/`). Tell the user to open **Catalog → My drafts**, open the draft and choose **Check on live data**. Argus shows every row as Included, Left out or Can't tell (left out only because a value is missing), with the reason, and sends nothing. Many "Can't tell" rows usually mean a field is missing from `graph.select`. Fix the files in `community-reports/`, copy them again, and remove the copies before the PR. `bun run report:test --drafts <id>` runs the same checks on the copy in the drafts folder. Never put real tenant data from the check into the fixture.
 
-### 7. Open the pull request
+### 6c. Review it like a maintainer would
 
-- Branch from `dev` (fork if no write access), e.g. `report/<id>`.
-- Commit only the two files, signed off: `git commit -s -m "feat(reports): add <id> community report"`.
-- Open the PR to `dev` and fill in the template's community report checklist.
-- `.report-test/` is ignored; don't commit it.
+Before you offer to submit, go through the review standard at the end of `.github/PULL_REQUEST_TEMPLATE.md` point by point, critically, as the maintainer reviewing it would. For each point say pass or fail in one line, with the reason. Fix what you can (narrow `graph.select`, a vague `nextAction`, fix steps that change the tenant through a script, a real-looking domain in the fixture). Tell the user plainly when the idea itself fails a point, e.g. an existing report already covers it, instead of submitting anyway.
+
+### 7. Submit
+
+Only when the user asks to submit. Never push to `dev` or `main` yourself.
+
+1. Run `bun run report:test <id>` and `bun run plugin:validate`. Both must pass; keep the test counts `report:test` printed.
+2. Ask the user the template's five questions and use their words. Don't make up answers. Question 2 must agree with `recipient`.
+3. If the user ran **Check on live data**, ask for its three counts and use them with "Data: live tenant". Counts only: never names, addresses, IDs or domains from their tenant. Otherwise use the `report:test` counts with "Data: fictional fixture".
+4. Branch from `dev`: `git fetch origin dev && git switch -c report/<id> origin/dev`. Without write access, fork first (`gh repo fork --remote`) and push to the fork.
+5. Commit only the two files, signed off: `git add community-reports/<id>.yaml community-reports/<id>.md && git commit -s -m "feat(reports): add <id> community report"`. Add `docs/04-Guides/report-catalog.md` only if `bun run docs:catalog:check` asks for it. `.report-test/` is ignored; don't commit it.
+6. Write the pull request body from `.github/PULL_REQUEST_TEMPLATE.md`: tick "Feature / bugfix targeting `dev`", fill in the five answers and the test counts, and tick only the review standard points that are true. Show the user the body and wait for their yes.
+7. Push and open it: `git push -u origin report/<id>`, then `gh pr create --base dev --title "feat(reports): add <id> community report" --body-file <body file>`. Give the user the link.
 
 ## Common errors
 

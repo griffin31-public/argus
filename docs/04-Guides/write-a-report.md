@@ -51,6 +51,8 @@ severity: medium
 license: Microsoft Entra ID Free
 permissions:
   - User.Read.All
+recipient: identity-admins             # who acts on it
+nextAction: "Confirm with the person who invited {{displayName}} that the guest is expected"
 
 graph:
   path: /users
@@ -113,6 +115,10 @@ fixture:                               # a fake Graph response — made-up data 
 | `rule.when` | no | Default alert rule when an admin enables the report: `always`, `count_gt` (with `threshold`), `count_changed`, `new_items`. Default: `count_gt` 0. |
 | `schedule` | no | `hourly`, `daily` or `weekly` (default). |
 | `tags` | no | Up to 8 search tags. |
+| `recipient` | no | Who acts on it: `identity-admins`, `security`, `helpdesk`, `it-operations` or `management`. A role, never an address. |
+| `nextAction` | no | One sentence (3–200 chars): what the recipient does for each row. `{{field}}` must be one of the column fields. |
+| `argus` | no | The oldest Argus that can run the report, e.g. `">=0.9.0"`. `report:new` fills in the version you have. |
+| `contributors` | no | Up to 10 more GitHub handles (`@handle`) who helped. |
 | `fixture.value` | yes | A fake Graph response: the rows Graph would return. Made-up data only, never real tenant data. |
 
 ### Which permissions can I use?
@@ -147,8 +153,9 @@ bun run report:test stale-guest-accounts
 It checks your YAML and .md, runs the report against your fake response through the same code that sends real emails, and prints:
 
 - the exact Graph call it will make (paste it into [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer) to try it on a test tenant),
-- how many rows matched,
-- the email subject and text,
+- every row of your fake response as **Included**, **Left out** or **Can't tell** (left out only because a value is missing), with the reason,
+- the test counts to paste into the pull request,
+- the email subject,
 - the path to an HTML preview of the email (`.report-test/<id>.html`) — open it in a browser.
 
 If something is wrong, it says exactly what, e.g. `permission "Mail.Read.All" is not in the Reporting app's read list`.
@@ -164,7 +171,7 @@ cp community-reports/stale-guest-accounts.* data/community-drafts/
 
 Open **Catalog** and choose **My drafts** (next to the tabs; it shows only when the folder has drafts). Open your draft and choose **Check on live data**: Argus runs it once with the Reporting app and shows every row as **Included**, **Left out** or **Can't tell** (left out only because a value is missing), with the reason. It only reads: nothing is saved, no report is added and no email is sent. If the draft has problems, the panel lists them with their line numbers instead.
 
-Edit the files in `community-reports/` and copy them again until the rows look right. Delete the copies when you are done; a draft never runs on its own.
+Edit the files in `community-reports/` and copy them again until the rows look right. `bun run report:test --drafts` runs the same checks on every draft in the folder (`--drafts <id>` for one). Delete the copies when you are done; a draft never runs on its own.
 
 ## 6. Run the checks and open a pull request (1 min)
 
@@ -173,7 +180,7 @@ bun run plugin:validate
 bun test tests/community-reports.test.ts
 ```
 
-Commit both files, push your branch, and open a pull request to `dev`. The PR template asks what you ran. A maintainer reviews every report before it ships.
+Commit only the two files (signed off: `git commit -s`), push your branch, and open a pull request to `dev`. The template asks five questions about who the report is for and the test counts `report:test` printed (counts only, never names or IDs from your tenant). A maintainer reviews every report before it ships.
 
 ---
 
@@ -200,8 +207,11 @@ Rules (follow exactly):
   Include at least one row that should be filtered out, to prove the rule works.
 - The .md has the headings "## What it finds", "## Why it matters", "## How to fix".
   "How to fix" gives admin-portal steps only.
+- Set `recipient` and `nextAction`: who acts on it, and what they do for each row.
 - Run `bun run report:test <id>` and `bun run plugin:validate` and fix every error
   until both pass. Show me the report:test output.
+- Then open the pull request to `dev` with the template filled in, using the test
+  counts report:test printed. Ask me the five questions; don't guess the answers.
 ```
 
 ---

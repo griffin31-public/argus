@@ -10,6 +10,8 @@ severity: medium
 license: Microsoft Entra ID Free
 permissions:
   - User.Read.All
+recipient: identity-admins
+nextAction: "Confirm with the person who invited {{displayName}} that the guest is expected"
 schedule: weekly
 tags: [guests, external-access]
 

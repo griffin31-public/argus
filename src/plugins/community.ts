@@ -202,7 +202,12 @@ export const communityReportSchema = z
       .regex(/^>=\d+\.\d+\.\d+$/, 'argus must be the oldest Argus that can run the report, e.g. ">=0.9.0"')
       .optional(),
     recipient: z.enum(REPORT_RECIPIENTS).optional(),
-    nextAction: z.string().min(3).max(200).optional(),
+    nextAction: z
+      .string()
+      .min(3)
+      .max(200)
+      .refine((s) => !/\bTODO\b/.test(s), "nextAction still says TODO: say what the recipient does for each row")
+      .optional(),
     contributors: z
       .array(z.string().regex(GITHUB_HANDLE_RE, "contributors must be GitHub handles starting with @, e.g. @octocat"))
       .max(10)
