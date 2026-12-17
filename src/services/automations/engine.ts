@@ -541,7 +541,7 @@ export async function rollbackAutomationAction(
   if (!action.rollbackPayload) {
     throw new ValidationError(`Action "${action.actionType}" does not have a reversible Graph rollback payload`);
   }
-  const policy = automationPoliciesDao.findById(action.policyId);
+  const policy = automationPoliciesDao.findByIdIncludingDeleted(action.policyId);
   if (!policy) throw new NotFoundError(`Parent automation policy ${action.policyId} not found`);
 
   const startedAt = now().toISOString();

@@ -133,7 +133,7 @@ function ReportRun({ execution: e }: { execution: Execution }) {
 }
 
 function AutomationRun({ run }: { run: AutomationRunRow }) {
-  const policy = automationPoliciesDao.findById(run.policyId);
+  const policy = automationPoliciesDao.findByIdIncludingDeleted(run.policyId);
   const def = policy ? getAutomation(policy.automationType) : undefined;
   const actions = automationActionsDao.forRun(run.id);
   const history = automationRunsDao.forPolicy(run.policyId, 20);
