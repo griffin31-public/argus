@@ -37,7 +37,7 @@ test.describe("Catalog — report drafts", () => {
     await expect(page.getByTestId("catalog-search")).toHaveCount(0);
     await expect(page.getByTestId("catalog-drafts-count")).toHaveText(/^\d+ drafts$/);
 
-    await page.getByTestId("catalog-draft-half-done").click();
+    await page.getByTestId("catalog-draft-card-half-done").click();
     const panel = page.getByTestId("catalog-draft-panel");
     const fixList = panel.getByTestId("catalog-draft-problems");
     await expect(fixList).toContainText("Fix half-done.yaml in");
@@ -46,7 +46,7 @@ test.describe("Catalog — report drafts", () => {
     await expect(panel.getByTestId("catalog-draft-check")).toHaveCount(0);
     await panel.getByRole("button", { name: "Close" }).last().click();
 
-    await page.getByTestId("catalog-draft-guests-invited-last-7-days").click();
+    await page.getByTestId("catalog-draft-card-guests-invited-last-7-days").click();
     await expect(panel).toContainText("Changes a report in the catalog");
     // No tenant in e2e: the check explains what is missing instead of running.
     await panel.getByTestId("catalog-draft-check").click();
@@ -84,7 +84,7 @@ test.describe("Catalog — report drafts", () => {
       }),
     );
     await page.goto("/catalog?type=drafts");
-    await page.getByTestId("catalog-draft-guests-invited-last-7-days").click();
+    await page.getByTestId("catalog-draft-card-guests-invited-last-7-days").click();
     const panel = page.getByTestId("catalog-draft-panel");
     await panel.getByTestId("catalog-draft-check").click();
     await expect(panel.getByTestId("catalog-draft-included")).toContainText("1");
@@ -107,13 +107,13 @@ test.describe("Catalog — report drafts", () => {
   test("Delete draft asks first, then removes the draft from the folder", async ({ page }) => {
     writeFileSync(join(DIR, "delete-me.yaml"), "id: delete-me\ntitle: Delete me\n");
     await page.goto("/catalog?type=draft");
-    await page.getByTestId("catalog-draft-delete-me").click();
+    await page.getByTestId("catalog-draft-card-delete-me").click();
     const panel = page.getByTestId("catalog-draft-panel");
     await panel.getByTestId("catalog-draft-delete").click();
     await expect(panel.getByTestId("catalog-draft-only-copy")).toBeVisible();
     await panel.getByTestId("catalog-draft-delete-confirm").click();
     await expect(panel).toHaveCount(0);
-    await expect(page.getByTestId("catalog-draft-delete-me")).toHaveCount(0);
-    await expect(page.getByTestId("catalog-draft-half-done")).toBeVisible();
+    await expect(page.getByTestId("catalog-draft-card-delete-me")).toHaveCount(0);
+    await expect(page.getByTestId("catalog-draft-card-half-done")).toBeVisible();
   });
 });

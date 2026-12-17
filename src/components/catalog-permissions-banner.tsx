@@ -34,7 +34,7 @@ export function CatalogPermissionsBanner() {
         <div>
           <p className="text-sm font-semibold text-fg">Microsoft 365 not connected</p>
           <p className="mt-0.5 text-xs text-fg-muted leading-relaxed">
-            Deploy or connect an Entra ID app registration in Settings before running reports.
+            Deploy or connect an Entra ID app registration in Integrations before running reports.
           </p>
         </div>
         <LinkButton href="/settings/integrations/reporting" variant="solid" size="sm">
