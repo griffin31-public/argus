@@ -129,12 +129,13 @@ export async function requiredUtcmScopes(): Promise<string[]> {
  * Tenant roles UTCM needs beyond Graph scopes (https://learn.microsoft.com/graph/utcm-teams-resources,
  * utcm-exchange-resources, utcm-securityandcompliance-resources), all with Exchange.ManageAsApp for
  * Exchange and Purview: Global Reader reads Teams and Exchange domains/transport config; Security
- * Reader reads Exchange protection policies, transport rules, DLP, labels and alerts; retention
- * policies need Compliance Administrator, Microsoft's least role even for reads (it can also write).
+ * Reader reads Exchange protection policies, transport rules, DLP, labels and alerts. Read-only on
+ * purpose: Purview retention policies need Compliance Administrator even to read, which can also
+ * change settings, so the Purview pack doesn't watch them.
  */
 const EXCHANGE_ONLINE_APP_ID = "00000002-0000-0ff1-ce00-000000000000";
 export const UTCM_RESOURCE_APP_ROLES = [{ resourceAppId: EXCHANGE_ONLINE_APP_ID, value: "Exchange.ManageAsApp" }] as const;
-export const UTCM_DIRECTORY_ROLES = ["Global Reader", "Security Reader", "Compliance Administrator"] as const;
+export const UTCM_DIRECTORY_ROLES = ["Global Reader", "Security Reader"] as const;
 
 export const utcmCompanionSp = {
   appId: UTCM_APP_ID,

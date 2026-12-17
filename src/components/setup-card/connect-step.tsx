@@ -226,7 +226,10 @@ export function ConnectStep({
           </button>
           {driftDetailsOpen && (
             <p className="mt-1.5 ml-6 rounded border border-border-subtle bg-bg px-2.5 py-2 font-mono text-[11px] leading-relaxed text-fg-2">
-              Adds ConfigurationMonitoring.ReadWrite.All and read-only policy/audit scopes to the Reporting app, and sets up Microsoft&apos;s read-only UTCM companion service principal.
+              Reporting app: adds ConfigurationMonitoring.ReadWrite.All (create drift monitors) and read-only policy and audit scopes.
+              <br />
+              Microsoft&apos;s UTCM service principal (it reads your settings for drift): read-only Graph scopes for Entra and Intune,
+              Exchange.ManageAsApp, and the Global Reader and Security Reader roles. Read-only, nothing that can change settings.
             </p>
           )}
         </div>

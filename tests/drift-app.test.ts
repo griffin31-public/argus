@@ -18,6 +18,7 @@ const {
   requiredUtcmScopes,
   utcmScopesFor,
   UTCM_APP_ID,
+  UTCM_DIRECTORY_ROLES,
 } = await import("../src/services/graph/drift-client");
 const { isReadOnlyScope } = await import("../src/services/graph/agents-client");
 const { dedicatedApp, DEDICATED_APPS } = await import("../src/services/graph/dedicated-apps");
@@ -125,6 +126,10 @@ describe("drift permissions & UTCM companion permissions", () => {
 });
 
 describe("one-click deploy & connection test provision and verify Microsoft's UTCM SP", () => {
+  test("UTCM only gets read-only Entra roles", () => {
+    expect([...UTCM_DIRECTORY_ROLES]).toEqual(["Global Reader", "Security Reader"]);
+  });
+
   test("the drift deploy sign-in can assign Entra roles; other dedicated apps can't", () => {
     expect(authCodeDeployScopesFor(driftApp).split(" ")).toContain("RoleManagement.ReadWrite.Directory");
     expect(authCodeDeployScopesFor(driftApp).split(" ")).not.toContain("offline_access");
@@ -238,13 +243,13 @@ describe("one-click deploy & connection test provision and verify Microsoft's UT
       expect(createdSps).toEqual([newDriftAppId, UTCM_APP_ID]);
       expect((roleGrantsBySp.get("sp-drift") ?? []).sort()).toEqual(driftScopes);
       expect((roleGrantsBySp.get("sp-utcm") ?? []).sort()).toEqual([...utcmScopes, "Exchange.ManageAsApp"].sort());
-      expect(dirAssignments.sort()).toEqual(["def-Compliance Administrator", "def-Global Reader", "def-Security Reader"]);
+      expect(dirAssignments.sort()).toEqual(["def-Global Reader", "def-Security Reader"]);
       expect(done.result?.companionSp).toEqual({
         appId: UTCM_APP_ID,
         spId: "sp-utcm",
         grantedCount: utcmScopes.length,
         missingScopes: [],
-        rolesAssigned: ["Exchange.ManageAsApp", "Global Reader", "Security Reader", "Compliance Administrator"],
+        rolesAssigned: ["Exchange.ManageAsApp", "Global Reader", "Security Reader"],
       });
     } finally {
       if (prevFlow === undefined) delete process.env.ARGUS_M365_SETUP_FLOW;
