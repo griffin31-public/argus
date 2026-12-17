@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { WorkloadIcon } from "@/components/icons";
 import { BarStatus, type BarTone } from "@/components/ui/bar-status";
 import { Notice } from "@/components/ui/notice";
@@ -47,6 +48,7 @@ export function MyDraftsButton({ count, active, onClick }: { count: number; acti
  * email; the only thing it does is a live check, on request.
  */
 export function CatalogDraftsView({ drafts, folder }: { drafts: CatalogDraft[]; folder: string }) {
+  const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(null);
   const open = drafts.find((d) => d.id === openId) ?? null;
 
@@ -66,7 +68,18 @@ export function CatalogDraftsView({ drafts, folder }: { drafts: CatalogDraft[]; 
           ))}
         </div>
       </div>
-      {open && <DraftPanel key={open.id} initial={open} folder={folder} onClose={() => setOpenId(null)} />}
+      {open && (
+        <DraftPanel
+          key={open.id}
+          initial={open}
+          folder={folder}
+          onClose={() => setOpenId(null)}
+          onDeleted={() => {
+            setOpenId(null);
+            router.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -116,7 +129,17 @@ function DraftCard({ draft, onOpen }: { draft: CatalogDraft; onOpen: () => void 
   );
 }
 
-function DraftPanel({ initial, folder, onClose }: { initial: CatalogDraft; folder: string; onClose: () => void }) {
+function DraftPanel({
+  initial,
+  folder,
+  onClose,
+  onDeleted,
+}: {
+  initial: CatalogDraft;
+  folder: string;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
   const [draft, setDraft] = useState<CatalogDraft | null>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -220,6 +243,8 @@ function DraftPanel({ initial, folder, onClose }: { initial: CatalogDraft; folde
       )}
 
       {result && <CheckResult result={result} draftId={initial.id} />}
+
+      {draft && <DeleteDraft draft={draft} onDeleted={onDeleted} />}
     </SidePanel>
   );
 }
@@ -380,5 +405,49 @@ function SendEmail({ draftId }: { draftId: string }) {
         </p>
       )}
     </form>
+  );
+}
+
+/** Danger zone: remove the draft's files from the drafts folder, after asking. */
+function DeleteDraft({ draft, onDeleted }: { draft: CatalogDraft; onDeleted: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      const body = await (await fetch(`/api/catalog/drafts/${encodeURIComponent(draft.id)}`, { method: "DELETE" })).json();
+      if (body.success) onDeleted();
+      else setError(body.error?.message ?? "The draft was not deleted.");
+    } catch {
+      setError("Argus could not be reached. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <PanelSection title="Danger zone" className="border-t border-danger/20 pt-5">
+      <p className="text-xs text-fg-muted">
+        Deletes <span className="font-mono">{draft.fileName}</span> and its .md from the drafts folder. Your copy in community-reports/ stays.
+      </p>
+      {confirm ? (
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" className="flex-1" onClick={() => setConfirm(false)}>
+            Cancel
+          </Button>
+          <Button size="sm" variant="danger" className="flex-1" disabled={busy} onClick={() => void remove()} data-testid="catalog-draft-delete-confirm">
+            {busy ? "Deleting…" : "Delete draft"}
+          </Button>
+        </div>
+      ) : (
+        <Button size="sm" variant="danger" className="w-full" onClick={() => setConfirm(true)} data-testid="catalog-draft-delete">
+          Delete draft
+        </Button>
+      )}
+      {error && <p className="text-sm text-danger">{error}</p>}
+    </PanelSection>
   );
 }

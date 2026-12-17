@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,6 +13,8 @@ process.env.ARGUS_COMMUNITY_DRAFTS_DIR = drafts;
 const listRoute = await import("../src/app/api/catalog/drafts/route");
 const checkRoute = await import("../src/app/api/catalog/drafts/[id]/check/route");
 const sendRoute = await import("../src/app/api/catalog/drafts/[id]/send/route");
+const draftRoute = await import("../src/app/api/catalog/drafts/[id]/route");
+const { requiredRole } = await import("../src/lib/auth/roles");
 const { listReports } = await import("../src/services/reports/registry");
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
@@ -67,5 +69,22 @@ describe("report drafts API", () => {
     const noTenant = await send("users-without-manager", { to: "a@contoso.example" });
     expect(noTenant.status).toBe(400);
     expect((await noTenant.json()).error.message).toContain("Connect Microsoft 365");
+  });
+
+  test("deleting removes the draft's files, and only from the drafts folder", async () => {
+    const del = (id: string) =>
+      draftRoute.DELETE(new Request(`http://t/api/catalog/drafts/${id}`, { method: "DELETE" }), { params: Promise.resolve({ id }) });
+    writeFileSync(join(drafts, "to-delete.yaml"), "id: to-delete\n");
+    writeFileSync(join(drafts, "to-delete.md"), "# To delete\n");
+    const res = await del("to-delete");
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.files).toEqual(["to-delete.yaml", "to-delete.md"]);
+    expect(existsSync(join(drafts, "to-delete.yaml"))).toBe(false);
+    expect((await del("to-delete")).status).toBe(404);
+    expect((await del("../community-drafts/half-done")).status).toBe(404);
+    expect(existsSync(join(drafts, "half-done.yaml"))).toBe(true);
+    // Viewers can list drafts but not delete them.
+    expect(requiredRole("GET", "/api/catalog/drafts")).toBe("viewer");
+    expect(requiredRole("DELETE", "/api/catalog/drafts/x")).toBe("admin");
   });
 });
