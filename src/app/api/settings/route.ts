@@ -45,6 +45,12 @@ export async function PUT(req: Request) {
         detail: { actor: req.headers.get(USER_HEADER) ?? "unknown", entries: updated.protectedPrincipals, mode: updated.protectedMode },
       });
     }
+    const changed = Object.keys(patch).filter(
+      (k) => JSON.stringify(before[k as keyof typeof before]) !== JSON.stringify(updated[k as keyof typeof updated]),
+    );
+    if (changed.length) {
+      auditDao.record({ action: "settings.update", outcome: "success", detail: { actor: req.headers.get(USER_HEADER) ?? "unknown", changed } });
+    }
     if (patch.timezone !== undefined) rescheduleAll(); // ST-4: re-fire jobs in the new zone
     return ok(updated);
   } catch (err) {
