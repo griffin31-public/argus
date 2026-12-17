@@ -51,6 +51,7 @@ describe("database", () => {
         "drift_baselines",
         "drift_items",
         "drift_packs",
+        "ended_sessions",
         "execution_rows",
         "executions",
         "integrations",

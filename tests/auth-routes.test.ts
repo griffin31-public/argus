@@ -23,7 +23,8 @@ const loginRoute = await import("../src/app/api/auth/login/route");
 const logoutRoute = await import("../src/app/api/auth/logout/route");
 const passwordRoute = await import("../src/app/api/auth/password/route");
 const meRoute = await import("../src/app/api/auth/me/route");
-const { readSessionToken, SESSION_COOKIE } = await import("../src/lib/auth/access");
+const { readSessionToken, readSession, readCookie, SESSION_COOKIE } = await import("../src/lib/auth/access");
+const { resolveIdentity } = await import("../src/services/auth/identity");
 
 beforeAll(() => {
   runMigrations();
@@ -283,8 +284,23 @@ describe("account management", () => {
   });
 
   test("logout expires the cookie", async () => {
-    const cookie = ((await logoutRoute.POST()).headers.get("set-cookie") ?? "").toLowerCase();
+    const cookie = ((await logoutRoute.POST(post("/api/auth/logout", {}))).headers.get("set-cookie") ?? "").toLowerCase();
     expect(cookie).toContain(`${SESSION_COOKIE}=;`);
     expect(cookie).toContain("max-age=0");
+  });
+
+  test("logout ends the session on the server: the old cookie stops working", async () => {
+    const login = await loginRoute.POST(post("/api/auth/login", { username: "admin", password: "recovered password 2" }));
+    const token = decodeURIComponent((login.headers.get("set-cookie") ?? "").split(";")[0]!.split("=")[1] ?? "");
+    const session = (await readSession(MASTER, token))!;
+    expect(resolveIdentity(session.username, session.issuedAt)).not.toBeNull();
+
+    await logoutRoute.POST(post("/api/auth/logout", {}, { cookie: `${SESSION_COOKIE}=${encodeURIComponent(token)}` }));
+    expect(resolveIdentity(session.username, session.issuedAt)).toBeNull();
+    expect(auditDao.list(20).some((a) => a.action === "auth.logout" && a.detail.username === "admin")).toBe(true);
+  });
+
+  test("a malformed session cookie is no session, not an error", () => {
+    expect(readCookie(`${SESSION_COOKIE}=%`, SESSION_COOKIE)).toBeUndefined();
   });
 });

@@ -34,6 +34,16 @@ describe("sign-in throttling", () => {
   const attempt = (password: string, ip: string, now: number, user = "admin") =>
     accounts.verifyLogin(user, password, { ip, now });
 
+  test("parallel tries for one username are not all checked", async () => {
+    const results = await Promise.allSettled(
+      Array.from({ length: 40 }, (_, i) => attempt("wrong", `198.51.100.${i}`, t0)),
+    );
+    const checked = results.filter((r) => r.status === "rejected" && /incorrect/.test(String(r.reason)));
+    expect(checked.length).toBe(1);
+    // Once that check is done, the next try is checked again.
+    expect((await attempt(PW, "198.51.100.200", t0 + 10)).username).toBe("admin");
+  });
+
   test("delays grow per address + username and never become a hard lock", async () => {
     for (let i = 0; i < 3; i++) await expect(attempt("wrong", "203.0.113.1", t0 + i)).rejects.toThrow(/incorrect/);
     await expect(attempt(PW, "203.0.113.1", t0 + 500)).rejects.toThrow(/try again in 1 second/);

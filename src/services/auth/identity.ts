@@ -1,3 +1,4 @@
+import { endedSessionsDao } from "@/db/dao/ended-sessions";
 import { usersDao } from "@/db/dao/users";
 import type { User } from "@/db/schema";
 import { API_KEY_USER, API_TOKEN_USER, ROLE_HEADER } from "@/lib/auth/access";
@@ -27,6 +28,7 @@ export function resolveIdentity(name: string, issuedAt: number | null = null): I
   const user = usersDao.findByUsername(name);
   if (!user || user.disabledAt) return null;
   if (issuedAt !== null && issuedAt < sessionCutoff(user)) return null;
+  if (issuedAt !== null && endedSessionsDao.isEnded(user.username, issuedAt)) return null;
   return { username: user.username, role: user.role, mustChangePassword: user.mustChangePassword };
 }
 
