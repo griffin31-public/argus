@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { WorkloadIcon } from "@/components/icons";
 import { BarStatus, type BarTone } from "@/components/ui/bar-status";
 import { Notice } from "@/components/ui/notice";
-import { Button } from "@/components/ui/primitives";
+import { Button, Input, Label } from "@/components/ui/primitives";
 import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { TD, TH } from "@/components/ui/table";
 import type { CatalogDraft } from "@/lib/catalog-drafts";
@@ -219,7 +219,7 @@ function DraftPanel({ initial, folder, onClose }: { initial: CatalogDraft; folde
         </Notice>
       )}
 
-      {result && <CheckResult result={result} />}
+      {result && <CheckResult result={result} draftId={initial.id} />}
     </SidePanel>
   );
 }
@@ -233,7 +233,7 @@ function CountTile({ n, label, tone, testId }: { n: number; label: string; tone?
   );
 }
 
-function CheckResult({ result }: { result: LiveCheckResult }) {
+function CheckResult({ result, draftId }: { result: LiveCheckResult; draftId: string }) {
   const { counts } = result;
   // The report's first column names the row (a user, a guest, a device…).
   const nameColumn = result.columns[0];
@@ -305,6 +305,7 @@ function CheckResult({ result }: { result: LiveCheckResult }) {
           className="h-[36rem] w-full rounded-lg border border-border-subtle bg-white"
           data-testid="catalog-draft-email"
         />
+        <SendEmail draftId={draftId} />
       </PanelSection>
     </>
   );
@@ -335,5 +336,49 @@ function FixList({ text }: { text: string }) {
         {copied ? "Copied" : "Copy"}
       </Button>
     </div>
+  );
+}
+
+/** Send the email above to one address, marked [TEST], to see it in a real inbox. */
+function SendEmail({ draftId }: { draftId: string }) {
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ tone: "ok" | "danger"; text: string } | null>(null);
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setNote(null);
+    try {
+      const res = await fetch(`/api/catalog/drafts/${encodeURIComponent(draftId)}/send`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ to }),
+      });
+      const body = await res.json();
+      setNote(body.success ? { tone: "ok", text: `Sent to ${body.data.to}, marked [TEST].` } : { tone: "danger", text: body.error?.message ?? "Not sent." });
+    } catch {
+      setNote({ tone: "danger", text: "Argus could not be reached. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={send} className="space-y-2" data-testid="catalog-draft-send">
+      <Label htmlFor="draft-send-to">Send it to</Label>
+      <div className="flex gap-2">
+        <Input id="draft-send-to" type="email" required placeholder="you@company.com" value={to} onChange={(e) => setTo(e.target.value)} />
+        <Button type="submit" variant="solid" disabled={busy || !to.trim()} data-testid="catalog-draft-send-button">
+          {busy ? "Sending…" : "Send"}
+        </Button>
+      </div>
+      <p className="text-xs text-fg-muted">Checks the tenant again and sends that email once, with [TEST] in the subject.</p>
+      {note && (
+        <p className={cn("text-sm", note.tone === "ok" ? "text-success" : "text-danger")} role="status" data-testid="catalog-draft-send-note">
+          {note.text}
+        </p>
+      )}
+    </form>
   );
 }

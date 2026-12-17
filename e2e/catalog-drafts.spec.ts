@@ -92,6 +92,12 @@ test.describe("Catalog — report drafts", () => {
     await expect(rows).toContainText("createdDateTime is missing");
     await expect(panel.getByTestId("catalog-draft-email-subject")).toContainText("Guests invited in the last 7 days");
     await expect(panel.getByTestId("catalog-draft-email")).toHaveAttribute("sandbox", "");
+    await page.route("**/api/catalog/drafts/guests-invited-last-7-days/send", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, data: { sent: true, to: "dana@contoso.example" } }) }),
+    );
+    await panel.getByLabel("Send it to").fill("dana@contoso.example");
+    await panel.getByTestId("catalog-draft-send-button").click();
+    await expect(panel.getByTestId("catalog-draft-send-note")).toContainText("Sent to dana@contoso.example");
     await expect(panel.getByTestId("catalog-draft-check")).toHaveText("Check again");
   });
 });
