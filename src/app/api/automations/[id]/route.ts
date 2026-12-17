@@ -68,20 +68,28 @@ export async function PUT(req: Request, { params }: Ctx) {
     }
     const actor = actorFrom(req);
     const paramsChanged = patch.params !== undefined && JSON.stringify(patch.params) !== JSON.stringify(current.params);
+    // Another automation, or a higher cap on changes per run, is a new configuration too:
+    // it needs its own audit before it may change the tenant.
+    const typeChanged = patch.automationType !== undefined && patch.automationType !== current.automationType;
+    const capRaised = patch.maxActionsPerRun !== undefined && patch.maxActionsPerRun > current.maxActionsPerRun;
+    const configChanged = paramsChanged || typeChanged || capRaised;
 
     let notice: string | undefined;
     if (patch.mode === "enforce" && current.mode !== "enforce") {
       requireRole(req, "admin", "switch an automation to Enforce");
-      if (paramsChanged) {
+      if (configChanged) {
         throw new ValidationError("Save the new settings and run an audit before enabling enforce.");
       }
       assertEnforceAllowed(current, raw[ENFORCE_CONFIRM_FIELD]);
       recordEnforceDecision("automation.enforce_enabled", actor, { policyId: id, policyName: current.name });
-    } else if (paramsChanged && (patch.mode ?? current.mode) === "enforce") {
+    } else if (configChanged && (patch.mode ?? current.mode) === "enforce") {
       // A new configuration is always previewed before it changes anything.
       patch.mode = "audit";
       notice = "Settings changed, so this automation is back in audit mode. Run an audit, then enable enforce again.";
-      recordEnforceDecision("automation.enforce_disabled", actor, { policyId: id, reason: "params changed" });
+      recordEnforceDecision("automation.enforce_disabled", actor, {
+        policyId: id,
+        reason: typeChanged ? "automation changed" : capRaised ? "max changes per run raised" : "params changed",
+      });
     } else if (patch.mode === "audit" && current.mode === "enforce") {
       recordEnforceDecision("automation.enforce_disabled", actor, { policyId: id, policyName: current.name });
     }

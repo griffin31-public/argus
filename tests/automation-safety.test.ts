@@ -112,6 +112,26 @@ describe("switching to enforce", () => {
     expect(body.data.notice).toMatch(/back in audit mode/);
   });
 
+  test("switching an enforcing policy to another automation puts it back into audit mode", async () => {
+    const p = makePolicy("enforce");
+    const other = listAutomations().find((a) => a.id !== def.id)!;
+    const res = await policyRoute.PUT(req("PUT", { automationType: other.id }), ctx(p.id));
+    const body = await res.json();
+    expect(body.data.automationType).toBe(other.id);
+    expect(body.data.mode).toBe("audit");
+    // An enforce run now needs a new audit and confirmation.
+    expect((await runRoute.POST(req("POST", { mode: "enforce" }), ctx(p.id))).status).toBe(400);
+  });
+
+  test("raising max changes per run of an enforcing policy puts it back into audit mode; lowering it does not", async () => {
+    const p = makePolicy("enforce");
+    const lower = await (await policyRoute.PUT(req("PUT", { maxActionsPerRun: 5 }), ctx(p.id))).json();
+    expect(lower.data.mode).toBe("enforce");
+    const raise = await (await policyRoute.PUT(req("PUT", { maxActionsPerRun: 500 }), ctx(p.id))).json();
+    expect(raise.data.mode).toBe("audit");
+    expect(raise.data.notice).toMatch(/back in audit mode/);
+  });
+
   test("Pause and Resume keep the audit; a settings change voids it", async () => {
     const p = makePolicy();
     addRun(p.id, "audit", "success", p.updatedAt);
