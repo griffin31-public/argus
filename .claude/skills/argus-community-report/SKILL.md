@@ -31,9 +31,27 @@ If the idea can't be done within these rules (needs a write, a new permission, s
 
 ## Workflow
 
-### 1. Pin down the idea
+### 0. Know what Argus already has
 
-Write one sentence: *what* it lists, *who* should act, and *when* it should alert. Decide:
+Before discussing the idea, read what exists, so you can recommend instead of only transcribing:
+
+- `docs/04-Guides/report-catalog.md`: every built-in report by area (Identity, Exchange, SharePoint, Devices, ...), with its id and the question it answers.
+- `community-reports/*.yaml`: the community reports (`title` and `summary` say what each covers).
+- Open report ideas, if `gh` works here: `gh issue list --label "report idea" --state open`. An idea someone already asked for is a good one to build.
+
+Use this in two ways. When the user's idea overlaps a report, say which one, what it already covers and what it doesn't. Then help them choose: drop it, narrow it to the gap, or suggest a change to the existing report in an issue. Names can mislead, so compare what each report answers, not just titles (`inactive-guest-users` already covers guests who haven't signed in for 90 days). When the user has no idea yet, or asks what would be worth building, suggest two or three gaps. Good gaps are an area with few reports, a question an admin asks often that no report answers, or an open report idea. Each must fit the safety rules below: one Graph GET with permissions Argus already holds.
+
+### 1. Pin down the idea with the five questions
+
+The pull request template asks five questions, and maintainers judge the report by the answers. Ask them now, before any YAML, because they decide what you build: who receives it becomes `recipient`, what they do becomes `nextAction`, when Argus stays silent becomes the alert rule. Use the user's own words; offer a suggestion when they're unsure, but don't answer for them.
+
+1. What real problem does this solve?
+2. Who should receive it? (identity admins, security, helpdesk, IT operations or management)
+3. What should that person do when they get it?
+4. When should Argus stay silent?
+5. Why isn't an existing report enough? You already know the catalog from step 0, so name the closest report and help the user say what this one adds.
+
+Keep the answers: the submit step reuses them. Then decide:
 
 - `id`: 3–49 chars, lowercase-with-dashes (e.g. `stale-guest-accounts`).
 - The Graph path, and the property you filter on.
@@ -59,8 +77,9 @@ This creates `community-reports/<id>.yaml` and `<id>.md` with TODOs.
 ### 4. Fill in the YAML
 
 - `author`: the contributor's GitHub handle (`@handle`), not the placeholder.
-- `recipient`: who acts on it (`identity-admins`, `security`, `helpdesk`, `it-operations`, `management`). Ask the user; it is the answer to "Who should receive it?".
-- `nextAction`: one sentence on what the recipient does for each row. `{{field}}` may name a column field. `report:new` leaves a TODO here, and `report:test` fails until it is replaced.
+- `recipient`: the answer to question 2, as one of `identity-admins`, `security`, `helpdesk`, `it-operations`, `management`.
+- `nextAction`: the answer to question 3 as one sentence about one row, e.g. `Confirm with the person who invited {{displayName}} that the guest is expected`. `{{field}}` must be a column field. `report:new` leaves a TODO here, and `report:test` fails until it is replaced.
+- `rule`: from question 4. "Silent when nothing new" is `new_items`; "silent when there are none" is `count_gt` with `threshold: 0`.
 - `argus`: leave what `report:new` wrote (the oldest Argus that can run the report).
 - `permissions`: the one least-privileged read scope that matches `graph.path`.
 - `graph.select`: only the fields you show or check. Keep it small.
@@ -113,14 +132,14 @@ If the user runs Argus with Microsoft 365 connected, copy the two files into its
 
 ### 6c. Review it like a maintainer would
 
-Before you offer to submit, go through the review standard at the end of `.github/PULL_REQUEST_TEMPLATE.md` point by point, critically, as the maintainer reviewing it would. For each point say pass or fail in one line, with the reason. Fix what you can (narrow `graph.select`, a vague `nextAction`, fix steps that change the tenant through a script, a real-looking domain in the fixture). Tell the user plainly when the idea itself fails a point, e.g. an existing report already covers it, instead of submitting anyway.
+Before you offer to submit, go through the review standard at the end of `.github/PULL_REQUEST_TEMPLATE.md` point by point, critically, as the maintainer reviewing it would. A report that reaches review with an obvious miss costs the contributor a round trip, so be the stricter reader now. For each point say pass or fail in one line, with the reason. Fix what you can (narrow `graph.select`, a vague `nextAction`, fix steps that change the tenant through a script, a real-looking domain in the fixture). Tell the user plainly when the idea itself fails a point, e.g. an existing report already covers it, instead of submitting anyway.
 
 ### 7. Submit
 
 Only when the user asks to submit. Never push to `dev` or `main` yourself.
 
 1. Run `bun run report:test <id>` and `bun run plugin:validate`. Both must pass; keep the test counts `report:test` printed.
-2. Ask the user the template's five questions and use their words. Don't make up answers. Question 2 must agree with `recipient`.
+2. Reuse the five answers from step 1, in the user's words. Ask for any that are still missing; don't make them up, because maintainers read them as the contributor's own case for the report. Answer 2 must agree with `recipient`, and answer 3 with `nextAction`. Check answer 5 against the catalog again: the user may have compared with one report and missed another. If a report already covers the idea, stop and say so; "submit" was asked before anyone knew.
 3. If the user ran **Check on live data**, ask for its three counts and use them with "Data: live tenant". Counts only: never names, addresses, IDs or domains from their tenant. Otherwise use the `report:test` counts with "Data: fictional fixture".
 4. Branch from `dev`: `git fetch origin dev && git switch -c report/<id> origin/dev`. Without write access, fork first (`gh repo fork --remote`) and push to the fork.
 5. Commit only the two files, signed off: `git add community-reports/<id>.yaml community-reports/<id>.md && git commit -s -m "feat(reports): add <id> community report"`. Add `docs/04-Guides/report-catalog.md` only if `bun run docs:catalog:check` asks for it. `.report-test/` is ignored; don't commit it.

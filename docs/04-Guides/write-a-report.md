@@ -193,6 +193,11 @@ I want an Argus community report that: <describe what it should find, e.g. "list
 app registrations whose owners are all disabled users">.
 
 Rules (follow exactly):
+- First read docs/04-Guides/report-catalog.md and community-reports/ and tell me
+  which existing report is closest to my idea, or suggest gaps if I have no idea yet.
+- Before writing anything, ask me the five questions from
+  .github/PULL_REQUEST_TEMPLATE.md and use my answers; don't guess them. If an
+  existing report already covers my idea, tell me instead of building it.
 - If you can load skills, use the argus-community-report skill in .claude/skills/.
 - Read docs/04-Guides/write-a-report.md and the two examples in community-reports/.
 - Create exactly two files: community-reports/<id>.yaml and community-reports/<id>.md.
@@ -207,11 +212,15 @@ Rules (follow exactly):
   Include at least one row that should be filtered out, to prove the rule works.
 - The .md has the headings "## What it finds", "## Why it matters", "## How to fix".
   "How to fix" gives admin-portal steps only.
-- Set `recipient` and `nextAction`: who acts on it, and what they do for each row.
+- Set `recipient` and `nextAction` from my answers: who acts on it, and what they
+  do for each row.
 - Run `bun run report:test <id>` and `bun run plugin:validate` and fix every error
   until both pass. Show me the report:test output.
-- Then open the pull request to `dev` with the template filled in, using the test
-  counts report:test printed. Ask me the five questions; don't guess the answers.
+- Check it against the template's review standard, point by point, and tell me
+  what fails.
+- When I say submit: branch from dev, commit only the two files (git commit -s),
+  fill in the template with my five answers and the test counts report:test
+  printed, show me the body, and open the pull request to dev only after I say yes.
 ```
 
 ---
