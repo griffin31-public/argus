@@ -2,12 +2,15 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import type { ConditionalRules } from "@/db/schema";
+import { compareSemver } from "@/services/update/releases";
+import pkg from "../../package.json";
 import type { PluginIconKey, ReportPlugin } from "@/services/reports/types";
 import { PLUGIN_API_VERSION } from "./sdk";
 import { isAllowedReadOnlyPermission } from "./security";
 import type { QuarantinedPlugin } from "./declarative";
 import { buildGraphPath, resolveDateTokens, type Condition } from "./tools";
 import { buildReportRuntime, type ReportPipeline } from "./yaml-reports";
+import { locateYamlLine } from "./yaml-line-locator";
 
 /**
  * Community reports (`community-reports/<id>.yaml` + `<id>.md`).
@@ -92,6 +95,12 @@ export function checkPathPermissions(path: string, permissions: readonly string[
 }
 
 const GITHUB_HANDLE_RE = /^@[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+
+/** Who a report is for (`recipient`): a role, never an address. */
+export const REPORT_RECIPIENTS = ["identity-admins", "security", "helpdesk", "it-operations", "management"] as const;
+
+/** `{{field}}` placeholders in `nextAction`. */
+const NEXT_ACTION_TOKEN_RE = /\{\{\s*([^}]*?)\s*\}\}/g;
 const FIELD_RE = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/;
 
 const columnSchema = z.union([
@@ -183,6 +192,16 @@ export const communityReportSchema = z
       .default({ when: "count_gt", threshold: 0 }),
     schedule: z.enum(["hourly", "daily", "weekly"]).default("weekly"),
     tags: z.array(z.string().min(1).max(32)).max(8).optional(),
+    argus: z
+      .string()
+      .regex(/^>=\d+\.\d+\.\d+$/, 'argus must be the oldest Argus that can run the report, e.g. ">=0.9.0"')
+      .optional(),
+    recipient: z.enum(REPORT_RECIPIENTS).optional(),
+    nextAction: z.string().min(3).max(200).optional(),
+    contributors: z
+      .array(z.string().regex(GITHUB_HANDLE_RE, "contributors must be GitHub handles starting with @, e.g. @octocat"))
+      .max(10)
+      .optional(),
     maturity: z.enum(["stable", "preview"]).default("preview"),
     fixture: z
       .object({
@@ -198,6 +217,19 @@ export const communityReportSchema = z
     }
     if (spec.rule.when === "new_items" && !spec.rowKey) {
       ctx.addIssue({ code: "custom", path: ["rowKey"], message: "rule `new_items` needs a rowKey (usually id) to tell rows apart" });
+    }
+    for (const [, token] of spec.nextAction?.matchAll(NEXT_ACTION_TOKEN_RE) ?? []) {
+      if (!fields.includes(token)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["nextAction"],
+          message: `{{${token}}} is not one of the report's columns; use one of: ${fields.join(", ")}`,
+        });
+      }
+    }
+    const handles = (spec.contributors ?? []).map((h) => h.toLowerCase());
+    if (new Set(handles).size !== handles.length) {
+      ctx.addIssue({ code: "custom", path: ["contributors"], message: "contributors lists the same handle twice" });
     }
   });
 
@@ -289,11 +321,9 @@ export function buildCommunityPlugin(
   };
 }
 
-/** Problems with a `<id>.md` companion doc (missing file or required headings). */
-export function checkCommunityDoc(docPath: string): string[] {
-  if (!existsSync(docPath)) return [`missing ${docPath.split("/").pop()} (every report needs a .md: what it finds, why, how to fix)`];
-  const md = readFileSync(docPath, "utf8");
-  const name = docPath.split("/").pop();
+/** Problems with a `<id>.md` companion doc (`md` null = missing file, or required headings missing). */
+export function checkCommunityDoc(name: string, md: string | null): string[] {
+  if (md === null) return [`missing ${name} (every report needs a .md: what it finds, why, how to fix)`];
   const errors = REQUIRED_DOC_HEADINGS.filter((h) => !md.includes(h)).map((h) => `${name}: missing heading "${h}"`);
   if (/\bTODO\b/.test(md)) errors.push(`${name}: still contains TODO`);
   return errors;
@@ -305,18 +335,113 @@ function parseYaml(raw: string): unknown {
   throw new Error("YAML parsing requires Bun runtime");
 }
 
+/** One problem with a report's files: what to change, and where when known. */
+export interface ReportProblem {
+  /** Dotted path in the YAML, e.g. `graph.filter` or `columns.2.field`. */
+  path?: string;
+  /** 1-based line in the YAML the path starts on. */
+  line?: number;
+  message: string;
+}
+
+/** "Line 14, graph.filter: can't contain & # or ?" */
+export function formatProblem(p: ReportProblem): string {
+  if (p.line && p.path) return `Line ${p.line}, ${p.path}: ${p.message}`;
+  return p.path ? `${p.path}: ${p.message}` : p.message;
+}
+
+/**
+ * Every per-file check a community report must pass, on the file texts: the
+ * minimum Argus version, automation-like keys, the strict schema, the file
+ * name, read-only scopes from the Reporting app's list, Graph path rules and
+ * the `.md`. The loader uses it, and anything else that accepts report files
+ * must too, so the checks never drift apart.
+ *
+ * @param stem the file name without `.yaml`, which must equal the id.
+ * @param md the `.md` text, or null when there is none.
+ * @param allowedScopes the Reporting app's read list (scopes the built-in reports already use).
+ * @param appVersion the running Argus version (package.json).
+ */
+export function validateReportFiles(input: {
+  stem: string;
+  yaml: string;
+  md: string | null;
+  allowedScopes: ReadonlySet<string>;
+  appVersion?: string;
+}): { spec?: CommunityReportSpec; problems: ReportProblem[] } {
+  const { stem, yaml, md, allowedScopes, appVersion = pkg.version } = input;
+  const at = (path: PropertyKey[], message: string): ReportProblem => ({
+    path: path.map(String).join(".") || "report",
+    line: locateYamlLine(yaml, path),
+    message,
+  });
+
+  let raw: unknown;
+  try {
+    raw = parseYaml(yaml);
+  } catch (err) {
+    return { problems: [{ message: `not valid YAML: ${err instanceof Error ? err.message : String(err)}` }] };
+  }
+  const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : undefined;
+
+  // Before the strict parse: a report written for a newer Argus may use fields this one doesn't know.
+  const needs = typeof obj?.argus === "string" ? /^>=(\d+\.\d+\.\d+)$/.exec(obj.argus)?.[1] : undefined;
+  if (needs && compareSemver(`v${needs}`, `v${appVersion}`) > 0) {
+    return { problems: [at(["argus"], `needs Argus ${needs} or later (this is ${appVersion})`)] };
+  }
+
+  const problems: ReportProblem[] = [];
+  for (const k of Object.keys(obj ?? {})) {
+    if (FORBIDDEN_KEYS.includes(k.toLowerCase())) {
+      problems.push(at([k], `"${k}" is not allowed: community YAML reports are read-only and can never define an automation`));
+    }
+  }
+  const parsed = communityReportSchema.safeParse(raw);
+  if (!parsed.success) {
+    problems.push(...parsed.error.issues.map((i) => at(i.path, i.message)));
+    return { problems };
+  }
+  const spec = parsed.data;
+  if (spec.id !== stem) problems.push(at(["id"], `file name must be ${spec.id}.yaml (matches id)`));
+  spec.permissions.forEach((scope, i) => {
+    if (!isAllowedReadOnlyPermission(scope)) {
+      problems.push(
+        at(
+          ["permissions", i],
+          `permission "${scope}" is not allowed: use a read-only application permission name like User.Read.All (no Write/ReadWrite, no delegated-only names)`,
+        ),
+      );
+    } else if (!allowedScopes.has(scope)) {
+      problems.push(
+        at(
+          ["permissions", i],
+          `permission "${scope}" is not in the Reporting app's read list — use one the app already has, or ask a maintainer to add it`,
+        ),
+      );
+    }
+  });
+  problems.push(...checkPathPermissions(spec.graph.path, spec.permissions).map((m) => at(["graph", "path"], m)));
+  if (spec.author === "@your-github-handle") problems.push(at(["author"], "set your own GitHub handle"));
+  if (/\bTODO\b/.test(`${spec.title} ${spec.summary}`)) problems.push({ message: "title/summary still contain TODO" });
+  const keys = columnKeys(spec);
+  if (new Set(keys).size !== keys.length) problems.push(at(["columns"], "columns must have unique names/labels"));
+  problems.push(...checkCommunityDoc(`${stem}.md`, md).map((message) => ({ message })));
+  return { spec, problems };
+}
+
 /**
  * Load every `community-reports/*.yaml`. Anything invalid — schema errors,
  * a permission outside the Reporting app's read list, a missing or incomplete
- * `.md`, a file name that is not `<id>.yaml`, or any automation-like key — is
- * quarantined (and fails `plugin:validate`) instead of being registered.
+ * `.md`, a file name that is not `<id>.yaml`, any automation-like key, or a
+ * newer minimum Argus version — is quarantined (and fails `plugin:validate`)
+ * instead of being registered. The checks are `validateReportFiles`.
  *
  * @param allowedScopes the Reporting app's read list (scopes the built-in reports already use).
  */
 export function loadCommunityReports(
   allowedScopes: ReadonlySet<string>,
   dirOverride?: string,
-  opts: { now?: () => Date } = {},
+  opts: { now?: () => Date; appVersion?: string } = {},
 ): { entries: CommunityReportEntry[]; quarantined: QuarantinedPlugin[] } {
   const dir = dirOverride ?? process.env.ARGUS_COMMUNITY_REPORTS_DIR ?? COMMUNITY_REPORTS_DIR;
   if (!existsSync(dir)) return { entries: [], quarantined: [] };
@@ -329,48 +454,21 @@ export function loadCommunityReports(
     if (!lower.endsWith(".yaml") && !lower.endsWith(".yml")) continue;
     const file = join(dir, name);
     const stem = name.replace(/\.ya?ml$/i, "");
+    const docFile = join(dir, `${stem}.md`);
     try {
-      const raw = parseYaml(readFileSync(file, "utf8"));
-      const errors: string[] = [];
-      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
-        for (const k of Object.keys(raw)) {
-          if (FORBIDDEN_KEYS.includes(k.toLowerCase())) {
-            errors.push(`"${k}" is not allowed: community YAML reports are read-only and can never define an automation`);
-          }
-        }
-      }
-      const parsed = communityReportSchema.safeParse(raw);
-      if (!parsed.success) {
-        errors.push(...parsed.error.issues.map((i) => `${i.path.join(".") || "report"}: ${i.message}`));
-        quarantined.push({ id: stem, file, errors });
-        continue;
-      }
-      const spec = parsed.data;
-      if (spec.id !== stem) errors.push(`file name must be ${spec.id}.yaml (matches id)`);
-      for (const scope of spec.permissions) {
-        if (!isAllowedReadOnlyPermission(scope)) {
-          errors.push(
-            `permission "${scope}" is not allowed: use a read-only application permission name like User.Read.All (no Write/ReadWrite, no delegated-only names)`,
-          );
-        } else if (!allowedScopes.has(scope)) {
-          errors.push(
-            `permission "${scope}" is not in the Reporting app's read list — use one the app already has, or ask a maintainer to add it`,
-          );
-        }
-      }
-      errors.push(...checkPathPermissions(spec.graph.path, spec.permissions));
-      if (spec.author === "@your-github-handle") errors.push("author: set your own GitHub handle");
-      if (/\bTODO\b/.test(`${spec.title} ${spec.summary}`)) errors.push("title/summary still contain TODO");
-      const keys = columnKeys(spec);
-      if (new Set(keys).size !== keys.length) errors.push("columns must have unique names/labels");
-      const docFile = join(dir, `${stem}.md`);
-      errors.push(...checkCommunityDoc(docFile));
-      if (errors.length > 0) {
-        quarantined.push({ id: spec.id, file, errors });
+      const { spec, problems } = validateReportFiles({
+        stem,
+        yaml: readFileSync(file, "utf8"),
+        md: existsSync(docFile) ? readFileSync(docFile, "utf8") : null,
+        allowedScopes,
+        appVersion: opts.appVersion,
+      });
+      if (!spec || problems.length > 0) {
+        quarantined.push({ id: spec?.id ?? stem, file, errors: problems.map(formatProblem) });
         continue;
       }
       const plugin = buildCommunityPlugin(spec, { now: opts.now, docsPath: `community-reports/${stem}.md` });
-      entries.push({ plugin, spec, file, docFile, columns: keys });
+      entries.push({ plugin, spec, file, docFile, columns: columnKeys(spec) });
     } catch (err) {
       quarantined.push({ id: stem, file, errors: [err instanceof Error ? err.message : String(err)] });
     }

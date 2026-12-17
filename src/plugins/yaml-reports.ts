@@ -14,6 +14,7 @@ import {
   computeValue,
   conditionSchema,
   deriveFields,
+  explainCondition,
   FIELD_PATH_RE,
   getField,
   graphFromParamsSchema,
@@ -436,10 +437,7 @@ export function buildReportRuntime(
     summarize(input): ReportSummary {
       const at = now();
       const env: ValueEnv = { now: at, tables };
-      let rows = spec.unpivot ? unpivotRows(input, spec.unpivot) : input;
-      if (spec.keep) rows = rows.filter((r) => matchesAll(r, spec.keep, at));
-      if (spec.unnest) rows = unnestRows(rows, spec.unnest);
-      if (spec.derive) rows = rows.map((r) => deriveFields(spec.derive, r, env));
+      const rows = prepareRows(spec, input, env);
       const matched = rows.filter((r) => matchesAll(r, spec.where, at));
       const variables = computeStats(spec.stats, { all: rows, matched, input }, [], at);
       // A count variable holding a non-numeric marker (e.g. "unavailable" when no evidence
@@ -462,6 +460,60 @@ export function buildReportRuntime(
     },
     ...(spec.rowKey ? { rowKey: (row: Record<string, string | number>) => renderTemplate(spec.rowKey!, row) } : {}),
   };
+}
+
+/** The rows `where` sees: the fetched rows after unpivot, keep, unnest and derive. */
+function prepareRows(spec: ReportPipeline, input: Row[], env: ValueEnv): Row[] {
+  let rows = spec.unpivot ? unpivotRows(input, spec.unpivot) : input;
+  if (spec.keep) rows = rows.filter((r) => matchesAll(r, spec.keep, env.now));
+  if (spec.unnest) rows = unnestRows(rows, spec.unnest);
+  if (spec.derive) rows = rows.map((r) => deriveFields(spec.derive, r, env));
+  return rows;
+}
+
+export interface ExplainedRow {
+  row: Row;
+  status: "included" | "excluded" | "uncertain";
+  /** Plain words: why it is in, or the first test that left it out, or which values are missing. */
+  reason: string;
+  /** Fields with no value, when `uncertain`. */
+  missing: string[];
+}
+
+/**
+ * Explain every row against the report's `where` tests, with the same steps
+ * `summarize` runs first. A row is included when every test passes; excluded
+ * with the first test that clearly fails; uncertain when nothing clearly fails
+ * but a test needs a value the row doesn't have (a real run leaves those rows
+ * out without saying so). Included always equals what a real run matches.
+ *
+ * Pass the report's own `summarize(input)` as `summary` to check that: when
+ * the report counts matched rows, a different count throws instead of
+ * showing an explanation that disagrees with a real run.
+ */
+export function explainRows(
+  spec: ReportPipeline,
+  input: Row[],
+  opts: { now?: Date; summary?: ReportSummary } = {},
+): ExplainedRow[] {
+  const at = opts.now ?? new Date();
+  const rows = prepareRows(spec, input, { now: at, tables: spec.tables ?? {} });
+  const explained = rows.map((row): ExplainedRow => {
+    const tests = (spec.where ?? []).map((c) => explainCondition(row, c, at));
+    const failed = tests.find((t) => t.result === "fail");
+    if (failed) return { row, status: "excluded", reason: failed.reason, missing: [] };
+    const unsure = tests.filter((t) => t.result === "uncertain");
+    if (unsure.length > 0) {
+      const missing = [...new Set(unsure.flatMap((t) => t.missing))];
+      return { row, status: "uncertain", reason: `${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} missing`, missing };
+    }
+    return { row, status: "included", reason: tests.map((t) => t.reason).join("; ") || "No tests: every row is included", missing: [] };
+  });
+  const included = explained.filter((r) => r.status === "included").length;
+  if (opts.summary && (spec.count ?? "matched") === "matched" && opts.summary.count !== included) {
+    throw new Error(`Row explanations disagree with the report: ${included} included, but the report counts ${opts.summary.count}`);
+  }
+  return explained;
 }
 
 /** Compile a validated spec into a normal catalog report. `now` is injectable for tests. */

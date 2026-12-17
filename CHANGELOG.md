@@ -6,6 +6,14 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.8.1] — 2026-12-15
+
+### Fixed
+
+- **Runs of removed reports and automations** are refused at once with the reason, instead of being queued and failing later. A new policy or an approved AI suggestion for a removed automation now says it was removed, not "Unknown catalog automation".
+- **A job whose report was removed** shows why in its panel and no longer offers Run now, Test-send, Resume or Duplicate, which could only fail. Delete stays.
+- **`./install.sh doctor`** says which check failed (for example the Docker Compose configuration or the Git checkout) instead of always blaming Docker Compose, Git and jq, prints usage for a wrong option, names a missing tool, and says up front that it supports Linux hosts only.
+
 ## [0.8.0] — 2026-12-15
 
 ### Changed

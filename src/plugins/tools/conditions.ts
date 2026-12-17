@@ -217,3 +217,110 @@ export function testCondition(row: Row, c: Condition, now: Date, ctx: FieldConte
 export function matchesAll(row: Row, conditions: readonly Condition[] | undefined, now: Date, ctx: FieldContext = {}): boolean {
   return (conditions ?? []).every((c) => testCondition(row, c, now, ctx));
 }
+
+/** Why one row passed or failed one test. `uncertain`: it failed only because a value the test needs is missing. */
+export interface ConditionExplanation {
+  result: "pass" | "fail" | "uncertain";
+  reason: string;
+  /** Fields with no value, when `uncertain`. */
+  missing: string[];
+}
+
+const missingValue = (v: unknown) => v === null || v === undefined || v === "";
+
+function show(v: unknown): string {
+  const text = Array.isArray(v) ? v.map((x) => String(x)).join(", ") : typeof v === "string" ? `"${v}"` : String(v);
+  return text.length > 60 ? `${text.slice(0, 57)}...` : text;
+}
+
+const list = (xs: readonly unknown[]) => xs.map(show).join(", ");
+
+/** Plain words for one leaf test and the value it saw. */
+function describe(c: Condition, f: string, v: unknown, pass: boolean, row: Row, now: Date, ctx: FieldContext): string {
+  const is = missingValue(v) ? `${f} is missing` : `${f} is ${show(v)}`;
+  if (c.equals !== undefined) return pass ? is : `${is}, not ${show(c.equals)}`;
+  if (c.notEquals !== undefined) return pass ? `${is}, not ${show(c.notEquals)}` : is;
+  if (c.in) return pass ? is : `${is}, not one of ${list(c.in)}`;
+  if (c.notIn) return pass ? `${is}, not one of ${list(c.notIn)}` : is;
+  if (c.inList !== undefined) return pass ? `${is}, which is in ${c.inList}` : `${is}, which is not in ${c.inList}`;
+  if (c.notInList !== undefined) return pass ? `${is}, which is not in ${c.notInList}` : `${is}, which is in ${c.notInList}`;
+  if (c.sameAs !== undefined) return pass ? `${f} is the same as ${c.sameAs}` : `${f} differs from ${c.sameAs}`;
+  if (c.notSameAs !== undefined) return pass ? `${f} differs from ${c.notSameAs}` : `${f} is the same as ${c.notSameAs}`;
+  if (c.isEmpty) return pass ? `${f} is empty` : `${f} is set`;
+  if (c.notEmpty) return pass ? `${f} is set` : `${f} is empty`;
+  if (c.exists) return pass ? `${f} is set` : `${f} is missing`;
+  if (c.versionBelow !== undefined) {
+    const min = getField(row, c.versionBelow, ctx);
+    return `${is}, ${pass ? "below" : "not below"} ${show(min)}`;
+  }
+  if (c.truthy || c.falsy) return is;
+  if (c.contains !== undefined) return `${f} ${pass ? "contains" : "doesn't contain"} ${show(c.contains)}`;
+  if (c.notContains !== undefined) return `${f} ${pass ? "doesn't contain" : "contains"} ${show(c.notContains)}`;
+  if (c.matches !== undefined) return `${f} ${pass ? "matches" : "doesn't match"} /${c.matches}/`;
+  if (c.notMatches !== undefined) return `${f} ${pass ? "doesn't match" : "matches"} /${c.notMatches}/`;
+  const numeric: [keyof Condition, string, string][] = [
+    ["greaterThan", "over", "not over"],
+    ["atLeast", "at least", "under"],
+    ["lessThan", "under", "not under"],
+    ["atMost", "at most", "over"],
+  ];
+  for (const [k, yes, no] of numeric) {
+    const t = c[k] as number | string | undefined;
+    if (t !== undefined) return `${is}, ${pass ? yes : no} ${typeof t === "number" ? t : show(getField(row, t, ctx))}`;
+  }
+  if (missingValue(v)) return `${f} is missing (counted as a match)`;
+  const t = typeof v === "string" ? Date.parse(v) : Number.NaN;
+  if (Number.isNaN(t)) return `${f} is not a date`;
+  const days = Math.floor((now.getTime() - t) / DAY_MS);
+  const ago = `${f} was ${days} day${days === 1 ? "" : "s"} ago`;
+  if (c.withinDays !== undefined) return `${ago} (${pass ? "within" : "more than"} ${c.withinDays})`;
+  if (c.olderThanDays !== undefined) return `${ago} (${pass ? `${c.olderThanDays} or more` : `under ${c.olderThanDays}`})`;
+  return `${ago} (${pass ? `over ${c.moreThanDays}` : `${c.moreThanDays} or less`})`;
+}
+
+/** Fields a leaf test reads besides its own value (the other side of a comparison). */
+function otherFields(c: Condition): string[] {
+  const targets = [c.inList, c.notInList, c.sameAs, c.notSameAs, c.versionBelow];
+  for (const k of ["greaterThan", "atLeast", "lessThan", "atMost"] as const) {
+    if (typeof c[k] === "string") targets.push(c[k] as string);
+  }
+  return targets.filter((t): t is string => t !== undefined);
+}
+
+/** Tests where a missing value is itself the answer, never a reason to be unsure. */
+const answersMissing = (c: Condition) => Boolean(c.isEmpty || c.notEmpty || c.exists || c.falsy || c.orMissing);
+
+/**
+ * `testCondition` with its reason. The result always agrees with
+ * `testCondition` (pass = true); a failure is `uncertain` instead of `fail`
+ * when the row has no value for a field the test needs.
+ */
+export function explainCondition(row: Row, c: Condition, now: Date, ctx: FieldContext = {}): ConditionExplanation {
+  const pass = testCondition(row, c, now, ctx);
+  if (c.any || c.all) {
+    const parts = (c.any ?? c.all)!.map((x) => explainCondition(row, x, now, ctx));
+    if (c.all) {
+      if (pass) return { result: "pass", reason: parts.map((p) => p.reason).join("; "), missing: [] };
+      const failed = parts.find((p) => p.result === "fail");
+      if (failed) return failed;
+    } else {
+      if (pass) return parts.find((p) => p.result === "pass")!;
+      if (!parts.some((p) => p.result === "uncertain")) {
+        return { result: "fail", reason: parts.map((p) => p.reason).join("; "), missing: [] };
+      }
+    }
+    const unsure = parts.filter((p) => p.result === "uncertain");
+    return { result: "uncertain", reason: unsure.map((p) => p.reason).join("; "), missing: [...new Set(unsure.flatMap((p) => p.missing))] };
+  }
+
+  const name = c.fields ? c.fields.join(" or ") : c.field!;
+  const v = c.fields ? coalesce(row, c.fields, ctx) : getField(row, c.field!, ctx);
+  if (!pass && !answersMissing(c)) {
+    const missing = [
+      ...(missingValue(v) ? (c.fields ?? [c.field!]) : []),
+      ...otherFields(c).filter((f) => missingValue(getField(row, f, ctx))),
+    ];
+    if (missing.length > 0) return { result: "uncertain", reason: `${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} missing`, missing };
+  }
+  return { result: pass ? "pass" : "fail", reason: describe(c, name, v, pass, row, now, ctx), missing: [] };
+}

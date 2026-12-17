@@ -126,7 +126,7 @@ jq -er --arg k "$key" 'if has($k) then .[$k] // empty else error("unexpected") e
     expect(p.stdout.toString() + p.stderr.toString()).not.toContain(secret);
     return { code: p.exitCode, stdout: p.stdout.toString(), stderr: p.stderr.toString() };
   }
-  return { doctor, root, unit, replies, web, config, rows, calls };
+  return { doctor, root, home, unit, replies, web, config, rows, calls };
 }
 
 test("doctor observes one healthy installation without editing it", () => {
@@ -164,6 +164,7 @@ test("doctor blocks a dirty checkout on both paths and never prints filenames", 
   const failed = doctor();
   expect(failed.code).toBe(65);
   expect(failed.stdout).toBe("");
+  expect(failed.stderr).toContain("could not read the Git checkout");
 });
 
 test("doctor rejects duplicate and foreign identities and ignores other projects' workers", () => {
@@ -255,8 +256,12 @@ test("external layouts are diagnostic only, with an explicit owner-only JSON pro
   expect(result.code).toBe(2);
   expect(JSON.parse(result.stdout).blockers).toContain("manual");
   writeFileSync(profile, JSON.stringify({ ...spec, extra: "invalid" }));
-  expect(doctor("--profile", profile).code).toBe(64);
-  expect(doctor("--unknown").code).toBe(64);
+  const invalid = doctor("--profile", profile);
+  expect(invalid.code).toBe(64);
+  expect(invalid.stderr).toContain("must be JSON with exactly");
+  const unknown = doctor("--unknown");
+  expect(unknown.code).toBe(64);
+  expect(unknown.stderr).toContain("Usage: ./install.sh doctor");
 });
 test("inspection failures never expose tool output or allow a false positive", () => {
   const { replies, doctor } = fixture();
@@ -264,6 +269,16 @@ test("inspection failures never expose tool output or allow a false positive", (
   const result = doctor();
   expect(result.code).toBe(65);
   expect(result.stdout).toBe("");
+  expect(result.stderr).toContain("could not read the Docker Compose configuration");
+});
+
+test("doctor says it supports Linux only instead of failing later on another OS", () => {
+  const { home, doctor } = fixture();
+  writeFileSync(join(home, "uname"), "#!/bin/bash\necho Darwin\n", { mode: 0o700 });
+  const result = doctor();
+  expect(result.code).toBe(69);
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toContain("supports Linux hosts only (this host: Darwin)");
 });
 
 test("readiness modes: systemd is optional, unrelated literal names cannot select a worker", () => {

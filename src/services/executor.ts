@@ -5,18 +5,18 @@ import { liveGraphTransport } from "@/services/graph/client";
 import { type EmailTransport, liveEmailTransport } from "@/services/dispatch/email";
 import { notifyReportFailure, onRunRecovered } from "@/services/dispatch/incidents";
 import { getReport } from "@/services/reports/registry";
-import { detectAnomaly, computeTrend } from "@/services/report-engine/baseline";
+import { detectAnomaly } from "@/services/report-engine/baseline";
 import { evaluateCondition } from "@/services/report-engine/conditions";
 import { isMuted } from "@/services/report-engine/maintenance";
 import { maintenanceWindowsDao } from "@/db/dao/maintenance-windows";
 import { toKeyedRows, diffRows } from "@/services/report-engine/diff";
 import { isIncomplete, notReadByReason } from "@/plugins/yaml-reports";
-import { renderReport, renderSubject, type RenderInput } from "@/services/report-engine/default-template";
+import { renderReport, renderSubject } from "@/services/report-engine/default-template";
+import { buildRenderInput, renderContext } from "@/services/report-engine/render-input";
 import { executionsDao } from "@/db/dao/executions";
 import { executionRowsDao, INCOMPLETE_RUN_MARK } from "@/db/dao/execution-rows";
 import { baselinesDao } from "@/db/dao/baselines";
 import { settingsDao } from "@/db/dao/settings";
-import { integrationsDao } from "@/db/dao/integrations";
 import { webhooksDao } from "@/db/dao/webhooks";
 import { alertRecipients } from "@/services/alerts/recipients";
 import {
@@ -24,7 +24,6 @@ import {
   type WebhookTarget,
   type WebhookResult,
 } from "@/services/dispatch/webhook";
-import { resolveOrganizationName } from "@/lib/org-name";
 import { ValidationError } from "@/lib/errors";
 import { missingReportMessage } from "@/lib/removed-catalog";
 import { deliveryPreflight } from "@/services/job-readiness";
@@ -156,9 +155,8 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       }
     }
 
-    // 3. Previous count + trend.
+    // 3. Previous count (the trend is worked out with the render input).
     const previousCount = executionsDao.latestCountForJob(job.id, execution.id);
-    const trend = computeTrend(summary.count, incomplete ? summary.count : (previousCount ?? summary.count));
 
     // 3b. Row-level diff (spec-history-and-diff). When the report returns structured
     // rows, key them by identity and diff against the previous run's snapshot so
@@ -237,35 +235,19 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
 
     // 5. Render (critical).
     const settings = settingsDao.get();
-    const m365 = integrationsDao.findByProvider("microsoft365");
-    const organizationName =
-      deps.tenantName ??
-      resolveOrganizationName({
-        settingsOrgName: settings.organizationDisplayName,
-        tenantDisplayName: m365?.config?.tenantDisplayName,
-        primaryDomain: m365?.config?.primaryDomain,
-      });
-    const renderInput: RenderInput = {
-      reportName: report.name,
-      organizationName,
-      category: report.category,
+    const renderInput = buildRenderInput({
+      report,
+      summary,
       executionId: execution.id,
-      count: summary.count,
-      executiveSummary: `${summary.count} item(s) detected.${incomplete ? " Some items could not be checked this run, so changes since the last run are not shown." : ""} ${decision.reason}.`,
-      trendPercent: trend.percent,
-      trendDirection: trend.direction,
-      ...(incomplete ? { trendNotEvaluated: true } : {}),
+      decisionReason: decision.reason,
+      incomplete,
+      previousCount,
       isAnomaly,
       baselineMean,
-      variables: summary.variables,
-      rows: summary.rows,
-      isFirstRun: previousCount === null,
       addedCount: diffAdded,
       removedCount: diffRemoved,
-      totalCount: summary.count,
-      timezone: settings.timezone,
-      organizationLogo: settings.organizationLogo,
-    };
+      context: renderContext(deps.tenantName),
+    });
     const html = renderReport(renderInput);
     const subject = renderSubject(renderInput);
 
