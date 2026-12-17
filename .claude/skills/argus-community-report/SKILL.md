@@ -5,7 +5,7 @@ description: Build an Argus community report — a read-only YAML + Markdown rep
 
 # Building an Argus community report
 
-A community report is two files in `community-reports/` and nothing else:
+A community report is two files you write in `community-reports/`. When you submit, the regenerated `docs/04-Guides/report-catalog.md` goes in the pull request with them (step 7); nothing else does:
 
 | File | What goes in it |
 |---|---|
@@ -25,7 +25,7 @@ The full field reference is in `docs/04-Guides/write-a-report.md`. Read it, and 
 5. **Filters are plain OData.** No URLs (`://`) and no `&`, `#` or `?` in `filter`. Use `{{daysAgo:N}}` / `{{now}}` for dates.
 6. **The `.md` has the three headings** `## What it finds`, `## Why it matters`, `## How to fix`, and no `TODO` left in it (the YAML title/summary can't contain `TODO` either).
 7. **Fake data only** in `fixture`: `*.example` domains, made-up GUIDs, no real tenant names, users or IDs.
-8. **Touch only your two files.** Don't edit `src/`, `PATH_PERMISSIONS`, tests or other reports unless a maintainer asked for it.
+8. **Touch only your two files.** Don't edit `src/`, `PATH_PERMISSIONS`, tests or other reports unless a maintainer asked for it. The one other file in your pull request is the catalog that `bun run docs:catalog` regenerates (step 7); don't edit it by hand.
 
 If the idea can't be done within these rules (needs a write, a new permission, several Graph calls, joins, scoring, `$count`/`ConsistencyLevel: eventual`), don't force it. Tell the user it needs a **Report idea** issue, and say why.
 

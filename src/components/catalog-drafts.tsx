@@ -89,7 +89,7 @@ function DraftCard({ draft, onOpen }: { draft: CatalogDraft; onOpen: () => void 
     <div
       role="button"
       tabIndex={0}
-      data-testid={`catalog-draft-${draft.id}`}
+      data-testid={`catalog-draft-card-${draft.id}`}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
