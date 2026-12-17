@@ -9,6 +9,7 @@ import { automationPoliciesDao } from "@/db/dao/automations";
 import { describeSchedule } from "@/lib/schedule";
 import { AppShell } from "@/components/app-shell";
 import { CatalogPermissionsBanner } from "@/components/catalog-permissions-banner";
+import { CatalogDrafts } from "@/components/catalog-drafts";
 import { CatalogClient, type CatalogJobRef, type CatalogReport } from "@/components/catalog-client";
 import type { CatalogAutomationItem } from "@/components/automations-client";
 import { automationIntegrationInfo } from "@/services/automations/integration-info";
@@ -127,6 +128,7 @@ export default async function CatalogPage({ searchParams }: PageProps) {
   return (
     <AppShell title="Catalog">
       <CatalogPermissionsBanner />
+      <CatalogDrafts />
       <CatalogClient
         reports={reports}
         initialJobsByReport={jobsByReport}

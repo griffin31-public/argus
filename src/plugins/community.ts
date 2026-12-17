@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { isAbsolute, join, relative } from "node:path";
 import { z } from "zod";
 import type { ConditionalRules } from "@/db/schema";
 import { compareSemver } from "@/services/update/releases";
@@ -474,6 +474,83 @@ export function loadCommunityReports(
     }
   }
   return { entries, quarantined };
+}
+
+/**
+ * Report drafts: `<id>.yaml` + `<id>.md` someone (usually their coding agent)
+ * puts in `data/community-drafts/` to try on their own tenant before opening a
+ * pull request. Argus lists them apart from the catalog: a draft never joins
+ * the report list, can't be added as a report and never sends email. It only
+ * runs when someone asks for a live check.
+ */
+export const COMMUNITY_DRAFTS_DIR = join(process.cwd(), "data", "community-drafts");
+
+export function communityDraftsDir(): string {
+  return process.env.ARGUS_COMMUNITY_DRAFTS_DIR ?? COMMUNITY_DRAFTS_DIR;
+}
+
+/** The drafts folder as people see it: relative to the install folder when inside it. */
+export function draftsFolderLabel(): string {
+  const dir = communityDraftsDir();
+  const rel = relative(process.cwd(), dir);
+  return rel && !rel.startsWith("..") && !isAbsolute(rel) ? rel : dir;
+}
+
+export interface CommunityDraft {
+  /** The file name without `.yaml`; the report's id once it is valid. */
+  id: string;
+  /** File name inside the drafts folder, e.g. `stale-guests.yaml`. */
+  fileName: string;
+  /** Set when every check passes. */
+  spec?: CommunityReportSpec;
+  /** What to fix before the draft can be checked, each with its YAML line when known. */
+  problems: string[];
+  /** Last change to the `.yaml` or `.md`, ISO-8601. */
+  updatedAt: string;
+}
+
+const DRAFT_STEM_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
+
+/**
+ * Read every draft, valid or not, with the same checks as the catalog
+ * (`validateReportFiles`). Read from disk on every call, so a draft an agent
+ * just edited shows its new state without a restart.
+ */
+export function loadCommunityDrafts(
+  allowedScopes: ReadonlySet<string>,
+  dir: string = communityDraftsDir(),
+  opts: { appVersion?: string } = {},
+): CommunityDraft[] {
+  if (!existsSync(dir)) return [];
+  const drafts: CommunityDraft[] = [];
+  for (const name of readdirSync(dir).sort()) {
+    if (!/\.ya?ml$/i.test(name)) continue;
+    const stem = name.replace(/\.ya?ml$/i, "");
+    if (!DRAFT_STEM_RE.test(stem)) continue;
+    const file = join(dir, name);
+    const docFile = join(dir, `${stem}.md`);
+    try {
+      const md = existsSync(docFile) ? readFileSync(docFile, "utf8") : null;
+      const { spec, problems } = validateReportFiles({
+        stem,
+        yaml: readFileSync(file, "utf8"),
+        md,
+        allowedScopes,
+        appVersion: opts.appVersion,
+      });
+      const times = [statSync(file).mtimeMs, md === null ? 0 : statSync(docFile).mtimeMs];
+      drafts.push({
+        id: stem,
+        fileName: name,
+        ...(spec && problems.length === 0 ? { spec } : {}),
+        problems: problems.map(formatProblem),
+        updatedAt: new Date(Math.max(...times)).toISOString(),
+      });
+    } catch (err) {
+      drafts.push({ id: stem, fileName: name, problems: [err instanceof Error ? err.message : String(err)], updatedAt: new Date(0).toISOString() });
+    }
+  }
+  return drafts;
 }
 
 function resolveDeep(value: unknown, now: Date): unknown {

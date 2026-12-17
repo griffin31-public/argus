@@ -1,7 +1,7 @@
 import type { ReportDefinition } from "./types";
 import { validatePlugin } from "@/plugins/security";
 import { loadDeclarativePlugins, type DeclarativePluginEntry, type QuarantinedPlugin } from "@/plugins/declarative";
-import { loadCommunityReports, type CommunityReportEntry } from "@/plugins/community";
+import { loadCommunityDrafts, loadCommunityReports, type CommunityDraft, type CommunityReportEntry } from "@/plugins/community";
 import { compareBuiltinOrder } from "./builtin-order";
 import { loadYamlReports, type YamlReportEntry } from "@/plugins/yaml-reports";
 import { ValidationError } from "@/lib/errors";
@@ -16,6 +16,8 @@ interface LoadedCatalog {
   community: Map<string, CommunityReportEntry>;
   /** Built-in reports written in YAML (`reports/`), with their fixtures. */
   yaml: Map<string, YamlReportEntry>;
+  /** The Reporting app's read list: scopes the built-in reports use. Community reports and drafts may use only these. */
+  readList: ReadonlySet<string>;
 }
 
 function buildCatalog(): LoadedCatalog {
@@ -75,7 +77,7 @@ function buildCatalog(): LoadedCatalog {
     declarative.set(decl.id, entry);
   }
 
-  return { reports, quarantined, declarative, community, yaml };
+  return { reports, quarantined, declarative, community, yaml, readList: builtinScopes };
 }
 
 let cachedCatalog: LoadedCatalog | null = null;
@@ -128,6 +130,22 @@ export function getDeclarativeEntry(id: string): DeclarativePluginEntry | undefi
 /** Spec, fixture and doc of a registered community report (contract tests / report:test). */
 export function getCommunityEntry(id: string): CommunityReportEntry | undefined {
   return ensureLoaded().community.get(id);
+}
+
+/** A report draft and whether it shares its id with a report already in the catalog (a proposed change to it). */
+export type CommunityDraftInfo = CommunityDraft & { inCatalog: boolean };
+
+/**
+ * Report drafts (`data/community-drafts/`), read from disk on every call so a
+ * draft just edited shows its new state. Drafts never join the catalog.
+ */
+export function listCommunityDrafts(): CommunityDraftInfo[] {
+  const catalog = ensureLoaded();
+  return loadCommunityDrafts(catalog.readList).map((d) => ({ ...d, inCatalog: catalog.reports.has(d.id) }));
+}
+
+export function getCommunityDraft(id: string): CommunityDraftInfo | undefined {
+  return listCommunityDrafts().find((d) => d.id === id);
 }
 
 /** Spec and fixture of a built-in YAML report (contract tests / validation). */
