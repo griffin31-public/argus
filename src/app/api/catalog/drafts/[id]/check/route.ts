@@ -26,7 +26,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       throw new ValidationError(`Fix the draft first: ${draft.problems.length} problem(s) in ${draft.fileName}`);
     }
     if (!vaultService.isConfigured()) {
-      throw new ValidationError("Connect Microsoft 365 in Settings → Integrations before checking a draft on live data.");
+      throw new ValidationError("Connect Microsoft 365 in Integrations before checking a draft on live data.");
     }
     try {
       const result = await runLiveCheck(draft.spec, liveGraphTransport, { context: renderContext() });

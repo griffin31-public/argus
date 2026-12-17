@@ -15,6 +15,8 @@ export interface CatalogDraft {
   updatedAt: string;
   /** Shares its id with a report already in the catalog (a proposed change to it). */
   inCatalog: boolean;
+  /** community-reports/<id>.yaml exists next to Argus, so deleting the draft keeps a copy. */
+  repoCopy: boolean;
   title?: string;
   summary?: string;
   product?: string;

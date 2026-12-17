@@ -72,6 +72,7 @@ test.describe("Catalog — report drafts", () => {
               subject: "[Argus · Identity] Guests invited in the last 7 days — Contoso",
               html: "<p>1 item(s) detected. Preview only: nothing was sent.</p>",
             },
+            uncertainAdvice: "Graph returned no value for createdDateTime on these rows. If that should count, test another field; if not, leaving them out is right.",
             rule: { when: "new_items", send: true, text: "Sends when there are new rows. On a first run every row is new. 1 row: the email would go out." },
             rows: [
               { status: "uncertain", reason: "createdDateTime is missing", missing: ["createdDateTime"], cells: { Guest: "Kim", mail: "—" } },
@@ -109,6 +110,7 @@ test.describe("Catalog — report drafts", () => {
     await page.getByTestId("catalog-draft-delete-me").click();
     const panel = page.getByTestId("catalog-draft-panel");
     await panel.getByTestId("catalog-draft-delete").click();
+    await expect(panel.getByTestId("catalog-draft-only-copy")).toBeVisible();
     await panel.getByTestId("catalog-draft-delete-confirm").click();
     await expect(panel).toHaveCount(0);
     await expect(page.getByTestId("catalog-draft-delete-me")).toHaveCount(0);

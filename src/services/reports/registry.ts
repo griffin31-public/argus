@@ -1,7 +1,9 @@
 import type { ReportDefinition } from "./types";
 import { validatePlugin } from "@/plugins/security";
 import { loadDeclarativePlugins, type DeclarativePluginEntry, type QuarantinedPlugin } from "@/plugins/declarative";
-import { communityIcon, loadCommunityDrafts, loadCommunityReports, type CommunityDraft, type CommunityReportEntry } from "@/plugins/community";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { COMMUNITY_REPORTS_DIR, communityIcon, loadCommunityDrafts, loadCommunityReports, type CommunityDraft, type CommunityReportEntry } from "@/plugins/community";
 import type { CatalogDraft } from "@/lib/catalog-drafts";
 import { compareBuiltinOrder } from "./builtin-order";
 import { loadYamlReports, type YamlReportEntry } from "@/plugins/yaml-reports";
@@ -134,7 +136,7 @@ export function getCommunityEntry(id: string): CommunityReportEntry | undefined 
 }
 
 /** A report draft and whether it shares its id with a report already in the catalog (a proposed change to it). */
-export type CommunityDraftInfo = CommunityDraft & { inCatalog: boolean };
+export type CommunityDraftInfo = CommunityDraft & { inCatalog: boolean; repoCopy: boolean };
 
 /**
  * Report drafts (`data/community-drafts/`), read from disk on every call so a
@@ -142,7 +144,11 @@ export type CommunityDraftInfo = CommunityDraft & { inCatalog: boolean };
  */
 export function listCommunityDrafts(): CommunityDraftInfo[] {
   const catalog = ensureLoaded();
-  return loadCommunityDrafts(catalog.readList).map((d) => ({ ...d, inCatalog: catalog.reports.has(d.id) }));
+  return loadCommunityDrafts(catalog.readList).map((d) => ({
+    ...d,
+    inCatalog: catalog.reports.has(d.id),
+    repoCopy: existsSync(join(COMMUNITY_REPORTS_DIR, `${d.id}.yaml`)),
+  }));
 }
 
 /** Drafts as the catalog and `GET /api/catalog/drafts` show them (no spec, nothing that runs). */

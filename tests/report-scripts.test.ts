@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pkg from "../package.json";
@@ -57,6 +57,17 @@ describe("report:test", () => {
     expect(all.code).toBe(1);
     expect(all.out).toContain("✗ half-done is not valid yet");
     expect(all.out).toContain("1 of 2 passed");
+  });
+
+  test("a Graph field that doesn't exist fails on the draft, not after the pull request", () => {
+    const typo = join(drafts, "typo");
+    mkdirSync(typo, { recursive: true });
+    const yaml = readFileSync(join(ROOT, "community-reports", "users-without-manager.yaml"), "utf8").replace("displayName,", "displayNamz,");
+    writeFileSync(join(typo, "users-without-manager.yaml"), yaml);
+    copyFileSync(join(ROOT, "community-reports", "users-without-manager.md"), join(typo, "users-without-manager.md"));
+    const res = run("report-test", ["--drafts", "users-without-manager"], { ARGUS_COMMUNITY_DRAFTS_DIR: typo });
+    expect(res.code).toBe(1);
+    expect(res.out).toContain('"displayNamz" is not a field of User');
   });
 
   test("--drafts without a drafts folder says how to start one instead of crashing", () => {

@@ -46,6 +46,21 @@ export interface LiveCheckResult {
   email: { subject: string; html: string };
   /** Whether the report's default rule would send that email on a first run, and why. */
   rule: RuleResult;
+  /** What to do about rows that can't be told; empty when there are none. */
+  uncertainAdvice: string;
+}
+
+/**
+ * Advice for rows a missing value leaves out: select the field when the report
+ * doesn't read it, else say Graph returned nothing for it.
+ */
+export function uncertainAdvice(spec: CommunityReportSpec, rows: readonly { missing: string[] }[]): string {
+  const missing = [...new Set(rows.flatMap((r) => r.missing))];
+  if (missing.length === 0) return "";
+  const selected = spec.graph.select;
+  const notRead = selected ? missing.filter((f) => !selected.includes(f.split(".")[0])) : [];
+  if (notRead.length) return `The report doesn't read ${notRead.join(", ")}: add ${notRead.length === 1 ? "it" : "them"} to graph.select.`;
+  return `Graph returned no value for ${missing.join(", ")} on these rows. If that should count, test another field; if not, leaving them out is right.`;
 }
 
 export interface RuleResult {
@@ -116,6 +131,7 @@ export function explainCommunityRows(
     rowsShown: rows.length,
     email: previewEmail(plugin, summary, context),
     rule: ruleResult(spec, summary.count),
+    uncertainAdvice: uncertainAdvice(spec, explained),
   };
 }
 

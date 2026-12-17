@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadCommunityDrafts } from "@/plugins/community";
@@ -41,6 +41,16 @@ describe("loadCommunityDrafts", () => {
     expect(good.spec?.id).toBe("users-without-manager");
     expect(good.fileName).toBe("users-without-manager.yaml");
     expect(Date.parse(good.updatedAt)).toBeGreaterThan(0);
+  });
+
+  test("a select field Graph doesn't have is a problem to fix, with its line", () => {
+    const d = join(dir, "typo");
+    mkdirSync(d);
+    const yaml = readFileSync(join(SRC, "users-without-manager.yaml"), "utf8").replace("displayName,", "displayNamz,");
+    writeFileSync(join(d, "users-without-manager.yaml"), yaml);
+    copyFileSync(join(SRC, "users-without-manager.md"), join(d, "users-without-manager.md"));
+    const [draft] = loadCommunityDrafts(READ_LIST, d);
+    expect(draft.problems).toEqual(['Line 19, graph.select.1: "displayNamz" is not a field of User (v1.0)']);
   });
 
   test("a YAML that does not parse is listed, not thrown", () => {
