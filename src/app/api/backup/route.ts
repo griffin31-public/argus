@@ -1,6 +1,8 @@
 import { exportBackup, importBackup, previewImport } from "@/services/backup";
 import { ok, fail } from "@/lib/api";
 import { ValidationError } from "@/lib/errors";
+import { auditDao } from "@/db/dao/audit";
+import { actorFrom } from "@/services/automations/safety";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +39,9 @@ export async function POST(req: Request) {
       throw new ValidationError("Backup body must be valid JSON");
     }
     if (mode === "preview") return ok({ preview: previewImport(payload, { activate }) });
-    return ok({ imported: importBackup(payload, { activate }) });
+    const imported = importBackup(payload, { activate });
+    auditDao.record({ action: "backup.import", outcome: "success", detail: { actor: actorFrom(req), activate, imported } });
+    return ok({ imported });
   } catch (err) {
     return fail(err);
   }

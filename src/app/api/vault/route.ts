@@ -8,6 +8,8 @@ import { hasMasterKey } from "@/config/env";
 import { ok, fail } from "@/lib/api";
 import { parseBody, vaultInputSchema } from "@/lib/validation";
 import { VaultError } from "@/lib/errors";
+import { auditDao } from "@/db/dao/audit";
+import { actorFrom } from "@/services/automations/safety";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +67,8 @@ export async function PUT(req: Request) {
     });
 
     for (const [key, value] of Object.entries(updates)) vaultService.set(key, value);
+    // Names only: never the values.
+    auditDao.record({ action: "vault.update", outcome: "success", detail: { actor: actorFrom(req), keys: Object.keys(updates) } });
 
     if (Object.keys(updates).some((k) => GRAPH_CREDENTIAL_KEYS.has(k))) {
       clearTokenCache();

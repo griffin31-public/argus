@@ -385,6 +385,10 @@ const PLAIN_ACTION_LABEL: Record<string, string> = {
   "backup.remote_uploaded": "Backup uploaded to remote storage",
   "backup.remote_saved": "Remote backup configured",
   "backup.remote_removed": "Remote backup removed",
+  "backup.import": "Configuration backup imported",
+  "settings.update": "Settings changed",
+  "vault.update": "Credentials saved",
+  "integration.disconnect": "Integration disconnected",
   [CATALOG_REMOVAL_ACTION]: "Saved job changed: its report was removed",
 };
 
