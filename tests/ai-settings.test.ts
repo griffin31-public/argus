@@ -210,8 +210,8 @@ describe("listModels", () => {
   });
 
   test("Ollama: lists from the server URL without a key", async () => {
-    const f = fakeFetch({ "http://box:11434/v1/models": { body: { data: [{ id: "qwen3" }, { id: "llama3.1" }] } } });
-    const list = await listModels({ provider: "ollama", baseUrl: "http://box:11434/v1/" }, f.impl);
+    const f = fakeFetch({ "http://192.168.1.20:11434/v1/models": { body: { data: [{ id: "qwen3" }, { id: "llama3.1" }] } } });
+    const list = await listModels({ provider: "ollama", baseUrl: "http://192.168.1.20:11434/v1/" }, f.impl);
     expect(list.map((m) => m.id)).toEqual(["llama3.1", "qwen3"]);
     expect(f.calls[0].headers.authorization).toBeUndefined();
   });

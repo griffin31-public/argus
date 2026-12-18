@@ -117,15 +117,27 @@ function refuse(field: string, message: string): never {
   throw new ValidationError(message, { [field]: message });
 }
 
+/** A URL that passed the check, and the address a request to it must go to. */
+export interface CheckedOutboundUrl {
+  url: URL;
+  /**
+   * The address the check approved, or null when nothing needs pinning: the host is an IP
+   * address, or it is on ARGUS_ALLOWED_PRIVATE_HOSTS.
+   */
+  address: string | null;
+}
+
 /**
- * Throw a ValidationError when `raw` may not be called under `policy`.
- * `field` names the form field in the error (url, baseUrl).
+ * Check `raw` under `policy` and return the address it resolved to, so the request can be
+ * sent to exactly that address (see outbound-fetch.ts). `unresolved` decides what a name
+ * that does not resolve does: "allow" when saving a setting (the request will fail with
+ * a clear error later), "refuse" right before sending.
  */
-export async function assertOutboundUrl(
+export async function checkOutboundUrl(
   raw: string,
   policy: OutboundPolicy,
-  opts: { field?: string; lookup?: LookupFn } = {},
-): Promise<void> {
+  opts: { field?: string; lookup?: LookupFn; unresolved?: "allow" | "refuse" } = {},
+): Promise<CheckedOutboundUrl> {
   const field = opts.field ?? "url";
   let url: URL;
   try {
@@ -137,7 +149,7 @@ export async function assertOutboundUrl(
   if (url.username || url.password) refuse(field, "Put credentials in the secret field, not in the URL");
 
   const host = url.hostname.replace(/^\[|\]$/gu, "").toLowerCase();
-  if (allowedHosts().has(host)) return;
+  if (allowedHosts().has(host)) return { url, address: null };
 
   const bad = policy === "public" ? isPrivateAddress : isLinkLocalAddress;
   const hint =
@@ -147,7 +159,7 @@ export async function assertOutboundUrl(
 
   if (isIP(host)) {
     if (bad(host)) refuse(field, `${host} is not allowed. ${hint}`);
-    return;
+    return { url, address: null };
   }
   if (policy === "public" && (host === "localhost" || host.endsWith(".localhost"))) {
     refuse(field, `${host} is not allowed. ${hint}`);
@@ -157,8 +169,25 @@ export async function assertOutboundUrl(
   try {
     addresses = await (opts.lookup ?? defaultLookup)(host);
   } catch {
-    return; // does not resolve: the request itself will fail with a clear error
+    addresses = [];
+  }
+  if (addresses.length === 0) {
+    if (opts.unresolved === "refuse") refuse(field, `${host} does not resolve to an address.`);
+    return { url, address: null }; // does not resolve: the request itself will fail with a clear error
   }
   const hit = addresses.find(bad);
   if (hit) refuse(field, `${host} resolves to ${hit}, which is not allowed. ${hint}`);
+  return { url, address: addresses[0] };
+}
+
+/**
+ * Throw a ValidationError when `raw` may not be called under `policy`.
+ * `field` names the form field in the error (url, baseUrl).
+ */
+export async function assertOutboundUrl(
+  raw: string,
+  policy: OutboundPolicy,
+  opts: { field?: string; lookup?: LookupFn } = {},
+): Promise<void> {
+  await checkOutboundUrl(raw, policy, opts);
 }

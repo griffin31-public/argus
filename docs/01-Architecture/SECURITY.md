@@ -113,6 +113,13 @@ always dropped); sign-ins, failures, setup and password changes are written to t
   ULA/link-local addresses are refused (also when a name resolves to one, or for IPv4-mapped
   IPv6), unless the host is in `ARGUS_ALLOWED_PRIVATE_HOSTS`; redirects are not followed.
   AI base URLs may be on the LAN (Ollama) but not link-local (cloud metadata).
+  Webhook deliveries, AI calls to a typed base URL and Azure backup uploads look the name up
+  once and connect to the address that passed the check (`src/lib/outbound-fetch.ts`), with
+  the original name kept for the Host header and the TLS certificate check, so a DNS answer
+  that changes between check and connect (DNS rebinding) can't reach the inside. Not pinned:
+  IP addresses (checked as typed), hosts in `ARGUS_ALLOWED_PRIVATE_HOSTS`, requests through
+  an `HTTPS_PROXY`/`HTTP_PROXY` from the environment (the proxy resolves the name), and S3
+  uploads (the S3 client resolves the endpoint itself; it is checked before each upload).
 - **Recovery:** an admin resets a user's password on the Users page (a new one-time
   password, shown once; the user's sessions end). An admin who forgot their own runs
   `bun run auth:reset-password <username>` on the host, which sets a random password
