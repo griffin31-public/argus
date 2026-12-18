@@ -1,7 +1,7 @@
 /**
  * Minimal standard 5-field cron support (minute hour day-of-month month
  * day-of-week). Enough to validate expressions and preview upcoming runs in the
- * UI (PRD §4.1 "live preview of next 5 runs"). node-cron handles the actual
+ * UI (PRD §4.1 "live preview of next 5 runs"). Bun.cron handles the actual
  * firing; this only computes occurrences.
  */
 

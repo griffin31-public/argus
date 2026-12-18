@@ -171,3 +171,54 @@ describe("catch-up of fires missed while Argus was down", () => {
     expect(catchUpMissedFires(new Date("2026-11-28T10:30:00Z"))).toBe(0);
   });
 });
+
+describe("Bun.cron firing", () => {
+  test("a schedule with no future date is skipped, not thrown", () => {
+    const job = mk({ scheduleType: "cron", schedulePreset: null, cronExpression: "0 0 30 2 *" });
+    expect(resolveCron(job)).toBe("0 0 30 2 *");
+    expect(addOrReplaceJob(job.id)).toBe(false);
+    expect(scheduledJobIds()).not.toContain(job.id);
+  });
+
+  test("a job fires at 08:00 in the settings timezone and only queues a run", async () => {
+    const { jest } = await import("bun:test");
+    const { settingsDao } = await import("../src/db/dao/settings");
+    getRawDb().exec("DELETE FROM run_queue;");
+    for (const j of jobsDao.active()) jobsDao.update(j.id, { status: "disabled" });
+    settingsDao.update({ timezone: "Asia/Jerusalem" });
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(new Date("2026-12-18T05:58:30Z")); // 07:58:30 in Jerusalem
+      const job = mk({ name: "jerusalem daily" }); // daily preset: 08:00
+      expect(addOrReplaceJob(job.id)).toBe(true);
+      jest.advanceTimersByTime(60_000); // 07:59:30
+      expect(runQueueDao.activeFor("job", job.id)).toBeUndefined();
+      jest.advanceTimersByTime(60_000); // 08:00:30
+      expect(runQueueDao.activeFor("job", job.id)?.dedupeKey).toStartWith(`job:${job.id}@2026-12-18T06:00`);
+      removeJob(job.id);
+    } finally {
+      jest.useRealTimers();
+      settingsDao.update({ timezone: "UTC" });
+    }
+  });
+
+  test("fires at the same times the preview and catch-up compute, in the configured timezone", async () => {
+    const { nextRuns, SCHEDULE_PRESETS } = await import("../src/lib/cron");
+    const exprs = [...Object.values(SCHEDULE_PRESETS), "*/15 * * * *", "17 3,15 * * *", "0 9 1 * 1"];
+    const zones = ["UTC", "Asia/Jerusalem", "America/New_York", "Australia/Lord_Howe"];
+    // Includes the spring-forward and fall-back days of several zones.
+    const starts = ["2026-03-07T22:00:00Z", "2026-03-27T21:30:00Z", "2026-10-24T22:00:00Z", "2026-11-01T04:00:00Z"];
+    for (const tz of zones) {
+      for (const expr of exprs) {
+        for (const start of starts) {
+          let from = new Date(start);
+          for (const want of nextRuns(expr, 5, from, tz)) {
+            const got = Bun.cron.parse(expr, from, { tz });
+            expect(`${tz} ${expr} ${got?.toISOString()}`).toBe(`${tz} ${expr} ${want.toISOString()}`);
+            from = want;
+          }
+        }
+      }
+    }
+  });
+});

@@ -1,4 +1,3 @@
-import cron, { type ScheduledTask } from "node-cron";
 import { SCHEDULE_PRESETS, isValidCron } from "@/lib/cron";
 import { jobsDao } from "@/db/dao/jobs";
 import { automationPoliciesDao, automationRunsDao } from "@/db/dao/automations";
@@ -64,13 +63,45 @@ export function schedulesHere(): boolean {
 /** How often a running scheduler re-reads schedules changed by another process. */
 export const SYNC_INTERVAL_MS = 15_000;
 
+/** A running cron task. */
+interface ScheduledTask {
+  stop(): unknown;
+}
+
+/**
+ * Start an in-process cron task with Bun.cron in the given IANA timezone. A
+ * throw inside `fn` is logged, never rethrown: Bun.cron would turn it into an
+ * uncaughtException. Returns null (and logs) when Bun.cron refuses the schedule,
+ * e.g. an expression with no future date such as "0 0 30 2 *".
+ */
+function cronTask(expr: string, tz: string, fn: () => void): ScheduledTask | null {
+  try {
+    return Bun.cron(
+      expr,
+      () => {
+        try {
+          fn();
+        } catch (err) {
+          console.error(`[argus] scheduled task "${expr}" failed:`, err);
+        }
+      },
+      { tz },
+    ).unref();
+  } catch (err) {
+    console.error(`[argus] could not schedule "${expr}" (${tz}): ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  }
+}
+
 function timezone(): string {
   return settingsDao.get().timezone || "UTC";
 }
 
-function setTask(key: string, expr: string, tz: string, task: ScheduledTask): void {
+function setTask(key: string, expr: string, tz: string, task: ScheduledTask | null): boolean {
+  if (!task) return false;
   state.tasks.set(key, task);
   state.signatures.set(key, `${expr}|${tz}`);
+  return true;
 }
 
 function dropTask(key: string): void {
@@ -108,7 +139,7 @@ function scheduleTask(job: Job): boolean {
   if (!expr) return false;
   const id = job.id;
   const tz = timezone();
-  const task = cron.schedule(expr, () => {
+  const task = cronTask(expr, tz, () => {
     if (held()) return;
     const fresh = jobsDao.findById(id);
     if (!fresh || fresh.status !== "active") {
@@ -125,9 +156,8 @@ function scheduleTask(job: Job): boolean {
     } catch (err) {
       console.error(`[argus] could not queue scheduled run for ${id}:`, err);
     }
-  }, { timezone: tz });
-  setTask(id, expr, tz, task);
-  return true;
+  });
+  return setTask(id, expr, tz, task);
 }
 
 /**
@@ -194,8 +224,9 @@ function scheduleAutomationTask(policy: AutomationPolicy): boolean {
   const id = policy.id;
   const key = `auto:${id}`;
   const tz = timezone();
-  const task = cron.schedule(
+  const task = cronTask(
     expr,
+    tz,
     () => {
       if (held()) return;
       const fresh = automationPoliciesDao.findById(id);
@@ -217,10 +248,8 @@ function scheduleAutomationTask(policy: AutomationPolicy): boolean {
         console.error(`[argus] could not queue scheduled automation for ${id}:`, err);
       }
     },
-    { timezone: tz },
   );
-  setTask(key, expr, tz, task);
-  return true;
+  return setTask(key, expr, tz, task);
 }
 
 export function addOrReplaceAutomationPolicy(id: string): boolean {
@@ -240,8 +269,9 @@ function scheduleAgentTask(agent: Agent): boolean {
   if (!expr) return false;
   const id = agent.id;
   const tz = timezone();
-  const task = cron.schedule(
+  const task = cronTask(
     expr,
+    tz,
     () => {
       if (held()) return;
       const fresh = agentsDao.findById(id);
@@ -251,10 +281,8 @@ function scheduleAgentTask(agent: Agent): boolean {
       }
       queueScheduledAgent(id, new Date());
     },
-    { timezone: tz },
   );
-  setTask(`agent:${id}`, expr, tz, task);
-  return true;
+  return setTask(`agent:${id}`, expr, tz, task);
 }
 
 /** Cron entry point for one investigation: queue it, or note why it was skipped. */
@@ -351,16 +379,16 @@ function safeDriftRun(includeTcm: boolean): void {
 /** Daily database snapshot + history cleanup (src/services/maintenance.ts), plus the bounce poll and the update check. */
 function scheduleMaintenanceTask(): void {
   const tz = timezone();
-  setTask(MAINTENANCE_KEY, MAINTENANCE_CRON, tz, cron.schedule(MAINTENANCE_CRON, safeMaintenance, { timezone: tz }));
-  if (!state.tasks.has(BOUNCE_KEY)) setTask(BOUNCE_KEY, BOUNCE_CRON, "UTC", cron.schedule(BOUNCE_CRON, safeBouncePoll, { timezone: "UTC" }));
+  setTask(MAINTENANCE_KEY, MAINTENANCE_CRON, tz, cronTask(MAINTENANCE_CRON, tz, safeMaintenance));
+  if (!state.tasks.has(BOUNCE_KEY)) setTask(BOUNCE_KEY, BOUNCE_CRON, "UTC", cronTask(BOUNCE_CRON, "UTC", safeBouncePoll));
   if (!state.tasks.has(UPDATE_CHECK_KEY)) {
-    setTask(UPDATE_CHECK_KEY, UPDATE_CHECK_CRON, "UTC", cron.schedule(UPDATE_CHECK_CRON, safeUpdateCheck, { timezone: "UTC" }));
+    setTask(UPDATE_CHECK_KEY, UPDATE_CHECK_CRON, "UTC", cronTask(UPDATE_CHECK_CRON, "UTC", safeUpdateCheck));
   }
   if (!state.tasks.has(DRIFT_CHECKS_KEY)) {
-    setTask(DRIFT_CHECKS_KEY, DRIFT_CHECKS_CRON, "UTC", cron.schedule(DRIFT_CHECKS_CRON, () => safeDriftRun(false), { timezone: "UTC" }));
+    setTask(DRIFT_CHECKS_KEY, DRIFT_CHECKS_CRON, "UTC", cronTask(DRIFT_CHECKS_CRON, "UTC", () => safeDriftRun(false)));
   }
   if (!state.tasks.has(DRIFT_TCM_KEY)) {
-    setTask(DRIFT_TCM_KEY, DRIFT_TCM_CRON, "UTC", cron.schedule(DRIFT_TCM_CRON, () => safeDriftRun(true), { timezone: "UTC" }));
+    setTask(DRIFT_TCM_KEY, DRIFT_TCM_CRON, "UTC", cronTask(DRIFT_TCM_CRON, "UTC", () => safeDriftRun(true)));
   }
 }
 
@@ -594,7 +622,7 @@ export function scheduledAgentIds(): string[] {
  * Start the scheduler once, on demand. Called from nodejs-only route handlers
  * (e.g. /api/health) so it boots shortly after the server starts traffic —
  * without an instrumentation hook, which Next compiles for the Edge runtime
- * too (where node-cron's node: builtins can't resolve).
+ * too (where Bun.cron does not exist).
  */
 export function ensureSchedulerStarted(): void {
   if (held() || state.started || !schedulesHere()) return;
