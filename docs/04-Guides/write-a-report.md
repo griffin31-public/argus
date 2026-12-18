@@ -15,7 +15,7 @@ You don't need a Microsoft 365 tenant to build or test one.
 
 ## 1. Get the code (2 min)
 
-You need [Bun](https://bun.sh) 1.3 or later and Git.
+You need [Bun](https://bun.sh) 1.4 or later and Git.
 
 ```bash
 git clone https://github.com/griffin31-public/argus.git

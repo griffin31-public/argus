@@ -24,7 +24,7 @@ Use the issue templates (**Bug report** or **Report idea**). Search [open issues
 
 ## Set up a local checkout
 
-Use Bun 1.3 or later. Start from `dev` and create a short-lived branch. If you don't have write access, work from a fork and target the upstream `dev` branch.
+Use Bun 1.4 or later. Start from `dev` and create a short-lived branch. If you don't have write access, work from a fork and target the upstream `dev` branch.
 
 ```bash
 git fetch https://github.com/griffin31-public/argus.git dev

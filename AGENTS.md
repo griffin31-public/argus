@@ -11,7 +11,7 @@ Self-hosted Microsoft 365 admin notification and reporting system. Bun 1.3 + Nex
 
 | Layer | Tech |
 |-------|------|
-| Runtime | Bun 1.3 |
+| Runtime | Bun 1.4 |
 | Framework | Next.js 16 (App Router, React 19, `--webpack`) |
 | Lang | TypeScript 6.0 (`strict`) |
 | DB | SQLite + WAL (`bun:sqlite` via runtime `createRequire`) |

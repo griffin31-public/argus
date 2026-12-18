@@ -10,7 +10,7 @@ For the standard install, see [INSTALL.md](../../INSTALL.md).
 
 ### Local (from source with Bun)
 
-Requires [Bun](https://bun.sh) 1.3+ and `openssl`. Local runs serve plain HTTP on `localhost`.
+Requires [Bun](https://bun.sh) 1.4+ and `openssl`. Local runs serve plain HTTP on `localhost`.
 
 ```bash
 bun install

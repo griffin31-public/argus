@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Bun 1.4.5** in the Docker image and `.bun-version` (was 1.3.14), so the container runs the same Bun as CI. No code changes were needed.
+
 ## [0.8.1] — 2026-12-15
 
 ### Fixed
