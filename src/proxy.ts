@@ -6,6 +6,7 @@ import { resolveApiToken } from "@/services/auth/api-tokens";
 import { resolveIdentity, type Identity } from "@/services/auth/identity";
 import { API_V1_PREFIX, OPENAPI_PATH, findApiOperation, hasApiPath } from "@/lib/openapi/operations";
 import { loadMasterKeyFile } from "@/config/master-key-file";
+import { NONCE_HEADER, contentSecurityPolicy, newNonce } from "@/lib/csp";
 
 // The gate reads ARGUS_MASTER_KEY from process.env, so load ARGUS_MASTER_KEY_FILE first.
 loadMasterKeyFile();
@@ -65,7 +66,16 @@ export async function proxy(req: NextRequest) {
   const headers = new Headers(req.headers);
   headers.delete(USER_HEADER);
   headers.delete(ROLE_HEADER);
-  if (isPublicPath(pathname)) return NextResponse.next({ request: { headers } });
+  headers.delete(NONCE_HEADER);
+  // Pages get a fresh script nonce and the policy that requires it. Next.js reads the policy
+  // from the request headers and puts the nonce on its own scripts.
+  const csp = pathname.startsWith("/api/") ? null : withNonce(headers);
+  const pass = () => {
+    const res = NextResponse.next({ request: { headers } });
+    if (csp) res.headers.set("Content-Security-Policy", csp);
+    return res;
+  };
+  if (isPublicPath(pathname)) return pass();
 
   // External API: /api/v1/<path> is served by the handler at /api/<path> (rewrite in
   // next.config.mjs). Here only listed operations pass, and the role is checked for the target.
@@ -131,7 +141,7 @@ export async function proxy(req: NextRequest) {
     }
     headers.set(USER_HEADER, identity.username);
     headers.set(ROLE_HEADER, identity.role);
-    return NextResponse.next({ request: { headers } });
+    return pass();
   }
 
   if (pathname.startsWith("/api/")) return apiError(401, "UnauthorizedError", "Sign in to Argus");
@@ -143,6 +153,15 @@ export async function proxy(req: NextRequest) {
   // A valid cookie for a removed/disabled account or a revoked session: drop it so the login page is clean.
   if (name) res.cookies.set(SESSION_COOKIE, "", { path: "/", maxAge: 0 });
   return res;
+}
+
+/** Set a new nonce and its policy on the forwarded request headers; returns the policy. */
+function withNonce(headers: Headers): string {
+  const nonce = newNonce();
+  const policy = contentSecurityPolicy(nonce, { dev: process.env.NODE_ENV === "development" });
+  headers.set(NONCE_HEADER, nonce);
+  headers.set("Content-Security-Policy", policy);
+  return policy;
 }
 
 function apiError(status: number, code: string, message: string) {
