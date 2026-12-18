@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api";
 import { parseBody } from "@/lib/validation";
 import { USER_HEADER } from "@/lib/auth/access";
-import { remoteBackupService } from "@/services/backup-remote/config";
+import { assertRemoteTarget, remoteBackupService } from "@/services/backup-remote/config";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +32,7 @@ const saveSchema = z.object({
 export async function PUT(req: Request) {
   try {
     const body = await parseBody(req, saveSchema);
+    await assertRemoteTarget(body);
     remoteBackupService.save(body, req.headers.get(USER_HEADER) ?? "unknown");
     return ok(remoteBackupService.view());
   } catch (err) {

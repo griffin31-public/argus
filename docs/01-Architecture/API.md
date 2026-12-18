@@ -207,7 +207,6 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `PUT` | `/api/integrations/{provider}/capabilities` | Deprecated no-op (kept for compatibility). |
 | `GET` | `/api/integrations/{provider}/cert` | Read certificate metadata or download public .cer file. |
 | `POST` | `/api/integrations/{provider}/cert` | Generate a new X.509 certificate locally & save private key to vault. |
-| `POST` | `/api/integrations/{provider}/connect` | Mark connected, store config. |
 | `GET` | `/api/integrations/{provider}/consent-url` | Admin-consent URL for Entra app permissions. |
 | `POST` | `/api/integrations/{provider}/deploy/start` | Begin one-click Azure deployment. |
 | `GET` | `/api/integrations/{provider}/deploy/{sessionId}` | Poll device-code login + provisioning steps. |
