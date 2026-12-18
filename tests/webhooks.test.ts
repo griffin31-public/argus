@@ -21,6 +21,9 @@ const { requiredRole } = await import("../src/lib/auth/roles");
 import type { GraphTransport } from "../src/services/graph/client";
 import type { WebhookPayload, WebhookTarget } from "../src/services/dispatch/webhook";
 
+// Requests are pinned to the checked address only without a proxy; the dev box may have one set.
+for (const k of ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"]) delete process.env[k];
+
 beforeAll(() => runMigrations());
 afterAll(() => {
   closeDb();
@@ -130,6 +133,7 @@ describe("dispatchWebhooks", () => {
     };
     const results = await dispatchWebhooks(targets, payload, {
       sleep: async () => {},
+      lookup: async () => ["52.1.2.3"],
       fetchImpl: async (url) => {
         calls.push(String(url));
         return new Response(null, { status: String(url).endsWith("/b") ? 500 : 200 });
@@ -154,6 +158,7 @@ describe("dispatchWebhooks", () => {
     };
     const results = await dispatchWebhooks(targets, payload, {
       sleep: async () => {},
+      lookup: async () => ["52.1.2.3"],
       fetchImpl: async (url) => {
         const u = String(url);
         hits[u] = (hits[u] ?? 0) + 1;
@@ -164,10 +169,10 @@ describe("dispatchWebhooks", () => {
       },
     });
     expect(results.every((r) => r.status === "failed")).toBe(true);
-    expect(hits["https://x/400"]).toBe(1);
-    expect(hits["https://x/404"]).toBe(1);
-    expect(hits["https://x/429"]).toBe(3);
-    expect(hits["https://x/net"]).toBe(3);
+    expect(hits["https://52.1.2.3/400"]).toBe(1);
+    expect(hits["https://52.1.2.3/404"]).toBe(1);
+    expect(hits["https://52.1.2.3/429"]).toBe(3);
+    expect(hits["https://52.1.2.3/net"]).toBe(3);
   });
 });
 

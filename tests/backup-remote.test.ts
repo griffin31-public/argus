@@ -3,6 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, readdirSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// Requests are pinned to the checked address only without a proxy; the dev box may have one set.
+for (const k of ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"]) delete process.env[k];
+
 const dir = mkdtempSync(join(tmpdir(), "argus-remote-"));
 process.env.ARGUS_DB_PATH = join(dir, "argus.db");
 process.env.ARGUS_MASTER_KEY = "d".repeat(64);
@@ -158,23 +161,26 @@ describe("uploads", () => {
       "t",
     );
     const snap = createDbBackup("manual", new Date("2026-05-02T00:00:00Z"))!;
-    await uploadSnapshot(snap.path, { fetchImpl });
+    const lookup = async () => ["20.60.1.2"];
+    await uploadSnapshot(snap.path, { fetchImpl, lookup });
+    // Sent to the address that was checked; the Host header keeps the account's name.
     expect(calls[0].url).toBe(
-      "https://acct.blob.core.windows.net/backups/argus/argus-20260502T000000Z-manual.db?sv=2022-11-02&sp=cw&sig=SIG%3D",
+      "https://20.60.1.2/backups/argus/argus-20260502T000000Z-manual.db?sv=2022-11-02&sp=cw&sig=SIG%3D",
     );
+    expect(calls[0].headers.get("host")).toBe("acct.blob.core.windows.net");
     expect(calls[0].headers.get("x-ms-blob-type")).toBe("BlockBlob");
     expect(calls[0].size).toBe(readFileSync(snap.path).length);
     expect(objectName({ prefix: "argus/", encrypt: false }, snap.path)).toBe("argus/argus-20260502T000000Z-manual.db");
 
     status = 403;
-    await expect(uploadSnapshot(snap.path, { fetchImpl })).rejects.toThrow(/403 AuthenticationFailed.*Create and Write/);
+    await expect(uploadSnapshot(snap.path, { fetchImpl, lookup })).rejects.toThrow(/403 AuthenticationFailed.*Create and Write/);
     expect(remoteBackupService.view().lastUpload?.ok).toBe(false);
     expect(auditDao.list(5).some((a) => a.action === "backup.remote_upload" && a.outcome === "error")).toBe(true);
 
-    const t = await testRemoteConnection({ fetchImpl });
+    const t = await testRemoteConnection({ fetchImpl, lookup });
     expect(t.ok).toBe(false);
     status = 201;
-    const t2 = await testRemoteConnection({ fetchImpl });
+    const t2 = await testRemoteConnection({ fetchImpl, lookup });
     expect(t2.ok).toBe(true);
     expect(calls.at(-1)!.url).toContain("/backups/argus/argus-connection-test.txt?");
   });
