@@ -84,8 +84,8 @@ export function UsersAdmin() {
     return r;
   }
 
-  const header = (key: SortKey, label: string) => (
-    <th className="px-3 py-2.5 font-medium" aria-sort={sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+  const header = (key: SortKey, label: string, narrowHidden = false) => (
+    <th className={cn("px-3 py-2.5 font-medium", narrowHidden && "max-sm:hidden")} aria-sort={sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
       <button
         type="button"
         className="inline-flex items-center gap-1 hover:text-fg"
@@ -126,7 +126,7 @@ export function UsersAdmin() {
           />
         )}
 
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <p className="border-b border-border-subtle px-3 py-2.5 font-mono text-xs text-fg-muted">
             {rows.length} {rows.length === 1 ? "user" : "users"}
           </p>
@@ -135,10 +135,10 @@ export function UsersAdmin() {
               <tr>
                 {header("user", "User")}
                 {header("role", "Role")}
-                {header("joined", "Joined")}
-                {header("login", "Last login")}
+                {header("joined", "Joined", true)}
+                {header("login", "Last login", true)}
                 {header("status", "Status")}
-                <th className="px-3 py-2.5"><span className="sr-only">Actions</span></th>
+                <th className="px-3 py-2.5 max-sm:hidden"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
@@ -230,16 +230,16 @@ function UserTableRow({
         )}
       </td>
       <td className="px-3 py-3 text-fg">{ROLE_LABEL[u.role]}</td>
-      <td className="whitespace-nowrap px-3 py-3 text-fg">{day(u.createdAt)}</td>
-      <td className="whitespace-nowrap px-3 py-3 text-fg">{day(u.lastLoginAt)}</td>
+      <td className="whitespace-nowrap px-3 py-3 text-fg max-sm:hidden">{day(u.createdAt)}</td>
+      <td className="whitespace-nowrap px-3 py-3 text-fg max-sm:hidden">{day(u.lastLoginAt)}</td>
       <td className="px-3 py-3">
         <span className="inline-flex items-center gap-2 text-fg" data-testid={`user-status-${u.username}`}>
           <span aria-hidden className={cn("h-4 w-0.5 rounded-full", STATUS_BAR[status])} />
           {STATUS_META[status].label}
         </span>
       </td>
-      <td className="whitespace-nowrap px-3 py-3 text-right text-sm">
-        {/* Shown when the row is hovered or focused. */}
+      <td className="whitespace-nowrap px-3 py-3 text-right text-sm max-sm:hidden">
+        {/* Shown when the row is hovered or focused. On a phone the row opens the panel, which has the same actions. */}
         <span className={cn("inline-flex gap-4 text-fg-muted", ROW_ACTIONS)}>
           <RowAction label="Edit" onClick={onOpen} testId={`user-row-edit-${u.username}`} />
           {!self && (

@@ -287,7 +287,7 @@ export function ActivityClient({
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border/60 bg-surface">
+        <div className="relative overflow-x-auto rounded-lg border border-border/60 bg-surface">
           <table className="w-full min-w-[880px] table-fixed border-collapse text-[13.5px]" data-testid="data-table">
             <colgroup>
               <col className="w-[172px]" />

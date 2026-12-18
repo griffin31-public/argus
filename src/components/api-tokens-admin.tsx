@@ -141,7 +141,7 @@ export function ApiTokensAdmin() {
               No API tokens yet.
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface">
+            <div className="relative overflow-x-auto rounded-lg border border-border-subtle bg-surface">
               <table className="w-full text-sm" data-testid="api-tokens-table">
                 <thead className="whitespace-nowrap border-b border-border-subtle text-left text-xs text-fg-muted">
                   <tr>

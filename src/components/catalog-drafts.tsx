@@ -97,7 +97,7 @@ function DraftCard({ draft, onOpen }: { draft: CatalogDraft; onOpen: () => void 
           onOpen();
         }
       }}
-      className="group flex h-full cursor-pointer flex-col gap-2.5 rounded-lg border border-dashed border-border bg-surface p-4 shadow-sm transition-colors duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="group flex h-full min-w-0 cursor-pointer flex-col gap-2.5 rounded-lg border border-dashed border-border bg-surface p-4 shadow-sm transition-colors duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -285,7 +285,7 @@ function CheckResult({ result, draftId }: { result: LiveCheckResult; draftId: st
         </Notice>
       )}
       {result.rows.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface">
+        <div className="relative overflow-x-auto rounded-lg border border-border-subtle bg-surface">
           <table className="w-full text-sm" data-testid="catalog-draft-rows">
             <thead className="bg-bg-subtle/50">
               <tr>

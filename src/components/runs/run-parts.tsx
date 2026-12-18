@@ -98,7 +98,7 @@ export function RowsTable({ rows, total }: { rows: Array<Record<string, string |
   if (rows.length === 0) return null;
   const cols = Object.keys(rows[0]);
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-sm" data-testid="run-rows">
         <thead>
           <tr className="border-b border-border-subtle text-left text-xs text-fg-muted">

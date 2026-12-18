@@ -182,7 +182,7 @@ export function AgentDetail({ id }: { id: string }) {
 
           <section className="space-y-3">
             <h2 className="text-lg font-semibold text-fg">All runs</h2>
-            <div className="overflow-x-auto rounded-lg border border-border-subtle bg-surface shadow-sm">
+            <div className="relative overflow-x-auto rounded-lg border border-border-subtle bg-surface shadow-sm">
               <table className="w-full text-sm" data-testid="agent-runs">
                 <thead className="border-b border-border-subtle text-left text-xs text-fg-muted">
                   <tr>

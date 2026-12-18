@@ -116,7 +116,7 @@ export function NeedsALook({
 
   return (
     <DashboardCard title="Needs a look" count={totalAttention} link={link} testId="needs-a-look" flush>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="border-b border-border-subtle">
             <tr>
@@ -194,7 +194,7 @@ export function ComingUp({ items }: { items: WorkItem[] }) {
 
   return (
     <DashboardCard title="Coming up next" link={{ href: "/jobs", label: "All jobs" }} testId="coming-up" flush>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="border-b border-border-subtle">
             <tr>
