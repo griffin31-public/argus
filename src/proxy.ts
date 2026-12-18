@@ -67,7 +67,8 @@ export async function proxy(req: NextRequest) {
   headers.delete(ROLE_HEADER);
   if (isPublicPath(pathname)) return NextResponse.next({ request: { headers } });
 
-  // External API: map /api/v1/<path> to the existing handler at /api/<path>.
+  // External API: /api/v1/<path> is served by the handler at /api/<path> (rewrite in
+  // next.config.mjs). Here only listed operations pass, and the role is checked for the target.
   const isV1 = pathname === API_V1_PREFIX || pathname.startsWith(`${API_V1_PREFIX}/`);
   let target = pathname;
   if (isV1 && pathname !== OPENAPI_PATH) {
@@ -130,11 +131,6 @@ export async function proxy(req: NextRequest) {
     }
     headers.set(USER_HEADER, identity.username);
     headers.set(ROLE_HEADER, identity.role);
-    if (target !== pathname) {
-      const url = req.nextUrl.clone();
-      url.pathname = target;
-      return NextResponse.rewrite(url, { request: { headers } });
-    }
     return NextResponse.next({ request: { headers } });
   }
 
