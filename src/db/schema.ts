@@ -348,6 +348,17 @@ export type User = typeof users.$inferSelect;
 export type UserRole = User["role"];
 
 /**
+ * Sessions ended by signing out, until their cookie would have expired anyway. Session
+ * tokens are stateless, so this is what makes a copied cookie stop working after logout.
+ * `id` is "<username>|<issuedAt ms>".
+ */
+export const endedSessions = sqliteTable("ended_sessions", {
+  id: text("id").primaryKey(),
+  endedAt: text("ended_at").notNull().default(nowIso),
+  expiresAt: text("expires_at").notNull(),
+});
+
+/**
  * API tokens for outside callers (`Authorization: Bearer argus_pat_…`). Only a
  * SHA-256 hash of the token is stored; the token itself is shown once, at creation.
  * Each token has its own role, an optional expiry, and can be revoked at any time.
@@ -442,6 +453,9 @@ export const automationPolicies = sqliteTable("automation_policies", {
   tags: text("tags", { mode: "json" }).$type<Tags>().notNull().default([]),
   status: text("status", { enum: ["active", "disabled"] }).notNull().default("active"),
   snoozedUntil: text("snoozed_until"),
+  // Set when the policy is deleted. The row stays so its runs and applied changes
+  // keep their journal and can still be rolled back.
+  deletedAt: text("deleted_at"),
   createdAt: text("created_at").notNull().default(nowIso),
   updatedAt: text("updated_at").notNull().default(nowIso),
 });

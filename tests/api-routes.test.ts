@@ -18,6 +18,7 @@ const execPreview = await import("../src/app/api/executions/[id]/preview/route")
 const webhooksRoute = await import("../src/app/api/integrations/[provider]/webhooks/route");
 const healthRoute = await import("../src/app/api/health/route");
 const { jobsDao } = await import("../src/db/dao/jobs");
+const { integrationsDao } = await import("../src/db/dao/integrations");
 const { auditDao } = await import("../src/db/dao/audit");
 const { executionsDao, logsDao } = await import("../src/db/dao/executions");
 const { baselinesDao } = await import("../src/db/dao/baselines");
@@ -48,6 +49,22 @@ test("GET /api/logs filters by execution", async () => {
   const body = await (await logsRoute.GET(new Request(`http://t/api/logs?executionId=${execId}`))).json();
   expect(body.success).toBe(true);
   expect(body.data.length).toBeGreaterThan(0);
+});
+
+test("PUT /api/settings refuses an unknown time zone and keeps the old one", async () => {
+  const put = (timezone: string) =>
+    settingsRoute.PUT(
+      new Request("http://t/api/settings", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ timezone }),
+      }),
+    );
+  expect((await put("Europe/London")).status).toBe(200);
+  const bad = await put("Mars/Olympus");
+  expect(bad.status).toBe(400);
+  expect((await bad.json()).error.fields.timezone).toMatch(/Unknown time zone/);
+  expect((await (await settingsRoute.GET()).json()).data.timezone).toBe("Europe/London");
 });
 
 test("PUT /api/settings saves, clears, and validates organizationLogo", async () => {
@@ -114,6 +131,7 @@ test("execution preview returns HTML", async () => {
 });
 
 test("webhooks route create + list", async () => {
+  integrationsDao.upsert("m365", {});
   const created = await (
     await webhooksRoute.POST(post("http://t", { name: "wh", url: "https://example.com/h" }), { params: Promise.resolve({ provider: "m365" }) })
   ).json();

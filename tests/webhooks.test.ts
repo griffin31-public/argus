@@ -13,7 +13,11 @@ const { jobsDao } = await import("../src/db/dao/jobs");
 const { runJob } = await import("../src/services/executor");
 const { dispatchWebhooks } = await import("../src/services/dispatch/webhook");
 const { runMigrations } = await import("../src/db/migrate");
-const { closeDb } = await import("../src/db/client");
+const { closeDb, getRawDb } = await import("../src/db/client");
+const listRoute = await import("../src/app/api/integrations/[provider]/webhooks/route");
+const itemRoute = await import("../src/app/api/integrations/[provider]/webhooks/[id]/route");
+const { auditDao } = await import("../src/db/dao/audit");
+const { requiredRole } = await import("../src/lib/auth/roles");
 import type { GraphTransport } from "../src/services/graph/client";
 import type { WebhookPayload, WebhookTarget } from "../src/services/dispatch/webhook";
 
@@ -39,6 +43,77 @@ describe("integrations + webhooks DAOs", () => {
 
     webhooksDao.recordDelivery(wh.id, "success");
     expect(webhooksDao.findById(wh.id)?.lastDeliveryStatus).toBe("success");
+  });
+
+  test("secrets are encrypted at rest and decrypted only for sending", () => {
+    const intg = integrationsDao.upsert("microsoft365", {});
+    const wh = webhooksDao.create({ integrationId: intg.id, name: "Signed", url: "https://example.com/s", secret: "s3cret-value" });
+    expect(wh.secret).not.toContain("s3cret-value");
+    expect(wh.secret?.startsWith("enc:v1:")).toBe(true);
+    expect(webhooksDao.enabledTargets().find((t) => t.id === wh.id)?.secret).toBe("s3cret-value");
+
+    const changed = webhooksDao.update(wh.id, { secret: "next-value" })!;
+    expect(changed.secret).not.toContain("next-value");
+    expect(webhooksDao.target(changed).secret).toBe("next-value");
+    expect(webhooksDao.update(wh.id, { name: "Renamed" })!.secret).toBe(changed.secret);
+    expect(webhooksDao.update(wh.id, { secret: null })!.secret).toBeNull();
+  });
+
+  test("plain-text secrets from older versions are encrypted on migrate", () => {
+    const intg = integrationsDao.upsert("microsoft365", {});
+    const wh = webhooksDao.create({ integrationId: intg.id, name: "Old", url: "https://example.com/o" });
+    getRawDb().run("UPDATE webhooks SET secret = 'legacy-plain' WHERE id = ?", [wh.id]);
+    expect(webhooksDao.target(webhooksDao.findById(wh.id)!).secret).toBe("legacy-plain");
+    runMigrations();
+    const stored = webhooksDao.findById(wh.id)!.secret;
+    expect(stored).not.toContain("legacy-plain");
+    expect(webhooksDao.target(webhooksDao.findById(wh.id)!).secret).toBe("legacy-plain");
+  });
+
+  test("the API never returns a secret, and only admins can list webhooks", async () => {
+    const res = await listRoute.POST(
+      new Request("http://x", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "Api", url: "https://example.com/api", secret: "do-not-return" }),
+      }),
+      { params: Promise.resolve({ provider: "microsoft365" }) },
+    );
+    const created = (await res.json()).data;
+    expect(created.hasSecret).toBe(true);
+    expect("secret" in created).toBe(false);
+    const listed = await (await listRoute.GET(new Request("http://x"), { params: Promise.resolve({ provider: "microsoft365" }) })).text();
+    expect(listed).not.toContain("do-not-return");
+    expect(listed).not.toContain('"secret"');
+    expect(requiredRole("GET", "/api/integrations/microsoft365/webhooks")).toBe("admin");
+  });
+
+  test("listing an unknown integration does not create it", async () => {
+    const res = await listRoute.GET(new Request("http://x"), { params: Promise.resolve({ provider: "nope" }) });
+    expect((await res.json()).data).toEqual([]);
+    expect(integrationsDao.findByProvider("nope")).toBeUndefined();
+    const add = await listRoute.POST(
+      new Request("http://x", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "N", url: "https://example.com/n" }) }),
+      { params: Promise.resolve({ provider: "nope" }) },
+    );
+    expect(add.status).toBe(404);
+    expect(integrationsDao.findByProvider("nope")).toBeUndefined();
+  });
+
+  test("adding, changing and removing a webhook leave audit lines without the URL", async () => {
+    const ctx = { params: Promise.resolve({ provider: "microsoft365" }) };
+    const req = (method: string, body?: unknown) =>
+      new Request("http://x", { method, headers: { "content-type": "application/json", "x-argus-user": "alice" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const created = (await (await listRoute.POST(req("POST", { name: "Audited", url: "https://example.com/hook-token" }), ctx)).json()).data;
+    const idCtx = { params: Promise.resolve({ provider: "microsoft365", id: created.id }) };
+    await itemRoute.PUT(req("PUT", { enabled: false }), idCtx);
+    await itemRoute.DELETE(req("DELETE"), idCtx);
+    for (const action of ["webhook.create", "webhook.update", "webhook.delete"]) {
+      const row = auditDao.findLatest(action);
+      expect(row?.detail).toMatchObject({ actor: "alice", name: "Audited" });
+      expect(JSON.stringify(row)).not.toContain("hook-token");
+    }
+    expect(auditDao.findLatest("webhook.update")?.detail).toMatchObject({ changed: ["enabled"] });
   });
 });
 

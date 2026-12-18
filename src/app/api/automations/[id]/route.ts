@@ -5,7 +5,7 @@ import {
   addOrReplaceAutomationPolicy,
   removeAutomationPolicy,
 } from "@/services/scheduler";
-import { automationPolicyUpdateSchema, parseBody } from "@/lib/validation";
+import { assertValidSchedule, automationPolicyUpdateSchema, parseBody } from "@/lib/validation";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { missingAutomationMessage } from "@/lib/removed-catalog";
 import {
@@ -15,6 +15,7 @@ import {
   recordEnforceDecision,
 } from "@/services/automations/safety";
 import { ok, fail } from "@/lib/api";
+import { auditDao } from "@/db/dao/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     }
     const raw = (await req.clone().json().catch(() => ({}))) as Record<string, unknown>;
     const patch = await parseBody(req, automationPolicyUpdateSchema);
+    assertValidSchedule(current, patch);
     if (patch.automationType !== undefined && patch.automationType !== current.automationType) {
       if (!getAutomation(patch.automationType)) throw new ValidationError(missingAutomationMessage(patch.automationType), { automationType: "Unknown automation" });
     }
@@ -68,20 +70,28 @@ export async function PUT(req: Request, { params }: Ctx) {
     }
     const actor = actorFrom(req);
     const paramsChanged = patch.params !== undefined && JSON.stringify(patch.params) !== JSON.stringify(current.params);
+    // Another automation, or a higher cap on changes per run, is a new configuration too:
+    // it needs its own audit before it may change the tenant.
+    const typeChanged = patch.automationType !== undefined && patch.automationType !== current.automationType;
+    const capRaised = patch.maxActionsPerRun !== undefined && patch.maxActionsPerRun > current.maxActionsPerRun;
+    const configChanged = paramsChanged || typeChanged || capRaised;
 
     let notice: string | undefined;
     if (patch.mode === "enforce" && current.mode !== "enforce") {
       requireRole(req, "admin", "switch an automation to Enforce");
-      if (paramsChanged) {
+      if (configChanged) {
         throw new ValidationError("Save the new settings and run an audit before enabling enforce.");
       }
       assertEnforceAllowed(current, raw[ENFORCE_CONFIRM_FIELD]);
       recordEnforceDecision("automation.enforce_enabled", actor, { policyId: id, policyName: current.name });
-    } else if (paramsChanged && (patch.mode ?? current.mode) === "enforce") {
+    } else if (configChanged && (patch.mode ?? current.mode) === "enforce") {
       // A new configuration is always previewed before it changes anything.
       patch.mode = "audit";
       notice = "Settings changed, so this automation is back in audit mode. Run an audit, then enable enforce again.";
-      recordEnforceDecision("automation.enforce_disabled", actor, { policyId: id, reason: "params changed" });
+      recordEnforceDecision("automation.enforce_disabled", actor, {
+        policyId: id,
+        reason: typeChanged ? "automation changed" : capRaised ? "max changes per run raised" : "params changed",
+      });
     } else if (patch.mode === "audit" && current.mode === "enforce") {
       recordEnforceDecision("automation.enforce_disabled", actor, { policyId: id, policyName: current.name });
     }
@@ -96,15 +106,25 @@ export async function PUT(req: Request, { params }: Ctx) {
 
 export { PUT as PATCH };
 
-/** DELETE /api/automations/:id — delete policy and unschedule cron task. */
-export async function DELETE(_req: Request, { params }: Ctx) {
+/**
+ * DELETE /api/automations/:id — remove the policy and its schedule. Its runs and changes
+ * stay (Activity, run pages, rollback), so the row is only marked deleted.
+ */
+export async function DELETE(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
-    if (!automationPoliciesDao.findById(id)) {
+    const policy = automationPoliciesDao.findById(id);
+    if (!policy) {
       throw new NotFoundError(`Automation policy ${id} not found`);
     }
     removeAutomationPolicy(id);
     automationPoliciesDao.delete(id);
+    auditDao.record({
+      action: "automation.delete",
+      provider: "microsoft365-automation",
+      outcome: "success",
+      detail: { policyId: id, policyName: policy.name, automationType: policy.automationType, mode: policy.mode, actor: actorFrom(req) },
+    });
     return ok({ deleted: id });
   } catch (err) {
     return fail(err);

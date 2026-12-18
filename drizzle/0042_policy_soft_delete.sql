@@ -1,0 +1,1 @@
+ALTER TABLE `automation_policies` ADD `deleted_at` text;

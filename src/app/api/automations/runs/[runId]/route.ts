@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     const { runId } = await params;
     const run = automationRunsDao.findById(runId);
     if (!run) throw new NotFoundError(`Automation run ${runId} not found`);
-    const policy = automationPoliciesDao.findById(run.policyId) ?? null;
+    const policy = automationPoliciesDao.findByIdIncludingDeleted(run.policyId) ?? null;
     const actions = automationActionsDao.forRun(runId);
     const logs = automationLogsDao.forRun(runId);
     return ok({ run, policy, actions, logs });

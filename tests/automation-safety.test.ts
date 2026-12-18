@@ -10,7 +10,7 @@ process.env.ARGUS_MASTER_KEY = "0".repeat(64);
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
 const { seed } = await import("../src/db/seed");
-const { automationPoliciesDao, automationRunsDao } = await import("../src/db/dao/automations");
+const { automationPoliciesDao, automationRunsDao, automationActionsDao } = await import("../src/db/dao/automations");
 const { auditDao } = await import("../src/db/dao/audit");
 const { listAutomations } = await import("../src/services/automations/registry");
 const { renderAutomationRunHtml } = await import("../src/services/automations/helpers");
@@ -112,6 +112,26 @@ describe("switching to enforce", () => {
     expect(body.data.notice).toMatch(/back in audit mode/);
   });
 
+  test("switching an enforcing policy to another automation puts it back into audit mode", async () => {
+    const p = makePolicy("enforce");
+    const other = listAutomations().find((a) => a.id !== def.id)!;
+    const res = await policyRoute.PUT(req("PUT", { automationType: other.id }), ctx(p.id));
+    const body = await res.json();
+    expect(body.data.automationType).toBe(other.id);
+    expect(body.data.mode).toBe("audit");
+    // An enforce run now needs a new audit and confirmation.
+    expect((await runRoute.POST(req("POST", { mode: "enforce" }), ctx(p.id))).status).toBe(400);
+  });
+
+  test("raising max changes per run of an enforcing policy puts it back into audit mode; lowering it does not", async () => {
+    const p = makePolicy("enforce");
+    const lower = await (await policyRoute.PUT(req("PUT", { maxActionsPerRun: 5 }), ctx(p.id))).json();
+    expect(lower.data.mode).toBe("enforce");
+    const raise = await (await policyRoute.PUT(req("PUT", { maxActionsPerRun: 500 }), ctx(p.id))).json();
+    expect(raise.data.mode).toBe("audit");
+    expect(raise.data.notice).toMatch(/back in audit mode/);
+  });
+
   test("Pause and Resume keep the audit; a settings change voids it", async () => {
     const p = makePolicy();
     addRun(p.id, "audit", "success", p.updatedAt);
@@ -131,6 +151,43 @@ describe("switching to enforce", () => {
     const p = makePolicy();
     const res = await runRoute.POST(req("POST", { mode: "enforce" }), ctx(p.id));
     expect(res.status).toBe(400);
+  });
+});
+
+describe("deleting an automation", () => {
+  test("keeps its runs and applied changes, hides the policy and writes an audit row", async () => {
+    const p = makePolicy("enforce");
+    const run = addRun(p.id, "enforce", "success", new Date().toISOString());
+    const action = automationActionsDao.create({
+      id: crypto.randomUUID(),
+      runId: run.id,
+      policyId: p.id,
+      targetType: "user",
+      targetId: "u1",
+      targetLabel: "User 1",
+      actionType: "disable",
+      status: "applied",
+      reason: "test",
+      rollbackPayload: { method: "PATCH", path: "/users/u1", body: { accountEnabled: true } },
+    } as never);
+
+    const res = await policyRoute.DELETE(req("DELETE", {}, "carol"), ctx(p.id));
+    expect(res.status).toBe(200);
+
+    expect(automationPoliciesDao.findById(p.id)).toBeUndefined();
+    expect(automationPoliciesDao.findAll().some((x) => x.id === p.id)).toBe(false);
+    expect(automationPoliciesDao.active().some((x) => x.id === p.id)).toBe(false);
+    expect(automationPoliciesDao.findByIdIncludingDeleted(p.id)?.status).toBe("disabled");
+    expect(automationRunsDao.findById(run.id)).toBeDefined();
+    expect(automationActionsDao.forRun(run.id).map((a) => a.id)).toEqual([action.id]);
+
+    // A deleted policy can't be changed, run or deleted again.
+    expect((await policyRoute.PUT(req("PUT", { status: "active" }), ctx(p.id))).status).toBe(404);
+    expect((await runRoute.POST(req("POST", {}), ctx(p.id))).status).toBe(404);
+    expect((await policyRoute.DELETE(req("DELETE", {}), ctx(p.id))).status).toBe(404);
+
+    const entry = auditDao.list().find((a) => a.action === "automation.delete");
+    expect(entry?.detail).toMatchObject({ policyId: p.id, actor: "carol" });
   });
 });
 

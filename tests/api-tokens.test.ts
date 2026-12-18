@@ -99,10 +99,9 @@ describe("proxy: /api/v1 and API tokens", () => {
   test("a valid token is forwarded from /api/v1 to the existing handler with its role", async () => {
     const { token, apiToken } = await make("viewer");
     const res = await bearer("/api/v1/jobs?limit=5", token);
-    const rewrite = res.headers.get("x-middleware-rewrite");
-    expect(rewrite).not.toBeNull();
-    expect(new URL(rewrite!).pathname).toBe("/api/jobs");
-    expect(new URL(rewrite!).search).toBe("?limit=5");
+    // The proxy lets it through; next.config.mjs maps it to the handler.
+    expect(res.headers.get("x-middleware-next")).toBe("1");
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
     expect(res.headers.get(`x-middleware-request-${USER_HEADER}`)).toBe(`token:${apiToken.prefix}`);
     expect(res.headers.get(`x-middleware-request-${ROLE_HEADER}`)).toBe("viewer");
   });
@@ -111,7 +110,7 @@ describe("proxy: /api/v1 and API tokens", () => {
     const viewer = await make("viewer");
     expect((await bearer("/api/v1/jobs", viewer.token, "POST")).status).toBe(403);
     const writer = await make("admin");
-    expect((await bearer("/api/v1/jobs", writer.token, "POST")).headers.get("x-middleware-rewrite")).not.toBeNull();
+    expect((await bearer("/api/v1/jobs", writer.token, "POST")).headers.get("x-middleware-next")).toBe("1");
   });
 
   test("revoked, expired or unknown tokens get 401", async () => {
@@ -119,6 +118,18 @@ describe("proxy: /api/v1 and API tokens", () => {
     tokens.revokeApiToken(apiToken.id, "ada");
     expect((await bearer("/api/v1/jobs", token)).status).toBe(401);
     expect((await bearer("/api/v1/jobs", "argus_pat_unknown")).status).toBe(401);
+  });
+
+  test("next.config maps /api/v1/<path> to /api/<path>, except the spec", async () => {
+    // Not NextResponse.rewrite in the proxy: behind `next start -H 127.0.0.1` Next.js sent that
+    // back over HTTP, the proxy ran again on /api/<path> and refused the token.
+    const config = (await import("../next.config.mjs")).default;
+    const { beforeFiles } = (await config.rewrites!()) as { beforeFiles: { source: string; destination: string }[] };
+    const rule = beforeFiles.find((r) => r.source.startsWith("/api/v1/"))!;
+    expect(rule.destination).toBe("/api/:path");
+    const pattern = new RegExp(`^${rule.source.replace(":path", "")}$`);
+    expect(pattern.test("/api/v1/jobs")).toBe(true);
+    expect(pattern.test("/api/v1/openapi.json")).toBe(false);
   });
 
   test("tokens don't work outside /api/v1", async () => {
@@ -148,7 +159,7 @@ describe("proxy: /api/v1 and API tokens", () => {
   test("the machine access key still works, and can be turned off", async () => {
     const key = await deriveAccessKey(MASTER);
     expect((await bearer("/api/jobs", key)).headers.get("x-middleware-next")).toBe("1");
-    expect((await bearer("/api/v1/jobs", key)).headers.get("x-middleware-rewrite")).not.toBeNull();
+    expect((await bearer("/api/v1/jobs", key)).headers.get("x-middleware-next")).toBe("1");
     process.env.ARGUS_ACCESS_KEY_MODE = "off";
     expect((await bearer("/api/jobs", key)).status).toBe(401);
   });
