@@ -4,7 +4,10 @@
  */
 
 export function csvEscape(value: string | number | boolean | null | undefined): string {
-  const s = value == null ? "" : String(value);
+  let s = value == null ? "" : String(value);
+  // Report rows carry tenant text (display names, subjects). A text cell that starts like a
+  // formula would run as one when the file is opened in Excel, so it gets a leading quote.
+  if (typeof value === "string" && /^[=+\-@\t\r]/u.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -51,4 +54,25 @@ export function executionCsvRows(e: ExportableExecution): (string | number | boo
 
 export function executionToCsv(e: ExportableExecution): string {
   return toCsv(executionCsvRows(e));
+}
+
+/** A report row as stored for a run (execution_rows.row_data). */
+export type ReportRow = Record<string, string | number | boolean | null | undefined>;
+
+/**
+ * The rows a report found, as a table: one header line with every column in the order it
+ * first appears, then one line per row. Columns a row doesn't have are left empty.
+ */
+export function reportRowsCsv(rows: ReportRow[]): string {
+  const cols: string[] = [];
+  const seen = new Set<string>();
+  for (const r of rows) {
+    for (const k of Object.keys(r)) {
+      if (!seen.has(k)) {
+        seen.add(k);
+        cols.push(k);
+      }
+    }
+  }
+  return toCsv([cols, ...rows.map((r) => cols.map((c) => r[c]))]);
 }
