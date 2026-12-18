@@ -279,16 +279,17 @@ export function JobsClient({
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm" data-testid="data-table">
               <thead className="border-y border-border-subtle">
                 <tr>
                   <th className={TH}>Name</th>
-                  <th className={TH}>Kind</th>
+                  <th className={`${TH} max-sm:hidden`}>Kind</th>
                   <th className={TH}>Schedule</th>
-                  <th className={TH}>Last run</th>
+                  <th className={`${TH} max-sm:hidden`}>Last run</th>
                   <th className={TH}>Status</th>
-                  <th className={TH}>
+                  {/* On a phone the row opens its panel, which has the same actions. */}
+                  <th className={`${TH} max-sm:hidden`}>
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -316,7 +317,7 @@ export function JobsClient({
                         <div className="text-fg">{item.name}</div>
                         {subParts.length > 0 && <div className="text-xs text-fg-muted">{subParts.join(" · ")}</div>}
                       </td>
-                      <td className={`${TD} whitespace-nowrap`}>
+                      <td className={`${TD} whitespace-nowrap max-sm:hidden`}>
                         <WorkItemKindBar item={item} />
                       </td>
                       <td className={`${TD} text-fg-2`}>
@@ -327,7 +328,7 @@ export function JobsClient({
                           </div>
                         )}
                       </td>
-                      <td className={`${TD} whitespace-nowrap`} onClick={item.lastRunHref ? (e) => e.stopPropagation() : undefined}>
+                      <td className={`${TD} whitespace-nowrap max-sm:hidden`} onClick={item.lastRunHref ? (e) => e.stopPropagation() : undefined}>
                         {outcome === "never" || !item.lastRun ? (
                           <span className="text-fg-muted">Never</span>
                         ) : (
@@ -352,7 +353,7 @@ export function JobsClient({
                           {life.label}
                         </BarStatus>
                       </td>
-                      <td className={`${TD} whitespace-nowrap text-right`} onClick={(e) => e.stopPropagation()}>
+                      <td className={`${TD} whitespace-nowrap text-right max-sm:hidden`} onClick={(e) => e.stopPropagation()}>
                         {/* Row actions stay quiet until the row is hovered or focused. */}
                         <div className={cn("flex items-center justify-end gap-0.5", ROW_ACTIONS)}>
                           <Button variant="link" size="sm" disabled={runningId !== null} onClick={() => void runNow(item)}>
@@ -412,7 +413,7 @@ export function JobsClient({
                                 : "Not baselined yet"}
                         </div>
                       </td>
-                      <td className={`${TD} whitespace-nowrap`}>
+                      <td className={`${TD} whitespace-nowrap max-sm:hidden`}>
                         <BarStatus tone="info">Drift</BarStatus>
                       </td>
                       <td className={`${TD} text-fg-2`}>
@@ -423,7 +424,7 @@ export function JobsClient({
                           </div>
                         )}
                       </td>
-                      <td className={`${TD} whitespace-nowrap`}>
+                      <td className={`${TD} whitespace-nowrap max-sm:hidden`}>
                         {failed ? (
                           <span className="inline-flex items-center gap-2">
                             <BarStatus tone="danger">{pack.lastError?.badge ?? "Failed"}</BarStatus>
@@ -449,7 +450,7 @@ export function JobsClient({
                       <td className={`${TD} whitespace-nowrap`}>
                         <BarStatus tone={statusTone}>{statusLabel}</BarStatus>
                       </td>
-                      <td className={`${TD} whitespace-nowrap text-right`} onClick={(e) => e.stopPropagation()}>
+                      <td className={`${TD} whitespace-nowrap text-right max-sm:hidden`} onClick={(e) => e.stopPropagation()}>
                         <div className={cn("flex items-center justify-end gap-0.5", ROW_ACTIONS)}>
                           {isAdmin && pack.baseline && (
                             <Button
