@@ -372,7 +372,6 @@ export function importBackup(
   const counts = getDb().transaction(() => {
     const existingJobs = new Set(jobsDao.findAll().map((j) => j.id));
     const existingWindows = new Set(maintenanceWindowsDao.list().map((w) => w.id));
-    const existingPolicies = new Set(automationPoliciesDao.findAll().map((p) => p.id));
     const existingAlerts = alertsDao.list();
     const alertById = new Map(existingAlerts.map((a) => [a.id, a]));
     const alertByName = new Map(existingAlerts.map((a) => [a.name.toLowerCase(), a]));
@@ -396,8 +395,9 @@ export function importBackup(
     }
     let automationPolicies = 0;
     for (const p of payload.automationPolicies ?? []) {
-      const row = { ...withoutLegacy(p), status: "disabled" as const, mode: "audit" as const };
-      if (existingPolicies.has(p.id)) automationPoliciesDao.update(p.id, row);
+      // A policy deleted here since the backup comes back (its row was kept for its runs).
+      const row = { ...withoutLegacy(p), status: "disabled" as const, mode: "audit" as const, deletedAt: null };
+      if (automationPoliciesDao.findByIdIncludingDeleted(p.id)) automationPoliciesDao.update(p.id, row);
       else automationPoliciesDao.create(row);
       if (removedAutomation(p.automationType)) recordRemoval("automation", p.id, p.name, p.automationType);
       automationPolicies++;

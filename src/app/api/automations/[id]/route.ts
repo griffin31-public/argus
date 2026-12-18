@@ -15,6 +15,7 @@ import {
   recordEnforceDecision,
 } from "@/services/automations/safety";
 import { ok, fail } from "@/lib/api";
+import { auditDao } from "@/db/dao/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -104,15 +105,25 @@ export async function PUT(req: Request, { params }: Ctx) {
 
 export { PUT as PATCH };
 
-/** DELETE /api/automations/:id — delete policy and unschedule cron task. */
-export async function DELETE(_req: Request, { params }: Ctx) {
+/**
+ * DELETE /api/automations/:id — remove the policy and its schedule. Its runs and changes
+ * stay (Activity, run pages, rollback), so the row is only marked deleted.
+ */
+export async function DELETE(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
-    if (!automationPoliciesDao.findById(id)) {
+    const policy = automationPoliciesDao.findById(id);
+    if (!policy) {
       throw new NotFoundError(`Automation policy ${id} not found`);
     }
     removeAutomationPolicy(id);
     automationPoliciesDao.delete(id);
+    auditDao.record({
+      action: "automation.delete",
+      provider: "microsoft365-automation",
+      outcome: "success",
+      detail: { policyId: id, policyName: policy.name, automationType: policy.automationType, mode: policy.mode, actor: actorFrom(req) },
+    });
     return ok({ deleted: id });
   } catch (err) {
     return fail(err);

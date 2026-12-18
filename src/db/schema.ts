@@ -442,6 +442,9 @@ export const automationPolicies = sqliteTable("automation_policies", {
   tags: text("tags", { mode: "json" }).$type<Tags>().notNull().default([]),
   status: text("status", { enum: ["active", "disabled"] }).notNull().default("active"),
   snoozedUntil: text("snoozed_until"),
+  // Set when the policy is deleted. The row stays so its runs and applied changes
+  // keep their journal and can still be rolled back.
+  deletedAt: text("deleted_at"),
   createdAt: text("created_at").notNull().default(nowIso),
   updatedAt: text("updated_at").notNull().default(nowIso),
 });

@@ -46,12 +46,19 @@ const noActiveQueueOwner = sql`NOT EXISTS (
   SELECT 1 FROM run_queue q WHERE q.result_id = ${automationRuns.id} AND q.kind = 'automation' AND q.status = 'running'
 )`;
 
+const notDeleted = isNull(automationPolicies.deletedAt);
+
 export const automationPoliciesDao = {
   findAll(): AutomationPolicy[] {
-    return getDb().select().from(automationPolicies).orderBy(desc(automationPolicies.createdAt)).all();
+    return getDb().select().from(automationPolicies).where(notDeleted).orderBy(desc(automationPolicies.createdAt)).all();
   },
 
   findById(id: string): AutomationPolicy | undefined {
+    return getDb().select().from(automationPolicies).where(and(eq(automationPolicies.id, id), notDeleted)).get();
+  },
+
+  /** Deleted policies too: for their runs, and for rolling back changes they applied. */
+  findByIdIncludingDeleted(id: string): AutomationPolicy | undefined {
     return getDb().select().from(automationPolicies).where(eq(automationPolicies.id, id)).get();
   },
 
@@ -59,7 +66,7 @@ export const automationPoliciesDao = {
     return getDb()
       .select()
       .from(automationPolicies)
-      .where(eq(automationPolicies.automationType, automationType))
+      .where(and(eq(automationPolicies.automationType, automationType), notDeleted))
       .orderBy(desc(automationPolicies.createdAt))
       .all();
   },
@@ -92,13 +99,21 @@ export const automationPoliciesDao = {
       .get();
   },
 
+  /**
+   * Hide the policy and stop it for good. The row stays: its runs and their changes are
+   * the journal of what Argus did in the tenant, and applied changes must stay reversible.
+   */
   delete(id: string): void {
-    getDb().delete(automationPolicies).where(eq(automationPolicies.id, id)).run();
+    getDb()
+      .update(automationPolicies)
+      .set({ deletedAt: nowIso(), status: "disabled" })
+      .where(eq(automationPolicies.id, id))
+      .run();
     alertsDao.forget("automation", id);
   },
 
   active(): AutomationPolicy[] {
-    return getDb().select().from(automationPolicies).where(eq(automationPolicies.status, "active")).all();
+    return getDb().select().from(automationPolicies).where(and(eq(automationPolicies.status, "active"), notDeleted)).all();
   },
 
   snooze(id: string, untilIso: string): AutomationPolicy | undefined {

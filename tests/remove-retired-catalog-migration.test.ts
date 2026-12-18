@@ -84,15 +84,13 @@ beforeAll(() => {
   seeded.active = job("Active users", "active-users-counts").id;
   seeded.kept = job("Risky users", "risky-users").id;
 
-  const policy = automationPoliciesDao.create({
-    name: "Secret cleanup",
-    automationType: "expired-app-secret-hygiene",
-    mode: "enforce",
-    params: {},
-    scheduleType: "preset",
-    schedulePreset: "weekly",
-    status: "active",
-  });
+  // Raw SQL: the DAO writes columns added after 0039 (deleted_at).
+  const policy = { id: crypto.randomUUID() };
+  getRawDb().run(
+    `INSERT INTO automation_policies (id, name, automation_type, mode, params, schedule_type, schedule_preset, status)
+     VALUES (?, 'Secret cleanup', 'expired-app-secret-hygiene', 'enforce', '{}', 'preset', 'weekly', 'active')`,
+    [policy.id],
+  );
   seeded.policy = policy.id;
   const run = automationRunsDao.create({ policyId: policy.id, mode: "enforce", trigger: "manual", status: "success", startedAt: "2026-11-01T00:00:00.000Z", endedAt: "2026-11-01T00:01:00.000Z" });
   seeded.action = automationActionsDao.create({
