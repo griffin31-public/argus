@@ -27,6 +27,17 @@ export const executionRowsDao = {
       .map((r) => r.rowData);
   },
 
+  /** Every row one run found, in the order the report produced them (CSV download). */
+  allForExecution(executionId: string): Array<Record<string, string | number>> {
+    return getDb()
+      .select({ rowData: executionRows.rowData })
+      .from(executionRows)
+      .where(eq(executionRows.executionId, executionId))
+      .orderBy(sql`rowid`)
+      .all()
+      .map((r) => r.rowData);
+  },
+
   /**
    * Row keys from the most recent PRIOR execution that produced a snapshot for
    * this job, excluding the current run. Empty set on first run. Used by the
