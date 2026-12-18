@@ -321,6 +321,17 @@ export const activityQuerySchema = z.object({
   cursor: z.string().min(1).optional(),
 });
 
+/**
+ * Optional paging of a whole list (GET /api/jobs, /api/users). Without `limit` and `cursor`
+ * the route returns everything, as before; with either, one page and `meta.nextCursor`.
+ */
+export const LIST_PAGE_MAX = 500;
+export const listPageQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(LIST_PAGE_MAX).optional().describe(`Items per page (1-${LIST_PAGE_MAX}). Without limit and cursor, every item is returned.`),
+  cursor: z.string().min(1).optional().describe("meta.nextCursor from the previous page"),
+});
+export type ListPageQuery = z.infer<typeof listPageQuerySchema>;
+
 /** Body of POST /api/api-tokens. */
 export const apiTokenCreateSchema = z.object({
   name: z.string().trim().min(1, "Give the token a name").max(80),

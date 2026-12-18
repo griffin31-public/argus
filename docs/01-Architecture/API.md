@@ -101,7 +101,7 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `POST` | `/api/auth/password` | Change the signed-in user's password. |
 | `POST` | `/api/auth/sessions/revoke` | Sign the current user out of every other browser and device. |
 | `GET` | `/api/auth/setup` | Public. Creates the first admin from `ARGUS_ADMIN_*` if there is no account; says whether anyone has signed in yet. |
-| `GET` | `/api/users` | Every account (no password hashes). |
+| `GET` | `/api/users` | Every account (no password hashes), by username. Add `?limit=` (1-500) for one page; pass `meta.nextCursor` back as `?cursor=` for the next. |
 | `POST` | `/api/users` | Add a user; returns their one-time password once. |
 | `PATCH` | `/api/users/{id}` | Role, disable/enable, name, email. |
 | `DELETE` | `/api/users/{id}` | Remove an account. |
@@ -123,7 +123,7 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `GET` | `/api/baselines/{jobId}` | Baseline metrics + current stats for a job. |
 | `GET` | `/api/catalog` | Available report plugins with metadata. |
 | `POST` | `/api/catalog/quick-enable` | Create a scheduled job using plugin defaults. |
-| `GET` | `/api/jobs` | List jobs with their latest execution summary. |
+| `GET` | `/api/jobs` | List jobs (newest first) with their latest execution summary. Every job by default; `?limit=` (1-500) returns one page, and `meta.nextCursor` goes back as `?cursor=` for the next. |
 | `POST` | `/api/jobs` | Create a job. |
 | `GET` | `/api/jobs/{id}` | One job. |
 | `PUT` | `/api/jobs/{id}` | Update a job. |

@@ -16,6 +16,7 @@ import { useCurrentUser } from "@/lib/use-current-user";
 import { cn } from "@/lib/utils";
 import { TabBar } from "@/components/ui/tabs";
 import { ROW_ACTIONS, TD, TH } from "@/components/ui/table";
+import { ShowMoreFooter, useShowMore } from "@/components/ui/show-more";
 import type { DriftOverview, DriftPackView } from "@/services/drift/overview";
 
 type KindTab = "all" | "report" | "automation" | "drift";
@@ -123,6 +124,17 @@ export function JobsClient({
     });
   }, [driftState, tab, query, lifecycle, lastRun, activeTags]);
 
+  // Jobs first, then drift monitors, shown a page at a time (a tenant can have thousands of jobs).
+  const listed = useMemo(
+    () => [
+      ...filtered.map((item) => ({ kind: "job" as const, item })),
+      ...filteredDrift.map((pack) => ({ kind: "drift" as const, pack })),
+    ],
+    [filtered, filteredDrift],
+  );
+  const page = useShowMore(listed, [tab, query, lifecycle, lastRun, [...activeTags].join(",")].join("|"));
+  const visibleJobs = page.visible.flatMap((r) => (r.kind === "job" ? [r.item] : []));
+  const visibleDrift = page.visible.flatMap((r) => (r.kind === "drift" ? [r.pack] : []));
   const totalVisible = filtered.length + filteredDrift.length;
   const hasSubFilter = query !== "" || lifecycle !== ALL || lastRun !== ALL || activeTags.size > 0;
   const anyFilter = hasSubFilter || (tab !== "all" && !(tab === "drift" && (driftState?.packs.length ?? 0) === 0));
@@ -294,7 +306,7 @@ export function JobsClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle">
-                {filtered.map((item) => {
+                {visibleJobs.map((item) => {
                   const life = LIFECYCLE[jobLifecycle(item, new Date(now))];
                   const outcome = lastOutcome(item);
                   const ob = OUTCOME_BAR[outcome];
@@ -371,7 +383,7 @@ export function JobsClient({
                     </tr>
                   );
                 })}
-                {filteredDrift.map((pack) => {
+                {visibleDrift.map((pack) => {
                   const openCount = driftState?.openCountByPack[pack.id] ?? 0;
                   const learning = Boolean(pack.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(pack.snapshot.status));
                   const failed = !learning && Boolean(pack.lastError || pack.snapshot?.status === "failed");
@@ -471,6 +483,7 @@ export function JobsClient({
                 })}
               </tbody>
             </table>
+            <ShowMoreFooter shown={page.shown} total={page.total} onMore={page.more} testId="jobs-more" />
           </div>
         )}
       </section>
