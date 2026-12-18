@@ -40,8 +40,14 @@ interface Bucket {
 interface AuthState {
   failures: Map<string, Bucket>;
 }
-const g = globalThis as unknown as { __argusAuth?: AuthState };
+const g = globalThis as unknown as { __argusAuth?: AuthState; __argusAuthChecking?: Set<string> };
 const state: AuthState = (g.__argusAuth ??= { failures: new Map() });
+/**
+ * Usernames with a password check in progress. The failure is recorded only after the
+ * slow hash, so parallel tries would all pass the throttle check: one check per username
+ * at a time.
+ */
+const checking: Set<string> = (g.__argusAuthChecking ??= new Set());
 
 export function validateUsername(raw: string): string {
   const u = normalizeUsername(raw);
@@ -133,6 +139,21 @@ export async function verifyLogin(
   const key = normalizeUsername(username);
   const keys = throttleKeys(key, opts.ip);
   assertNotThrottled(keys.all, now);
+  if (checking.has(key)) throw new UnauthorizedError("Another sign-in for this username is being checked — try again in a moment");
+  checking.add(key);
+  try {
+    return await checkPassword(key, password, keys, now);
+  } finally {
+    checking.delete(key);
+  }
+}
+
+async function checkPassword(
+  key: string,
+  password: string,
+  keys: { all: string[]; onSuccess: string[] },
+  now: number,
+): Promise<User> {
   const found = usersDao.findByUsername(key);
   // Disabled users fail like a wrong password (same cost, same message) so usernames
   // cannot be probed.

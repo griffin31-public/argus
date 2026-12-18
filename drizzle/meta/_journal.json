@@ -302,6 +302,13 @@
       "when": 1797543417755,
       "tag": "0042_policy_soft_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1797544421012,
+      "tag": "0043_ended_sessions",
+      "breakpoints": true
     }
   ]
 }

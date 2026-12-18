@@ -183,7 +183,12 @@ export function readCookie(header: string | null, name: string): string | undefi
   for (const part of header.split(";")) {
     const idx = part.indexOf("=");
     if (idx === -1) continue;
-    if (part.slice(0, idx).trim() === name) return decodeURIComponent(part.slice(idx + 1).trim());
+    if (part.slice(0, idx).trim() !== name) continue;
+    try {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    } catch {
+      return undefined; // Malformed (e.g. "%"): no session, not a 500 on every page.
+    }
   }
   return undefined;
 }
