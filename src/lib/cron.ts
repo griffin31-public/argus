@@ -133,6 +133,18 @@ export function formatInZone(d: Date, timeZone?: string): string {
  * DST transitions are never missed) up to ~366 days.
  */
 export function nextRuns(expression: string, count = 5, from: Date = new Date(), timeZone?: string): Date[] {
+  return walkRuns(expression, count, from, Number.POSITIVE_INFINITY, timeZone);
+}
+
+/**
+ * Run times strictly after `from` and at or before `until`. The walk stops at
+ * `until`, so asking about a short window costs a few steps, not a year's worth.
+ */
+export function runsBetween(expression: string, from: Date, until: Date, timeZone?: string): Date[] {
+  return walkRuns(expression, Number.POSITIVE_INFINITY, from, until.getTime(), timeZone);
+}
+
+function walkRuns(expression: string, count: number, from: Date, untilMs: number, timeZone?: string): Date[] {
   const fields = parseCron(expression);
   const runs: Date[] = [];
   const cursor = new Date(from);
@@ -141,7 +153,7 @@ export function nextRuns(expression: string, count = 5, from: Date = new Date(),
 
   const maxMinutes = 366 * 24 * 60;
   let elapsed = 0;
-  while (elapsed < maxMinutes && runs.length < count) {
+  while (elapsed < maxMinutes && runs.length < count && cursor.getTime() <= untilMs) {
     const w = wallClock(cursor, timeZone);
     const toHalfHour = Math.max(1, 30 - (w.minute % 30));
     let step = toHalfHour;
