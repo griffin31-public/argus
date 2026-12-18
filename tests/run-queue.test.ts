@@ -112,6 +112,18 @@ describe("run_queue table", () => {
     expect(runQueueDao.findById(item.id)?.status).toBe("failed");
   });
 
+  test("a report that already started is not replayed", () => {
+    const item = runQueueDao.enqueue({ kind: "job", targetId: "sent", maxAttempts: 3 })!;
+    const t0 = new Date();
+    const claimed = runQueueDao.claim({ owner: "dead-worker", leaseMs: LEASE, caps, now: t0 })!;
+    runQueueDao.setResult(item.id, "exec-1", { owner: "dead-worker", attempt: claimed.attempts });
+
+    const r = runQueueDao.recoverExpired(new Date(t0.getTime() + LEASE + 1));
+    expect(r.requeued).toHaveLength(0);
+    expect(r.failed.map((f) => f.id)).toEqual([item.id]);
+    expect(runQueueDao.findById(item.id)?.lastError).toContain("check whether the email arrived");
+  });
+
   test("a renewed lease is not recovered", () => {
     runQueueDao.enqueue({ kind: "job", targetId: "alive" });
     const t0 = new Date();
