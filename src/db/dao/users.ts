@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "../client";
 import { isEmailAddress } from "../../lib/email";
 import { alertsDao } from "./alerts";
@@ -117,6 +117,17 @@ export const usersDao = {
 
   list(): UserSummary[] {
     return getDb().select(summaryColumns).from(users).orderBy(users.username).all();
+  },
+
+  /** One page of accounts by username, after the username `after` (usernames are unique). */
+  page(limit: number, after: string | null): UserSummary[] {
+    return getDb()
+      .select(summaryColumns)
+      .from(users)
+      .where(after ? gt(users.username, after) : undefined)
+      .orderBy(users.username)
+      .limit(limit)
+      .all();
   },
 
   /** Email of each enabled user with an address, optionally limited to `ids`. */
