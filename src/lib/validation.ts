@@ -6,6 +6,10 @@ import { ROLES } from "./auth/roles";
 import { ALERT_KINDS, EMPTY_IDS } from "./alerts";
 import { isEmailAddress } from "./email";
 
+// In the browser, Zod would probe for eval (new Function), which the Content Security Policy
+// forbids and reports. Its non-eval path gives the same results.
+if (typeof window !== "undefined") z.config({ jitless: true });
+
 export const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const alertIdsSchema = z.array(z.string().min(1)).max(200);
 
