@@ -12,8 +12,8 @@ const nextConfig = {
     agentUpgrade: false,
   },
   // Next 16: top-level (was experimental.serverComponentsExternalPackages).
-  // node-cron and the Graph SDK are server-only; keep them out of bundling.
-  serverExternalPackages: ["node-cron", "@microsoft/microsoft-graph-client"],
+  // The Graph SDK is server-only; keep it out of bundling.
+  serverExternalPackages: ["@microsoft/microsoft-graph-client"],
   // NOTE: `bun:sqlite` is intentionally NOT externalized here. It is loaded via
   // createRequire() at runtime (src/db/client.ts), which is opaque to webpack —
   // externalizing it makes webpack hoist a top-level require that breaks Next's

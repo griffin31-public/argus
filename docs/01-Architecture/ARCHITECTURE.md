@@ -4,7 +4,7 @@
 > email your team when your rules match; audit-first automations fix what they find, with rollback;
 > AI investigations (experimental) look into the tenant with read-only tools.
 > **Stack:** Bun 1.4 · Next.js 16.5 (App Router, React 19.3, `--webpack`) · TypeScript 6.0 strict ·
-> Tailwind CSS 4.3 · SQLite (WAL) + Drizzle ORM 0.45 · Zod 4 · node-cron · Vercel AI SDK 7 for model providers
+> Tailwind CSS 4.3 · SQLite (WAL) + Drizzle ORM 0.45 · Zod 4 · Bun.cron · Vercel AI SDK 7 for model providers
 
 ---
 
@@ -29,7 +29,7 @@ One image, two processes, one SQLite file.
                        └───────────▲───────────┘
 ┌──────────────────────────────────┴───────────────────────────────┐
 │ argus-worker  (ARGUS_PROCESS_ROLE=worker, `bun run worker`)      │
-│   scheduler (node-cron): jobs, automation policies,              │
+│   scheduler (Bun.cron): jobs, automation policies,               │
 │   investigations, daily backup + retention                       │
 │   worker: claims run_queue rows with a 30 s renewable lease      │
 │   executor / automation engine / agent runner → Microsoft Graph  │

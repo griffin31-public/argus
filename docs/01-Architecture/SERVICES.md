@@ -18,7 +18,7 @@ so tests inject fakes and production uses the live implementations (`live…`).
 | AI investigations | `agents/`, `ai/` | `agents/runner.ts` runs one investigation with read-only tools (`tools.ts`); `ai/` holds providers, model connections and live model lists |
 | Run queue | `run-queue.ts` | enqueue a run (one queued or running per target), wait for its result, detect writes from the other process |
 | Worker | `worker.ts` | claims queued rows with a 30-second lease renewed every 10 seconds, runs them within the concurrency caps, retries lost runs with backoff |
-| Scheduler | `scheduler.ts` | node-cron for jobs, automation policies and investigations; a fire only enqueues. Runs where `ARGUS_PROCESS_ROLE` is `worker` or `all` |
+| Scheduler | `scheduler.ts` | `Bun.cron` for jobs, automation policies and investigations; a fire only enqueues. Runs where `ARGUS_PROCESS_ROLE` is `worker` or `all` |
 | Graph | `graph/` | token and client per Entra app (`entra-app-client.ts`), one-click provisioners, permission grants, groups, mailboxes, Exchange setup |
 | Dispatch | `dispatch/` | email through Graph `sendMail` with retry, webhooks with retry and an outbound-URL guard, failure-alert incidents |
 | Auth | `auth/` | password accounts (argon2id), the first admin from the host, users and roles, API tokens |
