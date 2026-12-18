@@ -7,6 +7,7 @@ import {
   automationRunSchema,
   jobInputSchema,
   jobUpdateSchema,
+  listPageQuerySchema,
   runsQuerySchema,
 } from "@/lib/validation";
 
@@ -55,7 +56,16 @@ export const API_OPERATIONS: readonly ApiOperation[] = [
   },
 
   // Report jobs
-  { method: "GET", path: "/jobs", operationId: "listJobs", tag: "Jobs", summary: "List report jobs with their latest execution" },
+  {
+    method: "GET",
+    path: "/jobs",
+    operationId: "listJobs",
+    tag: "Jobs",
+    summary: "List report jobs with their latest execution",
+    description:
+      "Newest first. Without `limit` and `cursor` every job is returned. With `limit`, one page is returned; pass `meta.nextCursor` as `cursor` for the next one until it is null.",
+    querySchema: listPageQuerySchema,
+  },
   {
     method: "POST",
     path: "/jobs",

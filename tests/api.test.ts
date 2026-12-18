@@ -28,7 +28,7 @@ const post = (url: string, body: unknown) =>
 
 describe("GET /api/jobs", () => {
   test("returns empty list initially", async () => {
-    const body = await (await jobsRoute.GET()).json();
+    const body = await (await jobsRoute.GET(new Request("http://t/api/jobs"))).json();
     expect(body.success).toBe(true);
     expect(body.data).toEqual([]);
     expect(body.meta.total).toBe(0);

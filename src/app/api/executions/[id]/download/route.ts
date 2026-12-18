@@ -1,13 +1,16 @@
 import { executionsDao } from "@/db/dao/executions";
 import { fail } from "@/lib/api";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { executionToCsv } from "@/lib/export";
+import { executionRowsDao } from "@/db/dao/execution-rows";
+import { executionToCsv, reportRowsCsv } from "@/lib/export";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/executions/:id/download?format=html|csv — download the stored report
- * as a rendered HTML file or the run's data as CSV (Content-Disposition attachment).
+ * as a rendered HTML file or the rows the run found as CSV (Content-Disposition attachment).
+ * A run with no stored rows (nothing found, or older than the retention window) gets the
+ * run summary as `key,value` lines instead.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -18,7 +21,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
     const short = id.slice(0, 8);
     if (format === "csv") {
-      return new Response(executionToCsv(execution), {
+      const rows = executionRowsDao.allForExecution(id);
+      // BOM: Excel reads the file as UTF-8 (names with accents, Hebrew) only with it.
+      const csv = "\uFEFF" + (rows.length > 0 ? reportRowsCsv(rows) : executionToCsv(execution));
+      return new Response(csv, {
         headers: {
           "content-type": "text/csv; charset=utf-8",
           "content-disposition": `attachment; filename="argus-execution-${short}.csv"`,

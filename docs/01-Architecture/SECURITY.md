@@ -108,11 +108,26 @@ always dropped); sign-ins, failures, setup and password changes are written to t
   `Sec-Fetch-Site` is not `same-origin`/`none` or whose `Origin` host differs from the
   request host (`X-Forwarded-Host` behind the HTTPS front). Requests without these headers
   (scripts with the bearer key) are unaffected. This adds to `SameSite=Lax`.
+- **Content Security Policy:** every page is served with a policy that lets scripts run only
+  with a nonce made for that request (`'strict-dynamic'`, no `'unsafe-inline'` or
+  `'unsafe-eval'` for scripts), plus `object-src 'none'`, `base-uri 'self'`,
+  `form-action 'self'` and `frame-ancestors 'self'` (`src/lib/csp.ts`, set in `src/proxy.ts`).
+  Injected markup can't run script even if it slips past escaping. Styles allow inline
+  (style attributes, email previews), and images may load from `https:` and `data:`. Pages
+  are rendered per request for this, never prerendered. The OAuth pop-up page sends its own
+  stricter policy for its one inline script.
 - **Outbound URLs (SSRF):** webhook URLs are checked on save and again before each
   delivery: loopback, RFC 1918, CGNAT, link-local, multicast, reserved and IPv6
   ULA/link-local addresses are refused (also when a name resolves to one, or for IPv4-mapped
   IPv6), unless the host is in `ARGUS_ALLOWED_PRIVATE_HOSTS`; redirects are not followed.
   AI base URLs may be on the LAN (Ollama) but not link-local (cloud metadata).
+  Webhook deliveries, AI calls to a typed base URL and Azure backup uploads look the name up
+  once and connect to the address that passed the check (`src/lib/outbound-fetch.ts`), with
+  the original name kept for the Host header and the TLS certificate check, so a DNS answer
+  that changes between check and connect (DNS rebinding) can't reach the inside. Not pinned:
+  IP addresses (checked as typed), hosts in `ARGUS_ALLOWED_PRIVATE_HOSTS`, requests through
+  an `HTTPS_PROXY`/`HTTP_PROXY` from the environment (the proxy resolves the name), and S3
+  uploads (the S3 client resolves the endpoint itself; it is checked before each upload).
 - **Recovery:** an admin resets a user's password on the Users page (a new one-time
   password, shown once; the user's sessions end). An admin who forgot their own runs
   `bun run auth:reset-password <username>` on the host, which sets a random password

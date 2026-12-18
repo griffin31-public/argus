@@ -3,6 +3,8 @@ import { ok, fail } from "@/lib/api";
 import { parseBody, roleSchema } from "@/lib/validation";
 import { createUser, listUsers } from "@/services/auth/users";
 import { actorFrom } from "@/services/automations/safety";
+import { usersDao } from "@/db/dao/users";
+import { decodeKeyCursor, pageOf, readListPage } from "@/lib/list-page";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +16,17 @@ const createSchema = z.object({
   email: z.string().max(254).optional(),
 });
 
-/** GET /api/users — every account (no password hashes). Admin only (proxy). */
-export async function GET() {
+/**
+ * GET /api/users — every account by username (no password hashes). Admin only (proxy).
+ * `?limit=&cursor=` returns one page and `meta.nextCursor`.
+ */
+export async function GET(req: Request) {
   try {
-    return ok(listUsers());
+    const paging = readListPage(req);
+    if (!paging) return ok(listUsers());
+    const after = paging.cursor ? decodeKeyCursor(paging.cursor, 1)[0] : null;
+    const page = pageOf(usersDao.page(paging.limit + 1, after), paging.limit, (u) => [u.username]);
+    return ok(page.items, { total: usersDao.count(), ...page.meta });
   } catch (err) {
     return fail(err);
   }

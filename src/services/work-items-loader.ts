@@ -14,13 +14,27 @@ import { reportWorkItem, automationWorkItem, type WorkItem } from "@/lib/work-it
 type Job = ReturnType<typeof jobsDao.findAll>[number];
 type Policy = ReturnType<typeof automationPoliciesDao.findAll>[number];
 
-function nextRunInfo(item: Job | Policy, tz: string): { label: string; iso: string | null } {
-  if (item.status === "disabled") return { label: "—", iso: null };
-  if (item.scheduleType === "manual") return { label: "Manual", iso: null };
-  const expr = resolveCron(item);
-  if (!expr) return { label: "Invalid schedule", iso: null };
-  const [next] = nextRuns(expr, 1, new Date(), tz);
-  return next ? { label: formatInZone(next, tz), iso: next.toISOString() } : { label: "—", iso: null };
+type NextRun = { label: string; iso: string | null };
+
+/**
+ * Next run of each item. Most items share a handful of schedules (daily, weekly…), so each
+ * cron expression is worked out once per page load, not once per item.
+ */
+function nextRunLookup(tz: string, now: Date): (item: Job | Policy) => NextRun {
+  const byExpr = new Map<string, NextRun>();
+  return (item) => {
+    if (item.status === "disabled") return { label: "—", iso: null };
+    if (item.scheduleType === "manual") return { label: "Manual", iso: null };
+    const expr = resolveCron(item);
+    if (!expr) return { label: "Invalid schedule", iso: null };
+    let info = byExpr.get(expr);
+    if (!info) {
+      const [next] = nextRuns(expr, 1, now, tz);
+      info = next ? { label: formatInZone(next, tz), iso: next.toISOString() } : { label: "—", iso: null };
+      byExpr.set(expr, info);
+    }
+    return info;
+  };
 }
 
 /** Pre-index alerts once so resolving "who an item emails" is O(1) per row (DESIGN.md → Alerts). */
@@ -70,8 +84,9 @@ export function loadWorkItems(): { items: WorkItem[]; tz: string; jobsCount: num
   const histories = executionsDao.recentStatusesByJobIds(jobs.map((j) => j.id), 20);
   const runHistories = automationRunsDao.recentStatusesByPolicyIds(policies.map((p) => p.id), 20);
 
+  const nextRunInfo = nextRunLookup(tz, new Date());
   const schedule = (item: Job | Policy) => {
-    const next = nextRunInfo(item, tz);
+    const next = nextRunInfo(item);
     return {
       scheduleSummary:
         item.scheduleType === "manual"

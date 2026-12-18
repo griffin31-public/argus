@@ -61,3 +61,25 @@ describe("executionCsvRows / executionToCsv", () => {
     expect(executionToCsv(exec).startsWith("key,value\r\n")).toBe(true);
   });
 });
+
+describe("reportRowsCsv", () => {
+  test("one header with every column in first-seen order, empty cells for missing ones", async () => {
+    const { reportRowsCsv } = await import("../src/lib/export");
+    expect(reportRowsCsv([{ a: 1, b: "x" }, { b: "y", c: true }])).toBe("a,b,c\r\n1,x,\r\n,y,true");
+  });
+  test("no rows gives an empty file", async () => {
+    const { reportRowsCsv } = await import("../src/lib/export");
+    expect(reportRowsCsv([])).toBe("");
+  });
+});
+
+describe("csvEscape formula guard", () => {
+  test("text that starts like a formula gets a leading quote; numbers do not", () => {
+    expect(csvEscape("=1+1")).toBe("'=1+1");
+    expect(csvEscape("+972")).toBe("'+972");
+    expect(csvEscape("@SUM(A1)")).toBe("'@SUM(A1)");
+    expect(csvEscape("-cmd")).toBe("'-cmd");
+    expect(csvEscape(-5)).toBe("-5");
+    expect(csvEscape("a=b")).toBe("a=b");
+  });
+});

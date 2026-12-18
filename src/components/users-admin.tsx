@@ -11,6 +11,7 @@ import { NoticeBanner } from "./users/notice-banner";
 import { UserPanel } from "./users/user-panel";
 import { STATUS_META, call, statusOf, type CallResult, type Notice, type UserRow } from "./users/types";
 import { ROW_ACTIONS } from "@/components/ui/table";
+import { ShowMoreFooter, useShowMore } from "@/components/ui/show-more";
 
 type SortKey = "user" | "role" | "joined" | "login" | "status";
 
@@ -50,6 +51,21 @@ export function UsersAdmin() {
     void load();
   }, [isAdmin, load]);
 
+  const all = users ?? [];
+  const term = query.trim().toLowerCase();
+  const shown = all.filter(
+    (u) =>
+      [u.username, u.displayName, u.email].some((v) => v?.toLowerCase().includes(term)),
+  );
+  const open = all.find((u) => u.id === selected);
+
+  const sortKey = SORTS[sort.key];
+  const rows = [...shown].sort((x, y) => {
+    const a = sortKey(x), b = sortKey(y);
+    return (a < b ? -1 : a > b ? 1 : 0) * (sort.dir === "asc" ? 1 : -1);
+  });
+  const page = useShowMore(rows, `${term}|${sort.key}|${sort.dir}`);
+
   if (!me) return <p className="text-sm text-fg-muted">Loading…</p>;
   if (!isAdmin) {
     return (
@@ -68,19 +84,6 @@ export function UsersAdmin() {
     return r;
   }
 
-  const all = users ?? [];
-  const term = query.trim().toLowerCase();
-  const shown = all.filter(
-    (u) =>
-      [u.username, u.displayName, u.email].some((v) => v?.toLowerCase().includes(term)),
-  );
-  const open = all.find((u) => u.id === selected);
-
-  const sortKey = SORTS[sort.key];
-  const rows = [...shown].sort((x, y) => {
-    const a = sortKey(x), b = sortKey(y);
-    return (a < b ? -1 : a > b ? 1 : 0) * (sort.dir === "asc" ? 1 : -1);
-  });
   const header = (key: SortKey, label: string, narrowHidden = false) => (
     <th className={cn("px-3 py-2.5 font-medium", narrowHidden && "max-sm:hidden")} aria-sort={sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
       <button
@@ -139,7 +142,7 @@ export function UsersAdmin() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
-              {rows.map((u) => (
+              {page.visible.map((u) => (
                 <UserTableRow
                   key={u.id}
                   user={u}
@@ -164,6 +167,7 @@ export function UsersAdmin() {
             </tbody>
           </table>
         </div>
+        <ShowMoreFooter shown={page.shown} total={page.total} onMore={page.more} testId="users-more" />
       </div>
 
       {open && (

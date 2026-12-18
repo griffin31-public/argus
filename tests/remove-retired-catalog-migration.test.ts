@@ -206,7 +206,7 @@ describe("migration 0040: the deleted automation", () => {
     expect((await editorRoute.GET(new Request("http://x"), ctx)).status).toBe(200);
     expect((await policiesRoute.GET()).status).toBe(200);
     expect((await catalogRoute.GET()).status).toBe(200);
-    expect((await jobsRoute.GET()).status).toBe(200);
+    expect((await jobsRoute.GET(new Request("http://t/api/jobs"))).status).toBe(200);
   });
 
   test("it can't be switched back on", async () => {
