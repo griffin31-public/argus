@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { parseCron, isValidCron, nextRuns } from "../src/lib/cron";
+import { parseCron, isValidCron, nextRuns, runsBetween } from "../src/lib/cron";
 
 describe("cron parser & validation", () => {
   test("validates 5-field expressions", () => {
@@ -70,5 +70,34 @@ describe("nextRuns optimization & DST safety", () => {
     const elapsedMs = performance.now() - start;
     expect(runs).toHaveLength(5);
     expect(elapsedMs).toBeLessThan(50);
+  });
+});
+
+describe("runsBetween", () => {
+  test("returns only the runs inside the window, end included", () => {
+    const from = new Date("2026-01-15T07:00:00.000Z");
+    const until = new Date("2026-01-15T08:00:00.000Z");
+    expect(runsBetween("*/20 * * * *", from, until, "UTC").map((d) => d.toISOString())).toEqual([
+      "2026-01-15T07:20:00.000Z",
+      "2026-01-15T07:40:00.000Z",
+      "2026-01-15T08:00:00.000Z",
+    ]);
+    expect(runsBetween("0 9 * * *", from, until, "UTC")).toEqual([]);
+  });
+
+  test("agrees with nextRuns in a timezone", () => {
+    const from = new Date("2026-03-26T04:30:00.000Z");
+    const until = new Date("2026-03-26T06:30:00.000Z");
+    const want = nextRuns("0 8 * * *", 1, from, "Asia/Jerusalem");
+    expect(runsBetween("0 8 * * *", from, until, "Asia/Jerusalem")).toEqual(want);
+  });
+
+  test("stops at the end of the window instead of walking ahead", () => {
+    // A daily schedule with a one-hour window used to walk ~61 days per call.
+    const from = new Date("2026-01-15T07:00:00.000Z");
+    const until = new Date("2026-01-15T08:00:00.000Z");
+    const t = performance.now();
+    for (let i = 0; i < 1000; i++) runsBetween("0 3 * * *", from, until, "Asia/Jerusalem");
+    expect(performance.now() - t).toBeLessThan(500);
   });
 });

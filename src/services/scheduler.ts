@@ -6,7 +6,7 @@ import { settingsDao } from "@/db/dao/settings";
 import { getEnv } from "@/config/env";
 import { enqueueScheduled } from "@/services/run-queue";
 import { getRawDb } from "@/db/client";
-import { nextRuns } from "@/lib/cron";
+import { runsBetween } from "@/lib/cron";
 import { aiConfigService } from "@/services/ai/config";
 import { isSnoozed } from "@/lib/snooze";
 import { executionsDao } from "@/db/dao/executions";
@@ -425,8 +425,7 @@ export const CATCH_UP_WINDOW_MS = 60 * 60_000;
 
 /** Latest cron boundary of `expr` in (now - window, now], or null. */
 function lastBoundary(expr: string, tz: string, now: Date, windowMs: number): Date | null {
-  const from = new Date(now.getTime() - windowMs);
-  const due = nextRuns(expr, 61, from, tz).filter((d) => d.getTime() <= now.getTime());
+  const due = runsBetween(expr, new Date(now.getTime() - windowMs), now, tz);
   return due.length ? due[due.length - 1] : null;
 }
 
@@ -447,6 +446,12 @@ function startedSince(table: "executions" | "automation_runs" | "agent_runs", co
 export function catchUpMissedFires(now: Date = new Date(), windowMs: number = CATCH_UP_WINDOW_MS): number {
   const tz = timezone();
   let queued = 0;
+  // Many targets share a schedule (presets), so work each expression out once.
+  const boundaries = new Map<string, Date | null>();
+  const boundaryOf = (expr: string): Date | null => {
+    if (!boundaries.has(expr)) boundaries.set(expr, lastBoundary(expr, tz, now, windowMs));
+    return boundaries.get(expr) ?? null;
+  };
   const tryOne = (
     kind: "job" | "automation" | "agent",
     id: string,
@@ -456,7 +461,7 @@ export function catchUpMissedFires(now: Date = new Date(), windowMs: number = CA
     changedAt: string,
   ) => {
     if (!expr) return;
-    const at = lastBoundary(expr, tz, now, windowMs);
+    const at = boundaryOf(expr);
     // Not for a boundary before the target existed or its schedule last changed.
     if (!at || at.toISOString() < changedAt || startedSince(table, column, id, at)) return;
     if (kind === "agent") {
