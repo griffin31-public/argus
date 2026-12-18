@@ -114,6 +114,26 @@ function assertValid(p: unknown): asserts p is BackupPayload {
   if (b.settings !== undefined && (b.settings === null || typeof b.settings !== "object" || Array.isArray(b.settings))) {
     throw new ValidationError("settings must be an object");
   }
+  // Address lists (current alerts and older bundles' recipients) must be lists of text.
+  const lists = [
+    ...(b.alerts ?? []).flatMap((a) => [a.emails, a.userIds]),
+    ...[...b.jobs, ...(b.automationPolicies ?? [])].flatMap((r) => [r.recipients, r.recipientGroupIds]),
+    ...(b.recipientGroups ?? []).map((g) => g.staticMembers),
+    b.settings?.globalRecipients,
+    b.settings?.globalRecipientGroupIds,
+    b.settings?.adminContacts,
+  ];
+  const entra = (b.recipientGroups ?? []).map((g) => g.cachedEntraMembers);
+  if (
+    lists.some((l) => l !== undefined && l !== null && !isStringList(l)) ||
+    entra.some((l) => l !== undefined && l !== null && (!Array.isArray(l) || l.some((m) => typeof m?.email !== "string" && m?.email !== undefined)))
+  ) {
+    throw new ValidationError("Recipients and addresses in the backup must be lists of text");
+  }
+}
+
+function isStringList(v: unknown): boolean {
+  return Array.isArray(v) && v.every((x) => typeof x === "string");
 }
 
 /** Settings keys a bundle may carry. Anything else (masterKeyHash, permission state, …) is ignored. */

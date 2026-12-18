@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
-import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
@@ -55,6 +55,15 @@ describe("database backups", () => {
     const a = createDbBackup("manual", at)!;
     const b = createDbBackup("manual", at)!;
     expect(a.path).not.toBe(b.path);
+  });
+
+  test("many snapshots in one second: each new one is kept, the oldest rotate out", () => {
+    const at = new Date("2026-03-02T00:00:00Z");
+    for (let i = 0; i < 6; i++) {
+      const r = createDbBackup("manual", at)!;
+      expect(existsSync(r.path)).toBe(true);
+      expect(listBackups().find((b) => b.reason === "manual")?.path).toBe(r.path);
+    }
   });
 
   test("ignores unrelated files in the backup directory", () => {

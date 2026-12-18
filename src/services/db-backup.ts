@@ -84,9 +84,11 @@ export function createDbBackup(reason: BackupReason, now: Date = new Date()): Ba
   if (getEnv().ARGUS_DB_PATH === ":memory:") return null;
   const dir = backupDir();
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  let path = join(dir, `argus-${stamp(now)}-${reason}.db`);
-  // Two snapshots in the same second (e.g. a manual one right after a restart): don't collide.
-  for (let i = 1; existsSync(path); i++) path = join(dir, `argus-${stamp(new Date(now.getTime() + i * 1000))}-${reason}.db`);
+  // Names order the snapshots (rotation keeps the newest names), so a new one must
+  // sort after every existing one of its kind, even when several land in one second.
+  const newest = listBackups(dir).find((b) => b.reason === reason);
+  const at = Math.max(now.getTime(), newest ? Date.parse(newest.takenAt) + 1000 : 0);
+  const path = join(dir, `argus-${stamp(new Date(at))}-${reason}.db`);
   // VACUUM INTO takes a string literal, not a bound parameter.
   getRawDb().exec(`VACUUM INTO '${path.replace(/'/gu, "''")}'`);
   chmodSync(path, 0o600);
