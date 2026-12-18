@@ -69,7 +69,7 @@ export function page(route, title, description, content, {notFound = false, sche
   <link rel="preload" href="/fonts/plex-sans-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/site.css">${route.startsWith('/catalog') ? '\n  <link rel="stylesheet" href="/css/catalog.css">' : ''}
   <script src="/js/site.js" defer></script>
 </head>
 <body>

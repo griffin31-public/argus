@@ -15,14 +15,26 @@ export const guides = [
   {slug:'reporting', title:'Schedule Microsoft 365 reports and email alerts',name:'Reporting',heading:'Get the right email, not every email',
     description:'Schedule Microsoft 365 checks, choose when to send alerts, select recipients and compare results across runs.',
     sections:[
-      topic('Start with four checks','starter',`<p>The setup wizard offers a starter pack. Pick only the ones your team will act on.</p>
+      topic('Start with four checks','starter',`<p>To <a href="#schedule">schedule a specific report</a>, start in the catalog. The setup wizard also offers a starter pack. Pick only the ones your team will act on.</p>
         <dl class="pairs">
           <dt>Risky Users · daily</dt><dd>Emails when a new user is flagged at risk or compromised. Requires Microsoft Entra ID P2.</dd>
           <dt>App Secrets &amp; Certificates Expiring · weekly</dt><dd>Emails when any credential has expired or is about to.</dd>
           <dt>MFA Registration Coverage · weekly</dt><dd>Lists users without a strong sign-in method.</dd>
-          <dt>License Utilization · weekly</dt><dd>Shows paid licences nobody uses.</dd>
+          <dt>License Utilization · weekly</dt><dd>Compares enabled and consumed seats for each plan.</dd>
         </dl>
-        <p>For anything else, <a href="/catalog">browse the catalog</a>, create a job and choose a schedule and recipient group.</p>`),
+        <p>For a set of related checks, open <strong>Solution packs</strong> in the app catalog and choose security, identity or capacity. For anything else, <a href="/catalog">browse the catalog</a>, create a job and choose a schedule and recipient group.</p>`),
+      topic('Schedule a report','schedule',`<p>In Argus, open <strong>Catalog → Reports</strong>. Choose the report, check its permission list and create a job. Pick the time zone, schedule and recipients. Use a test send to check delivery before relying on the schedule.</p>
+        <p>After a restart, Argus checks for missed runs. If a run already started, Argus won’t automatically repeat it. Check Activity before running it again.</p>`),
+      topic('Tenant drift','drift',`<p>Want to know when a setting changes? A drift pack compares your live configuration with settings you’ve approved. It doesn’t undo changes.</p>
+        <ol><li>Open <strong>Settings → Integrations → Drift Monitoring</strong>. Review the permissions for Microsoft’s Unified Tenant Configuration Management (UTCM) service. Some compliance packs need a role that can also make changes. Only grant it if you need that coverage.</li>
+        <li>In <strong>Catalog</strong>, choose a drift pack for identity, Exchange, Intune, Teams, retention or compliance. Review the settings Argus reads before selecting <strong>Approve &amp; start watching</strong>.</li>
+        <li>Open <strong>Drift</strong> to compare the approved and current values. Check who made the change when that information is available. Choose <strong>Approve as new normal</strong> for an expected change or correct an unexpected one in Microsoft 365.</li></ol>`),
+      topic('Write your own community report','community',`<p>Start with a question someone can act on. Community reports are read-only and use permissions the Reporting app already has.</p>
+        <ol><li>From the Argus source folder, run <code>bun run report:new my-report-id</code>. In <code>community-reports/</code>, edit the YAML query, columns, alert rule and fictional test data. In the matching Markdown file, explain what it finds, why it matters and how to fix it.</li>
+        <li>Run <code>bun run report:test my-report-id</code> to preview the email without a tenant. Run <code>bun run plugin:validate</code> to check the files.</li>
+        <li>To test privately on your installation, put the pair in <code>data/community-drafts/</code>. Open <strong>Catalog → My drafts → Check on live data</strong>. Review included, excluded and uncertain rows, then check whether the rule would send an email. The preview sends nothing.</li>
+        <li>For an inbox test, choose one recipient. This reads the tenant again and sends one message marked <strong>[TEST]</strong>. Deleting a draft removes its local files, so keep a separate copy.</li>
+        <li>Run <code>bun run docs:catalog</code>. Submit the YAML and Markdown pair from <code>community-reports/</code> and the updated <code>docs/04-Guides/report-catalog.md</code> with <code>git commit -s</code>. Answer the five review questions with test counts only. Never include live results or tenant details.</li></ol>`),
       topic('Choose when to send','rules',`<dl class="pairs">
         <dt>New items</dt><dd>Email when rows appear that weren’t in the previous run. A new risky user matters even when the total stays the same.</dd>
         <dt>Count changed</dt><dd>Email when the count differs from the previous run.</dd>
@@ -31,8 +43,8 @@ export const guides = [
         <dt>Anomaly</dt><dd>Email when a result is unusual against the report’s baseline.</dd>
         <dt>Every run</dt><dd>Use for a regular digest, such as a weekly licence review.</dd>
       </dl><p>Empty reports are skipped by default, even with “Every run”. Maintenance windows mute email without stopping checks.</p>`),
-      topic('Choose recipients','groups',`<p>Use <strong>Groups</strong> to keep identity alerts and routine reports in different inboxes. A group can hold addresses or follow a linked Entra group. Send a test before widening the audience.</p>`),
-      topic('Compare runs','history',`<p>Open a run in <strong>Activity</strong> to see the result and delivery status. Compare two runs of a job to see added, changed or removed rows.</p>
+      topic('Choose recipients','groups',`<p>Use <strong>Groups</strong> to keep identity alerts and routine reports in different inboxes. A group can hold addresses or follow a linked Entra group. Use Alerts to choose who gets each email. Send a test before widening the audience. Check the Mail.Send indicator on the job if delivery fails. To change the look, use the organization logo and <code>email-theme.css</code>.</p>`),
+      topic('Compare runs','history',`<p>Open a run in <strong>Activity</strong> to see the result and delivery status. Compare two runs of a job to see added, changed or removed rows. Download the run CSV for the rows the report found. A missing field can make a result uncertain.</p>
         <aside><strong>Unknown is not inactive.</strong> A missing sign-in date is a reason to check the source, not to remove an account.</aside>`),
     ]},
   {slug:'automations', title:'Audit and enforce Microsoft 365 automations', name:'Automations',heading:'See the change before you make it',
@@ -41,9 +53,9 @@ export const guides = [
       topic('Audit first','audit',`<p>Connect the separate <a href="/security#automation">Automation app</a>. In <strong>Catalog → Automations</strong>, choose a policy and run <strong>Audit</strong>. Audit reads the tenant and builds a plan. It writes nothing.</p>
         <p>Example: External Mailbox Forwarding Rule Remediation finds inbox rules that forward mail outside your verified domains. It doesn’t cover mailbox-level forwarding or transport rules.</p>`),
       topic('Set the limits','limits',`<p>Under <strong>Settings → Protected accounts</strong>, list emergency accounts and any users, groups or apps that must never change. Each policy also has exclusions and a maximum number of actions per run (25 by default). A plan over the limit stops before anything is applied.</p>`),
-      topic('Enforce and roll back','enforce',`<p>When the plan looks right, confirm <strong>Enforce</strong>. Each action gets a before-and-after record, including skipped and failed ones. Use <strong>Roll back</strong> on the run to reverse what can be reversed.</p>
-        <aside><strong>Not everything has an undo.</strong> Removing an expired app secret or retiring an Intune device is irreversible. Irreversible actions only run on targets found by the last completed audit.</aside>`),
-      topic('Solution packs','packs',`<p>Four solution packs cover 18 of the 19 automations:</p><ul><li>Zero-Trust &amp; Lockout Guardrails</li><li>Active Threat Containment</li><li>Lifecycle Hygiene &amp; FinOps Reclaim</li><li>User &amp; Device Lifecycle</li></ul><p>Ownerless M365 Group &amp; Team Custodian Assignment is available on its own. <a href="/catalog#automations">Compare the policies</a> before adding a pack.</p>`),
+      topic('Enforce and roll back','enforce',`<p>Changing the automation or raising its action limit requires a new audit. Deleting a policy keeps its run history and rollback records. When the plan looks right, confirm <strong>Enforce</strong>. Each action gets a before-and-after record, including skipped and failed ones. Use <strong>Roll back</strong> on the run to reverse what can be reversed.</p>
+        <aside><strong>Not everything has an undo.</strong> Retiring an Intune device is irreversible. Irreversible actions only run on targets found by the last completed audit.</aside>`),
+      topic('Solution packs','packs',`<p>Four solution packs cover 17 of the 18 automations:</p><ul><li>Zero-Trust &amp; Lockout Guardrails</li><li>Active Threat Containment</li><li>Lifecycle Hygiene &amp; FinOps Reclaim</li><li>User &amp; Device Lifecycle</li></ul><p>Ownerless M365 Group &amp; Team Custodian Assignment is available on its own. <a href="/catalog#automations">Compare the policies</a> before adding a pack.</p>`),
     ]},
   {slug:'security', title:'Microsoft 365 permissions, consent and data security',name:'Security',heading:'Know what you’re granting',
     description:'Who can sign in, what Microsoft 365 permissions Argus uses and where your data goes.',
@@ -52,17 +64,18 @@ export const guides = [
       topic('Microsoft 365 consent','consent',`<p>The first connection uses a device code to create the Reporting app. Later consent steps use Authorization Code with PKCE. Scheduled checks run with application credentials, not an administrator’s session.</p>`),
       topic('Reporting permissions','permissions',`<p>The catalog declares ${readPermissions.length} read permissions across all reports. A single job needs only its report’s permissions.</p>
         <div class="disclosures"><details><summary>All reporting read permissions</summary>${chips(readPermissions)}</details></div>
-        <p>Sending email also uses <code>Mail.Send</code>. Restrict the app to its sender mailbox in Exchange. Managing Entra groups from Argus adds <code>Group.ReadWrite.All</code>.</p>`),
+        <p>Sending email also uses <code>Mail.Send</code>. Restrict the app to its sender mailbox in Exchange. Managing Entra groups uses the separate Automation app with <code>Group.ReadWrite.All</code>.</p>`),
       topic('Automation permissions','automation',`<p>The Automation app is a separate registration because it can make changes. A new registration requests all ${allScopes.length} catalog permissions by default. Review the actual grants in Entra.</p>
         <div class="disclosures"><details><summary>All automation permissions</summary>${chips(allScopes)}</details></div>
         <aside><strong>Review high-privilege permissions</strong><p><code>RoleManagement.ReadWrite.Directory</code> and <code>Application.ReadWrite.All</code> allow changes to directory roles and applications across your tenant. Review whether you need them and restrict who can manage the Automation app registration.</p></aside>`),
+      topic('Review access and changes','audit-log',`<p>Signing out ends the session. Webhook secrets are encrypted and hidden from Viewers. Check Activity for changes to webhooks, settings and credentials, disconnections and backup imports.</p><p>Argus checks outbound destinations before sending data. A content security policy also limits what the browser can load.</p>`),
       topic('Where data goes','privacy',`<p>Run history stays in a SQLite database on your host. Stored credentials are encrypted with AES-256-GCM. Data leaves the host only through email, webhooks and off-site backups you configure. See the <a href="/disclaimer#privacy">data handling notice</a>.</p>`),
     ]},
   {slug:'install', title:'Install Argus with Docker or Bun and connect Microsoft 365', name:'Install & operate', heading:'Install Argus and keep it running',
     description:'Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.',
     sections:[
-      topic('What you need','requirements',`<p>For Docker: Git, OpenSSL, Docker Compose v2 and about 2 GB of free memory for the build. For Bun: Bun 1.3+ and OpenSSL. Either way, a Microsoft 365 Global Administrator for the first connection and a mailbox to send from.</p>`),
-      topic('Install','quick-start',`<p>Pick one. Docker is the default: the installer creates the settings file and data folders, builds the image, starts Argus and waits until it’s healthy.</p>
+      topic('What you need','requirements',`<p>For Docker: Linux, Bash, Git, curl, jq, OpenSSL, Bun, Docker Compose v2 and about 2 GB of free memory for the build. For Bun: Bun 1.4.5 and OpenSSL. Either way, a Microsoft 365 Global Administrator for the first connection and a mailbox to send from.</p>`),
+      topic('Install','quick-start',`<p>For a fresh install, review the latest stable release and its full commit independently. In Bash, set <code>TAG</code> to the exact release tag and <code>SHA</code> to its 40-character commit. Stop if verification fails. Existing database or key? <a href="#updates">Use the upgrade guide instead</a>.</p><p>Docker is the default: the installer creates the settings file and data folders, builds the image, starts Argus and waits until it’s healthy.</p>
         ${installTabs('qs')}
         <aside><strong>Back up the key.</strong> Keep a copy of <code>secrets/argus_master_key</code> (Docker) or <code>.env</code> (Bun) off the server. Without it, stored credentials and encrypted backups can’t be recovered.</aside>`),
       topic('Sign in','qs2',`<p>Open <code>https://localhost:8100</code> on the host (the certificate is self-signed; Bun installs use <code>http://</code>). Sign in as <code>admin</code> with the password the installer printed, then set a new one. On a remote server, use an SSH tunnel instead of exposing the port.</p>`),
@@ -74,7 +87,8 @@ export const guides = [
       topic('When mail goes quiet','mail',`<p>Open <strong>Activity</strong> to see report runs, automation runs and admin events. Filter, search or export to CSV.</p>
         <ol><li>Check the job is active and the run finished. A muted run or an unmatched rule isn’t an error.</li><li>Check the sender, recipient group and any bounce on the delivery record.</li><li>Set admin contacts to get alerted when a job keeps failing.</li></ol>
         <p>Is Argus up? Run <code>docker compose ps</code>, or open <code>https://localhost:8100/api/health</code> on the host.</p>`),
-      topic('Back up','backups',`<p>Data lives in <code>./data</code>. Argus keeps seven daily snapshots in <code>./backups</code> and takes one before every migration. Run history is kept for 90 days by default.</p>
+      topic('Update safely','updates',`<p>Back up the database and master key first. A release notification is not permission to upgrade. Both <code>./install.sh update</code> and the portal require a supported version pair and a standard installation. On Linux, <code>./install.sh doctor</code> identifies failed checks.</p><p>On Linux with systemd, <code>./install.sh updater on</code> enables <strong>Update now</strong>. Review the target version, security notices and upgrade steps, including skipped releases. If the target or notes change, review them again. Approval expires after ten minutes. Each installation uses its own Compose project.</p><p><strong>Unsupported upgrade path?</strong> Rehearse in a separate installation. Verify local admin access and stop all writers before copying the database, sidecars and matching key. Check migration, sign-in, vault access and jobs on the isolated copy before switching. Never run two schedulers on the same database. Restoring an old snapshot loses subsequent changes.</p>`),
+      topic('Back up','backups',`<p>Data lives in <code>./data</code>. Argus keeps seven daily snapshots in <code>./backups</code> and takes one before every migration. Argus checks backup integrity before rotation or recovery. Run history is kept for 90 days by default.</p>
         ${snippet('backup-cmd','Docker Compose', 'docker compose exec argus bun run db:backup\ndocker compose exec argus bun run db:backup --list')}
         <p>A copy on the same disk isn’t disaster recovery. Under <strong>Backups</strong>, add encrypted off-site copies to S3-compatible storage or Azure Blob.</p>`),
       topic('Recover the admin account','recovery',`<p>Admins can reset other users under <strong>Users &amp; roles</strong>. If you’re locked out, run <code>docker compose exec argus bun run auth:reset-password admin</code> in the installation folder.</p>`),

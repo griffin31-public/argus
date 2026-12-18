@@ -177,8 +177,8 @@
   function filter(restart = true) {
     if (restart) limit = chunk;
     const text = query.value.trim().toLowerCase();
-    const matches = rows.filter(row => (type === 'all' || row.dataset.kind === type) &&
-      `${row.id} ${row.textContent}`.toLowerCase().includes(text));
+    const matches = rows.filter(row => (type === 'all' || row.dataset.kind === type || (type === 'community' && row.dataset.community === 'true')) &&
+      text.split(/\s+/).every(word => `${row.id} ${row.textContent}`.toLowerCase().includes(word)));
     const shown = matches.slice(0, limit);
     for (const row of rows) {
       row.hidden = !shown.includes(row);

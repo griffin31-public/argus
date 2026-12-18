@@ -30,6 +30,7 @@
   <link rel="preload" href="/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/catalog.css">
   <script src="/js/site.js" defer></script>
 </head>
 <body>
@@ -67,18 +68,25 @@
     </div>
   </div>
 </header>
-<main id="main"><section class="page-head"><div class="wrap">
-      <nav aria-label="Breadcrumb"><a href="/">Argus</a> / <a href="/catalog">Catalog</a> / Report</nav>
-      <h1>Inactive guest users in Microsoft Entra ID</h1><p class="lede">Find guests with no recent sign-in and understand how Argus handles missing dates before you review external access.</p></div></section>
-      <article class="section wrap prose">
-        <h2>What Argus checks</h2><p>Argus checks the last recorded sign-in. If it is missing, the report uses the account creation date. A guest appears after more than 90 days, or if neither date is available.</p>
-        <h2>Reading the results</h2><p>The inactive count covers all matching guests. The table shows up to 50 accounts. A “never” label means no last sign-in was returned, not proof that the guest no longer needs access.</p>
-        <h2>Microsoft Graph permissions</h2><ul class="scopes"><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li></ul>
-        <p><a href="/security#permissions">Review reporting permissions</a></p>
-        <h2>Set up in Argus</h2><p>Open <a href="/catalog#item-inactive-guest-users">Guest Sign-in Activity Review</a> in the catalog. Run weekly. Ask the sponsor to confirm access before treating a missing sign-in as a reason to block a guest.</p>
-        <p><a href="/reporting#rules">Choose when to send email</a></p>
-        <h2>Related guide</h2><p><a href="/catalog/automations/stale-b2b-guest-cleanup">Review stale Entra B2B guests and invitations</a></p>
-      </article></main>
+<main id="main" class="reference"><article class="wrap prose">
+      <a class="back" href="/catalog#item-inactive-guest-users">← Back to catalog</a>
+      <p class="byline"><span class="badge">Built-in report</span></p>
+      <h1>Inactive guest users in Microsoft Entra ID</h1><p class="lede">Find guests with no recent sign-in and understand how Argus handles missing dates before you review external access.</p>
+
+        <h2>What Argus checks</h2>
+        <p>Argus checks the last successful sign-in to this tenant. Guests with no recorded date appear separately from those inactive for at least 90 days.</p>
+        <ul><li>Stale B2B guests</li><li>Days inactive</li><li>Invitation and account state</li></ul>
+        <h2>Reading the results</h2><p>Check the invitation state first. Cancel unwanted pending invitations. Ask the sponsor before disabling an accepted guest. Missing history alone is not a reason to remove access.</p>
+      <section class="facts"><h2>Report details</h2>
+        <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>identity</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P1 or P2 (signInActivity)</dd><dt>Default schedule</dt><dd>weekly</dd></dl>
+        <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li></ul>
+        <p>Read-only: never changes anything in your tenant.</p>
+      </section>
+      <h2>Set up in Argus</h2><p>Run weekly. Ask the sponsor to confirm access before treating a missing sign-in as a reason to block a guest.</p><p><a href="/security#permissions">Review reporting permissions</a></p>
+      <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
+      <h2>Related guide</h2><p><a href="/catalog/automations/stale-b2b-guest-cleanup">Review stale Entra B2B guests and invitations</a></p>
+
+    </article></main>
 <footer class="footer">
   <div class="wrap">
     <div class="foot-grid">

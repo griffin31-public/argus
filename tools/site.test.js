@@ -3,7 +3,7 @@ import {test, expect} from 'bun:test';
 const read = path => Bun.file(path).text();
 import {routes, respond} from './site.js';
 import catalog from './catalog.json' with {type: 'json'};
-import {pages as render} from './pages.js';
+import {pages as render, markdown} from './pages.js';
 import {validate} from './validate.js';
 import {prompt} from './install-tabs.js';
 // The install tabs carry a one-line coding-assistant prompt on request; nothing else may mention AI.
@@ -11,6 +11,12 @@ import {prompt} from './install-tabs.js';
 const allowInstallPrompt = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><');
 import {topics} from './topics.js';
 const paths = [...topics.map(t=>t.path),'/','/reporting','/automations','/security','/install','/catalog','/disclaimer','/why-argus','/changelog'];
+
+test('community prose preserves emphasis and links without active content', () => {
+  expect(markdown('**Check** *guest* [permissions](/security)')).toContain('<strong>Check</strong> <em>guest</em> <a href="/security">permissions</a>');
+  expect(markdown('<script>')).not.toContain('<script>');
+  expect(()=>markdown('[unsafe](javascript:run)')).toThrow();
+});
 
 test('search discovery lists canonical pages only; section shortcuts resolve', async () => {
   /** @type {Record<string,string>} */
@@ -99,10 +105,10 @@ test('the homepage asks for one install action and ends on the app’s brand pan
 
 test('self-contained onboarding, operations, automation and rights', async () => {
   for (const [file,strings] of Object.entries({
-    install: ['git clone https://github.com/griffin31-public/argus.git','Global Administrator','./install.sh','secrets/argus_master_key','https://localhost:8100','id="qs-docker"','id="qs-bun"','id="qs-prompt"','db:backup','/api/v1/openapi.json','separate worker','auth:reset-password'],
+    install: ['git clone --no-checkout','Global Administrator','./install.sh','secrets/argus_master_key','https://localhost:8100','id="qs-docker"','id="qs-bun"','id="qs-prompt"','db:backup','/api/v1/openapi.json','separate worker','auth:reset-password'],
     reporting: ['Choose recipients','Compare runs','Risky Users · daily','New items'],
     automations:['Four solution packs','Ownerless M365 Group &amp; Team Custodian Assignment','Audit','Enforce','Roll back'],
-    security:['31 catalog permissions','Mail.Send','Group.ReadWrite.All','Device.ReadWrite.All','AES-256-GCM'],
+    security:['29 catalog permissions','Mail.Send','Group.ReadWrite.All','Device.ReadWrite.All','AES-256-GCM'],
     disclaimer:['id="privacy"','MIT License','Copyright (c) 2026 Rohi Rikman'],
   })) {
     const html=await read(`${file}.html`);
@@ -116,10 +122,10 @@ test('reporting omits the email editor section and navigation link', async () =>
 
 test('changelog shows current highlights and only the three most recent releases', async () => {
   const html = await read('changelog.html');
-  expect(await read('index.html')).toContain('/changelog#v0-7-0');
-  expect(html).toContain('<details id="v0-7-0" open>');
+  expect(await read('index.html')).toContain('/changelog#v0-8-1');
+  expect(html).toContain('<details id="v0-8-1" open>');
   expect(html).not.toContain('Coming next');
-  for (const id of ['highlights','v0-7-0','v0-6-3','v0-6-2']) expect(html.includes(`id="${id}"`), id).toBe(true);
+  for (const id of ['highlights','v0-8-1','v0-8-0','v0-7-1']) expect(html.includes(`id="${id}"`), id).toBe(true);
   expect(html.match(/<details id="v/g)).toHaveLength(3);
 });
 
@@ -131,10 +137,18 @@ test('all shipped IDs are present once; retired reports do not enter the explore
   const ids = [...html.matchAll(/<details class="item" id="item-([^"]+)"/g)].map(m => m[1]);
   const expected = [...catalog.reports,...catalog.automations].map(i=>i.id);
   expect(ids.sort()).toEqual(expected.sort());
-  expect(new Set(ids).size).toBe(45);
-  expect(html.match(/<small class="line">/g)).toHaveLength(45);
+  expect(new Set(ids).size).toBe(40);
+  expect(html.match(/<small class="line">/g)).toHaveLength(40);
   expect(catalog.reports.filter(i=>i.path.startsWith('community-reports/'))).toHaveLength(2);
-  expect(catalog.retired.filter(id=>ids.includes(id))).toEqual([]);
+  expect(topics.map(t=>t.id).sort()).toEqual(expected.sort());
+  expect(html).toContain('data-type="community"');
+  const index = await read('llms.txt');
+  for (const t of topics) expect(index).toContain(t.path+')');
+  for (const id of ['users-without-manager','guests-invited-last-7-days']) {
+    const body = await read(`catalog/reports/${id}.html`);
+    expect(body).toMatch(/Why it matters[\s\S]*What to do[\s\S]*<ol>[\s\S]*<strong>Users<\/strong>[\s\S]*What it finds[\s\S]*User.Read.All[\s\S]*Schedule this report[\s\S]*Notes/);
+  }
+  expect(await read('reporting.html')).toContain('Tenant drift');
   expect(new Set(catalog.automations.flatMap(i=>i.permissions)).size).toBe(29);
 });
 
@@ -192,9 +206,9 @@ test('llms.txt carries the README install steps and the prompt only points at it
   expect(text).toMatch(/^# Argus\n\n> \S/);
   expect(/^[\x09\x0a\x20-\x7e]*$/.test(text)).toBe(true);
   for (const heading of ['## Install with Docker','### Leave these to the user','## After installing','## Docs','## Optional']) expect(text).toContain(`\n${heading}\n`);
-  // Steps from README.md "Let an AI coding agent do it", INSTALL.md and install.sh at ee43860b.
-  for (const fact of ['docker info','docker compose version','git clone https://github.com/griffin31-public/argus.git && cd argus',
-    'git tag --sort=-v:refname | head -1','git fetch --tags','OneDrive, Dropbox and iCloud','./install.sh --no-start','PORT=<free port>',
+  // Steps from README.md "Let an AI coding agent do it", INSTALL.md and install.sh at 0d1df7da.
+  for (const fact of ['docker info','docker compose version','git clone --no-checkout',
+    'git checkout --detach','./install.sh update','scripts/updater/resolve.ts','OneDrive, Dropbox and iCloud','./install.sh --no-start','PORT=<free port>',
     'secrets/argus_master_key','uid 1000','curl -fsk https://localhost:8100/api/health','"status":"healthy"','docker compose logs --tail 100 argus',
     'docker compose logs argus 2>&1 | grep "Admin password"','self-signed certificate','never generate a second one','ARGUS_BIND=0.0.0.0',
     'ARGUS_TLS_HOSTNAMES','auth:reset-password']) expect(text, fact).toContain(fact);
@@ -208,7 +222,8 @@ test('llms.txt carries the README install steps and the prompt only points at it
     expect(url.origin, href).toBe('https://argus.griffin31.com');
     expect(routes.has(url.pathname), href).toBe(true);
   }
-  expect(text.match(/github\.com/g)).toHaveLength(1);
+  expect(text.match(/https:\/\/github\.com\//g)).toHaveLength(1);
+  expect(text).not.toContain('git checkout main');
   // The tab prompt stays one short line and names the section it relies on.
   expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(40);
   expect(prompt.includes('\n')).toBe(false);

@@ -3,12 +3,46 @@
   <url><loc>https://argus.griffin31.com/</loc></url>
   <url><loc>https://argus.griffin31.com/automations</loc></url>
   <url><loc>https://argus.griffin31.com/catalog</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/break-glass-ca-exclusion-guardrail</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/ca-baseline-and-named-location-guardrail</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/disabled-user-cleanup</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/disabled-user-license-group-reclaim</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/dormant-user-license-reclaim</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/external-mailbox-forwarding-remediation</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/high-risk-user-containment</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/inactive-user-disable</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/joiner-mover-group-sync</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/leaver-offboarding</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/ownerless-m365-group-remediation</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/privileged-role-drift-guard</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/risky-oauth-consent-revocation</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/risky-workload-identity-containment</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/automations/stale-b2b-guest-cleanup</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/automations/stale-device-hygiene</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/tenant-authorization-policy-guardrail</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/automations/unsupported-os-lifecycle</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/app-secrets-expiry</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/audit-log-summary</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/conditional-access-failures</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/device-compliance</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/dormant-licensed-users</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/groups-and-sites-activity</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/guests-invited-last-7-days</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/inactive-guest-users</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/license-utilization</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/mailbox-quota</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/mfa-registration</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/onedrive-usage</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/phone-mfa-reliance</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/provisioning-summary</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/risk-detections</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/risky-service-principals</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/risky-users</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/secure-score</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/security-alerts-digest</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/sign-in-anomalies</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/sp-sign-ins</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/users-without-manager</loc></url>
   <url><loc>https://argus.griffin31.com/changelog</loc></url>
   <url><loc>https://argus.griffin31.com/disclaimer</loc></url>
   <url><loc>https://argus.griffin31.com/install</loc></url>

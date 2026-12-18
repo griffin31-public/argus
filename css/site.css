@@ -293,6 +293,9 @@ html:not(.enhanced) .items {margin-top:30px}
 .catalog-list .catalog-controls {margin-top:0}
 .archive-note {padding-bottom:60px}
 .archive-note details {border:0}
+
+.panel-code pre {max-height:11em; overflow:auto}
+
 @media (max-width: 940px) {
   .hero .btn {padding-inline:13px}
 }
