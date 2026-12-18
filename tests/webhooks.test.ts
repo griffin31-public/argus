@@ -15,6 +15,8 @@ const { dispatchWebhooks } = await import("../src/services/dispatch/webhook");
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb, getRawDb } = await import("../src/db/client");
 const listRoute = await import("../src/app/api/integrations/[provider]/webhooks/route");
+const itemRoute = await import("../src/app/api/integrations/[provider]/webhooks/[id]/route");
+const { auditDao } = await import("../src/db/dao/audit");
 const { requiredRole } = await import("../src/lib/auth/roles");
 import type { GraphTransport } from "../src/services/graph/client";
 import type { WebhookPayload, WebhookTarget } from "../src/services/dispatch/webhook";
@@ -84,6 +86,34 @@ describe("integrations + webhooks DAOs", () => {
     expect(listed).not.toContain("do-not-return");
     expect(listed).not.toContain('"secret"');
     expect(requiredRole("GET", "/api/integrations/microsoft365/webhooks")).toBe("admin");
+  });
+
+  test("listing an unknown integration does not create it", async () => {
+    const res = await listRoute.GET(new Request("http://x"), { params: Promise.resolve({ provider: "nope" }) });
+    expect((await res.json()).data).toEqual([]);
+    expect(integrationsDao.findByProvider("nope")).toBeUndefined();
+    const add = await listRoute.POST(
+      new Request("http://x", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "N", url: "https://example.com/n" }) }),
+      { params: Promise.resolve({ provider: "nope" }) },
+    );
+    expect(add.status).toBe(404);
+    expect(integrationsDao.findByProvider("nope")).toBeUndefined();
+  });
+
+  test("adding, changing and removing a webhook leave audit lines without the URL", async () => {
+    const ctx = { params: Promise.resolve({ provider: "microsoft365" }) };
+    const req = (method: string, body?: unknown) =>
+      new Request("http://x", { method, headers: { "content-type": "application/json", "x-argus-user": "alice" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const created = (await (await listRoute.POST(req("POST", { name: "Audited", url: "https://example.com/hook-token" }), ctx)).json()).data;
+    const idCtx = { params: Promise.resolve({ provider: "microsoft365", id: created.id }) };
+    await itemRoute.PUT(req("PUT", { enabled: false }), idCtx);
+    await itemRoute.DELETE(req("DELETE"), idCtx);
+    for (const action of ["webhook.create", "webhook.update", "webhook.delete"]) {
+      const row = auditDao.findLatest(action);
+      expect(row?.detail).toMatchObject({ actor: "alice", name: "Audited" });
+      expect(JSON.stringify(row)).not.toContain("hook-token");
+    }
+    expect(auditDao.findLatest("webhook.update")?.detail).toMatchObject({ changed: ["enabled"] });
   });
 });
 
