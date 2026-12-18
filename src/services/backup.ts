@@ -10,7 +10,7 @@ import { automationPoliciesDao } from "@/db/dao/automations";
 import { addOrReplaceJob, removeAutomationPolicy, removeJob, rescheduleAll } from "@/services/scheduler";
 import { ValidationError } from "@/lib/errors";
 import type { Alert, AutomationPolicy, Job, MaintenanceWindow, ProtectedPrincipal, Settings } from "@/db/schema";
-import { organizationLogoSchema, protectedPrincipalsSchema } from "@/lib/validation";
+import { organizationLogoSchema, protectedPrincipalsSchema, timeZoneSchema } from "@/lib/validation";
 import { auditDao } from "@/db/dao/audit";
 import { getReport } from "@/services/reports/registry";
 import { CATALOG_REMOVAL_ACTION, migrateSavedReport, removedAutomation, removedReport } from "@/lib/removed-catalog";
@@ -164,6 +164,7 @@ export function settingsPatchFor(bundle: Partial<BackupPayload["settings"]> | un
     if (key === "organizationLogo" && next !== null && !organizationLogoSchema.safeParse(next).success) continue;
     if (key === "protectedPrincipals" && !protectedPrincipalsSchema.safeParse(next).success) continue;
     if (key === "protectedMode" && next !== "report" && next !== "skip") continue;
+    if (key === "timezone" && !timeZoneSchema.safeParse(next).success) continue;
     const cur = current[key];
     if (isEmptyValue(next) && !isEmptyValue(cur)) continue;
     if (JSON.stringify(next) === JSON.stringify(cur)) continue;

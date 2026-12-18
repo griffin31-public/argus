@@ -211,6 +211,12 @@ describe("backup import safety (H6)", () => {
     expect(JSON.stringify(p)).not.toContain("clientSecret");
   });
 
+  test("an unknown time zone in a bundle is left out, not imported", () => {
+    const bundle = bundleWithActiveJob("h6-bad-tz-job");
+    bundle.settings = { ...bundle.settings, timezone: "Mars/Olympus" };
+    expect(previewImport(bundle).settingsChanges).not.toContain("timezone");
+  });
+
   test("preview rejects a malformed payload", () => {
     expect(() => previewImport({ version: 9 })).toThrow();
   });
