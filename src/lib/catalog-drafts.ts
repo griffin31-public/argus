@@ -22,4 +22,38 @@ export interface CatalogDraft {
   product?: string;
   author?: string;
   icon?: PluginIconKey;
+  /** Jobs that run this draft from its file (`draft:<id>`). */
+  jobs?: { id: string; name: string }[];
+}
+
+/**
+ * A job can run a draft straight from its file: its report id is `draft:<id>`.
+ * Argus reads the draft again on every run, so editing the file changes the job.
+ */
+export const DRAFT_REPORT_PREFIX = "draft:";
+
+/** The report id a job uses to run draft `<id>`. */
+export function draftReportType(id: string): string {
+  return `${DRAFT_REPORT_PREFIX}${id}`;
+}
+
+/** The draft id in a `draft:<id>` report id, or null for any other report. */
+export function draftIdOf(reportType: string): string | null {
+  return reportType.startsWith(DRAFT_REPORT_PREFIX) ? reportType.slice(DRAFT_REPORT_PREFIX.length) || null : null;
+}
+
+/** The prompt that has the contributor's own coding agent open the pull request. Argus never touches GitHub. */
+export function submitPromptText(draft: Pick<CatalogDraft, "id" | "fileName">, folder: string): string {
+  const md = draft.fileName.replace(/\.ya?ml$/i, ".md");
+  return [
+    `Submit my Argus report draft "${draft.id}" as a community report.`,
+    "",
+    `The draft is ${folder}/${draft.fileName} and ${folder}/${md}, in my Argus folder.`,
+    "Use the argus-community-report skill from the Argus repository (github.com/griffin31-public/argus, .claude/skills/argus-community-report/SKILL.md) and follow its Submit step:",
+    "- Copy both files into community-reports/ in a checkout of that repository, on a new branch from dev. Fork it first if I can't push there.",
+    "- Set author to my GitHub login.",
+    `- Run bun run report:test ${draft.id} and bun run plugin:validate, and fix anything they report.`,
+    "- Ask me the pull request questions you don't have my answers to yet, and show me the pull request text before you open it.",
+    "- Open the pull request to dev and send me the link.",
+  ].join("\n");
 }

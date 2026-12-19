@@ -2,6 +2,7 @@ import { integrationsDao } from "@/db/dao/integrations";
 import { settingsDao } from "@/db/dao/settings";
 import { resolveOrganizationName } from "@/lib/org-name";
 import type { ReportSummary } from "@/services/reports/types";
+import { draftIdOf } from "@/lib/catalog-drafts";
 import { computeTrend } from "./baseline";
 import type { RenderInput } from "./default-template";
 
@@ -91,10 +92,13 @@ export function buildRenderInput(f: RenderFacts): RenderInput {
 /** `{ community }` for a community report's render input (its own email layout), else nothing. */
 export function communityPart(report: RenderFacts["report"]): Pick<RenderInput, "community"> {
   if (report.source !== "community" || !report.id) return {};
+  const draft = draftIdOf(report.id) !== null;
   return {
     community: {
       id: report.id,
-      title: report.name,
+      // A draft's name carries "Draft: " for the Jobs list and subject; the email says so on its own line.
+      title: draft ? report.name.replace(/^Draft: /, "") : report.name,
+      ...(draft ? { draft: true } : {}),
       summary: report.description ?? "",
       ...(report.headline ? { headline: report.headline } : {}),
       ...(report.author ? { author: report.author } : {}),

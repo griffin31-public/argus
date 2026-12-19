@@ -176,7 +176,9 @@ A report you already started can be copied there instead: `cp community-reports/
 
 Open **Catalog** and choose **My drafts** (next to the tabs; it shows only when the folder has drafts). Open your draft and choose **Check on live data**: Argus runs it once with the Reporting app and shows every row as **Included**, **Left out** or **Can't tell** (left out only because a value is missing), with the reason. It only reads: nothing is saved, no report is added and no email is sent. If the draft has problems, the panel lists them with their line numbers instead.
 
-Edit the draft until the rows look right; Argus reads it again each time. `bun run report:test --drafts` runs the same checks on every draft in the folder (`--drafts <id>` for one). When you are ready to submit, move the two files into `community-reports/` (`mv data/community-drafts/stale-guest-accounts.* community-reports/`). A draft never runs on its own.
+Edit the draft until the rows look right; Argus reads it again each time. `bun run report:test --drafts` runs the same checks on every draft in the folder (`--drafts <id>` for one). When you are ready to submit, move the two files into `community-reports/` (`mv data/community-drafts/stale-guest-accounts.* community-reports/`), or copy the prompt under **Submit to Argus** in the draft's panel to your coding agent: it opens the pull request for you with the contributor skill. Argus itself never touches GitHub.
+
+A draft never runs on its own. To use one before it is in a release, an admin chooses **Schedule as a job** in its panel: the job (shown as "Draft: <title>") runs the draft straight from its file, so each run picks up your latest edits. Its email has no website link yet. If the draft is deleted or stops passing its checks, the job's runs fail and say why.
 
 ## 6. Run the checks and open a pull request (1 min)
 

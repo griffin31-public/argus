@@ -29,6 +29,8 @@ export interface CommunityEmail {
   headline?: string;
   author?: string;
   permissions?: string[];
+  /** A draft run from its file: it has no page on the website yet, so no link. */
+  draft?: boolean;
 }
 
 const FONT = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
@@ -158,7 +160,11 @@ export function communityBody(input: CommunityBodyInput): string {
 ${input.logo}
 ${p("font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;margin:0 0 6px", escapeHtml(input.metaLine))}
 <h1 style="font-family:${FONT};font-size:22px;line-height:1.3;margin:0 0 8px;color:#0f172a">${escapeHtml(communityHeadline(input.report, input.count))}</h1>
-${p("font-size:14px;margin:0 0 18px", `<a href="${escapeHtml(communityDocsUrl(input.report.id))}" style="color:#2563eb;text-decoration:underline;font-weight:600">Why it matters and what to do →</a>`)}
+${
+  input.report.draft
+    ? p("font-size:13px;color:#64748b;margin:0 0 18px", "Draft report: not in the Argus catalog yet.")
+    : p("font-size:14px;margin:0 0 18px", `<a href="${escapeHtml(communityDocsUrl(input.report.id))}" style="color:#2563eb;text-decoration:underline;font-weight:600">Why it matters and what to do →</a>`)
+}
 ${list}${more}
 </td></tr></table>`;
 }

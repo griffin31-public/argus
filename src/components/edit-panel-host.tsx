@@ -9,12 +9,13 @@ import { Button, LinkButton, Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { isSnoozed } from "@/lib/snooze";
 import { Notice } from "@/components/ui/notice";
+import { draftIdOf } from "@/lib/catalog-drafts";
 
 /**
  * Opens the edit side panel from the address, on any page:
  *   ?edit=job:<id>          edit a report
  *   ?edit=automation:<id>   edit an automation
- *   ?new=report:<type>      add a report from the catalog
+ *   ?new=report:<type>      add a report from the catalog (`report:draft:<id>` runs a draft)
  *   ?new=clone:<id>         add a copy of a report
  * Closing removes the parameter. Links just point at `?edit=…` (WorkItem.manageHref).
  */
@@ -22,7 +23,11 @@ export function EditPanelHost() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const [kind, id] = (params.get("edit") ?? params.get("new") ?? "").split(":");
+  // Split on the first ":" only: a draft's report id is itself `draft:<id>`.
+  const raw = params.get("edit") ?? params.get("new") ?? "";
+  const cut = raw.indexOf(":");
+  const kind = cut < 0 ? raw : raw.slice(0, cut);
+  const id = cut < 0 ? "" : raw.slice(cut + 1);
   const isNew = params.has("new");
 
   function close() {
@@ -225,6 +230,18 @@ function NewReportPanel({ reportType, onClose }: { reportType: string; onClose: 
   const [name, setName] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
+    const draftId = draftIdOf(reportType);
+    if (draftId !== null) {
+      // A draft is not in the catalog: take its title from the drafts list.
+      void fetch("/api/catalog/drafts")
+        .then((r) => r.json())
+        .then((b) => {
+          const d = b.success ? (b.data.drafts as Array<{ id: string; title?: string }>).find((x) => x.id === draftId) : undefined;
+          setName(`Draft: ${d?.title ?? draftId}`);
+        })
+        .catch(() => setName(`Draft: ${draftId}`));
+      return;
+    }
     void fetch("/api/catalog")
       .then((r) => r.json())
       .then((b) => setName(b.success ? (b.data as Array<{ id: string; name: string }>).find((r) => r.id === reportType)?.name ?? reportType : reportType));

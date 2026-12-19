@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { WorkloadIcon } from "@/components/icons";
 import { BarStatus, type BarTone } from "@/components/ui/bar-status";
@@ -8,7 +9,7 @@ import { Notice } from "@/components/ui/notice";
 import { Button, Input, Label } from "@/components/ui/primitives";
 import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { TD, TH } from "@/components/ui/table";
-import type { CatalogDraft } from "@/lib/catalog-drafts";
+import { draftReportType, submitPromptText, type CatalogDraft } from "@/lib/catalog-drafts";
 import { cn } from "@/lib/utils";
 import type { LiveCheckResult, LiveCheckStatus } from "@/services/community/live-check";
 
@@ -44,8 +45,8 @@ export function MyDraftsButton({ count, active, onClick }: { count: number; acti
 
 /**
  * The Catalog's drafts view: reports a coding agent put in
- * `data/community-drafts/`. A draft never runs automatically. A live check
- * sends nothing; the only email is a [TEST] copy an admin sends on purpose.
+ * `data/community-drafts/`. A draft runs only as a job an admin schedules from
+ * it. A live check sends nothing; its only email is a [TEST] copy sent on purpose.
  */
 export function CatalogDraftsView({ drafts, folder }: { drafts: CatalogDraft[]; folder: string }) {
   const router = useRouter();
@@ -56,7 +57,7 @@ export function CatalogDraftsView({ drafts, folder }: { drafts: CatalogDraft[]; 
     <div className="space-y-3" data-testid="catalog-drafts">
       <p className="text-sm text-fg-muted">
         Reports your coding agent put in <code className="font-mono text-xs">{folder}</code>. Check one on your tenant before you open a
-        pull request. Drafts never run automatically. Checking sends nothing.
+        pull request. A draft runs only when you schedule it as a job. Checking sends nothing.
       </p>
       <p className="font-mono text-xs text-fg-muted" data-testid="catalog-drafts-count">
         {drafts.length} {drafts.length === 1 ? "draft" : "drafts"}
@@ -244,7 +245,14 @@ function DraftPanel({
 
       {result && <CheckResult result={result} draftId={initial.id} />}
 
-      {draft && <DeleteDraft draft={draft} onDeleted={onDeleted} />}
+      {draft?.ready && (
+        <>
+          <ScheduleDraft draftId={initial.id} jobs={initial.jobs ?? []} onSchedule={onClose} />
+          <SubmitDraft draft={draft} folder={folder} />
+        </>
+      )}
+
+      {draft && <DeleteDraft draft={draft} jobs={initial.jobs ?? []} onDeleted={onDeleted} />}
     </SidePanel>
   );
 }
@@ -347,6 +355,11 @@ function fixListText(draft: CatalogDraft, folder: string): string {
 }
 
 function FixList({ text }: { text: string }) {
+  return <CopyBox text={text} testId="catalog-draft-problems" />;
+}
+
+/** Text a coding agent gets, with a Copy button. */
+function CopyBox({ text, testId }: { text: string; testId: string }) {
   const [copied, setCopied] = useState(false);
   const copy = () => {
     void navigator.clipboard?.writeText(text).then(() => {
@@ -358,14 +371,69 @@ function FixList({ text }: { text: string }) {
     <div className="relative">
       <pre
         className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-border-subtle bg-surface-2/40 p-3 pr-20 font-mono text-[12px] leading-relaxed text-fg"
-        data-testid="catalog-draft-problems"
+        data-testid={testId}
       >
         {text}
       </pre>
-      <Button variant="outline" size="sm" className="absolute right-2 top-2" onClick={copy} data-testid="catalog-draft-problems-copy">
+      <Button variant="outline" size="sm" className="absolute right-2 top-2" onClick={copy} data-testid={`${testId}-copy`}>
         {copied ? "Copied" : "Copy"}
       </Button>
     </div>
+  );
+}
+
+/**
+ * Run the draft on a schedule: opens the usual "Add report" panel for `draft:<id>`.
+ * The job reads the draft file on every run, so the agent's edits change it.
+ */
+function ScheduleDraft({ draftId, jobs, onSchedule }: { draftId: string; jobs: { id: string; name: string }[]; onSchedule: () => void }) {
+  const router = useRouter();
+  const addHref = `/catalog?type=draft&new=report:${draftReportType(encodeURIComponent(draftId))}`;
+  return (
+    <PanelSection title="Run it on a schedule" className="border-t border-border-subtle pt-5">
+      <p className="text-sm text-fg-muted">
+        Make a job that runs this draft from its file, like any report. Each run reads the file again, so your agent&apos;s edits change
+        the job. Who gets the email is up to your alerts.
+      </p>
+      {jobs.length > 0 && (
+        <ul className="space-y-1 text-sm" data-testid="catalog-draft-jobs">
+          {jobs.map((j) => (
+            <li key={j.id}>
+              <Link href={`/jobs?edit=job:${encodeURIComponent(j.id)}`} className="font-medium text-fg underline-offset-2 hover:underline">
+                {j.name}
+              </Link>{" "}
+              <span className="text-fg-muted">already runs this draft</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="w-fit"
+        data-testid="catalog-draft-schedule"
+        onClick={() => {
+          onSchedule();
+          router.push(addHref, { scroll: false });
+        }}
+      >
+        {jobs.length > 0 ? "Schedule another job" : "Schedule as a job"}
+      </Button>
+    </PanelSection>
+  );
+}
+
+/** Hand the draft to the contributor's coding agent, which opens the pull request. */
+function SubmitDraft({ draft, folder }: { draft: CatalogDraft; folder: string }) {
+  return (
+    <PanelSection title="Submit to Argus" className="border-t border-border-subtle pt-5">
+      <p className="text-sm text-fg-muted">
+        When it works, copy this to your coding agent. It opens the pull request to Argus with the community report skill and shows
+        you the text first. Argus never needs access to your GitHub.
+      </p>
+      <CopyBox text={submitPromptText(draft, folder)} testId="catalog-draft-submit" />
+    </PanelSection>
   );
 }
 
@@ -414,7 +482,7 @@ function SendEmail({ draftId }: { draftId: string }) {
 }
 
 /** Danger zone: remove the draft's files from the drafts folder, after asking. */
-function DeleteDraft({ draft, onDeleted }: { draft: CatalogDraft; onDeleted: () => void }) {
+function DeleteDraft({ draft, jobs, onDeleted }: { draft: CatalogDraft; jobs: { id: string; name: string }[]; onDeleted: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -445,6 +513,12 @@ function DeleteDraft({ draft, onDeleted }: { draft: CatalogDraft; onDeleted: () 
           </span>
         )}
       </p>
+      {jobs.length > 0 && (
+        <p className="text-xs font-medium text-warning" data-testid="catalog-draft-delete-jobs">
+          {jobs.length === 1 ? "1 job runs" : `${jobs.length} jobs run`} this draft. Its runs fail until you delete {jobs.length === 1 ? "it" : "them"} or
+          put the draft back.
+        </p>
+      )}
       {confirm ? (
         <div className="flex gap-2">
           <Button size="sm" variant="outline" className="flex-1" onClick={() => setConfirm(false)}>
