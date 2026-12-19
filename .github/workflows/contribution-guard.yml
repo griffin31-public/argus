@@ -46,4 +46,7 @@ jobs:
       - name: Check the contribution
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # Who opened the pull request, from the event: a report's author must match it.
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
         run: bun scripts/check-contribution.ts --base "$BASE_SHA" --head refs/remotes/pr/head

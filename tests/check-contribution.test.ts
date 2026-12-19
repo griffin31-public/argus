@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CATALOG_DOC, checkContribution } from "../scripts/check-contribution";
+import { CATALOG_DOC, checkContribution, reportAuthor } from "../scripts/check-contribution";
 
 const YAML = "community-reports/stale-guests.yaml";
 const MD = "community-reports/stale-guests.md";
@@ -105,5 +105,59 @@ describe("contribution templates", () => {
   test("the report idea form asks the five questions", () => {
     const t = read(".github/ISSUE_TEMPLATE/report-idea.yml");
     for (const q of QUESTIONS) expect(t).toContain(q);
+  });
+
+  describe("report author", () => {
+    const withAuthor = (author: string) => `id: stale-guests\nauthor: "${author}"\nversion: 1.0.0\n`;
+    const outsider = { login: "dana-dev", association: "CONTRIBUTOR" };
+    const check = (author: string, opener = outsider, base: string | null = null) =>
+      checkContribution([YAML], files({ [YAML]: withAuthor(author) }), {
+        opener,
+        readBase: () => base,
+      }).problems;
+
+    test("reads the author line with or without quotes and comments", () => {
+      expect(reportAuthor('id: x\nauthor: "@dana"\n')).toBe("@dana");
+      expect(reportAuthor("id: x\nauthor: @dana   # you\n")).toBe("@dana");
+      expect(reportAuthor("id: x\n  author: @nested\n")).toBeNull();
+    });
+
+    test("an outside contributor may credit themselves, in any letter case", () => {
+      expect(check("@dana-dev")).toEqual([]);
+      expect(check("@Dana-Dev")).toEqual([]);
+    });
+
+    test("an outside contributor can't use @argus-maintainers", () => {
+      const problems = check("@argus-maintainers");
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain("@argus-maintainers is for reports by the Argus maintainers");
+      expect(check("@Argus-Maintainers")).toHaveLength(1);
+    });
+
+    test("an outside contributor can't credit someone else", () => {
+      const problems = check("@RohiRIK");
+      expect(problems).toEqual([`${YAML}: author @RohiRIK must be your own GitHub handle, the one that opened this pull request: @dana-dev`]);
+    });
+
+    test("maintainers may set @argus-maintainers or credit someone else", () => {
+      for (const association of ["OWNER", "MEMBER", "COLLABORATOR"]) {
+        const maintainer = { login: "RohiRIK", association };
+        expect(check("@argus-maintainers", maintainer)).toEqual([]);
+        expect(check("@dana-dev", maintainer)).toEqual([]);
+      }
+    });
+
+    test("an unchanged author passes, so anyone may fix someone else's report", () => {
+      expect(check("@argus-maintainers", outsider, withAuthor("@argus-maintainers"))).toEqual([]);
+    });
+
+    test("changing an existing author to someone else fails", () => {
+      expect(check("@argus-maintainers", outsider, withAuthor("@dana-dev"))).toHaveLength(1);
+    });
+
+    test("a local run without the opener skips the author check", () => {
+      const r = checkContribution([YAML], files({ [YAML]: withAuthor("@argus-maintainers") }));
+      expect(r.problems).toEqual([]);
+    });
   });
 });
