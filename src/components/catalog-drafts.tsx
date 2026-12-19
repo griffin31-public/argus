@@ -44,8 +44,8 @@ export function MyDraftsButton({ count, active, onClick }: { count: number; acti
 
 /**
  * The Catalog's drafts view: reports a coding agent put in
- * `data/community-drafts/`. A draft never runs on a schedule and never sends
- * email; the only thing it does is a live check, on request.
+ * `data/community-drafts/`. A draft never runs automatically. A live check
+ * sends nothing; the only email is a [TEST] copy an admin sends on purpose.
  */
 export function CatalogDraftsView({ drafts, folder }: { drafts: CatalogDraft[]; folder: string }) {
   const router = useRouter();
@@ -56,7 +56,7 @@ export function CatalogDraftsView({ drafts, folder }: { drafts: CatalogDraft[]; 
     <div className="space-y-3" data-testid="catalog-drafts">
       <p className="text-sm text-fg-muted">
         Reports your coding agent put in <code className="font-mono text-xs">{folder}</code>. Check one on your tenant before you open a
-        pull request. Drafts never run on a schedule or send email.
+        pull request. Drafts never run automatically. Checking sends nothing.
       </p>
       <p className="font-mono text-xs text-fg-muted" data-testid="catalog-drafts-count">
         {drafts.length} {drafts.length === 1 ? "draft" : "drafts"}
@@ -397,10 +397,10 @@ function SendEmail({ draftId }: { draftId: string }) {
   return (
     <form onSubmit={send} className="space-y-2" data-testid="catalog-draft-send">
       <Label htmlFor="draft-send-to">Send it to</Label>
-      <div className="flex gap-2">
-        <Input id="draft-send-to" type="email" required placeholder="you@company.com" value={to} onChange={(e) => setTo(e.target.value)} />
+      <div className="flex flex-wrap gap-2">
+        <Input id="draft-send-to" className="min-w-0 flex-1 basis-56" type="email" required placeholder="you@company.com" value={to} onChange={(e) => setTo(e.target.value)} />
         <Button type="submit" variant="solid" disabled={busy || !to.trim()} data-testid="catalog-draft-send-button">
-          {busy ? "Sending…" : "Send"}
+          {busy ? "Checking and sending…" : "Recheck and send test email"}
         </Button>
       </div>
       <p className="text-xs text-fg-muted">Checks the tenant again and sends that email once, with [TEST] in the subject.</p>

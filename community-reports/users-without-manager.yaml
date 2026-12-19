@@ -11,6 +11,7 @@ license: Microsoft Entra ID Free
 permissions:
   - User.Read.All
 schedule: weekly
+headline: "{{count}} enabled accounts have no manager"
 tags: [hygiene, lifecycle]
 
 graph:

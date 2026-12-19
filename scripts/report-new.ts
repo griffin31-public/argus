@@ -41,6 +41,7 @@ permissions:                 # must already be in the Argus Reporting app's read
 schedule: weekly             # hourly | daily | weekly
 argus: ">=${pkg.version}"           # the oldest Argus that can run this report
 recipient: identity-admins   # who acts on it: ${REPORT_RECIPIENTS.join(" | ")}
+headline: "{{count}} guest accounts were created this week"   # the email's headline; {{count}} = rows found
 nextAction: "TODO what the recipient does for each row, e.g. Ask who invited {{displayName}} if the guest still needs access"
 
 graph:
