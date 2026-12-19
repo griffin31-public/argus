@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadCommunityReports, materializeFixture } from "../../src/plugins/community";
 import { loadDeclarativePlugins } from "../../src/plugins/declarative";
+import { listReports } from "../../src/services/reports/registry";
 import type { ReportPlugin } from "../../src/services/reports/types";
 import type { GraphTransport } from "../../src/services/graph/client";
 import { daysAgo, NOW } from "./clock";
@@ -128,15 +129,29 @@ afterAll(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
+/** The Reporting app's read list, as `report:test` and the app build it: scopes the built-in reports use. */
+const APP_READ_LIST = new Set(
+  listReports()
+    .filter((r) => (r.source ?? "builtin") === "builtin")
+    .flatMap((r) => r.requiredPermissions),
+);
+
+/**
+ * Community reports whose output is frozen here. New reports are not added: a
+ * contributor's pull request may only change its two report files, and
+ * `report:test` plus the contract tests already check every report.
+ */
+const PINNED_COMMUNITY_REPORTS = ["guests-invited-last-7-days", "users-without-manager"];
+
 describe("community report goldens", () => {
-  const { entries, quarantined } = loadCommunityReports(READ_LIST, undefined, { now: () => NOW });
+  const { entries, quarantined } = loadCommunityReports(APP_READ_LIST, undefined, { now: () => NOW });
 
   test("all community reports load", () => {
     expect(quarantined).toEqual([]);
-    expect(entries.map((e) => e.spec.id).sort()).toEqual(["guests-invited-last-7-days", "users-without-manager"]);
+    expect(entries.map((e) => e.spec.id)).toEqual(expect.arrayContaining(PINNED_COMMUNITY_REPORTS));
   });
 
-  for (const entry of entries) {
+  for (const entry of entries.filter((e) => PINNED_COMMUNITY_REPORTS.includes(e.spec.id))) {
     test(entry.spec.id, async () => {
       const rows = [...materializeFixture(entry.spec, NOW), ...ODD_VALUES];
       expectGolden("reports", `community.${entry.spec.id}`, await snapshot(entry.plugin, rows));
