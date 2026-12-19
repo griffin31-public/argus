@@ -25,7 +25,7 @@ git switch -c report/my-report-id
 bun install
 ```
 
-No write access? Fork the repo on GitHub first and clone your fork. Pull requests go to the `dev` branch.
+Every report is submitted from a fork, also if you can push to the Argus repository: fork it on GitHub (or `gh repo fork --remote`) and push your branch to the fork. Pull requests go to the `dev` branch of `griffin31-public/argus`.
 
 ## 2. Create the two files (1 min)
 
