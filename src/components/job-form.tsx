@@ -67,8 +67,8 @@ interface JobFormProps {
   formId: string;
   /** Saving started or ended, so the footer can disable its buttons. */
   onBusyChange?: (busy: boolean) => void;
-  /** Called after a save. */
-  onDone: () => void;
+  /** Called after a save, with the saved job's id and name. */
+  onDone: (saved: { id: string; name: string }) => void;
 }
 
 function safeNextRuns(cron: string | null, tz: string): Date[] {
@@ -221,7 +221,7 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
       const json = await res.json();
       if (json.success) {
         setBusy(false);
-        onDone();
+        onDone({ id: json.data?.id ?? jobId ?? "", name: json.data?.name ?? v.name });
         router.refresh();
       } else {
         setErr(json.error?.message ?? "Failed to save job");

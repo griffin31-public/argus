@@ -16,6 +16,7 @@ import { PanelActions, SidePanel } from "@/components/ui/side-panel";
 import { TabBar } from "@/components/ui/tabs";
 import { IconUsers, WorkloadIcon } from "@/components/icons";
 import { useToast } from "@/components/ui/toast";
+import { Notice } from "@/components/ui/notice";
 import {
   CreatePolicyDialog,
   automationApi,
@@ -293,6 +294,14 @@ export function CatalogClient({
   const [packsOpen, setPacksOpen] = useState(false);
 
   const [jobsByReport, setJobsByReport] = useState<Record<string, CatalogJobRef[]>>(initialJobsByReport);
+  // A report added in the side panel refreshes the page's data: take the new job list so the
+  // card and drawer show "Already in Jobs" at once (compared by value, the default prop is a new {}).
+  const initialJobsKey = JSON.stringify(initialJobsByReport);
+  const [seenJobsKey, setSeenJobsKey] = useState(initialJobsKey);
+  if (seenJobsKey !== initialJobsKey) {
+    setSeenJobsKey(initialJobsKey);
+    setJobsByReport(initialJobsByReport);
+  }
   const [enabling, setEnabling] = useState(false);
   const [enableMsg, setEnableMsg] = useState<{ ok: boolean; text: string; href?: string } | null>(null);
   const [enablingPackKey, setEnablingPackKey] = useState<string | null>(null);
@@ -497,11 +506,14 @@ export function CatalogClient({
           ],
         }));
         const blockers = (body.data.blockers ?? []) as Array<{ message: string; repairHref: string }>;
-        setEnableMsg(
-          blockers.length > 0
-            ? { ok: false, text: `Created "${body.data.name}" paused — ${blockers[0].message}`, href: blockers[0].repairHref }
-            : { ok: true, text: `Scheduled "${body.data.name}" (${report.recommendedSchedule}).` },
-        );
+        if (blockers.length > 0) {
+          setEnableMsg({ ok: false, text: `Created "${body.data.name}" paused — ${blockers[0].message}`, href: blockers[0].repairHref });
+        } else {
+          toast.push(`Added "${body.data.name}" to Jobs (${report.recommendedSchedule}).`, "success", {
+            label: "Open in Jobs",
+            href: `/jobs?edit=job:${encodeURIComponent(body.data.id as string)}`,
+          });
+        }
         return { ok: true };
       }
       const message = (body.error?.message as string | undefined) ?? "Could not enable report.";
@@ -675,7 +687,7 @@ export function CatalogClient({
             : "inline-flex items-center gap-1 font-medium text-fg-muted transition-colors hover:text-primary-press group-hover:text-primary-press"
         }
       >
-        <span>Add report</span>
+        <span>{runnersOf(item).length > 0 ? "Add another" : "Add report"}</span>
         <span className="transition-transform duration-150 group-hover:translate-x-0.5">→</span>
       </Link>
     );
@@ -1153,25 +1165,64 @@ export function CatalogClient({
                   </Button>
                 </>
               ) : (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={enabling}
-                    onClick={() => void quickEnable(selected)}
-                    data-testid="catalog-drawer-quick-enable"
-                  >
-                    {enabling ? "Enabling…" : "Quick enable"}
-                  </Button>
-                  <LinkButton href={`?new=report:${encodeURIComponent(selected.id)}`} variant="solid" size="md" data-testid="catalog-drawer-create">
-                    Add report
-                  </LinkButton>
-                </>
+                selectedRunners.length > 0 ? (
+                  // Already in Jobs: no one-click add, so a second job is always a choice made in the form.
+                  <>
+                    <LinkButton href="/jobs" variant="outline" size="md" data-testid="catalog-drawer-view-jobs">
+                      View in Jobs
+                    </LinkButton>
+                    <LinkButton href={`?new=report:${encodeURIComponent(selected.id)}`} variant="solid" size="md" data-testid="catalog-drawer-create">
+                      Add another
+                    </LinkButton>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={enabling}
+                      onClick={() => void quickEnable(selected)}
+                      data-testid="catalog-drawer-quick-enable"
+                    >
+                      {enabling ? "Enabling…" : "Quick enable"}
+                    </Button>
+                    <LinkButton href={`?new=report:${encodeURIComponent(selected.id)}`} variant="solid" size="md" data-testid="catalog-drawer-create">
+                      Add report
+                    </LinkButton>
+                  </>
+                )
               )}
             </PanelActions>
           }
         >
           <div className="space-y-6" data-testid="catalog-drawer" data-item-type={selected.type}>
+              {enableMsg && selected.type === "report" && (
+                <Notice tone={enableMsg.href ? "warn" : "danger"} title={enableMsg.href ? "Added, but paused" : "Could not add"} testId="catalog-drawer-enable-msg">
+                  {enableMsg.text}
+                  {enableMsg.href && (
+                    <>
+                      {" "}
+                      <a href={enableMsg.href} className="font-medium underline">
+                        Fix it →
+                      </a>
+                    </>
+                  )}
+                </Notice>
+              )}
+              {selected.type === "report" && selectedRunners.length > 0 && !enableMsg && (
+                <Notice tone="info" title="Already in Jobs" testId="catalog-drawer-already-in-jobs">
+                  Runs as{" "}
+                  {selectedRunners.map((r, i) => (
+                    <span key={r.id}>
+                      {i > 0 && ", "}
+                      <Link href={`?edit=job:${encodeURIComponent(r.id)}`} className="font-medium underline">
+                        {r.name}
+                      </Link>
+                    </span>
+                  ))}
+                  . Add another only if you want it on a different schedule or with other settings.
+                </Notice>
+              )}
               <div className="flex flex-wrap items-center gap-2">
                 <OriginTag origin={selected.origin} testId="catalog-drawer-origin-tag" />
                 {renderStateTag(selected)}
@@ -1440,21 +1491,6 @@ export function CatalogClient({
                   </div>
                 )}
               </div>
-
-{enableMsg && selected.type === "report" && (
-                <p className={`text-xs ${enableMsg.ok ? "text-success" : "text-danger"}`}>
-                  {enableMsg.ok ? "✓ " : "! "}
-                  {enableMsg.text}
-                  {enableMsg.href && (
-                    <>
-                      {" "}
-                      <a href={enableMsg.href} className="font-medium underline">
-                        Fix it →
-                      </a>
-                    </>
-                  )}
-                </p>
-              )}
           </div>
         </SidePanel>
       )}
