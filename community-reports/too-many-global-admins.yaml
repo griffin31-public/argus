@@ -1,0 +1,94 @@
+# Community report — see docs/04-Guides/write-a-report.md
+id: too-many-global-admins
+version: 1.0.0
+title: More than four Global Administrators
+summary: Lists who holds the Global Administrator role right now, and alerts only when more than four accounts hold it, as Microsoft recommends.
+author: "@argus-maintainers"
+product: Entra ID
+category: security
+severity: high
+license: Microsoft Entra ID Free
+permissions:
+  - Directory.Read.All
+schedule: weekly
+headline: "{{count}} accounts hold Global Administrator"
+tags: [privileged-access, admin-roles]
+argus: ">=0.8.1"
+recipient: security
+nextAction: "Decide whether {{principal.displayName}} still needs Global Administrator or a narrower role"
+
+# Reads active role assignments (standing ones and PIM activations in progress) and keeps
+# the Global Administrator ones. PIM-eligible (not activated) accounts aren't listed.
+graph:
+  path: /roleManagement/directory/roleAssignments
+  select: [id, principalId]
+  expand: principal,roleDefinition($select=displayName)
+
+where:
+  - field: roleDefinition.displayName
+    equals: Global Administrator
+
+columns:
+  - field: principal.displayName
+    label: Name
+  - field: principal.userPrincipalName
+    label: Sign-in name
+  - field: principalId
+    label: Object ID
+  - id
+rowKey: id
+
+rule:
+  when: count_gt
+  threshold: 4
+
+fixture:
+  value:
+    - id: assign-0001
+      principalId: 3d9e0b11-0000-4000-8000-000000000001
+      roleDefinition:
+        displayName: Global Administrator
+      principal:
+        id: 3d9e0b11-0000-4000-8000-000000000001
+        displayName: Break Glass 1
+        userPrincipalName: bg1@contoso.example
+    - id: assign-0002
+      principalId: 3d9e0b11-0000-4000-8000-000000000002
+      roleDefinition:
+        displayName: Global Administrator
+      principal:
+        id: 3d9e0b11-0000-4000-8000-000000000002
+        displayName: Break Glass 2
+        userPrincipalName: bg2@contoso.example
+    - id: assign-0003
+      principalId: 3d9e0b11-0000-4000-8000-000000000003
+      roleDefinition:
+        displayName: Global Administrator
+      principal:
+        id: 3d9e0b11-0000-4000-8000-000000000003
+        displayName: Alex IT Director
+        userPrincipalName: alex@contoso.example
+    - id: assign-0004
+      principalId: 3d9e0b11-0000-4000-8000-000000000004
+      roleDefinition:
+        displayName: Global Administrator
+      principal:
+        id: 3d9e0b11-0000-4000-8000-000000000004
+        displayName: Robin Helpdesk
+        userPrincipalName: robin@contoso.example
+    - id: assign-0005
+      principalId: 3d9e0b11-0000-4000-8000-000000000005
+      roleDefinition:
+        displayName: Global Administrator
+      principal:
+        id: 3d9e0b11-0000-4000-8000-000000000005
+        displayName: Old Migration Account
+        userPrincipalName: migration@contoso.example
+    - id: assign-0006
+      principalId: 3d9e0b11-0000-4000-8000-000000000006
+      roleDefinition:
+        displayName: Exchange Administrator
+      principal:
+        id: 3d9e0b11-0000-4000-8000-000000000006
+        displayName: Mail Admin
+        userPrincipalName: mailadmin@contoso.example
