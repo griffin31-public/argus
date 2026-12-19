@@ -21,10 +21,13 @@ nextAction: "Ask {{initiatedBy.user.userPrincipalName}} which app they consented
 # community report can't show yet; open the entry in the audit log to see it.
 graph:
   path: /auditLogs/directoryAudits
-  filter: "activityDisplayName eq 'Consent to application' and activityDateTime ge {{daysAgo:7}}"
+  filter: "activityDisplayName eq 'Consent to application' and result eq 'success' and activityDateTime ge {{daysAgo:7}}"
   select: [id, activityDateTime, initiatedBy, result]
 
+# A failed or blocked consent granted nothing, so only successful ones count.
 where:
+  - field: result
+    equals: success
   - field: activityDateTime
     withinDays: 7
 
@@ -33,8 +36,6 @@ columns:
     label: When
   - field: initiatedBy.user.userPrincipalName
     label: Consented by
-  - field: result
-    label: Result
   - id
 rowKey: id
 
@@ -64,3 +65,10 @@ fixture:
           id: 1f4b7c22-0000-4000-8000-0000000000b1
           userPrincipalName: pat.sales@contoso.example
       result: success
+    - id: Directory_1f4b7c22-0000-4000-8000-000000000004
+      activityDateTime: "{{daysAgo:2}}"
+      initiatedBy:
+        user:
+          id: 1f4b7c22-0000-4000-8000-0000000000b3
+          userPrincipalName: lee.finance@contoso.example
+      result: failure
