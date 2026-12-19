@@ -1,0 +1,60 @@
+# Community report — see docs/04-Guides/write-a-report.md
+id: guest-invitations-pending
+version: 1.0.0
+title: Guest invitations not accepted after 30 days
+summary: Lists guest accounts whose invitation is still pending more than 30 days after it was sent, so someone resends it or removes the guest.
+author: "@argus-maintainers"
+product: Entra ID
+category: identity
+severity: low
+license: Microsoft Entra ID Free
+permissions:
+  - User.Read.All
+schedule: weekly
+headline: "{{count}} guest invitations still pending after 30 days"
+tags: [guests, external-access, hygiene]
+argus: ">=0.8.1"
+recipient: identity-admins
+nextAction: "Ask who invited {{mail}} whether the guest is still needed; resend the invitation or delete the guest"
+
+graph:
+  path: /users
+  filter: "userType eq 'Guest' and externalUserState eq 'PendingAcceptance'"
+  select: [id, displayName, mail, createdDateTime, externalUserState]
+
+# Graph can filter on the state, but not on its age together with it, so the 30 days are checked here.
+where:
+  - field: createdDateTime
+    olderThanDays: 30
+
+columns:
+  - field: displayName
+    label: Guest
+  - mail
+  - field: createdDateTime
+    label: Invited
+  - field: externalUserState
+    label: Invitation state
+  - id
+rowKey: id
+
+rule:
+  when: new_items
+
+fixture:
+  value:
+    - id: 5e6f7a8b-0000-4000-8000-000000000001
+      displayName: Taylor Vendor
+      mail: taylor@vendor.example
+      createdDateTime: "{{daysAgo:75}}"
+      externalUserState: PendingAcceptance
+    - id: 5e6f7a8b-0000-4000-8000-000000000002
+      displayName: Morgan Partner
+      mail: morgan@partner.example
+      createdDateTime: "{{daysAgo:12}}"
+      externalUserState: PendingAcceptance
+    - id: 5e6f7a8b-0000-4000-8000-000000000003
+      displayName: Jamie Consultant
+      mail: jamie@consulting.example
+      createdDateTime: "{{daysAgo:200}}"
+      externalUserState: PendingAcceptance

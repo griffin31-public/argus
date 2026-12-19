@@ -1,0 +1,66 @@
+# Community report — see docs/04-Guides/write-a-report.md
+id: app-consent-grants
+version: 1.0.0
+title: App consents granted in the last 7 days
+summary: Lists every consent given to an application in the last 7 days, by a user or an admin, so someone checks each app is expected before it keeps reading company data.
+author: "@argus-maintainers"
+product: Entra ID
+category: security
+severity: high
+license: Microsoft Entra ID Free
+permissions:
+  - AuditLog.Read.All
+schedule: daily
+headline: "{{count}} new app consents to check"
+tags: [consent, oauth, apps]
+argus: ">=0.8.1"
+recipient: security
+nextAction: "Ask {{initiatedBy.user.userPrincipalName}} which app they consented to and whether they meant to"
+
+# One audit entry per consent. The app's name sits inside targetResources, which a
+# community report can't show yet; open the entry in the audit log to see it.
+graph:
+  path: /auditLogs/directoryAudits
+  filter: "activityDisplayName eq 'Consent to application' and activityDateTime ge {{daysAgo:7}}"
+  select: [id, activityDateTime, initiatedBy, result]
+
+where:
+  - field: activityDateTime
+    withinDays: 7
+
+columns:
+  - field: activityDateTime
+    label: When
+  - field: initiatedBy.user.userPrincipalName
+    label: Consented by
+  - field: result
+    label: Result
+  - id
+rowKey: id
+
+rule:
+  when: new_items
+
+fixture:
+  value:
+    - id: Directory_1f4b7c22-0000-4000-8000-000000000001
+      activityDateTime: "{{daysAgo:0}}"
+      initiatedBy:
+        user:
+          id: 1f4b7c22-0000-4000-8000-0000000000b1
+          userPrincipalName: pat.sales@contoso.example
+      result: success
+    - id: Directory_1f4b7c22-0000-4000-8000-000000000002
+      activityDateTime: "{{daysAgo:5}}"
+      initiatedBy:
+        user:
+          id: 1f4b7c22-0000-4000-8000-0000000000b2
+          userPrincipalName: it.admin@contoso.example
+      result: success
+    - id: Directory_1f4b7c22-0000-4000-8000-000000000003
+      activityDateTime: "{{daysAgo:9}}"
+      initiatedBy:
+        user:
+          id: 1f4b7c22-0000-4000-8000-0000000000b1
+          userPrincipalName: pat.sales@contoso.example
+      result: success
