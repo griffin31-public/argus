@@ -575,6 +575,19 @@ export interface CommunityDraft {
   problems: string[];
   /** Last change to the `.yaml` or `.md`, ISO-8601. */
   updatedAt: string;
+  /** The pull request it was submitted in: `<id>.pr` next to it, written by the contributor's agent. */
+  submittedPr?: string;
+}
+
+/** The only pull request links a draft's `<id>.pr` may hold: pull requests on the Argus repository. */
+const SUBMITTED_PR_RE = /^https:\/\/github\.com\/griffin31-public\/argus\/pull\/\d{1,7}$/;
+
+/** The pull request link in `<id>.pr`, or undefined when there is none or it isn't an Argus pull request. */
+function readSubmittedPr(dir: string, stem: string): string | undefined {
+  const file = join(dir, `${stem}.pr`);
+  if (!existsSync(file)) return undefined;
+  const url = readFileSync(file, "utf8").trim().split(/\s+/)[0] ?? "";
+  return SUBMITTED_PR_RE.test(url) ? url : undefined;
 }
 
 const DRAFT_STEM_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
@@ -608,12 +621,14 @@ export function loadCommunityDrafts(
         checkGraphFields: true,
       });
       const times = [statSync(file).mtimeMs, md === null ? 0 : statSync(docFile).mtimeMs];
+      const submittedPr = readSubmittedPr(dir, stem);
       drafts.push({
         id: stem,
         fileName: name,
         ...(spec && problems.length === 0 ? { spec } : {}),
         problems: problems.map(formatProblem),
         updatedAt: new Date(Math.max(...times)).toISOString(),
+        ...(submittedPr ? { submittedPr } : {}),
       });
     } catch (err) {
       drafts.push({ id: stem, fileName: name, problems: [err instanceof Error ? err.message : String(err)], updatedAt: new Date(0).toISOString() });
@@ -623,13 +638,13 @@ export function loadCommunityDrafts(
 }
 
 /**
- * Delete a draft's files (`<id>.yaml` or `.yml`, and `<id>.md`) from the drafts
+ * Delete a draft's files (`<id>.yaml` or `.yml`, `<id>.md` and the `<id>.pr` link) from the drafts
  * folder. Returns the file names removed; none when the id is not a draft.
  */
 export function deleteCommunityDraft(id: string, dir: string = communityDraftsDir()): string[] {
   if (!DRAFT_STEM_RE.test(id) || !existsSync(dir)) return [];
   const removed: string[] = [];
-  for (const name of [`${id}.yaml`, `${id}.yml`, `${id}.md`]) {
+  for (const name of [`${id}.yaml`, `${id}.yml`, `${id}.md`, `${id}.pr`]) {
     const file = join(dir, name);
     if (!existsSync(file)) continue;
     rmSync(file);

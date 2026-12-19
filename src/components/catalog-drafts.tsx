@@ -118,7 +118,11 @@ function DraftCard({ draft, onOpen }: { draft: CatalogDraft; onOpen: () => void 
       <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5 text-xs text-fg-muted">
         <span className="truncate">
           {draft.author && <span className="font-medium text-fg">{draft.author} · </span>}
-          {draft.ready ? (
+          {draft.inCatalogNow ? (
+            <span className="font-medium text-info">In the catalog now · move it</span>
+          ) : draft.submittedPr ? (
+            <span className="font-medium text-fg-2">Submitted · waiting for review</span>
+          ) : draft.ready ? (
             draft.inCatalog ? "Ready to check · changes a report in the catalog" : "Ready to check"
           ) : (
             <span className="font-medium text-warning">{draft.problems.length} to fix</span>
@@ -202,7 +206,8 @@ function DraftPanel({
       <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
         <DraftTag />
         <span>
-          {initial.inCatalog ? "Changes a report in the catalog" : "Not in the catalog yet"} · read-only · <span className="font-mono">{initial.fileName}</span>
+          {initial.inCatalogNow ? "In the catalog now" : initial.inCatalog ? "Changes a report in the catalog" : "Not in the catalog yet"} · read-only ·{" "}
+          <span className="font-mono">{initial.fileName}</span>
           {draft?.author && ` · ${draft.author}`}
         </span>
       </div>
@@ -213,6 +218,16 @@ function DraftPanel({
         </Notice>
       ) : (
         <>
+          {initial.inCatalogNow && <MoveToCatalog draft={initial} onMoved={onDeleted} />}
+          {initial.submittedPr && !initial.inCatalogNow && (
+            <Notice tone="info" title="Submitted" testId="catalog-draft-submitted">
+              In{" "}
+              <a href={initial.submittedPr} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2">
+                pull request #{initial.submittedPr.split("/").pop()}
+              </a>
+              . Its jobs keep running from this draft. Once the report is in an Argus release you install, you can move them to it here.
+            </Notice>
+          )}
           {draft.summary && <p className="text-sm text-fg-2">{draft.summary}</p>}
 
           {!draft.ready && (
@@ -245,10 +260,10 @@ function DraftPanel({
 
       {result && <CheckResult result={result} draftId={initial.id} />}
 
-      {draft?.ready && (
+      {draft?.ready && !initial.inCatalogNow && (
         <>
           <ScheduleDraft draftId={initial.id} jobs={initial.jobs ?? []} onSchedule={onClose} />
-          <SubmitDraft draft={draft} folder={folder} />
+          {!initial.submittedPr && <SubmitDraft draft={draft} folder={folder} />}
         </>
       )}
 
@@ -478,6 +493,45 @@ function SendEmail({ draftId }: { draftId: string }) {
         </p>
       )}
     </form>
+  );
+}
+
+/**
+ * The draft's report reached the catalog (merged and installed): move its jobs to
+ * the catalog report, keeping their history, then delete the draft's files.
+ */
+function MoveToCatalog({ draft, onMoved }: { draft: CatalogDraft; onMoved: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const jobs = draft.jobs ?? [];
+
+  async function move() {
+    setBusy(true);
+    setError(null);
+    try {
+      const body = await (await fetch(`/api/catalog/drafts/${encodeURIComponent(draft.id)}/move`, { method: "POST" })).json();
+      if (body.success) onMoved();
+      else setError(body.error?.message ?? "The draft was not moved.");
+    } catch {
+      setError("Argus could not be reached. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Notice tone="info" title="In the catalog now" testId="catalog-draft-in-catalog">
+      <p>
+        This report is in the catalog at this version or newer.{" "}
+        {jobs.length === 0
+          ? "Move to catalog deletes the draft's files."
+          : `Move to catalog switches ${jobs.length === 1 ? "its job" : `its ${jobs.length} jobs`} to the catalog report, keeping ${jobs.length === 1 ? "its" : "their"} run history, then deletes the draft's files.`}
+      </p>
+      <Button type="button" variant="solid" size="sm" className="mt-2" disabled={busy} onClick={() => void move()} data-testid="catalog-draft-move">
+        {busy ? "Moving…" : "Move to catalog"}
+      </Button>
+      {error && <p className="mt-1 text-sm text-danger">{error}</p>}
+    </Notice>
   );
 }
 
