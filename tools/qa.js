@@ -48,7 +48,7 @@ try {
       const heading = await page.locator('h1').innerText();
       const pattern = ({'/':/before they become incidents/, '/why-argus':/Why Argus/, '/disclaimer':/Disclaimer/, '/changelog':/Changelog/,
         '/install':/keep it running/, '/reporting':/right email/,
-        '/catalog':/Reports & automations/, '/automations':/See the change/, '/security':/granting/})[path] || topics.find(t=>t.path===path)?.title;
+        '/catalog':/^What needs attention\?$/, '/automations':/See the change/, '/drift':/setting changes/, '/security':/granting/})[path] || topics.find(t=>t.path===path)?.title;
       assert(pattern);
       if (typeof pattern === 'string') assert.equal(heading,pattern);
       else assert.match(heading, pattern);
@@ -99,15 +99,27 @@ try {
       await page.locator('#item-app-secrets-expiry[open] .item-info').waitFor({state:'visible'});
       await page.goto(origin+'/catalog');
       const count=()=>page.locator('.item:visible').count();
-      for(const [kind,total] of [['report',26],['action',19],['all',45]]) {
+      for(const [kind,total] of [['report',22],['action',18],['community',2],['all',40]]) {
         await page.locator(`[data-type="${kind}"]`).click();
         const more=page.locator('#more');
         for(let i=0;i<10&&await more.isVisible();i++) await more.click();
         assert.equal(await count(),total);
       }
+      assert(await page.locator('.filter').evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().height<50)), 'Wrapped filter label');
+      await page.locator('[data-term=MFA]').click();
+      await page.locator('#item-mfa-registration .row-title').click();
+      await page.getByRole('heading',{name:'What to do',exact:true}).waitFor();
+      assert.equal(await page.locator('.steps-list li').count(),3);
+      await page.goto(origin+'/catalog');
+      await page.locator('[data-type=community]').click();
+      await page.fill('#query','manager');
+      await page.locator('.item:visible .row-title').click();
+      assert.equal(new URL(page.url()).pathname,'/catalog/reports/users-without-manager');
+      await page.locator('.back').click();
+      await page.locator('#item-users-without-manager[open]').waitFor();
       await page.fill('#query','phone-mfa-reliance');
       assert.equal(await count(),1);
-      await page.locator('.item:visible summary').first().click();
+      await page.locator('.item:visible summary .peek').first().click();
       assert(await page.locator('.item:visible .item-info').first().isVisible());
       await page.fill('#query','no-such-argus-entry');
       assert.equal(await count(),0);
@@ -134,7 +146,8 @@ try {
       assert(await page.locator('#hero-prompt-panel').isVisible());
       await page.keyboard.press('Home');
       assert.equal(await page.locator('#hero-docker-tab').getAttribute('aria-selected'),'true');
-      const llms = await page.request.get(origin+'/llms.txt');
+      const llms = await page.goto(origin+'/llms.txt');
+      assert(llms);
       assert.equal(llms.status(),200);
       assert((await llms.text()).startsWith('# Argus\n'));
       await page.goto(origin+'/install');
@@ -142,8 +155,8 @@ try {
       await page.waitForFunction(()=>Boolean(document.querySelector('#qs-docker-live')?.textContent));
       await page.locator('[data-copy="backup-cmd"]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#backup-cmd-live')?.textContent));
-      await page.goto(origin+'/changelog#v0-6-2');
-      await page.locator('#v0-6-2[open] .cl-body').waitFor({state:'visible'});
+      await page.goto(origin+'/changelog#v0-7-1');
+      await page.locator('#v0-7-1[open] .cl-body').waitFor({state:'visible'});
       await page.goto(origin+'/disclaimer#privacy');
       await page.waitForFunction(()=>{const notice=document.getElementById('privacy');const header=document.querySelector('header');return notice && header && notice.getBoundingClientRect().top>=header.offsetHeight && notice.getBoundingClientRect().top<innerHeight;});
     }
@@ -187,7 +200,7 @@ try {
   assert(await page.locator('.hero-shot .for-light').isVisible());
   for (const key of ['docker','bun','prompt']) assert(await page.locator(`#hero-${key}`).isVisible(), `no-JS ${key}`);
   await page.goto(origin+'/catalog');
-  assert.equal(await page.locator('.item:visible').count(),45);
+  assert.equal(await page.locator('.item:visible').count(),40);
   await page.goto(origin+'/install');
   assert(await page.locator('#qs-docker').isVisible());
   await context.close();

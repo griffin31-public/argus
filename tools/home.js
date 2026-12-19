@@ -16,11 +16,11 @@ export const home = `<main id="main">
       <h1>Microsoft 365 problems in your inbox — <em>before they become incidents.</em></h1>
       <p class="lede">Argus checks your tenant on a schedule and emails your team only when something needs attention. Nothing needs a look? Go get coffee.</p>
       ${installTabs('hero')}
-      <p class="hero-note">Runs on your server <span aria-hidden="true">·</span> Emails only the groups you choose <span aria-hidden="true">·</span> <a href="/catalog">Browse the catalog</a></p>
+      <p class="hero-note">Runs on your server <span aria-hidden="true">·</span> Emails only the people your alerts name <span aria-hidden="true">·</span> <a href="/catalog">Browse the catalog</a></p>
       <figure class="hero-shot">
         <img class="for-light" src="/assets/argus-catalog-light.webp" width="2000" height="1150" fetchpriority="high" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
         <img class="for-dark" src="/assets/argus-catalog-dark.webp" width="2000" height="1150" loading="lazy" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
-        <figcaption>The Argus catalog on a fresh install. <a href="/changelog#v0-7-0">What’s new in v0.7.0</a></figcaption>
+        <figcaption>The Argus catalog on a fresh install. <a href="/changelog#v0-8-1">What’s new in v0.8.1</a></figcaption>
       </figure>
     </div>
   </section>

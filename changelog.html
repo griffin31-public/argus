@@ -39,6 +39,7 @@
     <nav id="nav-links" class="nav-links" aria-label="Primary">
       <a href="/reporting">Reporting</a>
       <a href="/automations">Automations</a>
+      <a href="/drift">Drift</a>
       <a href="/security">Security</a>
       <a href="/catalog">Catalog</a>
       <details class="jump">
@@ -72,28 +73,28 @@
     <p class="lede">What’s changing for the people who set up Argus and read its reports.</p>
   </div></section>
   <section class="section"><div class="wrap prose">
-    <div id="highlights"><h2 id="hl-h">What’s new in v0.7.0</h2>
+    <div id="highlights"><h2 id="hl-h">New since v0.8.1</h2>
     <ul class="highlights">
-  <li><strong>Simpler setup.</strong> One installer, one Compose file and a <a href="/install#connect">setup checklist</a> with starter checks.</li>
-  <li><strong>Delivery history.</strong> See bounces and search report runs and admin events in <a href="/install#mail">Activity</a>.</li>
-  <li><strong>Safer changes.</strong> Protected accounts, Tier-0 permission warnings and a reviewed audit before any irreversible action.</li>
+  <li><a href="/catalog">Find a check</a> by name, service or permission. Open a community report for the reason and next steps.</li>
+  <li><a href="/reporting#community">Try a draft</a> and see whether its rule would send mail.</li>
+  <li><a href="/reporting#drift">Watch for tenant drift</a> by comparing settings with an approved baseline.</li>
 </ul>
 </div>
     <h2 id="full-h">Recent releases</h2>
     <p>The three most recent releases. For current setup steps, see <a href="/install">Install &amp; operate</a>.</p>
-    <div class="disclosures history"><details id="v0-7-0" open><summary>v0.7.0<time datetime="2026-12-13">2026-12-13</time></summary>
-<div class="cl-body"><p>Argus now has a redesigned interface, centralized alerts and locally built Docker images. Before upgrading, back up your database and master key. Microsoft-only accounts need local access restored, Operators become Viewers, and custom email templates are removed.</p></div></details>
-<details id="v0-6-3"><summary>v0.6.3<time datetime="2026-12-03">2026-12-03</time></summary>
-<div class="cl-body"><p>Updated the application framework, styling and validation dependencies, including a fix for excessive memory use in the validation library.</p></div></details>
-<details id="v0-6-2"><summary>v0.6.2<time datetime="2026-12-01">2026-12-01</time></summary>
-<div class="cl-body"><p>The project moved to Griffin31. The sign-in screen gained clearer host commands and the database library was updated.</p></div></details></div>
+    <div class="disclosures history"><details id="v0-8-1" open><summary>v0.8.1<time datetime="2026-12-15">2026-12-15</time></summary>
+<div class="cl-body"><p>Jobs now explain why a report was removed rather than letting you start a run that will fail. The installer’s doctor command identifies the failed check.</p></div></details>
+<details id="v0-8-0"><summary>v0.8.0<time datetime="2026-12-15">2026-12-15</time></summary>
+<div class="cl-body"><p>Reports group repeated findings and suggest fixes. Some older reports and one automation were retired. Review affected jobs after upgrading. Backups are checked before recovery and each installation gets its own Compose project.</p></div></details>
+<details id="v0-7-1"><summary>v0.7.1<time datetime="2026-12-14">2026-12-14</time></summary>
+<div class="cl-body"><p>Updates now follow stable releases. Review changes across skipped releases and check security notices before updating.</p></div></details></div>
   </div></section>
 </main>
 <footer class="footer">
   <div class="wrap">
     <div class="foot-grid">
       <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner">Brought to you by <img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
-      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/drift">Drift</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
       <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
       <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>

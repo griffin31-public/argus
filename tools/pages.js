@@ -1,14 +1,17 @@
 import {home} from './home.js';
 import {guides, guidePage} from './guides.js';
-import {inventory, entriesById, chips} from './catalog.js';
+import {inventory, chips} from './catalog.js';
 import {topics} from './topics.js';
 import {esc} from './shell.js';
 import {page, origin} from './shell.js';
 import {routes} from './site.js';
 
+import {clone} from './install-tabs.js';
+const intro = (await Bun.file('tools/llms-base.txt').text()).replace('{{SOURCE}}', () => clone);
 export function discovery() {
   const entries = [...routes.keys()].sort().map(path => `  <url><loc>${origin}${path}</loc></url>`);
   return {
+    'llms.txt': intro.trimEnd()+'\n\n## Catalog guides\n\n'+topics.map(t=>`- [${t.title.replace(/[^ -~]/g,' ')}](${origin}${t.path})`).join('\n')+'\n',
     'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`,
     'sitemap.xml': `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`,
   };
@@ -16,24 +19,51 @@ export function discovery() {
 import {changelog} from './changelog.js';
 import {notFound} from './not-found.js';
 
+/** @param {string} text */
+export function markdown(text) {
+  const html = Bun.markdown.html(text.replaceAll('<','&lt;'));
+  for (const [tag] of html.matchAll(/<[^>]+>/g)) {
+    if (!/^<\/?(p|ul|li|ol|strong|em|code|pre|blockquote|br)>$/.test(tag) &&
+        tag !== '</a>' && !/^<a href="(?:https:\/\/(?!github\.com\/)|\/(?!\/)|#)[^"<>]*">$/i.test(tag)) throw Error(`Unsupported report markup: ${tag}`);
+  }
+  return html;
+}
+
 function topicPages() {
   return Object.fromEntries(topics.map(t=>{
-    const item = entriesById.get(t.id);
-    const related = topics.find(v=>v.id===t.related);
-    if (!item || !related) throw Error(t.id);
+    const {item,extra,explanation} = t;
     const report = t.kind==='reports';
-    const body = `<main id="main"><section class="page-head"><div class="wrap">
-      <nav aria-label="Breadcrumb"><a href="/">Argus</a> / <a href="/catalog">Catalog</a> / ${report?'Report':'Automation'}</nav>
-      <h1>${esc(t.title)}</h1><p class="lede">${esc(t.summary)}</p></div></section>
-      <article class="section wrap prose">
-        <h2>What Argus checks</h2><p>${esc(t.rule)}</p>
-        <h2>${report?'Reading the results':'Before enforcement'}</h2><p>${esc(t.result)}</p>
-        <h2>Microsoft Graph permissions</h2>${chips(item.permissions || [])}
-        <p><a href="/security#${report?'permissions':'automation'}">Review ${report?'reporting':'automation'} permissions</a></p>
-        <h2>Set up in Argus</h2><p>Open <a href="/catalog#item-${t.id}">${esc(item.title)}</a> in the catalog. ${esc(t.setup)}</p>
-        <p>${report?'<a href="/reporting#rules">Choose when to send email</a>':'<a href="/automations#audit">Run an audit first</a>'}</p>
-        <h2>Related guide</h2><p><a href="${related.path}">${esc(related.title)}</a></p>
-      </article></main>`;
+    const related = extra && topics.find(v=>v.id===extra.related);
+    const guide = 'guide' in item ? item.guide : null;
+    const details = 'metrics' in item ? item.metrics : 'checks' in item ? item.checks : [];
+    const facts = [ ['Service',item.service],['Category',item.category],
+      ['severity' in item?'Severity':'Risk level','severity' in item?item.severity:'riskLevel' in item?item.riskLevel:null],
+      ['Licence and prerequisites',('license' in item && item.license) || ('prerequisites' in item && item.prerequisites?.join(' · ')) || 'No specific licence listed'],
+      ['Default schedule',item.schedule] ];
+    const body = `<main id="main" class="reference"><article class="wrap prose">
+      <a class="back" href="/catalog#item-${item.id}">← Back to catalog</a>
+      <p class="byline"><span class="badge">${guide?'Community report':report?'Built-in report':'Automation'}</span>${'author' in item?' by '+esc(item.author):''}</p>
+      <h1>${esc(t.title)}</h1><p class="lede">${esc(explanation?.question || t.summary)}</p>
+      ${guide ? `<section class="reason"><h2>Why it matters</h2>${markdown(guide['Why it matters'])}</section>
+        <section class="steps-list"><h2>What to do</h2>${markdown(guide['How to fix'])}</section>
+        <h2>What it finds</h2>${markdown(guide['What it finds'])}` : `
+        ${explanation ? `<section class="reason"><h2>Why it matters</h2><p>${esc(explanation.why)}</p></section>
+        <section class="steps-list"><h2>What to do</h2><ol>${explanation.steps.map(step=>`<li>${esc(step)}</li>`).join('')}</ol></section>
+        <h2>What it finds</h2><p>${esc(item.summary)}</p>` : '<h2>What Argus checks</h2>'}
+        ${extra?`<p>${esc(extra.rule)}</p>`:''}
+        ${!report && details?.length?`<ul>${details.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}
+        ${extra?`<h2>${report?'Reading the results':'Before enforcement'}</h2><p>${esc(extra.result)}</p>`:''}`}
+      <section class="facts"><h2>${report?'Report':'Automation'} details</h2>
+        <dl>${facts.filter(([,v])=>v).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+        ${report && details?.length ? `<h3>Metrics</h3><ul>${details.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}
+        <h3>Microsoft Graph permissions</h3>${chips(item.permissions)}
+        <p>${report?'Read-only: never changes anything in your tenant.':'Audit first. Review the proposed changes before you enforce this policy.'}</p>
+      </section>
+      ${extra?`<h2>Set up in Argus</h2><p>${esc(extra.setup)}</p><p><a href="/security#${report?'permissions':'automation'}">Review ${report?'reporting':'automation'} permissions</a></p>`:''}
+      <p><a class="btn primary" href="${report?'/reporting#starter':'/automations#audit'}">${report?'Schedule this report':'Run an audit first'}</a></p>
+      ${related?`<h2>Related guide</h2><p><a href="${related.path}">${esc(related.title)}</a></p>`:''}
+      ${guide?.Notes?`<h2>Notes</h2>${markdown(guide.Notes)}`:''}
+    </article></main>`;
     const schema = {'@context':'https://schema.org','@graph':[
       {'@type':'TechArticle',headline:t.title,description:t.summary,url:origin+t.path,publisher:{'@type':'Organization',name:'Griffin31',url:'https://www.griffin31.com/'}},
       {'@type':'BreadcrumbList',itemListElement:[['Argus','/'],['Catalog','/catalog'],[t.title,t.path]].map(([name,path],i)=>({'@type':'ListItem',position:i+1,name,item:origin+path}))},

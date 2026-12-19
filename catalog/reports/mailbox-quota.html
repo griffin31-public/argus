@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mailbox Quota Status · Argus</title>
+  <meta name="description" content="Non-deleted mailboxes using at least 90% of their prohibit-send quota. Missing or invalid storage and quota data are shown separately.">
+  <link rel="canonical" href="https://argus.griffin31.com/catalog/reports/mailbox-quota">
+  <meta name="author" content="Griffin31">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Mailbox Quota Status","description":"Non-deleted mailboxes using at least 90% of their prohibit-send quota. Missing or invalid storage and quota data are shown separately.","url":"https://argus.griffin31.com/catalog/reports/mailbox-quota","publisher":{"@type":"Organization","name":"Griffin31","url":"https://www.griffin31.com/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Argus","item":"https://argus.griffin31.com/"},{"@type":"ListItem","position":2,"name":"Catalog","item":"https://argus.griffin31.com/catalog"},{"@type":"ListItem","position":3,"name":"Mailbox Quota Status","item":"https://argus.griffin31.com/catalog/reports/mailbox-quota"}]}]}</script>
+  <meta name="theme-color" content="#101c3d">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Argus">
+  <meta property="og:url" content="https://argus.griffin31.com/catalog/reports/mailbox-quota">
+  <meta property="og:title" content="Mailbox Quota Status · Argus">
+  <meta property="og:description" content="Non-deleted mailboxes using at least 90% of their prohibit-send quota. Missing or invalid storage and quota data are shown separately.">
+  <meta property="og:image" content="https://argus.griffin31.com/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Mailbox Quota Status · Argus">
+  <meta name="twitter:description" content="Non-deleted mailboxes using at least 90% of their prohibit-send quota. Missing or invalid storage and quota data are shown separately.">
+  <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-sans-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/catalog.css">
+  <script src="/js/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a>
+    <nav id="nav-links" class="nav-links" aria-label="Primary">
+      <a href="/reporting">Reporting</a>
+      <a href="/automations">Automations</a>
+      <a href="/drift">Drift</a>
+      <a href="/security">Security</a>
+      <a href="/catalog">Catalog</a>
+      <details class="jump">
+        <summary>Jump to</summary>
+        <div class="jump-list">
+          <div><strong>Set up</strong>
+            <a href="/install#quick-start">Docker or Bun install</a>
+            <a href="/install#connect">Connect Microsoft 365</a>
+            <a href="/security#permissions">Reporting permissions</a>
+            <a href="/security#automation">Automation permissions</a>
+          </div>
+          <div><strong>Run Argus</strong>
+            <a href="/reporting#rules">Email delivery rules</a>
+            <a href="/automations#enforce">Enforce and roll back</a>
+            <a href="/install#backups">Backups</a>
+            <a href="/install#recovery">Account recovery</a>
+          </div>
+        </div>
+      </details>
+    </nav>
+    <div class="nav-actions">
+      <button class="square js-only" id="mode" aria-label="Dark mode" aria-pressed="false"><svg aria-hidden="true" class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z"/></svg><svg aria-hidden="true" class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
+      <a class="btn primary" href="/install"><span>Install<span class="wide-label"> Argus</span></span> <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      <button class="nav-toggle square" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><svg aria-hidden="true" class="icon i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div>
+</header>
+<main id="main" class="reference"><article class="wrap prose">
+      <a class="back" href="/catalog#item-mailbox-quota">← Back to catalog</a>
+      <p class="byline"><span class="badge">Built-in report</span></p>
+      <h1>Mailbox Quota Status</h1><p class="lede">Who is close to losing the ability to send mail?</p>
+
+        <section class="reason"><h2>Why it matters</h2><p>A mailbox can stop sending while it still receives messages. The relevant limit is the sending quota, not simply the total amount of mail stored.</p></section>
+        <section class="steps-list"><h2>What to do</h2><ol><li>Check the mailbox’s current size and prohibit-send quota in Exchange. Verify any missing values before acting.</li><li>Ask the owner to review large items. Check retention rules and whether an archive is available before moving mail.</li><li>If usage remains high, review the mailbox plan with the administrator. Confirm usage falls below the sending limit.</li></ol></section>
+        <h2>What it finds</h2><p>Non-deleted mailboxes using at least 90% of their prohibit-send quota. Missing or invalid storage and quota data are shown separately.</p>
+
+
+
+      <section class="facts"><h2>Report details</h2>
+        <dl><dt>Service</dt><dd>Exchange Online</dd><dt>Category</dt><dd>infrastructure</dd><dt>Licence and prerequisites</dt><dd>Exchange Online</dd><dt>Default schedule</dt><dd>daily</dd></dl>
+        <h3>Metrics</h3><ul><li>Near-quota mailboxes</li><li>Storage used %</li><li>Prohibit-send risk</li></ul>
+        <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
+        <p>Read-only: never changes anything in your tenant.</p>
+      </section>
+
+      <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
+
+
+    </article></main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner">Brought to you by <img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/drift">Drift</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
+      <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
+    </div>
+    <div class="credits"><p class="powered">Powered by <span class="cup"><svg aria-hidden="true" class="icon i-cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9ZM17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path class="steam" d="M8 3.5c-.6.8-.6 1.7 0 2.5"/><path class="steam" d="M11.5 3.5c-.6.8-.6 1.7 0 2.5"/></svg>&nbsp;caffeine</span> and questionable life choices.</p></div>
+  </div>
+</footer>
+</body>
+</html>

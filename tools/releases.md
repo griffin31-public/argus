@@ -6,6 +6,104 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Bun 1.4.5** in the Docker image and `.bun-version` (was 1.3.14), so the container runs the same Bun as CI. No code changes were needed.
+
+## [0.8.1] — 2026-12-15
+
+### Fixed
+
+- **Runs of removed reports and automations** are refused at once with the reason, instead of being queued and failing later. A new policy or an approved AI suggestion for a removed automation now says it was removed, not "Unknown catalog automation".
+- **A job whose report was removed** shows why in its panel and no longer offers Run now, Test-send, Resume or Duplicate, which could only fail. Delete stays.
+- **`./install.sh doctor`** says which check failed (for example the Docker Compose configuration or the Git checkout) instead of always blaming Docker Compose, Git and jq, prints usage for a wrong option, names a missing tool, and says up front that it supports Linux hosts only.
+
+## [0.8.0] — 2026-12-15
+
+### Changed
+- Resolve stable GitHub Releases for local builds and bind portal approval to a specific source, target and set of upgrade notes.
+- Scope Compose services by installation and check backup integrity before rotation or recovery.
+- **Conditional Access Failures** lists one row per user, failing policy and reason, with the number of attempts and when the last one happened, instead of one row per failed sign-in. Each row keeps its fix.
+- **Daily Interactive Sign-in Failures and Legacy Clients** lists legacy-client sign-ins that did not fail per user and protocol, with the fix "Block legacy authentication with a Conditional Access policy". A failed sign-in over a legacy protocol stays in its failure row and gets the same fix added. The failure rows, their error-code table and their row keys are unchanged.
+- **MFA Registration Status** shows whether each user is an admin (from the registration report's `isAdmin`), lists admins without MFA first, and gives a status and a fix per row. The MFA coverage percentage is unchanged.
+
+- **Risky Users report** (1.2.0): each row now shows why Entra last changed the risk (`riskDetail`), when, and a fix for its state: a secure password reset and session revoke for at-risk users, and containment by hand for confirmed-compromised users (the high-risk-user-containment automation acts only on users still at risk). Confirmed-compromised users come first, then by risk level.
+- **Guest Sign-in Activity Review** (1.1.0): shows each guest's invitation state (`externalUserState`) and a fix per row: cancel an invitation that was never accepted by deleting the guest if it is no longer needed, and disable then remove an accepted guest that went stale, with the stale-b2b-guest-cleanup automation named as the way to do it. Guests with no sign-in date are still not treated as evidence for removal.
+- **User Risk Detections report** (1.2.0): one row per user and detection type instead of one per event, showing only active events of users still at risk (current risk from the risky-users read it already made; if that read fails, the event's own state keeps the row and the row says so). Each row shows the newest event, how many there were, and a fix per detection type from a lookup table of Microsoft's `riskEventType` values, with a general fix for unknown types. Confirmed-compromised users come first. The main number is now users still at risk. Report `groupBy` gains `row: latest` so the newest event stands for its group.
+
+- **Risky Service Principals** (`risky-service-principals`): now answers which apps are at risk, why and what to do. Each row is one app and detection type from the last 90 days (with the number of detections and the latest), the app's owners, the reason and a fix per detection type from a lookup table, so it covers what Service Principal Risk Detections shows; confirmed-compromised apps get the disable-and-rotate fix and sort first. An app at risk with no detection in the window keeps a row of its own. The report now also lists `IdentityRiskEvent.Read.All`, `Application.Read.All` and `User.Read.All`, all already requested by other reports.
+- **App Secrets / Certificates Expiry** (`app-secrets-expiry`): every row now names the app's owners (disabled or unreadable ones marked) and the fix for its state: remove an expired credential, rotate an expiring one before its date, replace one with no end date by a dated one. Apps with no active owner (no owners, or every owner disabled) get their own row, using the same rule as the Expired App Secret Cleanup automation did; an owner whose enabled state can't be read shows as "owner state unknown", never as unowned. The report now also lists `User.Read.All` (already requested by other reports) to read owners' names and enabled state.
+- **Service Principal Sign-In Failures** (`sp-sign-ins`, was Service Principal Sign-Ins): lists failed sign-ins only, one row per app and error code with the number of attempts, the latest attempt, resource, credential type, reason and fix (a lookup table of common app-only error codes, like Daily Interactive Sign-in Failures). Successful sign-ins are counted, not listed; the main number is now failed sign-ins.
+- **Report engine:** rows of a YAML report's `readEach` that ask for the same path now share one Graph request, so per-row reads stay bounded by distinct objects (for example one owners read per app, however many detections it has).
+- **Device Compliance** lists devices in grace period, conflict or error beside noncompliant ones, shows what Intune reports on each device (encryption off, jailbroken, a reported threat, no recent check-in) and gives a fix for each state. The failing policy setting itself would need `DeviceManagementConfiguration.Read.All`, which the report does not request.
+- **Secure Score** joins each control to Microsoft's control profile, lists the controls with the most points still available first (fully earned and deprecated controls left out), and shows the control's title, Microsoft's remediation text and the page to act on. Same `SecurityEvents.Read.All` scope.
+- **Entra Directory Audit Summary** lists only high-risk changes (admin role assignments, Conditional Access and sign-in policy changes, app credentials and consent, federation, domain and tenant-trust changes), each with why it matters and what to check, riskiest first. Other directory events are still counted. The report's count is now the number of high-risk changes.
+- **Microsoft 365 Groups and SharePoint Sites Activity** lists a group or site as inactive after 90 days without activity instead of seven; the number of days is a job setting (`inactiveDays`). Guests are their own reason with their own fix, each row lists its reasons, and the guest count is also read from the `External Member Count` column.
+- **Privileged role drift guard covers more privileged roles and PIM eligibility** — the default monitored roles now also include Privileged Authentication, Cloud Application, Hybrid Identity, Domain Name and External Identity Provider Administrator. Unapproved PIM-eligible assignments are listed as report-only lines (never removed), and every line names the role instead of a GUID prefix. Policies that saved their own role list keep it.
+- **Inactive member disable lists accounts with no sign-in recorded** — enabled cloud accounts older than the threshold with no sign-in on record (including Graph's 0001-01-01 "never" date) were skipped and never shown. They now appear as report-only "enabled, no sign-in recorded" lines and are never disabled.
+- **Stale guest cleanup no longer treats the creation date as activity** — a guest with no sign-in recorded has unknown activity, not stale activity, and the inactivity rule now applies only to guests in the Accepted state. Guests Argus can't call stale are listed as report-only lines. The partner allowlist now matches the guest's home domain from the `#EXT#` part of its UPN as well as its mail domain, so it never skips fewer guests than before.
+- **Joiner / mover group sync shows members who no longer match** — with removal off (the default), members whose attribute no longer matches any rule for the group kept their access with no notice. They are now listed as report-only lines; nothing is removed unless removal is turned on.
+
+- **Unverified OAuth2 Phishing Consent Revocation:** a delegated grant whose API cannot be read is now listed as not checked instead of being skipped without a word. App-only (application) permissions that unverified external apps hold on Microsoft Graph or Exchange Online are reported for review, never removed, using the new High-Risk App-Only Permissions setting; an API or app it cannot read for this check is listed as not checked.
+- **Compromised Workload Identity Auto-Containment:** reads this tenant's id and tells apps registered in this tenant from third-party apps (Microsoft first-party apps stay excluded). For each contained app it lists the credentials that still work as report-only lines: the secrets and certificates on our own app registration to rotate, and any credential held by the service principal itself to review. An app registration it cannot read is listed as not checked. If the tenant id cannot be read, it plans nothing.
+- **Minimum OS Version Device Group:** the default Windows floor is now 10.0.26100 (Windows 11 24H2), the oldest version Microsoft still supports for Enterprise and Education; 10.0.22000 let unsupported 21H2 to 23H2 devices through. Saved policies keep their own value. Devices with no OS version or no Entra device object are now listed as report-only lines instead of being dropped without notice. Device.ReadWrite.All stays: Microsoft Graph needs it with GroupMember.ReadWrite.All to add a device to a group.
+
+### Removed
+
+- **Eight retired reports deleted:** DLP Alerts (`dlp-alerts`), M365 Groups Activity
+  (`m365-groups-activity`), SharePoint Site Usage (`sharepoint-site-usage`), Service Principal
+  Risk Detections (`sp-risk-detections`), Active Users per Service (`active-users-counts`), Teams
+  User Activity (`teams-user-activity`), Custom Security Attribute Audit (`custom-attr-audits`) and
+  Manual Graph Query (`manual-graph-query`). Four are covered by a broader report (see Upgrading);
+  the others showed adoption rather than a problem (Active Users, Teams User Activity), a raw beta
+  log with no judgement (Custom Security Attribute Audit) or a free-form read tool rather than a
+  check (Manual Graph Query). Their files, goldens and catalog entries are gone; the catalog now has
+  20 built-in reports.
+- **Expired App Secret Cleanup & Owner Enforcement deleted** (`expired-app-secret-hygiene`):
+  removing a secret that has already expired adds little security, can't be undone and needed
+  `Application.ReadWrite.All`. It leaves the Lifecycle Hygiene & FinOps Reclaim pack. The catalog
+  now has 18 automations. Its run history stays, and a change it applied can still be
+  rolled back from Runs. No Graph permission is added or removed: other automations still use
+  `Application.ReadWrite.All`.
+- **Saved jobs and policies whose report or automation is not in the catalog** no longer stop a
+  run with an unclear error: the run fails with a message that names the removed item and its
+  replacement, if any. Such a job or policy can still be opened, edited and deleted, but not
+  switched on. A config bundle that names a removed report imports its job on the replacement, or
+  paused, and the import preview says which.
+
+**Upgrading: retired reports and an automation deleted.** Migration 0040 runs on the first start.
+Saved jobs on DLP Alerts move to Security Alerts Digest (DLP alerts, every status), jobs on M365
+Groups Activity or SharePoint Site Usage move to Microsoft 365 Groups and SharePoint Sites Activity
+(inactive after 7 days, as before), and jobs on Service Principal Risk Detections move to Risky
+Service Principals. Jobs on Active Users per Service, Teams User Activity, Custom Security Attribute
+Audit or Manual Graph Query, and policies of Expired App Secret Cleanup, have no replacement: they
+are paused, keep their history, and runs already queued for them are closed. A pending AI suggestion
+for the deleted automation is closed, and AI investigations limited to removed reports use the
+replacements. Each job or policy changed gets an event on the Activity page that links to it.
+The first run of a moved job compares against the old report's results, so it may count every row
+as new once.
+
+### Fixed
+
+- **Ownerless M365 Group & Team Custodian Assignment** is now paired with the Groups and Sites Activity report instead of the retired M365 Groups Activity report.
+- **Automation engine:** an `optional` read now fails the run when Microsoft Graph is throttling or down (429 or 5xx) instead of carrying on with an empty list. Only a feature the tenant lacks (a 4xx answer) still gives an empty list. Before, a throttled read of active PIM activations made the Privileged role drift guard treat them as standing assignments and remove them.
+- **Automation engine:** a per-row read with `cache: true` and `onError: mark` now marks every row that reads a failed path, not only the first one, so a later row is never treated as read successfully.
+
+**Upgrading:** Existing installations must follow the [manual bridge](INSTALL.md#manual-bridge) unless their exact path is qualified. Keep a verified independent backup, the matching key and a local administrator account. Do not start an empty replacement database.
+
+## [0.7.1] — 2026-12-14
+
+### Added
+
+- **Release-based updates:** Argus and `./install.sh update` now track stable `vX.Y.Z` GitHub Releases instead of every commit on `main`, so docs and README edits no longer trigger rebuilds (`./install.sh update --edge` still follows `main`).
+- **Changelog summary & security urgency in the portal:** The update panel aggregates `Security`, `Added`, `Fixed`, `Changed`, and `Upgrading` notes across skipped releases into an expandable summary, and highlights security releases in the sidebar and panel.
+- **Release automation:** Added `bun run release` using `CHANGELOG.md` as the single source of truth, and updated `.github/workflows/release.yml` to verify `main` ancestry and `package.json` / `CHANGELOG.md` parity before creating a GitHub Release.
+
+### Changed
+
+- **Update panel & sidebar layout:** Unified the update dialog into a single Release card, simplified the sidebar footer to show the installed version (`ARGUS_VERSION`), and hid the manual terminal block when Argus is already up to date.
+- **Upgrade docs:** Documented one-time upgrade paths in `README.md` and `INSTALL.md` for `v0.7.0` and older pre-updater (`0.6.x`) installs.
+
 ## [0.7.0] — 2026-12-13
 
 **Before upgrading from 0.6.3**, stop the app and worker and back up the database, configuration,

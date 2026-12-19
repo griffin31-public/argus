@@ -2,6 +2,7 @@ import {topics} from './topics.js';
 export const routes = new Map([
   ['/reporting', 'reporting.html'],
   ['/automations', 'automations.html'],
+  ['/drift', 'drift.html'],
   ['/security', 'security.html'],
   ['/install', 'install.html'],
   ['/catalog', 'catalog.html'],
@@ -11,7 +12,7 @@ export const routes = new Map([
 for (const {path} of topics) routes.set(path,path.slice(1)+'.html');
 export const assets = [
   'robots.txt', 'sitemap.xml',
-  'favicon.svg', 'og.png', 'assets/argus-catalog-light.webp', 'assets/argus-catalog-dark.webp', 'assets/griffin31-light.png', 'assets/griffin31-dark.png', 'css/site.css', 'js/site.js', 'llms.txt',
+  'favicon.svg', 'og.png', 'assets/argus-catalog-light.webp', 'assets/argus-catalog-dark.webp', 'assets/griffin31-light.png', 'assets/griffin31-dark.png', 'css/site.css', 'css/catalog.css', 'js/site.js', 'llms.txt',
   'fonts/plex-sans-400.woff2', 'fonts/plex-sans-500.woff2', 'fonts/plex-sans-600.woff2',
   'fonts/plex-mono-400.woff2', 'fonts/plex-mono-500.woff2',
   'fonts/plex-sans-OFL.txt', 'fonts/plex-mono-OFL.txt',

@@ -9,6 +9,7 @@
     "preview": "bun tools/preview.js",
     "qa": "bun tools/qa.js",
     "og": "bun tools/og.mjs",
+    "refresh": "bun tools/refresh.js",
     "generate": "bun tools/pages.js"
   },
   "devDependencies": {

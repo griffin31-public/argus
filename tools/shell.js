@@ -38,7 +38,7 @@ const powered = `<p class="powered">Powered by <span class="cup">${cup}&nbsp;caf
 export function page(route, title, description, content, {notFound = false, schema} = {}) {
   const address = notFound ? '' : `\n  <link rel="canonical" href="${origin}${route}">`;
   const robots = notFound ? '\n  <meta name="robots" content="noindex">' : '';
-  const links = [['/reporting','Reporting'],['/automations','Automations'],['/security','Security'],['/catalog','Catalog']];
+  const links = [['/reporting','Reporting'],['/automations','Automations'],['/drift','Drift'],['/security','Security'],['/catalog','Catalog']];
   const nav = links.map(([href, label]) => `<a href="${href}"${href === route ? ' aria-current="page"' : ''}>${label}</a>`).join('\n      ');
   return `<!doctype html>
 <html lang="en">
@@ -69,7 +69,7 @@ export function page(route, title, description, content, {notFound = false, sche
   <link rel="preload" href="/fonts/plex-sans-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/site.css">${route.startsWith('/catalog') ? '\n  <link rel="stylesheet" href="/css/catalog.css">' : ''}
   <script src="/js/site.js" defer></script>
 </head>
 <body>
@@ -109,7 +109,7 @@ ${content.trim()}
   <div class="wrap">
     <div class="foot-grid">
       <div>${brand}<p>Self-hosted reporting and automation for Microsoft 365.</p>${partner}</div>
-      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/drift">Drift</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
       <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
       <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>
