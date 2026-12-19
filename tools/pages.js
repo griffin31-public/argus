@@ -31,7 +31,7 @@ export function markdown(text) {
 
 function topicPages() {
   return Object.fromEntries(topics.map(t=>{
-    const {item,extra} = t;
+    const {item,extra,explanation} = t;
     const report = t.kind==='reports';
     const related = extra && topics.find(v=>v.id===extra.related);
     const guide = 'guide' in item ? item.guide : null;
@@ -43,16 +43,19 @@ function topicPages() {
     const body = `<main id="main" class="reference"><article class="wrap prose">
       <a class="back" href="/catalog#item-${item.id}">← Back to catalog</a>
       <p class="byline"><span class="badge">${guide?'Community report':report?'Built-in report':'Automation'}</span>${'author' in item?' by '+esc(item.author):''}</p>
-      <h1>${esc(t.title)}</h1><p class="lede">${esc(t.summary)}</p>
+      <h1>${esc(t.title)}</h1><p class="lede">${esc(explanation?.question || t.summary)}</p>
       ${guide ? `<section class="reason"><h2>Why it matters</h2>${markdown(guide['Why it matters'])}</section>
         <section class="steps-list"><h2>What to do</h2>${markdown(guide['How to fix'])}</section>
         <h2>What it finds</h2>${markdown(guide['What it finds'])}` : `
-        <h2>What Argus checks</h2>
+        ${explanation ? `<section class="reason"><h2>Why it matters</h2><p>${esc(explanation.why)}</p></section>
+        <section class="steps-list"><h2>What to do</h2><ol>${explanation.steps.map(step=>`<li>${esc(step)}</li>`).join('')}</ol></section>
+        <h2>What it finds</h2><p>${esc(item.summary)}</p>` : '<h2>What Argus checks</h2>'}
         ${extra?`<p>${esc(extra.rule)}</p>`:''}
-        ${details?.length?`<ul>${details.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}
+        ${!report && details?.length?`<ul>${details.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}
         ${extra?`<h2>${report?'Reading the results':'Before enforcement'}</h2><p>${esc(extra.result)}</p>`:''}`}
       <section class="facts"><h2>${report?'Report':'Automation'} details</h2>
         <dl>${facts.filter(([,v])=>v).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+        ${report && details?.length ? `<h3>Metrics</h3><ul>${details.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}
         <h3>Microsoft Graph permissions</h3>${chips(item.permissions)}
         <p>${report?'Read-only: never changes anything in your tenant.':'Audit first. Review the proposed changes before you enforce this policy.'}</p>
       </section>

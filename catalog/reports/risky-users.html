@@ -71,14 +71,17 @@
 <main id="main" class="reference"><article class="wrap prose">
       <a class="back" href="/catalog#item-risky-users">← Back to catalog</a>
       <p class="byline"><span class="badge">Built-in report</span></p>
-      <h1>Risky Users Report</h1><p class="lede">Non-deleted users currently marked at risk or confirmed compromised in Microsoft Entra ID Protection, riskiest first, with why Entra last changed their risk, when, and the fix for their state: contain confirmed-compromised accounts, and give at-risk users a secure password reset and revoke their sessions.</p>
+      <h1>Risky Users Report</h1><p class="lede">Which accounts need an immediate risk review?</p>
 
-        <h2>What Argus checks</h2>
+        <section class="reason"><h2>Why it matters</h2><p>A confirmed compromise needs containment. An account marked at risk still needs review. Treating both as routine password issues can leave active sessions open.</p></section>
+        <section class="steps-list"><h2>What to do</h2><ol><li>Start with confirmed compromises. Follow your incident process to block access and revoke active sessions.</li><li>For at-risk users, review detections and sign-ins. Verify identity through a trusted channel and arrange a secure password reset where needed.</li><li>Check authentication methods and recent account changes before restoring access. Confirm the new risk state in Entra.</li></ol></section>
+        <h2>What it finds</h2><p>Non-deleted users currently marked at risk or confirmed compromised in Microsoft Entra ID Protection, riskiest first, with why Entra last changed their risk, when, and the fix for their state: contain confirmed-compromised accounts, and give at-risk users a secure password reset and revoke their sessions.</p>
 
-        <ul><li>High &amp; medium risk</li><li>Confirmed compromised users</li><li>Current risk state and fix</li></ul>
+
 
       <section class="facts"><h2>Report details</h2>
         <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>identity</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P2</dd><dt>Default schedule</dt><dd>daily</dd></dl>
+        <h3>Metrics</h3><ul><li>High &amp; medium risk</li><li>Confirmed compromised users</li><li>Current risk state and fix</li></ul>
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>IdentityRiskyUser.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>

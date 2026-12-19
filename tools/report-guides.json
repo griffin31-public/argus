@@ -1,0 +1,182 @@
+{
+  "app-secrets-expiry": {
+    "question": "Which apps could stop working soon?",
+    "why": "When a certificate or secret expires, a background job can lose access without anyone noticing until its next run. An app with no active owner may miss the renewal entirely.",
+    "steps": [
+      "Start with expired credentials. Ask the app owner which workloads still use them and check recent sign-in failures.",
+      "For a credential still in use, add its replacement, switch the workload and verify a successful run before removing the old one.",
+      "Assign a contact for ownerless apps. Investigate missing dates separately rather than treating them as expired."
+    ]
+  },
+  "audit-log-summary": {
+    "question": "Who changed access in the last day?",
+    "why": "A single role assignment or consent grant can give someone lasting access. A high event count alone won’t tell you whether that access was expected.",
+    "steps": [
+      "Open the matching directory audit event in Entra. Compare the initiator, target and UTC time with the approved change.",
+      "Check the previous and new values. For an app grant, verify the permissions and who approved them.",
+      "If no one can account for the change, preserve the event and escalate it for review. Verify the final settings after review."
+    ]
+  },
+  "conditional-access-failures": {
+    "question": "Which policy is blocking sign-ins?",
+    "why": "A block can mean a policy worked exactly as intended. Relaxing the policy to fix one sign-in could also admit devices or users that should stay blocked.",
+    "steps": [
+      "Find the latest attempt for the affected user in Entra sign-in logs. Match the time, app and failure reason.",
+      "Open Conditional Access and inspect the failed policy. Check the device state, location and authentication requirement.",
+      "Fix the unmet requirement or have the policy owner review its scope. Retry and verify the result in a new sign-in event."
+    ]
+  },
+  "device-compliance": {
+    "question": "Which devices need attention in Intune?",
+    "why": "A device can lose access when its grace period ends. An evaluation error, on the other hand, may mean Intune cannot tell whether the device meets the policy.",
+    "steps": [
+      "Check the state and last check-in. Prioritize devices already blocked and those nearing the end of their grace period.",
+      "Open the device in Intune and select Device compliance. Inspect the specific failing setting or conflicting policies.",
+      "Correct the setting or resolve the policy conflict, then sync the device and confirm its new state."
+    ]
+  },
+  "dormant-licensed-users": {
+    "question": "Which paid seats might be unused?",
+    "why": "A disabled account can still hold a paid licence. A quiet account may also be on leave or support a service, so sign-in history alone is not a reason to reclaim it.",
+    "steps": [
+      "Separate disabled accounts from inactive accounts and those with no activity data.",
+      "Check actual product use with the owner. Confirm retention needs and whether a group supplies the licence.",
+      "Reclaim only approved assignments at their source. Verify that the seat became available and required services still work."
+    ]
+  },
+  "groups-and-sites-activity": {
+    "question": "Which shared spaces still need guest access?",
+    "why": "An old project can leave files available to outside guests long after the work ends. A quiet site may still hold records that must be kept.",
+    "steps": [
+      "Read each reason separately. A guest membership and a lack of activity are different findings.",
+      "Ask the group or site owner to confirm the current audience. Check sharing and retention requirements before changing access.",
+      "Remove access that is no longer needed through the normal review process. Investigate missing activity before considering archival."
+    ]
+  },
+  "inactive-guest-users": {
+    "question": "Which guest invitations or accounts need review?",
+    "why": "An accepted guest can retain access to shared resources after a project ends. An invitation that was never accepted needs a different response.",
+    "steps": [
+      "Check the invitation state and the last successful sign-in to this tenant. Treat an unknown date as a question, not proof of inactivity.",
+      "Ask the sponsor to confirm whether access is still needed. Cancel an unused pending invitation only after confirmation.",
+      "For an accepted guest whose access has ended, block sign-in first. Review dependencies before removing the account."
+    ]
+  },
+  "license-utilization": {
+    "question": "Which subscriptions are short on seats?",
+    "why": "Spare seats on one plan cannot cover an overage on another. A tenant-wide total can look healthy while a new starter cannot get the plan they need.",
+    "steps": [
+      "Find the affected SKU and compare its enabled seats with assigned seats. Check whether it is a user plan.",
+      "Verify the subscription status and recent entitlement changes. Check direct and group assignments for that plan.",
+      "Correct unintended assignments or arrange additional capacity. Check the same SKU again before allocating another seat."
+    ]
+  },
+  "mailbox-quota": {
+    "question": "Who is close to losing the ability to send mail?",
+    "why": "A mailbox can stop sending while it still receives messages. The relevant limit is the sending quota, not simply the total amount of mail stored.",
+    "steps": [
+      "Check the mailbox’s current size and prohibit-send quota in Exchange. Verify any missing values before acting.",
+      "Ask the owner to review large items. Check retention rules and whether an archive is available before moving mail.",
+      "If usage remains high, review the mailbox plan with the administrator. Confirm usage falls below the sending limit."
+    ]
+  },
+  "mfa-registration": {
+    "question": "Which members still need to set up MFA?",
+    "why": "An administrator without a usable second factor may be locked out when a policy changes. Registration alone does not show that a sign-in actually required MFA.",
+    "steps": [
+      "Start with administrators. Compare registration with capability and check which methods are allowed for the account.",
+      "Help the user register an approved method and test it before retiring a working method.",
+      "Review Conditional Access and the authentication details of a recent sign-in separately to verify enforcement."
+    ]
+  },
+  "onedrive-usage": {
+    "question": "Whose files are close to the storage limit?",
+    "why": "When storage runs out, new uploads and edits can stop syncing. A file saved on one device may not be available to the rest of the team.",
+    "steps": [
+      "Confirm current usage and allocated space for the account. Check missing quota data separately.",
+      "Ask the owner to review large files and versions. Check retention requirements before moving or deleting anything.",
+      "Review the storage allocation if the files are still needed. Confirm a new file syncs after space is available."
+    ]
+  },
+  "phone-mfa-reliance": {
+    "question": "Who still relies on texts or calls for MFA?",
+    "why": "Turning off phone verification can lock out someone who has registered another method but never used it. A missing usage date is not proof that the method is unused.",
+    "steps": [
+      "Separate phone-only accounts from people who have alternatives. Review administrators and undated methods first.",
+      "Help each person set up an approved alternative, such as a passkey, and confirm they can sign in with it.",
+      "Pilot any policy change with a small group. Check sign-in results and recovery options before expanding it."
+    ]
+  },
+  "provisioning-summary": {
+    "question": "Which account changes failed to reach their destination?",
+    "why": "A failed update can leave a new employee without access or a former employee with access they no longer need. A skipped operation may simply be outside the configured scope.",
+    "steps": [
+      "Open the provisioning log entry and identify the source, target and operation. Prioritize missed access removals.",
+      "For skipped events, check scope and matching rules. For failures, review the error and required attribute mappings.",
+      "Correct the source or configuration. Verify the next sync on the destination account, not just in the job status."
+    ]
+  },
+  "risk-detections": {
+    "question": "What triggered the risk flag on a user?",
+    "why": "Different detections can point to the same account. The latest event for each type helps you decide what to investigate without counting every row as a separate person.",
+    "steps": [
+      "Group the findings by user. Open the latest event for each detection type in Entra ID Protection.",
+      "Compare the time, device and location with known activity. Verify unusual activity with the user through a trusted channel.",
+      "Follow the response for the detection type. Check the overall user risk afterwards, even if one event was explained."
+    ]
+  },
+  "risky-service-principals": {
+    "question": "Which applications show signs of compromise?",
+    "why": "An application can keep accessing data without an interactive user. Disabling it abruptly may also stop a business process, so identify what depends on it.",
+    "steps": [
+      "Match the application ID to the enterprise application and contact its owner. Review the detection type and time.",
+      "Check service principal sign-ins, credential changes and permissions around that time. Identify affected workloads.",
+      "If compromise is confirmed, use the incident process to contain access and replace exposed credentials. Verify legitimate workloads before restoring access."
+    ]
+  },
+  "risky-users": {
+    "question": "Which accounts need an immediate risk review?",
+    "why": "A confirmed compromise needs containment. An account marked at risk still needs review. Treating both as routine password issues can leave active sessions open.",
+    "steps": [
+      "Start with confirmed compromises. Follow your incident process to block access and revoke active sessions.",
+      "For at-risk users, review detections and sign-ins. Verify identity through a trusted channel and arrange a secure password reset where needed.",
+      "Check authentication methods and recent account changes before restoring access. Confirm the new risk state in Entra."
+    ]
+  },
+  "secure-score": {
+    "question": "Which security controls are worth reviewing next?",
+    "why": "The biggest points gain may not address your biggest risk. A score change can also reflect an updated assessment rather than a change your team made.",
+    "steps": [
+      "Check the snapshot date. If there is no earlier dated snapshot, don’t infer a trend.",
+      "Open a suggested control and verify the actual configuration, affected users and any compensating controls.",
+      "Prioritize the change by exposure and impact. Test it, then verify the setting directly before checking the next score."
+    ]
+  },
+  "security-alerts-digest": {
+    "question": "Which open alerts should the team investigate first?",
+    "why": "A single incident can generate several alerts. Reviewing them together prevents duplicate work and helps reveal whether the same account or device is affected across products.",
+    "steps": [
+      "Open the highest-severity unresolved alert in Defender. Check its source, time and affected entities.",
+      "Look for a related incident and an assigned responder. Check the job’s source filter if a product seems to be missing.",
+      "Record your findings and next action in the incident. Use the full alert queue when the digest reaches its display limit."
+    ]
+  },
+  "sign-in-anomalies": {
+    "question": "Which sign-in failures keep recurring?",
+    "why": "Repeated failures may point to an outdated client or an account under attack. An interrupted MFA prompt is not the same as a failed login.",
+    "steps": [
+      "Compare the user, application and error code. Check the original sign-in events for the time and device.",
+      "Review legacy protocols separately. Identify the workload before migrating it to modern authentication.",
+      "Fix the client or escalate unfamiliar activity. Confirm the next sign-in succeeds without relying on a legacy protocol."
+    ]
+  },
+  "sp-sign-ins": {
+    "question": "Why did an automated workload stop signing in?",
+    "why": "A service can fail repeatedly without a person seeing a login prompt. One failed credential may interrupt several scheduled jobs.",
+    "steps": [
+      "Match the application ID and error code to a service principal sign-in event in Entra. Check when failures began.",
+      "Compare the first failure with recent deployments, certificate rotations or permission changes. Confirm the cause with the owner.",
+      "Correct the specific configuration or credential issue. Run the affected job and verify both the sign-in and the job result."
+    ]
+  }
+}

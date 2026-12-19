@@ -71,14 +71,17 @@
 <main id="main" class="reference"><article class="wrap prose">
       <a class="back" href="/catalog#item-security-alerts-digest">← Back to catalog</a>
       <p class="byline"><span class="badge">Built-in report</span></p>
-      <h1>Security Alerts Digest</h1><p class="lede">Alerts created in the last seven days (UTC) from products connected to Microsoft Defender. By default only open alerts from all sources are listed, highest severity first (up to 50). The job&#x27;s advanced settings can narrow to one source (for example dataLossPrevention for the Purview DLP view) and include resolved alerts.</p>
+      <h1>Security Alerts Digest</h1><p class="lede">Which open alerts should the team investigate first?</p>
 
-        <h2>What Argus checks</h2>
+        <section class="reason"><h2>Why it matters</h2><p>A single incident can generate several alerts. Reviewing them together prevents duplicate work and helps reveal whether the same account or device is affected across products.</p></section>
+        <section class="steps-list"><h2>What to do</h2><ol><li>Open the highest-severity unresolved alert in Defender. Check its source, time and affected entities.</li><li>Look for a related incident and an assigned responder. Check the job’s source filter if a product seems to be missing.</li><li>Record your findings and next action in the incident. Use the full alert queue when the digest reaches its display limit.</li></ol></section>
+        <h2>What it finds</h2><p>Alerts created in the last seven days (UTC) from products connected to Microsoft Defender. By default only open alerts from all sources are listed, highest severity first (up to 50). The job&#x27;s advanced settings can narrow to one source (for example dataLossPrevention for the Purview DLP view) and include resolved alerts.</p>
 
-        <ul><li>Active alerts</li><li>Severity breakdown</li><li>Detection provider</li></ul>
+
 
       <section class="facts"><h2>Report details</h2>
         <dl><dt>Service</dt><dd>Microsoft Defender</dd><dt>Category</dt><dd>security</dd><dt>Licence and prerequisites</dt><dd>An entitled, onboarded source product that sends alerts to Microsoft Defender · Microsoft Sentinel onboarded to the Defender portal (for Sentinel alerts)</dd><dt>Default schedule</dt><dd>hourly</dd></dl>
+        <h3>Metrics</h3><ul><li>Active alerts</li><li>Severity breakdown</li><li>Detection provider</li></ul>
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>SecurityAlert.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>

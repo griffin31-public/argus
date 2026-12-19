@@ -1,5 +1,8 @@
 import catalog from './catalog.json' with {type:'json'};
 
+import guides from './report-guides.json' with {type:'json'};
+const explanations = new Map(Object.entries(guides));
+
 const curated = [
   {
     id:'inactive-guest-users', kind:'reports', title:'Inactive guest users in Microsoft Entra ID',
@@ -48,6 +51,8 @@ const curated = [
 export const topics = [...catalog.reports,...catalog.automations].map(item=>{
   const kind = item.path.startsWith('automations/') ? 'automations' : 'reports';
   const extra = curated.find(t=>t.id===item.id && t.kind===kind);
-  return {item,kind,id:item.id,title:extra?.title || item.title,summary:extra?.summary || item.summary,
+  const explanation = explanations.get(item.id);
+  if (kind==='reports' && !('guide' in item) && !explanation) throw Error(`Write a report guide for ${item.id}`);
+  return {item,kind,explanation,id:item.id,title:extra?.title || item.title,summary:extra?.summary || item.summary,
     path:`/catalog/${kind}/${item.id}`,extra};
 });

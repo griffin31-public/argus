@@ -132,6 +132,19 @@ test('changelog shows current highlights and only the three most recent releases
 test('generated files match their sources', async () => {
   for (const [path, html] of Object.entries(await render())) expect(await read(path) === html,path).toBe(true);
 });
+test('every report explains a decision and gives practical steps', async () => {
+  const reasons = new Set();
+  for (const {id} of catalog.reports) {
+    const body = await read(`catalog/reports/${id}.html`);
+    const reason = body.match(/<h2>Why it matters<\/h2>([\s\S]*?)<\/section>/)?.[1];
+    expect(reason,id).toBeTruthy();
+    reasons.add(reason);
+    expect(body,id).toMatch(/What to do<\/h2>\s*<ol>[\s\S]*?<li>[\s\S]*?<li>[\s\S]*?<\/ol>[\s\S]*?What it finds/);
+    expect(body,id).toContain('Schedule this report');
+  }
+  expect(reasons.size).toBe(catalog.reports.length);
+});
+
 test('all shipped IDs are present once; retired reports do not enter the explorer', async () => {
   const html = await read('catalog.html');
   const ids = [...html.matchAll(/<details class="item" id="item-([^"]+)"/g)].map(m => m[1]);

@@ -48,7 +48,7 @@ try {
       const heading = await page.locator('h1').innerText();
       const pattern = ({'/':/before they become incidents/, '/why-argus':/Why Argus/, '/disclaimer':/Disclaimer/, '/changelog':/Changelog/,
         '/install':/keep it running/, '/reporting':/right email/,
-        '/catalog':/Reports & automations/, '/automations':/See the change/, '/security':/granting/})[path] || topics.find(t=>t.path===path)?.title;
+        '/catalog':/^What needs attention\?$/, '/automations':/See the change/, '/security':/granting/})[path] || topics.find(t=>t.path===path)?.title;
       assert(pattern);
       if (typeof pattern === 'string') assert.equal(heading,pattern);
       else assert.match(heading, pattern);
@@ -105,6 +105,12 @@ try {
         for(let i=0;i<10&&await more.isVisible();i++) await more.click();
         assert.equal(await count(),total);
       }
+      assert(await page.locator('.filter').evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().height<50)), 'Wrapped filter label');
+      await page.locator('[data-term=MFA]').click();
+      await page.locator('#item-mfa-registration .row-title').click();
+      await page.getByRole('heading',{name:'What to do',exact:true}).waitFor();
+      assert.equal(await page.locator('.steps-list li').count(),3);
+      await page.goto(origin+'/catalog');
       await page.locator('[data-type=community]').click();
       await page.fill('#query','manager');
       await page.locator('.item:visible .row-title').click();
@@ -113,7 +119,7 @@ try {
       await page.locator('#item-users-without-manager[open]').waitFor();
       await page.fill('#query','phone-mfa-reliance');
       assert.equal(await count(),1);
-      await page.locator('.item:visible summary .line').first().click();
+      await page.locator('.item:visible summary .peek').first().click();
       assert(await page.locator('.item:visible .item-info').first().isVisible());
       await page.fill('#query','no-such-argus-entry');
       assert.equal(await count(),0);

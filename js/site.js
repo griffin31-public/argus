@@ -178,7 +178,7 @@
     if (restart) limit = chunk;
     const text = query.value.trim().toLowerCase();
     const matches = rows.filter(row => (type === 'all' || row.dataset.kind === type || (type === 'community' && row.dataset.community === 'true')) &&
-      text.split(/\s+/).every(word => `${row.id} ${row.textContent}`.toLowerCase().includes(word)));
+      text.split(/\s+/).every(word => `${row.id} ${row.textContent} ${row.dataset.search}`.toLowerCase().includes(word)));
     const shown = matches.slice(0, limit);
     for (const row of rows) {
       row.hidden = !shown.includes(row);
@@ -194,6 +194,9 @@
   if (query) {
     query.value = '';
     query.addEventListener('input', () => filter());
+    for (const btn of document.querySelectorAll('button[data-term]')) {
+      btn.addEventListener('click', () => { query.value = btn.textContent || ''; filter(); });
+    }
     for (const button of buttons) button.addEventListener('click', () => { type = button.dataset.type || 'all'; filter(); });
     reset.addEventListener('click', () => {
       type = 'all'; query.value = ''; filter(); query.focus();

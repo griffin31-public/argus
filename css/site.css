@@ -146,18 +146,7 @@ details {border-bottom:1px solid hsl(var(--border))}
 .search input:focus-visible {outline:none}
 .results {min-height:52px; color:hsl(var(--muted)); font-size:14px}
 #reset {color:hsl(var(--link)); text-decoration:underline; min-height:44px}
-.items {background:hsl(var(--surface)); border:1px solid hsl(var(--subtle)); border-radius:var(--card); box-shadow:var(--shadow)}
 html:not(.enhanced) .items {margin-top:30px}
-.item {border-color:hsl(var(--subtle))}
-.item:last-child {border:0}
-.item summary {padding:17px 22px}
-.item summary > .icon {color:hsl(var(--link))}
-.item-name {display:flex; flex-direction:column; gap:2px; min-width:0; flex:1 1 auto}
-.item .line {font-weight:400; font-size:14px; color:hsl(var(--muted)); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.item[open] .line {white-space:normal}
-.item summary > small {margin-left:auto; font-weight:400; color:hsl(var(--muted)); font-size:14px; flex:none}
-.item summary::after {margin-left:10px}
-.item-info {padding:0 6% 18px 57px; max-width:850px; font-size:16px}
 .item-info p + p {margin-top:10px}
 .catalog-foot {display:flex}
 .catalog-foot {margin-top:22px; font-size:16px}
@@ -207,7 +196,7 @@ html:not(.enhanced) .items {margin-top:30px}
 
   .foot-grid {grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px}
   .foot-grid > div {grid-column:1/-1}
-  .item summary {display:grid; grid-template-columns:20px minmax(0,1fr) 14px; column-gap:12px; row-gap:2px; padding:14px}
+
   .item summary small {grid-column:2; margin:0}
   .item summary::after {grid-row:1; grid-column:3; margin-left:0}
   .item-info {padding:0 16px 20px}

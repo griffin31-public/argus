@@ -71,14 +71,17 @@
 <main id="main" class="reference"><article class="wrap prose">
       <a class="back" href="/catalog#item-sign-in-anomalies">← Back to catalog</a>
       <p class="byline"><span class="badge">Built-in report</span></p>
-      <h1>Daily Interactive Sign-in Failures and Legacy Clients</h1><p class="lede">Interactive sign-ins over the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.</p>
+      <h1>Daily Interactive Sign-in Failures and Legacy Clients</h1><p class="lede">Which sign-in failures keep recurring?</p>
 
-        <h2>What Argus checks</h2>
+        <section class="reason"><h2>Why it matters</h2><p>Repeated failures may point to an outdated client or an account under attack. An interrupted MFA prompt is not the same as a failed login.</p></section>
+        <section class="steps-list"><h2>What to do</h2><ol><li>Compare the user, application and error code. Check the original sign-in events for the time and device.</li><li>Review legacy protocols separately. Identify the workload before migrating it to modern authentication.</li><li>Fix the client or escalate unfamiliar activity. Confirm the next sign-in succeeds without relying on a legacy protocol.</li></ol></section>
+        <h2>What it finds</h2><p>Interactive sign-ins over the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.</p>
 
-        <ul><li>Failed sign-ins</li><li>Error codes &amp; apps</li><li>Legacy-client sign-ins</li></ul>
+
 
       <section class="facts"><h2>Report details</h2>
         <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>identity</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P1 or P2 (sign-in logs)</dd><dt>Default schedule</dt><dd>daily</dd></dl>
+        <h3>Metrics</h3><ul><li>Failed sign-ins</li><li>Error codes &amp; apps</li><li>Legacy-client sign-ins</li></ul>
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>

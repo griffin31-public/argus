@@ -71,14 +71,17 @@
 <main id="main" class="reference"><article class="wrap prose">
       <a class="back" href="/catalog#item-audit-log-summary">← Back to catalog</a>
       <p class="byline"><span class="badge">Built-in report</span></p>
-      <h1>Entra Directory Audit Summary</h1><p class="lede">High-risk Microsoft Entra directory changes from the last 24 hours (UTC): admin role assignments, Conditional Access and sign-in policy changes, app credentials and consent, federation, domain and tenant-trust changes. Each row says why the change matters and what to check. All other directory events are only counted. This is not the Purview Unified Audit Log.</p>
+      <h1>Entra Directory Audit Summary</h1><p class="lede">Who changed access in the last day?</p>
 
-        <h2>What Argus checks</h2>
+        <section class="reason"><h2>Why it matters</h2><p>A single role assignment or consent grant can give someone lasting access. A high event count alone won’t tell you whether that access was expected.</p></section>
+        <section class="steps-list"><h2>What to do</h2><ol><li>Open the matching directory audit event in Entra. Compare the initiator, target and UTC time with the approved change.</li><li>Check the previous and new values. For an app grant, verify the permissions and who approved them.</li><li>If no one can account for the change, preserve the event and escalate it for review. Verify the final settings after review.</li></ol></section>
+        <h2>What it finds</h2><p>High-risk Microsoft Entra directory changes from the last 24 hours (UTC): admin role assignments, Conditional Access and sign-in policy changes, app credentials and consent, federation, domain and tenant-trust changes. Each row says why the change matters and what to check. All other directory events are only counted. This is not the Purview Unified Audit Log.</p>
 
-        <ul><li>High-risk directory changes</li><li>Changes by risk area</li><li>Failed operations</li></ul>
+
 
       <section class="facts"><h2>Report details</h2>
         <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>infrastructure</dd><dt>Licence and prerequisites</dt><dd>No specific licence listed</dd><dt>Default schedule</dt><dd>daily</dd></dl>
+        <h3>Metrics</h3><ul><li>High-risk directory changes</li><li>Changes by risk area</li><li>Failed operations</li></ul>
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
