@@ -45,8 +45,6 @@ export interface RenderInput {
   organizationLogo?: string | null;
   /** Set for community reports: their email has its own layout (see community-email.ts). */
   community?: CommunityEmail;
-  /** Why the rule sent (or didn't), shown in a community report's footer. */
-  decisionReason?: string;
 }
 
 const ARROWS = { up: "▲", down: "▼", flat: "■" } as const;
@@ -264,22 +262,13 @@ export function renderReport(input: RenderInput, templateHtml?: string): string 
   const vars = buildVars(input);
   const raw = buildRawFragments(input);
   if (input.community && !templateHtml) {
-    const trendLine = input.isFirstRun
-      ? "First run, so there is no trend yet."
-      : input.trendNotEvaluated
-        ? "Some items could not be checked this run, so changes since the last run are not shown."
-        : `${vars.trendArrow} ${vars.trendDisplay} vs. the previous run.`;
     const body = communityBody({
       report: input.community,
       count: input.count,
       totalCount: input.totalCount,
       rows: input.rows,
       metaLine: `${input.organizationName} · ${vars.categoryLabel} · ${vars.timestamp}`,
-      trendLine,
-      decisionReason: input.decisionReason,
       logo: raw.logo,
-      anomalyBanner: raw.anomalyBanner,
-      diffBanner: raw.diffBanner,
       timezone: input.timezone,
     });
     return wrapDocument(body);

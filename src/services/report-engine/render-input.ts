@@ -84,7 +84,6 @@ export function buildRenderInput(f: RenderFacts): RenderInput {
     totalCount: summary.count,
     timezone: f.context.timezone,
     organizationLogo: f.context.organizationLogo,
-    decisionReason: f.decisionReason,
     ...communityPart(f.report),
   };
 }

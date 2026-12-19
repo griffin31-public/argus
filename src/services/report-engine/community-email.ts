@@ -4,8 +4,9 @@ import { humanizeHeader } from "./default-template";
 /**
  * The email of a community report: one plain headline, a link to the report's
  * page on the Argus website ("Why it matters and what to do"), then each row as
- * a short card a phone can show without scrolling sideways. Object IDs stay in
- * Argus and its CSV export; the explanation lives only on the website.
+ * a short card a phone can show without scrolling sideways. Nothing else: the
+ * summary, author, permissions and explanation live on the website page.
+ * Object IDs stay in Argus and its CSV export.
  */
 
 /** Where each community report's explanation lives: `<base>/<id>`. */
@@ -134,13 +135,7 @@ export interface CommunityBodyInput {
   rows?: Record<string, string | number>[];
   /** Organization · category · time line under the logo. */
   metaLine: string;
-  /** Trend line, e.g. "First run, so there is no trend yet." */
-  trendLine: string;
-  /** Why the email was sent (or "Preview only: nothing was sent"). */
-  decisionReason?: string;
   logo: string;
-  anomalyBanner: string;
-  diffBanner: string;
   timezone?: string;
 }
 
@@ -157,19 +152,13 @@ export function communityBody(input: CommunityBodyInput): string {
           .join("\n")}</table>`;
   const more =
     typeof input.totalCount === "number" && input.totalCount > rows.length
-      ? `Showing ${escapeHtml(rows.length)} of ${escapeHtml(input.totalCount)}. `
+      ? p("font-size:12px;line-height:1.5;color:#64748b;margin:0", `Showing ${escapeHtml(rows.length)} of ${escapeHtml(input.totalCount)}. The full list is in the run in Argus.`)
       : "";
-  const idNote = layout.hidden.length > 0 || more ? "The full list, with object IDs, is in the run in Argus and its CSV export." : "";
-  const author = input.report.author ? ` by ${escapeHtml(input.report.author)}` : "";
-  const perms = input.report.permissions?.length ? `, needs ${escapeHtml(input.report.permissions.join(", "))}` : "";
   return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:680px;margin:0 auto"><tr><td style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:24px;font-family:${FONT};color:#1a202c">
 ${input.logo}
 ${p("font-size:12px;letter-spacing:0.04em;text-transform:uppercase;color:#64748b;margin:0 0 6px", escapeHtml(input.metaLine))}
 <h1 style="font-family:${FONT};font-size:22px;line-height:1.3;margin:0 0 8px;color:#0f172a">${escapeHtml(communityHeadline(input.report, input.count))}</h1>
-${p("font-size:14px;line-height:1.55;margin:0 0 14px;color:#334155", escapeHtml(input.report.summary))}
 ${p("font-size:14px;margin:0 0 18px", `<a href="${escapeHtml(communityDocsUrl(input.report.id))}" style="color:#2563eb;text-decoration:underline;font-weight:600">Why it matters and what to do →</a>`)}
-${input.anomalyBanner}${input.diffBanner}${list}
-${p("font-size:12px;line-height:1.5;color:#64748b;margin:0 0 4px", escapeHtml(`${more}${input.trendLine}${input.decisionReason ? ` ${input.decisionReason}.` : ""} ${idNote}`.trim()))}
-${p("font-size:12px;line-height:1.5;color:#64748b;margin:0", `Community report <strong>${escapeHtml(input.report.title)}</strong>${author} · reads only${perms}`)}
+${list}${more}
 </td></tr></table>`;
 }
