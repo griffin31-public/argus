@@ -31,7 +31,6 @@ const input: RenderInput = {
   variables: {},
   isFirstRun: true,
   totalCount: 2,
-  decisionReason: "2 new items",
   community: report,
   rows: [
     { Guest: "Dana <Contractor>", mail: "dana@partner.example", Created: "2026-12-17T18:42:03Z", "Invitation state": "PendingAcceptance", id: "0b7e5d1a-0000-4000-8000-000000000001" },
@@ -74,7 +73,11 @@ describe("community report email", () => {
     expect(html).not.toContain("0b7e5d1a-0000");
     expect(html).not.toContain("item(s)");
     expect(html).not.toContain("Primary metric");
-    expect(html).toContain("First run, so there is no trend yet.");
+    // Nothing but the headline, the link and the rows.
+    expect(html).not.toContain(report.summary);
+    expect(html).not.toContain("First run");
+    expect(html).not.toContain("@argus-maintainers");
+    expect(html).not.toContain("User.Read.All");
   });
 
   test("an empty result says so", () => {

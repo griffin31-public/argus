@@ -117,4 +117,37 @@ test.describe("Catalog — report drafts", () => {
     await expect(page.getByTestId("catalog-draft-card-delete-me")).toHaveCount(0);
     await expect(page.getByTestId("catalog-draft-card-half-done")).toBeVisible();
   });
+
+  test("a ready draft can run as a job and hands the agent a submit prompt", async ({ page }) => {
+    await page.goto("/catalog?type=draft");
+    await page.getByTestId("catalog-draft-card-guests-invited-last-7-days").click();
+    const panel = page.getByTestId("catalog-draft-panel");
+
+    const prompt = panel.getByTestId("catalog-draft-submit");
+    await expect(prompt).toContainText('Submit my Argus report draft "guests-invited-last-7-days"');
+    await expect(prompt).toContainText("argus-community-report");
+    await panel.getByTestId("catalog-draft-submit-copy").click();
+    await expect(panel.getByTestId("catalog-draft-submit-copy")).toHaveText("Copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("pull request to dev");
+
+    await panel.getByTestId("catalog-draft-schedule").click();
+    await expect(panel).toHaveCount(0);
+    const jobPanel = page.getByTestId("report-panel");
+    await expect(jobPanel).toContainText("Draft: ");
+    await jobPanel.getByTestId("submit-job").click();
+    await expect(jobPanel).toHaveCount(0);
+
+    const jobs = (await (await page.request.get("/api/jobs")).json()).data as Array<{ id: string; reportType: string }>;
+    const created = jobs.filter((j) => j.reportType === "draft:guests-invited-last-7-days");
+    expect(created.length).toBeGreaterThan(0);
+    try {
+      await page.getByTestId("catalog-draft-card-guests-invited-last-7-days").click();
+      await expect(panel.getByTestId("catalog-draft-jobs")).toContainText("already runs this draft");
+      await expect(panel.getByTestId("catalog-draft-schedule")).toHaveText("Schedule another job");
+      await panel.getByTestId("catalog-draft-delete").click();
+      await expect(panel.getByTestId("catalog-draft-delete-jobs")).toContainText("runs fail until");
+    } finally {
+      for (const j of created) await page.request.delete(`/api/jobs/${j.id}`);
+    }
+  });
 });

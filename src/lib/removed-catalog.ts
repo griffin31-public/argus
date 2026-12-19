@@ -1,3 +1,4 @@
+import { draftIdOf } from "./catalog-drafts";
 /**
  * Catalog items that were deleted from Argus, and what happens to work saved
  * against them. Migration 0040 applies the same table to an existing database;
@@ -93,6 +94,10 @@ export function migrateSavedReport(
 
 /** Why a saved job can't run: its report was deleted, or was never in this catalog. */
 export function missingReportMessage(reportType: string): string {
+  const draftId = draftIdOf(reportType);
+  if (draftId !== null) {
+    return `The draft "${draftId}" is not in the drafts folder, or it no longer passes its checks. Fix it in Catalog → My drafts, or delete this job.`;
+  }
   const removed = removedReport(reportType);
   if (removed?.replacement) {
     return `The "${removed.name}" report was removed from Argus. Use "${removed.replacement.name}" (${removed.replacement.id}) instead.`;

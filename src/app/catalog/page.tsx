@@ -1,5 +1,6 @@
 import { listReports, getQuarantinedPlugins, listCatalogDrafts } from "@/services/reports/registry";
 import { draftsFolderLabel } from "@/plugins/community";
+import { draftReportType } from "@/lib/catalog-drafts";
 import {
   AUTOMATION_SOLUTION_PACKS,
   defaultParamsForAutomation,
@@ -140,7 +141,17 @@ export default async function CatalogPage({ searchParams }: PageProps) {
         quarantinedCount={quarantinedCount}
         agents={agents}
         drift={drift}
-        drafts={isBuild ? null : { folder: draftsFolderLabel(), items: listCatalogDrafts() }}
+        drafts={
+          isBuild
+            ? null
+            : {
+                folder: draftsFolderLabel(),
+                items: listCatalogDrafts().map((d) => ({
+                  ...d,
+                  jobs: (jobsByReport[draftReportType(d.id)] ?? []).map((j) => ({ id: j.id, name: j.name })),
+                })),
+              }
+        }
       />
     </AppShell>
   );

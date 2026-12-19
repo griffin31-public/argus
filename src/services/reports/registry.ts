@@ -3,8 +3,8 @@ import { validatePlugin } from "@/plugins/security";
 import { loadDeclarativePlugins, type DeclarativePluginEntry, type QuarantinedPlugin } from "@/plugins/declarative";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { COMMUNITY_REPORTS_DIR, communityIcon, loadCommunityDrafts, loadCommunityReports, type CommunityDraft, type CommunityReportEntry } from "@/plugins/community";
-import type { CatalogDraft } from "@/lib/catalog-drafts";
+import { COMMUNITY_REPORTS_DIR, buildCommunityPlugin, communityIcon, loadCommunityDrafts, loadCommunityReports, type CommunityDraft, type CommunityReportEntry } from "@/plugins/community";
+import { draftIdOf, draftReportType, type CatalogDraft } from "@/lib/catalog-drafts";
 import { compareBuiltinOrder } from "./builtin-order";
 import { loadYamlReports, type YamlReportEntry } from "@/plugins/yaml-reports";
 import { ValidationError } from "@/lib/errors";
@@ -96,8 +96,23 @@ export function reloadReports(): LoadedCatalog {
   return cachedCatalog;
 }
 
+/**
+ * A report by id. `draft:<id>` is a report draft run straight from its file
+ * (a job scheduled from "My drafts"): it is read and checked again on every call,
+ * so an edit to the draft changes the job, and a draft that is gone or no longer
+ * passes its checks is a missing report. Drafts never join `listReports()`.
+ */
 export function getReport(id: string): ReportDefinition<object> | undefined {
+  const draftId = draftIdOf(id);
+  if (draftId !== null) return getDraftReport(draftId);
   return ensureLoaded().reports.get(id);
+}
+
+function getDraftReport(draftId: string): ReportDefinition<object> | undefined {
+  const spec = getCommunityDraft(draftId)?.spec;
+  if (!spec) return undefined;
+  const plugin = buildCommunityPlugin(spec);
+  return { ...plugin, id: draftReportType(draftId), name: `Draft: ${plugin.name}` } as unknown as ReportDefinition<object>;
 }
 
 export function listReports(): ReportDefinition<object>[] {
@@ -140,7 +155,8 @@ export type CommunityDraftInfo = CommunityDraft & { inCatalog: boolean; repoCopy
 
 /**
  * Report drafts (`data/community-drafts/`), read from disk on every call so a
- * draft just edited shows its new state. Drafts never join the catalog.
+ * draft just edited shows its new state. Drafts never join the catalog; a job
+ * can still run one as `draft:<id>` (see `getReport`).
  */
 export function listCommunityDrafts(): CommunityDraftInfo[] {
   const catalog = ensureLoaded();

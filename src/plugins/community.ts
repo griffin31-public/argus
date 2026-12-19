@@ -548,8 +548,8 @@ export function loadCommunityReports(
  * Report drafts: `<id>.yaml` + `<id>.md` someone (usually their coding agent)
  * puts in `data/community-drafts/` to try on their own tenant before opening a
  * pull request. Argus lists them apart from the catalog: a draft never joins
- * the report list, can't be added as a report and never sends email. It only
- * runs when someone asks for a live check.
+ * the report list. It runs for a live check, or as a job an admin schedules
+ * from it (`draft:<id>`, read from the file on every run).
  */
 export const COMMUNITY_DRAFTS_DIR = join(process.cwd(), "data", "community-drafts");
 
