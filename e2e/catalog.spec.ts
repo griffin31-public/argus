@@ -28,7 +28,8 @@ test.describe("Catalog — discovery tile grid", () => {
     expect(await page.locator('[data-testid^="catalog-card-"] img').count()).toBe(0);
 
     const first = tiles.first();
-    await expect(first.getByText("Add report")).toBeVisible();
+    // "Add another" once that report already runs as a job (an earlier spec may add one).
+    await expect(first.getByText(/^Add (report|another)$/)).toBeVisible();
     await expect(first.locator("svg")).toHaveCount(1); // the category icon tile
   });
 
@@ -155,4 +156,40 @@ test("an automation offers the one-time automation-app setup right in the catalo
   const setup = page.getByTestId("catalog-drawer-automation-app");
   await expect(setup).toContainText("One-time setup");
   await expect(setup.getByTestId("setup-deploy")).toHaveText("Connect the automation app");
+});
+
+test("adding a report from the catalog says so, then shows it is already in Jobs", async ({ page }) => {
+  // Quick enable: a toast with a link to the new job, then no second one-click add.
+  await page.goto("/catalog");
+  await page.getByTestId("catalog-card-mailbox-quota").click();
+  await expect(page.getByTestId("catalog-drawer-already-in-jobs")).toHaveCount(0);
+  await page.getByTestId("catalog-drawer-quick-enable").click();
+  const toast = page.getByTestId("toast").filter({ hasText: "to Jobs" });
+  await expect(toast).toBeVisible();
+  await expect(toast.getByTestId("toast-action")).toHaveText("Open in Jobs");
+  // The drawer is a modal dialog: the toast must sit above it and take clicks.
+  await toast.getByTestId("toast-action").click({ trial: true });
+  await expect(page.getByTestId("catalog-drawer-already-in-jobs")).toBeVisible();
+  await expect(page.getByTestId("catalog-drawer-quick-enable")).toHaveCount(0);
+  await expect(page.getByTestId("catalog-drawer-create")).toHaveText("Add another");
+
+  // The add form warns too, and its button says "Add another".
+  await page.getByTestId("catalog-drawer-create").click();
+  await expect(page.getByTestId("report-already-in-jobs")).toBeVisible();
+  await expect(page.getByTestId("submit-job")).toHaveText("Add another");
+  await page.getByTestId("submit-job").click();
+  await expect(page.getByTestId("report-panel")).toHaveCount(0);
+  await expect(page.getByTestId("toast").filter({ hasText: "to Jobs" }).last()).toBeVisible();
+
+  // The card itself now reads "Add another".
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("catalog-create-mailbox-quota")).toHaveText(/Add another/);
+
+  // "Open in Jobs" opens the new job's panel on Jobs.
+  await page.getByTestId("catalog-card-mailbox-quota").click();
+  await page.getByTestId("catalog-drawer-create").click();
+  await page.getByTestId("submit-job").click();
+  await page.getByTestId("toast").filter({ hasText: "to Jobs" }).last().getByTestId("toast-action").click();
+  await expect(page).toHaveURL(/\/jobs\?edit=job(:|%3A)/);
+  await expect(page.getByTestId("report-panel")).toBeVisible();
 });
