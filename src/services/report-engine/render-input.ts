@@ -11,7 +11,17 @@ import type { RenderInput } from "./default-template";
  * is passed in.
  */
 export interface RenderFacts {
-  report: { name: string; category?: string };
+  report: {
+    name: string;
+    category?: string;
+    /** Community reports get their own email layout: these come from the plugin. */
+    id?: string;
+    source?: string;
+    description?: string;
+    headline?: string;
+    author?: string;
+    requiredPermissions?: string[];
+  };
   summary: ReportSummary;
   executionId: string;
   /** Why the rule sent (or didn't), e.g. "37 items, over 0". */
@@ -74,5 +84,22 @@ export function buildRenderInput(f: RenderFacts): RenderInput {
     totalCount: summary.count,
     timezone: f.context.timezone,
     organizationLogo: f.context.organizationLogo,
+    decisionReason: f.decisionReason,
+    ...communityPart(f.report),
+  };
+}
+
+/** `{ community }` for a community report's render input (its own email layout), else nothing. */
+export function communityPart(report: RenderFacts["report"]): Pick<RenderInput, "community"> {
+  if (report.source !== "community" || !report.id) return {};
+  return {
+    community: {
+      id: report.id,
+      title: report.name,
+      summary: report.description ?? "",
+      ...(report.headline ? { headline: report.headline } : {}),
+      ...(report.author ? { author: report.author } : {}),
+      ...(report.requiredPermissions ? { permissions: [...report.requiredPermissions] } : {}),
+    },
   };
 }

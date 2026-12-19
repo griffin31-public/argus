@@ -6,6 +6,7 @@ import { vaultService } from "@/services/vault/vault";
 import { ValidationError } from "@/lib/errors";
 import type { ReportSummary } from "@/services/reports/types";
 import type { RenderInput } from "./default-template";
+import { communityPart } from "./render-input";
 
 interface FixturePayload {
   params?: Record<string, unknown>;
@@ -176,6 +177,7 @@ export async function buildSampleRenderInput(opts: {
       organizationLogo: opts.organizationLogo,
       variables: summary.variables,
       rows: summary.rows,
+      ...communityPart(report),
     },
     pluginVars: Object.keys(summary.variables),
   };

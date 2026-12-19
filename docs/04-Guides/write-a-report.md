@@ -52,6 +52,7 @@ license: Microsoft Entra ID Free
 permissions:
   - User.Read.All
 recipient: identity-admins             # who acts on it
+headline: "{{count}} guest accounts created in the last 7 days"
 nextAction: "Confirm with the person who invited {{displayName}} that the guest is expected"
 
 graph:
@@ -116,6 +117,7 @@ fixture:                               # a fake Graph response — made-up data 
 | `schedule` | no | `hourly`, `daily` or `weekly` (default). |
 | `tags` | no | Up to 8 search tags. |
 | `recipient` | no | Who acts on it: `identity-admins`, `security`, `helpdesk`, `it-operations` or `management`. A role, never an address. |
+| `headline` | no | The email's headline (5–120 chars): what was found, in plain words, e.g. `"{{count}} enabled accounts have no manager"`. `{{count}}` is the number of rows found and the only placeholder allowed. Without it the email says "<title>: N found". |
 | `nextAction` | no | One sentence (3–200 chars): what the recipient does for each row. Argus fills it in per row as a last **What to do** column, in Argus and in the email. `{{field}}` must be one of the column fields, and no column may be labelled "What to do". |
 | `argus` | no | The oldest Argus that can run the report, e.g. `">=0.9.0"`. `report:new` fills in the version you have. |
 | `contributors` | no | Up to 10 more GitHub handles (`@handle`) who helped. |
@@ -143,6 +145,8 @@ Every guest is an outside identity that can reach Teams and SharePoint…
 ```
 
 See [guests-invited-last-7-days.md](../../community-reports/guests-invited-last-7-days.md) for a full example.
+
+The .md becomes the report's page on the Argus website (`argus.griffin31.com/catalog/reports/<id>`). The email doesn't repeat it: it shows your `headline`, the rows, and a **Why it matters and what to do** link to that page.
 
 ## 5. Test it without a tenant (1 min)
 

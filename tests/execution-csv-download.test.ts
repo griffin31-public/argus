@@ -43,12 +43,15 @@ afterAll(() => {
 const download = (id: string, format = "csv") =>
   downloadRoute.GET(new Request(`http://t/api/executions/${id}/download?format=${format}`), { params: Promise.resolve({ id }) });
 
+/** The body as sent, BOM included: newer Bun versions drop a leading BOM in `Response.text()`, as the Fetch spec says. */
+const rawText = async (res: Response) => new TextDecoder("utf-8", { ignoreBOM: true }).decode(await res.arrayBuffer());
+
 describe("GET /api/executions/:id/download?format=csv", () => {
   test("holds every row the run found, one line each, with all columns", async () => {
     const res = await download(withRows);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/csv");
-    const text = await res.text();
+    const text = await rawText(res);
     expect(text.charCodeAt(0)).toBe(0xfeff);
     const lines = text.slice(1).split("\r\n");
     expect(lines[0]).toBe("user,count,extra");
@@ -60,7 +63,7 @@ describe("GET /api/executions/:id/download?format=csv", () => {
   });
 
   test("a run with no stored rows still downloads its summary", async () => {
-    const text = (await (await download(noRows)).text()).slice(1);
+    const text = (await rawText(await download(noRows))).slice(1);
     expect(text.startsWith("key,value\r\n")).toBe(true);
     expect(text).toContain(`executionId,${noRows}`);
   });

@@ -70,7 +70,7 @@ test.describe("Catalog — report drafts", () => {
             rowsShown: 3,
             email: {
               subject: "[Argus · Identity] Guests invited in the last 7 days — Contoso",
-              html: "<p>1 item(s) detected. Preview only: nothing was sent.</p>",
+              html: "<h1>1 guest accounts created in the last 7 days</h1><p>Preview only: nothing was sent.</p>",
             },
             uncertainAdvice: "Graph returned no value for createdDateTime on these rows. If that should count, test another field; if not, leaving them out is right.",
             rule: { when: "new_items", send: true, text: "Sends when there are new rows. On a first run every row is new. 1 row: the email would go out." },
@@ -99,6 +99,7 @@ test.describe("Catalog — report drafts", () => {
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, data: { sent: true, to: "dana@contoso.example" } }) }),
     );
     await panel.getByLabel("Send it to").fill("dana@contoso.example");
+    await expect(panel.getByTestId("catalog-draft-send-button")).toHaveText("Recheck and send test email");
     await panel.getByTestId("catalog-draft-send-button").click();
     await expect(panel.getByTestId("catalog-draft-send-note")).toContainText("Sent to dana@contoso.example");
     await expect(panel.getByTestId("catalog-draft-check")).toHaveText("Check again");

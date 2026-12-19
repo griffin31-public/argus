@@ -30,7 +30,8 @@
     "recommendedRule": {
       "mode": "new_items"
     },
-    "docsPath": "community-reports/users-without-manager.md"
+    "docsPath": "community-reports/users-without-manager.md",
+    "headline": "{{count}} enabled accounts have no manager"
   },
   "count": 6,
   "variables": {

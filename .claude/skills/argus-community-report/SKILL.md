@@ -82,6 +82,7 @@ If Argus runs from another folder, set `ARGUS_COMMUNITY_DRAFTS_DIR` to its draft
 - `author`: the contributor's GitHub handle (`@handle`), not the placeholder. Ask the user for it. Don't take it from `git log` or `gh`: the checkout may belong to someone else, and the handle is the contributor's credit.
 - `recipient`: the answer to question 2, as one of `identity-admins`, `security`, `helpdesk`, `it-operations`, `management`.
 - `nextAction`: the answer to question 3 as one sentence about one row, e.g. `Confirm with the person who invited {{displayName}} that the guest is expected`. `{{field}}` must be a column field. `report:new` leaves a TODO here, and `report:test` fails until it is replaced.
+- `headline`: the email's headline, what was found in plain words, e.g. `"{{count}} enabled accounts have no manager"`. `{{count}}` is the only placeholder. Don't repeat "why it matters" here: the email links to the report's page on the Argus website, built from the `.md`.
 - `rule`: from question 4. "Silent when nothing new" is `new_items`; "silent when there are none" is `count_gt` with `threshold: 0`.
 - `argus`: leave what `report:new` wrote (the oldest Argus that can run the report).
 - `permissions`: the one least-privileged read scope that matches `graph.path`.

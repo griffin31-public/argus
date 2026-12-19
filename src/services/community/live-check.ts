@@ -3,7 +3,7 @@ import { buildGraphRequest, buildCommunityPlugin, communityPipeline, columnKeys,
 import { buildRow, type ColumnSpec, type Row } from "@/plugins/tools";
 import { explainRows, type ExplainedRow } from "@/plugins/yaml-reports";
 import { renderReport, renderSubject } from "@/services/report-engine/default-template";
-import { buildRenderInput, type RenderContext } from "@/services/report-engine/render-input";
+import { buildRenderInput, type RenderContext, type RenderFacts } from "@/services/report-engine/render-input";
 import { evaluateCondition } from "@/services/report-engine/conditions";
 
 /**
@@ -136,7 +136,7 @@ export function explainCommunityRows(
 }
 
 function previewEmail(
-  report: { name: string; category?: string },
+  report: RenderFacts["report"],
   summary: ReturnType<ReturnType<typeof buildCommunityPlugin>["summarize"]>,
   context: RenderContext,
 ): LiveCheckResult["email"] {

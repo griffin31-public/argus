@@ -56,7 +56,9 @@ describe("explainCommunityRows", () => {
     expect(result.email.subject).toContain(spec.title);
     expect(result.email.subject).toContain("Contoso");
     expect(result.email.html).toContain(PREVIEW_REASON);
-    expect(result.email.html).toContain(`${result.reportCount} item(s) detected.`);
+    expect(result.email.html).toContain(`${result.reportCount} enabled accounts have no manager`);
+    expect(result.email.html).toContain("https://argus.griffin31.com/catalog/reports/users-without-manager");
+    expect(result.email.html).not.toContain("item(s)");
   });
 
   test("nextAction becomes a filled-in What to do column, in the rows and the email", () => {
