@@ -108,7 +108,7 @@ Read-only YAML reports from `community-reports/` (see [write-a-report.md](write-
 | [Conditional Access policies that aren't enforced](../../community-reports/conditional-access-not-enforced.md) | `conditional-access-not-enforced` | Conditional Access | medium | @argus-maintainers | `Policy.Read.ConditionalAccess` |
 | [Guest invitations not accepted after 30 days](../../community-reports/guest-invitations-pending.md) | `guest-invitations-pending` | Entra ID | low | @argus-maintainers | `User.Read.All` |
 | [Guest accounts created in the last 7 days](../../community-reports/guests-invited-last-7-days.md) | `guests-invited-last-7-days` | Entra ID | medium | @argus-maintainers | `User.Read.All` |
-| [High-severity security alerts still open after 7 days](../../community-reports/high-severity-alerts-still-open.md) | `high-severity-alerts-still-open` | Defender | high | @argus-maintainers | `SecurityAlert.Read.All` |
+| [High-severity security alerts still open after 7 days](../../community-reports/high-severity-alerts-still-open.md) | `high-severity-alerts-still-open` | Defender | high | @RohiRIK | `SecurityAlert.Read.All` |
 | [Intune devices that haven't synced for 30 days](../../community-reports/intune-devices-not-syncing.md) | `intune-devices-not-syncing` | Intune | low | @argus-maintainers | `DeviceManagementManagedDevices.Read.All` |
 | [PIM role activations and their justification](../../community-reports/pim-role-activations.md) | `pim-role-activations` | Entra ID | medium | @argus-maintainers | `AuditLog.Read.All` |
 | [Devices with no sign-in for 90 days](../../community-reports/stale-entra-devices.md) | `stale-entra-devices` | Entra ID | low | @argus-maintainers | `Directory.Read.All` |

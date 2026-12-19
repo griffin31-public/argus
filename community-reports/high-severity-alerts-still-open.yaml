@@ -3,7 +3,7 @@ id: high-severity-alerts-still-open
 version: 1.0.0
 title: High-severity security alerts still open after 7 days
 summary: Lists high-severity Microsoft Defender alerts that are more than 7 days old and still not resolved, so the security team assigns and closes each one.
-author: "@argus-maintainers"
+author: "@RohiRIK"
 product: Defender
 category: security
 severity: high
