@@ -1,0 +1,52 @@
+name: Contribution guard
+
+# Checks community report pull requests: a report PR may change only its two
+# files and the generated catalog doc, with no hidden characters, HTML or
+# real-looking data, and every link is listed for the review.
+#
+# Runs on pull_request_target, so the guard and this workflow always come from
+# the base branch: a pull request (also from a fork) can't change or skip the
+# check on itself. The pull request's files are only read as text with
+# `git show`; nothing from it is installed or run. Keep it that way: never add
+# `bun install`, a build, or a checkout of the pull request's code here.
+
+on:
+  pull_request_target:
+    branches: [main, dev]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contribution-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Contribution guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout base branch
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Fetch the pull request as data
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pr/head"
+
+      - name: Check the contribution
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # Who opened the pull request, from the event: a report's author must match it.
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+        run: bun scripts/check-contribution.ts --base "$BASE_SHA" --head refs/remotes/pr/head
