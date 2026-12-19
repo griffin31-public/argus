@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { COMMUNITY_REPORTS_DIR, buildCommunityPlugin, communityIcon, loadCommunityDrafts, loadCommunityReports, type CommunityDraft, type CommunityReportEntry } from "@/plugins/community";
 import { draftIdOf, draftReportType, type CatalogDraft } from "@/lib/catalog-drafts";
 import { compareBuiltinOrder } from "./builtin-order";
+import { compareSemver } from "@/services/update/releases";
 import { loadYamlReports, type YamlReportEntry } from "@/plugins/yaml-reports";
 import { ValidationError } from "@/lib/errors";
 import { missingReportMessage } from "@/lib/removed-catalog";
@@ -151,7 +152,15 @@ export function getCommunityEntry(id: string): CommunityReportEntry | undefined 
 }
 
 /** A report draft and whether it shares its id with a report already in the catalog (a proposed change to it). */
-export type CommunityDraftInfo = CommunityDraft & { inCatalog: boolean; repoCopy: boolean };
+export type CommunityDraftInfo = CommunityDraft & {
+  inCatalog: boolean;
+  repoCopy: boolean;
+  /**
+   * The catalog has this report at the draft's version or a newer one: it was
+   * merged and reached this install, so its jobs can move to the catalog report.
+   */
+  inCatalogNow: boolean;
+};
 
 /**
  * Report drafts (`data/community-drafts/`), read from disk on every call so a
@@ -160,11 +169,15 @@ export type CommunityDraftInfo = CommunityDraft & { inCatalog: boolean; repoCopy
  */
 export function listCommunityDrafts(): CommunityDraftInfo[] {
   const catalog = ensureLoaded();
-  return loadCommunityDrafts(catalog.readList).map((d) => ({
-    ...d,
-    inCatalog: catalog.reports.has(d.id),
-    repoCopy: existsSync(join(COMMUNITY_REPORTS_DIR, `${d.id}.yaml`)),
-  }));
+  return loadCommunityDrafts(catalog.readList).map((d) => {
+    const inCatalog = catalog.reports.get(d.id);
+    return {
+      ...d,
+      inCatalog: !!inCatalog,
+      repoCopy: existsSync(join(COMMUNITY_REPORTS_DIR, `${d.id}.yaml`)),
+      inCatalogNow: !!inCatalog && !!d.spec && compareSemver(inCatalog.version ?? "1.0.0", d.spec.version) >= 0,
+    };
+  });
 }
 
 /** Drafts as the catalog and `GET /api/catalog/drafts` show them (no spec, nothing that runs). */

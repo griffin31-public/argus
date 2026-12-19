@@ -22,6 +22,10 @@ export interface CatalogDraft {
   product?: string;
   author?: string;
   icon?: PluginIconKey;
+  /** The pull request it was submitted in (`<id>.pr`), once the contributor's agent opened one. */
+  submittedPr?: string;
+  /** The catalog has this report at the draft's version or newer: "Move to catalog" is offered. */
+  inCatalogNow: boolean;
   /** Jobs that run this draft from its file (`draft:<id>`). */
   jobs?: { id: string; name: string }[];
 }
@@ -50,10 +54,11 @@ export function submitPromptText(draft: Pick<CatalogDraft, "id" | "fileName">, f
     "",
     `The draft is ${folder}/${draft.fileName} and ${folder}/${md}, in my Argus folder.`,
     "Use the argus-community-report skill from the Argus repository (github.com/griffin31-public/argus, .claude/skills/argus-community-report/SKILL.md) and follow its Submit step:",
-    "- Submit from my fork of that repository, even if I can push to it: copy both files into community-reports/ on a new branch from its dev branch, and push the branch to my fork.",
+    "- Submit from my fork of that repository, even if I can push to it: copy (don't move) both files into community-reports/ on a new branch from its dev branch, and push the branch to my fork. Keep the draft where it is.",
     "- Set author to my GitHub login.",
     `- Run bun run report:test ${draft.id} and bun run plugin:validate, and fix anything they report.`,
     "- Ask me the pull request questions you don't have my answers to yet, and show me the pull request text before you open it.",
     "- Open the pull request to dev on griffin31-public/argus from my fork, and send me the link.",
+    `- Write the pull request link, alone on one line, to ${folder}/${draft.id}.pr so Argus shows the draft as submitted.`,
   ].join("\n");
 }

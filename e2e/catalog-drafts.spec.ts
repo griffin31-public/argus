@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -10,7 +10,16 @@ import { join } from "node:path";
  */
 const DIR = join(process.cwd(), "data", "community-drafts");
 const SRC = join(process.cwd(), "community-reports");
-const CREATED = ["guests-invited-last-7-days.yaml", "guests-invited-last-7-days.md", "half-done.yaml", "delete-me.yaml"];
+const CREATED = [
+  "guests-invited-last-7-days.yaml",
+  "guests-invited-last-7-days.md",
+  "guests-invited-last-7-days.pr",
+  "half-done.yaml",
+  "delete-me.yaml",
+  "users-without-manager.yaml",
+  "users-without-manager.md",
+  "users-without-manager.pr",
+];
 
 test.describe("Catalog — report drafts", () => {
   test.skip(!!process.env.E2E_BASE_URL, "needs the local e2e server's data folder");
@@ -18,7 +27,11 @@ test.describe("Catalog — report drafts", () => {
 
   test.beforeAll(() => {
     mkdirSync(DIR, { recursive: true });
-    copyFileSync(join(SRC, "guests-invited-last-7-days.yaml"), join(DIR, "guests-invited-last-7-days.yaml"));
+    // A proposed change to a catalog report: a newer version than the catalog's.
+    writeFileSync(
+      join(DIR, "guests-invited-last-7-days.yaml"),
+      readFileSync(join(SRC, "guests-invited-last-7-days.yaml"), "utf8").replace(/^version: .*$/m, "version: 9.0.0"),
+    );
     copyFileSync(join(SRC, "guests-invited-last-7-days.md"), join(DIR, "guests-invited-last-7-days.md"));
     writeFileSync(join(DIR, "half-done.yaml"), "id: half-done\ntitle: Half done\n");
   });
@@ -148,6 +161,42 @@ test.describe("Catalog — report drafts", () => {
       await expect(panel.getByTestId("catalog-draft-delete-jobs")).toContainText("runs fail until");
     } finally {
       for (const j of created) await page.request.delete(`/api/jobs/${j.id}`);
+    }
+  });
+
+  test("a submitted draft shows its pull request, and moves to the catalog once the catalog has it", async ({ page }) => {
+    const PR = "https://github.com/griffin31-public/argus/pull/4242";
+    writeFileSync(join(DIR, "guests-invited-last-7-days.pr"), `${PR}\n`);
+    // Same version as the catalog: merged and installed.
+    copyFileSync(join(SRC, "users-without-manager.yaml"), join(DIR, "users-without-manager.yaml"));
+    copyFileSync(join(SRC, "users-without-manager.md"), join(DIR, "users-without-manager.md"));
+    writeFileSync(join(DIR, "users-without-manager.pr"), PR);
+    const created = (await (
+      await page.request.post("/api/jobs", {
+        data: { name: "Draft: Users without a manager", reportType: "draft:users-without-manager", scheduleType: "preset", schedulePreset: "weekly" },
+      })
+    ).json()).data as { id: string };
+    try {
+      await page.goto("/catalog?type=draft");
+      await expect(page.getByTestId("catalog-draft-card-guests-invited-last-7-days")).toContainText("Submitted");
+      await page.getByTestId("catalog-draft-card-guests-invited-last-7-days").click();
+      const panel = page.getByTestId("catalog-draft-panel");
+      await expect(panel.getByTestId("catalog-draft-submitted")).toContainText("pull request #4242");
+      await expect(panel.getByTestId("catalog-draft-submit")).toHaveCount(0);
+      await expect(panel.getByTestId("catalog-draft-schedule")).toBeVisible();
+      await panel.getByRole("button", { name: "Close" }).last().click();
+
+      await expect(page.getByTestId("catalog-draft-card-users-without-manager")).toContainText("In the catalog now");
+      await page.getByTestId("catalog-draft-card-users-without-manager").click();
+      await expect(panel.getByTestId("catalog-draft-in-catalog")).toContainText("its job");
+      await panel.getByTestId("catalog-draft-move").click();
+      await expect(panel).toHaveCount(0);
+      await expect(page.getByTestId("catalog-draft-card-users-without-manager")).toHaveCount(0);
+      expect(existsSync(join(DIR, "users-without-manager.yaml"))).toBe(false);
+      const job = (await (await page.request.get(`/api/jobs/${created.id}`)).json()).data;
+      expect(job).toMatchObject({ reportType: "users-without-manager", name: "Users without a manager", catalogMessage: null });
+    } finally {
+      await page.request.delete(`/api/jobs/${created.id}`);
     }
   });
 });
