@@ -8,8 +8,10 @@
  * catalog doc. The two files must not hold hidden or direction-changing
  * characters or HTML, and the YAML (with its fixture) must not hold
  * real-looking email addresses or tenant/object IDs. Every link is listed so
- * the review can check where it goes. Pull requests that touch no report file
- * pass untouched.
+ * the review can check where it goes. When a pull request sets or changes a
+ * report's `author`, it must be the handle of whoever opened the pull request;
+ * only maintainers may write `@argus-maintainers` (or credit someone else).
+ * Pull requests that touch no report file pass untouched.
  *
  * In CI it runs from the base branch (`contribution-guard.yml`, on
  * `pull_request_target`), so a pull request can't change the guard that checks
@@ -30,6 +32,49 @@ const HTML_RE = /<\/?[a-zA-Z][a-zA-Z0-9-]*(\s[^<>]*)?\/?>|<!--/;
 const LINK_RE = /\bhttps?:\/\/[^\s)<>"'`\]]+/g;
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/g;
 const GUID_RE = /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g;
+
+/** The handle the maintainers' own reports carry. Outside contributors can't use it. */
+export const MAINTAINERS_HANDLE = "@argus-maintainers";
+/** GitHub `author_association` values that count as a maintainer of this repository. */
+const MAINTAINER_ASSOCIATIONS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+const AUTHOR_LINE_RE = /^author:\s*["']?([^"'#\s]+)["']?\s*(?:#.*)?$/m;
+
+/** Who opened the pull request, as GitHub reports it. Left out on a local run. */
+export type PrOpener = {
+  /** GitHub login of the pull request's author, without `@`. */
+  login: string;
+  /** The pull request's `author_association` (OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR, NONE, ...). */
+  association: string;
+};
+
+export type GuardOptions = {
+  opener?: PrOpener;
+  /** A file's text on the base branch, or null when it doesn't exist there. */
+  readBase?: (path: string) => string | null;
+};
+
+/** The `author:` value of a report YAML, read as text (no YAML parser in CI). */
+export const reportAuthor = (yaml: string | null): string | null => (yaml ? (AUTHOR_LINE_RE.exec(yaml)?.[1] ?? null) : null);
+
+export const isMaintainer = (opener: PrOpener) => MAINTAINER_ASSOCIATIONS.has(opener.association.toUpperCase());
+
+/**
+ * A report's `author` is the contributor's credit in the catalog and in every
+ * email. When a pull request sets or changes it, it must be the opener's own
+ * handle; maintainers may set any handle, `@argus-maintainers` included.
+ */
+function checkAuthor(file: string, head: string, opts: GuardOptions, result: GuardResult): void {
+  const { opener } = opts;
+  if (!opener) return;
+  const author = reportAuthor(head);
+  if (!author || author === reportAuthor(opts.readBase?.(file) ?? null)) return;
+  if (isMaintainer(opener)) return;
+  if (author.toLowerCase() === MAINTAINERS_HANDLE) {
+    result.problems.push(`${file}: author ${MAINTAINERS_HANDLE} is for reports by the Argus maintainers; use your own handle @${opener.login}`);
+  } else if (author.toLowerCase() !== `@${opener.login.toLowerCase()}`) {
+    result.problems.push(`${file}: author ${author} must be your own GitHub handle, the one that opened this pull request: @${opener.login}`);
+  }
+}
 
 export type GuardResult = {
   /** True when the pull request adds, changes or removes a community report file. */
@@ -67,7 +112,11 @@ function scanText(file: string, text: string, isYaml: boolean, result: GuardResu
  * Check one pull request. `readFile` returns null for a file the pull request
  * deleted.
  */
-export function checkContribution(changedFiles: string[], readFile: (path: string) => string | null): GuardResult {
+export function checkContribution(
+  changedFiles: string[],
+  readFile: (path: string) => string | null,
+  opts: GuardOptions = {},
+): GuardResult {
   const result: GuardResult = { reportPr: false, problems: [], links: [] };
   const reportFiles = changedFiles.filter((f) => f.startsWith(REPORT_DIR) && f !== README);
   if (reportFiles.length === 0) return result;
@@ -89,7 +138,9 @@ export function checkContribution(changedFiles: string[], readFile: (path: strin
   for (const f of reportFiles) {
     if (!REPORT_FILE_RE.test(f)) continue;
     const text = readFile(f);
-    if (text !== null) scanText(f, text, f.endsWith(".yaml"), result);
+    if (text === null) continue;
+    scanText(f, text, f.endsWith(".yaml"), result);
+    if (f.endsWith(".yaml")) checkAuthor(f, text, opts, result);
   }
   return result;
 }
@@ -106,7 +157,7 @@ function changedFiles(base: string, head: string): string[] {
 /** A file's text at `head`, or null when the pull request deleted it. */
 function fileAt(head: string, path: string): string | null {
   try {
-    return git(["show", `${head}:${path}`]);
+    return execFileSync("git", ["show", `${head}:${path}`], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
   } catch {
     return null;
   }
@@ -124,7 +175,13 @@ function main(): void {
     console.error("usage: bun scripts/check-contribution.ts --base <git ref> [--head <git ref>]");
     process.exit(2);
   }
-  const result = checkContribution(changedFiles(base, head), (p) => fileAt(head, p));
+  // In CI the workflow passes who opened the pull request (from the event, not from the pull request's files).
+  const login = process.env.PR_AUTHOR?.trim();
+  const opener = login ? { login, association: process.env.PR_AUTHOR_ASSOCIATION?.trim() ?? "NONE" } : undefined;
+  const result = checkContribution(changedFiles(base, head), (p) => fileAt(head, p), {
+    opener,
+    readBase: (p) => fileAt(base, p),
+  });
   if (!result.reportPr) {
     console.log("No community report changes: contribution guard not needed.");
     return;

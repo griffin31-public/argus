@@ -98,7 +98,7 @@ fixture:                               # a fake Graph response — made-up data 
 | `version` | no | Semver, default `1.0.0`. Bump it when you change the report. |
 | `title` | yes | Shown in the catalog and the email subject. |
 | `summary` | yes | One or two sentences: what it lists and who should act. |
-| `author` | yes | Your GitHub handle, starting with `@`. |
+| `author` | yes | Your GitHub handle, starting with `@`: the account that opens the pull request (the contribution guard checks it). `@argus-maintainers` is kept for the maintainers' own reports. |
 | `product` | yes | One of: `Entra ID`, `Conditional Access`, `Exchange Online`, `SharePoint`, `OneDrive`, `Teams`, `Intune`, `Defender`, `Purview`, `Licensing`, `Groups`, `Microsoft 365`. |
 | `category` | yes | `identity`, `security`, `infrastructure` or `custom`. |
 | `severity` | yes | `info`, `low`, `medium`, `high` or `critical`. |

@@ -10,6 +10,7 @@ All notable changes to Argus are documented here. Format follows
 
 - **Bun 1.4.5** in the Docker image and `.bun-version` (was 1.3.14), so the container runs the same Bun as CI. No code changes were needed.
 - **Schedules run on Bun's built-in cron** (`Bun.cron`) in the timezone set in Settings, instead of the `node-cron` package, which is removed. Fire times are unchanged and match the next-run preview. A custom schedule that can never fire (for example 30 February) is not scheduled, and the log says why.
+- **Community report authors are checked.** When a pull request sets or changes a report's `author`, the contribution guard requires the handle of whoever opened the pull request. Only maintainers can use `@argus-maintainers` or credit someone else, so an outside report can't pose as ours.
 
 ## [0.8.1] — 2026-12-15
 

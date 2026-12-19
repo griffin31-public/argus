@@ -79,7 +79,7 @@ If Argus runs from another folder, set `ARGUS_COMMUNITY_DRAFTS_DIR` to its draft
 
 ### 4. Fill in the YAML
 
-- `author`: the contributor's GitHub handle (`@handle`), not the placeholder. Ask the user for it. Don't take it from `git log` or `gh`: the checkout may belong to someone else, and the handle is the contributor's credit.
+- `author`: the contributor's GitHub handle (`@handle`), not the placeholder. Ask the user for it. Don't take it from `git log` or `gh`: the checkout may belong to someone else, and the handle is the contributor's credit. It must be the account that opens the pull request: the contribution guard fails a report whose author is someone else or `@argus-maintainers`.
 - `recipient`: the answer to question 2, as one of `identity-admins`, `security`, `helpdesk`, `it-operations`, `management`.
 - `nextAction`: the answer to question 3 as one sentence about one row, e.g. `Confirm with the person who invited {{displayName}} that the guest is expected`. `{{field}}` must be a column field. `report:new` leaves a TODO here, and `report:test` fails until it is replaced.
 - `headline`: the email's headline, what was found in plain words, e.g. `"{{count}} enabled accounts have no manager"`. `{{count}}` is the only placeholder. Don't repeat "why it matters" here: the email links to the report's page on the Argus website, built from the `.md`.
@@ -163,6 +163,7 @@ Only when the user asks to submit. Never push to `dev` or `main` yourself.
 | `rule: Unrecognized key: "…"` (or under any other block) | The key isn't part of the format. Remove it; check the field reference for the right name. |
 | `file name must be <id>.yaml` | Make `id` and the file name match. |
 | `author: set your own GitHub handle` | Replace `@your-github-handle`. |
+| Contribution guard: `author ... must be your own GitHub handle` or `@argus-maintainers is for reports by the Argus maintainers` | Set `author` to the handle of the account that opens the pull request. |
 | `<id>.md: missing heading …` / `still contains TODO` | Add the heading exactly as written, remove leftover TODOs. |
 | `rowKey` errors | `rowKey` must be one of the column fields; it's required with `rule.when: new_items`. |
 
