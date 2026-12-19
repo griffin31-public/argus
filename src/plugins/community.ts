@@ -203,6 +203,12 @@ export const communityReportSchema = z
       .regex(/^>=\d+\.\d+\.\d+$/, 'argus must be the oldest Argus that can run the report, e.g. ">=0.9.0"')
       .optional(),
     recipient: z.enum(REPORT_RECIPIENTS).optional(),
+    headline: z
+      .string()
+      .min(5)
+      .max(120)
+      .refine((s) => !/\bTODO\b/.test(s), "headline still says TODO: say what was found, e.g. \"{{count}} users have no manager\"")
+      .optional(),
     nextAction: z
       .string()
       .min(3)
@@ -228,6 +234,11 @@ export const communityReportSchema = z
     }
     if (spec.rule.when === "new_items" && !spec.rowKey) {
       ctx.addIssue({ code: "custom", path: ["rowKey"], message: "rule `new_items` needs a rowKey (usually id) to tell rows apart" });
+    }
+    for (const [, token] of spec.headline?.matchAll(NEXT_ACTION_TOKEN_RE) ?? []) {
+      if (token !== "count") {
+        ctx.addIssue({ code: "custom", path: ["headline"], message: `{{${token}}} can't be used in headline; only {{count}} (the number of rows found)` });
+      }
     }
     for (const [, token] of spec.nextAction?.matchAll(NEXT_ACTION_TOKEN_RE) ?? []) {
       if (!fields.includes(token)) {
@@ -339,6 +350,7 @@ export function buildCommunityPlugin(
     license: spec.license,
     recommendedRule: ruleFor(spec),
     ...(opts.docsPath ? { docsPath: opts.docsPath } : {}),
+    ...(spec.headline ? { headline: spec.headline } : {}),
     ...buildReportRuntime(communityPipeline(spec), { now: opts.now }),
   };
 }

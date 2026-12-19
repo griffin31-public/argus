@@ -50,7 +50,7 @@ describe("loadCommunityDrafts", () => {
     writeFileSync(join(d, "users-without-manager.yaml"), yaml);
     copyFileSync(join(SRC, "users-without-manager.md"), join(d, "users-without-manager.md"));
     const [draft] = loadCommunityDrafts(READ_LIST, d);
-    expect(draft.problems).toEqual(['Line 19, graph.select.1: "displayNamz" is not a field of User (v1.0)']);
+    expect(draft.problems).toEqual(['Line 20, graph.select.1: "displayNamz" is not a field of User (v1.0)']);
   });
 
   test("a YAML that does not parse is listed, not thrown", () => {

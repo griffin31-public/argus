@@ -60,6 +60,8 @@ export interface ReportDefinition<Row = Record<string, unknown>> {
   license?: string;
   /** Community reports: repo path of the companion doc (what it finds, why, how to fix). */
   docsPath?: string;
+  /** Community reports: the email's headline, e.g. "{{count}} enabled accounts have no manager". */
+  headline?: string;
   /** Default send rule applied when the report is enabled from the catalog. */
   recommendedRule?: ConditionalRules;
   /** Headline number for the dashboard trend chart: a key of `summary.variables`, or "count". */
