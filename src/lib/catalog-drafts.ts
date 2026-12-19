@@ -50,10 +50,10 @@ export function submitPromptText(draft: Pick<CatalogDraft, "id" | "fileName">, f
     "",
     `The draft is ${folder}/${draft.fileName} and ${folder}/${md}, in my Argus folder.`,
     "Use the argus-community-report skill from the Argus repository (github.com/griffin31-public/argus, .claude/skills/argus-community-report/SKILL.md) and follow its Submit step:",
-    "- Copy both files into community-reports/ in a checkout of that repository, on a new branch from dev. Fork it first if I can't push there.",
+    "- Submit from my fork of that repository, even if I can push to it: copy both files into community-reports/ on a new branch from its dev branch, and push the branch to my fork.",
     "- Set author to my GitHub login.",
     `- Run bun run report:test ${draft.id} and bun run plugin:validate, and fix anything they report.`,
     "- Ask me the pull request questions you don't have my answers to yet, and show me the pull request text before you open it.",
-    "- Open the pull request to dev and send me the link.",
+    "- Open the pull request to dev on griffin31-public/argus from my fork, and send me the link.",
   ].join("\n");
 }

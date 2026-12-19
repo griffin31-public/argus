@@ -156,6 +156,7 @@ describe("submit prompt", () => {
     expect(text).toContain(".claude/skills/argus-community-report/SKILL.md");
     expect(text).toContain(`bun run report:test ${ID}`);
     expect(text).toContain("pull request to dev");
+    expect(text).toContain("Submit from my fork");
     expect(text).toContain("show me the pull request text before you open it");
   });
 });
