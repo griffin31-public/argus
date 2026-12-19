@@ -10,7 +10,7 @@ import {prompt} from './install-tabs.js';
 /** @param {string} html */
 const allowInstallPrompt = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><');
 import {topics} from './topics.js';
-const paths = [...topics.map(t=>t.path),'/','/reporting','/automations','/security','/install','/catalog','/disclaimer','/why-argus','/changelog'];
+const paths = [...topics.map(t=>t.path),'/','/reporting','/automations','/drift','/security','/install','/catalog','/disclaimer','/why-argus','/changelog'];
 
 test('community prose preserves emphasis and links without active content', () => {
   expect(markdown('**Check** *guest* [permissions](/security)')).toContain('<strong>Check</strong> <em>guest</em> <a href="/security">permissions</a>');

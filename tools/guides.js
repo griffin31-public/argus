@@ -22,13 +22,10 @@ export const guides = [
           <dt>MFA Registration Coverage · weekly</dt><dd>Lists users without a strong sign-in method.</dd>
           <dt>License Utilization · weekly</dt><dd>Compares enabled and consumed seats for each plan.</dd>
         </dl>
-        <p>For a set of related checks, open <strong>Solution packs</strong> in the app catalog and choose security, identity or capacity. For anything else, <a href="/catalog">browse the catalog</a>, create a job and choose a schedule and recipient group.</p>`),
-      topic('Schedule a report','schedule',`<p>In Argus, open <strong>Catalog → Reports</strong>. Choose the report, check its permission list and create a job. Pick the time zone, schedule and recipients. Use a test send to check delivery before relying on the schedule.</p>
+        <p>For a set of related checks, open <strong>Solution packs</strong> in the app catalog and choose security, identity or capacity. For anything else, <a href="/catalog">browse the catalog</a>, create a job and choose a schedule. An alert decides who gets the email.</p>`),
+      topic('Schedule a report','schedule',`<p>In Argus, open <strong>Catalog → Reports</strong>. Choose the report, check its permission list and create a job. Pick the time zone and schedule. Use a test send to check delivery before relying on the schedule.</p>
         <p>After a restart, Argus checks for missed runs. If a run already started, Argus won’t automatically repeat it. Check Activity before running it again.</p>`),
-      topic('Tenant drift','drift',`<p>Want to know when a setting changes? A drift pack compares your live configuration with settings you’ve approved. It doesn’t undo changes.</p>
-        <ol><li>Open <strong>Settings → Integrations → Drift Monitoring</strong>. Review the permissions for Microsoft’s Unified Tenant Configuration Management (UTCM) service. Some compliance packs need a role that can also make changes. Only grant it if you need that coverage.</li>
-        <li>In <strong>Catalog</strong>, choose a drift pack for identity, Exchange, Intune, Teams, retention or compliance. Review the settings Argus reads before selecting <strong>Approve &amp; start watching</strong>.</li>
-        <li>Open <strong>Drift</strong> to compare the approved and current values. Check who made the change when that information is available. Choose <strong>Approve as new normal</strong> for an expected change or correct an unexpected one in Microsoft 365.</li></ol>`),
+      topic('Tenant drift','drift',`<p>Want to know when a setting changes, not only what a report finds? <a href="/drift">Drift monitoring</a> compares your live configuration with settings you’ve approved and tells you who changed them.</p>`),
       topic('Write your own community report','community',`<p>Start with a question someone can act on. Community reports are read-only and use permissions the Reporting app already has.</p>
         <ol><li>From the Argus source folder, run <code>bun run report:new my-report-id</code>. In <code>community-reports/</code>, edit the YAML query, columns, alert rule and fictional test data. In the matching Markdown file, explain what it finds, why it matters and how to fix it.</li>
         <li>Run <code>bun run report:test my-report-id</code> to preview the email without a tenant. Run <code>bun run plugin:validate</code> to check the files.</li>
@@ -43,7 +40,7 @@ export const guides = [
         <dt>Anomaly</dt><dd>Email when a result is unusual against the report’s baseline.</dd>
         <dt>Every run</dt><dd>Use for a regular digest, such as a weekly licence review.</dd>
       </dl><p>Empty reports are skipped by default, even with “Every run”. Maintenance windows mute email without stopping checks.</p>`),
-      topic('Choose recipients','groups',`<p>Use <strong>Groups</strong> to keep identity alerts and routine reports in different inboxes. A group can hold addresses or follow a linked Entra group. Use Alerts to choose who gets each email. Send a test before widening the audience. Check the Mail.Send indicator on the job if delivery fails. To change the look, use the organization logo and <code>email-theme.css</code>.</p>`),
+      topic('Choose recipients','groups',`<p>Open <strong>Alerts</strong> to decide who gets email and when. An alert has a name, the jobs it covers (all of them, a kind, or picked ones), its people (Argus users and any email address) and when it sends: every run, only when something is found, or only on failure. A job can be in several alerts, so identity findings and routine reports can go to different people. Send a test before widening the audience. Check the Mail.Send indicator on the job if delivery fails. To change the look, use the organization logo and <code>email-theme.css</code>.</p>`),
       topic('Compare runs','history',`<p>Open a run in <strong>Activity</strong> to see the result and delivery status. Compare two runs of a job to see added, changed or removed rows. Download the run CSV for the rows the report found. A missing field can make a result uncertain.</p>
         <aside><strong>Unknown is not inactive.</strong> A missing sign-in date is a reason to check the source, not to remove an account.</aside>`),
     ]},
@@ -56,6 +53,26 @@ export const guides = [
       topic('Enforce and roll back','enforce',`<p>Changing the automation or raising its action limit requires a new audit. Deleting a policy keeps its run history and rollback records. When the plan looks right, confirm <strong>Enforce</strong>. Each action gets a before-and-after record, including skipped and failed ones. Use <strong>Roll back</strong> on the run to reverse what can be reversed.</p>
         <aside><strong>Not everything has an undo.</strong> Retiring an Intune device is irreversible. Irreversible actions only run on targets found by the last completed audit.</aside>`),
       topic('Solution packs','packs',`<p>Four solution packs cover 17 of the 18 automations:</p><ul><li>Zero-Trust &amp; Lockout Guardrails</li><li>Active Threat Containment</li><li>Lifecycle Hygiene &amp; FinOps Reclaim</li><li>User &amp; Device Lifecycle</li></ul><p>Ownerless M365 Group &amp; Team Custodian Assignment is available on its own. <a href="/catalog#automations">Compare the policies</a> before adding a pack.</p>`),
+    ]},
+  {slug:'drift', title:'Microsoft 365 configuration drift monitoring', name:'Drift', heading:'Know when a setting changes',
+    description:'Approve how your tenant is set up, then see every change to it, with who made it. Drift monitoring reads only and never undoes a change for you.',
+    sections:[
+      topic('What it watches','packs',`<p>A drift pack is a set of settings to watch. Pick the packs that match what you run.</p>
+        <dl class="pairs">
+          <dt>Identity core</dt><dd>Conditional Access, sign-in methods, tenant-wide authorization and guest settings, who holds the most powerful admin roles, and whether break-glass accounts are still excluded from Conditional Access.</dd>
+          <dt>Exchange mail security</dt><dd>Anti-phishing, anti-spam, malware, Safe Links, Safe Attachments, mail-flow rules, accepted and remote domains, and DKIM signing.</dd>
+          <dt>Intune endpoint security</dt><dd>Compliance gates, antivirus and attack surface reduction profiles, EDR onboarding and app protection policies.</dd>
+          <dt>Teams governance</dt><dd>External and guest access, meeting lobby and recording policies, and app permissions.</dd>
+          <dt>Purview compliance</dt><dd>Data loss prevention policies, sensitivity label publishing and protection alerts.</dd>
+          <dt>Purview retention policies</dt><dd>Retention policies. A separate pack, because it needs a role that can also make changes.</dd>
+        </dl>`),
+      topic('Set it up','setup',`<ol><li>Open <strong>Settings → Integrations → Drift Monitoring</strong>. Argus uses Microsoft’s Unified Tenant Configuration Management (UTCM) service and grants it read-only access in one step. The panel lists everything it grants. No PowerShell is needed.</li>
+        <li>In <strong>Catalog</strong>, choose a drift pack. Review the settings Argus reads, then select <strong>Approve &amp; start watching</strong>. What is set today becomes your approved normal.</li>
+        <li>Choose how often to check in <strong>Jobs → Drift</strong>: every 6 hours, Microsoft’s own schedule, or every 30 minutes.</li></ol>
+        <p>The Purview retention policies pack needs the Compliance Administrator role for UTCM. Grant it from that pack only if you need that coverage.</p>`),
+      topic('Review changes','review',`<p>Open <strong>Drift</strong> to see each change: the approved value, the current value and who made the change when Microsoft records it. Open changes also show on the Dashboard.</p>
+        <ul><li><strong>Approve as new normal</strong> when the change was expected.</li><li>Fix an unexpected change in Microsoft 365. Argus doesn’t undo it for you.</li></ul>`),
+      topic('What you need','licence',`<p>Microsoft Entra ID P1 or higher for the tenant. Each pack also needs the product it watches, such as Intune, Defender or Purview. When a licence or role is missing, Argus says which one instead of showing an empty result.</p>`),
     ]},
   {slug:'security', title:'Microsoft 365 permissions, consent and data security',name:'Security',heading:'Know what you’re granting',
     description:'Who can sign in, what Microsoft 365 permissions Argus uses and where your data goes.',
@@ -85,7 +102,7 @@ export const guides = [
         <li>Choose your <a href="/reporting#starter">starter checks</a>.</li></ol>
         <p>Open <strong>Jobs</strong> to confirm the schedule. A run that sends no email may be correct: check the delivery rule first.</p>`),
       topic('When mail goes quiet','mail',`<p>Open <strong>Activity</strong> to see report runs, automation runs and admin events. Filter, search or export to CSV.</p>
-        <ol><li>Check the job is active and the run finished. A muted run or an unmatched rule isn’t an error.</li><li>Check the sender, recipient group and any bounce on the delivery record.</li><li>Set admin contacts to get alerted when a job keeps failing.</li></ol>
+        <ol><li>Check the job is active and the run finished. A muted run or an unmatched rule isn’t an error.</li><li>Check the sender, the alerts that cover the job and any bounce on the delivery record.</li><li>Add an alert that sends only on failure, so someone hears when a job keeps failing.</li></ol>
         <p>Is Argus up? Run <code>docker compose ps</code>, or open <code>https://localhost:8100/api/health</code> on the host.</p>`),
       topic('Update safely','updates',`<p>Back up the database and master key first. A release notification is not permission to upgrade. Both <code>./install.sh update</code> and the portal require a supported version pair and a standard installation. On Linux, <code>./install.sh doctor</code> identifies failed checks.</p><p>On Linux with systemd, <code>./install.sh updater on</code> enables <strong>Update now</strong>. Review the target version, security notices and upgrade steps, including skipped releases. If the target or notes change, review them again. Approval expires after ten minutes. Each installation uses its own Compose project.</p><p><strong>Unsupported upgrade path?</strong> Rehearse in a separate installation. Verify local admin access and stop all writers before copying the database, sidecars and matching key. Check migration, sign-in, vault access and jobs on the isolated copy before switching. Never run two schedulers on the same database. Restoring an old snapshot loses subsequent changes.</p>`),
       topic('Back up','backups',`<p>Data lives in <code>./data</code>. Argus keeps seven daily snapshots in <code>./backups</code> and takes one before every migration. Argus checks backup integrity before rotation or recovery. Run history is kept for 90 days by default.</p>

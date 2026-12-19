@@ -2,6 +2,7 @@ import {topics} from './topics.js';
 export const routes = new Map([
   ['/reporting', 'reporting.html'],
   ['/automations', 'automations.html'],
+  ['/drift', 'drift.html'],
   ['/security', 'security.html'],
   ['/install', 'install.html'],
   ['/catalog', 'catalog.html'],

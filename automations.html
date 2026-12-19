@@ -39,6 +39,7 @@
     <nav id="nav-links" class="nav-links" aria-label="Primary">
       <a href="/reporting">Reporting</a>
       <a href="/automations" aria-current="page">Automations</a>
+      <a href="/drift">Drift</a>
       <a href="/security">Security</a>
       <a href="/catalog">Catalog</a>
       <details class="jump">
@@ -76,7 +77,7 @@
 <section id="enforce"><h2><a class="permalink" href="#enforce" aria-label="Link to Enforce and roll back" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Enforce and roll back</h2><p>Changing the automation or raising its action limit requires a new audit. Deleting a policy keeps its run history and rollback records. When the plan looks right, confirm <strong>Enforce</strong>. Each action gets a before-and-after record, including skipped and failed ones. Use <strong>Roll back</strong> on the run to reverse what can be reversed.</p>
         <aside><strong>Not everything has an undo.</strong> Retiring an Intune device is irreversible. Irreversible actions only run on targets found by the last completed audit.</aside></section>
 <section id="packs"><h2><a class="permalink" href="#packs" aria-label="Link to Solution packs" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Solution packs</h2><p>Four solution packs cover 17 of the 18 automations:</p><ul><li>Zero-Trust &amp; Lockout Guardrails</li><li>Active Threat Containment</li><li>Lifecycle Hygiene &amp; FinOps Reclaim</li><li>User &amp; Device Lifecycle</li></ul><p>Ownerless M365 Group &amp; Team Custodian Assignment is available on its own. <a href="/catalog#automations">Compare the policies</a> before adding a pack.</p></section>
-        <nav class="guide-next" aria-label="Next page"><a href="/">Home</a><a href="/security">Security <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></nav>
+        <nav class="guide-next" aria-label="Next page"><a href="/">Home</a><a href="/drift">Drift <svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a></nav>
       </div>
     </div>
   </main>
@@ -84,7 +85,7 @@
   <div class="wrap">
     <div class="foot-grid">
       <div><a href="/" aria-label="Argus home" class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><polygon points="9,4 27,4 25,9 7,9"/><polygon points="7,11 25,11 23,16 5,16"/><polygon points="5,18 23,18 21,23 3,23"/><polygon points="13,25 31,25 29,30 11,30" fill="#5279ef"/></svg>Argus</a><p>Self-hosted reporting and automation for Microsoft 365.</p><a href="https://www.griffin31.com/" class="partner">Brought to you by <img alt="Griffin31" src="/assets/griffin31-light.png" width="117" height="32"></a></div>
-      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
+      <nav aria-label="Product"><strong>Product</strong><a href="/reporting">Reporting</a><a href="/automations">Automations</a><a href="/drift">Drift</a><a href="/security">Security</a><a href="/catalog">Catalog</a></nav>
       <nav aria-label="Install and operate"><strong>Run it</strong><a href="/install">Install &amp; operate</a><a href="/install#backups">Backups</a><a href="/install#recovery">Account recovery</a><a href="/install#api">API</a></nav>
       <nav aria-label="Project"><strong>About</strong><a href="/why-argus">Why Argus?</a><a href="/changelog">Changelog</a><a href="/disclaimer">Disclaimer</a><a href="/disclaimer#license">MIT License</a></nav>
     </div>

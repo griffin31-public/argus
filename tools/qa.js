@@ -48,7 +48,7 @@ try {
       const heading = await page.locator('h1').innerText();
       const pattern = ({'/':/before they become incidents/, '/why-argus':/Why Argus/, '/disclaimer':/Disclaimer/, '/changelog':/Changelog/,
         '/install':/keep it running/, '/reporting':/right email/,
-        '/catalog':/^What needs attention\?$/, '/automations':/See the change/, '/security':/granting/})[path] || topics.find(t=>t.path===path)?.title;
+        '/catalog':/^What needs attention\?$/, '/automations':/See the change/, '/drift':/setting changes/, '/security':/granting/})[path] || topics.find(t=>t.path===path)?.title;
       assert(pattern);
       if (typeof pattern === 'string') assert.equal(heading,pattern);
       else assert.match(heading, pattern);
