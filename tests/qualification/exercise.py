@@ -54,8 +54,22 @@ def api(path, body=None):
 def peers():
     ids = run("docker", "ps", "-aq", "--no-trunc").split()
     rows = json.loads(run("docker", "inspect", *ids))
-    return sorted((row["Id"], row["Image"], row["State"]["StartedAt"], json.dumps(row["Mounts"]))
-                  for row in rows if row["Config"]["Labels"].get("com.docker.compose.project") != project)
+    # Docker returns mounts in arbitrary order. Compare every field, not the order.
+    result = {}
+    for row in rows:
+        owner = row["Config"]["Labels"].get("com.docker.compose.project")
+        if owner == project:
+            continue
+        mounts = sorted(json.dumps(m, sort_keys=True) for m in row["Mounts"])
+        marker = None
+        if owner and owner.startswith("q") and owner[1:].isdigit():
+            path = Path.cwd().parent / owner / "data/argus.db"
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as conn:
+                marker = conn.execute("select id from jobs where name=?", (owner,)).fetchone()
+                assert marker, owner
+        result[row["Id"]] = dict(image=row["Image"], started=row["State"]["StartedAt"],
+                                 running=row["State"]["Running"], mounts=mounts, marker=marker)
+    return result
 
 
 def records(path):
@@ -74,7 +88,11 @@ def records(path):
 
 def check(sha):
     assert run("git", "rev-parse", "HEAD") == sha == doctor()["runningCommit"]
-    assert peers() == before
+    current = peers()
+    assert current.keys() == before.keys(), "Peer container IDs changed"
+    for cid, expected in before.items():
+        for field, value in expected.items():
+            assert current[cid][field] == value, f"Peer {cid[:12]} changed: {field}"
     assert not Path("data/update/maintenance").exists()
     live = records(db)
     for table, rows in original.items():
