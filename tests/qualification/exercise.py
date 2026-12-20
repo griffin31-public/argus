@@ -1,0 +1,155 @@
+"""Run as the synthetic installation owner inside the qualification guest."""
+from contextlib import closing
+import hashlib
+import json
+import os
+from pathlib import Path
+import signal
+import socket
+import sqlite3
+import ssl
+import subprocess
+import sys
+import urllib.request
+
+source, target, port, mode = sys.argv[1:]
+project = "q" + port
+if (not __debug__ or os.getuid() != 1000 or not socket.gethostname().startswith("colima-argus-qa-")
+        or Path.cwd() != Path("/var/lib/argus-qa") / project):
+    sys.exit("Guest only")
+update = ["./install.sh", "update", "--yes"]
+state = Path(".argus-state")
+db = Path("data/argus.db")
+
+
+def run(*cmd):
+    return subprocess.check_output(cmd, text=True).strip()
+
+
+def doctor():
+    result = subprocess.run(["./install.sh", "doctor"], text=True, stdout=subprocess.PIPE)
+    print(result.stdout, flush=True)
+    assert result.returncode in (0, 2)
+    report = json.loads(result.stdout)
+    assert report["cliEligible"] and report["project"] == project
+    return report
+
+
+def container(*args):
+    return run("docker", "compose", "exec", "-T", "argus", *args)
+
+
+def api(path, body=None):
+    headers = {"Content-Type": "application/json"}
+    if path != "auth/login":
+        headers["Authorization"] = "Bearer " + container("bun", "run", "--silent", "auth:access-key")
+    request = urllib.request.Request("https://localhost:" + port + "/api/" + path,
+        headers=headers,
+        data=None if body is None else json.dumps(body).encode())
+    with urllib.request.urlopen(request, context=ssl.create_default_context(cafile="data/tls/cert.pem"),
+                                timeout=60) as response:
+        return json.load(response)["data"]
+
+
+def peers():
+    ids = run("docker", "ps", "-aq", "--no-trunc").split()
+    rows = json.loads(run("docker", "inspect", *ids))
+    return sorted((row["Id"], row["Image"], row["State"]["StartedAt"], json.dumps(row["Mounts"]))
+                  for row in rows if row["Config"]["Labels"].get("com.docker.compose.project") != project)
+
+
+def records(path):
+    with closing(sqlite3.connect("file:" + str(path) + "?mode=ro", uri=True)) as conn:
+        assert conn.execute("pragma integrity_check").fetchall() == [("ok",)]
+        assert not conn.execute("pragma foreign_key_check").fetchall()
+        # Our own login probe updates last_login_at. Compare every other original field.
+        rows = {}
+        for table in ("users", "jobs", "executions", "vault", "run_queue"):
+            query = conn.execute("select * from " + table)
+            names = [column[0] for column in query.description]
+            rows[table] = {tuple((k, v) for k, v in zip(names, row)
+                                 if (table, k) != ("users", "last_login_at")) for row in query}
+        return rows
+
+
+def check(sha):
+    assert run("git", "rev-parse", "HEAD") == sha == doctor()["runningCommit"]
+    assert peers() == before
+    assert not Path("data/update/maintenance").exists()
+    live = records(db)
+    for table, rows in original.items():
+        assert rows and rows <= live[table], table
+    for path, digest in backups.items():
+        assert hashlib.sha256(path.read_bytes()).digest() == digest
+    container("bun", "-e", vault + 'if(v.get("qualification")!==process.argv[1])process.exit(1)', project)
+    health = api("health")
+    assert health["build"]["commit"] == sha and health["db"]["connected"]
+    assert api("auth/login", dict(username="admin",
+        password=Path("secrets/argus_admin_password").read_text().strip()))["authenticated"]
+    print("Verified", sha, {k: len(v) for k, v in live.items()}, flush=True)
+
+
+def fault(kind):
+    # Subscribe before launch. No shell wrappers around git, docker or the updater.
+    import ctypes
+    import selectors
+    libc = ctypes.CDLL(None)
+    fd = libc.inotify_init1(os.O_CLOEXEC)
+    assert fd >= 0 and libc.inotify_add_watch(fd, b"data/update", 0x80) >= 0
+    with selectors.DefaultSelector() as events:
+        events.register(fd, selectors.EVENT_READ)
+        proc = subprocess.Popen(update, start_new_session=True)
+        try:
+            while events.select(180):
+                if b"update-status.json\0" not in os.read(fd, 65536):
+                    continue
+                phase = json.loads(Path("data/update/update-status.json").read_text())
+                if phase["state"] != "running":
+                    raise RuntimeError(phase["message"])
+                if kind == "interrupt" and phase["message"] == "build":
+                    os.killpg(proc.pid, signal.SIGKILL)
+                    assert proc.wait(timeout=10) == -signal.SIGKILL
+                    return
+                if kind == "health" and phase["message"] == "verify":
+                    cid = run("docker", "compose", "ps", "-q", "argus")
+                    assert run("docker", "inspect", "-f",
+                               '{{index .Config.Labels "org.opencontainers.image.revision"}}', cid) == target
+                    run("docker", "stop", "--time", "10", cid)
+                    assert proc.wait(timeout=330) == 2
+                    result = json.loads(Path("data/update/update-status.json").read_text())
+                    assert result["state"] == "rolled-back", result["message"]
+                    return
+            raise TimeoutError(kind)
+        finally:
+            os.close(fd)
+            if proc.poll() is None:
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+
+
+before = peers()
+initial = doctor()
+assert initial["branch"] == mode and initial["runningCommit"] == source
+vault = ('import {loadMasterKeyFile} from "./src/config/master-key-file";loadMasterKeyFile();'
+         'const {vaultService:v}=await import("./src/services/vault/vault");')
+container("bun", "-e", vault + 'v.set("qualification",process.argv[1])', project)
+job = api("jobs", dict(name=project, reportType="sign-in-anomalies", scheduleType="cron", cronExpression="* * * * *"))
+api("jobs/" + job["id"] + "/run", {})
+container("bun", "-e", 'import {createDbBackup} from "./src/services/db-backup";createDbBackup("manual")')
+backups = {path: hashlib.sha256(path.read_bytes()).digest() for path in Path("backups").glob("*manual.db")}
+assert backups
+original = records(db)
+check(source)
+fault("interrupt")
+check(source)
+subprocess.run(update, check=True, timeout=900)
+check(target)
+receipt = json.loads((state / "previous.json").read_text())["backup"]
+assert hashlib.sha256(Path(receipt["path"]).read_bytes()).hexdigest() == receipt["sha"]
+assert all(original[k] <= rows for k, rows in records(receipt["path"]).items())
+subprocess.run(["script", "-qec", "./install.sh rollback", "/dev/null"],
+               input="RESTORE " + source + "\n", text=True, check=True, timeout=360)
+check(source)
+fault("health")
+check(source)
+print(project, "CLI rehearsal passed; independent review required")
