@@ -1,0 +1,57 @@
+# Argus
+
+> Self-hosted Microsoft 365 reporting and automation. Argus runs in one Docker container on your own server, checks the tenant on a schedule and emails your team only when something needs attention. Open source, MIT licence. Maintained by Griffin31 (www.griffin31.com), which also builds a Microsoft 365 security posture platform.
+
+This file is written for coding assistants. If someone asked you to install Argus, follow "Install with Docker" from top to bottom on the machine you are working on, then report back as step 6 describes.
+
+## Install with Docker
+
+You are installing Argus for the person who sent you here. They sign in and choose their own admin password afterwards, so your work ends when Argus reports healthy and you have sent the report.
+
+1. Check the prerequisites. `docker info` must succeed (Docker installed and running), `docker compose version` must work (Compose v2), and Linux, Bash, `git`, `jq`, Bun, `openssl` and `curl` must exist. The image build needs about 2 GB of free memory. If anything is missing, stop and tell the user what to install.
+
+2. New installation only. If there is an existing installation, database, volume or key, stop. Work outside OneDrive, Dropbox and iCloud. Ask for the independently reviewed stable release TAG and full SHA. Use Bash with those variables set, and stop on any check failure. Run these checks as one block:
+
+```bash
+{{SOURCE}}
+)
+```
+
+   Continue in the new `argus` folder.
+
+3. Check that port 8100 is free. If it is taken, run `./install.sh --no-start`, set `PORT=<free port>` in `.env`, and use that port from here on.
+
+4. Run `./install.sh`. It is safe to re-run and keeps any existing master key. It creates `.env` and `secrets/argus_master_key`, builds the image from this checkout (a few minutes; nothing is pulled from a registry), starts the `argus` container, waits until Docker reports it healthy and prints the generated admin password. On Linux it may ask for sudo once, to give `data/`, `backups/` and the key file to the container user (uid 1000). If you cannot answer a sudo prompt, stop and ask the user to run that step.
+
+5. Verify. `curl -fsk https://localhost:8100/api/health` (with your port, if you changed it) must return `"status":"healthy"`. If it does not, read `docker compose logs --tail 100 argus` and fix what it shows.
+
+6. Report back with:
+   - the address: https://localhost:8100, or your port
+   - the username `admin` and how to find the password privately (never print it in chat; the user can run: `docker compose logs argus 2>&1 | grep "Admin password"`)
+   - that the browser warns about the self-signed certificate once
+   - a reminder to copy `secrets/argus_master_key` to a password manager off this server: it decrypts stored credentials and backups, and nothing can be recovered without it
+
+### Leave these to the user
+
+- Signing in. The user chooses their own admin password at first sign-in.
+- The secrets. Keep `.env` and `secrets/argus_master_key` on this machine only: no printing, committing or uploading them.
+- The master key. Use the one `install.sh` created; never generate a second one.
+
+## After installing
+
+- Argus listens on 127.0.0.1 only. To reach it from other machines, set `ARGUS_BIND=0.0.0.0` and the server's name or IP in `ARGUS_TLS_HOSTNAMES` in `.env`, then run `docker compose up -d`. Or keep it local and use an SSH tunnel: `ssh -L 8100:127.0.0.1:8100 you@server`.
+- Update: use `./install.sh doctor` first. `./install.sh update` and the optional portal updater require an explicitly qualified source and target. If not listed, stop. See [Upgrade safely](https://argus.griffin31.com/install#updates). Never use a fresh install on existing data.
+- Forgotten password: `docker compose exec argus bun run auth:reset-password <username>`
+
+## Docs
+
+- [Install and operate](https://argus.griffin31.com/install): requirements, Docker and Bun installs, first sign-in, backups, admin recovery
+- [Security](https://argus.griffin31.com/security): who can sign in, Microsoft 365 consent, the permissions each report and automation needs, where data goes
+- [Catalog](https://argus.griffin31.com/catalog): built-in reports, community reports and automations
+
+## Optional
+
+- [Reporting](https://argus.griffin31.com/reporting): schedules, delivery rules, recipients and run comparisons
+- [Automations](https://argus.griffin31.com/automations): Audit first, limits, Enforce and roll back, solution packs
+- [Changelog](https://argus.griffin31.com/changelog): release notes
+- [Argus and Griffin31](https://argus.griffin31.com/why-argus): the name, and who maintains Argus

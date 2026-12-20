@@ -2,21 +2,7 @@ import catalog from './catalog.json' with { type: 'json' };
 import {esc, icon} from './shell.js';
 
 import {topics} from './topics.js';
-const reports = catalog.reports.map(item=>({...item}));
-const automations = catalog.automations.map(item=>({...item}));
-// Keep the preview aligned with the reviewed plugin contracts in b7875db, not the newer YAML snapshot.
-const reviewedScopes = new Map([
-  ['license-utilization',['Organization.Read.All']],
-  ['stale-b2b-guest-cleanup',['User.ReadWrite.All','AuditLog.Read.All']],
-  ['stale-device-hygiene',['DeviceManagementManagedDevices.ReadWrite.All','DeviceManagementManagedDevices.PrivilegedOperations.All','Device.Read.All']],
-]);
-export const entriesById = new Map([...reports,...automations].map(item=>[item.id,item]));
-for (const topic of topics) {
-  const item = entriesById.get(topic.id);
-  if (!item) throw Error(`Unknown topic ${topic.id}`);
-  item.summary = topic.summary;
-  item.permissions = reviewedScopes.get(item.id) ?? item.permissions;
-}
+const {reports,automations} = catalog;
 const readScopes = [...new Set(reports.flatMap(r=>r.permissions || []))].sort();
 /** @param {{path: string}} item */
 const community = item => item.path.startsWith('community-reports/');
@@ -26,53 +12,68 @@ export const allScopes = [...new Set(automations.flatMap(a => a.permissions))].s
 /** @param {string[]} scopes */
 export const chips = scopes => `<ul class="scopes">${scopes.map(scope => `<li><code>${esc(scope)}</code></li>`).join('')}</ul>`;
 /**
- * @param {{id: string, title: string, summary: string, service?: string, category?: string, path?: string, riskLevel?: string, permissions?: string[], prerequisites?: string[], license?: string}} item
+ * @param {{id: string, title: string, summary: string, author?: string, service?: string, category?: string, path?: string, riskLevel?: string, permissions?: string[], prerequisites?: string[], license?: string}} item
  * @param {'action'|'report'} kind
  * @param {string} label
  */
 function entry(item, kind, label) {
   const guide = topics.find(t=>t.id===item.id);
+  if (!guide) throw Error(item.id);
   const needs = item.prerequisites?.join(' · ') || item.license;
-  // The closed row shows one sentence; the full summary and permissions appear when opened.
-  const line = item.summary.split(/(?<=[a-z0-9)]\.)\s/)[0];
-  const rest = item.summary.slice(line.length).trim();
-  const risk = item.riskLevel ? ` · ${esc(item.riskLevel)} risk` : '';
-  const metadata = [item.service, item.category].filter(Boolean).map(esc).join(' · ');
-  return `<details class="item" id="item-${item.id}" data-kind="${kind}">
-      <summary>${icon(kind)}<span class="item-name">${esc(item.title)}<small class="line">${esc(line)}</small></span><small>${label}</small></summary>
-      <div class="item-info">
-        ${metadata ? `<p class="meta">${metadata}${risk}</p>` : ''}
-        ${rest ? `<p>${esc(rest)}</p>` : ''}
-        ${needs ? `<p><strong>Requires:</strong> ${esc(needs)}</p>` : ''}
-        ${item.permissions ? chips(item.permissions) : ''}
-        <a href="${kind==='report' ? '/reporting#starter' : '/automations#audit'}">${kind==='report' ? 'Schedule a report' : 'Review a policy'} ${icon('arrow')}</a>
-        ${guide ? `<p><a href="${guide.path}">${esc(guide.title)} ${icon('arrow')}</a></p>` : ''}
-        <a class="item-link" href="#item-${item.id}" aria-label="Direct link to ${esc(item.title)}">Direct link</a>
-      </div>
-    </details>`;
+  const question = guide.explanation?.question;
+  const tag = item.author ? 'community' : kind==='action' ? 'automation' : item.category;
+  const glyph = kind==='action' ? 'action' : item.author ? 'mail' : tag==='security' ? 'lock' : tag==='identity' ? 'link' : 'report';
+  const category = item.category?.replaceAll('-',' ');
+  // The whole card opens the guide page, which holds the permissions and setup. Search still
+  // matches what used to sit behind the card's toggle (service, summary, requirements, permissions).
+  const search = [guide.explanation?.why, /licens/i.test(item.summary) ? 'licence licences' : '', item.service, category,
+    item.riskLevel, item.summary, needs, ...(item.permissions || [])].filter(Boolean).join(' ');
+  return `<article class="item" id="item-${item.id}" data-kind="${kind}" data-topic="${esc(tag)}" data-search="${esc(search)}"${item.author ? ' data-community="true"' : ''}>
+      <a class="row-title" href="${guide.path}">
+        <span class="card-body">
+          <span class="stamp">${icon(glyph)}<span class="source"><b>${label}</b><span>${item.author ? `by ${esc(item.author)}` : esc(category?.replace(/^./,c=>c.toUpperCase()))}</span></span></span>
+          <strong>${esc(question || item.title)}</strong>
+          <small class="line">${esc(question ? item.title : item.author ? item.summary : item.service)}</small>
+        </span>
+        <span class="read-guide">${kind==='report'?'Read report guide':'Review automation'}<span class="go">${icon('arrow')}</span></span>
+      </a>
+    </article>`;
 }
-const filters = [['all','All'], ['report','Reports'], ['action','Automations']];
+// Each filter shows how many entries it holds. Reports include the community reports.
+const filters = [['all','All',builtins.length+extras.length+automations.length], ['report','Reports',builtins.length+extras.length],
+  ['action','Automations',automations.length], ['community','Community',extras.length]];
+// Start with everyday decisions, then keep the remainder in source order.
+const first = ['mfa-registration','app-secrets-expiry','inactive-guest-users','license-utilization','device-compliance','risky-users'];
+const ordered = [...first.map(id=>builtins.find(r=>r.id===id)).filter(r=>r!==undefined), ...builtins.filter(r=>!first.includes(r.id))];
 const entries = [
-  ...builtins.map(r => entry(r,'report','Built-in report')),
-  ...extras.map(r => entry(r,'report','Community report')),
+  ...ordered.map(r => entry(r,'report','Official')),
+  ...extras.map(r => entry(r,'report','Community')),
   ...automations.map(a => entry(a,'action','Automation')),
 ];
 
 export const readPermissions = readScopes;
-export const inventory = `<main id="main">
+export const inventory = `<main id="main" class="directory">
   <section class="page-head"><div class="wrap">
-    <p class="eyebrow">Reference</p><h1>Reports &amp; automations</h1>
-    <p class="lede">${builtins.length} built-in reports, ${extras.length} community reports and ${automations.length} automations. Open an entry for licence requirements and Graph permissions.</p>
+    <svg class="signal" viewBox="0 0 560 180" fill="none" aria-hidden="true">
+      ${Array.from({length:18},(_,i)=>`<path d="M0 ${165-i*3} C190 ${202-i*6} 230 ${-40+i*9} 365 ${78+i*4} S530 ${106-i*5} 580 ${10+i*2}" stroke="currentColor"/>`).join('')}
+      <g stroke="currentColor"><circle cx="403" cy="74" r="60"/><circle cx="403" cy="74" r="49"/><circle cx="403" cy="74" r="38"/></g>
+      <circle cx="403" cy="74" r="9" fill="currentColor"/>
+    </svg>
+    <p class="eyebrow">Microsoft 365 · Catalog</p><h1>What needs attention?</h1>
+    <p class="lede">${builtins.length} official reports · ${extras.length} community · ${automations.length} automations</p>
+
   </div></section>
   <section class="section catalog-list" id="reports" aria-label="Catalog entries"><div class="wrap" id="automations">
       <div class="catalog-controls js-only">
-        <div class="filters" role="group" aria-label="Catalog type">${filters.map(([k,v])=>`<button class="filter" type="button" data-type="${k}" aria-pressed="${k==='all'}">${v}</button>`).join('')}</div>
-        <label class="search">${icon('search')}<span class="sr-only">Search catalog</span><input type="search" id="query" placeholder="Search catalog" autocomplete="off"></label>
+        <label class="search">${icon('search')}<span class="sr-only">Search catalog</span><input type="search" id="query" placeholder="Search MFA, guests, storage…" autocomplete="off" aria-keyshortcuts="/"><kbd class="key" aria-hidden="true">/</kbd></label>
+        <div class="filters" role="group" aria-label="Catalog type">${filters.map(([k,v,n])=>`<button class="filter" type="button" ${k==='community'?'id="community" ':''}data-type="${k}" aria-pressed="${k==='all'}">${v}<span class="count">${n}</span></button>`).join('')}</div>
       </div>
-      <div class="results js-only"><span id="result-count" role="status"></span><button type="button" id="reset" hidden>Clear filters</button></div>
+      <div class="results js-only"><span id="result-count" role="status"></span><button type="button" id="reset" hidden>Clear filters</button>
+        <div class="suggestions" role="group" aria-label="Quick searches"><span>Try</span>${['MFA','Guests','Storage','Sign-in'].map(term=>`<button type="button" data-term="${term}">${term}</button>`).join('')}</div></div>
       <div class="items" id="items">${entries.join('\n    ')}</div>
+      <a class="text-link" href="/reporting#community">Write your own community report ${icon('arrow')}</a>
       <div class="catalog-foot"><button id="more" class="btn js-only" type="button" aria-controls="items">Show more</button><a href="/security#permissions">Understand permissions</a></div>
     </div>
   </section>
-  <div class="wrap archive-note"><details><summary>Can’t find a report you used before?</summary><p>Existing jobs keep their old definitions. For new jobs, use Security Alerts Digest for DLP and the combined Microsoft 365 Groups and SharePoint Sites Activity report. Active Users Counts is no longer offered for new jobs.</p></details></div>
+  <div class="wrap archive-note"><details><summary>Why is a report missing?</summary><p>Argus explains removed reports in the job panel. You can review past runs, but you can’t restart a removed report. Choose a current report and create a new job.</p></details></div>
 </main>`;

@@ -5,7 +5,9 @@ import { routes, respond } from './site.js';
 import {topics} from './topics.js';
 const live = process.argv[2];
 /** @param {string} html */
-const allowInstallPrompt = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><');
+const allowGuideTerms = html => html.replaceAll('Create your own report with AI','').replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
+  .replace(/<section id="community">[\s\S]*?<\/section>/g, section =>
+    section.replace('git clone -b dev https://github.com/griffin31-public/argus.git','').replace('ask your agent to submit','').replaceAll('AI coding agent','').replaceAll('<code>dev</code>',''));
 const origin = live || 'http://127.0.0.1:8090';
 const local = new URL(origin);
 const ownAddresses = Object.values(networkInterfaces()).flat().map(n=>n?.address);
@@ -42,13 +44,13 @@ try {
       assert(response);
       assert.equal(response.status(),200);
       const source = await response.text();
-      assert(!/\b(?:ai|agents?|investigations?|dev|development)\b|--branch|ghcr\.io/i.test(allowInstallPrompt(source)),`stale content ${path}`);
+      assert(!/\b(?:ai|agents?|investigations?|dev|development)\b|--branch|ghcr\.io/i.test(allowGuideTerms(source)),`stale content ${path}`);
       assert.equal(await page.locator('a[href*="github.com"]').count(),0);
       assert(await page.locator('footer .partner').isVisible());
       const heading = await page.locator('h1').innerText();
       const pattern = ({'/':/before they become incidents/, '/why-argus':/Why Argus/, '/disclaimer':/Disclaimer/, '/changelog':/Changelog/,
         '/install':/keep it running/, '/reporting':/right email/,
-        '/catalog':/Reports & automations/, '/automations':/See the change/, '/security':/granting/})[path] || topics.find(t=>t.path===path)?.title;
+        '/catalog':/^What needs attention\?$/, '/automations':/See the change/, '/drift':/setting changes/, '/security':/granting/})[path] || topics.find(t=>t.path===path)?.title;
       assert(pattern);
       if (typeof pattern === 'string') assert.equal(heading,pattern);
       else assert.match(heading, pattern);
@@ -96,19 +98,35 @@ try {
       await page.setViewportSize({width,height:900});
       await page.goto(origin+'/');
       await page.locator('.steps a[href="/catalog#item-app-secrets-expiry"]').click();
-      await page.locator('#item-app-secrets-expiry[open] .item-info').waitFor({state:'visible'});
+      await page.locator('#item-app-secrets-expiry:target').waitFor({state:'visible'});
       await page.goto(origin+'/catalog');
       const count=()=>page.locator('.item:visible').count();
-      for(const [kind,total] of [['report',26],['action',19],['all',45]]) {
+      for(const [kind,total] of [['report',31],['action',18],['community',11],['all',49]]) {
         await page.locator(`[data-type="${kind}"]`).click();
         const more=page.locator('#more');
         for(let i=0;i<10&&await more.isVisible();i++) await more.click();
         assert.equal(await count(),total);
       }
+      assert(await page.locator('.filter').evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().height<50)), 'Wrapped filter label');
+      await page.locator('[data-term=MFA]').click();
+      await page.locator('#item-mfa-registration .row-title').click();
+      await page.getByRole('heading',{name:'What to do',exact:true}).waitFor();
+      assert.equal(await page.locator('.steps-list li').count(),3);
+      await page.goto(origin+'/catalog');
+      await page.goto(origin+'/');
+      await page.locator('#community a[href="/catalog#community"]').click();
+      await page.locator('[data-type=community][aria-pressed=true]').waitFor();
+      assert.equal(await count(),11);
+      await page.fill('#query','manager');
+      await page.locator('.item:visible .row-title').click();
+      assert.equal(new URL(page.url()).pathname,'/catalog/reports/users-without-manager');
+      await page.locator('.back').click();
+      await page.locator('#item-users-without-manager:target').waitFor({state:'visible'});
       await page.fill('#query','phone-mfa-reliance');
       assert.equal(await count(),1);
-      await page.locator('.item:visible summary').first().click();
-      assert(await page.locator('.item:visible .item-info').first().isVisible());
+      // A card has no toggle: the whole card is the link to its guide page.
+      assert.equal(await page.locator('.item:visible summary, .item:visible .peek').count(),0);
+      assert.match(await page.locator('.item:visible .row-title').getAttribute('href') || '',/\/phone-mfa-reliance$/);
       await page.fill('#query','no-such-argus-entry');
       assert.equal(await count(),0);
       await page.locator('#reset').click();
@@ -116,7 +134,7 @@ try {
       await page.goto(origin+'/catalog#automations');
       assert.equal(await page.locator('[data-type=action]').getAttribute('aria-pressed'),'true');
       await page.goto(origin+'/#item-phone-mfa-reliance');
-      await page.locator('#item-phone-mfa-reliance[open] .item-info').waitFor({state:'visible'});
+      await page.locator('#item-phone-mfa-reliance:target').waitFor({state:'visible'});
       await page.goto(origin+'/');
       assert(await page.locator('#hero-docker-panel').isVisible());
       assert(!await page.locator('#hero-bun-panel').isVisible());
@@ -134,7 +152,8 @@ try {
       assert(await page.locator('#hero-prompt-panel').isVisible());
       await page.keyboard.press('Home');
       assert.equal(await page.locator('#hero-docker-tab').getAttribute('aria-selected'),'true');
-      const llms = await page.request.get(origin+'/llms.txt');
+      const llms = await page.goto(origin+'/llms.txt');
+      assert(llms);
       assert.equal(llms.status(),200);
       assert((await llms.text()).startsWith('# Argus\n'));
       await page.goto(origin+'/install');
@@ -142,8 +161,15 @@ try {
       await page.waitForFunction(()=>Boolean(document.querySelector('#qs-docker-live')?.textContent));
       await page.locator('[data-copy="backup-cmd"]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#backup-cmd-live')?.textContent));
-      await page.goto(origin+'/changelog#v0-6-2');
-      await page.locator('#v0-6-2[open] .cl-body').waitFor({state:'visible'});
+      await page.goto(origin+'/reporting#community');
+      assert.equal(await page.locator('#community-clone').textContent(), 'git clone -b dev https://github.com/griffin31-public/argus.git');
+      await page.locator('[data-copy="community-clone"]').click();
+      await page.waitForFunction(()=>Boolean(document.querySelector('#community-clone-live')?.textContent));
+      assert.equal(await page.locator('#community-prompt').textContent(), 'Use the argus-community-report skill to create a report that finds users without a manager.');
+      await page.locator('[data-copy="community-prompt"]').click();
+      await page.waitForFunction(()=>Boolean(document.querySelector('#community-prompt-live')?.textContent));
+      await page.goto(origin+'/changelog#v0-8-0');
+      await page.locator('#v0-8-0[open] .cl-body').waitFor({state:'visible'});
       await page.goto(origin+'/disclaimer#privacy');
       await page.waitForFunction(()=>{const notice=document.getElementById('privacy');const header=document.querySelector('header');return notice && header && notice.getBoundingClientRect().top>=header.offsetHeight && notice.getBoundingClientRect().top<innerHeight;});
     }
@@ -187,7 +213,7 @@ try {
   assert(await page.locator('.hero-shot .for-light').isVisible());
   for (const key of ['docker','bun','prompt']) assert(await page.locator(`#hero-${key}`).isVisible(), `no-JS ${key}`);
   await page.goto(origin+'/catalog');
-  assert.equal(await page.locator('.item:visible').count(),45);
+  assert.equal(await page.locator('.item:visible').count(),49);
   await page.goto(origin+'/install');
   assert(await page.locator('#qs-docker').isVisible());
   await context.close();

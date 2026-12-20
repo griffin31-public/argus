@@ -3,6 +3,10 @@ import {esc} from './shell.js';
 // Summarize the three most recent releases for administrators. Do not republish obsolete setup instructions.
 const shown = 3;
 const highlightsByVersion = new Map([
+  ['0.9.0', 'Argus now watches for tenant drift against an approved baseline and ships eleven community reports. You can check a community report draft on live data and run it as a job. Sign-out, outbound requests and scheduling are more robust. Existing installations upgrade manually.'],
+  ['0.8.1', 'Jobs now explain why a report was removed rather than letting you start a run that will fail. The installer’s doctor command identifies the failed check.'],
+  ['0.8.0', 'Reports group repeated findings and suggest fixes. Some older reports and one automation were retired. Review affected jobs after upgrading. Backups are checked before recovery and each installation gets its own Compose project.'],
+  ['0.7.1', 'Updates now follow stable releases. Review changes across skipped releases and check security notices before updating.'],
   ['0.7.0', 'Argus now has a redesigned interface, centralized alerts and locally built Docker images. Before upgrading, back up your database and master key. Microsoft-only accounts need local access restored, Operators become Viewers, and custom email templates are removed.'],
   ['0.6.3', 'Updated the application framework, styling and validation dependencies, including a fix for excessive memory use in the validation library.'],
   ['0.6.2', 'The project moved to Griffin31. The sign-in screen gained clearer host commands and the database library was updated.'],

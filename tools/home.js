@@ -16,11 +16,11 @@ export const home = `<main id="main">
       <h1>Microsoft 365 problems in your inbox — <em>before they become incidents.</em></h1>
       <p class="lede">Argus checks your tenant on a schedule and emails your team only when something needs attention. Nothing needs a look? Go get coffee.</p>
       ${installTabs('hero')}
-      <p class="hero-note">Runs on your server <span aria-hidden="true">·</span> Emails only the groups you choose <span aria-hidden="true">·</span> <a href="/catalog">Browse the catalog</a></p>
+      <p class="hero-note">Runs on your server <span aria-hidden="true">·</span> Emails only the people your alerts name <span aria-hidden="true">·</span> <a href="/catalog">Browse the catalog</a></p>
       <figure class="hero-shot">
         <img class="for-light" src="/assets/argus-catalog-light.webp" width="2000" height="1150" fetchpriority="high" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
         <img class="for-dark" src="/assets/argus-catalog-dark.webp" width="2000" height="1150" loading="lazy" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
-        <figcaption>The Argus catalog on a fresh install. <a href="/changelog#v0-7-0">What’s new in v0.7.0</a></figcaption>
+        <figcaption>The Argus catalog on a fresh install. <a href="/changelog#v0-9-0">What’s new in v0.9.0</a></figcaption>
       </figure>
     </div>
   </section>
@@ -50,6 +50,17 @@ export const home = `<main id="main">
       ${promise('lock', 'Your tenant data stays on your server.',
     'Argus runs on your host. Run history stays in a local database and stored credentials are encrypted. Data leaves only through the email, webhooks and backups you configure.',
     '/security#privacy', 'What leaves the host')}
+      </div>
+    </div>
+  </section>
+  <section class="section community" id="community" aria-labelledby="community-h">
+    <div class="wrap" data-reveal>
+      <h2 id="community-h">Argus Community</h2>
+      <p class="lede">Which apps have no owner? Which devices stopped syncing? Explore checks written by Microsoft 365 admins, or share a report your team relies on.</p>
+      <img src="/assets/argus-community.webp" width="2400" height="1260" loading="lazy" alt="">
+      <div class="community-links">
+        <a class="btn" href="/catalog#community">Browse community reports ${icon('arrow')}</a>
+        <a class="btn" href="/reporting#community">Write your own</a>
       </div>
     </div>
   </section>

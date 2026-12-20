@@ -1,0 +1,105 @@
+/* Cards fill the width: one column on a phone, two on a tablet, three or four on a desktop.
+   The signal graphic is decorative, not tenant data. */
+.directory .page-head {position:relative; isolation:isolate; overflow:hidden; background:linear-gradient(116deg,hsl(var(--brand)),#193c80); color:white; padding:36px 0 62px}
+.directory .signal {position:absolute; right:-60px; top:0; width:min(62vw,820px); color:#75ddff; opacity:.48; z-index:-1; mask-image:linear-gradient(to right,transparent,#000)}
+.directory .eyebrow {color:#a2e6ff; margin:0 0 8px; font-family:var(--mono)}
+.directory h1 {font-size:clamp(32px,4vw,52px)}
+.directory .lede {margin:12px 0 0; font-size:17px; color:#e4edff}
+.directory .catalog-list {padding:0 0 16px}
+/* Search, then the type filters: stacked on a phone, one row on a desktop. */
+.directory .catalog-controls {position:relative; flex-direction:column; align-items:stretch; gap:12px; margin:-30px 0 0}
+@media (min-width:1200px) {
+  .directory .catalog-controls {flex-direction:row; align-items:center; flex-wrap:nowrap; gap:16px}
+  .directory .filters {flex:none}
+}
+.directory .search {flex:auto; padding:15px 18px; border-radius:16px; box-shadow:0 5px 16px #00184216; color:hsl(var(--link))}
+.directory .search input {font-size:17px; width:100%}
+.search .key {flex:none; font:500 12px/1 var(--mono); padding:5px 8px; border:1px solid hsl(var(--border)); border-radius:6px; color:hsl(var(--muted))}
+.search:focus-within .key {display:none}
+.directory .filters {display:flex; justify-content:flex-start; gap:4px}
+.directory .filter {border-radius:24px; padding-inline:16px}
+.filter .count {margin-left:8px; padding:1px 8px; border-radius:99px; background:hsl(var(--fg)/.08); font-size:13px; font-variant-numeric:tabular-nums}
+.filter[aria-pressed=true] .count {background:#ffffff33}
+/* Quick searches sit at the end of the results line. */
+.directory .results {flex-wrap:wrap}
+.suggestions {display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-left:auto; font-size:14px; color:hsl(var(--muted))}
+.suggestions button {color:hsl(var(--link)); min-height:32px; text-decoration:underline; text-underline-offset:4px; text-decoration-color:hsl(var(--link)/.38); font-weight:500; padding:0; background:none; border:none}
+.suggestions button:hover {text-decoration-color:currentColor}
+.directory .results {margin:14px 0; min-height:26px}
+.directory .items {display:grid; grid-template-columns:minmax(0,1fr); gap:18px; margin-bottom:18px}
+@media (min-width:680px) {.directory .items {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1000px) {.directory .items {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1280px) {.directory .items {grid-template-columns:repeat(4,minmax(0,1fr))}}
+.directory .item {--ink:var(--link); display:flex; flex-direction:column; border:1px solid hsl(var(--subtle)); background:hsl(var(--surface)); border-radius:18px; box-shadow:var(--shadow); overflow-wrap:anywhere}
+.directory [data-topic=security],.directory [data-topic=community] {--ink:var(--green)}
+.directory [data-topic=automation] {--ink:270 52% 43%}
+[data-mode=dark] .directory [data-topic=automation] {--ink:265 88% 82%}
+@media (prefers-color-scheme:dark) {
+  :root:not([data-mode=light]) .directory [data-topic=automation] {--ink:265 88% 82%}
+}
+.directory .item:target,.directory .item:focus-within,.directory .item:hover {border-color:hsl(var(--ink)/.65)}
+/* The whole card is one link to its guide page. Its action sits in a footer row under a divider,
+   level across a grid row, with an arrow tile that matches the card's icon tile. */
+.directory .row-title {flex:1; display:flex; flex-direction:column; border-radius:17px; color:hsl(var(--fg)); text-decoration:none}
+.directory .card-body {flex:1; display:block; padding:20px 22px 18px; border-radius:17px 17px 0 0; background:linear-gradient(116deg,hsl(var(--ink)/.065),transparent 75%)}
+.row-title strong {display:block; margin:12px 0 6px; font-size:clamp(19px,1.7vw,22px); line-height:1.25; letter-spacing:-.02em; text-wrap:pretty}
+.stamp,.read-guide,.byline {display:flex; align-items:center; flex-wrap:wrap; gap:8px}
+.stamp {font:500 13px/1.5 var(--mono); color:hsl(var(--ink)); text-transform:none}
+.directory .stamp {flex-wrap:nowrap; gap:10px}
+.directory .stamp .icon {flex:none}
+/* Who keeps it (Official, Community, Automation) above the category or the author. */
+.stamp .source {display:flex; flex-direction:column; min-width:0; line-height:1.35}
+.stamp .source b {font:600 13px/1.35 var(--sans); color:hsl(var(--fg))}
+.stamp .icon {width:32px; height:32px; padding:6px; border-radius:10px; background:hsl(var(--ink)/.11)}
+.directory .line {display:block; color:hsl(var(--muted)); font-size:16px; font-weight:400}
+.directory .read-guide {justify-content:space-between; flex-wrap:nowrap; min-height:54px; padding:0 14px 0 22px; border-top:1px solid hsl(var(--subtle)); font:500 15px/1.4 var(--sans); color:hsl(var(--secondary))}
+.read-guide .go {display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:10px; background:hsl(var(--ink)/.11); color:hsl(var(--ink))}
+.read-guide .go .icon {width:18px; height:18px}
+.row-title:is(:hover,:focus-visible) .read-guide {color:hsl(var(--ink))}
+.row-title:is(:hover,:focus-visible) .go {background:hsl(var(--ink)); color:hsl(var(--surface))}
+@media (prefers-reduced-motion:no-preference) {
+  .read-guide .go {transition:background-color .15s, color .15s}
+  .read-guide .go .icon {transition:transform .2s var(--ease)}
+  .row-title:hover .go .icon {transform:translateX(2px)}
+}
+.byline {font-size:14px; color:hsl(var(--muted))}
+.byline .badge {background:hsl(var(--link)/.09); color:hsl(var(--link)); font-size:14px; font-weight:600}
+.reference {background:linear-gradient(hsl(var(--link)/.075),transparent 380px)}
+.reference .steps-list ol {margin-top:18px}
+.reference .steps-list li {padding-bottom:16px; margin:0 0 16px; border-bottom:1px solid hsl(var(--subtle))}
+.reference .steps-list li:last-child {border:0; padding-bottom:0}
+.reference article {max-width:720px; padding-block:24px 84px; overflow-wrap:anywhere; line-height:1.65}
+.reference .back {display:inline-flex; align-items:center; min-height:44px; font-size:15px; margin-bottom:20px}
+.reference h1 {font-size:clamp(34px,4vw,52px); margin-top:14px}
+.reference .lede {font-size:19px; color:hsl(var(--secondary)); margin-top:14px}
+.reference h2 {font-size:clamp(25px,3vw,31px)}
+.reference h3 {font-size:19px}
+.reference section {margin-block:32px}
+.reference .reason,.reference .facts {padding:clamp(18px,3vw,28px); border-radius:var(--card); background:hsl(var(--surface)); border:1px solid hsl(var(--border))}
+.reference .reason {background:hsl(var(--link) / .06); border:0; border-inline-start:4px solid hsl(var(--link))}
+.reference .reason h2 {color:hsl(var(--link))}
+.reference .reason p {margin-top:10px}
+.reference .steps-list ol {list-style:none; counter-reset:step; padding:0}
+.steps-list li {position:relative; padding-inline-start:44px; margin-block:20px; counter-increment:step}
+.steps-list li::before {content:counter(step); position:absolute; inset-inline-start:0; top:0; border-radius:50%; width:30px; line-height:30px; text-align:center; background:hsl(var(--solid)); color:white; font-size:16px; font-weight:600}
+.reference dt {font-size:14px; color:hsl(var(--muted)); margin-top:18px}
+.reference dd {margin:0; font-weight:500}
+.reference dd::first-letter {text-transform:uppercase}
+.reference .facts h3 {margin-top:24px}
+.reference .facts .scopes {padding:0; margin:12px 0 18px}
+.reference .scopes li {margin:0}
+.scopes code {overflow-wrap:anywhere; white-space:normal}
+@media (max-width:540px) {
+  .directory .filter {font-size:14px; padding-inline:7px; flex:1 0 auto; white-space:nowrap}
+  .directory .card-body {padding:16px 18px}
+  .directory .read-guide {padding-left:18px}
+  .directory .page-head {padding:24px 0 48px}
+  .directory .signal {width:420px; right:-103px; opacity:.32}
+  .directory .lede {font-size:14px; margin-top:8px}
+  .directory .catalog-controls {gap:8px}
+  .directory .results {margin:8px 0}
+  .search .key, .filter .count {display:none}
+  .suggestions {margin-left:0}
+  .reference section {margin-block:24px}
+  .reference .back {margin-bottom:12px}
+}
