@@ -35,12 +35,14 @@ bun run scripts/release-notes.ts "$target" > "$lab/$target.md"
 tree=$(git write-tree)
 candidate=$(git commit-tree "$tree" -p "$previous" -m "Local qualification $target")
 echo "input=$base tree=$tree simulated-main=$candidate"
+bash tests/qualification/umask.sh "$candidate"
 # Transfer only inside this VM. The mirror initially advertises the source releases.
 git --git-dir="$mirror" fetch -q "$PWD" "$candidate"
 git --git-dir="$mirror" update-ref "refs/tags/$target" "$candidate" ""
 cd "$lab"
 docker run -d --name argus --network none oven/bun:1.4.5 tail -f /dev/null >/dev/null
 port=18100
+failures=0
 for source in "$@"; do
   for mode in main HEAD; do
     project=q${port}
@@ -66,8 +68,12 @@ for source in "$@"; do
     ./install.sh </dev/null > "$lab/$project-install.log" 2>&1 || { tail -15 "$lab/$project-install.log"; exit 1; }
     git --git-dir="$mirror" update-ref refs/heads/main "$candidate"
     echo "$target $*" > "$lab/published"
-    python3 "$lab/exercise.py" "$from" "$candidate" "$port" "$mode"
+    if ! python3 "$lab/exercise.py" "$from" "$candidate" "$port" "$mode"; then
+      echo "Failed rehearsal: $source ($mode)"
+      failures=$((failures+1))
+    fi
     cd "$lab"
     port=$((port+1))
   done
 done
+exit "$failures"
