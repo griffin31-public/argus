@@ -126,10 +126,10 @@ test('reporting omits the email editor section and navigation link', async () =>
 
 test('changelog shows current highlights and only the three most recent releases', async () => {
   const html = await read('changelog.html');
-  expect(await read('index.html')).toContain('/changelog#v0-8-1');
-  expect(html).toContain('<details id="v0-8-1" open>');
+  expect(await read('index.html')).toContain('/changelog#v0-9-0');
+  expect(html).toContain('<details id="v0-9-0" open>');
   expect(html).not.toContain('Coming next');
-  for (const id of ['highlights','v0-8-1','v0-8-0','v0-7-1']) expect(html.includes(`id="${id}"`), id).toBe(true);
+  for (const id of ['highlights','v0-9-0','v0-8-1','v0-8-0']) expect(html.includes(`id="${id}"`), id).toBe(true);
   expect(html.match(/<details id="v/g)).toHaveLength(3);
 });
 

@@ -168,8 +168,8 @@ try {
       assert.equal(await page.locator('#community-prompt').textContent(), 'Use the argus-community-report skill to create a report that finds users without a manager.');
       await page.locator('[data-copy="community-prompt"]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#community-prompt-live')?.textContent));
-      await page.goto(origin+'/changelog#v0-7-1');
-      await page.locator('#v0-7-1[open] .cl-body').waitFor({state:'visible'});
+      await page.goto(origin+'/changelog#v0-8-0');
+      await page.locator('#v0-8-0[open] .cl-body').waitFor({state:'visible'});
       await page.goto(origin+'/disclaimer#privacy');
       await page.waitForFunction(()=>{const notice=document.getElementById('privacy');const header=document.querySelector('header');return notice && header && notice.getBoundingClientRect().top>=header.offsetHeight && notice.getBoundingClientRect().top<innerHeight;});
     }

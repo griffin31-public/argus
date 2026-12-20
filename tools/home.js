@@ -20,7 +20,7 @@ export const home = `<main id="main">
       <figure class="hero-shot">
         <img class="for-light" src="/assets/argus-catalog-light.webp" width="2000" height="1150" fetchpriority="high" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
         <img class="for-dark" src="/assets/argus-catalog-dark.webp" width="2000" height="1150" loading="lazy" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
-        <figcaption>The Argus catalog on a fresh install. <a href="/changelog#v0-8-1">What’s new in v0.8.1</a></figcaption>
+        <figcaption>The Argus catalog on a fresh install. <a href="/changelog#v0-9-0">What’s new in v0.9.0</a></figcaption>
       </figure>
     </div>
   </section>

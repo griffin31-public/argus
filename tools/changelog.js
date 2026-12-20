@@ -3,6 +3,7 @@ import {esc} from './shell.js';
 // Summarize the three most recent releases for administrators. Do not republish obsolete setup instructions.
 const shown = 3;
 const highlightsByVersion = new Map([
+  ['0.9.0', 'Argus now watches for tenant drift against an approved baseline and ships eleven community reports. You can check a community report draft on live data and run it as a job. Sign-out, outbound requests and scheduling are more robust. Existing installations upgrade manually.'],
   ['0.8.1', 'Jobs now explain why a report was removed rather than letting you start a run that will fail. The installer’s doctor command identifies the failed check.'],
   ['0.8.0', 'Reports group repeated findings and suggest fixes. Some older reports and one automation were retired. Review affected jobs after upgrading. Backups are checked before recovery and each installation gets its own Compose project.'],
   ['0.7.1', 'Updates now follow stable releases. Review changes across skipped releases and check security notices before updating.'],
