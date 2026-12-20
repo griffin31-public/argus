@@ -90,6 +90,7 @@ test('the homepage asks for one install action and ends on the app’s brand pan
     'Nothing needs a look? Go get coffee.','Keep an eye on Microsoft 365. Not on another cloud vendor.','Less clicking, more coffee',
     'Fix it in bulk: dry run first, undo after.','Email only when something actually changed.','Your tenant data stays on your server.',
     'href="/catalog#item-app-secrets-expiry"','href="/catalog#item-risky-users"']) expect(main.includes(text),text).toBe(true);
+  expect(main).toMatch(/id="trust"[\s\S]*id="community"[\s\S]*href="\/catalog#community"[\s\S]*href="\/reporting#community"[\s\S]*id="closing"/);
   expect(main.match(/coffee|kettle|caffeine/gi)).toHaveLength(2);
   // Install appears once on the page body: the tabs. The header button and footer column link to the guide.
   expect(main.match(/href="\/install/g)).toBeNull();
@@ -151,9 +152,9 @@ test('all shipped IDs are present once; retired reports do not enter the explore
   const ids = [...html.matchAll(/<article class="item" id="item-([^"]+)"/g)].map(m => m[1]);
   const expected = [...catalog.reports,...catalog.automations].map(i=>i.id);
   expect(ids.sort()).toEqual(expected.sort());
-  expect(new Set(ids).size).toBe(40);
-  expect(html.match(/<small class="line">/g)).toHaveLength(40);
-  expect(catalog.reports.filter(i=>i.path.startsWith('community-reports/'))).toHaveLength(2);
+  expect(new Set(ids).size).toBe(49);
+  expect(html.match(/<small class="line">/g)).toHaveLength(49);
+  expect(catalog.reports.filter(i=>i.path.startsWith('community-reports/'))).toHaveLength(11);
   expect(topics.map(t=>t.id).sort()).toEqual(expected.sort());
   expect(html).toContain('data-type="community"');
   const index = await read('llms.txt');
@@ -265,7 +266,7 @@ test('motion reuses the app keyframes, animates only transform and opacity, and 
   expect(js).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
   expect(js).toContain("if (!still.matches && 'IntersectionObserver' in window)");
   const html = (await render())['index.html'];
-  expect(html.match(/data-reveal/g)).toHaveLength(4);
+  expect(html.match(/data-reveal/g)).toHaveLength(5);
   expect(html.split('id="how"')[0].includes('data-reveal')).toBe(false);
   // Light: no libraries, and the shared stylesheet and script stay small.
   expect(css.length + js.length).toBeLessThan(40_000);

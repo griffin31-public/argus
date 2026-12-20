@@ -99,7 +99,7 @@ try {
       await page.locator('#item-app-secrets-expiry:target').waitFor({state:'visible'});
       await page.goto(origin+'/catalog');
       const count=()=>page.locator('.item:visible').count();
-      for(const [kind,total] of [['report',22],['action',18],['community',2],['all',40]]) {
+      for(const [kind,total] of [['report',31],['action',18],['community',11],['all',49]]) {
         await page.locator(`[data-type="${kind}"]`).click();
         const more=page.locator('#more');
         for(let i=0;i<10&&await more.isVisible();i++) await more.click();
@@ -111,7 +111,10 @@ try {
       await page.getByRole('heading',{name:'What to do',exact:true}).waitFor();
       assert.equal(await page.locator('.steps-list li').count(),3);
       await page.goto(origin+'/catalog');
-      await page.locator('[data-type=community]').click();
+      await page.goto(origin+'/');
+      await page.locator('#community a[href="/catalog#community"]').click();
+      await page.locator('[data-type=community][aria-pressed=true]').waitFor();
+      assert.equal(await count(),11);
       await page.fill('#query','manager');
       await page.locator('.item:visible .row-title').click();
       assert.equal(new URL(page.url()).pathname,'/catalog/reports/users-without-manager');
@@ -201,7 +204,7 @@ try {
   assert(await page.locator('.hero-shot .for-light').isVisible());
   for (const key of ['docker','bun','prompt']) assert(await page.locator(`#hero-${key}`).isVisible(), `no-JS ${key}`);
   await page.goto(origin+'/catalog');
-  assert.equal(await page.locator('.item:visible').count(),40);
+  assert.equal(await page.locator('.item:visible').count(),49);
   await page.goto(origin+'/install');
   assert(await page.locator('#qs-docker').isVisible());
   await context.close();

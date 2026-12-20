@@ -221,8 +221,8 @@
       if (/^item-[a-z0-9-]+$/.test(id)) { location.replace('/catalog#' + id); return; }
       if (/^qs[1-3]$/.test(id)) { location.replace('/install#' + (id === 'qs1' ? 'quick-start' : id)); return; }
     }
-    if (id === 'automations' && query) {
-      type = 'action'; query.value = ''; filter();
+    if ((id === 'automations' || id === 'community') && query) {
+      type = id === 'community' ? 'community' : 'action'; query.value = ''; filter();
     }
     document.querySelectorAll('.rail a').forEach(link => {
       if (link.getAttribute('href') === location.hash) link.setAttribute('aria-current', 'location');

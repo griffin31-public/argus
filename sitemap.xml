@@ -21,19 +21,26 @@
   <url><loc>https://argus.griffin31.com/catalog/automations/stale-device-hygiene</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/automations/tenant-authorization-policy-guardrail</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/automations/unsupported-os-lifecycle</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/app-consent-grants</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/app-registrations-without-owner</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/app-secrets-expiry</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/audit-log-summary</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/conditional-access-failures</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/conditional-access-not-enforced</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/device-compliance</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/dormant-licensed-users</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/groups-and-sites-activity</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/guest-invitations-pending</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/guests-invited-last-7-days</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/high-severity-alerts-still-open</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/inactive-guest-users</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/intune-devices-not-syncing</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/license-utilization</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/mailbox-quota</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/mfa-registration</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/onedrive-usage</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/phone-mfa-reliance</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/pim-role-activations</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/provisioning-summary</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/risk-detections</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/risky-service-principals</loc></url>
@@ -42,6 +49,8 @@
   <url><loc>https://argus.griffin31.com/catalog/reports/security-alerts-digest</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/sign-in-anomalies</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/sp-sign-ins</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/stale-entra-devices</loc></url>
+  <url><loc>https://argus.griffin31.com/catalog/reports/too-many-global-admins</loc></url>
   <url><loc>https://argus.griffin31.com/catalog/reports/users-without-manager</loc></url>
   <url><loc>https://argus.griffin31.com/changelog</loc></url>
   <url><loc>https://argus.griffin31.com/disclaimer</loc></url>

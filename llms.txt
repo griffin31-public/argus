@@ -72,7 +72,16 @@ bun --no-env-file scripts/updater/resolve.ts | jq -e --arg t "$TAG" --arg s "$SH
 
 ## Catalog guides
 
+- [App consents granted in the last 7 days](https://argus.griffin31.com/catalog/reports/app-consent-grants)
+- [App registrations without an owner](https://argus.griffin31.com/catalog/reports/app-registrations-without-owner)
+- [Conditional Access policies that aren't enforced](https://argus.griffin31.com/catalog/reports/conditional-access-not-enforced)
+- [Guest invitations not accepted after 30 days](https://argus.griffin31.com/catalog/reports/guest-invitations-pending)
 - [Guest accounts created in the last 7 days](https://argus.griffin31.com/catalog/reports/guests-invited-last-7-days)
+- [High-severity security alerts still open after 7 days](https://argus.griffin31.com/catalog/reports/high-severity-alerts-still-open)
+- [Intune devices that haven't synced for 30 days](https://argus.griffin31.com/catalog/reports/intune-devices-not-syncing)
+- [PIM role activations and their justification](https://argus.griffin31.com/catalog/reports/pim-role-activations)
+- [Devices with no sign-in for 90 days](https://argus.griffin31.com/catalog/reports/stale-entra-devices)
+- [More than four Global Administrators](https://argus.griffin31.com/catalog/reports/too-many-global-admins)
 - [Users without a manager](https://argus.griffin31.com/catalog/reports/users-without-manager)
 - [Entra app secret and certificate expiry report](https://argus.griffin31.com/catalog/reports/app-secrets-expiry)
 - [Entra Directory Audit Summary](https://argus.griffin31.com/catalog/reports/audit-log-summary)

@@ -66,6 +66,10 @@ code {font-size:.88em}
 :where(p,li) code {background:hsl(var(--raised)); padding:.06em .24em; border-radius:4px}
 .wrap {width:min(1160px, 100% - 2 * var(--gutter)); margin-inline:auto}
 .section {padding-block:clamp(56px, 7vw, 96px); border-top:1px solid hsl(var(--subtle))}
+.community {text-align:center}
+.community .lede {margin-inline:auto}
+.community img {display:block; width:min(100%, 860px); height:auto; margin:28px auto; border-radius:var(--control)}
+.community-links {display:flex; flex-wrap:wrap; justify-content:center; gap:12px}
 .alt {background:hsl(var(--bg))}
 .eyebrow,.kicker {font-size:12px; line-height:1.5; text-transform:uppercase; letter-spacing:.095em; font-weight:500; color:hsl(var(--link)); margin-bottom:14px}
 .lede {font-size:clamp(18px, 1.5vw, 21px); line-height:1.55; margin-top:18px; max-width:63ch}

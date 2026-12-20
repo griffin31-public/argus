@@ -53,6 +53,17 @@ export const home = `<main id="main">
       </div>
     </div>
   </section>
+  <section class="section community" id="community" aria-labelledby="community-h">
+    <div class="wrap" data-reveal>
+      <h2 id="community-h">Argus Community</h2>
+      <p class="lede">Which apps have no owner? Which devices stopped syncing? Explore checks written by Microsoft 365 admins, or share a report your team relies on.</p>
+      <img src="/assets/argus-community.webp" width="2400" height="1260" loading="lazy" alt="">
+      <div class="community-links">
+        <a class="btn" href="/catalog#community">Browse community reports ${icon('arrow')}</a>
+        <a class="btn" href="/reporting#community">Write your own</a>
+      </div>
+    </div>
+  </section>
   <section class="brand-panel" id="closing" aria-labelledby="final-h">
     ${mark('panel-mark', true, 'data-reveal')}
     <div class="wrap" data-reveal>

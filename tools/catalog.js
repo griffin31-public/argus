@@ -66,7 +66,7 @@ export const inventory = `<main id="main" class="directory">
   <section class="section catalog-list" id="reports" aria-label="Catalog entries"><div class="wrap" id="automations">
       <div class="catalog-controls js-only">
         <label class="search">${icon('search')}<span class="sr-only">Search catalog</span><input type="search" id="query" placeholder="Search MFA, guests, storage…" autocomplete="off" aria-keyshortcuts="/"><kbd class="key" aria-hidden="true">/</kbd></label>
-        <div class="filters" role="group" aria-label="Catalog type">${filters.map(([k,v,n])=>`<button class="filter" type="button" data-type="${k}" aria-pressed="${k==='all'}">${v}<span class="count">${n}</span></button>`).join('')}</div>
+        <div class="filters" role="group" aria-label="Catalog type">${filters.map(([k,v,n])=>`<button class="filter" type="button" ${k==='community'?'id="community" ':''}data-type="${k}" aria-pressed="${k==='all'}">${v}<span class="count">${n}</span></button>`).join('')}</div>
       </div>
       <div class="results js-only"><span id="result-count" role="status"></span><button type="button" id="reset" hidden>Clear filters</button>
         <div class="suggestions" role="group" aria-label="Quick searches"><span>Try</span>${['MFA','Guests','Storage','Sign-in'].map(term=>`<button type="button" data-term="${term}">${term}</button>`).join('')}</div></div>

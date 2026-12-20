@@ -1,6 +1,90 @@
 {
-  "ref": "248f335a8290a67d73529c422b043995b4a70de6",
+  "ref": "721cbed43325d4be05bc26d7bb751bed8d3a6634",
   "reports": [
+    {
+      "id": "app-consent-grants",
+      "path": "community-reports/app-consent-grants.yaml",
+      "title": "App consents granted in the last 7 days",
+      "summary": "Lists every consent given to an application in the last 7 days, by a user or an admin, so someone checks each app is expected before it keeps reading company data.",
+      "category": "security",
+      "service": "Entra ID",
+      "permissions": [
+        "AuditLog.Read.All"
+      ],
+      "license": "Microsoft Entra ID Free",
+      "schedule": "daily",
+      "severity": "high",
+      "author": "@argus-maintainers",
+      "guide": {
+        "What it finds": "Every time a user or an admin gave an application permission to company data in the last 7 days, with who gave it and when. The app's name isn't a column yet; open the entry in the audit log to see which app it was and what it can read.",
+        "Why it matters": "Consent phishing tricks a user into approving a malicious app. The app then reads mail and files through Microsoft Graph with a token that survives password resets and MFA, because no password is involved. A new consent is the earliest sign of this, and also of shadow IT: tools that hold company data nobody approved.",
+        "How to fix": "1. Open each entry in the Microsoft Entra admin center → **Monitoring & health** → **Audit logs**, filtered on **Activity: Consent to application**, to see the app and the permissions.\n2. Ask the person whether they meant to approve that app. A known business app needs no action.\n3. For an app nobody recognises, open **Enterprise applications** → the app → **Properties**, set **Enabled for users to sign in?** to **No**, then review **Permissions** and remove the grants. Check the person's mailbox for new inbox rules and reset their password if they entered it on a strange page.\n4. To stop this coming back, set **Enterprise applications** → **Consent and permissions** → **User consent settings** to allow consent only for verified publishers and low-risk permissions, and turn on the **Admin consent workflow** so users can ask instead.",
+        "Notes": "- Uses `AuditLog.Read.All`, which the Argus Reporting app already has.\n- Works with any Entra ID licence. Audit logs are kept for 7 days on Entra ID Free and 30 days on P1/P2, so run it at least weekly."
+      }
+    },
+    {
+      "id": "app-registrations-without-owner",
+      "path": "community-reports/app-registrations-without-owner.yaml",
+      "title": "App registrations without an owner",
+      "summary": "Lists app registrations that have no owner, so each one gets a person responsible for its secrets and permissions, or is removed.",
+      "category": "security",
+      "service": "Entra ID",
+      "permissions": [
+        "Application.Read.All"
+      ],
+      "license": "Microsoft Entra ID Free",
+      "schedule": "weekly",
+      "severity": "low",
+      "author": "@argus-maintainers",
+      "guide": {
+        "What it finds": "App registrations in Microsoft Entra ID that have no owner set.",
+        "Why it matters": "An app registration can hold client secrets, certificates and powerful API permissions. When nobody owns it, nobody renews its secrets before they expire, nobody notices when its permissions grow, and nobody deletes it when the project ends. Unowned apps with old secrets are a common way attackers keep quiet access to a tenant.",
+        "How to fix": "1. Find out who uses the app: check its **Sign-in logs** (service principal sign-ins), its name, and who created it in **Audit logs**.\n2. In the Microsoft Entra admin center → **App registrations** → app → **Owners**, add at least two owners, so the app isn't orphaned when one person leaves.\n3. If nobody uses the app, remove its secrets in **Certificates & secrets** and delete it. A deleted app can be restored for 30 days from **App registrations** → **Deleted applications**.",
+        "Notes": "- Uses `Application.Read.All`, which the Argus Reporting app already has.\n- Works with any Entra ID licence."
+      }
+    },
+    {
+      "id": "conditional-access-not-enforced",
+      "path": "community-reports/conditional-access-not-enforced.yaml",
+      "title": "Conditional Access policies that aren't enforced",
+      "summary": "Lists Conditional Access policies that are off or only in report-only mode, so someone decides whether each should be turned on or deleted.",
+      "category": "security",
+      "service": "Conditional Access",
+      "permissions": [
+        "Policy.Read.ConditionalAccess"
+      ],
+      "license": "Microsoft Entra ID P1",
+      "schedule": "weekly",
+      "severity": "medium",
+      "author": "@argus-maintainers",
+      "guide": {
+        "What it finds": "Conditional Access policies whose state is **Off** or **Report-only**, with when each was last changed. Enforced policies are left out. Argus sends it when the list changes.",
+        "Why it matters": "Report-only mode is meant for a short test before a policy goes live, but policies often stay there for months, so the protection everyone thinks is on (blocking legacy sign-ins, MFA for admins) never applies. A policy turned off during an incident and never turned back on is the same gap. Each one is a hole that looks covered in the policy list.",
+        "How to fix": "1. Open each policy in the Microsoft Entra admin center → **Protection** → **Conditional Access** → **Policies**.\n2. For a report-only policy, check its impact first: **Monitoring & health** → **Sign-in logs**, the **Report-only** tab of a few sign-ins, or the **Conditional Access insights and reporting** workbook. If it would only block what it should, set **Enable policy** to **On**.\n3. Before turning on a policy that blocks access, make sure your emergency access accounts are excluded, so a mistake can't lock everyone out.\n4. Delete policies nobody needs any more, so the list shows only what is meant to apply.",
+        "Notes": "- Uses `Policy.Read.ConditionalAccess`, which the Argus Reporting app already has.\n- Conditional Access needs Microsoft Entra ID P1 or higher."
+      }
+    },
+    {
+      "id": "guest-invitations-pending",
+      "path": "community-reports/guest-invitations-pending.yaml",
+      "title": "Guest invitations not accepted after 30 days",
+      "summary": "Lists guest accounts whose invitation is still pending more than 30 days after it was sent, so someone resends it or removes the guest.",
+      "category": "identity",
+      "service": "Entra ID",
+      "permissions": [
+        "User.Read.All"
+      ],
+      "license": "Microsoft Entra ID Free",
+      "schedule": "weekly",
+      "severity": "low",
+      "author": "@argus-maintainers",
+      "guide": {
+        "What it finds": "Guest accounts whose invitation was sent more than 30 days ago and still hasn't been accepted.",
+        "Why it matters": "A pending guest is an account in your directory that already sits in groups, Teams and SharePoint sites, waiting for anyone who gets hold of the invitation link. Invitations that nobody accepted after a month usually mean the project ended, the address was wrong or the person went elsewhere. Left alone, they clutter guest reviews and keep access paths open.",
+        "How to fix": "1. Ask the person who invited the guest (check **Audit logs** → **Activity: Invite external user**) whether the guest is still needed.\n2. If yes, resend the invitation in the Microsoft Entra admin center → **Users** → guest → **Overview** → **B2B invitation** → **Resend invitation**, and check the email address is right.\n3. If not, delete the guest in **Users** → select the guest → **Delete**. A deleted user can be restored for 30 days.",
+        "Notes": "- Uses `User.Read.All`, which the Argus Reporting app already has.\n- Works with any Entra ID licence."
+      }
+    },
     {
       "id": "guests-invited-last-7-days",
       "path": "community-reports/guests-invited-last-7-days.yaml",
@@ -20,6 +104,111 @@
         "Why it matters": "Every guest is an outside identity that can reach Teams, SharePoint and apps you share. Guests are often invited ad hoc by any user. A weekly look catches invitations nobody expected, typos in an email address, and guests invited to the wrong team before they gain access to data.",
         "How to fix": "1. Open each guest in the Microsoft Entra admin center → **Users** and check who invited them (**Audit logs**, activity *Invite external user*).\n2. If the guest is not expected, delete the account or block sign-in.\n3. To limit who can invite guests, go to **External Identities** → **External collaboration settings** and set *Guest invite settings* to admins or specific roles only.\n4. Use access reviews for guests so access ends when the work ends.",
         "Notes": "- Uses `User.Read.All`, which the Argus Reporting app already has.\n- Works with any Entra ID licence (Free included)."
+      }
+    },
+    {
+      "id": "high-severity-alerts-still-open",
+      "path": "community-reports/high-severity-alerts-still-open.yaml",
+      "title": "High-severity security alerts still open after 7 days",
+      "summary": "Lists high-severity Microsoft Defender alerts that are more than 7 days old and still not resolved, so the security team assigns and closes each one.",
+      "category": "security",
+      "service": "Defender",
+      "permissions": [
+        "SecurityAlert.Read.All"
+      ],
+      "license": "Microsoft Defender XDR (an onboarded product that sends alerts to Defender)",
+      "schedule": "daily",
+      "severity": "high",
+      "author": "@RohiRIK",
+      "guide": {
+        "What it finds": "High-severity alerts in Microsoft Defender that were created more than 7 days ago and are still New or In progress, with their source, owner and a link to each alert. When no high-severity alert has been open for more than 7 days, Argus sends nothing.",
+        "Why it matters": "The Security Alerts Digest only shows alerts created in the last 7 days. A high-severity alert that nobody handles in its first week drops out of that view and is easy to forget, while the attacker it points to may still be active. Old, open high-severity alerts are often the ones that turn into incidents.",
+        "How to fix": "1. Open the alert from the **Link** column, or go to the Microsoft Defender portal → **Incidents & alerts** → **Alerts** and filter on severity *High* and status *New* or *In progress*.\n2. Assign the alert to an analyst (**Manage alert** → **Assign to**).\n3. Investigate it. If it's a real threat, respond and then set the status to *Resolved* with the classification *True positive*.\n4. If it isn't a threat, resolve it as *False positive* or *Informational, expected activity*, and tune the detection or add a suppression rule so it doesn't come back.",
+        "Notes": "- Uses `SecurityAlert.Read.All`, which the Argus Reporting app already has.\n- Needs at least one Microsoft Defender product that sends alerts to the Defender portal. Microsoft Sentinel alerts show only when Sentinel is onboarded to the Defender portal.\n- Graph keeps alerts only as long as your Defender retention allows, so very old alerts may no longer appear."
+      }
+    },
+    {
+      "id": "intune-devices-not-syncing",
+      "path": "community-reports/intune-devices-not-syncing.yaml",
+      "title": "Intune devices that haven't synced for 30 days",
+      "summary": "Lists Intune-managed devices that haven't checked in for 30 days, so someone finds out whether each one is lost, broken or retired before its compliance state goes stale.",
+      "category": "infrastructure",
+      "service": "Intune",
+      "permissions": [
+        "DeviceManagementManagedDevices.Read.All"
+      ],
+      "license": "Microsoft Intune Plan 1",
+      "schedule": "weekly",
+      "severity": "low",
+      "author": "@argus-maintainers",
+      "guide": {
+        "What it finds": "Devices managed by Microsoft Intune whose last check-in was more than 30 days ago, with the user, the operating system and the last compliance state Intune knows.",
+        "Why it matters": "A device that doesn't sync gets no new policies, updates or app changes, and its compliance state is frozen at whatever it was last time. A device that was \"compliant\" two months ago may still pass Conditional Access checks even if it's now lost, broken or wiped. Devices that never come back also count against licences and make device reports wrong.",
+        "How to fix": "1. Ask the user whether the device is still in use. If it is, have them open the Company Portal app and choose **Check status** or **Sync**, or start a sync from the Intune admin center → **Devices** → device → **Sync**.\n2. If the device is gone, in the Intune admin center → **Devices** → device, choose **Retire** (removes company data) or **Wipe** for a lost company-owned device.\n3. To clean up automatically, set **Devices** → **Device clean-up rules** to remove devices that haven't checked in for the number of days you choose.",
+        "Notes": "- Uses `DeviceManagementManagedDevices.Read.All`, which the Argus Reporting app already has.\n- Needs Microsoft Intune."
+      }
+    },
+    {
+      "id": "pim-role-activations",
+      "path": "community-reports/pim-role-activations.yaml",
+      "title": "PIM role activations and their justification",
+      "summary": "Lists every Privileged Identity Management role activation in the last 7 days with the reason the person typed, so someone checks that each activation had a real reason.",
+      "category": "security",
+      "service": "Entra ID",
+      "permissions": [
+        "AuditLog.Read.All"
+      ],
+      "license": "Microsoft Entra ID P2",
+      "schedule": "weekly",
+      "severity": "medium",
+      "author": "@argus-maintainers",
+      "guide": {
+        "What it finds": "Every Microsoft Entra admin role activation done through Microsoft Entra Privileged Identity Management (PIM) in the last 7 days: when it happened, who activated, and the justification they typed. The role name isn't a column yet; open the entry in the audit log to see which role it was.",
+        "Why it matters": "PIM only works if people activate a role for a real reason. Justifications like \"test\", \".\" or \"admin\" mean nobody is reading them, and a stolen admin account can activate a role the same way. A weekly look at who activated what, and why, catches misuse early and keeps the habit of writing a real reason alive.",
+        "How to fix": "1. Read the justification on each row. A clear reason, such as a change or ticket number, needs no action.\n2. For a vague or empty reason, ask the person what they did with the role. Open the entry in the Microsoft Entra admin center → **Identity governance** → **Privileged Identity Management** → **Microsoft Entra roles** → **Resource audit** to see the role and the time window.\n3. If nobody can explain the activation, treat the account as possibly compromised: reset its password and revoke its sessions in **Users** → user → **Revoke sessions**, and review what it changed in **Audit logs**.\n4. To get better reasons, edit the role in **Privileged Identity Management** → **Microsoft Entra roles** → **Roles** → role → **Role settings**, and turn on **Require ticket information on activation** or **Require approval to activate** for your most sensitive roles.",
+        "Notes": "- Uses `AuditLog.Read.All`, which the Argus Reporting app already has.\n- Needs Microsoft Entra ID P2 (or Entra ID Governance). Without it there are no PIM activations and the report stays empty."
+      }
+    },
+    {
+      "id": "stale-entra-devices",
+      "path": "community-reports/stale-entra-devices.yaml",
+      "title": "Devices with no sign-in for 90 days",
+      "summary": "Lists enabled devices in Microsoft Entra ID that haven't signed in for 90 days, so someone disables or removes devices that are lost, retired or replaced.",
+      "category": "infrastructure",
+      "service": "Entra ID",
+      "permissions": [
+        "Directory.Read.All"
+      ],
+      "license": "Microsoft Entra ID Free",
+      "schedule": "weekly",
+      "severity": "low",
+      "author": "@argus-maintainers",
+      "guide": {
+        "What it finds": "Enabled devices in Microsoft Entra ID (joined, hybrid joined or registered) whose last sign-in was more than 90 days ago. The date is approximate: Entra ID updates it about once every two weeks.",
+        "Why it matters": "Old device objects pile up when laptops are replaced, phones are lost or people leave. A stale device that is still enabled can still satisfy a \"require a compliant or joined device\" rule, so a lost or stolen device keeps its trust. The clutter also makes device counts, licences and compliance reports wrong.",
+        "How to fix": "1. For each device, check whether it still exists: ask its owner, or look it up in Intune if you use it.\n2. In the Microsoft Entra admin center → **Devices** → **All devices**, select the device and choose **Disable**. Disabling is safe to undo if someone still needs it.\n3. After a waiting period you choose (for example another 30–60 days with no complaints), delete the disabled devices. For hybrid joined devices, remove them from on-premises Active Directory first, or they sync back.\n4. Don't delete devices that hold a BitLocker recovery key you may still need: copy the key first from the device's page.",
+        "Notes": "- Uses `Directory.Read.All`, which the Argus Reporting app already has.\n- Works with any Entra ID licence."
+      }
+    },
+    {
+      "id": "too-many-global-admins",
+      "path": "community-reports/too-many-global-admins.yaml",
+      "title": "More than four Global Administrators",
+      "summary": "Lists who holds the Global Administrator role right now, and alerts only when more than four accounts hold it, as Microsoft recommends.",
+      "category": "security",
+      "service": "Entra ID",
+      "permissions": [
+        "Directory.Read.All"
+      ],
+      "license": "Microsoft Entra ID Free",
+      "schedule": "weekly",
+      "severity": "high",
+      "author": "@argus-maintainers",
+      "guide": {
+        "What it finds": "Every account that holds the Global Administrator role right now: standing assignments and PIM activations in progress. Argus sends it only when more than four accounts hold the role. Accounts that are only PIM-eligible (not activated) aren't listed.",
+        "Why it matters": "A Global Administrator can change anything in the tenant, so every extra one is another account an attacker can use to take it over. Microsoft recommends fewer than five, including the two emergency access (break-glass) accounts. The role tends to pile up over time: a migration project, a helpdesk lead who needed it once, a consultant who left.",
+        "How to fix": "1. For each account, ask what it needs to do. Most tasks fit a narrower role, such as User Administrator, Exchange Administrator or Security Administrator.\n2. In the Microsoft Entra admin center → **Roles & admins** → **Global Administrator**, remove the role from accounts that don't need it, after giving them the narrower role.\n3. Keep your two emergency access accounts, and don't use them day to day.\n4. With Microsoft Entra ID P2, make the remaining admins **eligible** in **Privileged Identity Management** instead of permanently active, so they activate the role only when needed.",
+        "Notes": "- Uses `Directory.Read.All`, which the Argus Reporting app already has.\n- Works with any Entra ID licence. PIM (step 4) needs Entra ID P2."
       }
     },
     {

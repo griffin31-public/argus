@@ -76,13 +76,13 @@
       <circle cx="403" cy="74" r="9" fill="currentColor"/>
     </svg>
     <p class="eyebrow">Microsoft 365 · Catalog</p><h1>What needs attention?</h1>
-    <p class="lede">20 official reports · 2 community · 18 automations</p>
+    <p class="lede">20 official reports · 11 community · 18 automations</p>
 
   </div></section>
   <section class="section catalog-list" id="reports" aria-label="Catalog entries"><div class="wrap" id="automations">
       <div class="catalog-controls js-only">
         <label class="search"><svg aria-hidden="true" class="icon i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><span class="sr-only">Search catalog</span><input type="search" id="query" placeholder="Search MFA, guests, storage…" autocomplete="off" aria-keyshortcuts="/"><kbd class="key" aria-hidden="true">/</kbd></label>
-        <div class="filters" role="group" aria-label="Catalog type"><button class="filter" type="button" data-type="all" aria-pressed="true">All<span class="count">40</span></button><button class="filter" type="button" data-type="report" aria-pressed="false">Reports<span class="count">22</span></button><button class="filter" type="button" data-type="action" aria-pressed="false">Automations<span class="count">18</span></button><button class="filter" type="button" data-type="community" aria-pressed="false">Community<span class="count">2</span></button></div>
+        <div class="filters" role="group" aria-label="Catalog type"><button class="filter" type="button" data-type="all" aria-pressed="true">All<span class="count">49</span></button><button class="filter" type="button" data-type="report" aria-pressed="false">Reports<span class="count">31</span></button><button class="filter" type="button" data-type="action" aria-pressed="false">Automations<span class="count">18</span></button><button class="filter" type="button" id="community" data-type="community" aria-pressed="false">Community<span class="count">11</span></button></div>
       </div>
       <div class="results js-only"><span id="result-count" role="status"></span><button type="button" id="reset" hidden>Clear filters</button>
         <div class="suggestions" role="group" aria-label="Quick searches"><span>Try</span><button type="button" data-term="MFA">MFA</button><button type="button" data-term="Guests">Guests</button><button type="button" data-term="Storage">Storage</button><button type="button" data-term="Sign-in">Sign-in</button></div></div>
@@ -286,12 +286,102 @@
         <span class="read-guide">Read report guide<span class="go"><svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></span>
       </a>
     </article>
+    <article class="item" id="item-app-consent-grants" data-kind="report" data-topic="community" data-search="Entra ID security Lists every consent given to an application in the last 7 days, by a user or an admin, so someone checks each app is expected before it keeps reading company data. Microsoft Entra ID Free AuditLog.Read.All" data-community="true">
+      <a class="row-title" href="/catalog/reports/app-consent-grants">
+        <span class="card-body">
+          <span class="stamp"><svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="source"><b>Community</b><span>by @argus-maintainers</span></span></span>
+          <strong>App consents granted in the last 7 days</strong>
+          <small class="line">Lists every consent given to an application in the last 7 days, by a user or an admin, so someone checks each app is expected before it keeps reading company data.</small>
+        </span>
+        <span class="read-guide">Read report guide<span class="go"><svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></span>
+      </a>
+    </article>
+    <article class="item" id="item-app-registrations-without-owner" data-kind="report" data-topic="community" data-search="Entra ID security Lists app registrations that have no owner, so each one gets a person responsible for its secrets and permissions, or is removed. Microsoft Entra ID Free Application.Read.All" data-community="true">
+      <a class="row-title" href="/catalog/reports/app-registrations-without-owner">
+        <span class="card-body">
+          <span class="stamp"><svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="source"><b>Community</b><span>by @argus-maintainers</span></span></span>
+          <strong>App registrations without an owner</strong>
+          <small class="line">Lists app registrations that have no owner, so each one gets a person responsible for its secrets and permissions, or is removed.</small>
+        </span>
+        <span class="read-guide">Read report guide<span class="go"><svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></span>
+      </a>
+    </article>
+    <article class="item" id="item-conditional-access-not-enforced" data-kind="report" data-topic="community" data-search="Conditional Access security Lists Conditional Access policies that are off or only in report-only mode, so someone decides whether each should be turned on or deleted. Microsoft Entra ID P1 Policy.Read.ConditionalAccess" data-community="true">
+      <a class="row-title" href="/catalog/reports/conditional-access-not-enforced">
+        <span class="card-body">
+          <span class="stamp"><svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="source"><b>Community</b><span>by @argus-maintainers</span></span></span>
+          <strong>Conditional Access policies that aren&#x27;t enforced</strong>
+          <small class="line">Lists Conditional Access policies that are off or only in report-only mode, so someone decides whether each should be turned on or deleted.</small>
+        </span>
+        <span class="read-guide">Read report guide<span class="go"><svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></span>
+      </a>
+    </article>
+    <article class="item" id="item-guest-invitations-pending" data-kind="report" data-topic="community" data-search="Entra ID identity Lists guest accounts whose invitation is still pending more than 30 days after it was sent, so someone resends it or removes the guest. Microsoft Entra ID Free User.Read.All" data-community="true">
+      <a class="row-title" href="/catalog/reports/guest-invitations-pending">
+        <span class="card-body">
+          <span class="stamp"><svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="source"><b>Community</b><span>by @argus-maintainers</span></span></span>
+          <strong>Guest invitations not accepted after 30 days</strong>
+          <small class="line">Lists guest accounts whose invitation is still pending more than 30 days after it was sent, so someone resends it or removes the guest.</small>
+        </span>
+        <span class="read-guide">Read report guide<span class="go"><svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></span>
+      </a>
+    </article>
     <article class="item" id="item-guests-invited-last-7-days" data-kind="report" data-topic="community" data-search="Entra ID identity Lists guest accounts created in the last 7 days, so someone confirms each new outside user is expected. Microsoft Entra ID Free User.Read.All" data-community="true">
       <a class="row-title" href="/catalog/reports/guests-invited-last-7-days">
         <span class="card-body">
           <span class="stamp"><svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="source"><b>Community</b><span>by @argus-maintainers</span></span></span>
           <strong>Guest accounts created in the last 7 days</strong>
           <small class="line">Lists guest accounts created in the last 7 days, so someone confirms each new outside user is expected.</small>
+        </span>
+        <span class="read-guide">Read report guide<span class="go"><svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></span>
+      </a>
+    </article>
+    <article class="item" id="item-high-severity-alerts-still-open" data-kind="report" data-topic="community" data-search="Defender security Lists high-severity Microsoft Defender alerts that are more than 7 days old and still not resolved, so the security team assigns and closes each one. Microsoft Defender XDR (an onboarded product that sends alerts to Defender) SecurityAlert.Read.All" data-community="true">
+      <a class="row-title" href="/catalog/reports/high-severity-alerts-still-open">
+        <span class="card-body">
+          <span class="stamp"><svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="source"><b>Community</b><span>by @RohiRIK</span></span></span>
+          <strong>High-severity security alerts still open after 7 days</strong>
+          <small class="line">Lists high-severity Microsoft Defender alerts that are more than 7 days old and still not resolved, so the security team assigns and closes each one.</small>
+        </span>
+        <span class="read-guide">Read report guide<span class="go"><svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></span>
+      </a>
+    </article>
+    <article class="item" id="item-intune-devices-not-syncing" data-kind="report" data-topic="community" data-search="Intune infrastructure Lists Intune-managed devices that haven&#x27;t checked in for 30 days, so someone finds out whether each one is lost, broken or retired before its compliance state goes stale. Microsoft Intune Plan 1 DeviceManagementManagedDevices.Read.All" data-community="true">
+      <a class="row-title" href="/catalog/reports/intune-devices-not-syncing">
+        <span class="card-body">
+          <span class="stamp"><svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="source"><b>Community</b><span>by @argus-maintainers</span></span></span>
+          <strong>Intune devices that haven&#x27;t synced for 30 days</strong>
+          <small class="line">Lists Intune-managed devices that haven&#x27;t checked in for 30 days, so someone finds out whether each one is lost, broken or retired before its compliance state goes stale.</small>
+        </span>
+        <span class="read-guide">Read report guide<span class="go"><svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></span>
+      </a>
+    </article>
+    <article class="item" id="item-pim-role-activations" data-kind="report" data-topic="community" data-search="Entra ID security Lists every Privileged Identity Management role activation in the last 7 days with the reason the person typed, so someone checks that each activation had a real reason. Microsoft Entra ID P2 AuditLog.Read.All" data-community="true">
+      <a class="row-title" href="/catalog/reports/pim-role-activations">
+        <span class="card-body">
+          <span class="stamp"><svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="source"><b>Community</b><span>by @argus-maintainers</span></span></span>
+          <strong>PIM role activations and their justification</strong>
+          <small class="line">Lists every Privileged Identity Management role activation in the last 7 days with the reason the person typed, so someone checks that each activation had a real reason.</small>
+        </span>
+        <span class="read-guide">Read report guide<span class="go"><svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></span>
+      </a>
+    </article>
+    <article class="item" id="item-stale-entra-devices" data-kind="report" data-topic="community" data-search="Entra ID infrastructure Lists enabled devices in Microsoft Entra ID that haven&#x27;t signed in for 90 days, so someone disables or removes devices that are lost, retired or replaced. Microsoft Entra ID Free Directory.Read.All" data-community="true">
+      <a class="row-title" href="/catalog/reports/stale-entra-devices">
+        <span class="card-body">
+          <span class="stamp"><svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="source"><b>Community</b><span>by @argus-maintainers</span></span></span>
+          <strong>Devices with no sign-in for 90 days</strong>
+          <small class="line">Lists enabled devices in Microsoft Entra ID that haven&#x27;t signed in for 90 days, so someone disables or removes devices that are lost, retired or replaced.</small>
+        </span>
+        <span class="read-guide">Read report guide<span class="go"><svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></span>
+      </a>
+    </article>
+    <article class="item" id="item-too-many-global-admins" data-kind="report" data-topic="community" data-search="Entra ID security Lists who holds the Global Administrator role right now, and alerts only when more than four accounts hold it, as Microsoft recommends. Microsoft Entra ID Free Directory.Read.All" data-community="true">
+      <a class="row-title" href="/catalog/reports/too-many-global-admins">
+        <span class="card-body">
+          <span class="stamp"><svg aria-hidden="true" class="icon i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="source"><b>Community</b><span>by @argus-maintainers</span></span></span>
+          <strong>More than four Global Administrators</strong>
+          <small class="line">Lists who holds the Global Administrator role right now, and alerts only when more than four accounts hold it, as Microsoft recommends.</small>
         </span>
         <span class="read-guide">Read report guide<span class="go"><svg aria-hidden="true" class="icon i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></span>
       </a>
