@@ -5,7 +5,9 @@ import { routes, respond } from './site.js';
 import {topics} from './topics.js';
 const live = process.argv[2];
 /** @param {string} html */
-const allowInstallPrompt = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><');
+const allowGuideTerms = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
+  .replace(/<section id="community">[\s\S]*?<\/section>/g, section =>
+    section.replaceAll('AI coding agent','').replaceAll('<code>dev</code>',''));
 const origin = live || 'http://127.0.0.1:8090';
 const local = new URL(origin);
 const ownAddresses = Object.values(networkInterfaces()).flat().map(n=>n?.address);
@@ -42,7 +44,7 @@ try {
       assert(response);
       assert.equal(response.status(),200);
       const source = await response.text();
-      assert(!/\b(?:ai|agents?|investigations?|dev|development)\b|--branch|ghcr\.io/i.test(allowInstallPrompt(source)),`stale content ${path}`);
+      assert(!/\b(?:ai|agents?|investigations?|dev|development)\b|--branch|ghcr\.io/i.test(allowGuideTerms(source)),`stale content ${path}`);
       assert.equal(await page.locator('a[href*="github.com"]').count(),0);
       assert(await page.locator('footer .partner').isVisible());
       const heading = await page.locator('h1').innerText();
@@ -159,6 +161,9 @@ try {
       await page.waitForFunction(()=>Boolean(document.querySelector('#qs-docker-live')?.textContent));
       await page.locator('[data-copy="backup-cmd"]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#backup-cmd-live')?.textContent));
+      await page.goto(origin+'/reporting#community');
+      await page.locator('[data-copy="community-prompt"]').click();
+      await page.waitForFunction(()=>Boolean(document.querySelector('#community-prompt-live')?.textContent));
       await page.goto(origin+'/changelog#v0-7-1');
       await page.locator('#v0-7-1[open] .cl-body').waitFor({state:'visible'});
       await page.goto(origin+'/disclaimer#privacy');
