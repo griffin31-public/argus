@@ -6,8 +6,33 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-20
+
+### Added
+
+- **Tenant drift monitoring** compares Microsoft 365 configuration with a baseline. Six packs cover identity, Exchange, Intune, Teams, retention and compliance. Drift checks are read-only. Some packs need extra permissions from an administrator.
+- **Community report drafts** can be checked against your tenant and scheduled as jobs from the Catalog. Submitted drafts stay available until you move or delete them. Once the matching report version is installed, move its jobs to the catalog report without losing run history or baselines.
+- **Nine new community reports** cover app consent grants, ownerless app registrations, unenforced Conditional Access policies, pending guest invitations, Intune devices that stopped syncing, PIM role activations, stale Entra devices, Global Administrator counts and high-severity Defender alerts still open after seven days. The Defender report requires `SecurityAlert.Read.All`.
+
+### Security
+
+- Signing out invalidates the session. Parallel sign-in attempts are throttled, and pages now send a Content Security Policy.
+- Webhook secrets are encrypted and hidden from viewers. Outbound requests use the network address that was checked, including for AI calls and remote backups.
+- Switching automations or raising the change limit requires a new audit. Changes to settings, credentials, webhooks, connections and backup imports leave an audit record.
+
+### Fixed
+
+- The scheduler catches up missed runs at startup. The queue no longer replays a report that already started. Editing a job validates its schedule, and Settings rejects unknown time zones.
+- Deleting an automation policy preserves run history and rollback data. API tokens work on `/api/v1` inside the container.
+- CSV downloads contain the rows found by the report. The Catalog confirms when a report is added and shows existing jobs. The Jobs page shows the actual `Mail.Send` permission state.
+
+### Upgrading
+
+- **Manual upgrade only, including from v0.8.1.** No automatic upgrade route is approved for this release. Follow the [manual bridge](INSTALL.md#manual-bridge) on an isolated copy first. Keep the original image, data, configuration and master key. Verify the backup and vault decryption before switching over. Restoring an older snapshot discards later writes.
+
 ### Changed
 
+- Community report emails are shorter. Live checks explain which rows matched the rule. Jobs and Users load long lists a page at a time, and pages fit smaller screens.
 - **Bun 1.4.5** in the Docker image and `.bun-version` (was 1.3.14), so the container runs the same Bun as CI. No code changes were needed.
 - **Schedules run on Bun's built-in cron** (`Bun.cron`) in the timezone set in Settings, instead of the `node-cron` package, which is removed. Fire times are unchanged and match the next-run preview. A custom schedule that can never fire (for example 30 February) is not scheduled, and the log says why.
 - **Community report authors are checked.** When a pull request sets or changes a report's `author`, the contribution guard requires the handle of whoever opened the pull request. Only maintainers can use `@argus-maintainers` or credit someone else, so an outside report can't pose as ours.
