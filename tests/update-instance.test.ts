@@ -146,11 +146,13 @@ test("two consumers cannot take the same request or replay it", async () => {
 
 test("fresh verification refuses foreign origin and unrelated main before setup", () => {
   const tag = "v" + JSON.parse(readFileSync("package.json", "utf8")).version;
-  for (const scenario of ["untrusted", "unreachable", "clean"]) {
+  for (const scenario of ["untrusted", "unreachable", "moved-tag", "clean"]) {
     const result = shell(`
     die(){ exit 19; }; bun(){ printf '%s' '{"tag":"${tag}","sha":"${"f".repeat(40)}"}'; }
     git(){ case "$1" in
-      rev-parse) echo '${"f".repeat(40)}' ;;
+      rev-parse)
+        if [[ "$3" == refs/tags/* && "${scenario}" == moved-tag ]]; then echo '${"a".repeat(40)}';
+        else echo '${"f".repeat(40)}'; fi ;;
       status) : ;;
       remote) echo '${scenario === "untrusted" ? "https://example.invalid/argus.git" : "https://github.com/griffin31-public/argus.git"}' ;;
       merge-base) ${scenario === "unreachable" ? "return 1" : "return 0"} ;;

@@ -402,8 +402,10 @@ describe("blockReason", () => {
   };
   for (const [branch, state, installed, truncated, expected] of [
     ["v0.7.1", "up-to-date", false, false, "up-to-date"],
-    ["v0.7.1", "available", false, false, "branch"],
-    ["v0.7.1", "available", true, false, "branch"],
+    ["v0.8.1", "available", false, false, "no-updater"],
+    ["v0.9.0", "available", true, false, undefined],
+    ["v0.9.0-rc.1", "available", true, false, "branch"],
+    ["release/v0.9.0", "available", true, false, "branch"],
     ["HEAD", "available", false, false, "no-updater"],
     ["HEAD", "available", true, false, undefined],
     ["HEAD", "available", true, true, "truncated"],

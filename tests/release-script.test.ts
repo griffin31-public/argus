@@ -77,6 +77,20 @@ function releaseFixture() {
   const call = (...args: string[]) => run(process.execPath, "--no-env-file", resolve("scripts/release.ts"), ...args);
   return { cwd, git, call };
 }
+test("release notes pin repository links to the requested tag", () => {
+  const { cwd } = releaseFixture();
+  writeFileSync(resolve(cwd, "CHANGELOG.md"), [
+    "## [0.7.0] — 2026-12-01", "",
+    "[bridge](INSTALL.md#manual-bridge) [guide](./docs/INDEX.md) [external](https://example.org) [local](#notes)",
+  ].join("\n"));
+  const result = Bun.spawnSync([process.execPath, resolve("scripts/release-notes.ts"), "v0.7.0"], { cwd });
+  expect(result.exitCode).toBe(0);
+  const root = "https://github.com/griffin31-public/argus/blob/v0.7.0/";
+  expect(result.stdout.toString()).toContain(
+    `[bridge](${root}INSTALL.md#manual-bridge) [guide](${root}docs/INDEX.md) [external](https://example.org) [local](#notes)`,
+  );
+});
+
 test("prepare only edits the version and changelog", () => {
   const { git, call } = releaseFixture(),
     before = git("rev-parse", "HEAD");

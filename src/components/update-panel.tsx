@@ -7,6 +7,7 @@ import { Notice } from "@/components/ui/notice";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { IconCheck, IconCopy } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { followsReleases } from "@/services/update/releases";
 import type { UpdateView } from "@/services/update/view";
 import type { ReleaseCategory, UpdateHighlightCategory } from "@/services/update/releases";
 
@@ -103,10 +104,10 @@ function UpgradeNotes({ markdown }: { markdown: string }) {
 
 const QUIET_LINK = "text-fg-2 underline decoration-border-strong underline-offset-4 hover:text-fg disabled:opacity-50";
 
-function CopyCommand({ compact = false }: { compact?: boolean }) {
+function CopyCommand({ compact = false, command = COMMAND }: { compact?: boolean; command?: string }) {
   const [copied, setCopied] = useState(false);
   const copy = () => {
-    void navigator.clipboard?.writeText(COMMAND).then(() => {
+    void navigator.clipboard?.writeText(command).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     });
@@ -116,7 +117,7 @@ function CopyCommand({ compact = false }: { compact?: boolean }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>Terminal fallback:</span>
         <span className="inline-flex items-center gap-2 rounded-md border border-border-subtle bg-surface px-2.5 py-1 text-xs text-fg-2">
-          <code className="font-mono" data-testid="update-command">{COMMAND}</code>
+          <code className="font-mono" data-testid="update-command">{command}</code>
           <button type="button" className={cn("font-sans font-medium", QUIET_LINK)} onClick={copy}>
             {copied ? "Copied" : "Copy"}
           </button>
@@ -128,8 +129,8 @@ function CopyCommand({ compact = false }: { compact?: boolean }) {
     <div className="space-y-1.5">
       <p className="text-[13px] text-fg-muted">In the Argus folder on the server</p>
       <div className="flex items-center gap-2">
-        <code className="flex h-8 min-w-0 flex-1 items-center truncate rounded-md border border-border-subtle bg-bg-subtle px-2.5 font-mono text-[13px]" data-testid="update-command">
-          {COMMAND}
+        <code className="min-w-0 flex-1 break-words py-1.5 rounded-md border border-border-subtle bg-bg-subtle px-2.5 font-mono text-[13px]" data-testid="update-command">
+          {command}
         </code>
         <Button variant="outline" onClick={copy}>
           {copied ? <IconCheck /> : <IconCopy />}
@@ -380,11 +381,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   const latestDateLabel = formatBuildDate(last?.latestDate);
   const headerVersion = available && last?.latestVersion ? last.latestVersion : view.build.version;
   const headerDate = available ? latestDateLabel : ranDate;
-  const needsTerminal = view.block === "no-updater";
-  const tracksLabel =
-    view.build.branch && view.build.branch !== "HEAD" && view.build.branch !== "main"
-      ? view.build.branch
-      : "Stable releases";
+  const tracksLabel = followsReleases(view.build.branch) ? "Stable releases" : view.build.branch;
   const migrations = last?.migrations ?? 0;
   const migrationSummary =
     migrations === 0
@@ -467,7 +464,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
               <StateSummary view={view} />
             ) : (
               <>
-                {(view.block === "manual-bridge" || view.block === "request-stale") && <StateSummary view={view} />}
+                {!view.canUpdate && <StateSummary view={view} />}
                 {view.block === "truncated" && (
                   <p className="text-sm text-fg-2">
                     The change list or upgrade notes are incomplete. Review the GitHub Releases and follow the manual bridge in INSTALL.md.
@@ -533,17 +530,6 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
             </p>
           )}
 
-          {needsTerminal && (
-            <PanelSection title="Update on the server">
-              {available && view.block === "no-updater" && (
-                <p className="text-sm text-fg-2">
-                  This server has no updater set up, so the update runs from a terminal. On Linux, <code className="font-mono text-[13px]">./install.sh updater on</code> lets you update from here next time.
-                </p>
-              )}
-              <CopyCommand />
-            </PanelSection>
-          )}
-
           <div className="space-y-2.5 border-t border-border-subtle pt-3 text-[13px] text-fg-muted">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
@@ -590,23 +576,32 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
 function StateSummary({ view }: { view: UpdateView }) {
   const text: Record<string, string | undefined> = {
     "up-to-date": "No newer stable release on GitHub.",
-    custom: "Built from a custom or unreleased commit, not a published GitHub Release, so automatic updates are skipped. Install a published release tag to track official updates.",
-    "manual-bridge": "This starting version needs a manual upgrade. See INSTALL.md.",
-    "request-stale": "An invalid or expired request is waiting. Inspect the host updater before trying again.",
+    custom: "This server runs a changed copy of Argus, so it won't update itself. Run this on your server:",
+    branch: `This server runs from your own branch (${view.build.branch}), so Argus won't update it. Run this on your server:`,
+    "manual-bridge": "This update can't be installed from Argus. Run this on your server:",
+    "request-stale": "The update didn't start because the server isn't answering. Run this on your server:",
+    "no-updater": "Argus can't update itself yet. Set up updates once by running this on your server:",
     incomplete: "Release history is incomplete. Check again before updating.",
     unreachable: `${view.check?.last?.error ?? "Couldn't reach GitHub"}. Argus tries again at the next check.`,
     "check-off": "Update check is off, so Argus doesn't ask GitHub whether a release is waiting.",
     "unknown-version": "This image was built without install.sh, so Argus doesn't know which version it runs. Check the installation with ./install.sh doctor.",
     "not-checked": "Not checked yet. Press Check now to ask GitHub.",
   };
-  if (view.block === "branch") {
-    return (
-      <p className="text-sm text-fg-2">
-        Follows <code className="font-mono text-[13px]">{view.build.branch}</code>. Updates follow stable releases on main; update this checkout on the server.
-      </p>
-    );
-  }
-  const msg = view.block ? text[view.block] : undefined;
+  const commands: Record<string, string> = {
+    "manual-bridge": "sed -n '/^## Manual bridge$/,/^## Where the data lives$/p' INSTALL.md",
+    "no-updater": "./install.sh updater on",
+    branch: COMMAND,
+    custom: "./install.sh doctor",
+    "request-stale": COMMAND,
+  };
+  const msg = view.block && text[view.block];
+  const command = view.block && commands[view.block];
+  if (msg && command) return (
+    <div className="space-y-2">
+      <p className="text-sm text-fg-2">{msg}</p>
+      <CopyCommand command={command} />
+    </div>
+  );
   return msg ? <p className="text-sm text-fg-2">{msg}</p> : null;
 }
 

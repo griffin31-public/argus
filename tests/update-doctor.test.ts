@@ -129,6 +129,18 @@ jq -er --arg k "$key" 'if has($k) then .[$k] // empty else error("unexpected") e
   return { doctor, root, home, unit, replies, web, config, rows, calls };
 }
 
+for (const branch of ["v0.8.1", "v0.9.0", "dev", "v0.9.0-rc.1"]) {
+  test(`doctor checks release tracking for ${branch} on both update paths`, () => {
+    const { web, doctor } = fixture();
+    web.Config.Env[2] = `ARGUS_BRANCH=${branch}`;
+    const allowed = branch === "v0.8.1" || branch === "v0.9.0";
+    if (allowed) web.Config.Env[3] = `ARGUS_VERSION=${branch}`;
+    const result = doctor();
+    expect(result.code).toBe(allowed ? 0 : 2);
+    expect(JSON.parse(result.stdout)).toMatchObject({ cliEligible: allowed, eligible: allowed });
+  });
+}
+
 test("doctor observes one healthy installation without editing it", () => {
   const { doctor, root } = fixture();
   const result = doctor();
@@ -180,7 +192,7 @@ test("doctor distinguishes a healthy process from a safe install on a shared hos
   const { web, replies, doctor, config, unit } = fixture();
   web.Mounts.splice(1, 1);
   config.services.argus.pull_policy = "always";
-  web.Config.Env[2] = "ARGUS_BRANCH=v0.7.1";
+  web.Config.Env[2] = "ARGUS_BRANCH=dev";
   replies['docker ps -a --format {{.Names}} {{.Label "com.docker.compose.project"}}'] =
     "argus other\nargus-worker other";
   replies[`systemctl is-active --quiet ${unit}.path`] = null;

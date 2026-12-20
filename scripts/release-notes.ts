@@ -25,7 +25,14 @@ if (pkg.version !== tagVersion) {
 }
 
 const changelog = readFileSync(resolve("CHANGELOG.md"), "utf8");
-const section = extractReleaseSection(changelog, tagVersion);
+const root = `https://github.com/griffin31-public/argus/blob/${tag}/`;
+const section = extractReleaseSection(changelog, tagVersion).replace(
+  /\]\((?![a-z][\w+.-]*:|\/\/|#)([^\s)]+)\)/giu,
+  (_, path: string) => {
+    const url = new URL(path.replace(/^\//u, ""), root);
+    return url.href.startsWith(root) ? `](${url.href})` : `](${path})`;
+  },
+);
 
 const output = [
   section,
