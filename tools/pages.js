@@ -42,7 +42,7 @@ function topicPages() {
       ['Default schedule',item.schedule] ];
     const body = `<main id="main" class="reference"><article class="wrap prose">
       <a class="back" href="/catalog#item-${item.id}">← Back to catalog</a>
-      <p class="byline"><span class="badge">${guide?'Community report':report?'Built-in report':'Automation'}</span>${'author' in item?' by '+esc(item.author):''}</p>
+      <p class="byline"><span class="badge">${guide?'Community report':report?'Official report':'Automation'}</span>${'author' in item?' by '+esc(item.author):''}</p>
       <h1>${esc(t.title)}</h1><p class="lede">${esc(explanation?.question || t.summary)}</p>
       ${guide ? `<section class="reason"><h2>Why it matters</h2>${markdown(guide['Why it matters'])}</section>
         <section class="steps-list"><h2>What to do</h2>${markdown(guide['How to fix'])}</section>

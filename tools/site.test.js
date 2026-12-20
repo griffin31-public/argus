@@ -37,7 +37,8 @@ test('search discovery lists canonical pages only; section shortcuts resolve', a
   expect(titles.size).toBe(routes.size);
   expect(html['security.html']).toContain('Review high-privilege permissions');
   expect(html['security.html']).not.toContain('Tier-0');
-  expect(html['catalog.html'].match(/class="item-link"/g)?.length).toBe(html['catalog.html'].match(/class="item"/g)?.length);
+  // Every catalog card is one link to its guide page.
+  expect(html['catalog.html'].match(/class="row-title" href="\/catalog\//g)?.length).toBe(html['catalog.html'].match(/class="item"/g)?.length);
   expect(await read('robots.txt')).toContain(`Sitemap: ${base}/sitemap.xml`);
   const urls = [...(await read('sitemap.xml')).matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
   expect(urls.sort()).toEqual(paths.map(p=>base+p).sort());
@@ -147,7 +148,7 @@ test('every report explains a decision and gives practical steps', async () => {
 
 test('all shipped IDs are present once; retired reports do not enter the explorer', async () => {
   const html = await read('catalog.html');
-  const ids = [...html.matchAll(/<details class="item" id="item-([^"]+)"/g)].map(m => m[1]);
+  const ids = [...html.matchAll(/<article class="item" id="item-([^"]+)"/g)].map(m => m[1]);
   const expected = [...catalog.reports,...catalog.automations].map(i=>i.id);
   expect(ids.sort()).toEqual(expected.sort());
   expect(new Set(ids).size).toBe(40);

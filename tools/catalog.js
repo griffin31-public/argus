@@ -24,34 +24,30 @@ function entry(item, kind, label) {
   const tag = item.author ? 'community' : kind==='action' ? 'automation' : item.category;
   const glyph = kind==='action' ? 'action' : item.author ? 'mail' : tag==='security' ? 'lock' : tag==='identity' ? 'link' : 'report';
   const category = item.category?.replaceAll('-',' ');
-  return `<details class="item" id="item-${item.id}" data-kind="${kind}" data-topic="${esc(tag)}" data-search="${esc(guide.explanation?.why || '')} ${/licens/i.test(item.summary)?'licence licences':''}"${item.author ? ' data-community="true"' : ''}>
-      <summary>
-        <a class="row-title" href="${guide.path}">
-          <span class="stamp">${icon(glyph)} ${item.author ? `${label} · ${esc(item.author)}` : `${label} · ${esc(category?.replace(/^./,c=>c.toUpperCase()))}`}</span>
+  // The whole card opens the guide page, which holds the permissions and setup. Search still
+  // matches what used to sit behind the card's toggle (service, summary, requirements, permissions).
+  const search = [guide.explanation?.why, /licens/i.test(item.summary) ? 'licence licences' : '', item.service, category,
+    item.riskLevel, item.summary, needs, ...(item.permissions || [])].filter(Boolean).join(' ');
+  return `<article class="item" id="item-${item.id}" data-kind="${kind}" data-topic="${esc(tag)}" data-search="${esc(search)}"${item.author ? ' data-community="true"' : ''}>
+      <a class="row-title" href="${guide.path}">
+        <span class="card-body">
+          <span class="stamp">${icon(glyph)}<span class="source"><b>${label}</b><span>${item.author ? `by ${esc(item.author)}` : esc(category?.replace(/^./,c=>c.toUpperCase()))}</span></span></span>
           <strong>${esc(question || item.title)}</strong>
           <small class="line">${esc(question ? item.title : item.author ? item.summary : item.service)}</small>
-          <span class="read-guide">${kind==='report'?'Read report guide':'Review automation'} ${icon('arrow')}</span>
-        </a>
-        <span class="peek">Permissions &amp; setup</span>
-      </summary>
-      <div class="item-info">
-        <p>${esc(item.service)} · ${esc(category)}${item.riskLevel?` · ${esc(item.riskLevel)} risk`:''}</p>
-        <p>${esc(item.summary)}</p>
-        ${needs ? `<p><strong>Requires:</strong> ${esc(needs)}</p>` : ''}
-        ${item.permissions ? chips(item.permissions) : ''}
-        <a href="${kind==='report' ? '/reporting#starter' : '/automations#audit'}">${kind==='report' ? 'Schedule a report' : 'Review a policy'} ${icon('arrow')}</a>
-
-        <a class="item-link" href="#item-${item.id}" aria-label="Direct link to ${esc(item.title)}">Link to this entry</a>
-      </div>
-    </details>`;
+        </span>
+        <span class="read-guide">${kind==='report'?'Read report guide':'Review automation'}<span class="go">${icon('arrow')}</span></span>
+      </a>
+    </article>`;
 }
-const filters = [['all','All'], ['report','Reports'], ['action','Automations'], ['community','Community']];
+// Each filter shows how many entries it holds. Reports include the community reports.
+const filters = [['all','All',builtins.length+extras.length+automations.length], ['report','Reports',builtins.length+extras.length],
+  ['action','Automations',automations.length], ['community','Community',extras.length]];
 // Start with everyday decisions, then keep the remainder in source order.
 const first = ['mfa-registration','app-secrets-expiry','inactive-guest-users','license-utilization','device-compliance','risky-users'];
 const ordered = [...first.map(id=>builtins.find(r=>r.id===id)).filter(r=>r!==undefined), ...builtins.filter(r=>!first.includes(r.id))];
 const entries = [
-  ...ordered.map(r => entry(r,'report','Built-in report')),
-  ...extras.map(r => entry(r,'report','Community report')),
+  ...ordered.map(r => entry(r,'report','Official')),
+  ...extras.map(r => entry(r,'report','Community')),
   ...automations.map(a => entry(a,'action','Automation')),
 ];
 
@@ -64,16 +60,16 @@ export const inventory = `<main id="main" class="directory">
       <circle cx="403" cy="74" r="9" fill="currentColor"/>
     </svg>
     <p class="eyebrow">Microsoft 365 · Catalog</p><h1>What needs attention?</h1>
-    <p class="lede">${builtins.length} built-in reports · ${extras.length} community · ${automations.length} automations</p>
+    <p class="lede">${builtins.length} official reports · ${extras.length} community · ${automations.length} automations</p>
 
   </div></section>
   <section class="section catalog-list" id="reports" aria-label="Catalog entries"><div class="wrap" id="automations">
       <div class="catalog-controls js-only">
-        <div class="filters" role="group" aria-label="Catalog type">${filters.map(([k,v])=>`<button class="filter" type="button" data-type="${k}" aria-pressed="${k==='all'}">${v}</button>`).join('')}</div>
-        <label class="search">${icon('search')}<span class="sr-only">Search catalog</span><input type="search" id="query" placeholder="Search MFA, guests, storage…" autocomplete="off"></label>
-        <div class="suggestions" role="group" aria-label="Quick searches"><span>Try</span>${['MFA','Guests','Storage','Sign-in'].map(term=>`<button type="button" data-term="${term}">${term}</button>`).join('')}</div>
+        <label class="search">${icon('search')}<span class="sr-only">Search catalog</span><input type="search" id="query" placeholder="Search MFA, guests, storage…" autocomplete="off" aria-keyshortcuts="/"><kbd class="key" aria-hidden="true">/</kbd></label>
+        <div class="filters" role="group" aria-label="Catalog type">${filters.map(([k,v,n])=>`<button class="filter" type="button" data-type="${k}" aria-pressed="${k==='all'}">${v}<span class="count">${n}</span></button>`).join('')}</div>
       </div>
-      <div class="results js-only"><span id="result-count" role="status"></span><button type="button" id="reset" hidden>Clear filters</button></div>
+      <div class="results js-only"><span id="result-count" role="status"></span><button type="button" id="reset" hidden>Clear filters</button>
+        <div class="suggestions" role="group" aria-label="Quick searches"><span>Try</span>${['MFA','Guests','Storage','Sign-in'].map(term=>`<button type="button" data-term="${term}">${term}</button>`).join('')}</div></div>
       <div class="items" id="items">${entries.join('\n    ')}</div>
       <a class="text-link" href="/reporting#community">Write your own community report ${icon('arrow')}</a>
       <div class="catalog-foot"><button id="more" class="btn js-only" type="button" aria-controls="items">Show more</button><a href="/security#permissions">Understand permissions</a></div>

@@ -167,11 +167,12 @@
 
   const query = /** @type {HTMLInputElement} */ (document.getElementById('query'));
   const buttons = /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[data-type]'));
-  const rows = /** @type {HTMLDetailsElement[]} */ (Array.from(document.querySelectorAll('.item')));
+  const rows = /** @type {HTMLElement[]} */ (Array.from(document.querySelectorAll('.item')));
   const more = query && required('more');
   const reset = query && required('reset');
   const status = query && required('result-count');
-  const chunk = 6;
+  // 24 fills two, three or four columns evenly.
+  const chunk = 24;
   let type = 'all';
   let limit = chunk;
   function filter(restart = true) {
@@ -180,10 +181,7 @@
     const matches = rows.filter(row => (type === 'all' || row.dataset.kind === type || (type === 'community' && row.dataset.community === 'true')) &&
       text.split(/\s+/).every(word => `${row.id} ${row.textContent} ${row.dataset.search}`.toLowerCase().includes(word)));
     const shown = matches.slice(0, limit);
-    for (const row of rows) {
-      row.hidden = !shown.includes(row);
-      if (row.hidden) row.open = false;
-    }
+    for (const row of rows) row.hidden = !shown.includes(row);
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.type === type));
     more.hidden = matches.length <= limit;
     more.textContent = `Show ${Math.min(chunk, matches.length - shown.length)} more`;
@@ -205,11 +203,18 @@
       const offset = limit;
       limit += chunk;
       const added = filter(false)[offset];
-      added?.querySelector('summary')?.focus();
+      added?.querySelector('a')?.focus();
+    });
+    // "/" jumps to search, unless the reader is already typing somewhere.
+    document.addEventListener('keydown', event => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (document.activeElement?.matches('input, textarea, select, [contenteditable]')) return;
+      event.preventDefault();
+      query.focus();
     });
     filter();
   }
-  // Reveal deep-linked disclosures even when a previous filter excluded the item.
+  // Reveal deep-linked catalog cards and disclosures, even when a previous filter excluded the item.
   function reveal() {
     const id = location.hash.slice(1);
     if (location.pathname === '/') {
@@ -224,10 +229,13 @@
       else link.removeAttribute('aria-current');
     });
     const target = document.getElementById(id);
-    if (!(target instanceof HTMLDetailsElement)) return;
-    if (target.classList.contains('item')) {
+    if (target?.classList.contains('item') && query) {
       query.value = ''; type = 'all'; limit = Math.max(chunk, rows.indexOf(target)+1); filter(false);
+      target.querySelector('a')?.focus({preventScroll:true});
+      target.scrollIntoView({block:'start'});
+      return;
     }
+    if (!(target instanceof HTMLDetailsElement)) return;
     target.open = true;
     target.querySelector('summary')?.focus({preventScroll:true});
     target.scrollIntoView({block:'start'});

@@ -133,7 +133,7 @@ summary:focus-visible {outline-offset:-2px}
 details {border-bottom:1px solid hsl(var(--border))}
 .disclosures details:first-child {border-top:1px solid hsl(var(--border))}
 .meta {color:hsl(var(--muted)); font-size:13px; line-height:1.55}
-.text-link, .item-info a {display:inline-flex; align-items:center; gap:8px; font-weight:500; min-height:44px; margin-top:10px; font-size:15px}
+.text-link {display:inline-flex; align-items:center; gap:8px; font-weight:500; min-height:44px; margin-top:10px; font-size:15px}
 .catalog-controls, .catalog-foot, .results {align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap}
 .catalog-controls {margin-top:32px}
 .filters {display:flex; flex-wrap:wrap; gap:6px}
@@ -147,7 +147,6 @@ details {border-bottom:1px solid hsl(var(--border))}
 .results {min-height:52px; color:hsl(var(--muted)); font-size:14px}
 #reset {color:hsl(var(--link)); text-decoration:underline; min-height:44px}
 html:not(.enhanced) .items {margin-top:30px}
-.item-info p + p {margin-top:10px}
 .catalog-foot {display:flex}
 .catalog-foot {margin-top:22px; font-size:16px}
 .catalog-foot a {display:inline-flex; align-items:center; min-height:44px}
@@ -197,10 +196,6 @@ html:not(.enhanced) .items {margin-top:30px}
   .foot-grid {grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px}
   .foot-grid > div {grid-column:1/-1}
 
-  .item summary small {grid-column:2; margin:0}
-  .item summary::after {grid-row:1; grid-column:3; margin-left:0}
-  .item-info {padding:0 16px 20px}
-  .item-info .meta {text-transform:capitalize}
   .filters {display:grid; width:100%; grid-template-columns:0.6fr 1fr 1.4fr}
   .filter {padding-inline:8px}
   .catalog-controls {margin-top:25px}
@@ -263,7 +258,6 @@ html:not(.enhanced) .items {margin-top:30px}
   .permalink {left:-10px; right:auto; width:38px}
 }
 .link-notice:not(:empty) {position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:30; padding:8px 16px; border-radius:var(--control); background:hsl(var(--fg)); color:hsl(var(--surface)); font-size:15px}
-.item-link {margin-left:16px}
 .guide-text section + section {margin-top:42px; padding-top:40px; border-top:1px solid hsl(var(--subtle))}
 .guide-text h2 {font-size:clamp(26px, 2.3vw, 34px); margin-bottom:20px}
 .guide-text p, .guide-text li, .guide-text dd {line-height:1.7}

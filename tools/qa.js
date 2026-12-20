@@ -96,7 +96,7 @@ try {
       await page.setViewportSize({width,height:900});
       await page.goto(origin+'/');
       await page.locator('.steps a[href="/catalog#item-app-secrets-expiry"]').click();
-      await page.locator('#item-app-secrets-expiry[open] .item-info').waitFor({state:'visible'});
+      await page.locator('#item-app-secrets-expiry:target').waitFor({state:'visible'});
       await page.goto(origin+'/catalog');
       const count=()=>page.locator('.item:visible').count();
       for(const [kind,total] of [['report',22],['action',18],['community',2],['all',40]]) {
@@ -116,11 +116,12 @@ try {
       await page.locator('.item:visible .row-title').click();
       assert.equal(new URL(page.url()).pathname,'/catalog/reports/users-without-manager');
       await page.locator('.back').click();
-      await page.locator('#item-users-without-manager[open]').waitFor();
+      await page.locator('#item-users-without-manager:target').waitFor({state:'visible'});
       await page.fill('#query','phone-mfa-reliance');
       assert.equal(await count(),1);
-      await page.locator('.item:visible summary .peek').first().click();
-      assert(await page.locator('.item:visible .item-info').first().isVisible());
+      // A card has no toggle: the whole card is the link to its guide page.
+      assert.equal(await page.locator('.item:visible summary, .item:visible .peek').count(),0);
+      assert.match(await page.locator('.item:visible .row-title').getAttribute('href') || '',/\/phone-mfa-reliance$/);
       await page.fill('#query','no-such-argus-entry');
       assert.equal(await count(),0);
       await page.locator('#reset').click();
@@ -128,7 +129,7 @@ try {
       await page.goto(origin+'/catalog#automations');
       assert.equal(await page.locator('[data-type=action]').getAttribute('aria-pressed'),'true');
       await page.goto(origin+'/#item-phone-mfa-reliance');
-      await page.locator('#item-phone-mfa-reliance[open] .item-info').waitFor({state:'visible'});
+      await page.locator('#item-phone-mfa-reliance:target').waitFor({state:'visible'});
       await page.goto(origin+'/');
       assert(await page.locator('#hero-docker-panel').isVisible());
       assert(!await page.locator('#hero-bun-panel').isVisible());
