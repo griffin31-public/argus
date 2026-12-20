@@ -26,13 +26,12 @@ export const guides = [
       topic('Schedule a report','schedule',`<p>In Argus, open <strong>Catalog → Reports</strong>. Choose the report, check its permission list and create a job. Pick the time zone and schedule. Use a test send to check delivery before relying on the schedule.</p>
         <p>After a restart, Argus checks for missed runs. If a run already started, Argus won’t automatically repeat it. Check Activity before running it again.</p>`),
       topic('Tenant drift','drift',`<p>Want to know when a setting changes, not only what a report finds? <a href="/drift">Drift monitoring</a> compares your live configuration with settings you’ve approved and tells you who changed them.</p>`),
-      topic('Write your own community report','community',`<p><strong>Recommended: use an AI coding agent with the <code>argus-community-report</code> skill.</strong> It helps you turn a question into a read-only report using permissions the Reporting app already has. You use it in your editor or terminal, not inside Argus.</p>
-        ${snippet('community-clone','Clone Argus','git clone -b dev https://github.com/griffin31-public/argus.git')}
-        <p>Open the <code>argus</code> folder in your AI coding agent. Replace the first sentence in this prompt with your question. If the skill doesn’t load automatically, point the tool to <code>.claude/skills/argus-community-report/SKILL.md</code>.</p>
+      topic('Create your own report with AI','community',`<p>You don't need to write code. Just describe what you want to monitor.</p>
+        ${snippet('community-clone','1. Clone Argus','git clone -b dev https://github.com/griffin31-public/argus.git')}
+        ${snippet('community-prompt','2. Open the folder in your AI coding agent and ask:','Use the argus-community-report skill to create a report that finds users without a manager.')}
+        <p><strong>3. Review and share</strong><br>Test your report in Argus. When you're happy with it, ask your agent to submit it to the community.</p>
+        <h3>Prefer to build it manually?</h3>
         <p>Use fictional examples only. Never share tenant data, live results, IDs or secrets in a prompt or pull request.</p>
-        ${snippet('community-prompt','Example prompt','Which enabled users have no department listed? Use the argus-community-report skill to create the read-only YAML report and Markdown guide with fictional test cases. Run both checks: bun run report:test <id> and bun run plugin:validate. Show me the results before submitting anything.')}
-        <p>Review the results. Only when you ask to submit does the skill handle the fork and branch. It shows you the pull request for approval before posting.</p>
-        <h3>Prefer to write it manually?</h3>
         <ol><li>From the Argus source folder, run <code>bun run report:new my-report-id</code>. In <code>community-reports/</code>, edit the YAML query, columns, alert rule and fictional test data. In the matching Markdown file, explain what it finds, why it matters and how to fix it.</li>
         <li>Run <code>bun run report:test my-report-id</code> to preview the email without a tenant. Run <code>bun run plugin:validate</code> to check the files.</li></ol>
         <h3>Manual submission only</h3>

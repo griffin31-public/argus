@@ -8,9 +8,9 @@ import {validate} from './validate.js';
 import {prompt} from './install-tabs.js';
 // The install tabs carry a one-line coding-assistant prompt on request; nothing else may mention AI.
 /** @param {string} html */
-const allowGuideTerms = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
+const allowGuideTerms = html => html.replaceAll('Create your own report with AI','').replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
   .replace(/<section id="community">[\s\S]*?<\/section>/g, section =>
-    section.replace('git clone -b dev https://github.com/griffin31-public/argus.git','').replaceAll('AI coding agent','').replaceAll('<code>dev</code>',''));
+    section.replace('git clone -b dev https://github.com/griffin31-public/argus.git','').replace('ask your agent to submit','').replaceAll('AI coding agent','').replaceAll('<code>dev</code>',''));
 import {topics} from './topics.js';
 const paths = [...topics.map(t=>t.path),'/','/reporting','/automations','/drift','/security','/install','/catalog','/disclaimer','/why-argus','/changelog'];
 
@@ -110,7 +110,7 @@ test('the homepage asks for one install action and ends on the app’s brand pan
 test('self-contained onboarding, operations, automation and rights', async () => {
   for (const [file,strings] of Object.entries({
     install: ['git clone --no-checkout','Global Administrator','./install.sh','secrets/argus_master_key','https://localhost:8100','id="qs-docker"','id="qs-bun"','id="qs-prompt"','db:backup','/api/v1/openapi.json','separate worker','auth:reset-password'],
-    reporting: ['Choose recipients','Compare runs','Risky Users · daily','New items', 'Recommended: use an AI coding agent', '.claude/skills/argus-community-report/SKILL.md', 'git clone -b dev https://github.com/griffin31-public/argus.git', 'Manual submission only', 'Push the branch to your fork'],
+    reporting: ['Choose recipients','Compare runs','Risky Users · daily','New items', 'Create your own report with AI', 'Prefer to build it manually?', 'Use the argus-community-report skill to create a report that finds users without a manager.', 'git clone -b dev https://github.com/griffin31-public/argus.git', 'Manual submission only', 'Push the branch to your fork'],
     automations:['Four solution packs','Ownerless M365 Group &amp; Team Custodian Assignment','Audit','Enforce','Roll back'],
     security:['29 catalog permissions','Mail.Send','Group.ReadWrite.All','Device.ReadWrite.All','AES-256-GCM'],
     disclaimer:['id="privacy"','MIT License','Copyright (c) 2026 Rohi Rikman'],

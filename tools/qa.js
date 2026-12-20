@@ -5,9 +5,9 @@ import { routes, respond } from './site.js';
 import {topics} from './topics.js';
 const live = process.argv[2];
 /** @param {string} html */
-const allowGuideTerms = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
+const allowGuideTerms = html => html.replaceAll('Create your own report with AI','').replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
   .replace(/<section id="community">[\s\S]*?<\/section>/g, section =>
-    section.replace('git clone -b dev https://github.com/griffin31-public/argus.git','').replaceAll('AI coding agent','').replaceAll('<code>dev</code>',''));
+    section.replace('git clone -b dev https://github.com/griffin31-public/argus.git','').replace('ask your agent to submit','').replaceAll('AI coding agent','').replaceAll('<code>dev</code>',''));
 const origin = live || 'http://127.0.0.1:8090';
 const local = new URL(origin);
 const ownAddresses = Object.values(networkInterfaces()).flat().map(n=>n?.address);
@@ -165,6 +165,7 @@ try {
       assert.equal(await page.locator('#community-clone').textContent(), 'git clone -b dev https://github.com/griffin31-public/argus.git');
       await page.locator('[data-copy="community-clone"]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#community-clone-live')?.textContent));
+      assert.equal(await page.locator('#community-prompt').textContent(), 'Use the argus-community-report skill to create a report that finds users without a manager.');
       await page.locator('[data-copy="community-prompt"]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#community-prompt-live')?.textContent));
       await page.goto(origin+'/changelog#v0-7-1');
