@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/primitives";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { lastOutcome } from "@/lib/job-filter";
 import type { WorkItem } from "@/lib/work-items";
+import type { HumanDriftItem } from "@/lib/drift-human";
 
 const TH = "h-10 px-3 text-left text-xs font-medium text-fg-muted first:pl-5 last:pr-5";
 const TD = "px-3 py-2.5 first:pl-5 last:pr-5";
@@ -70,38 +71,84 @@ export function DashboardCard({
   );
 }
 
-export function NeedsALook({ items, activeJobs }: { items: WorkItem[]; activeJobs: number }) {
+export function NeedsALook({
+  items,
+  activeJobs,
+  drifts = [],
+  driftActive = false,
+}: {
+  items: WorkItem[];
+  activeJobs: number;
+  drifts?: HumanDriftItem[];
+  driftActive?: boolean;
+}) {
   const router = useRouter();
+  const totalAttention = items.length + drifts.length;
 
-  if (items.length === 0) {
+  if (totalAttention === 0) {
+    const baseDetail = `${activeJobs} active ${activeJobs === 1 ? "job" : "jobs"} with no failures or drift`;
+    const detail = driftActive ? `${baseDetail} · security settings unchanged` : baseDetail;
     return (
       <section data-testid="needs-a-look" className="space-y-2">
         <h2 className="sr-only">Needs a look</h2>
         <AllClear
-          detail={`${activeJobs} active ${activeJobs === 1 ? "job" : "jobs"} with no failures or drift`}
+          detail={detail}
           action={
-            <Link href="/activity?area=runs" className="text-sm font-medium text-primary-press hover:underline">
-              See recent runs
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <Link href="/activity?area=runs" className="text-sm font-medium text-primary-press hover:underline">
+                See recent runs
+              </Link>
+              {driftActive && (
+                <Link href="/drift" className="text-sm font-medium text-primary-press hover:underline">
+                  Review security drift
+                </Link>
+              )}
+            </div>
           }
         />
       </section>
     );
   }
 
+  const link = drifts.length > 0 && items.length === 0
+    ? { href: "/drift", label: "Open Drift" }
+    : { href: "/activity", label: "Open Activity" };
+
   return (
-    <DashboardCard title="Needs a look" count={items.length} link={{ href: "/activity", label: "Open Activity" }} testId="needs-a-look" flush>
-      <div className="overflow-x-auto">
+    <DashboardCard title="Needs a look" count={totalAttention} link={link} testId="needs-a-look" flush>
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="border-b border-border-subtle">
             <tr>
-              <th className={TH}>Job</th>
+              <th className={TH}>{items.length === 0 ? "Setting" : "Job"}</th>
               <th className={TH}>Kind</th>
               <th className={TH}>What happened</th>
               <th className={`${TH} text-right`}>When</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle">
+            {drifts.map((d) => (
+              <tr
+                key={`drift:${d.id}`}
+                data-testid="attention-drift-row"
+                onClick={() => router.push(`/drift?item=${encodeURIComponent(d.id)}`, { scroll: false })}
+                className={ROW}
+              >
+                <td className={TD}>
+                  <div className="text-fg">{d.headline}</div>
+                  <div className="text-xs text-fg-muted">{d.actor}</div>
+                </td>
+                <td className={`${TD} whitespace-nowrap text-fg-2`}>
+                  Security drift · {d.area}
+                </td>
+                <td className={`${TD} whitespace-nowrap`}>
+                  <BarStatus tone={d.barTone}>{d.urgencyLabel}</BarStatus>
+                </td>
+                <td className={`${TD} whitespace-nowrap text-right font-mono text-[13px] text-fg-muted`}>
+                  <RelativeTime iso={d.lastSeenAt} />
+                </td>
+              </tr>
+            ))}
             {items.map((item) => {
               const ob = OUTCOME_BAR[lastOutcome(item)];
               const template = item.typeLabel ?? item.reportType;
@@ -147,7 +194,7 @@ export function ComingUp({ items }: { items: WorkItem[] }) {
 
   return (
     <DashboardCard title="Coming up next" link={{ href: "/jobs", label: "All jobs" }} testId="coming-up" flush>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="border-b border-border-subtle">
             <tr>

@@ -272,6 +272,30 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page.getByTestId("job-condition")).toHaveValue("found");
   });
 
+  test("report permissions panel: Mail.Send is orange only when the check lists it as missing", async ({ page }) => {
+    const answer = (missing: string[]) =>
+      page.route("**/api/settings/permissions", (r) =>
+        r.fulfill({ json: { success: true, data: { status: missing.length ? "missing" : "ok", lastCheck: null, missing } } }),
+      );
+
+    await answer(["IdentityRiskyUser.Read.All"]);
+    await page.goto("/jobs/new?report=risky-users");
+    await expect(page.getByTestId("perm-chip-IdentityRiskyUser.Read.All")).toHaveAttribute("data-missing", "true");
+    await expect(page.getByTestId("perm-chip-Mail.Send")).not.toHaveAttribute("data-missing", "true");
+
+    await page.unroute("**/api/settings/permissions");
+    await answer(["Mail.Send"]);
+    await page.reload();
+    await expect(page.getByTestId("perm-chip-Mail.Send")).toHaveAttribute("data-missing", "true");
+    await expect(page.getByTestId("perm-chip-IdentityRiskyUser.Read.All")).not.toHaveAttribute("data-missing", "true");
+
+    await page.unroute("**/api/settings/permissions");
+    await answer([]);
+    await page.reload();
+    await expect(page.getByTestId("permissions-ok-line")).toBeVisible();
+    await expect(page.getByTestId("required-permissions")).toHaveCount(0);
+  });
+
   test("a job saves active with no recipient fields: alerts decide who gets email", async ({ page }) => {
     await page.goto("/jobs/new?report=secure-score");
     await page.getByTestId("job-name").fill("E2E No Recipients");

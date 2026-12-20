@@ -1,0 +1,60 @@
+# Community report — see docs/04-Guides/write-a-report.md
+id: stale-entra-devices
+version: 1.0.0
+title: Devices with no sign-in for 90 days
+summary: Lists enabled devices in Microsoft Entra ID that haven't signed in for 90 days, so someone disables or removes devices that are lost, retired or replaced.
+author: "@argus-maintainers"
+product: Entra ID
+category: infrastructure
+severity: low
+license: Microsoft Entra ID Free
+permissions:
+  - Directory.Read.All
+schedule: weekly
+headline: "{{count}} devices haven't signed in for 90 days"
+tags: [devices, hygiene]
+argus: ">=0.8.1"
+recipient: it-operations
+nextAction: "Check whether {{displayName}} still exists, then disable it, or delete it if it has been disabled for a while"
+
+graph:
+  path: /devices
+  filter: "accountEnabled eq true and approximateLastSignInDateTime le {{daysAgo:90}}"
+  select: [id, displayName, operatingSystem, trustType, approximateLastSignInDateTime]
+
+where:
+  - field: approximateLastSignInDateTime
+    olderThanDays: 90
+
+columns:
+  - field: displayName
+    label: Device
+  - field: operatingSystem
+    label: OS
+  - field: trustType
+    label: Join type
+  - field: approximateLastSignInDateTime
+    label: Last sign-in
+  - id
+rowKey: id
+
+rule:
+  when: new_items
+
+fixture:
+  value:
+    - id: 4c5d6e7f-0000-4000-8000-000000000001
+      displayName: LAPTOP-OLD-042
+      operatingSystem: Windows
+      trustType: AzureAd
+      approximateLastSignInDateTime: "{{daysAgo:140}}"
+    - id: 4c5d6e7f-0000-4000-8000-000000000002
+      displayName: Pat's iPhone
+      operatingSystem: iOS
+      trustType: Workplace
+      approximateLastSignInDateTime: "{{daysAgo:95}}"
+    - id: 4c5d6e7f-0000-4000-8000-000000000003
+      displayName: LAPTOP-NEW-108
+      operatingSystem: Windows
+      trustType: AzureAd
+      approximateLastSignInDateTime: "{{daysAgo:2}}"

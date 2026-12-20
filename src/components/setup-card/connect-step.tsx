@@ -38,6 +38,8 @@ export function ConnectStep({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [includeDrift, setIncludeDrift] = useState(false);
+  const [driftDetailsOpen, setDriftDetailsOpen] = useState(false);
 
   const poll = useCallback(async (id: string) => {
     const b = await fetch(`${DEPLOY}/${id}`).then((r) => r.json());
@@ -86,7 +88,10 @@ export function ConnectStep({
       const b = await fetch(`${DEPLOY}/start`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode: "create" }),
+        body: JSON.stringify({
+          mode: "create",
+          ...(provider === "microsoft365" ? { includeDrift } : {}),
+        }),
       }).then((r) => r.json());
       if (!b.success) {
         setError(b.error?.message ?? "Could not start the deployment.");
@@ -195,6 +200,40 @@ export function ConnectStep({
         <p className="text-sm text-danger" role="alert">{session.error ?? "The deployment failed."}</p>
       )}
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+      {provider === "microsoft365" && (
+        <div className="rounded-lg border border-border bg-surface-2 p-3 text-xs">
+          <label className="flex cursor-pointer items-start gap-2.5">
+            <input
+              type="checkbox"
+              checked={includeDrift}
+              onChange={(e) => setIncludeDrift(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
+              data-testid="setup-include-drift"
+            />
+            <span className="min-w-0 flex-1 space-y-1">
+              <span className="block text-sm font-medium text-fg">Watch for security setting changes</span>
+              <span className="block text-fg-muted">
+                Alerts you if MFA, admin roles, or tenant security rules change. Uses the Reporting app.
+              </span>
+            </span>
+          </label>
+          <button
+            type="button"
+            onClick={() => setDriftDetailsOpen((v) => !v)}
+            className="mt-2 pl-6 text-xs font-medium text-primary-press hover:underline"
+          >
+            {driftDetailsOpen ? "Hide permission details ▾" : "What permissions does this add? ▸"}
+          </button>
+          {driftDetailsOpen && (
+            <p className="mt-1.5 ml-6 rounded border border-border-subtle bg-bg px-2.5 py-2 font-mono text-[11px] leading-relaxed text-fg-2">
+              Reporting app: adds ConfigurationMonitoring.ReadWrite.All (create drift monitors) and read-only policy and audit scopes.
+              <br />
+              Microsoft&apos;s UTCM service principal (it reads your settings for drift): read-only Graph scopes for Entra and Intune,
+              Exchange.ManageAsApp, and the Global Reader and Security Reader roles. Read-only, nothing that can change settings.
+            </p>
+          )}
+        </div>
+      )}
       <Button onClick={() => void start()} disabled={busy} data-testid="setup-deploy">
         {busy ? "Starting…" : session?.phase === "failed" ? "Try again" : label}
       </Button>

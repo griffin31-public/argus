@@ -10,7 +10,7 @@ For the standard install, see [INSTALL.md](../../INSTALL.md).
 
 ### Local (from source with Bun)
 
-Requires [Bun](https://bun.sh) 1.3+ and `openssl`. Local runs serve plain HTTP on `localhost`.
+Requires [Bun](https://bun.sh) 1.4+ and `openssl`. Local runs serve plain HTTP on `localhost`.
 
 ```bash
 bun install
@@ -129,7 +129,7 @@ Reports are sent from the configured sender address (**Settings → General → 
   bun run auth:reset-password <username>
   ```
 
-- **Outgoing webhooks and AI endpoints:** webhooks cannot target loopback, private, link-local, or cloud metadata addresses (`169.254.169.254`). To allow an internal receiver such as n8n, list its host in `ARGUS_ALLOWED_PRIVATE_HOSTS`. AI model servers (such as Ollama or LM Studio) may be on your LAN, but never on link-local addresses.
+- **Outgoing webhooks and AI endpoints:** webhooks cannot target loopback, private, link-local, or cloud metadata addresses (`169.254.169.254`). To allow an internal receiver such as n8n, list its host in `ARGUS_ALLOWED_PRIVATE_HOSTS`. AI model servers (such as Ollama or LM Studio) may be on your LAN, but never on link-local addresses. Argus sends each request to the address it checked, so a host name that later resolves somewhere else can't redirect it.
 
 For sign-in throttling, session revocation, roles, and cross-site write protection, see [SECURITY.md](../01-Architecture/SECURITY.md).
 

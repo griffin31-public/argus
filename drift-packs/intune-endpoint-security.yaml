@@ -1,0 +1,30 @@
+# Endpoint compliance, antivirus, ASR rules, EDR, and mobile app protection in Microsoft Intune.
+# Resource types: https://learn.microsoft.com/en-us/graph/utcm-intune-resources
+id: intune-endpoint-security
+name: Intune endpoint security
+workload: intune
+description: >-
+  Device compliance gates, Windows Defender Antivirus and attack surface reduction profiles,
+  EDR onboarding settings, and mobile app protection policies across managed endpoints.
+severity: high
+requires: [intune]
+watch:
+  - tcm: microsoft.intune.devicecompliancepolicywindows10
+    newItems: true
+  - tcm: microsoft.intune.devicecompliancepolicymacos
+    newItems: true
+  - tcm: microsoft.intune.devicecompliancepolicyios
+    newItems: true
+  - tcm: microsoft.intune.devicecompliancepolicyandroid
+    newItems: true
+  - tcm: microsoft.intune.antiviruspolicywindows10settingcatalog
+    newItems: true
+  - tcm: microsoft.intune.attacksurfacereductionrulespolicywindows10configmanager
+    newItems: true
+  - tcm: microsoft.intune.deviceconfigurationendpointprotectionpolicywindows10
+  - tcm: microsoft.intune.endpointdetectionandresponsepolicywindows10
+  - tcm: microsoft.intune.appprotectionpolicyios
+  - tcm: microsoft.intune.appprotectionpolicyandroid
+ignore:
+  - property: LastModifiedDateTime
+  - property: CreatedDateTime

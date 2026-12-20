@@ -34,11 +34,14 @@ const before = join(dir, "drizzle-0039");
 
 function migrationsUpTo0039(): string {
   cpSync("./drizzle", before, { recursive: true });
-  rmSync(join(before, `${MIGRATION}.sql`));
-  rmSync(join(before, "meta", "0040_snapshot.json"));
   const journalPath = join(before, "meta", "_journal.json");
-  const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: { tag: string }[] };
-  journal.entries = journal.entries.filter((e) => e.tag !== MIGRATION);
+  const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: { idx: number; tag: string }[] };
+  const cut = journal.entries.findIndex((e) => e.tag === MIGRATION);
+  for (const dropped of journal.entries.slice(cut)) {
+    rmSync(join(before, `${dropped.tag}.sql`), { force: true });
+    rmSync(join(before, "meta", `${String(dropped.idx).padStart(4, "0")}_snapshot.json`), { force: true });
+  }
+  journal.entries = journal.entries.slice(0, cut);
   writeFileSync(journalPath, JSON.stringify(journal, null, 2));
   return before;
 }
@@ -81,15 +84,13 @@ beforeAll(() => {
   seeded.active = job("Active users", "active-users-counts").id;
   seeded.kept = job("Risky users", "risky-users").id;
 
-  const policy = automationPoliciesDao.create({
-    name: "Secret cleanup",
-    automationType: "expired-app-secret-hygiene",
-    mode: "enforce",
-    params: {},
-    scheduleType: "preset",
-    schedulePreset: "weekly",
-    status: "active",
-  });
+  // Raw SQL: the DAO writes columns added after 0039 (deleted_at).
+  const policy = { id: crypto.randomUUID() };
+  getRawDb().run(
+    `INSERT INTO automation_policies (id, name, automation_type, mode, params, schedule_type, schedule_preset, status)
+     VALUES (?, 'Secret cleanup', 'expired-app-secret-hygiene', 'enforce', '{}', 'preset', 'weekly', 'active')`,
+    [policy.id],
+  );
   seeded.policy = policy.id;
   const run = automationRunsDao.create({ policyId: policy.id, mode: "enforce", trigger: "manual", status: "success", startedAt: "2026-11-01T00:00:00.000Z", endedAt: "2026-11-01T00:01:00.000Z" });
   seeded.action = automationActionsDao.create({
@@ -205,7 +206,7 @@ describe("migration 0040: the deleted automation", () => {
     expect((await editorRoute.GET(new Request("http://x"), ctx)).status).toBe(200);
     expect((await policiesRoute.GET()).status).toBe(200);
     expect((await catalogRoute.GET()).status).toBe(200);
-    expect((await jobsRoute.GET()).status).toBe(200);
+    expect((await jobsRoute.GET(new Request("http://t/api/jobs"))).status).toBe(200);
   });
 
   test("it can't be switched back on", async () => {

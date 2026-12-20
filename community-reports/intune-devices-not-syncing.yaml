@@ -1,0 +1,65 @@
+# Community report — see docs/04-Guides/write-a-report.md
+id: intune-devices-not-syncing
+version: 1.0.0
+title: Intune devices that haven't synced for 30 days
+summary: Lists Intune-managed devices that haven't checked in for 30 days, so someone finds out whether each one is lost, broken or retired before its compliance state goes stale.
+author: "@argus-maintainers"
+product: Intune
+category: infrastructure
+severity: low
+license: Microsoft Intune Plan 1
+permissions:
+  - DeviceManagementManagedDevices.Read.All
+schedule: weekly
+headline: "{{count}} Intune devices haven't synced for 30 days"
+tags: [intune, devices, hygiene]
+argus: ">=0.8.1"
+recipient: it-operations
+nextAction: "Ask {{userPrincipalName}} whether {{deviceName}} is still in use, and retire it in Intune if it isn't"
+
+graph:
+  path: /deviceManagement/managedDevices
+  filter: "lastSyncDateTime le {{daysAgo:30}}"
+  select: [id, deviceName, userPrincipalName, operatingSystem, complianceState, lastSyncDateTime]
+
+where:
+  - field: lastSyncDateTime
+    olderThanDays: 30
+
+columns:
+  - field: deviceName
+    label: Device
+  - field: userPrincipalName
+    label: User
+  - field: operatingSystem
+    label: OS
+  - field: complianceState
+    label: Compliance
+  - field: lastSyncDateTime
+    label: Last sync
+  - id
+rowKey: id
+
+rule:
+  when: new_items
+
+fixture:
+  value:
+    - id: 8d9e0f1a-0000-4000-8000-000000000001
+      deviceName: DESKTOP-FIN-07
+      userPrincipalName: avery@contoso.example
+      operatingSystem: Windows
+      complianceState: compliant
+      lastSyncDateTime: "{{daysAgo:45}}"
+    - id: 8d9e0f1a-0000-4000-8000-000000000002
+      deviceName: Sam's Android
+      userPrincipalName: sam@contoso.example
+      operatingSystem: Android
+      complianceState: noncompliant
+      lastSyncDateTime: "{{daysAgo:62}}"
+    - id: 8d9e0f1a-0000-4000-8000-000000000003
+      deviceName: MAC-DESIGN-02
+      userPrincipalName: riley@contoso.example
+      operatingSystem: macOS
+      complianceState: compliant
+      lastSyncDateTime: "{{daysAgo:1}}"

@@ -243,8 +243,14 @@ export const runQueueDao = {
       .returning({ id: runQueue.id }).get();
   },
 
+  /**
+   * Link the attempt to its run record. A report run that has started may
+   * already have sent email, so it is never replayed automatically.
+   */
   setResult(id: string, resultId: string, fence: Fence): void {
-    getDb().update(runQueue).set({ resultId }).where(this.fenced(id, fence)).run();
+    getDb().update(runQueue)
+      .set({ resultId, maxAttempts: sql`CASE WHEN ${runQueue.kind} = 'job' THEN ${fence.attempt} ELSE ${runQueue.maxAttempts} END` })
+      .where(this.fenced(id, fence)).run();
   },
 
   /** Mark done. False when the attempt no longer holds the row (its lease ran out). */
@@ -325,7 +331,9 @@ export const runQueueDao = {
           .query(
             `UPDATE run_queue
                 SET status = 'failed', finished_at = ?1, lease_owner = NULL, lease_expires_at = NULL,
-                    last_error = 'The worker running this stopped before it finished, and no retries are left.'
+                    last_error = CASE WHEN kind = 'job' AND result_id IS NOT NULL
+                      THEN 'The worker running this stopped after the report had started. It was not retried; check whether the email arrived before running it again.'
+                      ELSE 'The worker running this stopped before it finished, and no retries are left.' END
               WHERE status = 'running' AND lease_expires_at <= ?1
           RETURNING *`,
           )

@@ -4,6 +4,7 @@ import { migrate } from "drizzle-orm/bun-sqlite/migrator";
 import { getDb, getRawDb, closeDb } from "./client";
 import { insertConvertedAlerts, readLegacyRecipients } from "./alerts-conversion";
 import { createDbBackup } from "@/services/db-backup";
+import { webhooksDao } from "./dao/webhooks";
 
 /**
  * Number of migrations in `folder` not yet recorded in the database. 0 for a
@@ -66,6 +67,8 @@ export function runMigrations(folder = "./drizzle"): void {
       raw.exec("DROP TABLE _alert_upgrade");
     })();
   }
+  // Webhook secrets used to be stored in plain text.
+  webhooksDao.sealPlainSecrets();
 }
 
 function hasAlertsTable(): boolean {

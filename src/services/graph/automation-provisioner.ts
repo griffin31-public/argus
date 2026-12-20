@@ -6,9 +6,17 @@ import { automationApp, type testAutomationConnection } from "./automation-clien
 import type { EntraAppClient } from "./entra-app-client";
 import { appVaultKeys } from "./entra-apps";
 import { auditDao } from "@/db/dao/audit";
-import { AUTHORIZE_CALLBACK_PATH, isAlreadyAssignedError } from "@/lib/graph-consent";
+import { AUTHORIZE_CALLBACK_PATH } from "@/lib/graph-consent";
 import { GraphApiError, NotFoundError, VaultError, ValidationError } from "@/lib/errors";
 import { setupFlow, authorizeOrigin } from "./authorize-attempts";
+import {
+  ensureServicePrincipal,
+  grantAppRoles,
+  graphReq,
+  GraphStepError,
+  mustGraphReq,
+  provisionCompanionSp,
+} from "./provision-helpers";
 
 const AZURE_PUBLIC_CLIENT_ID = "14d82eec-204b-4c2f-b7e8-296a70dab67e";
 const DEPLOY_SCOPES = [
@@ -20,19 +28,28 @@ const DEPLOY_SCOPES = [
 ].join(" ");
 
 /**
- * Delegated scopes for the Authorization Code sign-in (through the Reporting app):
- * the Device Code set without a refresh token.
+ * Delegated scopes for the Device Code sign-in. Assigning Entra roles to a companion SP
+ * (UTCM for drift) needs RoleManagement.ReadWrite.Directory, so only that app asks for it.
  */
-export const AUTH_CODE_DEPLOY_SCOPES = DEPLOY_SCOPES.split(" ")
-  .filter((s) => s !== "offline_access")
-  .join(" ");
+export function deviceDeployScopesFor(app: EntraAppClient): string {
+  if (!app.companionSp?.directoryRoles?.length) return DEPLOY_SCOPES;
+  return `${DEPLOY_SCOPES} RoleManagement.ReadWrite.Directory`;
+}
+
+/** Delegated scopes for the Authorization Code sign-in: the Device Code set without a refresh token. */
+export function authCodeDeployScopesFor(app: EntraAppClient): string {
+  return deviceDeployScopesFor(app)
+    .split(" ")
+    .filter((s) => s !== "offline_access")
+    .join(" ");
+}
 
 /** Sign-in window for an Authorization Code deploy (matches the attempt lifetime). */
 const AUTH_CODE_LOGIN_MS = 10 * 60_000;
 
 const SESSION_TTL_MS = 15 * 60_000;
 
-export type AutomationDeployStepId = "login" | "tenant" | "cert" | "app" | "sp" | "grants" | "vault";
+export type AutomationDeployStepId = "login" | "tenant" | "cert" | "app" | "sp" | "grants" | "companion" | "vault";
 export type AutomationDeployStepStatus = "pending" | "running" | "done" | "error";
 
 export interface AutomationDeployStep {
@@ -53,6 +70,13 @@ export interface AutomationDeployResult {
   certExpiresAt: string;
   grantedCount: number;
   missingScopes: string[];
+  companionSp?: {
+    appId: string;
+    spId: string;
+    grantedCount: number;
+    missingScopes: string[];
+    rolesAssigned?: string[];
+  };
 }
 
 export interface AutomationDeploySnapshot {
@@ -79,6 +103,8 @@ interface InternalAutomationDeploySession extends AutomationDeploySnapshot {
   app: EntraAppClient;
   appName: string;
   scopeMode: "all" | "active";
+  /** Extra Entra roles for the companion SP that the admin opted into for this deploy. */
+  extraCompanionRoles: string[];
   redirectUri: string;
   deviceCodeSecret: string;
   createdAtMs: number;
@@ -107,8 +133,8 @@ function store(): Map<string, InternalAutomationDeploySession> {
 }
 
 function initialSteps(mode: "create" | "upgrade", app: EntraAppClient): AutomationDeployStep[] {
-  const name = app.profile.readOnly ? "AI Agents" : "Automation";
-  return [
+  const name = app.profile.label.replace(/^Microsoft 365 /u, "");
+  const steps: AutomationDeployStep[] = [
     {
       id: "login",
       label: "Sign in to Microsoft 365",
@@ -128,11 +154,21 @@ function initialSteps(mode: "create" | "upgrade", app: EntraAppClient): Automati
     { id: "sp", label: "Provision Enterprise Service Principal", status: "pending" },
     {
       id: "grants",
-      label: app.profile.readOnly ? "Grant read-only Graph permissions" : "Grant scoped Graph remediation permissions",
+      label:
+        app.profile.grantStepLabel ??
+        (app.profile.readOnly ? "Grant read-only Graph permissions" : "Grant scoped Graph remediation permissions"),
       status: "pending",
     },
-    { id: "vault", label: "Encrypt keys in isolated vault & verify auth", status: "pending" },
   ];
+  if (app.companionSp) {
+    steps.push({
+      id: "companion",
+      label: `Configure ${app.companionSp.label} service principal`,
+      status: "pending",
+    });
+  }
+  steps.push({ id: "vault", label: "Encrypt keys in isolated vault & verify auth", status: "pending" });
+  return steps;
 }
 
 function setStep(
@@ -183,6 +219,8 @@ export async function startAutomationDeploySession(
     mode?: "create" | "upgrade";
     appName?: string;
     scopeMode?: "all" | "active";
+    /** Extra Entra roles for the companion SP, only when the admin asked for them (e.g. Compliance Administrator). */
+    extraCompanionRoles?: string[];
     origin?: string;
     req?: Request;
     /** The dedicated app to deploy; the Automation app by default. */
@@ -203,7 +241,14 @@ export async function startAutomationDeploySession(
   const redirectUri = `${origin}${AUTHORIZE_CALLBACK_PATH}`;
   const appName = opts.appName?.trim() || app.profile.defaultAppName;
   if (setupFlow() !== "device-code") {
-    return startAuthCodeSession({ app, mode, appName, scopeMode: opts.scopeMode, redirectUri });
+    return startAuthCodeSession({
+      app,
+      mode,
+      appName,
+      scopeMode: opts.scopeMode,
+      extraCompanionRoles: opts.extraCompanionRoles,
+      redirectUri,
+    });
   }
   const f = deps.fetch ?? fetch;
 
@@ -214,7 +259,7 @@ export async function startAutomationDeploySession(
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         client_id: AZURE_PUBLIC_CLIENT_ID,
-        scope: DEPLOY_SCOPES,
+        scope: deviceDeployScopesFor(app),
       }),
     });
   } catch (err) {
@@ -255,6 +300,7 @@ export async function startAutomationDeploySession(
     app,
     appName,
     scopeMode: opts.scopeMode ?? defaultScopeMode(mode),
+    extraCompanionRoles: opts.extraCompanionRoles ?? [],
     redirectUri,
     deviceCodeSecret: body.device_code,
     createdAtMs: now,
@@ -275,6 +321,7 @@ function startAuthCodeSession(opts: {
   mode: "create" | "upgrade";
   appName: string;
   scopeMode?: "all" | "active";
+  extraCompanionRoles?: string[];
   redirectUri: string;
 }): AutomationDeploySnapshot {
   if (!vaultService.get("tenantId") || !vaultService.get("clientId")) {
@@ -299,6 +346,7 @@ function startAuthCodeSession(opts: {
     app: opts.app,
     appName: opts.appName,
     scopeMode: opts.scopeMode ?? defaultScopeMode(opts.mode),
+    extraCompanionRoles: opts.extraCompanionRoles ?? [],
     redirectUri: opts.redirectUri,
     deviceCodeSecret: "",
     createdAtMs: now,
@@ -347,33 +395,6 @@ export function failAutomationDeployLogin(sessionId: string, message: string): v
   setStep(session, "login", { status: "error", detail: message });
 }
 
-class GraphStepError extends Error {
-  readonly correlationId?: string;
-  constructor(message: string, correlationId?: string) {
-    super(message);
-    this.correlationId = correlationId;
-  }
-}
-
-async function graphReq(
-  f: typeof fetch,
-  token: string,
-  path: string,
-  init?: RequestInit,
-): Promise<{ status: number; ok: boolean; json: Record<string, unknown>; correlationId?: string }> {
-  const res = await f(`https://graph.microsoft.com/v1.0${path}`, {
-    ...init,
-    headers: {
-      authorization: `Bearer ${token}`,
-      "content-type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
-  const correlationId = res.headers.get("request-id") ?? res.headers.get("x-ms-request-id") ?? undefined;
-  const json = (res.status === 204 ? {} : await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return { status: res.status, ok: res.ok, json, correlationId };
-}
-
 async function runAutomationProvisioningPipeline(
   session: InternalAutomationDeploySession,
   accessToken: string,
@@ -384,16 +405,7 @@ async function runAutomationProvisioningPipeline(
   const app = session.app;
   const keys = appVaultKeys(app.profile);
   const probe = deps.testConnection ?? app.testConnection;
-
-  const must = async (path: string, init?: RequestInit) => {
-    const r = await graphReq(f, accessToken, path, init);
-    if (!r.ok) {
-      const errObj = r.json.error as { message?: string; innerError?: { "request-id"?: string } } | undefined;
-      const cid = errObj?.innerError?.["request-id"] ?? r.correlationId;
-      throw new GraphStepError(errObj?.message ?? `Graph ${path} returned HTTP ${r.status}`, cid);
-    }
-    return r;
-  };
+  const must = (path: string, init?: RequestInit) => mustGraphReq(f, accessToken, path, init);
 
   let activeStep: AutomationDeployStepId = "tenant";
   try {
@@ -502,51 +514,35 @@ async function runAutomationProvisioningPipeline(
 
     activeStep = "sp";
     setStep(session, "sp", { status: "running" });
-    let spId: string | undefined;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const lookup = await must(`/servicePrincipals?$filter=appId eq '${appId}'&$select=id`);
-      spId = (lookup.json.value as Array<{ id: string }> | undefined)?.[0]?.id;
-      if (spId) break;
-      const createSp = await graphReq(f, accessToken, "/servicePrincipals", {
-        method: "POST",
-        body: JSON.stringify({ appId }),
-      });
-      if (createSp.ok && typeof createSp.json.id === "string") {
-        spId = createSp.json.id;
-        break;
-      }
-      await sleep(1000);
-    }
+    const spId = await ensureServicePrincipal(f, accessToken, sleep, appId);
     if (!spId) throw new GraphStepError(`Failed to provision Enterprise Service Principal for the ${app.profile.label} app`);
     setStep(session, "sp", { status: "done", detail: `Service Principal ${spId}` });
 
     activeStep = "grants";
     setStep(session, "grants", { status: "running" });
-    const granted: string[] = [];
-    for (const role of roles) {
-      const assign = await graphReq(f, accessToken, `/servicePrincipals/${spId}/appRoleAssignments`, {
-        method: "POST",
-        body: JSON.stringify({
-          principalId: spId,
-          resourceId: graphSp.id,
-          appRoleId: role.id,
-        }),
-      });
-      const errMsg = (assign.json.error as { message?: string } | undefined)?.message;
-      if (assign.ok || isAlreadyAssignedError(assign.status, errMsg)) {
-        granted.push(role.value);
-      } else {
-        throw new GraphStepError(
-          `Failed to grant ${role.value}: ${errMsg ?? `HTTP ${assign.status}`}`,
-          assign.correlationId,
-        );
-      }
-    }
+    const granted = await grantAppRoles(f, accessToken, spId, graphSp.id, roles);
     const missingScopes = scopes.filter((s) => !granted.includes(s));
     setStep(session, "grants", {
       status: "done",
       detail: `${granted.length}/${scopes.length} ${app.profile.label} scopes granted`,
     });
+
+    let companionResult: AutomationDeployResult["companionSp"];
+    if (app.companionSp) {
+      activeStep = "companion";
+      setStep(session, "companion", { status: "running" });
+      const extra = session.extraCompanionRoles.filter((r) => !app.companionSp?.directoryRoles?.includes(r));
+      const companion = extra.length
+        ? { ...app.companionSp, directoryRoles: [...(app.companionSp.directoryRoles ?? []), ...extra] }
+        : app.companionSp;
+      companionResult = await provisionCompanionSp({ f, accessToken, sleep, graphSp, companion });
+      setStep(session, "companion", {
+        status: "done",
+        detail: `${companionResult.grantedCount}/${companionResult.grantedCount + companionResult.missingScopes.length} scopes granted${
+          companionResult.rolesAssigned?.length ? `; roles: ${companionResult.rolesAssigned.join(", ")}` : ""
+        }`,
+      });
+    }
 
     activeStep = "vault";
     setStep(session, "vault", { status: "running" });
@@ -570,10 +566,11 @@ async function runAutomationProvisioningPipeline(
       if (attempt < 2) await sleep(2000);
     }
 
+    const allScopesGranted = missingScopes.length === 0 && (companionResult?.missingScopes.length ?? 0) === 0;
     auditDao.record({
-      action: session.mode === "upgrade" ? "automation_cert_upgrade" : "automation_one_click_deploy",
+      action: session.mode === "upgrade" ? app.profile.upgradeAuditAction : app.profile.deployAuditAction,
       provider: app.profile.provider,
-      outcome: missingScopes.length === 0 ? "success" : "partial",
+      outcome: allScopesGranted ? "success" : "partial",
       detail: {
         tenantId: org.id,
         clientId: appId,
@@ -581,6 +578,7 @@ async function runAutomationProvisioningPipeline(
         grantedCount: granted.length,
         scopeMode: session.scopeMode,
         verifiedOk,
+        ...(companionResult ? { companionSp: companionResult } : {}),
       },
     });
 
@@ -601,8 +599,14 @@ async function runAutomationProvisioningPipeline(
       certExpiresAt: cert.notAfterIso,
       grantedCount: granted.length,
       missingScopes,
+      ...(companionResult ? { companionSp: companionResult } : {}),
     };
     session.phase = "succeeded";
+    if (app.profile.provider === "microsoft365-drift" && allScopesGranted && process.env.NODE_ENV !== "test") {
+      void import("@/services/drift/baseline")
+        .then(({ bootstrapPackBaseline }) => bootstrapPackBaseline("identity-core", "initial-setup"))
+        .catch((err) => console.warn("[argus] drift auto-baseline failed to start:", err));
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const cid = err instanceof GraphStepError ? err.correlationId : undefined;
@@ -615,7 +619,7 @@ async function runAutomationProvisioningPipeline(
     session.error = message;
     session.correlationId = cid;
     auditDao.record({
-      action: session.mode === "upgrade" ? "automation_cert_upgrade" : "automation_one_click_deploy",
+      action: session.mode === "upgrade" ? app.profile.upgradeAuditAction : app.profile.deployAuditAction,
       provider: app.profile.provider,
       outcome: "error",
       detail: { step: activeStep, error: message, ...(cid ? { correlationId: cid } : {}) },

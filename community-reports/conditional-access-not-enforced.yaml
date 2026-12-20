@@ -1,0 +1,55 @@
+# Community report — see docs/04-Guides/write-a-report.md
+id: conditional-access-not-enforced
+version: 1.0.0
+title: Conditional Access policies that aren't enforced
+summary: Lists Conditional Access policies that are off or only in report-only mode, so someone decides whether each should be turned on or deleted.
+author: "@argus-maintainers"
+product: Conditional Access
+category: security
+severity: medium
+license: Microsoft Entra ID P1
+permissions:
+  - Policy.Read.ConditionalAccess
+schedule: weekly
+headline: "{{count}} Conditional Access policies aren't enforced"
+tags: [conditional-access, policy]
+argus: ">=0.8.1"
+recipient: identity-admins
+nextAction: "Turn on {{displayName}}, or delete it if nobody needs it any more"
+
+graph:
+  path: /identity/conditionalAccess/policies
+  select: [id, displayName, state, modifiedDateTime]
+
+# state is enabled, disabled or enabledForReportingButNotEnforced (report-only).
+where:
+  - field: state
+    notEquals: enabled
+
+columns:
+  - field: displayName
+    label: Policy
+  - field: state
+    label: State
+  - field: modifiedDateTime
+    label: Last changed
+  - id
+rowKey: id
+
+rule:
+  when: count_changed
+
+fixture:
+  value:
+    - id: 7a8b9c0d-0000-4000-8000-000000000001
+      displayName: Require MFA for admins
+      state: enabled
+      modifiedDateTime: "{{daysAgo:120}}"
+    - id: 7a8b9c0d-0000-4000-8000-000000000002
+      displayName: Block legacy authentication
+      state: enabledForReportingButNotEnforced
+      modifiedDateTime: "{{daysAgo:200}}"
+    - id: 7a8b9c0d-0000-4000-8000-000000000003
+      displayName: Require compliant device for Office
+      state: disabled
+      modifiedDateTime: "{{daysAgo:15}}"

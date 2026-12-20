@@ -1,0 +1,22 @@
+# Data loss prevention, sensitivity label publishing, and protection alerts.
+# Resource types: https://learn.microsoft.com/en-us/graph/utcm-securityandcompliance-resources
+# Retention policies are left out: reading them needs Compliance Administrator, which can also write.
+id: defender-purview-compliance
+name: Purview compliance
+workload: purview
+description: >-
+  Data loss prevention (DLP) policies, sensitivity label publishing policies, and security
+  protection alerts in Defender & Purview.
+severity: high
+requires: [purview]
+watch:
+  - tcm: microsoft.securityandcompliance.dlpcompliancepolicy
+    newItems: true
+  - tcm: microsoft.securityandcompliance.protectionalert
+    newItems: true
+  - tcm: microsoft.securityandcompliance.labelpolicy
+ignore:
+  - property: WhenChanged
+  - property: WhenChangedUTC
+  - property: WhenCreated
+  - property: WhenCreatedUTC

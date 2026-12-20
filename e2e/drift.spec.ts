@@ -1,0 +1,351 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("Security Drift portal and triage UX", () => {
+  test("Setup Wizard offers the plain-English Watch for security setting changes opt-in", async ({ page }) => {
+    await page.route("**/api/onboarding/state", (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: {
+            hasApp: false,
+            hasMailbox: false,
+            hasJobs: false,
+            tenant: "",
+            mailbox: "",
+          },
+        },
+      }),
+    );
+
+    await page.addInitScript(() => {
+      for (const k of Object.keys(localStorage)) {
+        if (k.startsWith("argus.setup-card.minimized")) localStorage.removeItem(k);
+      }
+      localStorage.setItem("argus.setup-card.welcomed", "1");
+    });
+
+    await page.goto("/dashboard");
+    const getStarted = page.getByTestId("setup-get-started");
+    if (await getStarted.isVisible().catch(() => false)) {
+      await getStarted.click();
+    }
+    const checkbox = page.getByTestId("setup-include-drift");
+    await expect(checkbox).toBeVisible();
+    await expect(checkbox).not.toBeChecked();
+    await checkbox.check();
+    await expect(checkbox).toBeChecked();
+  });
+
+  test("Drift page renders plain-English changes, opens triage drawer with collapsed technical details, and switches to What's watched", async ({ page }) => {
+    const sampleItem = {
+      id: "drift-e2e-1",
+      packId: "identity-core",
+      kind: "changed",
+      status: "open",
+      label: "suspicious",
+      area: "Sign-in rules",
+      urgencyLabel: "Urgent",
+      barTone: "danger",
+      headline: "Sign-in rule turned off: MFA for partners",
+      beforeHuman: "Enabled",
+      nowHuman: "Turned off",
+      actor: "alice@contoso.com",
+      actorIp: "185.220.101.44",
+      why: "Turning off a Conditional Access policy can leave sign-ins unprotected.",
+      firstSeenAt: "2026-12-15T10:00:00.000Z",
+      lastSeenAt: "2026-12-15T10:00:00.000Z",
+      resolvedBy: null as string | null,
+      resolvedAt: null as string | null,
+      technical: {
+        resourceType: "microsoft.entra.conditionalaccesspolicy",
+        resourceName: "AADConditionalAccessPolicy-MFA for partners",
+        resourceKey: "ca:1",
+        diffs: [{ property: "State", expected: "enabled", current: "disabled" }],
+        auditEvent: "Update conditional access policy",
+      },
+    };
+
+    const overview = {
+      configured: true,
+      appChoice: "reporting",
+      provisionedWithReporting: true,
+      lastCheckedAt: "2026-12-15T10:00:00.000Z",
+      counts: { open: 1, accepted: 0, ignored: 0, reverted: 0, all: 1 },
+      packs: [
+        {
+          id: "identity-core",
+          name: "Identity core",
+          description: "Conditional Access, sign-in methods, tenant security, admin roles.",
+          workload: "entra",
+          workloadLabel: "Entra ID",
+          setupNote: null,
+          severity: "high",
+          enabled: true,
+          monitorId: "mon-1",
+          baseline: {
+            version: 1,
+            resourceCount: 158,
+            approvedBy: "admin",
+            approvedAt: "2026-12-15T09:00:00.000Z",
+          },
+          watched: {
+            groups: [
+              { id: "signin-rules", title: "Sign-in & MFA rules", description: "Watches your 3 Conditional Access policies and 4 trusted locations", cadence: "Every 6h", countLabel: "7 rules" },
+            ],
+            roleDefinitionsCount: 143,
+          },
+          watchTypes: ["microsoft.entra.conditionalaccesspolicy"],
+          snapshot: null,
+        },
+      ],
+      items: [sampleItem],
+    };
+
+    await page.route("**/api/drift", (route) => route.fulfill({ json: { success: true, data: overview } }));
+    await page.route("**/api/drift/items/drift-e2e-1", async (route) => {
+      overview.items[0] = { ...sampleItem, status: "ignored", resolvedBy: "admin", resolvedAt: "2026-12-15T10:05:00.000Z" };
+      overview.counts = { open: 0, accepted: 0, ignored: 1, reverted: 0, all: 1 };
+      await route.fulfill({ json: { success: true, data: { item: overview.items[0], baselineVersion: null } } });
+    });
+
+    await page.goto("/drift");
+    await expect(page.getByTestId("drift-workspace")).toBeVisible();
+    await expect(page.getByTestId("drift-manage-jobs")).toHaveAttribute("href", "/jobs?tab=drift");
+
+    await page.route("**/api/drift/check", (route) => route.fulfill({ json: { success: true, data: { checkedPacks: 1, openCount: 1 } } }));
+    await page.getByTestId("drift-check-now").click();
+
+    await expect(page.getByTestId("drift-item-row")).toContainText("Sign-in rule turned off: MFA for partners");
+    await page.getByTestId("drift-item-row").click();
+    const drawer = page.getByTestId("drift-detail-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(page.getByTestId("drift-tech-box")).toHaveCount(0);
+    await page.getByTestId("drift-tech-toggle").click();
+    await expect(page.getByTestId("drift-tech-box")).toContainText("microsoft.entra.conditionalaccesspolicy");
+
+    await page.getByTestId("drift-action-ignore").click();
+    await expect(page.getByTestId("drift-tab-open")).toContainText("Needs review (0)");
+  });
+
+  test("Jobs hosts Drift monitors tab and opens What's watched + baseline actions in SidePanel", async ({ page }) => {
+    const overview = {
+      configured: true,
+      appChoice: "reporting",
+      provisionedWithReporting: true,
+      lastCheckedAt: "2026-12-15T10:00:00.000Z",
+      counts: { open: 1, accepted: 0, ignored: 0, reverted: 0, all: 1 },
+      packs: [
+        {
+          id: "identity-core",
+          name: "Identity core",
+          description: "Conditional Access, sign-in methods, tenant security, admin roles.",
+          workload: "entra",
+          workloadLabel: "Entra ID",
+          setupNote: null,
+          severity: "high",
+          enabled: true,
+          monitorId: "mon-1",
+          baseline: {
+            version: 1,
+            resourceCount: 165,
+            approvedBy: "admin",
+            approvedAt: "2026-12-15T09:00:00.000Z",
+          },
+          watched: {
+            groups: [
+              {
+                id: "signin-rules",
+                title: "Sign-in & MFA rules",
+                description: "Watches your 3 Conditional Access policies and 4 trusted locations",
+                cadence: "Every 30m · 6h (Microsoft)",
+                countLabel: "7 rules",
+              },
+            ],
+            roleDefinitionsCount: 143,
+          },
+          watchTypes: ["microsoft.entra.conditionalaccesspolicy"],
+          snapshot: null,
+        },
+      ],
+      items: [{ id: "d1", packId: "identity-core", status: "open" }],
+    };
+
+    await page.route("**/api/drift", (route) => route.fulfill({ json: { success: true, data: overview } }));
+    await page.goto("/jobs?tab=drift");
+    await expect(page.getByTestId("jobs-tab-drift")).toBeVisible();
+    const row = page.getByTestId("drift-job-row-identity-core");
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("Every 30m · 6h (Microsoft)");
+
+    await row.click();
+    const drawer = page.getByTestId("drift-monitor-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByTestId("drift-drawer-update-baseline")).toBeVisible();
+    await expect(drawer.getByTestId("drift-drawer-toggle")).toHaveText("Pause");
+    await expect(drawer).toContainText("Plus 143 built-in Entra role definitions");
+    await expect(drawer.getByTestId("drift-drawer-open-inbox")).toHaveAttribute("href", "/drift");
+  });
+
+  test("Catalog surfaces Drift packs tab and detail drawer with collapsed technical details", async ({ page }) => {
+    await page.goto("/catalog");
+    await expect(page.getByTestId("catalog-drift-packs")).toBeVisible();
+    await expect(page.getByTestId("catalog-drift-card-identity-core")).toBeVisible();
+
+    await page.getByTestId("catalog-type-drift").click();
+    await expect(page).toHaveURL(/\/catalog\?type=drift/);
+    for (const id of [
+      "identity-core",
+      "intune-endpoint-security",
+      "exchange-mail-security",
+      "teams-governance",
+      "defender-purview-compliance",
+      "purview-retention",
+    ]) {
+      await expect(page.getByTestId(`catalog-drift-card-${id}`)).toBeVisible();
+    }
+    await expect(page.locator('[data-testid^="catalog-card-"]')).toHaveCount(0);
+
+    await page.getByTestId("catalog-drift-card-identity-core").click();
+    const drawer = page.getByTestId("catalog-drift-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText("Conditional Access");
+    await expect(page.getByTestId("catalog-drift-setup-note")).toHaveCount(0);
+    await expect(page.getByTestId("catalog-drift-tech-box")).toHaveCount(0);
+    await page.getByTestId("catalog-drift-tech-toggle").click();
+    await expect(page.getByTestId("catalog-drift-tech-box")).toContainText("microsoft.entra.conditionalaccesspolicy");
+    await page.keyboard.press("Escape");
+
+    await page.getByTestId("catalog-drift-card-exchange-mail-security").click();
+    await expect(page.getByTestId("catalog-drift-setup-note")).toContainText("Exchange.ManageAsApp");
+  });
+
+  test("Purview retention pack can't turn on until an admin grants Compliance Administrator", async ({ page }) => {
+    await page.goto("/catalog?type=drift");
+    const card = page.getByTestId("catalog-drift-card-purview-retention");
+    await expect(card).toBeVisible();
+    await expect(page.getByTestId("catalog-drift-enable-purview-retention")).toHaveCount(0);
+
+    await card.click();
+    const optin = page.getByTestId("catalog-drift-role-optin");
+    await expect(optin).toContainText("Needs Compliance Administrator");
+    await expect(optin).toContainText("can also change compliance settings");
+    await expect(optin.getByRole("link")).toHaveAttribute("href", "/settings/integrations?open=drift");
+    await expect(page.getByTestId("catalog-drift-drawer-enable")).toHaveCount(0);
+
+    // Turning it on through the API is refused too, not only hidden in the UI.
+    const res = await page.request.post("/api/drift/packs/purview-retention/enable");
+    expect(res.status()).toBe(400);
+    expect((await res.json()).error.message).toContain("Compliance Administrator");
+  });
+
+  test("Drift panel offers Re-deploy and a warned, opt-in Compliance Administrator grant", async ({ page }) => {
+    const response = (data: unknown) => ({ json: { success: true, data } });
+    await page.route("**/api/vault", (route) => route.fulfill(response({
+      masterKeyPresent: true, configured: true, authMode: "certificate", entries: [],
+      apps: { "microsoft365-drift": { configured: true, authMode: "certificate" } },
+    })));
+    await page.route("**/api/integrations", (route) => route.fulfill(response([
+      { provider: "microsoft365", status: "connected" },
+      { provider: "microsoft365-drift", status: "connected", config: { grantedScopes: ["ConfigurationMonitoring.ReadWrite.All"], missingScopes: [] } },
+    ])));
+    await page.route("**/api/integrations/microsoft365-drift/app", (route) => route.fulfill(response({ app: "dedicated" })));
+    let deployBody: unknown = null;
+    await page.route("**/api/integrations/microsoft365-drift/deploy/start", (route) => {
+      deployBody = route.request().postDataJSON();
+      return route.fulfill({ status: 400, json: { success: false, error: { code: "ValidationError", message: "stubbed" } } });
+    });
+
+    await page.goto("/settings/integrations?open=drift");
+    await expect(page.getByTestId("drift-redeploy-btn")).toBeVisible();
+
+    const optin = page.getByTestId("drift-compliance-optin");
+    await expect(optin).toContainText("Argus never assigns it unless you grant it here");
+    await expect(page.getByTestId("drift-compliance-optin-warning")).toHaveCount(0);
+    await page.getByTestId("drift-compliance-optin-start").click();
+    await expect(page.getByTestId("drift-compliance-optin-warning")).toContainText("can change DLP, retention and other compliance settings");
+    await optin.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByTestId("drift-compliance-optin-warning")).toHaveCount(0);
+
+    await page.getByTestId("drift-compliance-optin-start").click();
+    await page.getByTestId("drift-compliance-optin-confirm").click();
+    await expect.poll(() => deployBody).toEqual({ mode: "upgrade", utcmExtraRoles: ["Compliance Administrator"] });
+
+    deployBody = null;
+    await page.getByTestId("drift-redeploy-btn").click();
+    await expect.poll(() => deployBody).toEqual({ mode: "upgrade" });
+  });
+
+  test("Catalog and Jobs surface plain-English license/permission failures instead of stuck Active/All clear", async ({ page }) => {
+    const failedOverview = {
+      configured: true,
+      appChoice: "reporting",
+      provisionedWithReporting: true,
+      lastCheckedAt: "2026-12-15T10:00:00.000Z",
+      counts: { open: 0, accepted: 0, ignored: 0, reverted: 0, all: 0 },
+      packs: [
+        {
+          id: "defender-purview-compliance",
+          name: "Purview compliance",
+          description: "DLP, retention, sensitivity labels, protection alerts.",
+          workload: "purview",
+          workloadLabel: "Defender & Purview",
+          setupNote: "Requires Exchange.ManageAsApp",
+          severity: "high",
+          enabled: false,
+          monitorId: null,
+          baseline: null,
+          watched: {
+            groups: [
+              { id: "purview-dlp", title: "Data Loss Prevention (DLP)", description: "Watches DLP policies", cadence: "Every 6h (Microsoft)", countLabel: "Ready" },
+            ],
+            roleDefinitionsCount: 0,
+          },
+          watchTypes: ["microsoft.securityandcompliance.dlpcompliancepolicy"],
+          snapshot: null,
+          lastError: {
+            reason: "license",
+            badge: "Missing license",
+            summary: "Your tenant doesn't appear to have the Microsoft 365 license required for Defender & Purview.",
+            action: "Add an eligible Defender & Purview license in Microsoft 365, then retry.",
+            technical: "Tenant does not have a valid Purview license.",
+            at: "2026-12-15T10:05:00.000Z",
+          },
+        },
+      ],
+      items: [],
+    };
+
+    await page.route("**/api/drift", (route) => route.fulfill({ json: { success: true, data: failedOverview } }));
+    await page.goto("/jobs?tab=drift");
+    const row = page.getByTestId("drift-job-row-defender-purview-compliance");
+    await expect(row).toBeVisible();
+    await expect(row).toContainText("Missing license");
+    await expect(row).toContainText("Needs setup");
+    await expect(row).not.toContainText("All clear");
+
+    await row.click();
+    const drawer = page.getByTestId("drift-monitor-drawer");
+    await expect(drawer.getByTestId("drift-drawer-error")).toContainText("license required for Defender & Purview");
+
+    // Also verify Catalog shows Missing license + Retry + detail error after a failed enable
+    await page.route("**/api/drift/packs/defender-purview-compliance/enable", (route) =>
+      route.fulfill({
+        status: 502,
+        json: {
+          success: false,
+          error: { code: "GraphApiError", message: failedOverview.packs[0].lastError.summary },
+        },
+      }),
+    );
+    await page.goto("/catalog?type=drift");
+    const enableBtn = page.getByTestId("catalog-drift-enable-defender-purview-compliance");
+    if (await enableBtn.isVisible().catch(() => false)) {
+      await enableBtn.click();
+      const card = page.getByTestId("catalog-drift-card-defender-purview-compliance");
+      await expect(card).toContainText("Missing license");
+      await expect(enableBtn).toContainText("Retry");
+      await card.click();
+      await expect(page.getByTestId("catalog-drift-error")).toContainText("license required for Defender & Purview");
+    }
+  });
+});

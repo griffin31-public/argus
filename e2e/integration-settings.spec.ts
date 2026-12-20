@@ -7,12 +7,14 @@ test("integration rows separate configuration from health and open in the side p
     apps: {
       "microsoft365-automation": { configured: false, authMode: "none" },
       "microsoft365-agents": { configured: true, authMode: "certificate" },
+      "microsoft365-drift": { configured: false, authMode: "none" },
     },
   })));
   await page.route("**/api/integrations", (route) => route.fulfill(response([
     { provider: "microsoft365", status: "error", errorMessage: "Saved credentials have expired." },
     { provider: "microsoft365-automation", status: "disconnected" },
     { provider: "microsoft365-agents", status: "disconnected" },
+    { provider: "microsoft365-drift", status: "disconnected" },
   ])));
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -20,6 +22,7 @@ test("integration rows separate configuration from health and open in the side p
   await expect(page.getByTestId("reporting-integration-overview")).toContainText("Needs attention");
   await expect(page.getByTestId("automation-integration-overview")).toContainText("Not set up");
   await expect(page.getByTestId("ai-agents-integration-overview")).toContainText("Coming soon");
+  await expect(page.getByTestId("drift-integration-overview")).toContainText("Not set up");
   await expect(page.getByText("Saved credentials have expired.")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Microsoft 365 AI Agents/ })).toHaveCount(0);
   await expect(page.getByTestId("one-click-deploy")).toHaveCount(0);
@@ -57,6 +60,10 @@ test("old settings links still route to the right integration", async ({ page })
   await page.goto("/settings/integrations?admin_consent=True&state=microsoft365-automation");
   await expect(page).toHaveURL(/\/settings\/integrations\?open=automation/);
   await expect(page.getByTestId("dedicated-consent-result")).toContainText("Test the connection");
+
+  await page.goto("/settings/integrations?admin_consent=True&state=microsoft365-drift");
+  await expect(page).toHaveURL(/\/settings\/integrations\?open=drift/);
+  await expect(page.getByTestId("dedicated-consent-result")).toContainText("Test the connection");
 });
 
 test("the Permissions panel lists each granted and missing Graph permission", async ({ page }) => {
@@ -86,4 +93,32 @@ test("the Permissions panel lists each granted and missing Graph permission", as
   await expect(row("Policy.ReadWrite.ConditionalAccess")).toContainText("Not granted");
   // Missing permissions come first.
   await expect(table.locator("li[data-permission]").first()).toHaveAttribute("data-permission", "Policy.ReadWrite.ConditionalAccess");
+});
+
+test("Drift integration has no app-choice dropdown and hides when provisioned with Reporting", async ({ page }) => {
+  const response = (data: unknown) => ({ json: { success: true, data } });
+
+  // Standalone case: Drift was skipped in the initial wizard -> shows optional Drift row with no dropdown.
+  await page.route("**/api/vault", (route) => route.fulfill(response({
+    masterKeyPresent: true, configured: true, authMode: "certificate", entries: [],
+    apps: { "microsoft365-drift": { configured: false, authMode: "none" } },
+  })));
+  await page.route("**/api/integrations", (route) => route.fulfill(response([
+    { provider: "microsoft365", status: "connected" },
+    { provider: "microsoft365-drift", status: "disconnected", config: {} },
+  ])));
+
+  await page.goto("/settings/integrations?open=drift");
+  await expect(page.getByTestId("drift-app-choice")).toHaveCount(0);
+  await expect(page.getByTestId("drift-seg-advanced")).toBeVisible();
+
+  // Shared case: Drift was opted in on Reporting -> separate Drift row is hidden.
+  await page.route("**/api/integrations", (route) => route.fulfill(response([
+    { provider: "microsoft365", status: "connected" },
+    { provider: "microsoft365-drift", status: "connected", config: { app: "reporting", provisionedWithReporting: true } },
+  ])));
+
+  await page.goto("/settings/integrations");
+  await expect(page.getByTestId("reporting-integration-need")).toContainText("Includes security drift watch");
+  await expect(page.getByTestId("drift-integration-overview")).toHaveCount(0);
 });

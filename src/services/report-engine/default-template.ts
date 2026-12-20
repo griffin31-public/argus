@@ -3,6 +3,7 @@ import { STARTER_MARKDOWN_TEMPLATE } from "@/lib/markdown-template";
 import { render, renderPlain, escapeHtml, type TemplateVars } from "./template";
 import { inlineTheme, markdownToEmailHtml, parseMarkdownTemplate } from "./markdown";
 import { loadEmailRules } from "./email-theme";
+import { communityBody, type CommunityEmail } from "./community-email";
 
 /** Default report email subject and plain-text alternative. */
 export const DEFAULT_SUBJECT = "[Argus · {{categoryLabel}}] {{reportName}} — {{organization_name}}";
@@ -42,6 +43,8 @@ export interface RenderInput {
   timezone?: string;
   /** Optional organization logo (PNG/JPEG/GIF data URL) shown next to the Argus logo. */
   organizationLogo?: string | null;
+  /** Set for community reports: their email has its own layout (see community-email.ts). */
+  community?: CommunityEmail;
 }
 
 const ARROWS = { up: "▲", down: "▼", flat: "■" } as const;
@@ -258,6 +261,18 @@ export const TAGLINE = "Powered by caffeine and questionable life choices.";
 export function renderReport(input: RenderInput, templateHtml?: string): string {
   const vars = buildVars(input);
   const raw = buildRawFragments(input);
+  if (input.community && !templateHtml) {
+    const body = communityBody({
+      report: input.community,
+      count: input.count,
+      totalCount: input.totalCount,
+      rows: input.rows,
+      metaLine: `${input.organizationName} · ${vars.categoryLabel} · ${vars.timestamp}`,
+      logo: raw.logo,
+      timezone: input.timezone,
+    });
+    return wrapDocument(body);
+  }
   const source = templateHtml ?? STARTER_MARKDOWN_TEMPLATE;
   // A Markdown template (front matter first) becomes themed HTML; {{tokens}} are filled in below.
   const markdown = parseMarkdownTemplate(source);
@@ -271,6 +286,11 @@ export function renderReport(input: RenderInput, templateHtml?: string): string 
   } else {
     body = render(source, vars, raw);
   }
+  return wrapDocument(body);
+}
+
+/** The light-safe document around an email body, with the tagline under it. */
+function wrapDocument(body: string): string {
   const taglineHtml = `<p style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:680px;margin:12px auto 0;text-align:center;font-size:11px;font-style:italic;color:#64748b">${escapeHtml(TAGLINE)}</p>`;
 
   if (/<\/body>/i.test(body)) {

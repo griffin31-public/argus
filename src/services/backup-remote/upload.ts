@@ -1,4 +1,6 @@
 import { rmSync, statSync } from "node:fs";
+import { outboundFetch } from "@/lib/outbound-fetch";
+import type { LookupFn } from "@/lib/outbound-url";
 import { basename, dirname, join } from "node:path";
 import { auditDao } from "@/db/dao/audit";
 import { vaultService } from "@/services/vault/vault";
@@ -7,6 +9,7 @@ import {
   VAULT_AZURE_SAS,
   VAULT_S3_ACCESS_KEY_ID,
   VAULT_S3_SECRET_ACCESS_KEY,
+  assertRemoteTarget,
   remoteBackupService,
   type LastUpload,
   type RemoteBackupConfig,
@@ -25,6 +28,8 @@ const TIMEOUT_MS = 30 * 60_000;
 
 export interface UploadDeps {
   fetchImpl?: typeof fetch;
+  /** DNS lookup for the address check (tests). */
+  lookup?: LookupFn;
 }
 
 export interface UploadOutcome {
@@ -53,7 +58,8 @@ async function putAzure(cfg: RemoteBackupConfig, object: string, body: Blob, dep
   const sas = vaultService.get(VAULT_AZURE_SAS);
   if (!sas) throw new Error("No SAS token stored.");
   const url = `${cfg.azure!.containerUrl}/${object.split("/").map(encodeURIComponent).join("/")}?${sas}`;
-  const res = await (deps.fetchImpl ?? fetch)(url, {
+  // Sent to the address that was checked, so a container host can't be re-pointed inside between check and upload.
+  const res = await outboundFetch(url, {
     method: "PUT",
     headers: {
       "x-ms-blob-type": "BlockBlob",
@@ -63,7 +69,7 @@ async function putAzure(cfg: RemoteBackupConfig, object: string, body: Blob, dep
     },
     body,
     signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+  }, "public", { field: "containerUrl", fetchImpl: deps.fetchImpl, lookup: deps.lookup });
   if (!res.ok) {
     const text = (await res.text().catch(() => "")).slice(0, 2000);
     const code = /<Code>([^<]+)<\/Code>/u.exec(text)?.[1];
@@ -78,6 +84,7 @@ async function putAzure(cfg: RemoteBackupConfig, object: string, body: Blob, dep
 }
 
 async function put(cfg: RemoteBackupConfig, object: string, body: Blob, deps: UploadDeps): Promise<void> {
+  await assertRemoteTarget(cfg);
   if (cfg.provider === "s3") {
     try {
       await s3Client(cfg).write(object, body, { type: "application/octet-stream" });

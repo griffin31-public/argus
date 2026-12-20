@@ -1,0 +1,36 @@
+# Starter pack: the Entra ID settings an attacker or a careless change would touch first.
+# Resource types: https://learn.microsoft.com/en-us/graph/utcm-entra-resources
+id: identity-core
+name: Identity core
+description: >-
+  Conditional Access, sign-in methods, tenant-wide authorization and guest settings,
+  plus who holds the most powerful admin roles and whether break-glass accounts
+  are still excluded from Conditional Access.
+severity: high
+requires: [entraP1]
+watch:
+  - tcm: microsoft.entra.conditionalaccesspolicy
+    newItems: true
+  - tcm: microsoft.entra.namedlocationpolicy
+    newItems: true
+  - tcm: microsoft.entra.authenticationmethodpolicy
+  - tcm: microsoft.entra.authenticationstrengthpolicy
+  - tcm: microsoft.entra.securitydefaults
+  - tcm: microsoft.entra.authorizationpolicy
+  - tcm: microsoft.entra.crosstenantaccesspolicyconfigurationdefault
+  - tcm: microsoft.entra.externalidentitypolicy
+  - tcm: microsoft.entra.roledefinition
+  - check: privileged-role-holders
+    roles:
+      - Global Administrator
+      - Privileged Role Administrator
+      - Security Administrator
+      - Conditional Access Administrator
+      - Exchange Administrator
+      - User Administrator
+      - Application Administrator
+    include: [active, eligible]
+  - check: break-glass-excluded-from-ca
+ignore:
+  - property: ModifiedDateTime
+  - property: CreatedDateTime

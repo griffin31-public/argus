@@ -26,7 +26,7 @@ export async function GET(req: Request, { params }: Ctx) {
       return ok({ url: adminConsentUrl(tenantId, clientId, `${origin}/settings/integrations`, provider) });
     }
     if (provider !== "microsoft365") {
-      throw new ValidationError("Consent is only supported for microsoft365 and microsoft365-automation");
+      throw new ValidationError("Consent is only supported for microsoft365 and the dedicated Microsoft 365 apps");
     }
     const tenantId = vaultService.get("tenantId");
     const clientId = vaultService.get("clientId");

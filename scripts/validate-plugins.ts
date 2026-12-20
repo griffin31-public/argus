@@ -12,6 +12,7 @@ import { loadYamlReports } from "@/plugins/yaml-reports";
 import { getQuarantinedAutomations, listAutomations } from "@/services/automations/registry";
 import { runAutomationContracts } from "@/services/automations/contract";
 import { checkGraphFieldsInDirs } from "@/plugins/graph-schema/check";
+import { loadDriftPacks } from "@/plugins/yaml-drift-packs";
 
 /**
  * CI plugin gate (`bun run plugin:validate`). Every rule lives in the shared
@@ -93,6 +94,11 @@ async function main() {
   }
 
   // Automation plugins: the same idea — one shared contract (src/services/automations/contract.ts).
+  // Drift packs (./drift-packs): schema only; a bad file is quarantined and fails here.
+  const driftPacks = loadDriftPacks();
+  for (const q of driftPacks.quarantined) errors.push(`${q.file ?? q.id}: quarantined (${q.errors.join("; ")})`);
+  console.log(`\n[plugins] ${driftPacks.entries.length} drift pack(s)`);
+
   for (const q of getQuarantinedAutomations()) errors.push(`${q.file ?? q.id}: quarantined (${q.errors.join("; ")})`);
   const automationResults = await runAutomationContracts(listAutomations());
   console.log(`\n[plugins] ${automationResults.length} automation plugin(s):`);

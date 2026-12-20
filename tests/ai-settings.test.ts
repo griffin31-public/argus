@@ -210,8 +210,8 @@ describe("listModels", () => {
   });
 
   test("Ollama: lists from the server URL without a key", async () => {
-    const f = fakeFetch({ "http://box:11434/v1/models": { body: { data: [{ id: "qwen3" }, { id: "llama3.1" }] } } });
-    const list = await listModels({ provider: "ollama", baseUrl: "http://box:11434/v1/" }, f.impl);
+    const f = fakeFetch({ "http://192.168.1.20:11434/v1/models": { body: { data: [{ id: "qwen3" }, { id: "llama3.1" }] } } });
+    const list = await listModels({ provider: "ollama", baseUrl: "http://192.168.1.20:11434/v1/" }, f.impl);
     expect(list.map((m) => m.id)).toEqual(["llama3.1", "qwen3"]);
     expect(f.calls[0].headers.authorization).toBeUndefined();
   });
@@ -286,6 +286,12 @@ describe("model adapters", () => {
       const m = languageModel({ provider, model: "m", baseUrl: "https://x.example.com/v1", apiKey: "k" });
       expect(typeof m === "object" && m !== null).toBe(true);
     }
+  });
+
+  test("a saved model address is checked again on every call", async () => {
+    const m = languageModel({ provider: "openai-compatible", model: "m", baseUrl: "http://169.254.169.254/v1", apiKey: "k" });
+    const { generateText } = await import("ai");
+    await expect(generateText({ model: m, prompt: "hi", maxRetries: 0 })).rejects.toThrow("link-local");
   });
 
   test("testModel reports success and safe failures", async () => {

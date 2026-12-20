@@ -1,4 +1,4 @@
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc, lt, or, sql } from "drizzle-orm";
 import { getDb } from "../client";
 import { alertsDao } from "./alerts";
 import { jobs, type Job, type NewJob } from "../schema";
@@ -7,7 +7,26 @@ const nowIso = () => new Date().toISOString();
 
 export const jobsDao = {
   findAll(): Job[] {
-    return getDb().select().from(jobs).orderBy(desc(jobs.createdAt)).all();
+    return getDb().select().from(jobs).orderBy(desc(jobs.createdAt), desc(jobs.id)).all();
+  },
+
+  /** One page of jobs, newest first, after the job `after` (keyset: createdAt, id). */
+  page(limit: number, after: { createdAt: string; id: string } | null): Job[] {
+    return getDb()
+      .select()
+      .from(jobs)
+      .where(
+        after
+          ? or(lt(jobs.createdAt, after.createdAt), and(eq(jobs.createdAt, after.createdAt), lt(jobs.id, after.id)))
+          : undefined,
+      )
+      .orderBy(desc(jobs.createdAt), desc(jobs.id))
+      .limit(limit)
+      .all();
+  },
+
+  count(): number {
+    return getDb().select({ n: sql<number>`count(*)` }).from(jobs).get()?.n ?? 0;
   },
 
   findById(id: string): Job | undefined {

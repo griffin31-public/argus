@@ -1,6 +1,7 @@
 import { AiProviderError, ValidationError } from "@/lib/errors";
 import { aiProviderInfo, type AiProviderId } from "./providers";
 import { assertOutboundUrl } from "@/lib/outbound-url";
+import { outboundFetch } from "@/lib/outbound-fetch";
 
 /**
  * Live model lists from each provider's own API, so the admin picks a model
@@ -149,7 +150,10 @@ export async function listModels(input: ListModelsInput, fetchImpl: FetchLike = 
     case "ollama":
     case "openai-compatible": {
       const headers: Record<string, string> = key ? { authorization: `Bearer ${key}` } : {};
-      return compatibleModels(await getJson(fetchImpl, `${baseUrl}/models`, headers, info.label));
+      // A typed address: sent to the address the check approved (no second DNS lookup).
+      const pinned: FetchLike = (url, init) =>
+        outboundFetch(url, init, "model-server", { field: "baseUrl", fetchImpl: (u, i) => fetchImpl(String(u), i) });
+      return compatibleModels(await getJson(pinned, `${baseUrl}/models`, headers, info.label));
     }
     default:
       // Azure calls a deployment the admin created; there is no portable way to list them with a data-plane key.

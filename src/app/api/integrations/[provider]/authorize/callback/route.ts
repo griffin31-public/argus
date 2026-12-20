@@ -9,6 +9,7 @@ import { vaultService } from "@/services/vault/vault";
 import { auditDao } from "@/db/dao/audit";
 import { AUTHORIZE_CALLBACK_PATH, OAUTH_BINDING_COOKIE } from "@/lib/graph-consent";
 import { getPublicOrigin } from "@/lib/request-origin";
+import { newNonce } from "@/lib/csp";
 
 export const dynamic = "force-dynamic";
 
@@ -21,11 +22,13 @@ function sameApp(a: AuthorizeAttempt): boolean {
 function popupBridgeHtml(origin: string, payload: Record<string, string | undefined>, fallbackUrl: string): NextResponse {
   const safePayload = JSON.stringify({ type: "argus-oauth-complete", ...payload });
   const safeUrl = JSON.stringify(fallbackUrl);
+  // Its own policy: only this one inline script (by nonce) may run on the page.
+  const nonce = newNonce();
   const html = `<!doctype html>
 <html><head><meta charset="utf-8"><title>Argus Authorization</title></head>
 <body style="font-family:system-ui,sans-serif;padding:24px;background:#111;color:#eee">
 <p>Authorization finished. Returning to Argus…</p>
-<script>
+<script nonce="${nonce}">
 (function(){
   try {
     if (window.opener && !window.opener.closed) {
@@ -44,6 +47,7 @@ function popupBridgeHtml(origin: string, payload: Record<string, string | undefi
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
       "referrer-policy": "no-referrer",
+      "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     },
   });
 }

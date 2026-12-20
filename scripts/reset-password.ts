@@ -11,6 +11,7 @@ import { randomBytes } from "node:crypto";
 import { runMigrations } from "../src/db/migrate";
 import { closeDb } from "../src/db/client";
 import { resetPassword } from "../src/services/auth/accounts";
+import { auditDao } from "../src/db/dao/audit";
 
 const username = process.argv[2];
 if (!username) {
@@ -23,6 +24,11 @@ try {
   // 18 random bytes → 24 URL-safe characters.
   const password = randomBytes(18).toString("base64url");
   const { created } = await resetPassword(username, password, { oneTime: true });
+  auditDao.record({
+    action: created ? "user.create" : "user.password_reset",
+    outcome: "success",
+    detail: { actor: "host command", username: username.trim().toLowerCase() },
+  });
   console.log(`${created ? "Created" : "Updated"} account "${username.trim().toLowerCase()}".`);
   console.log(`Password: ${password}`);
   console.log("Sign in with it once; Argus then asks you to choose your own password.");

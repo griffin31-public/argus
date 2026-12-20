@@ -15,7 +15,7 @@ You don't need a Microsoft 365 tenant to build or test one.
 
 ## 1. Get the code (2 min)
 
-You need [Bun](https://bun.sh) 1.3 or later and Git.
+You need [Bun](https://bun.sh) 1.4 or later and Git.
 
 ```bash
 git clone https://github.com/griffin31-public/argus.git
@@ -25,7 +25,7 @@ git switch -c report/my-report-id
 bun install
 ```
 
-No write access? Fork the repo on GitHub first and clone your fork. Pull requests go to the `dev` branch.
+Every report is submitted from a fork, also if you can push to the Argus repository: fork it on GitHub (or `gh repo fork --remote`) and push your branch to the fork. Pull requests go to the `dev` branch of `griffin31-public/argus`.
 
 ## 2. Create the two files (1 min)
 
@@ -51,6 +51,9 @@ severity: medium
 license: Microsoft Entra ID Free
 permissions:
   - User.Read.All
+recipient: identity-admins             # who acts on it
+headline: "{{count}} guest accounts created in the last 7 days"
+nextAction: "Confirm with the person who invited {{displayName}} that the guest is expected"
 
 graph:
   path: /users
@@ -95,7 +98,7 @@ fixture:                               # a fake Graph response — made-up data 
 | `version` | no | Semver, default `1.0.0`. Bump it when you change the report. |
 | `title` | yes | Shown in the catalog and the email subject. |
 | `summary` | yes | One or two sentences: what it lists and who should act. |
-| `author` | yes | Your GitHub handle, starting with `@`. |
+| `author` | yes | Your GitHub handle, starting with `@`: the account that opens the pull request (the contribution guard checks it). `@argus-maintainers` is kept for the maintainers' own reports. |
 | `product` | yes | One of: `Entra ID`, `Conditional Access`, `Exchange Online`, `SharePoint`, `OneDrive`, `Teams`, `Intune`, `Defender`, `Purview`, `Licensing`, `Groups`, `Microsoft 365`. |
 | `category` | yes | `identity`, `security`, `infrastructure` or `custom`. |
 | `severity` | yes | `info`, `low`, `medium`, `high` or `critical`. |
@@ -113,6 +116,11 @@ fixture:                               # a fake Graph response — made-up data 
 | `rule.when` | no | Default alert rule when an admin enables the report: `always`, `count_gt` (with `threshold`), `count_changed`, `new_items`. Default: `count_gt` 0. |
 | `schedule` | no | `hourly`, `daily` or `weekly` (default). |
 | `tags` | no | Up to 8 search tags. |
+| `recipient` | no | Who acts on it: `identity-admins`, `security`, `helpdesk`, `it-operations` or `management`. A role, never an address. |
+| `headline` | no | The email's headline (5–120 chars): what was found, in plain words, e.g. `"{{count}} enabled accounts have no manager"`. `{{count}}` is the number of rows found and the only placeholder allowed. Without it the email says "<title>: N found". |
+| `nextAction` | no | One sentence (3–200 chars): what the recipient does for each row. Argus fills it in per row as a last **What to do** column, in Argus and in the email. `{{field}}` must be one of the column fields, and no column may be labelled "What to do". |
+| `argus` | no | The oldest Argus that can run the report, e.g. `">=0.9.0"`. `report:new` fills in the version you have. |
+| `contributors` | no | Up to 10 more GitHub handles (`@handle`) who helped. |
 | `fixture.value` | yes | A fake Graph response: the rows Graph would return. Made-up data only, never real tenant data. |
 
 ### Which permissions can I use?
@@ -138,6 +146,8 @@ Every guest is an outside identity that can reach Teams and SharePoint…
 
 See [guests-invited-last-7-days.md](../../community-reports/guests-invited-last-7-days.md) for a full example.
 
+The .md becomes the report's page on the Argus website (`argus.griffin31.com/catalog/reports/<id>`). The email doesn't repeat it: it shows your `headline`, the rows, and a **Why it matters and what to do** link to that page.
+
 ## 5. Test it without a tenant (1 min)
 
 ```bash
@@ -147,11 +157,30 @@ bun run report:test stale-guest-accounts
 It checks your YAML and .md, runs the report against your fake response through the same code that sends real emails, and prints:
 
 - the exact Graph call it will make (paste it into [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer) to try it on a test tenant),
-- how many rows matched,
-- the email subject and text,
+- every row of your fake response as **Included**, **Left out** or **Can't tell** (left out only because a value is missing), with the reason,
+- the test counts to paste into the pull request,
+- the email subject,
 - the path to an HTML preview of the email (`.report-test/<id>.html`) — open it in a browser.
 
 If something is wrong, it says exactly what, e.g. `permission "Mail.Read.All" is not in the Reporting app's read list`.
+
+### Optional: check it on your own tenant
+
+If you run Argus from this checkout, start the report in its drafts folder, `data/community-drafts/` (with Docker that is the `./data` folder next to `docker-compose.yml`), instead of `community-reports/`:
+
+```bash
+bun run report:new --drafts stale-guest-accounts
+```
+
+A report you already started can be copied there instead: `cp community-reports/stale-guest-accounts.* data/community-drafts/`.
+
+Open **Catalog** and choose **My drafts** (next to the tabs; it shows only when the folder has drafts). Open your draft and choose **Check on live data**: Argus runs it once with the Reporting app and shows every row as **Included**, **Left out** or **Can't tell** (left out only because a value is missing), with the reason. It only reads: nothing is saved, no report is added and no email is sent. If the draft has problems, the panel lists them with their line numbers instead.
+
+Edit the draft until the rows look right; Argus reads it again each time. `bun run report:test --drafts` runs the same checks on every draft in the folder (`--drafts <id>` for one). When you are ready to submit, copy the two files into `community-reports/` (`cp data/community-drafts/stale-guest-accounts.* community-reports/`), or copy the prompt under **Submit to Argus** in the draft's panel to your coding agent: it opens the pull request for you with the contributor skill. Argus itself never touches GitHub.
+
+Keep the draft after you submit. Put the pull request link in `data/community-drafts/stale-guest-accounts.pr` (one line; the agent does this for you) and the draft shows **Submitted** with the link, while jobs scheduled from it keep running. Once the report is in an Argus release you install, at the draft's version or newer, the draft shows **In the catalog now** with **Move to catalog**: its jobs switch to the catalog report and keep their run history, and the draft's files are deleted. A change to a report that is already in the catalog must bump `version`, or Argus can't tell your draft from the old one.
+
+A draft never runs on its own. To use one before it is in a release, an admin chooses **Schedule as a job** in its panel: the job (shown as "Draft: <title>") runs the draft straight from its file, so each run picks up your latest edits. Its email has no website link yet. If the draft is deleted or stops passing its checks, the job's runs fail and say why.
 
 ## 6. Run the checks and open a pull request (1 min)
 
@@ -160,7 +189,7 @@ bun run plugin:validate
 bun test tests/community-reports.test.ts
 ```
 
-Commit both files, push your branch, and open a pull request to `dev`. The PR template asks what you ran. A maintainer reviews every report before it ships.
+Run `bun run docs:catalog` so the catalog lists your report, then commit the two files and the updated `docs/04-Guides/report-catalog.md` (signed off: `git commit -s`). Nothing else: CI rejects a report pull request that changes other files. Push your branch and open a pull request to `dev`. The template asks five questions about who the report is for and the test counts `report:test` printed (counts only, never names or IDs from your tenant). A maintainer reviews every report before it ships.
 
 ---
 
@@ -173,6 +202,11 @@ I want an Argus community report that: <describe what it should find, e.g. "list
 app registrations whose owners are all disabled users">.
 
 Rules (follow exactly):
+- First read docs/04-Guides/report-catalog.md and community-reports/ and tell me
+  which existing report is closest to my idea, or suggest gaps if I have no idea yet.
+- Before writing anything, ask me the five questions from
+  .github/PULL_REQUEST_TEMPLATE.md and use my answers; don't guess them. If an
+  existing report already covers my idea, tell me instead of building it.
 - If you can load skills, use the argus-community-report skill in .claude/skills/.
 - Read docs/04-Guides/write-a-report.md and the two examples in community-reports/.
 - Create exactly two files: community-reports/<id>.yaml and community-reports/<id>.md.
@@ -187,8 +221,16 @@ Rules (follow exactly):
   Include at least one row that should be filtered out, to prove the rule works.
 - The .md has the headings "## What it finds", "## Why it matters", "## How to fix".
   "How to fix" gives admin-portal steps only.
+- Set `recipient` and `nextAction` from my answers: who acts on it, and what they
+  do for each row.
 - Run `bun run report:test <id>` and `bun run plugin:validate` and fix every error
   until both pass. Show me the report:test output.
+- Check it against the template's review standard, point by point, and tell me
+  what fails.
+- When I say submit: branch from dev, run bun run docs:catalog, commit the two
+  files and docs/04-Guides/report-catalog.md (git commit -s),
+  fill in the template with my five answers and the test counts report:test
+  printed, show me the body, and open the pull request to dev only after I say yes.
 ```
 
 ---

@@ -9,7 +9,9 @@ export interface TabItem<T extends string> {
 }
 
 /**
- * Full-width tab bar in a card, equal-width tabs, 2px accent underline on the active one.
+ * Tabs for what a list shows: compact labels on the left with a 2px accent
+ * line under the active one, on one bottom rule. `aside` sits at the right end
+ * of the rule (e.g. the Catalog's "My drafts").
  * DESIGN.md: tabs only switch what a list shows; never use them to split a page.
  */
 export function TabBar<T extends string>({
@@ -19,6 +21,7 @@ export function TabBar<T extends string>({
   label,
   testIdPrefix,
   className,
+  aside,
 }: {
   tabs: TabItem<T>[];
   value: T;
@@ -27,33 +30,33 @@ export function TabBar<T extends string>({
   label: string;
   testIdPrefix?: string;
   className?: string;
+  aside?: React.ReactNode;
 }) {
   return (
-    <div
-      role="tablist"
-      aria-label={label}
-      className={cn("flex w-full overflow-x-auto rounded-lg border border-border bg-surface shadow-sm", className)}
-    >
-      {tabs.map((t) => {
-        const active = value === t.id;
-        return (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            data-testid={testIdPrefix ? `${testIdPrefix}-${t.id}` : undefined}
-            onClick={() => onChange(t.id)}
-            className={cn(
-              "flex flex-1 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm transition-colors",
-              active ? "border-primary text-fg" : "border-transparent text-fg-muted hover:text-fg",
-            )}
-          >
-            {t.label}
-            {t.count !== undefined && <span className="font-mono text-xs text-fg-muted">{t.count}</span>}
-          </button>
-        );
-      })}
+    <div className={cn("flex items-end justify-between gap-4 border-b border-border", className)}>
+      <div role="tablist" aria-label={label} className="flex min-w-0 gap-6 overflow-x-auto">
+        {tabs.map((t) => {
+          const active = value === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-testid={testIdPrefix ? `${testIdPrefix}-${t.id}` : undefined}
+              onClick={() => onChange(t.id)}
+              className={cn(
+                "-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-0.5 pb-2.5 pt-1 text-sm transition-colors",
+                active ? "border-primary font-medium text-fg" : "border-transparent text-fg-muted hover:text-fg",
+              )}
+            >
+              {t.label}
+              {t.count !== undefined && <span className="font-mono text-xs font-normal text-fg-muted">{t.count}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {aside && <div className="mb-2 shrink-0">{aside}</div>}
     </div>
   );
 }

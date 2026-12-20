@@ -1,4 +1,4 @@
-import { integrationsDao } from "./dao/integrations";
+import { ensureIntegrationRows } from "./dao/integrations";
 import { closeDb } from "./client";
 
 /**
@@ -6,18 +6,7 @@ import { closeDb } from "./client";
  * integration rows exist. Safe to run on every container start.
  */
 export function seed(): { integrations: number } {
-  let integrations = 0;
-  if (!integrationsDao.findByProvider("microsoft365")) {
-    integrationsDao.upsert("microsoft365", { name: "Microsoft 365", status: "disconnected" });
-    integrations++;
-  }
-  if (!integrationsDao.findByProvider("microsoft365-automation")) {
-    integrationsDao.upsert("microsoft365-automation", {
-      name: "Microsoft 365 Automation",
-      status: "disconnected",
-    });
-    integrations++;
-  }
+  const integrations = ensureIntegrationRows();
 
   return { integrations };
 }

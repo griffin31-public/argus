@@ -30,7 +30,8 @@
     "recommendedRule": {
       "mode": "new_items"
     },
-    "docsPath": "community-reports/guests-invited-last-7-days.md"
+    "docsPath": "community-reports/guests-invited-last-7-days.md",
+    "headline": "{{count}} guest accounts created in the last 7 days"
   },
   "count": 5,
   "variables": {

@@ -3,6 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, readdirSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// Requests are pinned to the checked address only without a proxy; the dev box may have one set.
+for (const k of ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"]) delete process.env[k];
+
 const dir = mkdtempSync(join(tmpdir(), "argus-remote-"));
 process.env.ARGUS_DB_PATH = join(dir, "argus.db");
 process.env.ARGUS_MASTER_KEY = "d".repeat(64);
@@ -12,7 +15,7 @@ const { closeDb } = await import("../src/db/client");
 const { runMigrations } = await import("../src/db/migrate");
 const { createDbBackup, backupDir } = await import("../src/services/db-backup");
 const { encryptFile, decryptFile, backupKey } = await import("../src/services/backup-remote/encrypt");
-const { remoteBackupService, normalizePrefix, splitContainerUrl } = await import("../src/services/backup-remote/config");
+const { remoteBackupService, normalizePrefix, splitContainerUrl, assertRemoteTarget } = await import("../src/services/backup-remote/config");
 const { uploadSnapshot, testRemoteConnection, objectName } = await import("../src/services/backup-remote/upload");
 const { vaultService } = await import("../src/services/vault/vault");
 const { auditDao } = await import("../src/db/dao/audit");
@@ -100,6 +103,8 @@ describe("uploads", () => {
         return new Response(null, { status: 200, headers: { etag: '"x"' } });
       },
     });
+    // The local test server stands in for an on-premises MinIO, allowed like one.
+    process.env.ARGUS_ALLOWED_PRIVATE_HOSTS = "127.0.0.1";
     try {
       remoteBackupService.save(
         {
@@ -131,6 +136,7 @@ describe("uploads", () => {
       expect(view.lastUpload?.ok).toBe(true);
       expect(view.lastUpload?.object).toBe(up.object);
     } finally {
+      delete process.env.ARGUS_ALLOWED_PRIVATE_HOSTS;
       server.stop(true);
     }
   });
@@ -155,23 +161,26 @@ describe("uploads", () => {
       "t",
     );
     const snap = createDbBackup("manual", new Date("2026-05-02T00:00:00Z"))!;
-    await uploadSnapshot(snap.path, { fetchImpl });
+    const lookup = async () => ["20.60.1.2"];
+    await uploadSnapshot(snap.path, { fetchImpl, lookup });
+    // Sent to the address that was checked; the Host header keeps the account's name.
     expect(calls[0].url).toBe(
-      "https://acct.blob.core.windows.net/backups/argus/argus-20260502T000000Z-manual.db?sv=2022-11-02&sp=cw&sig=SIG%3D",
+      "https://20.60.1.2/backups/argus/argus-20260502T000000Z-manual.db?sv=2022-11-02&sp=cw&sig=SIG%3D",
     );
+    expect(calls[0].headers.get("host")).toBe("acct.blob.core.windows.net");
     expect(calls[0].headers.get("x-ms-blob-type")).toBe("BlockBlob");
     expect(calls[0].size).toBe(readFileSync(snap.path).length);
     expect(objectName({ prefix: "argus/", encrypt: false }, snap.path)).toBe("argus/argus-20260502T000000Z-manual.db");
 
     status = 403;
-    await expect(uploadSnapshot(snap.path, { fetchImpl })).rejects.toThrow(/403 AuthenticationFailed.*Create and Write/);
+    await expect(uploadSnapshot(snap.path, { fetchImpl, lookup })).rejects.toThrow(/403 AuthenticationFailed.*Create and Write/);
     expect(remoteBackupService.view().lastUpload?.ok).toBe(false);
     expect(auditDao.list(5).some((a) => a.action === "backup.remote_upload" && a.outcome === "error")).toBe(true);
 
-    const t = await testRemoteConnection({ fetchImpl });
+    const t = await testRemoteConnection({ fetchImpl, lookup });
     expect(t.ok).toBe(false);
     status = 201;
-    const t2 = await testRemoteConnection({ fetchImpl });
+    const t2 = await testRemoteConnection({ fetchImpl, lookup });
     expect(t2.ok).toBe(true);
     expect(calls.at(-1)!.url).toContain("/backups/argus/argus-connection-test.txt?");
   });
@@ -183,5 +192,20 @@ describe("uploads", () => {
     expect(v.credentials).toEqual({ s3AccessKey: false, s3Secret: false, azureSas: false });
     expect(remoteBackupService.isActive()).toBe(false);
     expect(existsSync(join(dir, "argus.db"))).toBe(true);
+  });
+});
+
+describe("remote backup addresses", () => {
+  test("loopback, metadata and private addresses are refused unless allowed", async () => {
+    delete process.env.ARGUS_ALLOWED_PRIVATE_HOSTS;
+    for (const endpoint of ["https://127.0.0.1:8191", "https://169.254.169.254", "https://[::1]:8191", "https://10.0.0.5", "http://127.0.0.1:8191"]) {
+      await expect(assertRemoteTarget({ provider: "s3", s3: { endpoint } })).rejects.toThrow();
+    }
+    await expect(assertRemoteTarget({ provider: "azure", azure: { containerUrl: "https://169.254.169.254/c" } })).rejects.toThrow();
+    // AWS S3 (no endpoint) needs no check.
+    await assertRemoteTarget({ provider: "s3", s3: { endpoint: null } });
+    process.env.ARGUS_ALLOWED_PRIVATE_HOSTS = "10.0.0.5";
+    await assertRemoteTarget({ provider: "s3", s3: { endpoint: "https://10.0.0.5" } });
+    delete process.env.ARGUS_ALLOWED_PRIVATE_HOSTS;
   });
 });

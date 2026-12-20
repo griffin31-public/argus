@@ -110,7 +110,7 @@ export function AlertsClient() {
           }
         />
       ) : (
-        <section className="overflow-x-auto rounded-lg border border-border-subtle bg-surface shadow-sm">
+        <section className="relative overflow-x-auto rounded-lg border border-border-subtle bg-surface shadow-sm">
           <table className="w-full text-sm" data-testid="alerts-table">
             <thead className="border-b border-border-subtle">
               <tr>

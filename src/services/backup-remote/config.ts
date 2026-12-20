@@ -1,3 +1,4 @@
+import { assertOutboundUrl } from "@/lib/outbound-url";
 import { integrationsDao } from "@/db/dao/integrations";
 import { auditDao } from "@/db/dao/audit";
 import { vaultService } from "@/services/vault/vault";
@@ -121,10 +122,23 @@ function httpUrl(raw: string, field: string, label: string): URL {
     throw new ValidationError(`${label} must be a URL.`, { [field]: "Not a valid URL" });
   }
   if (u.protocol !== "https:" && u.protocol !== "http:") {
-    throw new ValidationError(`${label} must start with https://`, { [field]: "https:// required" });
+    throw new ValidationError(`${label} must start with https:// (or http:// for an on-premises server)`, { [field]: "https:// required" });
   }
   if (u.username || u.password) throw new ValidationError(`${label} must not contain credentials.`, { [field]: "No user:password@" });
   return u;
+}
+
+/**
+ * The address Argus will send backups to must be public, like a webhook: no loopback,
+ * link-local (cloud metadata) or private network unless listed in
+ * ARGUS_ALLOWED_PRIVATE_HOSTS (e.g. an on-premises MinIO). Checked on save and on
+ * every upload. AWS S3 without an endpoint needs no check.
+ */
+export async function assertRemoteTarget(target: { s3?: { endpoint?: string | null } | null; azure?: { containerUrl?: string } | null; provider?: string | null }): Promise<void> {
+  const endpoint = target.provider !== "azure" ? target.s3?.endpoint?.trim() : undefined;
+  if (endpoint) await assertOutboundUrl(endpoint, "public", { field: "endpoint" });
+  const container = target.provider === "azure" ? target.azure?.containerUrl?.trim() : undefined;
+  if (container) await assertOutboundUrl(container, "public", { field: "containerUrl" });
 }
 
 /** Accepts the container URL with or without a SAS query; returns [url without query, sas or null]. */

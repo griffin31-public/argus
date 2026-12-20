@@ -1,7 +1,9 @@
 import { withRetry } from "@/lib/retry";
 import { ArgusError, DispatchError } from "@/lib/errors";
 import type { FetchLike } from "@/services/graph/auth";
-import { assertOutboundUrl, type LookupFn } from "@/lib/outbound-url";
+import type { LookupFn } from "@/lib/outbound-url";
+import { outboundFetch } from "@/lib/outbound-fetch";
+import { ValidationError } from "@/lib/errors";
 
 export interface WebhookTarget {
   id: string;
@@ -62,13 +64,13 @@ export async function dispatchWebhooks(
         fullHtml: target.includeFullHtml ? payload.fullHtml : undefined,
       });
       try {
-        // Checked at send time too: the host may have been re-pointed since it was saved.
-        await assertOutboundUrl(target.url, "public", { lookup: deps.lookup });
         await withRetry(
           async () => {
             let res: Response;
             try {
-              res = await fetchImpl(target.url, {
+              // Checked at send time too (the host may have been re-pointed since it was saved),
+              // and sent to the address that passed the check (no second DNS lookup).
+              res = await outboundFetch(target.url, {
                 method: "POST",
                 headers: {
                   "content-type": "application/json",
@@ -78,8 +80,10 @@ export async function dispatchWebhooks(
                 // A redirect could point at an internal address; it counts as a failure.
                 redirect: "manual",
                 ...(timeoutMs > 0 ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
-              });
+              }, "public", { fetchImpl, lookup: deps.lookup });
             } catch (err) {
+              // A refused address is final: retrying can't make it allowed.
+              if (err instanceof ValidationError) throw new DispatchError(err.message, { retryable: false, cause: err });
               if (err instanceof ArgusError) throw err;
               throw new DispatchError(
                 `webhook ${target.name} request failed: ${err instanceof Error ? err.message : String(err)}`,

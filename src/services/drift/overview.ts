@@ -1,0 +1,156 @@
+import { auditDao } from "@/db/dao/audit";
+import { driftBaselinesDao, driftItemsDao, driftPacksDao } from "@/db/dao/drift";
+import {
+  ACTIVE_SNAPSHOT_STATUSES,
+  DRIFT_WORKLOAD_LABEL,
+  humanizeDriftItem,
+  summarizeWatchedGroups,
+  type DriftFailureReason,
+  type DriftPackFailure,
+  type HumanDriftItem,
+  type WatchedCategorySummary,
+} from "@/lib/drift-human";
+import { loadDriftPacks, type DriftPack } from "@/plugins/yaml-drift-packs";
+import { driftAppChoice, isDriftProvisionedWithReporting, utcmRoleAssigned, utcmWorkloadSetupNote, type DriftAppChoice } from "@/services/graph/drift-client";
+import { getPackSnapshotStatus, isDriftConfigured, type SnapshotResponse } from "./baseline";
+
+export interface DriftPackView {
+  id: string;
+  name: string;
+  description: string;
+  workload: DriftPack["workload"];
+  workloadLabel: string;
+  setupNote: string | null;
+  /** A role UTCM needs that only an admin's explicit grant adds, and whether a deploy has assigned it. */
+  utcmRole: { name: string; granted: boolean } | null;
+  severity: "high" | "medium" | "low";
+  enabled: boolean;
+  monitorId: string | null;
+  baseline: {
+    version: number;
+    resourceCount: number;
+    approvedBy: string;
+    approvedAt: string;
+  } | null;
+  watched: {
+    groups: WatchedCategorySummary[];
+    roleDefinitionsCount: number;
+  };
+  watchTypes: string[];
+  snapshot: SnapshotResponse | null;
+  lastError?: DriftPackFailure | null;
+}
+
+const VALID_REASONS = new Set<DriftFailureReason>(["license", "permissions", "role", "unsupported", "error"]);
+
+function failureFromAudit(detail: Record<string, unknown>, createdAt: string): DriftPackFailure | null {
+  const summary = typeof detail.summary === "string" ? detail.summary.trim() : "";
+  const action = typeof detail.action === "string" ? detail.action.trim() : "";
+  const badge = typeof detail.badge === "string" ? detail.badge.trim() : "";
+  if (!summary || !action || !badge) return null;
+  const rawReason = typeof detail.reason === "string" ? detail.reason : "error";
+  const reason: DriftFailureReason = VALID_REASONS.has(rawReason as DriftFailureReason)
+    ? (rawReason as DriftFailureReason)
+    : "error";
+  const technical = typeof detail.technical === "string" ? detail.technical : summary;
+  return { reason, badge, summary, action, technical, at: createdAt };
+}
+
+export interface DriftOverview {
+  configured: boolean;
+  appChoice: DriftAppChoice;
+  provisionedWithReporting: boolean;
+  lastCheckedAt: string | null;
+  counts: {
+    open: number;
+    accepted: number;
+    ignored: number;
+    reverted: number;
+    all: number;
+  };
+  packs: DriftPackView[];
+  items: HumanDriftItem[];
+}
+
+const WORKLOAD_ORDER: Record<DriftPack["workload"], number> = {
+  entra: 0,
+  intune: 1,
+  exchange: 2,
+  teams: 3,
+  purview: 4,
+};
+
+export async function getDriftOverview(filterStatus?: "open" | "accepted" | "ignored" | "reverted" | "all"): Promise<DriftOverview> {
+  const catalog = loadDriftPacks()
+    .entries.map((e) => e.pack)
+    .sort((a, b) => WORKLOAD_ORDER[a.workload] - WORKLOAD_ORDER[b.workload] || a.name.localeCompare(b.name));
+  const rowsById = new Map(driftPacksDao.list().map((r) => [r.id, r]));
+
+  const packs: DriftPackView[] = await Promise.all(
+    catalog.map(async (pack) => {
+      const row = rowsById.get(pack.id);
+      const latest = driftBaselinesDao.latest(pack.id);
+      const snapshot = await getPackSnapshotStatus(pack.id).catch(() => null);
+      let lastError: DriftPackFailure | null = null;
+      if (snapshot && ACTIVE_SNAPSHOT_STATUSES.has(snapshot.status)) {
+        lastError = null;
+      } else if (snapshot?.failure) {
+        lastError = { ...snapshot.failure, at: snapshot.completedAt ?? snapshot.startedAt };
+      } else if (!snapshot || snapshot.status !== "succeeded") {
+        const failedAudit = auditDao.findLatest("drift.snapshot_failed", (d) => d.packId === pack.id);
+        if (failedAudit && (!latest || failedAudit.createdAt > latest.approvedAt)) {
+          lastError = failureFromAudit(failedAudit.detail, failedAudit.createdAt);
+        }
+      }
+      return {
+        id: pack.id,
+        name: pack.name,
+        description: pack.description,
+        workload: pack.workload,
+        workloadLabel: DRIFT_WORKLOAD_LABEL[pack.workload],
+        setupNote: utcmWorkloadSetupNote(pack.workload),
+        utcmRole: pack.utcmRole ? { name: pack.utcmRole, granted: utcmRoleAssigned(pack.utcmRole) } : null,
+        severity: pack.severity,
+        enabled: row?.enabled ?? false,
+        monitorId: row?.monitorId ?? null,
+        baseline: latest
+          ? {
+              version: latest.version,
+              resourceCount: latest.resources.length,
+              approvedBy: latest.approvedBy,
+              approvedAt: latest.approvedAt,
+            }
+          : null,
+        watched: summarizeWatchedGroups(pack, latest),
+        watchTypes: pack.watch.map((w) => ("tcm" in w ? w.tcm : `argus.check.${w.check}`)),
+        snapshot,
+        lastError,
+      };
+    }),
+  );
+
+  const allItems = driftItemsDao.list({ status: "all" });
+  const counts = {
+    open: allItems.filter((i) => i.status === "open").length,
+    accepted: allItems.filter((i) => i.status === "accepted").length,
+    ignored: allItems.filter((i) => i.status === "ignored").length,
+    reverted: allItems.filter((i) => i.status === "reverted").length,
+    all: allItems.length,
+  };
+
+  const filtered = filterStatus && filterStatus !== "all"
+    ? allItems.filter((i) => i.status === filterStatus)
+    : allItems;
+
+  const lastAudit = auditDao.findLatest("drift.check_completed");
+
+  return {
+    configured: isDriftConfigured(),
+    appChoice: driftAppChoice(),
+    provisionedWithReporting: isDriftProvisionedWithReporting(),
+    lastCheckedAt: lastAudit?.createdAt ?? null,
+    counts,
+    packs,
+    items: filtered.map(humanizeDriftItem),
+  };
+}

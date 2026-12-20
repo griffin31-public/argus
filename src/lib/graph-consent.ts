@@ -104,9 +104,28 @@ export function buildAdminAuthorizeUrl(
  * them via app-role assignments. Resolves scope names against the live Graph SP
  * (no hardcoded GUIDs); idempotent. Pure string builder.
  */
-export function buildConsentSetupSnippet(clientId: string, scopes: string[]): string {
+export function buildConsentSetupSnippet(
+  clientId: string,
+  scopes: string[],
+  companion?: { appId: string; scopes: string[] },
+): string {
   const id = clientId || "<your-app-client-id>";
-  const list = scopes.length ? scopes.map((s) => `"${s}"`).join(", ") : '"Mail.Send"';
+  const quote = (list: string[]) => list.map((s) => `"${s}"`).join(", ");
+  const list = scopes.length ? quote(scopes) : '"Mail.Send"';
+  // A Microsoft first-party SP the app works through (e.g. UTCM): create it if missing, grant its read scopes.
+  const companionLines = companion?.scopes.length
+    ? [
+        "# Microsoft's own service principal this app works through: create it if missing, then grant its read scopes",
+        `$companionAppId = "${companion.appId}"`,
+        `$companionScopes = @(${quote(companion.scopes)})`,
+        '$companion = Get-MgServicePrincipal -Filter "appId eq \'$companionAppId\'"',
+        "if (-not $companion) { $companion = New-MgServicePrincipal -AppId $companionAppId }",
+        "foreach ($s in $companionScopes) {",
+        '  $role = $graph.AppRoles | Where-Object { $_.Value -eq $s -and $_.AllowedMemberTypes -contains "Application" }',
+        "  if ($role) { New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $companion.Id -PrincipalId $companion.Id -ResourceId $graph.Id -AppRoleId $role.Id -ErrorAction SilentlyContinue | Out-Null }",
+        "}",
+      ]
+    : [];
   return [
     "# Argus — declare + grant Microsoft Graph application permissions (run once as a Global Admin)",
     'Connect-MgGraph -Scopes "Application.ReadWrite.All","AppRoleAssignment.ReadWrite.All"',
@@ -127,6 +146,7 @@ export function buildConsentSetupSnippet(clientId: string, scopes: string[]): st
     "$access = $roleIds | ForEach-Object { @{ Id = $_; Type = 'Role' } }",
     "$rra = @{ ResourceAppId = $graph.AppId; ResourceAccess = @($access) }",
     "Update-MgApplication -ApplicationId $appReg.Id -RequiredResourceAccess @($rra)",
+    ...companionLines,
     'Write-Host "Done — permissions declared + granted. Return to Argus and click Re-validate."',
   ].join("\n");
 }

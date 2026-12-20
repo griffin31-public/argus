@@ -11,6 +11,7 @@ license: Microsoft Entra ID Free
 permissions:
   - User.Read.All
 schedule: weekly
+headline: "{{count}} guest accounts created in the last 7 days"
 tags: [guests, external-access]
 
 graph:

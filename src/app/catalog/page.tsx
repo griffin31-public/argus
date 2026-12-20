@@ -1,4 +1,6 @@
-import { listReports, getQuarantinedPlugins } from "@/services/reports/registry";
+import { listReports, getQuarantinedPlugins, listCatalogDrafts } from "@/services/reports/registry";
+import { draftsFolderLabel } from "@/plugins/community";
+import { draftReportType } from "@/lib/catalog-drafts";
 import {
   AUTOMATION_SOLUTION_PACKS,
   defaultParamsForAutomation,
@@ -17,6 +19,7 @@ import { parseCatalogTypeParam, type CatalogRunnerRef } from "@/lib/catalog-item
 import { aiConfigService } from "@/services/ai/config";
 import { AGENT_TEMPLATES } from "@/services/agents/templates";
 import { agentsDao } from "@/db/dao/agents";
+import { getDriftOverview } from "@/services/drift/overview";
 
 export const dynamic = "force-dynamic";
 
@@ -116,6 +119,13 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     addedByTemplate,
   };
 
+  const isBuild = process.env.NEXT_PHASE === "phase-production-build";
+  const driftOverview = isBuild ? null : await getDriftOverview();
+  const drift = {
+    configured: driftOverview?.configured ?? false,
+    packs: driftOverview?.packs ?? [],
+  };
+
   return (
     <AppShell title="Catalog">
       <CatalogPermissionsBanner />
@@ -130,6 +140,18 @@ export default async function CatalogPage({ searchParams }: PageProps) {
         firstInvestigation={params.firstRun === "1"}
         quarantinedCount={quarantinedCount}
         agents={agents}
+        drift={drift}
+        drafts={
+          isBuild
+            ? null
+            : {
+                folder: draftsFolderLabel(),
+                items: listCatalogDrafts().map((d) => ({
+                  ...d,
+                  jobs: (jobsByReport[draftReportType(d.id)] ?? []).map((j) => ({ id: j.id, name: j.name })),
+                })),
+              }
+        }
       />
     </AppShell>
   );

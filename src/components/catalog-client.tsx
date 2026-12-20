@@ -16,6 +16,7 @@ import { PanelActions, SidePanel } from "@/components/ui/side-panel";
 import { TabBar } from "@/components/ui/tabs";
 import { IconUsers, WorkloadIcon } from "@/components/icons";
 import { useToast } from "@/components/ui/toast";
+import { Notice } from "@/components/ui/notice";
 import {
   CreatePolicyDialog,
   automationApi,
@@ -25,6 +26,10 @@ import {
 import { cn } from "@/lib/utils";
 import { HighRiskBadge, HighRiskNote } from "@/components/high-risk";
 import { CatalogAgents, agentTemplateMatches, type CatalogAgentTemplate } from "@/components/agents/catalog-agents";
+import { CatalogDriftPacks, driftPackMatches } from "@/components/drift/catalog-drift-packs";
+import { CatalogDraftsView, MyDraftsButton } from "@/components/catalog-drafts";
+import type { CatalogDraft } from "@/lib/catalog-drafts";
+import type { DriftPackView } from "@/services/drift/overview";
 import { ConnectStep } from "@/components/setup-card/connect-step";
 import {
   CATALOG_CATEGORIES,
@@ -236,6 +241,8 @@ export function CatalogClient({
   firstInvestigation = false,
   quarantinedCount = 0,
   agents = null,
+  drafts = null,
+  drift = null,
 }: {
   reports: CatalogReport[];
   initialJobsByReport?: Record<string, CatalogJobRef[]>;
@@ -253,6 +260,13 @@ export function CatalogClient({
     templates: CatalogAgentTemplate[];
     addedByTemplate: Record<string, { id: string; name: string }[]>;
   } | null;
+  /** Report drafts (`data/community-drafts/`); "My drafts" shows only when there are some. */
+  drafts?: { folder: string; items: CatalogDraft[] } | null;
+  /** Drift packs shown in the Drift tab and in Everything. */
+  drift?: {
+    configured: boolean;
+    packs: DriftPackView[];
+  } | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -260,8 +274,12 @@ export function CatalogClient({
   const [query, setQuery] = useState("");
   const [typeView, setTypeFilterState] = useState<CatalogTypeView>(initialType);
   const agentView = typeView === "agent";
-  /** Item filtering ignores the Investigations view (templates render on their own). */
-  const typeFilter: CatalogTypeFilter = agentView ? "all" : typeView;
+  const driftView = typeView === "drift";
+  const draftView = typeView === "draft";
+  /** Views with their own content instead of the report/automation grid and its filters. */
+  const ownView = agentView || driftView || draftView;
+  /** Item filtering ignores dedicated sections (Drift packs & Investigations). */
+  const typeFilter: CatalogTypeFilter = ownView ? "all" : typeView;
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [serviceFilter, setServiceFilter] = useState<string>("all");
   const [originFilter, setOriginFilter] = useState<"all" | CatalogOrigin>("all");
@@ -276,6 +294,14 @@ export function CatalogClient({
   const [packsOpen, setPacksOpen] = useState(false);
 
   const [jobsByReport, setJobsByReport] = useState<Record<string, CatalogJobRef[]>>(initialJobsByReport);
+  // A report added in the side panel refreshes the page's data: take the new job list so the
+  // card and drawer show "Already in Jobs" at once (compared by value, the default prop is a new {}).
+  const initialJobsKey = JSON.stringify(initialJobsByReport);
+  const [seenJobsKey, setSeenJobsKey] = useState(initialJobsKey);
+  if (seenJobsKey !== initialJobsKey) {
+    setSeenJobsKey(initialJobsKey);
+    setJobsByReport(initialJobsByReport);
+  }
   const [enabling, setEnabling] = useState(false);
   const [enableMsg, setEnableMsg] = useState<{ ok: boolean; text: string; href?: string } | null>(null);
   const [enablingPackKey, setEnablingPackKey] = useState<string | null>(null);
@@ -384,7 +410,11 @@ export function CatalogClient({
     () => (agents?.templates ?? []).filter((t) => agentTemplateMatches(t, query)),
     [agents, query],
   );
-  const visiblePacks = agentView ? [] : typeFilter === "all" ? packs : packs.filter((p) => p.type === typeFilter);
+  const driftMatches = useMemo(
+    () => (drift?.packs ?? []).filter((p) => driftPackMatches(p, query)),
+    [drift, query],
+  );
+  const visiblePacks = ownView ? [] : typeFilter === "all" ? packs : packs.filter((p) => p.type === typeFilter);
   const activePack = activePackKey ? packs.find((p) => p.key === activePackKey) ?? null : null;
 
   const hasPreviewItems = useMemo(() => items.some((i) => i.maturity === "preview"), [items]);
@@ -476,11 +506,14 @@ export function CatalogClient({
           ],
         }));
         const blockers = (body.data.blockers ?? []) as Array<{ message: string; repairHref: string }>;
-        setEnableMsg(
-          blockers.length > 0
-            ? { ok: false, text: `Created "${body.data.name}" paused — ${blockers[0].message}`, href: blockers[0].repairHref }
-            : { ok: true, text: `Scheduled "${body.data.name}" (${report.recommendedSchedule}).` },
-        );
+        if (blockers.length > 0) {
+          setEnableMsg({ ok: false, text: `Created "${body.data.name}" paused — ${blockers[0].message}`, href: blockers[0].repairHref });
+        } else {
+          toast.push(`Added "${body.data.name}" to Jobs (${report.recommendedSchedule}).`, "success", {
+            label: "Open in Jobs",
+            href: `/jobs?edit=job:${encodeURIComponent(body.data.id as string)}`,
+          });
+        }
         return { ok: true };
       }
       const message = (body.error?.message as string | undefined) ?? "Could not enable report.";
@@ -654,7 +687,7 @@ export function CatalogClient({
             : "inline-flex items-center gap-1 font-medium text-fg-muted transition-colors hover:text-primary-press group-hover:text-primary-press"
         }
       >
-        <span>Add report</span>
+        <span>{runnersOf(item).length > 0 ? "Add another" : "Add report"}</span>
         <span className="transition-transform duration-150 group-hover:translate-x-0.5">→</span>
       </Link>
     );
@@ -673,29 +706,45 @@ export function CatalogClient({
           testIdPrefix="catalog-type"
           value={typeView}
           onChange={(t) => setTypeFilter(t)}
+          aside={
+            drafts && drafts.items.length > 0 ? (
+              <MyDraftsButton count={drafts.items.length} active={draftView} onClick={() => setTypeFilter(draftView ? "all" : "draft")} />
+            ) : undefined
+          }
           tabs={[
             { id: "all" as CatalogTypeView, label: "Everything", count: counts.types.all },
             { id: "report" as CatalogTypeView, label: TYPE_META.report.plural, count: counts.types.report },
             { id: "automation" as CatalogTypeView, label: TYPE_META.automation.plural, count: counts.types.automation },
+            ...(drift && drift.packs.length > 0
+              ? [{ id: "drift" as CatalogTypeView, label: "Drift packs", count: drift.packs.length }]
+              : []),
             ...(agents && (agents.aiEnabled || agentView)
               ? [{ id: "agent" as CatalogTypeView, label: "AI investigations", count: agents.templates.length }]
               : []),
           ]}
         />
 
+        {!draftView && (
         <div className="flex flex-wrap items-center gap-2">
           <Input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={agentView ? "Search investigations…" : "Search reports and automations…"}
+            placeholder={
+              agentView
+                ? "Search investigations…"
+                : driftView
+                  ? "Search drift packs…"
+                  : "Search reports, automations, and drift packs…"
+            }
             aria-label="Search the catalog"
             data-testid="catalog-search"
             className="w-full"
           />
         </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
-          {!agentView && (
+          {!ownView && (
             <>
               <Select
                 aria-label="Category"
@@ -777,7 +826,7 @@ export function CatalogClient({
           )}
         </div>
 
-        {!agentView && (
+        {!ownView && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-fg-muted">
             <span className="font-mono" data-testid="catalog-count">
               {filtered.length === items.length ? `${items.length} items` : `${filtered.length} of ${items.length} items`}
@@ -827,8 +876,30 @@ export function CatalogClient({
       </div>
 
       <div className="mt-4 min-w-0">
-          {agentView && agents ? (
+          {draftView ? (
+            drafts && drafts.items.length > 0 ? (
+              <CatalogDraftsView drafts={drafts.items} folder={drafts.folder} />
+            ) : (
+              <EmptyState title="No drafts" hint="Report drafts show here when your coding agent puts them in the drafts folder." />
+            )
+          ) : agentView && agents ? (
             <CatalogAgents firstRun={firstInvestigation} aiEnabled={agents.aiEnabled} templates={agentMatches} addedByTemplate={agents.addedByTemplate} />
+          ) : driftView && drift ? (
+            driftMatches.length === 0 ? (
+              <EmptyState
+                title="No drift packs match"
+                hint="Try clearing the search query to see every drift pack."
+                action={
+                  query.trim() ? (
+                    <Button variant="outline" size="sm" onClick={() => setQuery("")} data-testid="clear-filters">
+                      Clear search
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <CatalogDriftPacks configured={drift.configured} packs={driftMatches} />
+            )
           ) : (
           <>
       {filtered.length === 0 ? (
@@ -865,7 +936,7 @@ export function CatalogClient({
                     openDrawer(item.key);
                   }
                 }}
-                className="group flex h-full cursor-pointer flex-col gap-2.5 rounded-lg border border-border-subtle bg-surface p-4 shadow-sm transition-colors duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="group flex h-full min-w-0 cursor-pointer flex-col gap-2.5 rounded-lg border border-border-subtle bg-surface p-4 shadow-sm transition-colors duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 {/* Title row: icon + name, with only the signals that matter at a glance on the right */}
                 <div className="flex items-start justify-between gap-3">
@@ -964,7 +1035,12 @@ export function CatalogClient({
           </div>
         </div>
       )}
-          {!agentView && agents?.aiEnabled && agentMatches.length > 0 && (
+          {!ownView && typeFilter === "all" && drift && driftMatches.length > 0 && !anyFilter && (
+            <div className="mt-6">
+              <CatalogDriftPacks heading configured={drift.configured} packs={driftMatches} />
+            </div>
+          )}
+          {!ownView && agents?.aiEnabled && agentMatches.length > 0 && (
             <div className="mt-6">
               <CatalogAgents heading aiEnabled templates={agentMatches} addedByTemplate={agents.addedByTemplate} />
             </div>
@@ -1089,25 +1165,64 @@ export function CatalogClient({
                   </Button>
                 </>
               ) : (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={enabling}
-                    onClick={() => void quickEnable(selected)}
-                    data-testid="catalog-drawer-quick-enable"
-                  >
-                    {enabling ? "Enabling…" : "Quick enable"}
-                  </Button>
-                  <LinkButton href={`?new=report:${encodeURIComponent(selected.id)}`} variant="solid" size="md" data-testid="catalog-drawer-create">
-                    Add report
-                  </LinkButton>
-                </>
+                selectedRunners.length > 0 ? (
+                  // Already in Jobs: no one-click add, so a second job is always a choice made in the form.
+                  <>
+                    <LinkButton href="/jobs" variant="outline" size="md" data-testid="catalog-drawer-view-jobs">
+                      View in Jobs
+                    </LinkButton>
+                    <LinkButton href={`?new=report:${encodeURIComponent(selected.id)}`} variant="solid" size="md" data-testid="catalog-drawer-create">
+                      Add another
+                    </LinkButton>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={enabling}
+                      onClick={() => void quickEnable(selected)}
+                      data-testid="catalog-drawer-quick-enable"
+                    >
+                      {enabling ? "Enabling…" : "Quick enable"}
+                    </Button>
+                    <LinkButton href={`?new=report:${encodeURIComponent(selected.id)}`} variant="solid" size="md" data-testid="catalog-drawer-create">
+                      Add report
+                    </LinkButton>
+                  </>
+                )
               )}
             </PanelActions>
           }
         >
           <div className="space-y-6" data-testid="catalog-drawer" data-item-type={selected.type}>
+              {enableMsg && selected.type === "report" && (
+                <Notice tone={enableMsg.href ? "warn" : "danger"} title={enableMsg.href ? "Added, but paused" : "Could not add"} testId="catalog-drawer-enable-msg">
+                  {enableMsg.text}
+                  {enableMsg.href && (
+                    <>
+                      {" "}
+                      <a href={enableMsg.href} className="font-medium underline">
+                        Fix it →
+                      </a>
+                    </>
+                  )}
+                </Notice>
+              )}
+              {selected.type === "report" && selectedRunners.length > 0 && !enableMsg && (
+                <Notice tone="info" title="Already in Jobs" testId="catalog-drawer-already-in-jobs">
+                  Runs as{" "}
+                  {selectedRunners.map((r, i) => (
+                    <span key={r.id}>
+                      {i > 0 && ", "}
+                      <Link href={`?edit=job:${encodeURIComponent(r.id)}`} className="font-medium underline">
+                        {r.name}
+                      </Link>
+                    </span>
+                  ))}
+                  . Add another only if you want it on a different schedule or with other settings.
+                </Notice>
+              )}
               <div className="flex flex-wrap items-center gap-2">
                 <OriginTag origin={selected.origin} testId="catalog-drawer-origin-tag" />
                 {renderStateTag(selected)}
@@ -1376,21 +1491,6 @@ export function CatalogClient({
                   </div>
                 )}
               </div>
-
-{enableMsg && selected.type === "report" && (
-                <p className={`text-xs ${enableMsg.ok ? "text-success" : "text-danger"}`}>
-                  {enableMsg.ok ? "✓ " : "! "}
-                  {enableMsg.text}
-                  {enableMsg.href && (
-                    <>
-                      {" "}
-                      <a href={enableMsg.href} className="font-medium underline">
-                        Fix it →
-                      </a>
-                    </>
-                  )}
-                </p>
-              )}
           </div>
         </SidePanel>
       )}

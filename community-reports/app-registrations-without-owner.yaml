@@ -1,0 +1,60 @@
+# Community report — see docs/04-Guides/write-a-report.md
+id: app-registrations-without-owner
+version: 1.0.0
+title: App registrations without an owner
+summary: Lists app registrations that have no owner, so each one gets a person responsible for its secrets and permissions, or is removed.
+author: "@argus-maintainers"
+product: Entra ID
+category: security
+severity: low
+license: Microsoft Entra ID Free
+permissions:
+  - Application.Read.All
+schedule: weekly
+headline: "{{count}} app registrations have no owner"
+tags: [apps, ownership, hygiene]
+argus: ">=0.8.1"
+recipient: identity-admins
+nextAction: "Find who uses {{displayName}} and add them as its owner, or delete the app if nobody does"
+
+graph:
+  path: /applications
+  select: [id, appId, displayName, createdDateTime]
+  expand: owners($select=id)
+
+# Graph can't filter on "no owners", so keep only rows where owners is empty.
+where:
+  - field: owners
+    isEmpty: true
+
+columns:
+  - field: displayName
+    label: App
+  - field: appId
+    label: Application (client) ID
+  - field: createdDateTime
+    label: Created
+  - id
+rowKey: id
+
+rule:
+  when: new_items
+
+fixture:
+  value:
+    - id: 2b3c4d5e-0000-4000-8000-000000000001
+      appId: 9f8e7d6c-0000-4000-8000-000000000001
+      displayName: Old SharePoint migration tool
+      createdDateTime: "{{daysAgo:700}}"
+      owners: []
+    - id: 2b3c4d5e-0000-4000-8000-000000000002
+      appId: 9f8e7d6c-0000-4000-8000-000000000002
+      displayName: HR sync connector
+      createdDateTime: "{{daysAgo:90}}"
+      owners:
+        - id: 2b3c4d5e-0000-4000-8000-0000000000c1
+    - id: 2b3c4d5e-0000-4000-8000-000000000003
+      appId: 9f8e7d6c-0000-4000-8000-000000000003
+      displayName: Marketing webhook
+      createdDateTime: "{{daysAgo:30}}"
+      owners: []

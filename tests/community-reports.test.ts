@@ -5,11 +5,14 @@ import { join } from "node:path";
 import {
   buildGraphRequest,
   communityReportSchema,
+  formatProblem,
   loadCommunityReports,
   materializeFixture,
   readCommunityGuide,
   resolveTokens,
+  validateReportFiles,
 } from "@/plugins/community";
+import { locateYamlLine } from "@/plugins/yaml-line-locator";
 import { createFixtureTransport } from "@/services/reports/plugin-contract";
 import { getCommunityEntry, getReport } from "@/services/reports/registry";
 
@@ -192,5 +195,142 @@ describe("readCommunityGuide", () => {
     for (const id of ["guests-invited-last-7-days", "users-without-manager"]) {
       expect(readCommunityGuide(id)?.fix.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("report format fields (argus, recipient, nextAction, contributors)", () => {
+  const FIELDS = `argus: ">=0.1.0"
+recipient: identity-admins
+nextAction: "Ask {{displayName}}'s manager whether account {{id}} is still needed"
+contributors: ["@octocat", "@hubot"]
+`;
+  const check = (yaml: string, appVersion = "0.8.1") =>
+    validateReportFiles({ stem: "test-report", yaml, md: DOC, allowedScopes: READ_LIST, appVersion });
+  const messages = (yaml: string, appVersion?: string) => check(yaml, appVersion).problems.map((p) => p.message).join(" | ");
+
+  test("a report with all four fields loads; older reports without them still do", () => {
+    const dir = dirWith({ "test-report.yaml": baseYaml(FIELDS), "test-report.md": DOC });
+    const { entries, quarantined } = loadCommunityReports(READ_LIST, dir, { appVersion: "0.8.1" });
+    expect(quarantined).toEqual([]);
+    expect(entries[0].spec).toMatchObject({ argus: ">=0.1.0", recipient: "identity-admins", contributors: ["@octocat", "@hubot"] });
+    expect(check(baseYaml()).problems).toEqual([]);
+  });
+
+  test("a report that needs a newer Argus is set aside with one plain message, before the strict parse", () => {
+    const yaml = baseYaml(`argus: ">=0.9.0"\nfieldFromTheFuture: true\n`);
+    expect(check(yaml).problems).toEqual([{ path: "argus", line: 26, message: "needs Argus 0.9.0 or later (this is 0.8.1)" }]);
+    expect(check(yaml, "0.9.0").problems.map((p) => p.path)).toEqual(["report"]);
+    expect(check(baseYaml(`argus: ">=0.8.1"\n`)).problems).toEqual([]);
+  });
+
+  test("argus takes a minimum version only", () => {
+    for (const v of ['"0.9.0"', '"^0.9.0"', '">=0.9"', '"<=1.0.0"']) {
+      expect(messages(baseYaml(`argus: ${v}\n`))).toContain('e.g. ">=0.9.0"');
+    }
+  });
+
+  test("recipient is a role from the fixed list, never an address", () => {
+    expect(messages(baseYaml("recipient: security\n"))).toBe("");
+    expect(messages(baseYaml("recipient: admins@contoso.example\n"))).toContain("identity-admins");
+  });
+
+  test("nextAction may only use the report's columns", () => {
+    const problems = check(baseYaml('nextAction: "Email {{mail}} about {{ displayName }}"\n')).problems;
+    expect(problems).toEqual([
+      { path: "nextAction", line: 26, message: "{{mail}} is not one of the report's columns; use one of: displayName, id" },
+    ]);
+    expect(messages(baseYaml("nextAction: Review the account\n"))).toBe("");
+  });
+
+  test("contributors are up to 10 unique GitHub handles", () => {
+    const many = Array.from({ length: 11 }, (_, i) => `"@user${i}"`).join(", ");
+    expect(messages(baseYaml(`contributors: [${many}]\n`))).toContain("10");
+    expect(messages(baseYaml('contributors: ["@octocat", "@OctoCat"]\n'))).toContain("same handle twice");
+    expect(messages(baseYaml("contributors: [octocat]\n"))).toContain("GitHub handles starting with @");
+  });
+});
+
+describe("validateReportFiles", () => {
+  test("the loader and validateReportFiles report the same problems for the same bad file", () => {
+    const yaml = baseYaml("recipient: everyone\n")
+      .replace("permissions: [User.Read.All]", "permissions: [Sites.Read.All]")
+      .replace('filter: "createdDateTime ge {{daysAgo:7}}"', 'filter: "true&$search=x"');
+    const direct = validateReportFiles({ stem: "test-report", yaml, md: null, allowedScopes: READ_LIST });
+    const loaded = loadCommunityReports(READ_LIST, dirWith({ "test-report.yaml": yaml })).quarantined;
+    expect(loaded).toHaveLength(1);
+    expect(direct.problems.length).toBeGreaterThan(0);
+    expect(loaded[0].errors).toEqual(
+      direct.problems.map((p) => (p.line ? `Line ${p.line}, ${p.path}: ${p.message}` : p.path ? `${p.path}: ${p.message}` : p.message)),
+    );
+  });
+
+  test("errors name the line they refer to", () => {
+    const yaml = baseYaml().replace('filter: "createdDateTime ge {{daysAgo:7}}"', 'filter: "true&$search=x"');
+    const { quarantined } = loadCommunityReports(READ_LIST, dirWith({ "test-report.yaml": yaml, "test-report.md": DOC }));
+    expect(quarantined[0].errors).toEqual(["Line 12, graph.filter: filter can't contain & # or ? (they would add or cut query options)"]);
+  });
+
+  test("a missing .md and permission problems are reported together", () => {
+    const yaml = baseYaml().replace("permissions: [User.Read.All]", "permissions: [Sites.Read.All]");
+    const { problems } = validateReportFiles({ stem: "test-report", yaml, md: null, allowedScopes: READ_LIST });
+    expect(problems.map((p) => p.line ?? p.message)).toEqual([9, 11, "missing test-report.md (every report needs a .md: what it finds, why, how to fix)"]);
+  });
+
+  test("a missing top-level field says so, with no line to point at", () => {
+    const yaml = baseYaml().replace("title: Test report\n", "");
+    const { problems } = validateReportFiles({ stem: "test-report", yaml, md: DOC, allowedScopes: READ_LIST });
+    expect(problems.map(formatProblem)).toEqual(['title is missing: add "title:"']);
+  });
+
+  test("a missing nested field points at its parent's line", () => {
+    const yaml = baseYaml().replace("  path: /users\n", "");
+    const { problems } = validateReportFiles({ stem: "test-report", yaml, md: DOC, allowedScopes: READ_LIST });
+    expect(problems.map(formatProblem)).toEqual(['Line 10, graph.path is missing: add "path:" under graph']);
+  });
+
+  test("broken YAML is one plain problem", () => {
+    const { problems } = validateReportFiles({ stem: "x", yaml: "id: [unclosed", md: DOC, allowedScopes: READ_LIST });
+    expect(problems).toHaveLength(1);
+    expect(problems[0].message).toStartWith("not valid YAML");
+  });
+});
+
+describe("locateYamlLine", () => {
+  const YAML = `# comment
+id: x
+graph:
+  path: /users
+
+  filter: "a eq 'b'"
+  select: [id, displayName]
+columns:
+  - field: displayName
+    label: User
+  - id
+  -
+    field: mail
+where:
+- field: manager
+  isEmpty: true
+fixture:
+  value:
+    - id: "1"
+      manager:
+        id: m
+`;
+  test.each([
+    [["id"], 2],
+    [["graph"], 3],
+    [["graph", "filter"], 6],
+    [["graph", "select", 1], 7],
+    [["columns", 0, "label"], 10],
+    [["columns", 1], 11],
+    [["columns", 2, "field"], 13],
+    [["where", 0, "isEmpty"], 16],
+    [["fixture", "value", 0, "manager", "id"], 21],
+    [["graph", "top"], 3],
+    [["severity"], undefined],
+  ] as const)("%p is on line %p", (path, line) => {
+    expect(locateYamlLine(YAML, path)).toBe(line);
   });
 });

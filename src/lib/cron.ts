@@ -1,7 +1,7 @@
 /**
  * Minimal standard 5-field cron support (minute hour day-of-month month
  * day-of-week). Enough to validate expressions and preview upcoming runs in the
- * UI (PRD §4.1 "live preview of next 5 runs"). node-cron handles the actual
+ * UI (PRD §4.1 "live preview of next 5 runs"). Bun.cron handles the actual
  * firing; this only computes occurrences.
  */
 
@@ -133,6 +133,18 @@ export function formatInZone(d: Date, timeZone?: string): string {
  * DST transitions are never missed) up to ~366 days.
  */
 export function nextRuns(expression: string, count = 5, from: Date = new Date(), timeZone?: string): Date[] {
+  return walkRuns(expression, count, from, Number.POSITIVE_INFINITY, timeZone);
+}
+
+/**
+ * Run times strictly after `from` and at or before `until`. The walk stops at
+ * `until`, so asking about a short window costs a few steps, not a year's worth.
+ */
+export function runsBetween(expression: string, from: Date, until: Date, timeZone?: string): Date[] {
+  return walkRuns(expression, Number.POSITIVE_INFINITY, from, until.getTime(), timeZone);
+}
+
+function walkRuns(expression: string, count: number, from: Date, untilMs: number, timeZone?: string): Date[] {
   const fields = parseCron(expression);
   const runs: Date[] = [];
   const cursor = new Date(from);
@@ -141,7 +153,7 @@ export function nextRuns(expression: string, count = 5, from: Date = new Date(),
 
   const maxMinutes = 366 * 24 * 60;
   let elapsed = 0;
-  while (elapsed < maxMinutes && runs.length < count) {
+  while (elapsed < maxMinutes && runs.length < count && cursor.getTime() <= untilMs) {
     const w = wallClock(cursor, timeZone);
     const toHalfHour = Math.max(1, 30 - (w.minute % 30));
     let step = toHalfHour;

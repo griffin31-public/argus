@@ -10,7 +10,7 @@ import { automationPoliciesDao } from "@/db/dao/automations";
 import { addOrReplaceJob, removeAutomationPolicy, removeJob, rescheduleAll } from "@/services/scheduler";
 import { ValidationError } from "@/lib/errors";
 import type { Alert, AutomationPolicy, Job, MaintenanceWindow, ProtectedPrincipal, Settings } from "@/db/schema";
-import { organizationLogoSchema, protectedPrincipalsSchema } from "@/lib/validation";
+import { organizationLogoSchema, protectedPrincipalsSchema, timeZoneSchema } from "@/lib/validation";
 import { auditDao } from "@/db/dao/audit";
 import { getReport } from "@/services/reports/registry";
 import { CATALOG_REMOVAL_ACTION, migrateSavedReport, removedAutomation, removedReport } from "@/lib/removed-catalog";
@@ -114,6 +114,26 @@ function assertValid(p: unknown): asserts p is BackupPayload {
   if (b.settings !== undefined && (b.settings === null || typeof b.settings !== "object" || Array.isArray(b.settings))) {
     throw new ValidationError("settings must be an object");
   }
+  // Address lists (current alerts and older bundles' recipients) must be lists of text.
+  const lists = [
+    ...(b.alerts ?? []).flatMap((a) => [a.emails, a.userIds]),
+    ...[...b.jobs, ...(b.automationPolicies ?? [])].flatMap((r) => [r.recipients, r.recipientGroupIds]),
+    ...(b.recipientGroups ?? []).map((g) => g.staticMembers),
+    b.settings?.globalRecipients,
+    b.settings?.globalRecipientGroupIds,
+    b.settings?.adminContacts,
+  ];
+  const entra = (b.recipientGroups ?? []).map((g) => g.cachedEntraMembers);
+  if (
+    lists.some((l) => l !== undefined && l !== null && !isStringList(l)) ||
+    entra.some((l) => l !== undefined && l !== null && (!Array.isArray(l) || l.some((m) => typeof m?.email !== "string" && m?.email !== undefined)))
+  ) {
+    throw new ValidationError("Recipients and addresses in the backup must be lists of text");
+  }
+}
+
+function isStringList(v: unknown): boolean {
+  return Array.isArray(v) && v.every((x) => typeof x === "string");
 }
 
 /** Settings keys a bundle may carry. Anything else (masterKeyHash, permission state, …) is ignored. */
@@ -164,6 +184,7 @@ export function settingsPatchFor(bundle: Partial<BackupPayload["settings"]> | un
     if (key === "organizationLogo" && next !== null && !organizationLogoSchema.safeParse(next).success) continue;
     if (key === "protectedPrincipals" && !protectedPrincipalsSchema.safeParse(next).success) continue;
     if (key === "protectedMode" && next !== "report" && next !== "skip") continue;
+    if (key === "timezone" && !timeZoneSchema.safeParse(next).success) continue;
     const cur = current[key];
     if (isEmptyValue(next) && !isEmptyValue(cur)) continue;
     if (JSON.stringify(next) === JSON.stringify(cur)) continue;
@@ -372,7 +393,6 @@ export function importBackup(
   const counts = getDb().transaction(() => {
     const existingJobs = new Set(jobsDao.findAll().map((j) => j.id));
     const existingWindows = new Set(maintenanceWindowsDao.list().map((w) => w.id));
-    const existingPolicies = new Set(automationPoliciesDao.findAll().map((p) => p.id));
     const existingAlerts = alertsDao.list();
     const alertById = new Map(existingAlerts.map((a) => [a.id, a]));
     const alertByName = new Map(existingAlerts.map((a) => [a.name.toLowerCase(), a]));
@@ -396,8 +416,9 @@ export function importBackup(
     }
     let automationPolicies = 0;
     for (const p of payload.automationPolicies ?? []) {
-      const row = { ...withoutLegacy(p), status: "disabled" as const, mode: "audit" as const };
-      if (existingPolicies.has(p.id)) automationPoliciesDao.update(p.id, row);
+      // A policy deleted here since the backup comes back (its row was kept for its runs).
+      const row = { ...withoutLegacy(p), status: "disabled" as const, mode: "audit" as const, deletedAt: null };
+      if (automationPoliciesDao.findByIdIncludingDeleted(p.id)) automationPoliciesDao.update(p.id, row);
       else automationPoliciesDao.create(row);
       if (removedAutomation(p.automationType)) recordRemoval("automation", p.id, p.name, p.automationType);
       automationPolicies++;

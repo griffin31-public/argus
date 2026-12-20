@@ -1,10 +1,14 @@
 import { z } from "zod";
 import { ValidationError } from "./errors";
-import { isValidCron } from "./cron";
+import { SCHEDULE_PRESETS, isValidCron } from "./cron";
 import { ACTIVITY_AREAS, ACTIVITY_OUTCOMES } from "./activity";
 import { ROLES } from "./auth/roles";
 import { ALERT_KINDS, EMPTY_IDS } from "./alerts";
 import { isEmailAddress } from "./email";
+
+// In the browser, Zod would probe for eval (new Function), which the Content Security Policy
+// forbids and reports. Its non-eval path gives the same results.
+if (typeof window !== "undefined") z.config({ jitless: true });
 
 export const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const alertIdsSchema = z.array(z.string().min(1)).max(200);
@@ -57,15 +61,29 @@ const jobBaseSchema = z.object({
   deliveryMode: z.enum(["email", "none"]).default("email"),
 });
 
+type Schedule = { scheduleType?: string | null; schedulePreset?: string | null; cronExpression?: string | null };
+
+/** What is wrong with a schedule, by field (empty when it is valid). */
+function scheduleProblems(s: Schedule): Record<string, string> {
+  if (s.scheduleType === "preset" && !(s.schedulePreset && Object.hasOwn(SCHEDULE_PRESETS, s.schedulePreset))) {
+    return { schedulePreset: `schedulePreset must be one of: ${Object.keys(SCHEDULE_PRESETS).join(", ")}` };
+  }
+  if (s.scheduleType === "cron" && !(s.cronExpression && isValidCron(s.cronExpression))) {
+    return { cronExpression: "a valid 5-field cronExpression is required when scheduleType is 'cron'" };
+  }
+  return {};
+}
+
+/** For a PUT: the schedule after the patch is applied must still be valid. */
+export function assertValidSchedule(current: Schedule, patch: Schedule): void {
+  const problems = scheduleProblems({ ...current, ...patch });
+  if (Object.keys(problems).length) throw new ValidationError("Invalid schedule", problems);
+}
+
 export const jobInputSchema = jobBaseSchema
   .extend({ alertIds: alertIdsSchema.optional() })
-  .refine((j) => j.scheduleType !== "preset" || Boolean(j.schedulePreset), {
-    message: "schedulePreset is required when scheduleType is 'preset'",
-    path: ["schedulePreset"],
-  })
-  .refine((j) => j.scheduleType !== "cron" || (j.cronExpression && isValidCron(j.cronExpression)), {
-    message: "a valid cronExpression is required when scheduleType is 'cron'",
-    path: ["cronExpression"],
+  .superRefine((v, ctx) => {
+    for (const [path, message] of Object.entries(scheduleProblems(v))) ctx.addIssue({ code: "custom", path: [path], message });
   });
 
 /** Partial schema for PUT (any subset of fields; no cross-field refinement). */
@@ -89,13 +107,8 @@ const automationPolicyBaseSchema = z.object({
 
 export const automationPolicyInputSchema = automationPolicyBaseSchema
   .extend({ alertIds: alertIdsSchema.optional() })
-  .refine((p) => p.scheduleType !== "preset" || Boolean(p.schedulePreset), {
-    message: "schedulePreset is required when scheduleType is 'preset'",
-    path: ["schedulePreset"],
-  })
-  .refine((p) => p.scheduleType !== "cron" || (p.cronExpression && isValidCron(p.cronExpression)), {
-    message: "a valid cronExpression is required when scheduleType is 'cron'",
-    path: ["cronExpression"],
+  .superRefine((v, ctx) => {
+    for (const [path, message] of Object.entries(scheduleProblems(v))) ctx.addIssue({ code: "custom", path: [path], message });
   });
 
 export const automationPolicyUpdateSchema = partialPatch(automationPolicyBaseSchema);
@@ -144,10 +157,24 @@ export const organizationLogoSchema = z
     return Boolean(m && decodedBase64Bytes(m[2]) <= ORG_LOGO_MAX_BYTES);
   }, "Logo must be a PNG, JPEG or GIF image, 200 KB or smaller");
 
+/** A time zone Intl (and so the scheduler and every date on the pages) understands. */
+export const timeZoneSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .refine((tz) => {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: tz });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Unknown time zone. Use an IANA name such as Europe/London or UTC.");
+
 export const settingsInputSchema = z.object({
   language: z.enum(["en", "he"]).optional(),
   permissionStatus: z.enum(["ok", "missing", "error"]).optional(),
-  timezone: z.string().min(1).max(64).optional(),
+  timezone: timeZoneSchema.optional(),
   retentionDays: z.number().int().min(7).max(3650).optional(),
   fromAddress: z.string().email().nullable().optional(),
   replyTo: z.string().email().nullable().optional(),
@@ -206,7 +233,7 @@ export const vaultInputSchema = z
         continue;
       }
       if (
-        /^((auto|agent)_)?(tenantId|clientId)$/u.test(key) &&
+        /(^|_)(tenantId|clientId)$/u.test(key) &&
         !GUID_RE.test(val)
       ) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: `${key} must be a valid UUID/GUID` });
@@ -297,6 +324,17 @@ export const activityQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(RUN_PAGE_MAX).default(50),
   cursor: z.string().min(1).optional(),
 });
+
+/**
+ * Optional paging of a whole list (GET /api/jobs, /api/users). Without `limit` and `cursor`
+ * the route returns everything, as before; with either, one page and `meta.nextCursor`.
+ */
+export const LIST_PAGE_MAX = 500;
+export const listPageQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(LIST_PAGE_MAX).optional().describe(`Items per page (1-${LIST_PAGE_MAX}). Without limit and cursor, every item is returned.`),
+  cursor: z.string().min(1).optional().describe("meta.nextCursor from the previous page"),
+});
+export type ListPageQuery = z.infer<typeof listPageQuerySchema>;
 
 /** Body of POST /api/api-tokens. */
 export const apiTokenCreateSchema = z.object({

@@ -1,0 +1,67 @@
+# Community report — see docs/04-Guides/write-a-report.md
+id: pim-role-activations
+version: 1.0.0
+title: PIM role activations and their justification
+summary: Lists every Privileged Identity Management role activation in the last 7 days with the reason the person typed, so someone checks that each activation had a real reason.
+author: "@argus-maintainers"
+product: Entra ID
+category: security
+severity: medium
+license: Microsoft Entra ID P2
+permissions:
+  - AuditLog.Read.All
+schedule: weekly
+headline: "{{count}} admin role activations to check"
+tags: [pim, privileged-access, audit]
+argus: ">=0.8.1"
+recipient: security
+nextAction: "Check that {{initiatedBy.user.userPrincipalName}} had a real reason to activate an admin role: {{resultReason}}"
+
+# PIM writes one audit entry per completed activation. The reason the person typed
+# is in resultReason. The role name sits inside targetResources, which a community
+# report can't show yet; open the entry in the audit log to see it.
+graph:
+  path: /auditLogs/directoryAudits
+  filter: "category eq 'RoleManagement' and activityDisplayName eq 'Add member to role completed (PIM activation)' and activityDateTime ge {{daysAgo:7}}"
+  select: [id, activityDateTime, initiatedBy, resultReason]
+
+where:
+  - field: activityDateTime
+    withinDays: 7
+
+columns:
+  - field: activityDateTime
+    label: Activated
+  - field: initiatedBy.user.userPrincipalName
+    label: Activated by
+  - field: resultReason
+    label: Justification
+  - id
+rowKey: id
+
+rule:
+  when: new_items
+
+fixture:
+  value:
+    - id: Directory_6c2f1a90-0000-4000-8000-000000000001
+      activityDateTime: "{{daysAgo:1}}"
+      initiatedBy:
+        user:
+          id: 6c2f1a90-0000-4000-8000-0000000000a1
+          userPrincipalName: jordan.admin@contoso.example
+      resultReason: "Change 4512: update the Exchange transport rule for the new branch"
+    - id: Directory_6c2f1a90-0000-4000-8000-000000000002
+      activityDateTime: "{{daysAgo:3}}"
+      initiatedBy:
+        user:
+          id: 6c2f1a90-0000-4000-8000-0000000000a2
+          userPrincipalName: casey.ops@contoso.example
+      resultReason: "test"
+    - id: Directory_6c2f1a90-0000-4000-8000-000000000003
+      activityDateTime: "{{daysAgo:12}}"
+      initiatedBy:
+        user:
+          id: 6c2f1a90-0000-4000-8000-0000000000a1
+          userPrincipalName: jordan.admin@contoso.example
+      resultReason: "Quarterly licence clean-up"

@@ -155,6 +155,39 @@ export interface GraphBatchResponse {
 
 const BATCH_LIMIT = 20;
 
+/** Extract human-readable validation/detail lines from a Graph error body (JSON string or object). */
+function graphErrorDetails(err: unknown): string | undefined {
+  const rawBody = (err as { body?: unknown })?.body;
+  if (!rawBody) return undefined;
+  let parsed: unknown = rawBody;
+  if (typeof rawBody === "string") {
+    try {
+      parsed = JSON.parse(rawBody);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!parsed || typeof parsed !== "object") return undefined;
+  const obj = parsed as {
+    error?: { details?: Array<{ message?: unknown }> };
+    details?: Array<{ message?: unknown }>;
+  };
+  const detailsList = Array.isArray(obj.error?.details)
+    ? obj.error.details
+    : Array.isArray(obj.details)
+      ? obj.details
+      : [];
+  const messages: string[] = [];
+  for (const d of detailsList) {
+    if (typeof d?.message === "string") {
+      const m = d.message.trim().replace(/\s+/g, " ");
+      if (m && !messages.includes(m)) messages.push(m);
+    }
+    if (messages.length >= 3) break;
+  }
+  return messages.length > 0 ? messages.join("; ") : undefined;
+}
+
 /**
  * Build an actionable message from a Graph SDK error: the HTTP status, the Graph
  * error `code`, the first line of detail, and a hint for the common cases so the
@@ -164,7 +197,13 @@ export function graphErrorMessage(err: unknown, url: string): string {
   const e = err as { statusCode?: number; code?: string; message?: string };
   const status = e?.statusCode;
   const code = e?.code;
-  const detail = e?.message ? String(e.message).split("\n")[0].trim().replace(/\s+/g, " ") : "";
+  const baseDetail = e?.message ? String(e.message).split("\n")[0].trim().replace(/\s+/g, " ") : "";
+  const extraDetails = graphErrorDetails(err);
+  const detail = extraDetails && !baseDetail.includes(extraDetails)
+    ? (baseDetail && baseDetail !== "One or more validation errors occurred."
+        ? `${baseDetail} (${extraDetails})`
+        : extraDetails)
+    : baseDetail;
   const endpoint = url.split("?")[0]; // path only — the raw query string isn't actionable
 
   switch (status) {

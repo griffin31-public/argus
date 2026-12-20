@@ -67,8 +67,8 @@ interface JobFormProps {
   formId: string;
   /** Saving started or ended, so the footer can disable its buttons. */
   onBusyChange?: (busy: boolean) => void;
-  /** Called after a save. */
-  onDone: () => void;
+  /** Called after a save, with the saved job's id and name. */
+  onDone: (saved: { id: string; name: string }) => void;
 }
 
 function safeNextRuns(cron: string | null, tz: string): Date[] {
@@ -88,7 +88,8 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
     name: reportName ?? "",
   });
   const [permsByReport, setPermsByReport] = useState<Record<string, string[]>>({});
-  const [permStatus, setPermStatus] = useState<string>("unknown");
+  // null until /api/settings/permissions answers, so the panel never flashes before the real state is known.
+  const [perm, setPerm] = useState<{ status: string; missing: string[] } | null>(null);
   const [showPerms, setShowPerms] = useState(false);
   const [tz, setTz] = useState("UTC");
   const [loading, setLoading] = useState(Boolean(sourceJobId));
@@ -114,7 +115,7 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
   useEffect(() => {
     void fetch("/api/settings/permissions")
       .then((r) => r.json())
-      .then((b) => b.success && setPermStatus(b.data.status));
+      .then((b) => b.success && setPerm({ status: b.data.status, missing: b.data.missing ?? [] }));
   }, []);
 
   // Load catalog metadata so we can show the report's required Graph permissions.
@@ -220,7 +221,7 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
       const json = await res.json();
       if (json.success) {
         setBusy(false);
-        onDone();
+        onDone({ id: json.data?.id ?? jobId ?? "", name: json.data?.name ?? v.name });
         router.refresh();
       } else {
         setErr(json.error?.message ?? "Failed to save job");
@@ -263,8 +264,8 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
           <Input value={v.name} onChange={(e) => set("name", e.target.value)} placeholder={reportName ?? "Report name"} data-testid="job-name" />
         </div>
 
-        {requiredPermissions.length > 0 && (
-          permStatus === "ok" && !showPerms ? (
+        {requiredPermissions.length > 0 && perm && (
+          perm.status === "ok" && !showPerms ? (
             <p className="text-[12px] text-fg-muted" data-testid="permissions-ok-line">
               ✓ Microsoft Graph permissions for this report are granted.{" "}
               <button type="button" onClick={() => setShowPerms(true)} className="underline underline-offset-2 hover:text-fg">Show</button>
@@ -273,10 +274,16 @@ export function JobForm({ sourceJobId, jobId, reportType, reportName, cloneName,
             <div className="rounded-lg border border-info/25 bg-info/5 p-3.5" data-testid="required-permissions">
               <p className="text-xs font-semibold text-fg">Microsoft Graph permissions for this report</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {requiredPermissions.map((perm) => (
-                  <span key={perm} className="rounded-md border border-border-subtle bg-surface px-2 py-0.5 font-mono text-[11px] text-fg">{perm}</span>
+                {[...new Set([...requiredPermissions, "Mail.Send"])].map((scope) => (
+                  <span
+                    key={scope}
+                    data-testid={`perm-chip-${scope}`}
+                    data-missing={perm.missing.includes(scope) ? "true" : undefined}
+                    className={`rounded-md border px-2 py-0.5 font-mono text-[11px] ${perm.missing.includes(scope) ? "border-warning/40 bg-warning/10 text-warning" : "border-border-subtle bg-surface text-fg"}`}
+                  >
+                    {scope}
+                  </span>
                 ))}
-                <span className="rounded-md border border-warning/40 bg-warning/10 px-2 py-0.5 font-mono text-[11px] text-warning">Mail.Send</span>
               </div>
               <GraphConsent variant="compact" reportScopes={requiredPermissions} />
             </div>

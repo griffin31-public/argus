@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
 import { JobForm } from "@/components/job-form";
@@ -9,12 +10,13 @@ import { Button, LinkButton, Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { isSnoozed } from "@/lib/snooze";
 import { Notice } from "@/components/ui/notice";
+import { draftIdOf } from "@/lib/catalog-drafts";
 
 /**
  * Opens the edit side panel from the address, on any page:
  *   ?edit=job:<id>          edit a report
  *   ?edit=automation:<id>   edit an automation
- *   ?new=report:<type>      add a report from the catalog
+ *   ?new=report:<type>      add a report from the catalog (`report:draft:<id>` runs a draft)
  *   ?new=clone:<id>         add a copy of a report
  * Closing removes the parameter. Links just point at `?edit=…` (WorkItem.manageHref).
  */
@@ -22,7 +24,11 @@ export function EditPanelHost() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const [kind, id] = (params.get("edit") ?? params.get("new") ?? "").split(":");
+  // Split on the first ":" only: a draft's report id is itself `draft:<id>`.
+  const raw = params.get("edit") ?? params.get("new") ?? "";
+  const cut = raw.indexOf(":");
+  const kind = cut < 0 ? raw : raw.slice(0, cut);
+  const id = cut < 0 ? "" : raw.slice(cut + 1);
   const isNew = params.has("new");
 
   function close() {
@@ -221,10 +227,70 @@ function ReportPanel({ jobId, onClose }: { jobId: string; onClose: () => void })
   );
 }
 
+/** Jobs that already run this report, so adding a second one is a choice, not an accident. */
+function useJobsForReport(reportType: string | null): Array<{ id: string; name: string }> {
+  const [jobs, setJobs] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    if (!reportType) return;
+    void fetch("/api/jobs")
+      .then((r) => r.json())
+      .then((b) => {
+        if (!b.success) return;
+        setJobs(
+          (b.data as Array<{ id: string; name: string; reportType: string }>)
+            .filter((j) => j.reportType === reportType)
+            .map((j) => ({ id: j.id, name: j.name })),
+        );
+      })
+      .catch(() => {});
+  }, [reportType]);
+  return jobs;
+}
+
+/** "Already in Jobs: …" at the top of an add panel, with a link to each existing job. */
+function AlreadyInJobs({ jobs }: { jobs: Array<{ id: string; name: string }> }) {
+  if (jobs.length === 0) return null;
+  return (
+    <Notice tone="warn" title="Already in Jobs" testId="report-already-in-jobs" className="mb-4">
+      This report already runs as{" "}
+      {jobs.map((j, i) => (
+        <span key={j.id}>
+          {i > 0 && ", "}
+          <Link href={`/jobs?edit=job:${encodeURIComponent(j.id)}`} className="font-medium underline">
+            {j.name}
+          </Link>
+        </span>
+      ))}
+      . Add another only if you want it on a different schedule or with other settings.
+    </Notice>
+  );
+}
+
+/** After a new report is saved: say so, with a way to open it in Jobs. */
+function useAddedToast() {
+  const toast = useToast();
+  return (saved: { id: string; name: string }) =>
+    toast.push(`Added "${saved.name}" to Jobs.`, "success", { label: "Open in Jobs", href: `/jobs?edit=job:${encodeURIComponent(saved.id)}` });
+}
+
 function NewReportPanel({ reportType, onClose }: { reportType: string; onClose: () => void }) {
   const [name, setName] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const existing = useJobsForReport(reportType);
+  const added = useAddedToast();
   useEffect(() => {
+    const draftId = draftIdOf(reportType);
+    if (draftId !== null) {
+      // A draft is not in the catalog: take its title from the drafts list.
+      void fetch("/api/catalog/drafts")
+        .then((r) => r.json())
+        .then((b) => {
+          const d = b.success ? (b.data.drafts as Array<{ id: string; title?: string }>).find((x) => x.id === draftId) : undefined;
+          setName(`Draft: ${d?.title ?? draftId}`);
+        })
+        .catch(() => setName(`Draft: ${draftId}`));
+      return;
+    }
     void fetch("/api/catalog")
       .then((r) => r.json())
       .then((b) => setName(b.success ? (b.data as Array<{ id: string; name: string }>).find((r) => r.id === reportType)?.name ?? reportType : reportType));
@@ -236,10 +302,20 @@ function NewReportPanel({ reportType, onClose }: { reportType: string; onClose: 
       subtitle="New report"
       onClose={onClose}
       wide
-      footer={<ReportFormActions busy={saving || !name} label="Add report" onCancel={onClose} />}
+      footer={<ReportFormActions busy={saving || !name} label={existing.length > 0 ? "Add another" : "Add report"} onCancel={onClose} />}
     >
+      <AlreadyInJobs jobs={existing} />
       {name ? (
-        <JobForm reportType={reportType} reportName={name} formId={REPORT_FORM_ID} onBusyChange={setSaving} onDone={onClose} />
+        <JobForm
+          reportType={reportType}
+          reportName={name}
+          formId={REPORT_FORM_ID}
+          onBusyChange={setSaving}
+          onDone={(saved) => {
+            added(saved);
+            onClose();
+          }}
+        />
       ) : (
         <Skeleton className="h-96" />
       )}
@@ -250,6 +326,7 @@ function NewReportPanel({ reportType, onClose }: { reportType: string; onClose: 
 /** Duplicate: the report's settings with " (copy)" on the name, saved as a new report. */
 function CloneReportPanel({ sourceId, onClose }: { sourceId: string; onClose: () => void }) {
   const [saving, setSaving] = useState(false);
+  const added = useAddedToast();
   return (
     <SidePanel
       testId="report-panel"
@@ -259,7 +336,16 @@ function CloneReportPanel({ sourceId, onClose }: { sourceId: string; onClose: ()
       wide
       footer={<ReportFormActions busy={saving} label="Add report" onCancel={onClose} />}
     >
-      <JobForm sourceJobId={sourceId} cloneName formId={REPORT_FORM_ID} onBusyChange={setSaving} onDone={onClose} />
+      <JobForm
+        sourceJobId={sourceId}
+        cloneName
+        formId={REPORT_FORM_ID}
+        onBusyChange={setSaving}
+        onDone={(saved) => {
+          added(saved);
+          onClose();
+        }}
+      />
     </SidePanel>
   );
 }

@@ -1,0 +1,85 @@
+# Community report — guide: docs/04-Guides/write-a-report.md
+id: high-severity-alerts-still-open
+version: 1.0.0
+title: High-severity security alerts still open after 7 days
+summary: Lists high-severity Microsoft Defender alerts that are more than 7 days old and still not resolved, so the security team assigns and closes each one.
+author: "@RohiRIK"
+product: Defender
+category: security
+severity: high
+license: Microsoft Defender XDR (an onboarded product that sends alerts to Defender)
+permissions:
+  - SecurityAlert.Read.All
+schedule: daily
+argus: ">=0.8.1"
+recipient: security
+headline: "{{count}} high-severity alerts have been open for more than 7 days"
+nextAction: "Open {{title}} in the Defender portal, assign an owner, then investigate and resolve it or classify it as a false positive"
+tags: [defender, alerts, sentinel, soc]
+
+# alerts_v2 does not support $select, so Graph returns the full alert; only the columns below are shown.
+graph:
+  path: /security/alerts_v2
+  filter: "severity eq 'high' and createdDateTime le {{daysAgo:7}}"
+
+# Status is checked here because the alerts_v2 filter only documents eq; age is re-checked so the fixture proves it.
+where:
+  - field: status
+    notEquals: resolved
+  - field: createdDateTime
+    olderThanDays: 7
+
+columns:
+  - field: title
+    label: Alert
+  - field: serviceSource
+    label: Source
+  - field: createdDateTime
+    label: Created
+  - status
+  - field: assignedTo
+    label: Assigned to
+  - field: alertWebUrl
+    label: Link
+  - id
+rowKey: id
+
+rule:
+  when: count_gt
+  threshold: 0
+
+# Fake Graph response for `bun run report:test`. Made-up data only.
+fixture:
+  value:
+    - id: da00000000000000000001
+      title: Suspicious PowerShell command line
+      severity: high
+      status: new
+      serviceSource: microsoftDefenderForEndpoint
+      createdDateTime: "{{daysAgo:12}}"
+      assignedTo: null
+      alertWebUrl: https://defender.example/alerts/da00000000000000000001
+    - id: da00000000000000000002
+      title: Mass download by a user
+      severity: high
+      status: inProgress
+      serviceSource: microsoftDefenderForCloudApps
+      createdDateTime: "{{daysAgo:30}}"
+      assignedTo: analyst@soc.example
+      alertWebUrl: https://defender.example/alerts/da00000000000000000002
+    - id: da00000000000000000003
+      title: Ransomware activity detected
+      severity: high
+      status: resolved
+      serviceSource: microsoftDefenderForEndpoint
+      createdDateTime: "{{daysAgo:20}}"
+      assignedTo: analyst@soc.example
+      alertWebUrl: https://defender.example/alerts/da00000000000000000003
+    - id: da00000000000000000004
+      title: Impossible travel activity
+      severity: high
+      status: new
+      serviceSource: microsoftDefenderForCloudApps
+      createdDateTime: "{{daysAgo:2}}"
+      assignedTo: null
+      alertWebUrl: https://defender.example/alerts/da00000000000000000004

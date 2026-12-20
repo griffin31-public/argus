@@ -11,14 +11,14 @@ Self-hosted Microsoft 365 admin notification and reporting system. Bun 1.3 + Nex
 
 | Layer | Tech |
 |-------|------|
-| Runtime | Bun 1.3 |
+| Runtime | Bun 1.4 |
 | Framework | Next.js 16 (App Router, React 19, `--webpack`) |
 | Lang | TypeScript 6.0 (`strict`) |
 | DB | SQLite + WAL (`bun:sqlite` via runtime `createRequire`) |
 | ORM | Drizzle ORM 0.36 (`25` tables, migrations `0000`–`0038`) |
 | Styling | Tailwind CSS (Operator editorial design system, 5 themes + dark/light) |
 | Icon system | In-house inline SVG (`src/components/icons.tsx`, no icon library) |
-| Scheduler | `node-cron` + bounded run queue (`enqueueRun`) |
+| Scheduler | `Bun.cron` + bounded run queue (`enqueueRun`) |
 | Graph Auth | RSA-2048 X.509 Certificate (`RS256` `client_assertion`) or Client Secret |
 | Encryption | AES-256-GCM (Bun / Node crypto) |
 
