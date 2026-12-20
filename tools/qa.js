@@ -7,7 +7,7 @@ const live = process.argv[2];
 /** @param {string} html */
 const allowGuideTerms = html => html.replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
   .replace(/<section id="community">[\s\S]*?<\/section>/g, section =>
-    section.replaceAll('AI coding agent','').replaceAll('<code>dev</code>',''));
+    section.replace('git clone -b dev https://github.com/griffin31-public/argus.git','').replaceAll('AI coding agent','').replaceAll('<code>dev</code>',''));
 const origin = live || 'http://127.0.0.1:8090';
 const local = new URL(origin);
 const ownAddresses = Object.values(networkInterfaces()).flat().map(n=>n?.address);
@@ -162,6 +162,9 @@ try {
       await page.locator('[data-copy="backup-cmd"]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#backup-cmd-live')?.textContent));
       await page.goto(origin+'/reporting#community');
+      assert.equal(await page.locator('#community-clone').textContent(), 'git clone -b dev https://github.com/griffin31-public/argus.git');
+      await page.locator('[data-copy="community-clone"]').click();
+      await page.waitForFunction(()=>Boolean(document.querySelector('#community-clone-live')?.textContent));
       await page.locator('[data-copy="community-prompt"]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#community-prompt-live')?.textContent));
       await page.goto(origin+'/changelog#v0-7-1');

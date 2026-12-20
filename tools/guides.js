@@ -27,14 +27,16 @@ export const guides = [
         <p>After a restart, Argus checks for missed runs. If a run already started, Argus won’t automatically repeat it. Check Activity before running it again.</p>`),
       topic('Tenant drift','drift',`<p>Want to know when a setting changes, not only what a report finds? <a href="/drift">Drift monitoring</a> compares your live configuration with settings you’ve approved and tells you who changed them.</p>`),
       topic('Write your own community report','community',`<p><strong>Recommended: use an AI coding agent with the <code>argus-community-report</code> skill.</strong> It helps you turn a question into a read-only report using permissions the Reporting app already has. You use it in your editor or terminal, not inside Argus.</p>
-        <p>Fork <code>griffin31-public/argus</code> on GitHub, clone your fork and create a branch from <code>dev</code>. Open the checkout in your AI coding agent. Ask it to load the skill or read <code>.claude/skills/argus-community-report/SKILL.md</code> directly. Replace the first sentence below with your question.</p>
+        ${snippet('community-clone','Clone Argus','git clone -b dev https://github.com/griffin31-public/argus.git')}
+        <p>Open the <code>argus</code> folder in your AI coding agent. Replace the first sentence in this prompt with your question. If the skill doesn’t load automatically, point the tool to <code>.claude/skills/argus-community-report/SKILL.md</code>.</p>
         <p>Use fictional examples only. Never share tenant data, live results, IDs or secrets in a prompt or pull request.</p>
         ${snippet('community-prompt','Example prompt','Which enabled users have no department listed? Use the argus-community-report skill to create the read-only YAML report and Markdown guide with fictional test cases. Run both checks: bun run report:test <id> and bun run plugin:validate. Show me the results before submitting anything.')}
+        <p>Review the results. Only when you ask to submit does the skill handle the fork and branch. It shows you the pull request for approval before posting.</p>
         <h3>Prefer to write it manually?</h3>
         <ol><li>From the Argus source folder, run <code>bun run report:new my-report-id</code>. In <code>community-reports/</code>, edit the YAML query, columns, alert rule and fictional test data. In the matching Markdown file, explain what it finds, why it matters and how to fix it.</li>
         <li>Run <code>bun run report:test my-report-id</code> to preview the email without a tenant. Run <code>bun run plugin:validate</code> to check the files.</li></ol>
-        <h3>Review and submit either way</h3>
-        <p>Check that the YAML author matches your GitHub handle, including the @. Review the test counts and the guide before submitting.</p>
+        <h3>Manual submission only</h3>
+        <p>Fork <code>griffin31-public/argus</code> and create a branch from <code>dev</code>. Check that the YAML author matches your GitHub handle, including the @. Review the test counts and the guide before submitting.</p>
         <ol><li>To test privately on your installation, put the pair in <code>data/community-drafts/</code>. Open <strong>Catalog → My drafts → Check on live data</strong>. Review included, excluded and uncertain rows, then check whether the rule would send an email. The preview sends nothing.</li>
         <li>For an inbox test, choose one recipient. This reads the tenant again and sends one message marked <strong>[TEST]</strong>. Deleting a draft removes its local files, so keep a separate copy.</li>
         <li>Run <code>bun run docs:catalog</code>. Commit only the YAML and Markdown pair from <code>community-reports/</code> and the updated <code>docs/04-Guides/report-catalog.md</code> with <code>git commit -s</code>.</li>
