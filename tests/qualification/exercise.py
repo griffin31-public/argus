@@ -142,7 +142,22 @@ original = records(db)
 check(source)
 fault("interrupt")
 check(source)
-subprocess.run(update, check=True, timeout=900)
+result = subprocess.run(update, timeout=900)
+if result.returncode:
+    status = json.loads(Path("data/update/update-status.json").read_text())
+    if status["state"] == "rolled-back":
+        check(source)
+        print("Unexpected rollback: original data and service verified", flush=True)
+    images = run("docker", "image", "ls", "--filter",
+                 "reference=argus-" + project + ":candidate-*", "--format", "{{.ID}}").split()
+    for image in set(images):
+        if run("docker", "image", "inspect", "--format",
+               '{{index .Config.Labels "org.opencontainers.image.revision"}}', image) == target:
+            subprocess.run(["docker", "run", "--rm", "--network", "none", "--read-only",
+                            "--entrypoint", "sh", image, "-c",
+                            'id; ls -ld package.json src scripts; test -r package.json && test -r src/db/migrate.ts || echo "Candidate unreadable by runtime user"'],
+                           check=True)
+    raise RuntimeError("Unexpected update result: " + status["state"])
 check(target)
 receipt = json.loads((state / "previous.json").read_text())["backup"]
 assert hashlib.sha256(Path(receipt["path"]).read_bytes()).hexdigest() == receipt["sha"]
