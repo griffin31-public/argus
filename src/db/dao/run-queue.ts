@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { getDb, getRawDb } from "../client";
 import {
   runQueue,
@@ -371,10 +371,6 @@ export const runQueueDao = {
       runningAgents: r.running_agents ?? 0,
       failed24h: r.failed_24h ?? 0,
     };
-  },
-
-  recent(limit = 50): RunQueueItem[] {
-    return getDb().select().from(runQueue).orderBy(desc(runQueue.createdAt)).limit(limit).all();
   },
 
   /** Retention: delete finished rows older than `before`. */

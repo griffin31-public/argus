@@ -315,8 +315,3 @@ ${taglineHtml}
 export function renderSubject(input: RenderInput, subjectTemplate?: string): string {
   return renderPlain(subjectTemplate ?? DEFAULT_SUBJECT, buildVars(input));
 }
-
-/** Render the plain-text body (text/plain alternative). */
-export function renderText(input: RenderInput, textTemplate?: string): string {
-  return `${renderPlain(textTemplate ?? DEFAULT_TEXT_TEMPLATE, buildVars(input))}\n\n${TAGLINE}`;
-}

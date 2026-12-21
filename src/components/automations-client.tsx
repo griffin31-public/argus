@@ -38,8 +38,6 @@ export type AutomationIntegrationInfo = {
   appDisplayName: string | null;
 };
 
-/** The automation catalog now lives in the unified /catalog, filtered to automations. */
-export const AUTOMATION_CATALOG_HREF = "/catalog?type=automation";
 export async function automationApi<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,

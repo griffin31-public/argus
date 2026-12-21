@@ -279,11 +279,6 @@ export async function stopWorker(graceMs = 0): Promise<void> {
   g.__argusWorker = undefined;
 }
 
-/** Runs this worker currently holds (health / tests). */
-export function activeRunCount(): number {
-  return g.__argusWorker?.active.size ?? 0;
-}
-
 /**
  * Start what runs in the background for this process's role: the scheduler and
  * the worker for "all" and "worker", nothing for "web". Called from GET

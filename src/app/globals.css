@@ -267,9 +267,6 @@
   .status-dot {
     @apply inline-block h-2 w-2 rounded-full;
   }
-  .status-dot--active {
-    @apply bg-success;
-  }
 
   .argus-select {
     appearance: none;

@@ -24,10 +24,6 @@ export function hasRole(actual: Role, required: Role): boolean {
   return RANK[actual] >= RANK[required];
 }
 
-export function isRole(v: unknown): v is Role {
-  return typeof v === "string" && (ROLES as readonly string[]).includes(v);
-}
-
 type Rule = { test: RegExp; methods?: readonly string[]; role: Role };
 
 const ANY_ID = "[^/]+";
