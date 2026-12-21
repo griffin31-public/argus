@@ -136,6 +136,22 @@ export const driftItemsDao = {
     return filter.limit ? rows.slice(0, filter.limit) : rows;
   },
 
+  // Stream only the fields needed for replay detection. Accepted history is
+  // not capped, and a list limit would miss older events still active in TCM.
+  *acceptedTcmObservations(packId: string, monitorId: string) {
+    const query = getRawDb().query<{
+      eventId: string; reportedAt: string | null; resourceKey: string; kind: string; diffs: string;
+    }, [string, string]>(`
+      SELECT json_extract(context, '$.tcmDriftId') AS eventId,
+             CASE WHEN json_type(context, '$.reportedAt') IS NULL THEN last_seen_at
+                  ELSE json_extract(context, '$.reportedAt') END AS reportedAt,
+             resource_key AS resourceKey, kind, diffs
+      FROM drift_items
+      WHERE pack_id = ? AND status = 'accepted' AND json_extract(context, '$.monitorId') = ?
+    `);
+    yield* query.iterate(packId, monitorId);
+  },
+
   listOpen(limit = 50): DriftItem[] {
     return this.list({ status: "open", limit });
   },
