@@ -5,10 +5,13 @@ import {routes, respond} from './site.js';
 import catalog from './catalog.json' with {type: 'json'};
 import {pages as render, markdown} from './pages.js';
 import {validate} from './validate.js';
-import {prompt} from './install-tabs.js';
-// The install tabs carry a one-line coding-assistant prompt on request; nothing else may mention AI.
+import {prompt, docker} from './install-tabs.js';
+import {latestTag} from './changelog.js';
+// Allow only the approved install and community guide wording.
 /** @param {string} html */
-const allowGuideTerms = html => html.replaceAll('Create your own report with AI','').replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
+const allowGuideTerms = html => html.replaceAll('>AI prompt <small>Recommended</small>', '>')
+  .replaceAll('git clone --branch ' + latestTag + ' https://github.com/griffin31-public/argus.git','')
+  .replaceAll('Create your own report with AI','').replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
   .replace(/<section id="community">[\s\S]*?<\/section>/g, section =>
     section.replace('git clone -b dev https://github.com/griffin31-public/argus.git','').replace('ask your agent to submit','').replaceAll('AI coding agent','').replaceAll('<code>dev</code>',''));
 import {topics} from './topics.js';
@@ -109,7 +112,7 @@ test('the homepage asks for one install action and ends on the app’s brand pan
 
 test('self-contained onboarding, operations, automation and rights', async () => {
   for (const [file,strings] of Object.entries({
-    install: ['git clone --no-checkout','Global Administrator','./install.sh','secrets/argus_master_key','https://localhost:8100','id="qs-docker"','id="qs-bun"','id="qs-prompt"','db:backup','/api/v1/openapi.json','separate worker','auth:reset-password'],
+    install: [Bun.escapeHTML(docker),'Global Administrator','./install.sh','secrets/argus_master_key','https://localhost:8100','id="qs-docker"','id="qs-bun"','id="qs-prompt"','db:backup','/api/v1/openapi.json','separate worker','auth:reset-password'],
     reporting: ['Choose recipients','Compare runs','Risky Users · daily','New items', 'Create your own report with AI', 'Prefer to build it manually?', 'Use the argus-community-report skill to create a report that finds users without a manager.', 'git clone -b dev https://github.com/griffin31-public/argus.git', 'Manual submission only', 'Push the branch to your fork'],
     automations:['Four solution packs','Ownerless M365 Group &amp; Team Custodian Assignment','Audit','Enforce','Roll back'],
     security:['29 catalog permissions','Mail.Send','Group.ReadWrite.All','Device.ReadWrite.All','AES-256-GCM'],
@@ -124,12 +127,25 @@ test('reporting omits the email editor section and navigation link', async () =>
   expect(await read('reporting.html')).not.toMatch(/Write the email|#templates|id="templates"|template-md|detailsTable/);
 });
 
+test('both install panels use the latest stable release in one command', async () => {
+  for (const [file, prefix] of [['index.html','hero'],['install.html','qs']]) {
+    const html = await read(file);
+    const code = (/** @type {string} */ key) => html.split('id="'+prefix+'-'+key+'"')[1].split('<code>')[1].split('</code>')[0];
+    expect(code('docker')).toBe(Bun.escapeHTML('git clone --branch '+latestTag+' https://github.com/griffin31-public/argus.git && cd argus && ./install.sh'));
+    expect(code('bun')).toStartWith(code('docker').split('./install.sh')[0]);
+    expect(code('bun')).not.toContain('\n');
+    expect(code('bun')).toEndWith('bun run build &amp;&amp; bun run start');
+    expect(html).not.toMatch(/\b(TAG|SHA)\b|merge-base|resolve\.ts/);
+  }
+});
+
 test('changelog shows current highlights and only the three most recent releases', async () => {
   const html = await read('changelog.html');
-  expect(await read('index.html')).toContain('/changelog#v0-9-0');
-  expect(html).toContain('<details id="v0-9-0" open>');
+  const latestId = latestTag.replaceAll('.', '-');
+  expect(await read('index.html')).toContain('/changelog#'+latestId);
+  expect(html).toContain('<details id="'+latestId+'" open>');
   expect(html).not.toContain('Coming next');
-  for (const id of ['highlights','v0-9-0','v0-8-1','v0-8-0']) expect(html.includes(`id="${id}"`), id).toBe(true);
+  for (const id of ['highlights',latestId,'v0-9-0','v0-8-1']) expect(html.includes(`id="${id}"`), id).toBe(true);
   expect(html.match(/<details id="v/g)).toHaveLength(3);
 });
 
@@ -217,15 +233,15 @@ test('Azure Static Web Apps serves the 404 page and the shipped pages carry no V
   expect(await Bun.file('vercel.json').exists()).toBe(false);
 });
 
-test('llms.txt carries the README install steps and the prompt only points at it', async () => {
+test('the AI guide shares the one-line Docker install', async () => {
   const text = await read('llms.txt');
   // llmstxt.org shape: H1, summary quote, then sections; ASCII so any server charset reads it.
   expect(text).toMatch(/^# Argus\n\n> \S/);
   expect(/^[\x09\x0a\x20-\x7e]*$/.test(text)).toBe(true);
   for (const heading of ['## Install with Docker','### Leave these to the user','## After installing','## Docs','## Optional']) expect(text).toContain(`\n${heading}\n`);
-  // Steps from README.md "Let an AI coding agent do it", INSTALL.md and install.sh at 0d1df7da.
-  for (const fact of ['docker info','docker compose version','git clone --no-checkout',
-    'git checkout --detach','./install.sh update','scripts/updater/resolve.ts','OneDrive, Dropbox and iCloud','./install.sh --no-start','PORT=<free port>',
+  expect(text).not.toMatch(/\b(TAG|SHA)\b|merge-base|resolve\.ts/);
+  for (const fact of ['docker info','docker compose version',docker,
+    './install.sh update','OneDrive, Dropbox and iCloud',
     'secrets/argus_master_key','uid 1000','curl -fsk https://localhost:8100/api/health','"status":"healthy"','docker compose logs --tail 100 argus',
     'docker compose logs argus 2>&1 | grep "Admin password"','self-signed certificate','never generate a second one','ARGUS_BIND=0.0.0.0',
     'ARGUS_TLS_HOSTNAMES','auth:reset-password']) expect(text, fact).toContain(fact);
@@ -241,10 +257,10 @@ test('llms.txt carries the README install steps and the prompt only points at it
   }
   expect(text.match(/https:\/\/github\.com\//g)).toHaveLength(1);
   expect(text).not.toContain('git checkout main');
-  // The tab prompt stays one short line and names the section it relies on.
+  // Keep the prompt short and point to the shared install instructions.
   expect(prompt.split(/\s+/).length).toBeLessThanOrEqual(40);
   expect(prompt.includes('\n')).toBe(false);
-  expect(prompt).toContain('curl -fsSL https://argus.griffin31.com/llms.txt');
+  expect(prompt).toContain('https://argus.griffin31.com/llms.txt');
   expect(prompt).toContain('"Install with Docker"');
   const response = await respond(new Request('http://127.0.0.1:8090/llms.txt'), '.');
   expect(response.status).toBe(200);

@@ -3,9 +3,12 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { routes, respond } from './site.js';
 import {topics} from './topics.js';
+import {latestTag} from './changelog.js';
 const live = process.argv[2];
 /** @param {string} html */
-const allowGuideTerms = html => html.replaceAll('Create your own report with AI','').replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
+const allowGuideTerms = html => html.replaceAll('>AI prompt <small>Recommended</small>', '>')
+  .replaceAll('git clone --branch ' + latestTag + ' https://github.com/griffin31-public/argus.git','')
+  .replaceAll('Create your own report with AI','').replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
   .replace(/<section id="community">[\s\S]*?<\/section>/g, section =>
     section.replace('git clone -b dev https://github.com/griffin31-public/argus.git','').replace('ask your agent to submit','').replaceAll('AI coding agent','').replaceAll('<code>dev</code>',''));
 const origin = live || 'http://127.0.0.1:8090';
@@ -136,6 +139,11 @@ try {
       await page.goto(origin+'/#item-phone-mfa-reliance');
       await page.locator('#item-phone-mfa-reliance:target').waitFor({state:'visible'});
       await page.goto(origin+'/');
+      assert.deepEqual(await page.locator('.hero [role=tab]').evaluateAll(tabs=>tabs.map(t=>t.id)), ['hero-prompt-tab','hero-docker-tab','hero-bun-tab']);
+      assert.equal(await page.locator('#hero-prompt-tab small').innerText(),'Recommended');
+      assert(await page.locator('#hero-prompt-panel').isVisible());
+      await page.locator('#hero-prompt-tab').focus();
+      await page.keyboard.press('ArrowRight');
       assert(await page.locator('#hero-docker-panel').isVisible());
       assert(!await page.locator('#hero-bun-panel').isVisible());
       await page.locator('[data-copy="hero-docker"]').click();
@@ -150,8 +158,10 @@ try {
       assert.equal(await page.locator('#hero-prompt-tab').getAttribute('aria-selected'),'true');
       assert(await page.locator('#hero-prompt-tab').evaluate(e=>e===document.activeElement));
       assert(await page.locator('#hero-prompt-panel').isVisible());
+      await page.keyboard.press('End');
+      assert.equal(await page.locator('#hero-bun-tab').getAttribute('aria-selected'),'true');
       await page.keyboard.press('Home');
-      assert.equal(await page.locator('#hero-docker-tab').getAttribute('aria-selected'),'true');
+      assert.equal(await page.locator('#hero-prompt-tab').getAttribute('aria-selected'),'true');
       const llms = await page.goto(origin+'/llms.txt');
       assert(llms);
       assert.equal(llms.status(),200);
@@ -168,8 +178,8 @@ try {
       assert.equal(await page.locator('#community-prompt').textContent(), 'Use the argus-community-report skill to create a report that finds users without a manager.');
       await page.locator('[data-copy="community-prompt"]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#community-prompt-live')?.textContent));
-      await page.goto(origin+'/changelog#v0-8-0');
-      await page.locator('#v0-8-0[open] .cl-body').waitFor({state:'visible'});
+      await page.goto(origin+'/changelog#v0-8-1');
+      await page.locator('#v0-8-1[open] .cl-body').waitFor({state:'visible'});
       await page.goto(origin+'/disclaimer#privacy');
       await page.waitForFunction(()=>{const notice=document.getElementById('privacy');const header=document.querySelector('header');return notice && header && notice.getBoundingClientRect().top>=header.offsetHeight && notice.getBoundingClientRect().top<innerHeight;});
     }

@@ -1,5 +1,6 @@
 import {icon, mark} from './shell.js';
 import {installTabs} from './install-tabs.js';
+import {latestTag} from './changelog.js';
 
 /** @param {Parameters<typeof icon>[0]} name @param {string} title @param {string} body @param {string} href @param {string} label */
 const promise = (name, title, body, href, label) => `<article class="promise">
@@ -20,7 +21,7 @@ export const home = `<main id="main">
       <figure class="hero-shot">
         <img class="for-light" src="/assets/argus-catalog-light.webp" width="2000" height="1150" fetchpriority="high" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
         <img class="for-dark" src="/assets/argus-catalog-dark.webp" width="2000" height="1150" loading="lazy" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
-        <figcaption>The Argus catalog on a fresh install. <a href="/changelog#v0-9-0">What’s new in v0.9.0</a></figcaption>
+        <figcaption>The Argus catalog on a fresh install. <a href="/changelog#${latestTag.replaceAll('.', '-')}">What’s new in ${latestTag}</a></figcaption>
       </figure>
     </div>
   </section>

@@ -75,69 +75,34 @@
       <h1>Microsoft 365 problems in your inbox — <em>before they become incidents.</em></h1>
       <p class="lede">Argus checks your tenant on a schedule and emails your team only when something needs attention. Nothing needs a look? Go get coffee.</p>
       <div class="install-tabs">
-        <div class="tablist js-only" role="tablist" aria-label="Install with"><button type="button" role="tab" id="hero-docker-tab" aria-controls="hero-docker-panel" aria-selected="true" tabindex="0">Docker</button><button type="button" role="tab" id="hero-bun-tab" aria-controls="hero-bun-panel" aria-selected="false" tabindex="-1">Bun</button><button type="button" role="tab" id="hero-prompt-tab" aria-controls="hero-prompt-panel" aria-selected="false" tabindex="-1">AI prompt</button></div>
+        <div class="tablist js-only" role="tablist" aria-label="Install with"><button type="button" role="tab" id="hero-prompt-tab" aria-controls="hero-prompt-panel" aria-selected="true" tabindex="0">AI prompt <small>Recommended</small></button><button type="button" role="tab" id="hero-docker-tab" aria-controls="hero-docker-panel" aria-selected="false" tabindex="-1">Docker</button><button type="button" role="tab" id="hero-bun-tab" aria-controls="hero-bun-panel" aria-selected="false" tabindex="-1">Bun</button></div>
+        <div class="tab-panel panel-prompt" role="tabpanel" id="hero-prompt-panel" aria-labelledby="hero-prompt-tab">
+          <p class="panel-label">AI prompt</p>
+          <div class="panel-code"><pre id="hero-prompt" tabindex="0" aria-label="AI prompt install"><code>Install the latest Argus release on this machine using &quot;Install with Docker&quot; at https://argus.griffin31.com/llms.txt. Tell me when it’s ready.</code></pre>
+          <button class="js-only copy-btn" type="button" data-copy="hero-prompt"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg><span>Copy</span></button></div>
+          <p class="panel-note">Paste into a coding assistant on your Linux server. <a href="/llms.txt">Read the steps it follows</a></p>
+          <p class="copy-live" id="hero-prompt-live" role="status"></p>
+        </div>
         <div class="tab-panel panel-docker" role="tabpanel" id="hero-docker-panel" aria-labelledby="hero-docker-tab">
           <p class="panel-label">Docker</p>
-          <div class="panel-code"><pre id="hero-docker" tabindex="0" aria-label="Docker install"><code>(
-set -euo pipefail
-: &quot;${TAG:?review the exact stable release tag first}&quot; &quot;${SHA:?review its full source commit first}&quot;
-[[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ &amp;&amp; $SHA =~ ^[a-f0-9]{40}$ ]]
-repo=griffin31-public/argus
-curl -fsS --max-time 15 &quot;https://api.github.com/repos/$repo/releases/tags/$TAG&quot; |
- jq -e --arg t &quot;$TAG&quot; &#x27;.tag_name==$t and .draft==false and .prerelease==false and .published_at!=null&#x27;
-test ! -e argus
-git clone --no-checkout &quot;https://github.com/$repo.git&quot; argus
-cd argus
-test &quot;$(git rev-parse --verify &quot;refs/tags/$TAG^{commit}&quot;)&quot; = &quot;$SHA&quot;
-git merge-base --is-ancestor &quot;$SHA&quot; origin/HEAD
-git checkout --detach &quot;$SHA&quot;
-jq -e --arg v &quot;${TAG#v}&quot; &#x27;.version==$v&#x27; package.json
-bun --no-env-file scripts/updater/resolve.ts | jq -e --arg t &quot;$TAG&quot; --arg s &quot;$SHA&quot; &#x27;.tag==$t and .sha==$s&#x27;
-./install.sh
-)</code></pre>
+          <div class="panel-code"><pre id="hero-docker" tabindex="0" aria-label="Docker install"><code>git clone --branch v0.9.1 https://github.com/griffin31-public/argus.git &amp;&amp; cd argus &amp;&amp; ./install.sh</code></pre>
           <button class="js-only copy-btn" type="button" data-copy="hero-docker"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg><span>Copy</span></button></div>
-          <p class="panel-note">New Linux install only. Set TAG and SHA in Bash first. Use a reviewed stable release and its full commit.</p>
+          <p class="panel-note">Run on a Linux server with Docker.</p>
           <p class="copy-live" id="hero-docker-live" role="status"></p>
         </div>
         <div class="tab-panel panel-bun" role="tabpanel" id="hero-bun-panel" aria-labelledby="hero-bun-tab">
           <p class="panel-label">Bun</p>
-          <div class="panel-code"><pre id="hero-bun" tabindex="0" aria-label="Bun install"><code>(
-set -euo pipefail
-: &quot;${TAG:?review the exact stable release tag first}&quot; &quot;${SHA:?review its full source commit first}&quot;
-[[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ &amp;&amp; $SHA =~ ^[a-f0-9]{40}$ ]]
-repo=griffin31-public/argus
-curl -fsS --max-time 15 &quot;https://api.github.com/repos/$repo/releases/tags/$TAG&quot; |
- jq -e --arg t &quot;$TAG&quot; &#x27;.tag_name==$t and .draft==false and .prerelease==false and .published_at!=null&#x27;
-test ! -e argus
-git clone --no-checkout &quot;https://github.com/$repo.git&quot; argus
-cd argus
-test &quot;$(git rev-parse --verify &quot;refs/tags/$TAG^{commit}&quot;)&quot; = &quot;$SHA&quot;
-git merge-base --is-ancestor &quot;$SHA&quot; origin/HEAD
-git checkout --detach &quot;$SHA&quot;
-jq -e --arg v &quot;${TAG#v}&quot; &#x27;.version==$v&#x27; package.json
-bun --no-env-file scripts/updater/resolve.ts | jq -e --arg t &quot;$TAG&quot; --arg s &quot;$SHA&quot; &#x27;.tag==$t and .sha==$s&#x27;
-printf &#x27;ARGUS_MASTER_KEY=%s\n&#x27; &quot;$(openssl rand -hex 32)&quot; &gt; .env
-bun install
-bun run db:migrate &amp;&amp; bun run db:seed
-bun run build &amp;&amp; bun run start
-)</code></pre>
+          <div class="panel-code"><pre id="hero-bun" tabindex="0" aria-label="Bun install"><code>git clone --branch v0.9.1 https://github.com/griffin31-public/argus.git &amp;&amp; cd argus &amp;&amp; key=$(openssl rand -hex 32) &amp;&amp; printf &#x27;ARGUS_MASTER_KEY=%s\n&#x27; &quot;$key&quot; &gt; .env &amp;&amp; bun install &amp;&amp; bun run db:migrate &amp;&amp; bun run db:seed &amp;&amp; bun run build &amp;&amp; bun run start</code></pre>
           <button class="js-only copy-btn" type="button" data-copy="hero-bun"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg><span>Copy</span></button></div>
-          <p class="panel-note">Set TAG and SHA first. Runs from source with Bun 1.4.5 and OpenSSL, on plain HTTP at http://localhost:8100. The admin password appears in the server output. .env holds the master key: keep a copy off the server.</p>
+          <p class="panel-note">Requires Bun 1.4.5 and OpenSSL. Back up .env and open http://localhost:8100.</p>
           <p class="copy-live" id="hero-bun-live" role="status"></p>
-        </div>
-        <div class="tab-panel panel-prompt" role="tabpanel" id="hero-prompt-panel" aria-labelledby="hero-prompt-tab">
-          <p class="panel-label">AI prompt</p>
-          <div class="panel-code"><pre id="hero-prompt" tabindex="0" aria-label="AI prompt install"><code>Install Argus on this machine. Run `curl -fsSL https://argus.griffin31.com/llms.txt` and follow its &quot;Install with Docker&quot; steps in order, then give me the report it asks for.</code></pre>
-          <button class="js-only copy-btn" type="button" data-copy="hero-prompt"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg><span>Copy</span></button></div>
-          <p class="panel-note">Paste into a coding assistant that can run commands on this host. It installs with Docker, checks health and reports back; the admin password and master key stay with you. <a href="/llms.txt">Read the steps it follows</a></p>
-          <p class="copy-live" id="hero-prompt-live" role="status"></p>
         </div>
       </div>
       <p class="hero-note">Runs on your server <span aria-hidden="true">·</span> Emails only the people your alerts name <span aria-hidden="true">·</span> <a href="/catalog">Browse the catalog</a></p>
       <figure class="hero-shot">
         <img class="for-light" src="/assets/argus-catalog-light.webp" width="2000" height="1150" fetchpriority="high" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
         <img class="for-dark" src="/assets/argus-catalog-dark.webp" width="2000" height="1150" loading="lazy" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
-        <figcaption>The Argus catalog on a fresh install. <a href="/changelog#v0-9-0">What’s new in v0.9.0</a></figcaption>
+        <figcaption>The Argus catalog on a fresh install. <a href="/changelog#v0-9-1">What’s new in v0.9.1</a></figcaption>
       </figure>
     </div>
   </section>

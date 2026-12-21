@@ -8,20 +8,19 @@ This file is written for coding assistants. If someone asked you to install Argu
 
 You are installing Argus for the person who sent you here. They sign in and choose their own admin password afterwards, so your work ends when Argus reports healthy and you have sent the report.
 
-1. Check the prerequisites. `docker info` must succeed (Docker installed and running), `docker compose version` must work (Compose v2), and Linux, Bash, `git`, `jq`, Bun, `openssl` and `curl` must exist. The image build needs about 2 GB of free memory. If anything is missing, stop and tell the user what to install.
+1. Check the prerequisites. `docker info` must succeed (Docker installed and running), `docker compose version` must work (Compose v2), and Linux, Bash, `git`, `openssl` and `curl` must exist. The image build needs about 2 GB of free memory. If anything is missing, stop and tell the user what to install.
 
-2. New installation only. If there is an existing installation, database, volume or key, stop. Work outside OneDrive, Dropbox and iCloud. Ask for the independently reviewed stable release TAG and full SHA. Use Bash with those variables set, and stop on any check failure. Run these checks as one block:
+2. New installation only. Stop if an installation, database, volume or key already exists. Work outside OneDrive, Dropbox and iCloud.
+
+3. Make sure port 8100 is free. If it is taken, stop and ask the user before changing anything.
+
+4. Run this command once:
 
 ```bash
 {{SOURCE}}
-)
 ```
 
-   Continue in the new `argus` folder.
-
-3. Check that port 8100 is free. If it is taken, run `./install.sh --no-start`, set `PORT=<free port>` in `.env`, and use that port from here on.
-
-4. Run `./install.sh`. It is safe to re-run and keeps any existing master key. It creates `.env` and `secrets/argus_master_key`, builds the image from this checkout (a few minutes; nothing is pulled from a registry), starts the `argus` container, waits until Docker reports it healthy and prints the generated admin password. On Linux it may ask for sudo once, to give `data/`, `backups/` and the key file to the container user (uid 1000). If you cannot answer a sudo prompt, stop and ask the user to run that step.
+   If Linux asks for sudo to set permissions for the container user (uid 1000), let the user enter the password privately.
 
 5. Verify. `curl -fsk https://localhost:8100/api/health` (with your port, if you changed it) must return `"status":"healthy"`. If it does not, read `docker compose logs --tail 100 argus` and fix what it shows.
 
@@ -40,7 +39,7 @@ You are installing Argus for the person who sent you here. They sign in and choo
 ## After installing
 
 - Argus listens on 127.0.0.1 only. To reach it from other machines, set `ARGUS_BIND=0.0.0.0` and the server's name or IP in `ARGUS_TLS_HOSTNAMES` in `.env`, then run `docker compose up -d`. Or keep it local and use an SSH tunnel: `ssh -L 8100:127.0.0.1:8100 you@server`.
-- Update: use `./install.sh doctor` first. `./install.sh update` and the optional portal updater require an explicitly qualified source and target. If not listed, stop. See [Upgrade safely](https://argus.griffin31.com/install#updates). Never use a fresh install on existing data.
+- Update: use Update now in Argus or run `./install.sh update` in the `argus` folder. Never use a fresh install on existing data.
 - Forgotten password: `docker compose exec argus bun run auth:reset-password <username>`
 
 ## Docs
