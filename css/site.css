@@ -285,6 +285,7 @@ html:not(.enhanced) .items {margin-top:30px}
 .archive-note details {border:0}
 
 .panel-code pre {max-height:11em; overflow:auto}
+.panel-bun .panel-code pre {max-height:none}
 
 @media (max-width: 940px) {
   .hero .btn {padding-inline:13px}
@@ -322,7 +323,7 @@ html:not(.enhanced) .items {margin-top:30px}
 .tablist {display:flex; gap:4px; padding:4px 8px 0; border-bottom:1px solid #ffffff24}
 .tablist [role=tab] {min-height:44px; padding:8px 14px; margin-bottom:-1px; border:0; border-bottom:2px solid transparent; background:none; color:#b9c6ec; font:500 14px var(--sans); cursor:pointer}
 .tablist [role=tab]:hover {color:#fff}
-.tablist small {background:#263863; color:#dbe6ff; border-radius:5px; padding:2px 6px; font-size:11px}
+.tablist small {margin-left:4px; color:#91adfc; font-size:12px; font-weight:400}
 .tablist [role=tab][aria-selected=true] {color:#fff; border-bottom-color:#91adfc}
 .install-tabs :focus-visible {outline:2px solid #acd4ff; outline-offset:-2px}
 .tab-panel {padding:14px 14px 12px 18px}
@@ -347,7 +348,6 @@ html:not(.enhanced) .items {margin-top:30px}
 @media (max-width: 640px) {
   .tablist {padding-inline:4px}
   .tablist [role=tab] {padding-inline:11px}
-  .tablist small {display:block}
   .tab-panel {padding:12px 12px 10px 14px}
   .panel-code {flex-wrap:wrap}
   .panel-code pre {flex-basis:100%}

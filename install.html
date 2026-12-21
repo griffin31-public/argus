@@ -84,7 +84,15 @@
         </div>
         <div class="tab-panel panel-bun" role="tabpanel" id="qs-bun-panel" aria-labelledby="qs-bun-tab">
           <p class="panel-label">Bun</p>
-          <div class="panel-code"><pre id="qs-bun" tabindex="0" aria-label="Bun install"><code>git clone --branch v0.9.1 https://github.com/griffin31-public/argus.git &amp;&amp; cd argus &amp;&amp; key=$(openssl rand -hex 32) &amp;&amp; printf &#x27;ARGUS_MASTER_KEY=%s\n&#x27; &quot;$key&quot; &gt; .env &amp;&amp; bun install &amp;&amp; bun run db:migrate &amp;&amp; bun run db:seed &amp;&amp; bun run build &amp;&amp; bun run start</code></pre>
+          <div class="panel-code"><pre id="qs-bun" tabindex="0" aria-label="Bun install"><code>git clone --branch v0.9.1 https://github.com/griffin31-public/argus.git
+cd argus
+key=$(openssl rand -hex 32)
+printf &#x27;ARGUS_MASTER_KEY=%s\n&#x27; &quot;$key&quot; &gt; .env
+bun install
+bun run db:migrate
+bun run db:seed
+bun run build
+bun run start</code></pre>
           <button class="js-only copy-btn" type="button" data-copy="qs-bun"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg><span>Copy</span></button></div>
           <p class="panel-note">Requires Bun 1.4.5 and OpenSSL. Back up .env and open http://localhost:8100.</p>
           <p class="copy-live" id="qs-bun-live" role="status"></p>

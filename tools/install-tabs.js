@@ -9,11 +9,11 @@ export const prompt = (await Bun.file('tools/install-prompt.txt').text()).trimEn
 const options = [
   {key: 'docker', label: 'Docker', code: docker, note: 'Run on a Linux server with Docker.'},
   {key: 'bun', label: 'Bun', code: [
-    clone,
+    ...clone.split(' && '),
     'key=$(openssl rand -hex 32)',
     String.raw`printf 'ARGUS_MASTER_KEY=%s\n' "$key" > .env`,
     'bun install', 'bun run db:migrate', 'bun run db:seed', 'bun run build', 'bun run start',
-  ].join(' && '),
+  ].join('\n'),
   note: 'Requires Bun 1.4.5 and OpenSSL. Back up .env and open http://localhost:8100.'},
   {key: 'prompt', label: 'AI prompt', code: prompt,
     note: 'Paste into a coding assistant on your Linux server.',

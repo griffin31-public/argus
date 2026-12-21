@@ -90,7 +90,7 @@ test('the homepage asks for one install action and ends on the app’s brand pan
   const main=html.split('<main')[1].split('</main>')[0];
   for (const text of ['Open source <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> Self-hosted',
     'Microsoft 365 problems in your inbox — <em>before they become incidents.</em>',
-    'role="tablist"','data-copy="hero-docker"','data-copy="hero-bun"','data-copy="hero-prompt"','./install.sh','bun run db:migrate &amp;&amp; bun run db:seed','/assets/argus-catalog-light.webp','/assets/argus-catalog-dark.webp',
+    'role="tablist"','data-copy="hero-docker"','data-copy="hero-bun"','data-copy="hero-prompt"','./install.sh','bun run db:migrate\nbun run db:seed','/assets/argus-catalog-light.webp','/assets/argus-catalog-dark.webp',
     'Connect Microsoft 365','Send a test email','Turn on reports','About 5 minutes. You can stop at any step and pick up later.',
     'Nothing needs a look? Go get coffee.','Keep an eye on Microsoft 365. Not on another cloud vendor.','Less clicking, more coffee',
     'Fix it in bulk: dry run first, undo after.','Email only when something actually changed.','Your tenant data stays on your server.',
@@ -127,14 +127,14 @@ test('reporting omits the email editor section and navigation link', async () =>
   expect(await read('reporting.html')).not.toMatch(/Write the email|#templates|id="templates"|template-md|detailsTable/);
 });
 
-test('both install panels use the latest stable release in one command', async () => {
+test('both install panels use the latest stable release in one block', async () => {
   for (const [file, prefix] of [['index.html','hero'],['install.html','qs']]) {
     const html = await read(file);
     const code = (/** @type {string} */ key) => html.split('id="'+prefix+'-'+key+'"')[1].split('<code>')[1].split('</code>')[0];
     expect(code('docker')).toBe(Bun.escapeHTML('git clone --branch '+latestTag+' https://github.com/griffin31-public/argus.git && cd argus && ./install.sh'));
-    expect(code('bun')).toStartWith(code('docker').split('./install.sh')[0]);
-    expect(code('bun')).not.toContain('\n');
-    expect(code('bun')).toEndWith('bun run build &amp;&amp; bun run start');
+    expect(code('bun')).toStartWith('git clone --branch '+latestTag+' https://github.com/griffin31-public/argus.git\ncd argus\n');
+    expect(code('bun')).not.toContain('&amp;&amp;');
+    expect(code('bun')).toEndWith('bun run build\nbun run start');
     expect(html).not.toMatch(/\b(TAG|SHA)\b|merge-base|resolve\.ts/);
   }
 });
