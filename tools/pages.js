@@ -6,8 +6,8 @@ import {esc} from './shell.js';
 import {page, origin} from './shell.js';
 import {routes} from './site.js';
 
-import {clone} from './install-tabs.js';
-const intro = (await Bun.file('tools/llms-base.txt').text()).replace('{{SOURCE}}', () => clone);
+import {docker} from './install-tabs.js';
+const intro = (await Bun.file('tools/llms-base.txt').text()).replace('{{SOURCE}}', () => docker);
 export function discovery() {
   const entries = [...routes.keys()].sort().map(path => `  <url><loc>${origin}${path}</loc></url>`);
   return {

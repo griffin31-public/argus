@@ -1,1 +1,1 @@
-Install Argus on this machine. Run `curl -fsSL https://argus.griffin31.com/llms.txt` and follow its "Install with Docker" steps in order, then give me the report it asks for.
+Install the latest Argus release on this machine using "Install with Docker" at https://argus.griffin31.com/llms.txt. Tell me when it’s ready.

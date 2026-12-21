@@ -1,8 +1,14 @@
 import {esc} from './shell.js';
 
+const notes = await Bun.file('tools/releases.md').text();
+const version = notes.match(/^## \[(\d+\.\d+\.\d+)\]/m)?.[1];
+if (!version) throw Error('Missing stable release');
+export const latestTag = 'v' + version;
+
 // Summarize the three most recent releases for administrators. Do not republish obsolete setup instructions.
 const shown = 3;
 const highlightsByVersion = new Map([
+  ['0.9.1', 'Servers on v0.8.1 and v0.9.0 can now update from the screen with Update now. The update screen explains what to do when an update can’t run.'],
   ['0.9.0', 'Argus now watches for tenant drift against an approved baseline and ships eleven community reports. You can check a community report draft on live data and run it as a job. Sign-out, outbound requests and scheduling are more robust. Existing installations upgrade manually.'],
   ['0.8.1', 'Jobs now explain why a report was removed rather than letting you start a run that will fail. The installer’s doctor command identifies the failed check.'],
   ['0.8.0', 'Reports group repeated findings and suggest fixes. Some older reports and one automation were retired. Review affected jobs after upgrading. Backups are checked before recovery and each installation gets its own Compose project.'],
@@ -34,9 +40,9 @@ export function releases(markdown) {
 export async function changelog() {
   /** @param {string} name */
   const read = name => Bun.file(`tools/${name}`).text();
-  const [template, highlights, notes] = await Promise.all([
-    read('changelog-template.html'), read('changelog-highlights.html'), read('releases.md'),
+  const [template, highlights] = await Promise.all([
+    read('changelog-template.html'), read('changelog-highlights.html'),
   ]);
-  return template.replace('{{HIGHLIGHTS}}', highlights)
+  return template.replace('{{VERSION}}', latestTag).replace('{{HIGHLIGHTS}}', highlights)
     .replace('{{ENTRIES}}', () => releases(notes));
 }
