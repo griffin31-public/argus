@@ -8,6 +8,8 @@ process.env.ARGUS_DB_PATH = join(dir, "test.db");
 process.env.ARGUS_MASTER_KEY = "0".repeat(64);
 
 const { acquireToken, clearTokenCache } = await import("../src/services/graph/auth");
+const { createEntraAppClient } = await import("../src/services/graph/entra-app-client");
+const { AUTOMATION_APP } = await import("../src/services/graph/entra-apps");
 const { generateSelfSignedCert } = await import("../src/services/graph/cert");
 const vaultRoute = await import("../src/app/api/vault/route");
 const { GraphAuthError, GraphApiError } = await import("../src/lib/errors");
@@ -199,5 +201,60 @@ describe("acquireToken (AC-5)", () => {
     expect(err).toBeInstanceOf(GraphApiError);
     expect((err as Error).message).toContain("Invalid client secret");
     expect((err as { requestId?: string }).requestId).toBe("corr-7000215");
+  });
+
+  test("createEntraAppClient maps AADSTS hints, request-id fallbacks, and retry-after", async () => {
+    const app = createEntraAppClient(AUTOMATION_APP, async () => []);
+
+    let err7000215: unknown;
+    try {
+      await app.acquireToken({
+        creds,
+        sleep: noSleep,
+        fetchImpl: async () =>
+          new Response(
+            JSON.stringify({
+              error: "invalid_client",
+              error_codes: [7000215],
+              error_description: "AADSTS7000215: Invalid client secret provided.",
+            }),
+            {
+              status: 401,
+              headers: {
+                "content-type": "application/json",
+                "x-ms-request-id": "hdr-req-215",
+                "retry-after": "7",
+              },
+            },
+          ),
+      });
+    } catch (e) {
+      err7000215 = e;
+    }
+    expect(err7000215).toBeInstanceOf(GraphApiError);
+    expect((err7000215 as Error).message).toContain("Invalid client secret");
+    expect((err7000215 as { requestId?: string }).requestId).toBe("hdr-req-215");
+    expect((err7000215 as { retryAfterMs?: number }).retryAfterMs).toBe(7000);
+
+    let err700027: unknown;
+    try {
+      await app.acquireToken({
+        creds,
+        sleep: noSleep,
+        fetchImpl: async () =>
+          new Response(
+            JSON.stringify({
+              error_description: "AADSTS700027: Client assertion failed signature validation.",
+              trace_id: "trace-700027",
+            }),
+            { status: 401, headers: { "content-type": "application/json" } },
+          ),
+      });
+    } catch (e) {
+      err700027 = e;
+    }
+    expect(err700027).toBeInstanceOf(GraphApiError);
+    expect((err700027 as Error).message).toContain("Certificate mismatch");
+    expect((err700027 as { requestId?: string }).requestId).toBe("trace-700027");
   });
 });

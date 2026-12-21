@@ -3,7 +3,7 @@ import { auditDao } from "@/db/dao/audit";
 import { API_TOKEN_IDENTITY_PREFIX, API_TOKEN_PREFIX, authenticateRequest, hashApiToken } from "@/lib/auth/access";
 import type { Role } from "@/lib/auth/roles";
 import { NotFoundError } from "@/lib/errors";
-import type { Identity } from "./identity";
+import { resolveIdentity, type Identity } from "./identity";
 
 /**
  * API tokens for outside callers (finding 4 of the architecture review).
@@ -120,5 +120,5 @@ export async function isAuthenticatedRequest(req: Request): Promise<boolean> {
   const auth = await authenticateRequest(req);
   if (!auth) return false;
   if (auth.apiToken) return (await resolveApiToken(auth.apiToken)) !== null;
-  return true;
+  return resolveIdentity(auth.name, auth.issuedAt) !== null;
 }

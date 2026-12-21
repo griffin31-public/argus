@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
-import { closeSync, openSync, readSync, writeSync, fstatSync } from "node:fs";
+import { closeSync, openSync, readSync, writeSync, fstatSync, unlinkSync } from "node:fs";
 import { getEnv } from "@/config/env";
 import { VaultError } from "@/lib/errors";
 
@@ -75,6 +75,7 @@ export function decryptFile(srcPath: string, dstPath: string, key: Buffer = back
     const decipher = createDecipheriv("aes-256-gcm", key, head.subarray(MAGIC.length));
     decipher.setAuthTag(tag);
     const dst = openSync(dstPath, "w", 0o600);
+    let verified = false;
     try {
       copyThrough(src, dst, (c) => decipher.update(c), size - head.length - TAG_BYTES, head.length);
       try {
@@ -82,8 +83,16 @@ export function decryptFile(srcPath: string, dstPath: string, key: Buffer = back
       } catch (err) {
         throw new VaultError("Backup decryption failed — wrong master key or damaged file", { cause: err });
       }
+      verified = true;
     } finally {
       closeSync(dst);
+      if (!verified) {
+        try {
+          unlinkSync(dstPath);
+        } catch {
+          // Best-effort cleanup of unauthenticated output.
+        }
+      }
     }
   } finally {
     closeSync(src);

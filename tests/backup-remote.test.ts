@@ -47,11 +47,19 @@ describe("backup encryption", () => {
     decryptFile(enc, out);
     expect(readFileSync(out).equals(data)).toBe(true);
 
-    expect(() => decryptFile(enc, out, backupKey("e".repeat(64)))).toThrow(/wrong master key/);
+    const badKeyOut = join(dir, "bad-key.out");
+    expect(() => decryptFile(enc, badKeyOut, backupKey("e".repeat(64)))).toThrow(/wrong master key/);
+    expect(existsSync(badKeyOut)).toBe(false);
+
     ct[100] ^= 0xff;
     writeFileSync(enc, ct);
-    expect(() => decryptFile(enc, out)).toThrow(/wrong master key or damaged/);
-    expect(() => decryptFile(plain, out)).toThrow(/Not an Argus encrypted backup/);
+    const tamperedOut = join(dir, "tampered.out");
+    expect(() => decryptFile(enc, tamperedOut)).toThrow(/wrong master key or damaged/);
+    expect(existsSync(tamperedOut)).toBe(false);
+
+    const badHeaderOut = join(dir, "bad-header.out");
+    expect(() => decryptFile(plain, badHeaderOut)).toThrow(/Not an Argus encrypted backup/);
+    expect(existsSync(badHeaderOut)).toBe(false);
   });
 });
 

@@ -9,6 +9,9 @@ const {
   graphClientFactoryCalls,
   __setGraphClientForTests,
 } = await import("../src/services/graph/client");
+const { createEntraAppClient } = await import("../src/services/graph/entra-app-client");
+const { AUTOMATION_APP } = await import("../src/services/graph/entra-apps");
+const { GraphApiError } = await import("../src/lib/errors");
 
 beforeEach(() => resetGraphClient());
 
@@ -75,6 +78,39 @@ describe("pagination (AC-G2)", () => {
     __setGraphClientForTests(fakeClient([{ value: [9] }]));
     const page = await liveGraphTransport.get<number>("/z");
     expect(page.value).toEqual([9]);
+  });
+
+  test("createEntraAppClient refuses @odata.nextLink outside Microsoft Graph", async () => {
+    const app = createEntraAppClient(AUTOMATION_APP, async () => []);
+
+    // Valid Microsoft Graph nextLink is followed.
+    app.setGraphClientForTests(
+      fakeClient([
+        { value: [1], "@odata.nextLink": "https://graph.microsoft.com/v1.0/users?$skiptoken=ok" },
+        { value: [2] },
+      ]),
+    );
+    expect((await app.transport.get<number>("/users")).value).toEqual([1, 2]);
+
+    // Untrusted or non-HTTPS nextLinks are refused before a second call is made.
+    for (const badLink of [
+      "https://evil.example/v1.0/users",
+      "https://graph.microsoft.com.evil.example/v1.0/users",
+      "http://graph.microsoft.com/v1.0/users",
+    ]) {
+      let calls = 0;
+      app.setGraphClientForTests({
+        api: () => ({
+          get: async () => {
+            calls++;
+            return { value: [1], "@odata.nextLink": badLink };
+          },
+        }),
+      });
+      await expect(app.transport.get<number>("/users")).rejects.toBeInstanceOf(GraphApiError);
+      expect(calls).toBe(1);
+    }
+    app.resetGraphClient();
   });
 });
 
