@@ -66,13 +66,10 @@ export function AgentDetail({ id }: { id: string }) {
   const [openRun, setOpenRun] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setData(await agentApi<DetailData>(`/api/agents/${id}`));
-    } catch (e) {
+  const load = useCallback(() =>
+    agentApi<DetailData>(`/api/agents/${id}`).then(setData).catch((e: unknown) => {
       setError(e instanceof Error ? e.message : "Failed to load");
-    }
-  }, [id]);
+    }), [id]);
 
   useEffect(() => {
     void load();

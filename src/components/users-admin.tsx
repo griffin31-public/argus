@@ -39,11 +39,10 @@ export function UsersAdmin() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "user", dir: "asc" });
 
-  const load = useCallback(async () => {
-    const r = await call("/api/users");
+  const load = useCallback(() => call("/api/users").then((r) => {
     if (r.ok) setUsers(r.data as UserRow[]);
     else setNotice({ tone: "error", text: r.message ?? "Could not load users" });
-  }, []);
+  }), []);
 
   const isAdmin = me?.role === "admin";
   useEffect(() => {

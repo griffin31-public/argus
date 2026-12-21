@@ -44,13 +44,10 @@ export function AgentsClient() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setData(await agentApi<AgentsIndex>("/api/agents"));
-    } catch (e) {
+  const load = useCallback(() =>
+    agentApi<AgentsIndex>("/api/agents").then(setData).catch((e: unknown) => {
       setError(e instanceof Error ? e.message : "Failed to load");
-    }
-  }, []);
+    }), []);
 
   useEffect(() => {
     void load();
