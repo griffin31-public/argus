@@ -251,7 +251,8 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       removedCount: diffRemoved,
       context: renderContext(deps.tenantName),
     });
-    const html = renderReport(renderInput);
+    // Keep the full run output for storage and webhooks. Only email gets a preview.
+    const html = renderReport(renderInput, undefined, "stored");
     const subject = renderSubject(renderInput);
 
     // 6. Record baseline metric for future runs; prune old data at most once/day
@@ -328,8 +329,9 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
         });
       }
       const from = effectiveSender(settings).address ?? ""; // FR-2 — same sender the connection test verifies
+      const emailHtml = renderInput.isFirstRun ? renderReport(renderInput) : html;
       deliveryAttempted = true;
-      await email.send({ from, to: recipients, subject, html, replyTo: settings.replyTo ?? undefined, context: { kind: "report", executionId: execution.id } });
+      await email.send({ from, to: recipients, subject, html: emailHtml, replyTo: settings.replyTo ?? undefined, context: { kind: "report", executionId: execution.id } });
       log("info", `Email sent to ${recipients.length} recipient(s)`);
       return finalize("success", {
         recordsProcessed: summary.count,

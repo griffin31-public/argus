@@ -1,3 +1,4 @@
+import { canonicalOrigin } from "@/lib/request-origin";
 import { ARGUS_LOGO_PNG } from "./argus-logo";
 import { STARTER_MARKDOWN_TEMPLATE } from "@/lib/markdown-template";
 import { render, renderPlain, escapeHtml, type TemplateVars } from "./template";
@@ -177,6 +178,29 @@ function plainDetailsTable(rows?: Record<string, string | number>[], totalCount?
   return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}`;
 }
 
+const FIRST_RUN_ROWS = 10;
+
+function emailRows(input: RenderInput) {
+  return input.isFirstRun ? input.rows?.slice(0, FIRST_RUN_ROWS) : input.rows;
+}
+
+/** Scheduled runs have no trusted request host. Never link a preview or guess the server. */
+function runReference(input: RenderInput) {
+  if (!input.isFirstRun || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(input.executionId)) return null;
+  const path = `/runs/${input.executionId}`;
+  const origin = process.env.ARGUS_PUBLIC_ORIGIN?.trim();
+  if (origin) {
+    try {
+      const url = canonicalOrigin(origin) + path;
+      return { text: `View run results: ${url}`, html: `<a href="${escapeHtml(url)}">View run results in Argus</a>` };
+    } catch {
+      // An invalid optional origin must not stop delivery.
+    }
+  }
+  const text = `Open this path on your Argus server: ${path}`;
+  return { text, html: escapeHtml(text) };
+}
+
 function detailsText(rows?: Record<string, string | number>[], totalCount?: number): string {
   if (!rows || rows.length === 0) return "\nDetails: No matching items recorded in this run.\n";
   const slice = rows.slice(0, 25);
@@ -228,7 +252,8 @@ export function buildVars(input: RenderInput): TemplateVars {
     removedCount: rem,
     anomalyText,
     diffText,
-    detailsText: detailsText(input.rows, input.totalCount),
+    detailsText: detailsText(emailRows(input), input.isFirstRun ? input.totalCount ?? input.count : input.totalCount) +
+      (runReference(input)?.text ?? ""),
     timestamp: formatReportTimestamp(input.timezone),
   };
 }
@@ -258,12 +283,21 @@ export function buildRawFragments(input: RenderInput): Record<string, string> {
 export const TAGLINE = "Powered by caffeine and questionable life choices.";
 
 /** Render a report inside a light-safe HTML document wrapper using the built-in Markdown layout. */
-export function renderReport(input: RenderInput, templateHtml?: string): string {
+export function renderReport(original: RenderInput, templateHtml?: string, target: "email" | "stored" = "email"): string {
+  const preview = target === "email" && original.isFirstRun;
+  const input = preview
+    ? { ...original, rows: emailRows(original), totalCount: original.totalCount ?? original.count }
+    : original;
+  const reference = preview ? runReference(input) : null;
+  const footer = reference
+    ? `<p style="max-width:680px;margin:16px auto;font-family:Arial,sans-serif">${reference.html}</p>`
+    : "";
   const vars = buildVars(input);
   const raw = buildRawFragments(input);
   if (input.community && !templateHtml) {
     const body = communityBody({
       report: input.community,
+      firstRunPreview: preview,
       count: input.count,
       totalCount: input.totalCount,
       rows: input.rows,
@@ -271,7 +305,7 @@ export function renderReport(input: RenderInput, templateHtml?: string): string 
       logo: raw.logo,
       timezone: input.timezone,
     });
-    return wrapDocument(body);
+    return wrapDocument(body, footer);
   }
   const source = templateHtml ?? STARTER_MARKDOWN_TEMPLATE;
   // A Markdown template (front matter first) becomes themed HTML; {{tokens}} are filled in below.
@@ -286,15 +320,15 @@ export function renderReport(input: RenderInput, templateHtml?: string): string 
   } else {
     body = render(source, vars, raw);
   }
-  return wrapDocument(body);
+  return wrapDocument(body, footer);
 }
 
 /** The light-safe document around an email body, with the tagline under it. */
-function wrapDocument(body: string): string {
+function wrapDocument(body: string, footer: string): string {
   const taglineHtml = `<p style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:680px;margin:12px auto 0;text-align:center;font-size:11px;font-style:italic;color:#64748b">${escapeHtml(TAGLINE)}</p>`;
 
   if (/<\/body>/i.test(body)) {
-    return body.replace(/<\/body>/i, `${taglineHtml}\n</body>`);
+    return body.replace(/<\/body>/i, `${footer}${taglineHtml}\n</body>`);
   }
   return `<!DOCTYPE html>
 <html lang="en">
@@ -306,7 +340,7 @@ function wrapDocument(body: string): string {
 </head>
 <body style="margin:0;padding:16px;background:#f8fafc;color:#1a202c">
 ${body}
-${taglineHtml}
+${footer}${taglineHtml}
 </body>
 </html>`;
 }
