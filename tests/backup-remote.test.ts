@@ -44,8 +44,15 @@ describe("backup encryption", () => {
     expect(ct.length).toBe(data.length + 8 + 12 + 16);
     expect(ct.includes(data.subarray(0, 64))).toBe(false);
 
+    writeFileSync(out, "existing database");
+    const before = readdirSync(dir).sort();
+    expect(() => decryptFile(enc, out, backupKey("e".repeat(64)))).toThrow(/wrong master key/);
+    expect(readFileSync(out, "utf8")).toBe("existing database");
+    expect(readdirSync(dir).sort()).toEqual(before);
+
     decryptFile(enc, out);
     expect(readFileSync(out).equals(data)).toBe(true);
+    expect(readdirSync(dir).sort()).toEqual(before);
 
     const badKeyOut = join(dir, "bad-key.out");
     expect(() => decryptFile(enc, badKeyOut, backupKey("e".repeat(64)))).toThrow(/wrong master key/);
@@ -53,6 +60,9 @@ describe("backup encryption", () => {
 
     ct[100] ^= 0xff;
     writeFileSync(enc, ct);
+    expect(() => decryptFile(enc, out)).toThrow(/wrong master key or damaged/);
+    expect(readFileSync(out).equals(data)).toBe(true);
+    expect(readdirSync(dir).sort()).toEqual(before);
     const tamperedOut = join(dir, "tampered.out");
     expect(() => decryptFile(enc, tamperedOut)).toThrow(/wrong master key or damaged/);
     expect(existsSync(tamperedOut)).toBe(false);
