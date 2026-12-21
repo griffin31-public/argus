@@ -23,9 +23,7 @@ export function ProposalsClient() {
   const [rows, setRows] = useState<ProposalRow[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setRows(await agentApi<ProposalRow[]>("/api/agents/proposals"));
-  }, []);
+  const load = useCallback(() => agentApi<ProposalRow[]>("/api/agents/proposals").then(setRows), []);
   useEffect(() => {
     void load().catch(() => setRows([]));
   }, [load]);

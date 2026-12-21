@@ -183,7 +183,8 @@ async function signOut() {
   try {
     await fetch("/api/auth/logout", { method: "POST" });
   } finally {
-    window.location.assign("/login");
+    // Reload the document so the previous session's client state is discarded.
+    window.location.assign(new URL("/login", window.location.origin));
   }
 }
 
@@ -380,7 +381,9 @@ export function AppShell({
         const d = b.data;
         // Anonymous health omits detail: the session expired, so sign in again.
         if (d.env === undefined) {
-          window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+          const login = new URL("/login", window.location.origin);
+          login.searchParams.set("next", window.location.pathname + window.location.search);
+          window.location.assign(login);
           return;
         }
         const ver = typeof d.version === "string" ? d.version : "";
