@@ -82,7 +82,12 @@ COPY container/healthcheck.ts /usr/local/lib/argus/healthcheck.ts
 
 # /app stays root-owned and read-only to the app. Writable: the data and backup
 # folders and Next's cache dir (a tmpfs under read_only in docker-compose.yml).
-RUN mkdir -p /app/data /app/backups /app/.next/cache \
+# The installed updater extracts with umask 077. Keep code root-owned but
+# readable by the runtime user, including nested directories and the probe.
+RUN chmod -R go=rX package.json bun.lock tsconfig.json next.config.mjs public drizzle \
+      examples community-reports reports automations drift-packs scripts src \
+      /usr/local/lib/argus/healthcheck.ts \
+  && mkdir -p /app/data /app/backups /app/.next/cache \
   && chown 1000:1000 /app/data /app/backups /app/.next/cache
 
 # bun user (uid/gid 1000 in the oven/bun image), numeric so the host can resolve it.

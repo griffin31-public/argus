@@ -135,12 +135,19 @@ jobs:
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v4
 
+      - name: Extract the build context like the stock updater
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/argus-source"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/argus-source"
+          test "$(stat -c %a "$RUNNER_TEMP/argus-source/package.json")" = 600
+
       # Same image name docker-compose.yml builds, with the GitHub Actions cache.
       - name: Build Docker image
         uses: docker/build-push-action@v7
         with:
-          context: .
-          file: container/Dockerfile
+          context: ${{ runner.temp }}/argus-source
+          file: ${{ runner.temp }}/argus-source/container/Dockerfile
           push: false
           load: true
           tags: argus-ci:local

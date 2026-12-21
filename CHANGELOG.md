@@ -6,6 +6,12 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Updates no longer fail and roll back on servers where new files are private by default.
+- The update panel explains why an update is unavailable and shows the commands to run on the server.
+- Links in GitHub release notes now open the instructions for that release.
+
 ## [0.9.0] — 2026-12-20
 
 ### Added

@@ -207,15 +207,18 @@ test("clicking Update now when GitHub says up-to-date clears the error banner in
   await expect(page.getByTestId("update-panel")).not.toContainText("Couldn't do that");
 });
 
-for (const [block, text] of [
-  ["manual-bridge", "This starting version needs a manual upgrade"],
-  ["request-stale", "invalid or expired request"],
+for (const [block, text, command] of [
+  ["manual-bridge", "This update can't be installed from Argus.", "Manual bridge"],
+  ["request-stale", "The update request expired or isn't valid.", "./install.sh doctor"],
+  ["branch", "This server runs from your own branch (dev)", "./install.sh doctor"],
+  ["custom", "This server runs a changed copy of Argus", "./install.sh doctor"],
+  ["no-updater", "Argus can't update itself yet.", "./install.sh updater on"],
   ["truncated", "upgrade notes are incomplete"],
 ] as const) {
   test(`discovery still works but ${block} never offers an update`, async ({page}) => {
     await page.route("**/api/system/update", async route => {
       await route.fulfill({json:{success:true,data:{
-        build:{version:"v0.7.0",commit:OLD_COMMIT,shortCommit:"aaaaaaa",branch:"HEAD",date:null},
+        build:{version:"v0.7.0",commit:OLD_COMMIT,shortCommit:"aaaaaaa",branch:block==="branch"?"dev":"v0.7.0",date:null},
         admin:true,check:{allowed:true,enabled:true,last:{state:"available",commit:OLD_COMMIT,latestCommit:NEW_COMMIT,latestVersion:"v0.7.1",checkedAt:new Date().toISOString()}},
         updater:{installed:true},status:null,requested:false,canUpdate:false,block,
       }}});
@@ -223,7 +226,12 @@ for (const [block, text] of [
     await page.goto("/dashboard");
     await page.getByTestId("update-line").click();
     await expect(page.getByTestId("update-panel")).toContainText(text);
-    await expect(page.getByTestId("update-panel")).not.toContainText("./install.sh update");
+    const panel = page.getByTestId("update-panel");
+    if (block !== "branch") await expect(panel).toContainText("Stable releases");
+    if (command) {
+      await expect(panel.getByTestId("update-command")).toContainText(command);
+      await expect(panel.getByRole("button", {name:"Copy", exact:true})).toBeVisible();
+    } else await expect(panel.getByTestId("update-command")).toHaveCount(0);
     await expect(page.getByTestId("update-now")).toHaveCount(0);
     await expect(page.getByTestId("update-notes-read")).toHaveCount(0);
   });
