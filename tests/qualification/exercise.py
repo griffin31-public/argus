@@ -185,4 +185,72 @@ subprocess.run(["script", "-qec", "./install.sh rollback", "/dev/null"],
 check(source)
 fault("health")
 check(source)
-print(project, "CLI rehearsal passed; independent review required")
+print(project, "CLI rehearsal passed; independent review required", flush=True)
+
+
+def portal():
+    import ctypes
+    import datetime
+    import selectors
+    import shutil
+    import tempfile
+    import urllib.error
+
+    unit = doctor()["unit"]
+    assert run("systemctl", "is-active", unit + ".path") == "active"
+    # The qa owner writes the stock registration only after verifying the real unit.
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    Path("data/update/updater.json").write_text(json.dumps(dict(protocol=2, unit=unit, installedAt=stamp)))
+    # Extend only the guest's source image with the test CA. No app code changes.
+    lab = Path.cwd().parent
+    bridge = (lab / "bridge-ip").read_text().strip()
+    socket.inet_pton(socket.AF_INET, bridge)
+    image = "argus-" + project + ":local"
+    with tempfile.TemporaryDirectory() as scratch:
+        shutil.copyfile(lab / "cert.pem", Path(scratch) / "cert.pem")
+        (Path(scratch) / "Dockerfile").write_text(
+            f"FROM {image}\nCOPY --chmod=0644 cert.pem /qa.pem\nENV NODE_EXTRA_CA_CERTS=/qa.pem\n")
+        run("docker", "build", "-q", "-t", image, scratch)
+    env = Path(".env")
+    env.write_text(env.read_text().replace("ARGUS_UPDATE_CHECK=off", "ARGUS_UPDATE_CHECK=on")
+                   + f"\nHTTPS_PROXY=http://{bridge}:18443\n")
+    services = ["argus", "argus-worker"] if mode == "HEAD" else ["argus"]
+    run("docker", "compose", "up", "--force-recreate", "--wait", "--wait-timeout", "120",
+        "--no-build", "--pull", "never", *services)
+    assert doctor()["eligible"]
+    view = api("system/update", dict(action="setCheck", enabled=True))
+    assert view["canUpdate"], view.get("block")
+    last = view["check"]["last"]
+    assert last["latestCommit"] == target
+    approval = dict(action="update", notesRead=True, expectedCommit=target,
+                    expectedVersion=last["latestVersion"], expectedNotesHash=last["notesHash"])
+    try:
+        api("system/update", dict(approval, expectedNotesHash="0" * 64))
+        raise AssertionError("Stale approval accepted")
+    except urllib.error.HTTPError as exc:
+        assert exc.code == 409
+    assert not Path("data/update/update-request.json").exists()
+    libc = ctypes.CDLL(None)
+    fd = libc.inotify_init1(os.O_CLOEXEC)
+    assert fd >= 0 and libc.inotify_add_watch(fd, b"data/update", 0x80) >= 0
+    try:
+        with selectors.DefaultSelector() as events:
+            events.register(fd, selectors.EVENT_READ)
+            api("system/update", approval)
+            while events.select(240):
+                if b"update-status.json\0" not in os.read(fd, 65536):
+                    continue
+                info = json.loads(Path("data/update/update-status.json").read_text())
+                assert info["source"] == "portal" and info["from"] == source and info["to"] == target
+                if info["state"] != "running":
+                    assert info["state"] == "succeeded", info["message"]
+                    break
+            else:
+                raise TimeoutError(run("systemctl", "show", "-p", "Result", unit + ".service"))
+    finally:
+        os.close(fd)
+    check(target)
+    print(project, "portal Update now passed", flush=True)
+
+
+portal()

@@ -6,6 +6,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
@@ -88,6 +89,17 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(body, mime)
 
 
+class PortalTunnel(BaseHTTPRequestHandler):
+    # Terminate only GitHub API CONNECTs locally. Never forward any traffic.
+    def do_CONNECT(self):
+        if self.path != "api.github.com:443":
+            return self.send_error(403)
+        self.send_response_only(200, "Connection established")
+        self.end_headers()
+        with context.wrap_socket(self.connection, server_side=True) as conn:
+            Handler(conn, self.client_address, self.server)
+
+
 if __name__ == "__main__":
     if not socket.gethostname().startswith("colima-argus-qa-") or os.getuid() != 1000:
         sys.exit("Disposable qualification guest required")
@@ -95,5 +107,7 @@ if __name__ == "__main__":
     context.load_cert_chain(ROOT / "cert.pem", ROOT / "key.pem")
     server = ThreadingHTTPServer(("127.0.0.1", 443), Handler)
     server.socket = context.wrap_socket(server.socket, server_side=True)
+    tunnel = ThreadingHTTPServer(((ROOT / "bridge-ip").read_text().strip(), 18443), PortalTunnel)
+    threading.Thread(target=tunnel.serve_forever, daemon=True).start()
     print("ready", flush=True)
     server.serve_forever()

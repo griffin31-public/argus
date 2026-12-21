@@ -24,7 +24,10 @@ sudo install -d -o qa -m 700 /var/lib/argus-qa
 docker run --network none --rm oven/bun:1.4.5 cat /usr/local/bin/bun | sudo tee /usr/local/bin/bun >/dev/null
 sudo chmod 755 /usr/local/bin/bun
 bun --version'
-COPYFILE_DISABLE=1 tar -cf - -C "$scratch" source.bundle -C "$PWD/tests/qualification" mirror.py guest.sh exercise.py | \
+for tag in "$@"; do
+  git diff --exit-code "$tag" HEAD -- scripts/updater/argus-updater.{path,service}.in
+done
+COPYFILE_DISABLE=1 tar -cf - -C "$scratch" source.bundle -C "$PWD/scripts/updater" argus-updater.{path,service}.in -C "$PWD/tests/qualification" mirror.py guest.sh exercise.py | \
   vm sudo -Hu qa tar --no-same-owner --warning=no-unknown-keyword -xf - -C /var/lib/argus-qa
 # Private mount namespace: only the guest rehearsal process tree sees the two DNS overrides.
 vm sudo unshare --mount --propagation private bash -ec '
@@ -34,6 +37,20 @@ vm sudo unshare --mount --propagation private bash -ec '
   cd /var/lib/argus-qa
   sudo -Hu qa openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout key.pem -out cert.pem \
     -subj /CN=localhost -addext "subjectAltName=DNS:github.com,DNS:api.github.com" 2>/dev/null
+  # Render the stock templates as install.sh does. The test account has no sudo.
+  for ((i=0; i<2*($#-1); i++)); do
+    root=$PWD/q$((18100+i))
+    unit=argus-updater-$(printf "%s" "$root" | sha256sum | cut -c1-8)
+    for ext in path service; do
+      sed -e "s#@BINDIR@#/usr/local/bin#g" -e "s#@ROOT@#$root#g" -e "s#@USER@#qa#g" -e "s#@GROUP@#$(id -gn qa)#g" -e "s#@UNIT@#$unit#g" \
+        "argus-updater.$ext.in" > "/etc/systemd/system/$unit.$ext"
+    done
+    mkdir "/etc/systemd/system/$unit.service.d"
+    printf "%s\n" "[Service]" "BindReadOnlyPaths=/run/argus-qa-hosts:/etc/hosts" "Environment=NODE_EXTRA_CA_CERTS=$PWD/cert.pem GIT_SSL_CAINFO=$PWD/cert.pem" > "/etc/systemd/system/$unit.service.d/mirror.conf"
+    systemctl daemon-reload
+    systemctl enable --now "$unit.path"
+  done
+  ip -4 -o addr show docker0 | tr -s " " | cut -d" " -f4 | cut -d/ -f1 > bridge-ip
   systemd-run --quiet --unit=argus-qa-mirror --uid=qa -p AmbientCapabilities=CAP_NET_BIND_SERVICE \
     /usr/bin/python3 /var/lib/argus-qa/mirror.py
   exec sudo -Hu qa bash guest.sh "$@"
