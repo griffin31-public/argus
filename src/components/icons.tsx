@@ -53,13 +53,6 @@ export const IconCatalog = (p: IconProps) => (
   </Svg>
 );
 
-export const IconMail = (p: IconProps) => (
-  <Svg {...p}>
-    <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
-    <path d="M4.5 7l7.5 5.5L19.5 7" />
-  </Svg>
-);
-
 /** Alerts: a bell. */
 export const IconBell = (p: IconProps) => (
   <Svg {...p}>
@@ -155,12 +148,6 @@ export const IconSearch = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="10.5" cy="10.5" r="6" />
     <path d="m15 15 5 5" />
-  </Svg>
-);
-
-export const IconClose = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M6 6l12 12M18 6 6 18" />
   </Svg>
 );
 

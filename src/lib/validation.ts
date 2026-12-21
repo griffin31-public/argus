@@ -89,8 +89,6 @@ export const jobInputSchema = jobBaseSchema
 /** Partial schema for PUT (any subset of fields; no cross-field refinement). */
 export const jobUpdateSchema = partialPatch(jobBaseSchema);
 
-export type JobInput = z.infer<typeof jobInputSchema>;
-
 const automationPolicyBaseSchema = z.object({
   name: z.string().min(1).max(120),
   description: z.string().max(2000).default(""),
@@ -206,7 +204,6 @@ export const maintenanceWindowInputSchema = z
     message: "one-off windows need startsAt and endsAt",
     path: ["kind"],
   });
-export const maintenanceWindowUpdateSchema = maintenanceWindowInputSchema;
 export const maintenanceWindowPatchSchema = z.object({
   name: z.string().min(1).max(120).optional(),
   kind: z.enum(["recurring", "oneoff"]).optional(),

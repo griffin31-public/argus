@@ -36,12 +36,6 @@ export async function requiredAutomationScopes(opts: { activeOnly?: boolean } = 
 /** The read-write Automation app. Never shares tokens with Reporting or AI agents. */
 export const automationApp = createEntraAppClient(AUTOMATION_APP, requiredAutomationScopes);
 
-export const automationCredsFromVault = automationApp.credsFromVault;
-export const acquireAutomationToken = automationApp.acquireToken;
-export const clearAutomationTokenCache = automationApp.clearTokenCache;
 export const getAutomationGraphClient = automationApp.getGraphClient;
-export const resetAutomationGraphClient = automationApp.resetGraphClient;
-export const __setAutomationGraphClientForTests = automationApp.setGraphClientForTests;
 export const liveAutomationGraphTransport = automationApp.transport;
 export const testAutomationConnection = automationApp.testConnection;
-export const grantAutomationMissingPermissions = automationApp.grantMissingPermissions;

@@ -62,15 +62,6 @@ export const automationPoliciesDao = {
     return getDb().select().from(automationPolicies).where(eq(automationPolicies.id, id)).get();
   },
 
-  findByType(automationType: string): AutomationPolicy[] {
-    return getDb()
-      .select()
-      .from(automationPolicies)
-      .where(and(eq(automationPolicies.automationType, automationType), notDeleted))
-      .orderBy(desc(automationPolicies.createdAt))
-      .all();
-  },
-
   create(
     input: Omit<NewAutomationPolicy, "id" | "createdAt" | "updatedAt"> & { id?: string },
   ): AutomationPolicy {
@@ -114,14 +105,6 @@ export const automationPoliciesDao = {
 
   active(): AutomationPolicy[] {
     return getDb().select().from(automationPolicies).where(and(eq(automationPolicies.status, "active"), notDeleted)).all();
-  },
-
-  snooze(id: string, untilIso: string): AutomationPolicy | undefined {
-    return this.update(id, { snoozedUntil: untilIso });
-  },
-
-  unsnooze(id: string): AutomationPolicy | undefined {
-    return this.update(id, { snoozedUntil: null });
   },
 };
 

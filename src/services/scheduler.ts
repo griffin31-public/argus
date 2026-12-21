@@ -604,13 +604,6 @@ export function scheduledJobIds(): string[] {
   return [...state.tasks.keys()].filter((k) => !k.startsWith("auto:") && !k.startsWith("agent:") && !k.startsWith("system:"));
 }
 
-/** Ids of automation policies with a live scheduled task. */
-export function scheduledAutomationIds(): string[] {
-  return [...state.tasks.keys()]
-    .filter((k) => k.startsWith("auto:"))
-    .map((k) => k.slice("auto:".length));
-}
-
 /** Ids of AI investigations with a live scheduled task. */
 export function scheduledAgentIds(): string[] {
   return [...state.tasks.keys()]

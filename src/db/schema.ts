@@ -631,7 +631,6 @@ export const agentProposals = sqliteTable("agent_proposals", {
 // Inferred row types for use across services/DAOs.
 export type Job = typeof jobs.$inferSelect;
 export type Alert = typeof alerts.$inferSelect;
-export type NewAlert = typeof alerts.$inferInsert;
 export type NewJob = typeof jobs.$inferInsert;
 export type Execution = typeof executions.$inferSelect;
 export type NewExecution = typeof executions.$inferInsert;
@@ -639,10 +638,8 @@ export type Log = typeof logs.$inferSelect;
 export type NewLog = typeof logs.$inferInsert;
 export type MaintenanceWindow = typeof maintenanceWindows.$inferSelect;
 export type NewMaintenanceWindow = typeof maintenanceWindows.$inferInsert;
-export type ExecutionRow = typeof executionRows.$inferSelect;
 export type NewExecutionRow = typeof executionRows.$inferInsert;
 export type Baseline = typeof baselines.$inferSelect;
-export type VaultRow = typeof vault.$inferSelect;
 export type Integration = typeof integrations.$inferSelect;
 export type Webhook = typeof webhooks.$inferSelect;
 export type NewWebhook = typeof webhooks.$inferInsert;
@@ -670,7 +667,6 @@ export type AgentProposal = typeof agentProposals.$inferSelect;
  * target, which is the per-job lock across processes.
  */
 export type RunQueueKind = "job" | "automation" | "agent";
-export type RunQueueStatus = "queued" | "running" | "done" | "failed";
 export const runQueue = sqliteTable("run_queue", {
   id: text("id").primaryKey(),
   kind: text("kind", { enum: ["job", "automation", "agent"] }).notNull(),
