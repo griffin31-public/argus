@@ -83,6 +83,35 @@ function makeJob(overrides: Partial<Parameters<typeof jobsDao.create>[0]> = {}, 
 }
 
 describe("runJob", () => {
+  test("only the first report email is shortened, not the saved output or rows", async () => {
+    const job = makeJob();
+    const email = capturingEmail();
+    const deps = { transport: transportWith(failedSignIns(15)), email: email.transport, canSendEmail: true };
+    const first = await runJob(job, deps);
+    expect(first.recordsProcessed).toBe(15);
+    expect(executionRowsDao.forExecution(first.id)).toHaveLength(15);
+    expect(first.outputHtml).toContain("user14@contoso.com");
+    expect(email.sent[0].html).toContain("Showing 10 of 15");
+    expect(email.sent[0].html).toContain(`/runs/${first.id}`);
+    expect(email.sent[0].html).not.toContain("user14@contoso.com");
+    const second = await runJob(job, deps);
+    expect(email.sent).toHaveLength(2);
+    expect(second.outputHtml).toBe(email.sent[1].html);
+    expect(email.sent[1].html).toContain("user14@contoso.com");
+  });
+
+  test("a previous empty run counts even when it sent no mail", async () => {
+    const job = makeJob();
+    const email = capturingEmail();
+    const deps = { email: email.transport, canSendEmail: true };
+    const empty = await runJob(job, { ...deps, transport: transportWith([]) });
+    expect(empty.emailSent).toBe(false);
+    const next = await runJob(job, { ...deps, transport: transportWith(failedSignIns(15)) });
+    expect(email.sent).toHaveLength(1);
+    expect(next.outputHtml).toBe(email.sent[0].html);
+    expect(email.sent[0].html).toContain("user14@contoso.com");
+  });
+
   test("success path sends email and persists output (AC-6)", async () => {
     const job = makeJob();
     const email = capturingEmail();
