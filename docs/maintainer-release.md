@@ -8,6 +8,18 @@ Keep changes under `[Unreleased]`. Do not advance the package version, stamp a h
 
 ## Qualify a route
 
+From a clean, reviewed checkout with full history and the published source tags, run the rehearsal on a Mac with Colima, Git and OpenSSL. Pass the target first, then the starting tags in descending order, including intervening releases:
+
+```bash
+bash tests/qualification/qualify.sh v0.9.1 v0.9.0 v0.8.1
+```
+
+The runner creates and deletes a separate Colima profile without host mounts, port forwarding or changes to your Docker context. The disposable owner (UID 1000) has Docker access but no sudo. The guest installs Bun, jq and the source release's systemd watcher templates. Only the rehearsal processes and guest watcher see the Git and API host overrides. For the portal test, a guest-only layer adds the temporary public CA to the source image. Its proxy answers only GitHub API connections locally. The mirror reads the manifest from the candidate commit. No production code selects a mirror or trusts that CA. Never run the guest scripts directly on an installation.
+
+The first pass creates a provisional version, manifest and simulated squash commit **inside the VM only**. A successful run is evidence for review, not approval. After review, repeat with the actual stamped tree and exact routes. Record the input SHA, tree, simulated main SHA, source tags, each result and any missing coverage. The simulated commit is not the eventual public commit. Verify the public tag and release separately.
+
+The runner tests a private (umask 077) build, then each source from main with an integrated worker and detached HEAD with a separate worker. It interrupts a build, upgrades, restores the previous version interactively and forces a health failure. It then calls the portal's authenticated Update now endpoint, checks stale approval rejection and verifies that the systemd watcher completes the approved update. This tests the API, not a browser click. Verify the remaining failure cases below separately. Do not list a route after a partial run, a failed recovery or a CLI-only rehearsal.
+
 `release/upgrade-paths.json` starts as `[]`. For an eligible target add an object with `from` and `to` set to exact stable tags and `layout` set to `stock-bind-v2`. Include only routes proven in a disposable Linux VM, not every version with compatible SQL. An older binary without this protocol needs the manual bridge. No automatic backport or implicit downgrade.
 
 1. Use full Git history and synthetic data only. Rehearse a new checkout and two installations on one isolated daemon: distinct projects, loopback ports, keys and databases, with an integrated worker on one and a split worker on the other. Include a foreign legacy container name. Record peer IDs, mounts, image IDs and database markers before and after.

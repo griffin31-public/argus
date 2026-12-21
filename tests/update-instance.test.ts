@@ -21,10 +21,21 @@ test("Compose scopes image aliases and both roles to a single project", () => {
   }
 });
 
+test("qualification registers cleanup before starting the guest", () => {
+  const script = readFileSync("tests/qualification/qualify.sh", "utf8");
+  const trap = script.indexOf("trap 'colima delete");
+  expect(trap).toBeGreaterThanOrEqual(0);
+  expect(trap).toBeLessThan(script.indexOf("colima start"));
+});
+
 test("CI builds and scans the image it boots without publishing it", () => {
   const ci = readFileSync(".github/workflows/ci.yml", "utf8");
   expect(ci).toContain("COMPOSE_PROJECT_NAME: ci");
   expect(ci).toContain("tags: argus-ci:local");
+  expect(ci).toContain("umask 077");
+  expect(ci).toContain('git archive HEAD | tar -xf - -C "$RUNNER_TEMP/argus-source"');
+  expect(ci).toContain("context: ${{ runner.temp }}/argus-source");
+  expect(ci).toContain("bash scripts/smoke.sh");
   expect(ci).toContain("image-ref: argus-ci:local");
   expect(ci).toContain("push: false");
   expect(ci.indexOf("Build Docker image")).toBeLessThan(ci.indexOf("Prepare with install.sh"));
@@ -146,11 +157,13 @@ test("two consumers cannot take the same request or replay it", async () => {
 
 test("fresh verification refuses foreign origin and unrelated main before setup", () => {
   const tag = "v" + JSON.parse(readFileSync("package.json", "utf8")).version;
-  for (const scenario of ["untrusted", "unreachable", "clean"]) {
+  for (const scenario of ["untrusted", "unreachable", "moved-tag", "clean"]) {
     const result = shell(`
     die(){ exit 19; }; bun(){ printf '%s' '{"tag":"${tag}","sha":"${"f".repeat(40)}"}'; }
     git(){ case "$1" in
-      rev-parse) echo '${"f".repeat(40)}' ;;
+      rev-parse)
+        if [[ "$3" == refs/tags/* && "${scenario}" == moved-tag ]]; then echo '${"a".repeat(40)}';
+        else echo '${"f".repeat(40)}'; fi ;;
       status) : ;;
       remote) echo '${scenario === "untrusted" ? "https://example.invalid/argus.git" : "https://github.com/griffin31-public/argus.git"}' ;;
       merge-base) ${scenario === "unreachable" ? "return 1" : "return 0"} ;;

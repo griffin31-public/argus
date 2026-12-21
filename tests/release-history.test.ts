@@ -1,4 +1,19 @@
 import { expect, test } from "bun:test";
+import { STABLE_TAG_RE } from "../src/services/update/releases";
+
+test("the published upgrade manifest only targets this stable release", async () => {
+  const { version } = await Bun.file("package.json").json();
+  const routes = await Bun.file("release/upgrade-paths.json").json();
+  expect(Array.isArray(routes)).toBe(true);
+  for (const route of routes) {
+    expect(Object.keys(route).sort()).toEqual(["from", "layout", "to"]);
+    expect(route.from).toMatch(STABLE_TAG_RE);
+    expect(route.to).toMatch(STABLE_TAG_RE);
+    expect(route.to).toBe(`v${version}`);
+    expect(route.layout).toBe("stock-bind-v2");
+  }
+});
+
 const history = [
   ["v0.5.0", "b83497dfcda633e49e8ed2a753ceb5c9b754a2f6", 21],
   ["v0.6.0", "5e0b20d239e2dc5872e3a7b8187c6ba666c396cd", 31],

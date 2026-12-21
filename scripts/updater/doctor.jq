@@ -1,4 +1,5 @@
 # This is a local observation, not approval to change the installation.
+def stable: (. // "") | test("^v[0-9]+[.][0-9]+[.][0-9]+$");
 def reason($condition;$name): if $condition then $name else empty end;
 [$rows[]|select(.service=="argus")] as $apps |
 [$rows[]|select(.service=="argus-worker")] as $workers |
@@ -17,7 +18,8 @@ $apps[0] as $web |
  reason($persistent|not;"backups"),
  reason(($key|not) or any($rows[];.key!="file" or .keyPath!=$config.keyFile);"key"),
  reason(($commit|test("^[a-f0-9]{40}$")|not) or any($rows[];.commit!=$commit or
-    (.branch!="HEAD" and .branch!="main") or ((.version//"")|test("^v[0-9]+[.][0-9]+[.][0-9]+$")|not) or .version!=$web.version);"metadata"),
+    (.branch!="HEAD" and .branch!="main" and .branch!=.version) or
+    (.version|stable|not) or .version!=$web.version);"metadata"),
  reason($config.pull!="never";"pull"),
  reason($registered!=true or $active!=true;"registration")] as $bad |
 {$mode,project:$config.project,serviceId:$web.id,workerId:$workers[0].id,imageId:$web.imageId,

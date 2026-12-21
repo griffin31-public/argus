@@ -5,6 +5,10 @@
 
 export const STABLE_TAG_RE = /^v(\d+)\.(\d+)\.(\d+)$/u;
 
+export function followsReleases(branch: string | null, version: string | null): boolean {
+  return branch === null || branch === "main" || branch === "HEAD" || (branch === version && STABLE_TAG_RE.test(branch));
+}
+
 const MAX_ITEM_CHARS = 240;
 const MAX_TOTAL_HIGHLIGHTS = 24;
 const MAX_NOTES_CHARS = 6000;
