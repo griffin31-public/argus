@@ -18,6 +18,7 @@ const listRoute = await import("../src/app/api/integrations/[provider]/webhooks/
 const itemRoute = await import("../src/app/api/integrations/[provider]/webhooks/[id]/route");
 const { auditDao } = await import("../src/db/dao/audit");
 const { requiredRole } = await import("../src/lib/auth/roles");
+const { VaultError } = await import("../src/lib/errors");
 import type { GraphTransport } from "../src/services/graph/client";
 import type { WebhookPayload, WebhookTarget } from "../src/services/dispatch/webhook";
 
@@ -203,5 +204,149 @@ describe("executor → webhook on suppression", () => {
     expect(exec.webhookDelivered).toBe(true);
     expect(captured).not.toBeNull();
     expect(captured!.fullHtml).toContain("Daily Interactive Sign-in Failures and Legacy Clients");
+  });
+
+  test("enabledTargets isolates decrypt failures per webhook while target() still throws", () => {
+    const intg = integrationsDao.upsert("m365", { status: "connected" });
+    const good = webhooksDao.create({
+      integrationId: intg.id,
+      name: "healthy-secret",
+      url: "https://example.com/good",
+      secret: "good-secret",
+    });
+    const bad = webhooksDao.create({
+      integrationId: intg.id,
+      name: "corrupt-secret",
+      url: "https://example.com/bad",
+      secret: "temp-secret",
+    });
+    try {
+      getRawDb().run("UPDATE webhooks SET secret = 'enc:v1:0000:0000:0000' WHERE id = ?", [bad.id]);
+      const targets = webhooksDao.enabledTargets();
+      const goodTarget = targets.find((t) => t.id === good.id);
+      const badTarget = targets.find((t) => t.id === bad.id);
+      expect(goodTarget?.secret).toBe("good-secret");
+      expect(goodTarget?.secretError).toBeUndefined();
+      expect(badTarget?.secret).toBeNull();
+      expect(badTarget?.secretError).toContain("Vault decryption failed");
+      expect(() => webhooksDao.target(webhooksDao.findById(bad.id)!)).toThrow(VaultError);
+    } finally {
+      webhooksDao.delete(good.id);
+      webhooksDao.delete(bad.id);
+    }
+  });
+
+  test("dispatchWebhooks skips targets with secretError and delivers healthy ones", async () => {
+    const called: string[] = [];
+    const results = await dispatchWebhooks(
+      [
+        {
+          id: "bad",
+          name: "bad",
+          url: "https://x/bad",
+          secret: null,
+          secretError: "Vault decryption failed — wrong master key or tampered data",
+          enabled: true,
+          includeFullHtml: false,
+        },
+        {
+          id: "good",
+          name: "good",
+          url: "https://x/good",
+          secret: "ok",
+          enabled: true,
+          includeFullHtml: false,
+        },
+      ],
+      {
+        executionId: "e",
+        jobId: "j",
+        jobName: "n",
+        suppressionReason: "r",
+        timestamp: "t",
+        recordsProcessed: 0,
+        baselineSnapshot: null,
+        metadata: {},
+      },
+      {
+        sleep: async () => {},
+        lookup: async () => ["52.1.2.3"],
+        fetchImpl: async (url) => {
+          called.push(String(url));
+          return new Response(null, { status: 200 });
+        },
+      },
+    );
+    expect(called).toEqual(["https://52.1.2.3/good"]);
+    expect(results.find((r) => r.webhookId === "bad")).toEqual({
+      webhookId: "bad",
+      status: "failed",
+      error: "Vault decryption failed — wrong master key or tampered data",
+    });
+    expect(results.find((r) => r.webhookId === "good")).toEqual({
+      webhookId: "good",
+      status: "success",
+    });
+  });
+
+  test("runJob degrades gracefully when a webhook secret cannot be decrypted", async () => {
+    const prevEnabled = getRawDb().query("SELECT id FROM webhooks WHERE enabled = 1").all() as Array<{ id: string }>;
+    for (const r of prevEnabled) webhooksDao.update(r.id, { enabled: false });
+
+    const intg = integrationsDao.upsert("m365", { status: "connected" });
+    const good = webhooksDao.create({
+      integrationId: intg.id,
+      name: "good-runjob",
+      url: "https://x/good",
+      secret: "ok",
+    });
+    const bad = webhooksDao.create({
+      integrationId: intg.id,
+      name: "bad-runjob",
+      url: "https://x/bad",
+      secret: "temp",
+    });
+    try {
+      getRawDb().run("UPDATE webhooks SET secret = 'enc:v1:0000:0000:0000' WHERE id = ?", [bad.id]);
+      const job = jobsDao.create({
+        name: "wh decrypt job",
+        reportType: "sign-in-anomalies",
+        scheduleType: "preset",
+        schedulePreset: "daily",
+        conditionalRules: { mode: "count_gt", threshold: 9999 },
+      });
+      const liveDispatch = (targets: WebhookTarget[], payload: WebhookPayload) =>
+        dispatchWebhooks(targets, payload, {
+          sleep: async () => {},
+          lookup: async () => ["52.1.2.3"],
+          fetchImpl: async () => new Response(null, { status: 200 }),
+        });
+
+      const mixed = await runJob(job, {
+        transport: transport([{ id: "1", userPrincipalName: "u@x", status: { errorCode: 1 } }]),
+        canSendEmail: true,
+        dispatchWebhooks: liveDispatch,
+      });
+      expect(mixed.status).toBe("suppressed");
+      expect(mixed.webhookDelivered).toBe(true);
+      expect(mixed.webhookError).toContain(bad.id);
+      expect(mixed.webhookError).toContain("Vault decryption failed");
+      expect(webhooksDao.findById(bad.id)?.lastDeliveryStatus).toBe("failed");
+      expect(webhooksDao.findById(good.id)?.lastDeliveryStatus).toBe("success");
+
+      webhooksDao.delete(good.id);
+      const onlyBad = await runJob(job, {
+        transport: transport([{ id: "1", userPrincipalName: "u@x", status: { errorCode: 1 } }]),
+        canSendEmail: true,
+        dispatchWebhooks: liveDispatch,
+      });
+      expect(onlyBad.status).toBe("suppressed");
+      expect(onlyBad.webhookDelivered).toBe(false);
+      expect(onlyBad.webhookError).toContain("Vault decryption failed");
+    } finally {
+      webhooksDao.delete(good.id);
+      webhooksDao.delete(bad.id);
+      for (const r of prevEnabled) webhooksDao.update(r.id, { enabled: true });
+    }
   });
 });

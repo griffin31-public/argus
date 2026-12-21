@@ -444,35 +444,37 @@ export async function runAutomationPolicy(
           }
         }
 
-        const hooks = found || failed ? webhooksDao.enabledTargets() : [];
-        if (hooks.length > 0) {
+        if (found || failed) {
           try {
-            const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;
-            const results = await dispatch(hooks, {
-              executionId: runRow.id,
-              jobId: policy.id,
-              jobName: policy.name,
-              suppressionReason: `automation:${effectiveMode}:${terminalStatus}`,
-              timestamp: now().toISOString(),
-              recordsProcessed: effectiveMode === "enforce" ? appliedCount : planResult.actions.length,
-              baselineSnapshot: null,
-              metadata: {
-                source: "automation",
-                automationType: policy.automationType,
-                status: terminalStatus,
-                mode: effectiveMode,
-                evaluated: planResult.evaluatedCount,
-                planned: planResult.actions.length,
-                applied: appliedCount,
-                failed: failedCount,
-                graphApiLatencyMs: totalLatencyMs,
-              },
-              fullHtml: rendered.html,
-            });
-            for (const r of results) webhooksDao.recordDelivery(r.webhookId, r.status);
-            const failures = results.filter((r) => r.status === "failed");
-            webhookDelivered = failures.length < results.length;
-            if (failures.length) webhookError = failures.map((f) => `${f.webhookId}: ${f.error}`).join("; ");
+            const hooks = webhooksDao.enabledTargets();
+            if (hooks.length > 0) {
+              const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;
+              const results = await dispatch(hooks, {
+                executionId: runRow.id,
+                jobId: policy.id,
+                jobName: policy.name,
+                suppressionReason: `automation:${effectiveMode}:${terminalStatus}`,
+                timestamp: now().toISOString(),
+                recordsProcessed: effectiveMode === "enforce" ? appliedCount : planResult.actions.length,
+                baselineSnapshot: null,
+                metadata: {
+                  source: "automation",
+                  automationType: policy.automationType,
+                  status: terminalStatus,
+                  mode: effectiveMode,
+                  evaluated: planResult.evaluatedCount,
+                  planned: planResult.actions.length,
+                  applied: appliedCount,
+                  failed: failedCount,
+                  graphApiLatencyMs: totalLatencyMs,
+                },
+                fullHtml: rendered.html,
+              });
+              for (const r of results) webhooksDao.recordDelivery(r.webhookId, r.status);
+              const failures = results.filter((r) => r.status === "failed");
+              webhookDelivered = failures.length < results.length;
+              if (failures.length) webhookError = failures.map((f) => `${f.webhookId}: ${f.error}`).join("; ");
+            }
           } catch (err) {
             webhookError = err instanceof Error ? err.message : String(err);
             log("warning", `Webhook dispatch failed (degraded): ${webhookError}`);

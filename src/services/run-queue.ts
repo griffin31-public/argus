@@ -7,10 +7,15 @@ import {
   AiProviderError,
   ArgusError,
   ConflictError,
+  DispatchError,
   ForbiddenError,
+  GraphApiError,
+  GraphAuthError,
   NotFoundError,
+  UnauthorizedError,
   UnavailableError,
   ValidationError,
+  VaultError,
   isRetryable,
 } from "@/lib/errors";
 import type { ExecutorDeps } from "@/services/executor";
@@ -171,12 +176,24 @@ function errorFor(item: RunQueueItem): Error {
   switch (item.errorCode) {
     case "ValidationError":
       return new ValidationError(message);
-    case "NotFoundError":
-      return new NotFoundError(message);
-    case "ConflictError":
-      return new ConflictError(message);
+    case "UnauthorizedError":
+      return new UnauthorizedError(message);
     case "ForbiddenError":
       return new ForbiddenError(message);
+    case "NotFoundError":
+      return new NotFoundError(message);
+    case "VaultError":
+      return new VaultError(message);
+    case "GraphAuthError":
+      return new GraphAuthError(message);
+    case "GraphApiError":
+      return new GraphApiError(message);
+    case "ConflictError":
+      return new ConflictError(message);
+    case "UnavailableError":
+      return new UnavailableError(message);
+    case "DispatchError":
+      return new DispatchError(message);
     case "AiProviderError":
       return new AiProviderError(message);
     default:

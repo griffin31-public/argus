@@ -10,6 +10,8 @@ export interface WebhookTarget {
   name: string;
   url: string;
   secret?: string | null;
+  /** Set when the stored secret could not be decrypted; dispatch fails this target without blocking others. */
+  secretError?: string;
   enabled: boolean;
   includeFullHtml: boolean;
 }
@@ -59,6 +61,9 @@ export async function dispatchWebhooks(
 
   return Promise.all(
     enabled.map(async (target): Promise<WebhookResult> => {
+      if (target.secretError) {
+        return { webhookId: target.id, status: "failed", error: target.secretError };
+      }
       const body = JSON.stringify({
         ...payload,
         fullHtml: target.includeFullHtml ? payload.fullHtml : undefined,

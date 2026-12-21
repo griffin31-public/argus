@@ -83,7 +83,26 @@ export const webhooksDao = {
 
   /** All enabled webhooks across integrations, as dispatcher targets. */
   enabledTargets(): WebhookTarget[] {
-    return getDb().select().from(webhooks).where(eq(webhooks.enabled, true)).all().map((w) => this.target(w));
+    return getDb()
+      .select()
+      .from(webhooks)
+      .where(eq(webhooks.enabled, true))
+      .all()
+      .map((w): WebhookTarget => {
+        try {
+          return this.target(w);
+        } catch (err) {
+          return {
+            id: w.id,
+            name: w.name,
+            url: w.url,
+            secret: null,
+            secretError: err instanceof Error ? err.message : String(err),
+            enabled: w.enabled,
+            includeFullHtml: w.includeFullHtml,
+          };
+        }
+      });
   },
 
   /** Encrypt secrets saved in plain text by older versions. */

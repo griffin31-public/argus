@@ -42,12 +42,16 @@ export type RunHandlers = Record<RunQueueItem["kind"], RunHandler>;
 
 /** Production handlers. Imported lazily so the worker loads the AI SDK only when an investigation runs. */
 export const liveHandlers: RunHandlers = {
-  async job(item) {
+  async job(item, onResult) {
     const job = jobsDao.findById(item.targetId);
     if (!job) throw new NotFoundError(`Job ${item.targetId} no longer exists`);
     const { runJob } = await import("@/services/executor");
     const p = item.payload as unknown as JobRunPayload;
-    const execution = await runJob(job, { trigger: p.trigger, deliver: p.deliver });
+    const execution = await runJob(job, {
+      trigger: p.trigger,
+      deliver: p.deliver,
+      onStarted: (e) => onResult(e.id),
+    });
     return execution.id;
   },
   async automation(item, _onResult, enforceLease) {

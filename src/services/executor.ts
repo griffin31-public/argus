@@ -51,6 +51,8 @@ export interface ExecutorDeps {
   dispatchWebhooks?: (targets: WebhookTarget[], payload: import("@/services/dispatch/webhook").WebhookPayload) => Promise<WebhookResult[]>;
   /** Override who gets the email (tests); defaults to the alerts covering the job. */
   resolveRecipients?: typeof alertRecipients;
+  /** Called once the execution row is persisted (before Graph fetch/delivery), so the run queue records it and never replays a started report. */
+  onStarted?: (execution: Execution) => void;
 }
 
 /**
@@ -73,6 +75,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     // Until finalize says otherwise; reconcileInterrupted() keys off endedAt = null.
     deliveryStatus: "not_attempted",
   });
+  deps.onStarted?.(execution);
   let deliveryAttempted = false;
   // Buffer log lines and flush them in a single transaction at finalize (AC-DB3):
   // a run emits ~8–10 lines; one commit instead of one per line.
@@ -346,29 +349,31 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     // Suppressed by the condition or a mute → notify configured webhooks (non-critical; PRD §4.4).
     let webhookDelivered = false;
     let webhookError: string | null = null;
-    const targets = decision.send ? [] : webhooksDao.enabledTargets();
-    if (targets.length > 0) {
+    if (!decision.send) {
       try {
-        const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;
-        const results = await dispatch(targets, {
-          executionId: execution.id,
-          jobId: job.id,
-          jobName: job.name,
-          suppressionReason: decision.reason,
-          timestamp: now().toISOString(),
-          recordsProcessed: summary.count,
-          baselineSnapshot,
-          metadata: { graphApiLatencyMs: latencyMs, reportType: job.reportType },
-          fullHtml: html,
-        });
-        for (const r of results) webhooksDao.recordDelivery(r.webhookId, r.status);
-        const failures = results.filter((r) => r.status === "failed");
-        webhookDelivered = failures.length < results.length;
-        if (failures.length) {
-          webhookError = failures.map((f) => `${f.webhookId}: ${f.error}`).join("; ");
-          log("warning", `${failures.length}/${results.length} webhook(s) failed`);
-        } else {
-          log("info", `Delivered to ${results.length} webhook(s)`);
+        const targets = webhooksDao.enabledTargets();
+        if (targets.length > 0) {
+          const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;
+          const results = await dispatch(targets, {
+            executionId: execution.id,
+            jobId: job.id,
+            jobName: job.name,
+            suppressionReason: decision.reason,
+            timestamp: now().toISOString(),
+            recordsProcessed: summary.count,
+            baselineSnapshot,
+            metadata: { graphApiLatencyMs: latencyMs, reportType: job.reportType },
+            fullHtml: html,
+          });
+          for (const r of results) webhooksDao.recordDelivery(r.webhookId, r.status);
+          const failures = results.filter((r) => r.status === "failed");
+          webhookDelivered = failures.length < results.length;
+          if (failures.length) {
+            webhookError = failures.map((f) => `${f.webhookId}: ${f.error}`).join("; ");
+            log("warning", `${failures.length}/${results.length} webhook(s) failed`);
+          } else {
+            log("info", `Delivered to ${results.length} webhook(s)`);
+          }
         }
       } catch (err) {
         webhookError = errMsg(err);
