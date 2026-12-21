@@ -21,7 +21,10 @@ const { SESSION_COOKIE, SESSION_TTL_MS, createSessionToken, readSession, deriveA
 const accounts = await import("../src/services/auth/accounts");
 const users = await import("../src/services/auth/users");
 const { sessionCutoff } = await import("../src/services/auth/identity");
+const { isAuthenticatedRequest } = await import("../src/services/auth/api-tokens");
 const { proxy } = await import("../src/proxy");
+const healthRoute = await import("../src/app/api/health/route");
+const logoutRoute = await import("../src/app/api/auth/logout/route");
 const passwordRoute = await import("../src/app/api/auth/password/route");
 const revokeSelfRoute = await import("../src/app/api/auth/sessions/revoke/route");
 const revokeUserRoute = await import("../src/app/api/users/[id]/sessions/revoke/route");
@@ -219,5 +222,59 @@ describe("admin actions", () => {
     const token = await sessionToken("ivy");
     await accounts.resetPassword("ivy", "recovered password!");
     expect((await viaProxy(token)).status).toBe(401);
+  });
+});
+
+describe("isAuthenticatedRequest and /api/health revocation checks", () => {
+  const healthReq = (cookie?: string, bearer?: string) =>
+    new Request("http://localhost:8100/api/health", {
+      headers: {
+        ...(cookie ? { cookie: `${SESSION_COOKIE}=${cookie}` } : {}),
+        ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
+      },
+    });
+
+  test("logged-out, revoked, disabled, and deleted sessions do not receive /api/health telemetry", async () => {
+    const user = await seasoned("maya", "viewer");
+    const token = await sessionToken("maya");
+
+    expect(await isAuthenticatedRequest(healthReq(token))).toBe(true);
+    const full = (await (await healthRoute.GET(healthReq(token))).json()).data;
+    expect(full.db).toBeDefined();
+    expect(full.vault).toBeDefined();
+
+    // Logged out via POST /api/auth/logout: cookie is ended server-side.
+    await logoutRoute.POST(
+      new Request("http://localhost:8100/api/auth/logout", {
+        method: "POST",
+        headers: { cookie: `${SESSION_COOKIE}=${encodeURIComponent(token)}` },
+      }),
+    );
+    expect(await isAuthenticatedRequest(healthReq(token))).toBe(false);
+    const afterLogout = (await (await healthRoute.GET(healthReq(token))).json()).data;
+    expect(afterLogout.status).toBe("healthy");
+    expect(afterLogout.db).toBeUndefined();
+    expect(afterLogout.vault).toBeUndefined();
+
+    // Session revoked via sessionsRevokedAt.
+    const older = await sessionToken("maya", 5 * 60_000);
+    usersDao.revokeSessions(user.id, new Date(Date.now() - 60_000).toISOString());
+    expect(await isAuthenticatedRequest(healthReq(older))).toBe(false);
+
+    // Disabled user account.
+    const fresh = await sessionToken("maya", 0);
+    expect(await isAuthenticatedRequest(healthReq(fresh))).toBe(true);
+    usersDao.update(user.id, { disabledAt: new Date().toISOString() });
+    expect(await isAuthenticatedRequest(healthReq(fresh))).toBe(false);
+    const afterDisable = (await (await healthRoute.GET(healthReq(fresh))).json()).data;
+    expect(afterDisable.db).toBeUndefined();
+
+    // Non-existent user session cookie.
+    const ghost = await sessionToken("ghost-user");
+    expect(await isAuthenticatedRequest(healthReq(ghost))).toBe(false);
+
+    // Machine access key still authenticates.
+    const key = await deriveAccessKey(MASTER);
+    expect(await isAuthenticatedRequest(healthReq(undefined, key))).toBe(true);
   });
 });

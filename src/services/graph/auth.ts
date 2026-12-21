@@ -78,7 +78,7 @@ const AADSTS_HINTS: Array<[string, string]> = [
   ["700027", "Certificate mismatch — public key on Entra App Registration does not match the vault private key."],
 ];
 
-async function buildTokenError(res: Response): Promise<GraphApiError> {
+export async function buildTokenError(res: Response, label?: string): Promise<GraphApiError> {
   const headerReqId = res.headers.get("x-ms-request-id") ?? undefined;
   const body = (await res.json().catch(() => null)) as {
     error?: string;
@@ -93,11 +93,12 @@ async function buildTokenError(res: Response): Promise<GraphApiError> {
     body?.error_codes?.some((c) => String(c) === code) || body?.error_description?.includes(`AADSTS${code}`),
   );
   const firstLine = body?.error_description?.split(/\r?\n/)[0]?.trim();
+  const prefix = label ? `${label} ` : "";
   const message = codeMatch
-    ? `${codeMatch[1]} (${firstLine ?? `HTTP ${res.status}`})`
+    ? `${prefix}${codeMatch[1]} (${firstLine ?? `HTTP ${res.status}`})`
     : firstLine
-      ? `Entra token request failed (${res.status}): ${firstLine}`
-      : `Token endpoint returned ${res.status}`;
+      ? `${prefix}Entra token request failed (${res.status}): ${firstLine}`
+      : `${prefix}Token endpoint returned ${res.status}`;
 
   const err = new GraphApiError(message, { graphStatus: res.status, requestId });
   const retryAfterSec = Number(res.headers.get("retry-after"));

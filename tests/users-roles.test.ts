@@ -54,6 +54,9 @@ describe("role policy table", () => {
     expect(requiredRole("GET", "/api/backup")).toBe("admin");
     expect(requiredRole("GET", "/api/integrations/microsoft365/authorize")).toBe("admin");
     expect(requiredRole("GET", "/api/integrations/microsoft365/consent-url")).toBe("admin");
+    expect(requiredRole("GET", "/api/integrations/microsoft365/mailboxes")).toBe("admin");
+    expect(requiredRole("GET", "/api/integrations/microsoft365/audit")).toBe("admin");
+    expect(requiredRole("GET", "/api/integrations/microsoft365-automation/audit")).toBe("admin");
     expect(requiredRole("GET", "/api/integrations")).toBe("viewer");
     expect(requiredRole("PUT", "/api/settings")).toBe("admin");
     expect(requiredRole("POST", "/api/automations/actions/a1/rollback")).toBe("admin");
@@ -85,8 +88,12 @@ describe("proxy role enforcement", () => {
     await local("vera", "viewer");
     expect((await asUser("vera", "/api/vault", "PUT")).status).toBe(403);
     expect((await asUser("vera", "/api/users")).status).toBe(403);
+    expect((await asUser("vera", "/api/integrations/microsoft365/mailboxes")).status).toBe(403);
+    expect((await asUser("vera", "/api/integrations/microsoft365/audit")).status).toBe(403);
     await local("ada", "admin");
     expect((await asUser("ada", "/api/jobs", "POST")).headers.get("x-middleware-next")).toBe("1");
+    expect((await asUser("ada", "/api/integrations/microsoft365/mailboxes")).headers.get("x-middleware-next")).toBe("1");
+    expect((await asUser("ada", "/api/integrations/microsoft365/audit")).headers.get("x-middleware-next")).toBe("1");
   });
 
   test("admin passes; client-sent identity/role headers are replaced", async () => {
