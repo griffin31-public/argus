@@ -2,6 +2,8 @@ import { describe, test, expect } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { bumpVersion, extractReleaseSection, stampChangelog } from "../scripts/lib/changelog";
+import { upgradeNotesFromBody } from "../src/services/update/releases";
+import { upgradeNotesFromPatch } from "../src/services/update/release-source";
 
 const SAMPLE_CHANGELOG = `# Changelog
 
@@ -50,6 +52,13 @@ describe("release changelog helpers", () => {
     });
     expect(proc.exitCode).toBe(0);
     const out = proc.stdout.toString();
+    if (version === "0.9.1") {
+      const notice = "Installations on v0.8.1 or v0.9.0 can use Update now.";
+      const patch = out.split("\n").map((line) => "+" + line).join("\n");
+      expect(out).toContain("### Upgrading");
+      expect(upgradeNotesFromBody(out)).toContain(notice);
+      expect(upgradeNotesFromPatch(patch)).toEqual(upgradeNotesFromBody(out));
+    }
     expect(out).toContain("./install.sh doctor");
     expect(out).toContain("manual bridge");
     expect(out).toContain("local build");
@@ -77,6 +86,43 @@ function releaseFixture() {
   const call = (...args: string[]) => run(process.execPath, "--no-env-file", resolve("scripts/release.ts"), ...args);
   return { cwd, git, call };
 }
+test("the manual bridge command prints the complete installation section", () => {
+  const guide = readFileSync("INSTALL.md", "utf8");
+  const start = guide.indexOf("\n## Manual bridge\n");
+  const end = guide.indexOf("\n## Where the data lives\n");
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  const command = readFileSync("src/components/update-panel.tsx", "utf8")
+    .match(/"manual-bridge": "(sed -n [^"]+)"/u)?.[1];
+  expect(command).toBe("sed -n '/^## Manual bridge$/,/^## Where the data lives$/p' INSTALL.md");
+  const result = Bun.spawnSync(["sed", "-n", "/^## Manual bridge$/,/^## Where the data lives$/p", "INSTALL.md"]);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout.toString()).toBe(guide.slice(start + 1, end) + "\n## Where the data lives\n");
+});
+
+test("release notes pin repository links to the requested tag", () => {
+  const { cwd } = releaseFixture();
+  writeFileSync(resolve(cwd, "CHANGELOG.md"), [
+    "## [0.7.0] — 2026-12-01", "",
+    "[bridge](INSTALL.md#manual-bridge) [guide](./docs/INDEX.md) [external](https://example.org) [local](#notes)",
+    '[x](docs/INDEX.md "Guide") [space](<docs/a b.md>) [guide][ref]',
+    '[ref]: <INSTALL.md#install> "Install"',
+    '[plain]: docs/INDEX.md',
+    '[outside]: https://example.org',
+  ].join("\n"));
+  const result = Bun.spawnSync([process.execPath, resolve("scripts/release-notes.ts"), "v0.7.0"], { cwd });
+  expect(result.exitCode).toBe(0);
+  const root = "https://github.com/griffin31-public/argus/blob/v0.7.0/";
+  const notes = result.stdout.toString();
+  expect(notes).toContain(`[x](${root}docs/INDEX.md "Guide") [space](<${root}docs/a%20b.md>) [guide][ref]`);
+  expect(notes).toContain(`[ref]: <${root}INSTALL.md#install> "Install"`);
+  expect(notes).toContain(`[plain]: ${root}docs/INDEX.md`);
+  expect(notes).toContain("[outside]: https://example.org");
+  expect(result.stdout.toString()).toContain(
+    `[bridge](${root}INSTALL.md#manual-bridge) [guide](${root}docs/INDEX.md) [external](https://example.org) [local](#notes)`,
+  );
+});
+
 test("prepare only edits the version and changelog", () => {
   const { git, call } = releaseFixture(),
     before = git("rev-parse", "HEAD");

@@ -25,6 +25,13 @@ concurrency:
 jobs:
   guard:
     name: Contribution guard
+    # A release promotion (dev -> main from this repository) carries every
+    # change already checked on its way into dev, so the guard has nothing to
+    # judge there. A fork's branch named dev doesn't match the repository check.
+    if: >-
+      !(github.event.pull_request.base.ref == 'main' &&
+        github.event.pull_request.head.ref == 'dev' &&
+        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout base branch

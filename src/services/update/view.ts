@@ -1,3 +1,4 @@
+import { followsReleases } from "./releases";
 import type { UpdateCheckResult } from "@/db/schema";
 import { buildInfo, type BuildInfo } from "./build-info";
 import { lastUpdateCheck, updateCheckAllowed, updateCheckEnabled } from "./check";
@@ -37,11 +38,6 @@ export interface UpdateView {
   requested?: boolean;
   canUpdate?: boolean;
   block?: UpdateBlock;
-}
-
-/** Branches that update from main: main itself, or a detached checkout of a release on main. */
-function followsMain(branch: string | null): boolean {
-  return branch === null || branch === "main" || branch === "HEAD";
 }
 
 export function updateView(isAdmin: boolean): UpdateView {
@@ -89,7 +85,7 @@ export function blockReason(v: {
   if (v.last.state === "unreachable") return "unreachable";
   if (v.last.state === "incomplete") return "incomplete";
   if (v.last.truncated) return "truncated";
-  if (!followsMain(v.build.branch)) return "branch";
+  if (!followsReleases(v.build.branch, v.build.version)) return "branch";
   if (!v.updater.installed) return "no-updater";
   return undefined;
 }

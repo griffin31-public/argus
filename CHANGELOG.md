@@ -6,6 +6,22 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.1] — 2026-12-21
+
+### Upgrading
+
+**Upgrading from a supported installation:** Back up your database and master key first.
+
+- Installations on v0.8.1 or v0.9.0 can use Update now.
+- The server must follow main or a detached release tag and have the updater enabled.
+
+### Fixed
+
+- Updates no longer fail and roll back on servers where new files are private by default.
+- Installations checked out at a release tag are no longer treated as a custom branch.
+- The update panel explains why an update is unavailable and shows the commands to run on the server.
+- Links in GitHub release notes now open the instructions for that release.
+
 ## [0.9.0] — 2026-12-20
 
 ### Added
