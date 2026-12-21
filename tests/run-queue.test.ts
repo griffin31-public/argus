@@ -14,8 +14,22 @@ const { jobsDao } = await import("../src/db/dao/jobs");
 const { automationPoliciesDao } = await import("../src/db/dao/automations");
 const { executionsDao } = await import("../src/db/dao/executions");
 const rq = await import("../src/services/run-queue");
-const { createWorker, tick } = await import("../src/services/worker");
-const { NotFoundError, UnavailableError, ValidationError } = await import("../src/lib/errors");
+const { createWorker, liveHandlers, tick } = await import("../src/services/worker");
+const { __setGraphClientForTests, resetGraphClient } = await import("../src/services/graph/client");
+const {
+  AiProviderError,
+  ArgusError,
+  ConflictError,
+  DispatchError,
+  ForbiddenError,
+  GraphApiError,
+  GraphAuthError,
+  NotFoundError,
+  UnauthorizedError,
+  UnavailableError,
+  ValidationError,
+  VaultError,
+} = await import("../src/lib/errors");
 const { runMigrations } = await import("../src/db/migrate");
 const { closeDb, getRawDb } = await import("../src/db/client");
 import type { RunQueueItem } from "../src/db/schema";
@@ -122,6 +136,59 @@ describe("run_queue table", () => {
     expect(r.requeued).toHaveLength(0);
     expect(r.failed.map((f) => f.id)).toEqual([item.id]);
     expect(runQueueDao.findById(item.id)?.lastError).toContain("check whether the email arrived");
+  });
+
+  test("liveHandlers.job records execution id via onStarted so a crashed report is never replayed", async () => {
+    const job = jobsDao.create({
+      name: "Crash replay guard",
+      reportType: "sign-in-anomalies",
+      scheduleType: "preset",
+      schedulePreset: "daily",
+    });
+    let markGraphStarted!: () => void;
+    const graphStarted = new Promise<void>((resolve) => {
+      markGraphStarted = resolve;
+    });
+    let releaseGraph!: () => void;
+    const graphHold = new Promise<void>((resolve) => {
+      releaseGraph = resolve;
+    });
+    __setGraphClientForTests({
+      api: () => ({
+        version() {
+          return this;
+        },
+        async get() {
+          markGraphStarted();
+          await graphHold;
+          return { value: [] };
+        },
+      }),
+    });
+    const w = createWorker(liveHandlers);
+    const item = rq.enqueueJobRun(job.id, { trigger: "scheduled", deliver: false })!;
+    try {
+      await tick(w);
+      await graphStarted;
+
+      const inFlight = runQueueDao.findById(item.id)!;
+      expect(inFlight.status).toBe("running");
+      expect(inFlight.resultId).toBeTruthy();
+      expect(inFlight.maxAttempts).toBe(1);
+      expect(executionsDao.findById(inFlight.resultId!)).toBeDefined();
+
+      const recovered = runQueueDao.recoverExpired(new Date(Date.now() + LEASE + 5_000));
+      expect(recovered.requeued).toHaveLength(0);
+      expect(recovered.failed.map((f) => f.id)).toEqual([item.id]);
+      const failed = runQueueDao.findById(item.id)!;
+      expect(failed.status).toBe("failed");
+      expect(failed.lastError).toContain("check whether the email arrived");
+    } finally {
+      releaseGraph();
+      await settle(w);
+      resetGraphClient();
+    }
+    expect(runQueueDao.findById(item.id)?.status).toBe("failed");
   });
 
   test("a renewed lease is not recovered", () => {
@@ -329,6 +396,57 @@ describe("enqueue and wait", () => {
     runQueueDao.claim({ owner: "w", leaseMs: LEASE, caps });
     runQueueDao.fail(item.id, { owner: "w", attempt: 1 }, { error: "AI investigations are turned off.", errorCode: "ValidationError", retryable: false, backoffMs: 0 });
     await expect(rq.waitForRun(item.id, { until: "result" })).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  test("waitForRun maps all 11 ArgusError subclasses and falls back to plain Error", async () => {
+    const samples: Array<[new (message: string) => InstanceType<typeof ArgusError>, InstanceType<typeof ArgusError>]> = [
+      [ValidationError, new ValidationError("bad input")],
+      [UnauthorizedError, new UnauthorizedError("not signed in")],
+      [ForbiddenError, new ForbiddenError("role denied")],
+      [NotFoundError, new NotFoundError("missing row")],
+      [VaultError, new VaultError("vault locked")],
+      [GraphAuthError, new GraphAuthError("bad creds")],
+      [GraphApiError, new GraphApiError("graph down")],
+      [ConflictError, new ConflictError("already exists")],
+      [UnavailableError, new UnavailableError("worker offline")],
+      [DispatchError, new DispatchError("smtp failed")],
+      [AiProviderError, new AiProviderError("model error")],
+    ];
+    for (const [Cls, sample] of samples) {
+      const item = runQueueDao.enqueue({ kind: "job", targetId: `err-${sample.code}` })!;
+      const claimed = runQueueDao.claim({ owner: "w", leaseMs: LEASE, caps })!;
+      runQueueDao.fail(
+        item.id,
+        { owner: "w", attempt: claimed.attempts },
+        { error: sample.message, errorCode: sample.code, retryable: false, backoffMs: 0 },
+      );
+      try {
+        await rq.waitForRun(item.id, { until: "done" });
+        expect.unreachable(`Expected ${sample.code} to be thrown`);
+      } catch (err) {
+        expect(err).toBeInstanceOf(Cls);
+        const typed = err as InstanceType<typeof ArgusError>;
+        expect(typed.code).toBe(sample.code);
+        expect(typed.status).toBe(sample.status);
+        expect(typed.message).toBe(sample.message);
+      }
+    }
+
+    const unknownItem = runQueueDao.enqueue({ kind: "job", targetId: "err-unknown" })!;
+    const claimed = runQueueDao.claim({ owner: "w", leaseMs: LEASE, caps })!;
+    runQueueDao.fail(
+      unknownItem.id,
+      { owner: "w", attempt: claimed.attempts },
+      { error: "mystery failure", errorCode: "SomethingElse", retryable: false, backoffMs: 0 },
+    );
+    try {
+      await rq.waitForRun(unknownItem.id, { until: "done" });
+      expect.unreachable("Expected plain Error to be thrown");
+    } catch (err) {
+      expect(err).toBeInstanceOf(Error);
+      expect(err).not.toBeInstanceOf(ArgusError);
+      expect((err as Error).message).toBe("mystery failure");
+    }
   });
 
   test("a web-only process without a live worker says so instead of hanging", async () => {
