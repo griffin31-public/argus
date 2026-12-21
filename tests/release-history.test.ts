@@ -21,6 +21,9 @@ const history = [
   ["v0.6.3", "bd2b449c43b6bc31df9c933b50f6df952cf41f6b", 32],
   ["v0.7.0", "dcbedaa8ce994b18449929b83f4b6b7436cbaa27", 40],
   ["v0.7.1", "432d90cf87a20354953a14ed9b7ea335f5da8935", 40],
+  ["v0.8.0", "cf3135751dd8f54ab379d52ff8c2641bd862a58f", 41],
+  ["v0.8.1", "dc0331ee56611167f59f3f264a71604864768c88", 41],
+  ["v0.9.0", "4855c90cbbfa3069c6bf7da47f6ee79c1ea3f679", 44],
 ] as const;
 function git(...a: string[]) {
   const p = Bun.spawnSync(["git", ...a]);
