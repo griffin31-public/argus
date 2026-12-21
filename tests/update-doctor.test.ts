@@ -129,14 +129,20 @@ jq -er --arg k "$key" 'if has($k) then .[$k] // empty else error("unexpected") e
   return { doctor, root, home, unit, replies, web, config, rows, calls };
 }
 
-for (const branch of ["v0.8.1", "v0.9.0", "dev", "v0.9.0-rc.1"]) {
-  test(`doctor checks release tracking for ${branch} on both update paths`, () => {
+for (const [branch, version, allowed] of [
+  ["v0.8.1", "v0.8.1", true],
+  ["v0.9.0", "v0.9.0", true],
+  ["v0.9.0", "v0.8.1", false],
+  ["dev", "v0.9.0", false],
+  ["v0.9.0-rc.1", "v0.9.0", false],
+] as const) {
+  test(`doctor checks ${branch} running ${version} on both update paths`, () => {
     const { web, doctor } = fixture();
     web.Config.Env[2] = `ARGUS_BRANCH=${branch}`;
-    const allowed = branch === "v0.8.1" || branch === "v0.9.0";
-    if (allowed) web.Config.Env[3] = `ARGUS_VERSION=${branch}`;
+    web.Config.Env[3] = `ARGUS_VERSION=${version}`;
     const result = doctor();
     expect(result.code).toBe(allowed ? 0 : 2);
+    if (!allowed) expect(JSON.parse(result.stdout).blockers).toContain("metadata");
     expect(JSON.parse(result.stdout)).toMatchObject({ cliEligible: allowed, eligible: allowed });
   });
 }

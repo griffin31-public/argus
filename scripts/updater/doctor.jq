@@ -18,7 +18,7 @@ $apps[0] as $web |
  reason($persistent|not;"backups"),
  reason(($key|not) or any($rows[];.key!="file" or .keyPath!=$config.keyFile);"key"),
  reason(($commit|test("^[a-f0-9]{40}$")|not) or any($rows[];.commit!=$commit or
-    (.branch!="HEAD" and .branch!="main" and (.branch|stable|not)) or
+    (.branch!="HEAD" and .branch!="main" and .branch!=.version) or
     (.version|stable|not) or .version!=$web.version);"metadata"),
  reason($config.pull!="never";"pull"),
  reason($registered!=true or $active!=true;"registration")] as $bad |

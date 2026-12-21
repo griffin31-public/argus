@@ -381,7 +381,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   const latestDateLabel = formatBuildDate(last?.latestDate);
   const headerVersion = available && last?.latestVersion ? last.latestVersion : view.build.version;
   const headerDate = available ? latestDateLabel : ranDate;
-  const tracksLabel = followsReleases(view.build.branch) ? "Stable releases" : view.build.branch;
+  const tracksLabel = followsReleases(view.build.branch, view.build.version) ? "Stable releases" : view.build.branch;
   const migrations = last?.migrations ?? 0;
   const migrationSummary =
     migrations === 0
@@ -579,7 +579,7 @@ function StateSummary({ view }: { view: UpdateView }) {
     custom: "This server runs a changed copy of Argus, so it won't update itself. Run this on your server:",
     branch: `This server runs from your own branch (${view.build.branch}), so Argus won't update it. Run this on your server:`,
     "manual-bridge": "This update can't be installed from Argus. Run this on your server:",
-    "request-stale": "The update didn't start because the server isn't answering. Run this on your server:",
+    "request-stale": "The update request expired or isn't valid. Run this on your server to check:",
     "no-updater": "Argus can't update itself yet. Set up updates once by running this on your server:",
     incomplete: "Release history is incomplete. Check again before updating.",
     unreachable: `${view.check?.last?.error ?? "Couldn't reach GitHub"}. Argus tries again at the next check.`,
@@ -590,9 +590,9 @@ function StateSummary({ view }: { view: UpdateView }) {
   const commands: Record<string, string> = {
     "manual-bridge": "sed -n '/^## Manual bridge$/,/^## Where the data lives$/p' INSTALL.md",
     "no-updater": "./install.sh updater on",
-    branch: COMMAND,
+    branch: "./install.sh doctor",
     custom: "./install.sh doctor",
-    "request-stale": COMMAND,
+    "request-stale": "./install.sh doctor",
   };
   const msg = view.block && text[view.block];
   const command = view.block && commands[view.block];

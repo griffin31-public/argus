@@ -19,7 +19,7 @@ previous=$(git rev-parse "refs/tags/$1^{commit}")
 for tag in "$@"; do
   git merge-base --is-ancestor "refs/tags/$tag^{commit}" "$previous"
   mkdir "$lab/notes-$tag"
-  git archive "$tag" package.json CHANGELOG.md scripts | tar xf - -C "$lab/notes-$tag"
+  git archive "$tag" package.json CHANGELOG.md scripts src/services/update | tar xf - -C "$lab/notes-$tag"
   (cd "$lab/notes-$tag"; bun run scripts/release-notes.ts "$tag") > "$lab/$tag.md"
 done
 # A squash promotion creates a new commit with main as its parent. Never

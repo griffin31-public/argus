@@ -8,7 +8,7 @@ All notable changes to Argus are documented here. Format follows
 
 ### Fixed
 
-- Argus can start after an update even when the installer creates files that only their owner can read.
+- Updates no longer fail and roll back on servers where new files are private by default.
 - The update panel explains why an update is unavailable and shows the commands to run on the server.
 - Links in GitHub release notes now open the instructions for that release.
 

@@ -5,8 +5,8 @@
 
 export const STABLE_TAG_RE = /^v(\d+)\.(\d+)\.(\d+)$/u;
 
-export function followsReleases(branch: string | null): boolean {
-  return branch === null || branch === "main" || branch === "HEAD" || STABLE_TAG_RE.test(branch);
+export function followsReleases(branch: string | null, version: string | null): boolean {
+  return branch === null || branch === "main" || branch === "HEAD" || (branch === version && STABLE_TAG_RE.test(branch));
 }
 
 const MAX_ITEM_CHARS = 240;

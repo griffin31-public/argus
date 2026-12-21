@@ -85,7 +85,7 @@ export function blockReason(v: {
   if (v.last.state === "unreachable") return "unreachable";
   if (v.last.state === "incomplete") return "incomplete";
   if (v.last.truncated) return "truncated";
-  if (!followsReleases(v.build.branch)) return "branch";
+  if (!followsReleases(v.build.branch, v.build.version)) return "branch";
   if (!v.updater.installed) return "no-updater";
   return undefined;
 }

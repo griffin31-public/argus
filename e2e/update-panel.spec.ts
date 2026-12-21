@@ -209,8 +209,8 @@ test("clicking Update now when GitHub says up-to-date clears the error banner in
 
 for (const [block, text, command] of [
   ["manual-bridge", "This update can't be installed from Argus.", "Manual bridge"],
-  ["request-stale", "The update didn't start because the server isn't answering.", "./install.sh update"],
-  ["branch", "This server runs from your own branch (dev)", "./install.sh update"],
+  ["request-stale", "The update request expired or isn't valid.", "./install.sh doctor"],
+  ["branch", "This server runs from your own branch (dev)", "./install.sh doctor"],
   ["custom", "This server runs a changed copy of Argus", "./install.sh doctor"],
   ["no-updater", "Argus can't update itself yet.", "./install.sh updater on"],
   ["truncated", "upgrade notes are incomplete"],

@@ -11,9 +11,9 @@ vm(){ colima ssh -p "$profile" -- "$@"; }
 refs=()
 for tag in "$@"; do refs+=("refs/tags/$tag"); done
 git bundle create "$scratch/source.bundle" HEAD "${refs[@]}"
+trap 'colima delete -p "$profile" --force --data; rm -f "$scratch/source.bundle"; rmdir "$scratch"' EXIT
 colima start -p "$profile" --activate=false --mount none --port-forwarder none \
   --ssh-agent=false --ssh-config=false --cpu 4 --memory 6 --disk 32
-trap 'colima delete -p "$profile" --force --data; rm -f "$scratch/source.bundle"; rmdir "$scratch"' EXIT
 [[ $(vm hostname) == "colima-$profile" ]]
 vm bash -ec 'test -z "$(docker ps -aq)"; if getent passwd 1000; then exit 1; fi
 sudo useradd -m -u 1000 -U -G docker qa
