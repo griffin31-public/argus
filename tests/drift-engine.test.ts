@@ -115,20 +115,27 @@ describe("drift baseline & sync engine", () => {
   });
 
   test("syncPackTcmDrifts ingests TCM drifts with audit attribution and acceptDriftIntoBaseline creates v2 + patches monitor", async () => {
-    const syncRes = await syncPackTcmDrifts("identity-core", {
+    const sync = (
+      id: string,
+      current: boolean,
+      reportedAt: string | null = "2026-12-15T11:00:00Z",
+      order?: "first" | "last",
+    ) => syncPackTcmDrifts("identity-core", {
       transport: {
         get: async <T>() => ({
           value: [
             {
-              id: "td-1",
+              id,
               monitorId: "mon-1",
               resourceType: "microsoft.entra.securitydefaults",
               baselineResourceDisplayName: "AADSecurityDefaults",
-              firstReportedDateTime: "2026-12-15T11:00:00Z",
+              firstReportedDateTime: reportedAt,
               status: "active",
               resourceInstanceIdentifier: { IsSingleInstance: "Yes" },
               driftedProperties: [
-                { propertyName: "IsEnabled", desiredValue: true, currentValue: false },
+                ...(order === "first" ? [{ propertyName: "Description", desiredValue: "before", currentValue: "after" }] : []),
+                { propertyName: "IsEnabled", desiredValue: !current, currentValue: current },
+                ...(order === "last" ? [{ propertyName: "Description", desiredValue: "before", currentValue: "after" }] : []),
                 { propertyName: "ModifiedDateTime", desiredValue: "a", currentValue: "b" },
               ],
             },
@@ -151,7 +158,10 @@ describe("drift baseline & sync engine", () => {
         }),
       },
     });
+    const syncRes = await sync("td-1", false);
     expect(syncRes.synced).toBe(1);
+    await sync("td-1", false);
+    await sync("td-1", false);
 
     const open = driftItemsDao.listOpen();
     expect(open).toHaveLength(1);
@@ -181,6 +191,30 @@ describe("drift baseline & sync engine", () => {
     expect(accepted.baselineVersion).toBe(2);
     expect(patchedMonitor).toBe(true);
     expect(driftBaselinesDao.latest("identity-core")?.resources[0].properties).toEqual({ IsEnabled: false });
+
+    // TCM can still return the accepted event while the monitor updates.
+    await sync("td-1", false);
+    expect(driftItemsDao.listOpen()).toHaveLength(0);
+    await sync("td-1", false);
+    expect(driftItemsDao.listOpen()).toHaveLength(0);
+    await sync("td-1", true);
+    expect(driftItemsDao.listOpen()[0]?.diffs).toEqual([{ property: "IsEnabled", expected: false, current: true }]);
+    await sync("td-1", false);
+    expect(driftItemsDao.listOpen()).toHaveLength(0);
+    await sync("td-1", false, "2026-12-16T11:00:00Z");
+    expect(driftItemsDao.listOpen()).toHaveLength(1);
+    await sync("td-1", false);
+    await sync("td-null", true, null, "first");
+    driftItemsDao.triage(driftItemsDao.listOpen()[0].id, "accepted", "admin");
+    await sync("td-null", true, null, "first");
+    expect(driftItemsDao.listOpen()).toHaveLength(0);
+    await sync("td-null", true, null, "last");
+    expect(driftItemsDao.listOpen()).toHaveLength(0);
+    await sync("td-2", true);
+    const reopened = driftItemsDao.listOpen();
+    expect(reopened).toHaveLength(1);
+    expect(reopened[0].id).not.toBe(open[0].id);
+    expect(reopened[0].diffs).toEqual([{ property: "IsEnabled", expected: false, current: true }]);
   });
 
   test("tcmSafeName keeps suffix intact within 32 chars and startPackSnapshot uses distinct names", async () => {

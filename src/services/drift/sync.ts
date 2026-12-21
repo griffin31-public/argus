@@ -34,6 +34,12 @@ const SUSPICIOUS_TYPES = new Set([
   "microsoft.securityandcompliance.auditconfigurationpolicy",
 ]);
 
+// TCM can reorder properties without changing the observation. Sort only
+// the comparison keys, preserving display order and arrays inside values.
+function replayDiffs(diffs: DriftPropertyDiff[]): string[] {
+  return diffs.map(({ property, expected, current }) => JSON.stringify({ property, expected, current })).sort();
+}
+
 function stableResourceKey(d: TcmDrift): string {
   if (d.resourceInstanceIdentifier && Object.keys(d.resourceInstanceIdentifier).length > 0) {
     const sorted = Object.keys(d.resourceInstanceIdentifier)
@@ -82,11 +88,13 @@ export async function syncPackTcmDrifts(
   ]);
 
   const ignoredProps = new Set(pack.ignore.map((i) => i.property.toLowerCase()));
+  // Bound replay tracking by the current response, not the lifetime of this pack.
+  const pending = new Set<string>();
   const activeKeys = new Set<string>();
   let synced = 0;
 
-  for (const d of drifts) {
-    if (d.status.toLowerCase() !== "active") continue;
+  const observations = drifts.flatMap((d) => {
+    if (d.status.toLowerCase() !== "active") return [];
     const diffs: DriftPropertyDiff[] = (d.driftedProperties ?? [])
       .filter((p) => !ignoredProps.has(p.propertyName.toLowerCase()))
       .map((p) => ({
@@ -94,11 +102,25 @@ export async function syncPackTcmDrifts(
         expected: p.desiredValue,
         current: p.currentValue,
       }));
-    if (diffs.length === 0 && (d.driftedProperties?.length ?? 0) > 0) continue;
+    if (diffs.length === 0 && (d.driftedProperties?.length ?? 0) > 0) return [];
 
     const kind = inferDriftKind(d);
     const resourceName = d.baselineResourceDisplayName || d.resourceType;
     const resourceKey = stableResourceKey(d);
+    const key = JSON.stringify([d.monitorId, d.id, d.firstReportedDateTime, resourceKey, kind, replayDiffs(diffs)]);
+    pending.add(key);
+    return [{ d, kind, resourceName, resourceKey, diffs, key }];
+  });
+  if (pending.size) {
+    for (const item of driftItemsDao.acceptedTcmObservations(packId, packRow.monitorId)) {
+      pending.delete(JSON.stringify([
+        packRow.monitorId, item.eventId, item.reportedAt, item.resourceKey, item.kind, replayDiffs(JSON.parse(item.diffs)),
+      ]));
+      if (!pending.size) break;
+    }
+  }
+  for (const { d, kind, resourceName, resourceKey, diffs, key } of observations) {
+    if (!pending.has(key)) continue;
     const attr = matchAuditAttribution(audits, resourceName, d.resourceInstanceIdentifier);
     const label = classifyDriftLabel(d.resourceType, diffs, attr.actor);
 
@@ -113,6 +135,7 @@ export async function syncPackTcmDrifts(
       label,
       context: {
         tcmDriftId: d.id,
+        reportedAt: d.firstReportedDateTime ?? null,
         monitorId: d.monitorId,
         ...attr,
       },
