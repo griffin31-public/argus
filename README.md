@@ -108,6 +108,6 @@ Details: [SECURITY.md](docs/01-Architecture/SECURITY.md)
 ---
 
 <p align="right">
-  <a href="https://www.griffin31.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/partners/griffin31-wordmark-light.png"><img align="left" hspace="6" src="docs/assets/partners/griffin31-wordmark-dark.png" alt="Griffin31" height="32"></picture></a>
+  <a href="https://www.griffin31.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="public/brand/griffin31-wordmark-light.png"><img align="left" hspace="6" src="public/brand/griffin31-wordmark-dark.png" alt="Griffin31" height="32"></picture></a>
   <sub>Powered by caffeine and questionable life choices.</sub>
 </p>
