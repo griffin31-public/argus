@@ -21,6 +21,8 @@
     "db:seed": "bun run src/db/seed.ts",
     "db:backup": "bun run scripts/db-backup.ts",
     "plugin:validate": "bun run scripts/validate-plugins.ts",
+    "arch:check": "bun run scripts/check-architecture.ts",
+    "check": "bun run typecheck && bun run lint && bun run plugin:validate && bun run arch:check",
     "graph:fields": "bun run scripts/gen-graph-fields.ts",
     "plugin:new": "bun run scripts/new-plugin.ts",
     "report:new": "bun run scripts/report-new.ts",
