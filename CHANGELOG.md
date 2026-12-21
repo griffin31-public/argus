@@ -6,6 +6,12 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Argus can start after an update even when the installer creates files that only their owner can read.
+- The update panel explains why an update is unavailable and shows the commands to run on the server.
+- Links in GitHub release notes now open the instructions for that release.
+
 ## [0.9.0] — 2026-12-20
 
 ### Added
