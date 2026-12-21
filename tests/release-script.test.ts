@@ -2,6 +2,8 @@ import { describe, test, expect } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { bumpVersion, extractReleaseSection, stampChangelog } from "../scripts/lib/changelog";
+import { upgradeNotesFromBody } from "../src/services/update/releases";
+import { upgradeNotesFromPatch } from "../src/services/update/release-source";
 
 const SAMPLE_CHANGELOG = `# Changelog
 
@@ -50,6 +52,13 @@ describe("release changelog helpers", () => {
     });
     expect(proc.exitCode).toBe(0);
     const out = proc.stdout.toString();
+    if (version === "0.9.1") {
+      const notice = "Installations on v0.8.1 or v0.9.0 can use Update now.";
+      const patch = out.split("\n").map((line) => "+" + line).join("\n");
+      expect(out).toContain("### Upgrading");
+      expect(upgradeNotesFromBody(out)).toContain(notice);
+      expect(upgradeNotesFromPatch(patch)).toEqual(upgradeNotesFromBody(out));
+    }
     expect(out).toContain("./install.sh doctor");
     expect(out).toContain("manual bridge");
     expect(out).toContain("local build");
