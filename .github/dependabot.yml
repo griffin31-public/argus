@@ -48,6 +48,11 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    ignore:
+      # eslint-config-next and typescript-eslint need TypeScript below 6.1.
+      # Remove this once they support a newer version.
+      - dependency-name: "typescript"
+        versions: [">=6.1.0"]
     groups:
       bun-minor-patch:
         patterns: ["*"]
