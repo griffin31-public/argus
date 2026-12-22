@@ -198,14 +198,14 @@ export function DedicatedIntegration({
   const [certBusy, setCertBusy] = useState(false);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
 
-  const refreshState = useCallback(async () => {
-    const [vaultRes, intRes, certRes, auditRes, appRes] = await Promise.all([
+  const refreshState = useCallback(() =>
+    Promise.all([
       fetch("/api/vault").then((r) => r.json()),
       fetch("/api/integrations").then((r) => r.json()),
       fetch(`/api/integrations/${PROVIDER}/cert`).then((r) => r.json()),
       fetch(`/api/integrations/${PROVIDER}/audit`).then((r) => r.json()),
       variant === "drift" ? fetch(`/api/integrations/${PROVIDER}/app`).then((r) => r.json()) : null,
-    ]);
+    ]).then(([vaultRes, intRes, certRes, auditRes, appRes]) => {
     if (appRes?.success) setDriftAppChoice(appRes.data.app);
     if (!vaultRes.success || !intRes.success) throw new Error("Could not load connection details");
     if (vaultRes.success) {
@@ -231,13 +231,10 @@ export function DedicatedIntegration({
     if (certRes.success) setCertInfo(certRes.data);
     if (auditRes.success) setAuditLog(auditRes.data);
     setReady(true);
-  }, [PROVIDER, variant]);
+    }), [PROVIDER, variant]);
 
-  const refreshPage = useCallback(async () => {
-    setLoadError(false);
-    try { await refreshState(); }
-    catch { setLoadError(true); }
-  }, [refreshState]);
+  const refreshPage = useCallback(() =>
+    refreshState().then(() => setLoadError(false), () => setLoadError(true)), [refreshState]);
 
   useEffect(() => {
     void refreshPage();
@@ -425,7 +422,7 @@ export function DedicatedIntegration({
         actions={configured && <Button type="button" variant="outline" size="sm" disabled={testing}
           onClick={() => void runConnectionTest()}>{testing ? "Testing…" : "Test Connection"}</Button>}>
         {loadError && <p role="alert" className="text-xs text-danger">Could not load connection details.{" "}
-          <button type="button" className="underline" onClick={() => void refreshPage()}>Retry</button>
+          <button type="button" className="underline" onClick={() => { setLoadError(false); void refreshPage(); }}>Retry</button>
         </p>}
         {keyMissing && <p role="alert" className="text-xs text-danger">ARGUS_MASTER_KEY is not set. Credentials cannot be encrypted.</p>}
         {consent && !testResult && <p role={consent.ok ? "status" : "alert"}

@@ -51,31 +51,24 @@ export function SetupCard({ autoOpen }: { autoOpen: boolean }) {
 function SetupCardView({ state, autoOpen, onChanged }: { state: SetupState; autoOpen: boolean; onChanged: () => void }) {
   const me = useCurrentUser();
   const { done, doneCount, firstOpen, complete } = setupProgress(state);
-  const [mode, setMode] = useState<Mode>("hidden");
-  const [step, setStep] = useState(firstOpen);
-  const [sendTo, setSendTo] = useState("");
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(STARTER_REPORTS.map((s) => s.reportType)));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [finished, setFinished] = useState<string | null>(null);
-  const [welcome, setWelcome] = useState(false);
-  const [testSent, setTestSent] = useState(false);
-  const dialog = useRef<HTMLDivElement>(null);
   // Per user, so a fresh install at the same address starts with the wizard open.
   // "welcomed" is set once the welcome screen's "Get started" is pressed.
   const userId = me?.id ?? null;
   const minimizedKey = setupCardKey("minimized", userId);
   const welcomedKey = setupCardKey("welcomed", userId);
+  // Reading localStorage here is safe: this renders only after the browser fetched the setup state.
+  const [mode, setMode] = useState<Mode>(() => (autoOpen && window.localStorage.getItem(minimizedKey) !== "1" ? "open" : "min"));
+  const [step, setStep] = useState(firstOpen);
+  const [typedSendTo, setSendTo] = useState("");
+  const sendTo = typedSendTo || me?.email || "";
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(STARTER_REPORTS.map((s) => s.reportType)));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [finished, setFinished] = useState<string | null>(null);
+  const [welcome, setWelcome] = useState(() => window.localStorage.getItem(welcomedKey) !== "1");
+  const [testSent, setTestSent] = useState(false);
+  const dialog = useRef<HTMLDivElement>(null);
 
-  // Read "Later" after mount (localStorage is browser-only), so the server render shows nothing.
-  useEffect(() => {
-    setMode(autoOpen && window.localStorage.getItem(minimizedKey) !== "1" ? "open" : "min");
-    setWelcome(window.localStorage.getItem(welcomedKey) !== "1");
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- first mount only: navigating remounts the shell
-  }, []);
-  useEffect(() => {
-    if (!sendTo && me?.email) setSendTo(me.email);
-  }, [me, sendTo]);
   useEffect(() => {
     if (mode === "open") dialog.current?.focus();
   }, [mode]);

@@ -33,9 +33,12 @@ export function DriftMonitorDrawer({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Another pack, or a newer snapshot from the parent, replaces the one polled here.
+  const [seen, setSeen] = useState({ id: pack.id, snapshot: pack.snapshot });
+  if (seen.id !== pack.id || seen.snapshot !== pack.snapshot) {
+    setSeen({ id: pack.id, snapshot: pack.snapshot });
     setSnap(pack.snapshot);
-  }, [pack.id, pack.snapshot]);
+  }
 
   const snapRunning = Boolean(snap && ACTIVE_SNAPSHOT_STATUSES.has(snap.status));
   const snapReady = Boolean(snap && !snapRunning && snap.groups && snap.groups.length > 0);

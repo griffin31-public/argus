@@ -1,6 +1,8 @@
 import { expect, test, describe } from "bun:test";
 import {
   parseAdminConsentReturn,
+  authorizeOutcome,
+  consentReturnOutcome,
   hasBootstrapScopes,
   BOOTSTRAP_SCOPES,
   buildConsentSetupSnippet,
@@ -38,6 +40,40 @@ describe("parseAdminConsentReturn (Phase 2 redirect handling)", () => {
 
   test("admin_consent=False is not a success", () => {
     expect(parseAdminConsentReturn(new URLSearchParams("admin_consent=False")).status).toBe("none");
+  });
+});
+
+describe("consentReturnOutcome (what the banner says, and whether to test again)", () => {
+  const outcome = (query: string) => consentReturnOutcome(new URLSearchParams(query));
+
+  test("a normal visit has no outcome", () => {
+    expect(outcome("open=reporting")).toBeNull();
+  });
+
+  test("authorized: good banner and a new test", () => {
+    expect(outcome("authorized=ok&open=reporting")).toMatchObject({ ok: true, recheck: true, adminConsent: false });
+  });
+
+  test("authorized in part: names what is missing and still tests again", () => {
+    const r = outcome("authorized=ok&partial=Mail.Send");
+    expect(r).toMatchObject({ ok: false, recheck: true });
+    expect(r?.text).toContain("still missing: Mail.Send");
+  });
+
+  test("a failed authorization gives the reason and tests nothing", () => {
+    expect(outcome("authorized=err&reason=Consent+declined")).toEqual({
+      ok: false, text: "Authorize failed: Consent declined", recheck: false, adminConsent: false,
+    });
+    expect(authorizeOutcome({ authorized: "err" }).text).toBe("Authorize failed: unknown error");
+  });
+
+  test("admin consent: success unlocks the one-click grant, an error shows its description", () => {
+    expect(outcome("admin_consent=True&tenant=t-123")).toEqual({
+      ok: true, text: "Admin consent authorized for tenant t-123. Re-testing…", recheck: true, adminConsent: true,
+    });
+    expect(outcome("error=access_denied&error_description=User+declined")).toMatchObject({
+      ok: false, text: "Admin consent failed: User declined", recheck: false,
+    });
   });
 });
 

@@ -73,15 +73,14 @@ export function IntegrationOverview() {
   const open = useSearchParams().get("open");
   const [data, setData] = useState<{ vault: VaultStatus; rows: RegistryRow[] } | null>(null);
   const [error, setError] = useState(false);
-  const refresh = useCallback(async () => {
-    setError(false);
-    try {
-      const [vault, rows] = await Promise.all([load<VaultStatus>("/api/vault"), load<RegistryRow[]>("/api/integrations")]);
-      setData({ vault, rows });
-    } catch {
-      setError(true);
-    }
-  }, []);
+  const refresh = useCallback(() =>
+    Promise.all([load<VaultStatus>("/api/vault"), load<RegistryRow[]>("/api/integrations")]).then(
+      ([vault, rows]) => {
+        setData({ vault, rows });
+        setError(false);
+      },
+      () => setError(true),
+    ), []);
 
   useEffect(() => {
     const href = LEGACY_FRAGMENTS[window.location.hash];
@@ -100,7 +99,7 @@ export function IntegrationOverview() {
       <p className="text-sm text-fg-muted">How Argus connects to Microsoft 365. Each app has its own permissions; click one to set it up or change it.</p>
       {error && <div className="flex flex-wrap items-center gap-3" role="alert">
         <p className="text-sm text-danger">Could not load integration status.</p>
-        <Button variant="outline" size="sm" onClick={() => void refresh()}>Retry</Button>
+        <Button variant="outline" size="sm" onClick={() => { setError(false); void refresh(); }}>Retry</Button>
       </div>}
       <section className="space-y-2">
         <h2 className="text-lg font-semibold tracking-tight text-fg">Microsoft 365</h2>

@@ -24,14 +24,13 @@ export function AiInvestigationSetup({ refreshKey = "" }: { refreshKey?: string 
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const refresh = useCallback(async () => {
-    try {
-      setView(await aiSettingsApi<InvestigationView>("/api/ai/connections"));
+  const refresh = useCallback(() =>
+    aiSettingsApi<InvestigationView>("/api/ai/connections").then((next) => {
+      setView(next);
       setError("");
-    } catch (e) {
+    }).catch((e: unknown) => {
       setError(e instanceof Error ? e.message : "Could not load AI settings.");
-    }
-  }, []);
+    }), []);
 
   useEffect(() => {
     void refresh();

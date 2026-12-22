@@ -58,9 +58,12 @@ export function CatalogDriftPacks({
   const activeSnaps = packs.filter((p) => p.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(p.snapshot.status));
   const hasRunning = activeSnaps.length > 0;
 
-  useEffect(() => {
+  // Fresh packs from the server replace what polling loaded.
+  const [seenPacks, setSeenPacks] = useState(initialPacks);
+  if (seenPacks !== initialPacks) {
+    setSeenPacks(initialPacks);
     setPacks(initialPacks);
-  }, [initialPacks]);
+  }
 
   useEffect(() => {
     if (!hasRunning) return;

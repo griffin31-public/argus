@@ -41,27 +41,29 @@ const STATE: Record<ScopeState, { label: string; tone: string; text: string }> =
 export function MailScopePanel() {
   const [scope, setScope] = useState<MailScopeReport | null>(null);
   const [recent, setRecent] = useState<RecentSend[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<DeploySessionSnapshot | null>(null);
   const [authorizeUrl, setAuthorizeUrl] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(() =>
+    fetch("/api/integrations/microsoft365/mail-scope")
+      .then((r) => r.json())
+      .then((b) => {
+        if (b.success) {
+          setScope(b.data.scope);
+          setRecent(b.data.recent);
+          if (b.data.scopeError) setError(b.data.scopeError);
+        } else setError(b.error?.message ?? "Could not check mail access.");
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false)), []);
+
+  const checkAgain = useCallback(() => {
     setBusy(true);
     setError(null);
-    try {
-      const b = await fetch("/api/integrations/microsoft365/mail-scope").then((r) => r.json());
-      if (b.success) {
-        setScope(b.data.scope);
-        setRecent(b.data.recent);
-        if (b.data.scopeError) setError(b.data.scopeError);
-      } else setError(b.error?.message ?? "Could not check mail access.");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+    return load();
+  }, [load]);
 
   useEffect(() => {
     void load();
@@ -90,18 +92,15 @@ export function MailScopePanel() {
   }
 
   useEffect(() => {
-    if (!session) return;
-    if (session.phase === "succeeded") {
-      void load();
-      return;
-    }
-    if (session.phase === "failed") return;
+    if (!session || session.phase === "succeeded" || session.phase === "failed") return;
     const t = window.setTimeout(async () => {
       const b = await fetch(`${DEPLOY}/${session.id}`).then((r) => r.json()).catch(() => null);
-      if (b?.success) setSession(b.data);
+      if (!b?.success) return;
+      setSession(b.data);
+      if (b.data.phase === "succeeded") void checkAgain();
     }, Math.max(3, session.deviceCode?.intervalSec ?? 3) * 1000);
     return () => window.clearTimeout(t);
-  }, [session, load]);
+  }, [session, checkAgain]);
 
   const scopeStep = session?.steps.find((st) => st.id === "mailscope");
 
@@ -115,7 +114,7 @@ export function MailScopePanel() {
             <p className="mt-0.5 text-xs text-fg-muted">Argus sends from, and reads bounces in, only the sender mailbox(es) you configure.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()} disabled={busy}>{busy ? "Checking…" : "Check again"}</Button>
+            <Button variant="outline" size="sm" onClick={() => void checkAgain()} disabled={busy}>{busy ? "Checking…" : "Check again"}</Button>
             <Button size="sm" onClick={() => void applyLimit()} disabled={Boolean(session && session.phase !== "failed" && session.phase !== "succeeded")} data-testid="mail-scope-apply">
               {scope?.state === "scoped" ? "Update the limit" : "Limit to sender mailbox"}
             </Button>
