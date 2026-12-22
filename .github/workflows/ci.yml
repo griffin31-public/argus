@@ -192,10 +192,21 @@ jobs:
           echo "Container failed to become healthy" >&2
           exit 1
 
+      # The same image and data as two containers: the web part and the separate worker.
+      - name: Boot web and worker containers and check them together
+        run: |
+          docker compose down
+          ARGUS_PROCESS_ROLE=web docker compose --profile worker up -d --no-build --wait --wait-timeout 180
+          curl -fsSk https://localhost:8100/api/health | grep -q '"status":"healthy"'
+          docker compose cp argus:/app/data/tls/cert.pem /tmp/argus-cert.pem
+          ARGUS_SMOKE_CACERT=/tmp/argus-cert.pem \
+          ARGUS_ACCESS_KEY="$(docker compose exec -T argus bun run --silent auth:access-key)" \
+            bash scripts/smoke-worker.sh https://localhost:8100
+
       - name: Container logs on failure
         if: failure()
-        run: docker compose logs || true
+        run: docker compose --profile worker logs || true
 
       - name: Cleanup container
         if: always()
-        run: docker compose down || true
+        run: docker compose --profile worker down || true
