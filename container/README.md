@@ -1,6 +1,6 @@
 # container/
 
-Everything that builds the Argus image. The image is always built locally from this checkout; nothing is published to a registry. Most people never need this folder: run `./install.sh` in the repo root (see [INSTALL.md](../INSTALL.md)).
+Everything that builds the Argus image. The release workflow builds and signs the published image from these files; `./install.sh --edge` and `docker compose up --build` build the same image locally. Most people never need this folder: run `./install.sh` in the repo root (see [INSTALL.md](../INSTALL.md)).
 
 | File | What it does |
 |------|--------------|

@@ -32,17 +32,44 @@ test("release gate rejects wrong workflow, malformed metadata and a newer pendin
   expect(gate([ok, { ...ok, run_number: 11, status: "queued" }])).not.toBe(0);
   expect(gate([ok], [], sha, "v1.0.0-alpha")).not.toBe(0);
 });
-test("release workflow gates publication separately and never builds a registry image", async () => {
-  const yaml = await Bun.file(".github/workflows/release.yml").text();
-  const flow = Bun.YAML.parse(yaml) as {
-    jobs: Record<string, { if?: string; needs?: string; outputs?: Record<string, string>; steps: { run?: string }[] }>;
-  };
-  const creators = Object.values(flow.jobs).filter((j) => j.steps.some((s) => s.run?.includes("gh release create")));
-  expect(creators).toHaveLength(1);
-  expect(flow.jobs.validate.outputs?.publication_enabled).toBe("false");
-  expect(creators[0].needs).toBe("validate");
-  expect(creators[0].if).toBe("${{ needs.validate.outputs.publication_enabled == 'true' }}");
+type Job = {
+  if?: string;
+  needs?: string | string[];
+  environment?: string;
+  outputs?: Record<string, string>;
+  permissions?: Record<string, string>;
+  steps: { run?: string; uses?: string; name?: string }[];
+};
+const yaml = await Bun.file(".github/workflows/release.yml").text();
+const { jobs } = Bun.YAML.parse(yaml) as { jobs: Record<string, Job> };
+
+test("release workflow keeps publication locked and approved", () => {
+  const creators = Object.values(jobs).filter((j) => j.steps.some((s) => s.run?.includes("gh release create")));
+  expect(creators).toEqual([jobs.publish]);
+  expect(jobs.validate.outputs?.publication_enabled).toBe("false");
+  for (const job of [jobs.build, jobs.publish])
+    expect(job.if).toBe("${{ needs.validate.outputs.publication_enabled == 'true' }}");
+  expect(jobs.publish.needs).toEqual(["validate", "build"]);
+  expect(jobs.publish.environment).toBe("release");
   expect(yaml).toContain("--verify-tag");
   expect(yaml).toContain("scripts/verify-release.sh");
-  expect(yaml).not.toMatch(/git tag |push: true/);
+  expect(yaml).not.toMatch(/git tag /);
+});
+
+test("only the approved job can sign, and every action is pinned to a commit", () => {
+  const signers = Object.entries(jobs).filter(([, job]) => job.permissions?.["id-token"]);
+  expect(signers.map(([name]) => name)).toEqual(["publish"]);
+  expect(jobs.build.permissions).toEqual({ contents: "read", packages: "write" });
+  const actions = Object.values(jobs).flatMap((job) => job.steps.flatMap((s) => s.uses ?? []));
+  for (const action of actions) expect(action).toMatch(/@[a-f0-9]{40}$/);
+  expect(yaml).not.toMatch(/cache-from|cache-to|type=gha/);
+});
+
+test("a release is signed and checked before anyone can see it, and latest moves last", () => {
+  const steps = jobs.publish.steps.map((s) => s.uses?.split("@")[0] ?? s.run ?? "");
+  const at = (text: string) => steps.findIndex((s) => s.includes(text));
+  const order = [":$TAG", "actions/attest", "image.ts check", "gh release create", ":latest"].map(at);
+  expect(order).not.toContain(-1);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(order.at(-1)).toBe(steps.length - 1);
 });

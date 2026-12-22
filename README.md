@@ -37,7 +37,7 @@ Argus runs in Docker on your own server, over HTTPS, behind its own sign-in.
 
 ## Quick start
 
-Start from the [verified release bootstrap](INSTALL.md#install). Use a published GitHub Release and its full source commit, not the default branch. The standard installer needs Linux, Bash, Docker Compose v2, Git, curl, jq, OpenSSL and Bun. Argus builds its own image locally. A registry-hosted Argus image is not needed.
+Start from the [verified release bootstrap](INSTALL.md#install). Use a published GitHub Release and its full source commit, not the default branch. The standard installer needs Linux, Bash, Docker Compose v2, Git, curl, jq, OpenSSL and Bun. The installer runs a signed release image and checks the signature first.
 
 1. Open `https://localhost:8100` and accept the self-signed certificate warning once.
 2. Sign in as `admin` with the initial password from the private local server logs, then choose your own.
