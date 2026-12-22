@@ -37,6 +37,9 @@ function leaveStaleWal(wal: Buffer[]): void {
 /** The documented steps: stop Argus, replace the file, delete -wal/-shm, start again. */
 function restoreFrom(file: string): void {
   const wal = ["-wal", "-shm"].map((ext) => readFileSync(dbPath + ext));
+  // Stopping Argus ends the process. Here the connection must really close: a plain
+  // close() waits for cached statements and keeps its file lock (seen on Linux).
+  getRawDb().close(true);
   closeDb();
   leaveStaleWal(wal);
   copyFileSync(file, dbPath);
