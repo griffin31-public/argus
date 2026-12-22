@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -94,16 +94,23 @@ function activeNavHref(pathname: string): string | undefined {
   return matches.sort((a, b) => b.len - a.len)[0]?.href;
 }
 
+/** The `dark` class on <html> is the theme; the command palette changes it too. */
+function subscribeTheme(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
+
 function ThemeToggle() {
-  const [dark, setDark] = useState(true);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
-    setMounted(true);
-  }, []);
+  // The server can't know the theme, so the button stays invisible until the browser answers.
+  const theme = useSyncExternalStore(
+    subscribeTheme,
+    () => (document.documentElement.classList.contains("dark") ? "dark" : "light"),
+    () => null,
+  );
+  const dark = theme !== "light";
   function toggle() {
     const next = !dark;
-    setDark(next);
     document.documentElement.classList.toggle("dark", next);
     localStorage.setItem("argus-theme", next ? "dark" : "light");
   }
@@ -114,7 +121,7 @@ function ThemeToggle() {
       className={cn(
         "inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-fg-2 shadow-sm transition-colors",
         "hover:border-border-strong hover:text-fg",
-        mounted ? "opacity-100" : "opacity-0",
+        theme ? "opacity-100" : "opacity-0",
       )}
     >
       {dark ? <IconSun className="h-4 w-4" /> : <IconMoon className="h-4 w-4" />}
@@ -407,9 +414,11 @@ export function AppShell({
   }, [pathname]);
 
   // Close the mobile drawer on route change.
-  useEffect(() => {
+  const [navPathname, setNavPathname] = useState(pathname);
+  if (navPathname !== pathname) {
+    setNavPathname(pathname);
     setNavOpen(false);
-  }, [pathname]);
+  }
 
   // Close on Escape + lock body scroll while the drawer is open.
   useEffect(() => {

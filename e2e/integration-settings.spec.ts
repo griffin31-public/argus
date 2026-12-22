@@ -66,6 +66,19 @@ test("old settings links still route to the right integration", async ({ page })
   await expect(page.getByTestId("dedicated-consent-result")).toContainText("Test the connection");
 });
 
+test("coming back from a successful sign-in shows the banner, tests once and cleans the address", async ({ page }) => {
+  let tests = 0;
+  await page.route("**/api/vault/test", (route) => {
+    tests += 1;
+    return route.fulfill({ json: { success: true, data: { ok: true, steps: { auth: { ok: true }, permissions: { readable: true, granted: ["Mail.Send"], missing: [] } } } } });
+  });
+  await page.goto("/settings/integrations?open=reporting&authorized=ok");
+  await expect(page.getByTestId("consent-banner")).toContainText("Authorized");
+  await expect(page.getByTestId("consent-result")).toContainText("All required permissions granted");
+  await expect(page).toHaveURL(/\/settings\/integrations\?open=reporting$/);
+  expect(tests).toBe(1);
+});
+
 test("the Permissions panel lists each granted and missing Graph permission", async ({ page }) => {
   const response = (data: unknown) => ({ json: { success: true, data } });
   await page.route("**/api/vault", (route) => route.fulfill(response({

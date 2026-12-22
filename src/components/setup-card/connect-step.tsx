@@ -41,8 +41,7 @@ export function ConnectStep({
   const [includeDrift, setIncludeDrift] = useState(false);
   const [driftDetailsOpen, setDriftDetailsOpen] = useState(false);
 
-  const poll = useCallback(async (id: string) => {
-    const b = await fetch(`${DEPLOY}/${id}`).then((r) => r.json());
+  const poll = useCallback((id: string) => fetch(`${DEPLOY}/${id}`).then((r) => r.json()).then((b) => {
     if (!b.success) {
       // Sessions live in memory: a restart forgets them. Start over.
       window.localStorage.removeItem(SESSION_KEY);
@@ -57,7 +56,7 @@ export function ConnectStep({
       setAuthorizeUrl((previous) => snapshot.authFlow === "auth-code" ? snapshot.authorizeUrl ?? previous : null);
     }
     setSession(snapshot);
-  }, [DEPLOY, SESSION_KEY]);
+  }), [DEPLOY, SESSION_KEY]);
 
   // Resume a deploy started before the card was closed or the page reloaded.
   useEffect(() => {

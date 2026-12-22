@@ -11,7 +11,7 @@
 bun test tests/                  # everything (also: bun run test)
 bun test tests/automations-smoke.test.ts   # one file
 bun run typecheck                # tsc --noEmit
-bun run lint                     # eslint src
+bun run lint                     # eslint src scripts, warnings fail too
 bun run plugin:validate          # report/automation plugin registry, manifests and sandbox
 bun run docs:catalog:check       # docs/04-Guides/report-catalog.md is up to date
 bun run e2e:app                  # Playwright functional specs (run `bun run build` first)

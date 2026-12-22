@@ -10,7 +10,7 @@
     "build": "next build --webpack",
     "start": "bun --bun next start -p ${PORT:-8100}",
     "start:dev": "ARGUS_ENV=dev PORT=8101 ARGUS_DB_PATH=./data/argus-dev.db bun run start",
-    "lint": "eslint src",
+    "lint": "eslint src scripts --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "bun test tests/",
     "e2e": "playwright test",

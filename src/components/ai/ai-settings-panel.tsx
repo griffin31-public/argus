@@ -51,10 +51,10 @@ export function AiSettingsPanel() {
   const [manual, setManual] = useState(false);
   const [confirm, setConfirm] = useState<{ action: "default" | "remove"; connection: Connection } | null>(null);
 
-  const refresh = useCallback(async () => {
-    try { setView(await api<View>("/api/ai/connections")); setLoadError(""); }
-    catch (e) { setLoadError(e instanceof Error ? e.message : "Could not load AI settings."); }
-  }, []);
+  const refresh = useCallback(() =>
+    api<View>("/api/ai/connections")
+      .then((next) => { setView(next); setLoadError(""); })
+      .catch((e: unknown) => setLoadError(e instanceof Error ? e.message : "Could not load AI settings.")), []);
 
   useEffect(() => {
     void refresh();

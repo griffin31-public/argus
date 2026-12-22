@@ -47,6 +47,39 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page).toHaveURL(/\/catalog$/);
   });
 
+  test("command palette starts clean each time it opens, and the first match is the active one", async ({ page }) => {
+    await page.goto("/jobs");
+    await page.waitForLoadState("networkidle");
+    await page.keyboard.press("ControlOrMeta+k");
+    const input = page.getByTestId("command-input");
+    await expect(input).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await input.fill("alerts");
+    await page.keyboard.press("Escape");
+    await expect(input).toBeHidden();
+
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("");
+    await page.keyboard.press("ArrowDown");
+    await input.fill("activity");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/activity$/);
+  });
+
+  test("theme button follows a theme change made in the command palette", async ({ page }) => {
+    await page.goto("/dashboard");
+    await page.waitForLoadState("networkidle");
+    const isDark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
+    const before = await isDark();
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByTestId("cmd-act-theme").click();
+    expect(await isDark()).toBe(!before);
+    // One click must undo it; a stale button would need two.
+    await page.getByRole("button", { name: "Toggle theme" }).click();
+    expect(await isDark()).toBe(before);
+  });
+
   test("settings: Organization logo uploads, previews next to Argus, persists and removes", async ({ page }) => {
     const pngBytes = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",

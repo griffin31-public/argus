@@ -62,10 +62,13 @@ export function DriftClient({ initial }: { initial: DriftOverview }) {
     };
   }, []);
 
-  useEffect(() => {
+  // A link to another item (?item=) opens it, also while this page is already showing.
+  const [seenParams, setSeenParams] = useState(params);
+  if (seenParams !== params) {
+    setSeenParams(params);
     const itemParam = params.get("item");
     if (itemParam) setSelectedId(itemParam);
-  }, [params]);
+  }
 
   const learningActive = Boolean(learningSnap);
   useEffect(() => {
