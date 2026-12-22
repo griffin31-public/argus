@@ -59,7 +59,7 @@ After authorization refresh the canonical remote with full history and confirm `
 The workflow validates the peeled tag, checkout, canonical repository, main tip, CI result, version and release history. Publication is deliberately **disabled**, so the workflow only validates. Before enabling it in a separately approved change:
 
 1. Create the `release` environment with required reviewers, and allow only tags that match `v*.*.*`. The `publish` job already names it; never rely on the name alone.
-2. Restrict who can **create** `v*` tags in the repository rules. A workflow runs from its own tag, so a rogue tag could carry a `release.yml` without the approval.
+2. In the repository rules, allow only admins to create `v*` tags.
 3. Check that the `argus` package is public, linked to this repository, and writable by its Actions.
 4. Change the hard-coded `validate.outputs.publication_enabled` from `"false"` to `"true"`.
 
