@@ -9,7 +9,7 @@
 # tests/ never reach the image.
 #
 # Bun is pinned to the same version as CI (.bun-version), and the base image by
-# digest. Bump both together (Dependabot opens the PR for the image).
+# digest. Bump both together by hand: Dependabot cannot read an image from ARG.
 ARG BUN_IMAGE=oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
 
 # Both stages inherit the same Alpine security fixes. Fail the build if a
