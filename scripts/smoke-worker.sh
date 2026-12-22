@@ -30,6 +30,17 @@ jq -e --arg host "$worker_host" '.data.queue.workers | any(.role == "worker" and
   || fail "no live worker from $worker_host: $(jq -c .data.queue.workers <<<"$h")"
 echo "  ✓ role web, worker $worker_host is live"
 
+# A container that ran with role "all" just before (the single-container check)
+# still counts as a live worker until its last heartbeat is 45s old.
+echo "→ no other worker is live"
+for _ in $(seq 1 60); do
+  others=$(health | jq --arg host "$worker_host" '[.data.queue.workers[] | select(.hostname != $host)] | length')
+  [ "$others" = 0 ] && break
+  sleep 1
+done
+[ "$others" = 0 ] || fail "another worker is still live: $(health | jq -c .data.queue.workers)"
+echo "  ✓ only $worker_host"
+
 echo "→ a job started in the web container is run by the worker"
 jid=$(api -f -X POST "$BASE/api/jobs" -H 'content-type: application/json' \
   -d '{"name":"smoke-worker","reportType":"sign-in-anomalies","scheduleType":"preset","schedulePreset":"daily"}' | jq -r .data.id)
