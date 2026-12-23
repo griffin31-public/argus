@@ -167,17 +167,38 @@ function detailsTable(rows?: Record<string, string | number>[], totalCount?: num
   return `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px"><table style="width:100%;border-collapse:collapse"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${truncatedNote}</div>`;
 }
 
+/** `id`, `skuId`, `servicePrincipalId`: an object ID, not a name. */
+const ID_COLUMN = /^(id|\w*[a-z]Id)$/;
+
 /** The details table with no colors of its own, styled by the Markdown email style. */
 function plainDetailsTable(rows?: Record<string, string | number>[], totalCount?: number): string {
   if (!rows || rows.length === 0) return detailsTable(rows, totalCount);
   const headers = [...new Set(rows.flatMap((r) => Object.keys(r)))];
   const head = headers.map((h) => `<th>${escapeHtml(humanizeHeader(h))}</th>`).join("");
-  const body = rows.map((r) => `<tr>${headers.map((h) => `<td>${escapeHtml(r[h] ?? "—")}</td>`).join("")}</tr>`).join("");
+  // On a phone (PHONE_CSS) a row is a short block: this column is its title, and the
+  // object IDs before it are left out. On a wider screen the classes do nothing.
+  const title = Math.max(0, headers.findIndex((h) => !ID_COLUMN.test(h)));
+  const cell = (r: Record<string, string | number>, h: string, i: number) => {
+    const value = r[h] ?? "—";
+    if (i === title) return `<td class="t">${escapeHtml(value)}</td>`;
+    if (i < title || value === "—" || value === "") return `<td class="e">${escapeHtml(value)}</td>`;
+    return `<td><span class="l" style="display:none;mso-hide:all">${escapeHtml(humanizeHeader(h))}: </span>${escapeHtml(value)}</td>`;
+  };
+  const body = rows.map((r) => `<tr>${headers.map((h, i) => cell(r, h, i)).join("")}</tr>`).join("");
   const more =
     typeof totalCount === "number" && totalCount > rows.length
       ? `<p>Showing ${escapeHtml(rows.length)} of ${escapeHtml(totalCount)} total items.</p>`
       : "";
-  return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}`;
+  return `<table class="rows"><thead><tr style="vertical-align:middle">${head}</tr></thead><tbody>${body}</tbody></table>${more}`;
+}
+
+/** Text styles go once on the row instead of on every cell, so a long email stays under Gmail's cut-off. */
+function rowRules(rules: Map<string, string>): Map<string, string> {
+  const decls = (rules.get("td") ?? "").split(";").map((d) => d.replace(/:\s+/, ":"));
+  const onRow = (d: string) => /^(color|font-size|line-height|font-family|vertical-align):/.test(d);
+  return new Map(rules)
+    .set("td", decls.filter((d) => !onRow(d)).join(";"))
+    .set("tr", [rules.get("tr"), ...decls.filter(onRow)].filter(Boolean).join(";"));
 }
 
 const FIRST_RUN_ROWS = 10;
@@ -317,13 +338,29 @@ export function renderReport(original: RenderInput, templateHtml?: string, targe
     // The email style (defaults plus any theme file) covers the Markdown and the details
     // table; the banners keep their own colors.
     const rules = loadEmailRules();
-    const styledRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), rules) };
+    const styledRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), rowRules(rules)) };
     body = render(markdownToEmailHtml(markdown, rules), vars, styledRaw);
   } else {
     body = render(source, vars, raw);
   }
   return wrapDocument(body, footer);
 }
+
+/**
+ * Phones: a wide table makes mail apps shrink the whole email, so each row becomes a
+ * short block, one "Label: value" per line. Apps that drop <style> keep the table.
+ */
+const PHONE_CSS = `<style>
+@media only screen and (max-width:600px) {
+.rows, .rows tbody, .rows tr, .rows td { display: block !important; width: auto !important; }
+.rows thead { display: none !important; }
+.rows tr { padding: 12px 0 !important; border-bottom: 1px solid #e2e8f0 !important; }
+.rows td { padding: 2px 0 !important; border: 0 !important; font-size: 14px !important; line-height: 1.5 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
+.rows td.t { font-size: 15px !important; font-weight: 600 !important; }
+.rows td.e { display: none !important; }
+.rows .l { display: inline !important; color: #64748b !important; }
+}
+</style>`;
 
 /** The light-safe document around an email body, with the tagline under it. */
 function wrapDocument(body: string, footer: string): string {
@@ -339,8 +376,9 @@ function wrapDocument(body: string, footer: string): string {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="supported-color-schemes" content="light">
+${PHONE_CSS}
 </head>
-<body style="margin:0;padding:16px;background:#f8fafc;color:#1a202c">
+<body style="-webkit-text-size-adjust:100%;margin:0;padding:16px;background:#f8fafc;color:#1a202c">
 ${body}
 ${footer}${taglineHtml}
 </body>
