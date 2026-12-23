@@ -10,7 +10,7 @@ All notable changes to Argus are documented here. Format follows
 
 ### Upgrading
 
-**Upgrading from a supported installation:** Back up your database and master key first. Installations on v0.8.1, v0.9.0 or v0.9.1 can use Update now.
+**Upgrading from a supported installation:** Back up your database and master key first. Installations on v0.9.0 or v0.9.1 can use Update now. From v0.8.1, use the manual bridge in INSTALL.md: too many files changed since then for its updater to check, so it refuses the update.
 
 - **One new permission to approve:** the Reporting app now asks for `Policy.Read.All` (read-only) in place of `Policy.Read.ConditionalAccess`. After the update, open **Settings → Integrations → Microsoft 365** and approve it once. Until then only the report "Conditional Access policies that aren't enforced" fails, as it did before. Every other report and all email keep working.
 
