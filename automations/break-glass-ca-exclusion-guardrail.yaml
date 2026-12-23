@@ -1,7 +1,7 @@
 id: break-glass-ca-exclusion-guardrail
 version: 1.0.0
 title: Break-Glass Conditional Access Exclusion Guardrail
-summary: "Ensures designated emergency-access (break-glass) accounts and security groups stay excluded from every active or report-only Conditional Access policy to prevent tenant lockout."
+summary: "Keeps emergency-access (break-glass) accounts and groups excluded from every Conditional Access policy. Covers active and report-only policies, to prevent tenant lockout."
 category: conditional-access
 riskLevel: high
 service: Microsoft Entra ID

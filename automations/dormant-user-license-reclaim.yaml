@@ -1,7 +1,7 @@
 id: dormant-user-license-reclaim
 version: 1.1.0
 title: Dormant Premium & Add-On License Reclaim
-summary: "Reclaims expensive direct add-on SKUs (Copilot, Project, Visio, Power BI Pro) from enabled users with zero sign-in activity past N days without disabling their base account."
+summary: "Removes costly add-on licenses, such as Copilot or Visio, from enabled users who stopped signing in. Covers direct Copilot, Project, Visio and Power BI Pro SKUs of users with zero sign-in activity past N days. Their base account is not disabled."
 category: licensing
 riskLevel: medium
 service: Microsoft 365 Licensing

@@ -97,7 +97,7 @@ fixture:                               # a fake Graph response — made-up data 
 | `id` | yes | 3–49 chars, lowercase and dashes. Must match the file name. |
 | `version` | no | Semver, default `1.0.0`. Bump it when you change the report. |
 | `title` | yes | Shown in the catalog and the email subject. |
-| `summary` | yes | One or two sentences: what it lists and who should act. |
+| `summary` | yes | One or two sentences: what it lists and who should act. The Catalog shows only the first one, so keep it under 170 characters (`plugin:validate` checks this). |
 | `author` | yes | Your GitHub handle, starting with `@`: the account that opens the pull request (the contribution guard checks it). `@argus-maintainers` is kept for the maintainers' own reports. |
 | `product` | yes | One of: `Entra ID`, `Conditional Access`, `Exchange Online`, `SharePoint`, `OneDrive`, `Teams`, `Intune`, `Defender`, `Purview`, `Licensing`, `Groups`, `Microsoft 365`. |
 | `category` | yes | `identity`, `security`, `infrastructure` or `custom`. |

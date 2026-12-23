@@ -1,7 +1,7 @@
 id: phone-mfa-reliance
 version: 1.0.0
 title: Users Relying on Phone (SMS/Voice) MFA
-summary: "Enabled members who still depend on SMS or voice MFA, judged by when each method was last used, not only by what is registered: phone is their only method, phone is the only method seen in use in the window, or an admin still uses the phone. Microsoft records last use on a best-effort basis: a missing date counts as not used and the method is listed under undated methods, so review those users before acting. The window is 60 days by default and can be changed per job."
+summary: "Enabled members who still depend on SMS or voice MFA. This is judged by when each method was last used, not only by what is registered: phone is their only method, phone is the only method seen in use in the window, or an admin still uses the phone. Microsoft records last use on a best-effort basis: a missing date counts as not used and the method is listed under undated methods, so review those users before acting. The window is 60 days by default and can be changed per job."
 category: identity
 service: Microsoft Entra ID
 icon: entra

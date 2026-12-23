@@ -1,7 +1,7 @@
 id: high-risk-user-containment
 version: 1.1.0
 title: High-Risk User Auto-Containment
-summary: "Contains users flagged at risk by Entra ID Protection: blocks sign-in first, revokes all refresh/session tokens, and confirms compromise while never touching protected/break-glass accounts or directory role holders, which are listed for a person to handle. Accounts that are already disabled are skipped."
+summary: "Blocks sign-in and ends the sessions of users flagged at risk by Entra ID Protection. It blocks sign-in first, revokes all refresh/session tokens, and confirms compromise. It never touches protected/break-glass accounts or directory role holders, which are listed for a person to handle. Accounts that are already disabled are skipped."
 category: security
 riskLevel: high
 service: Entra ID Protection

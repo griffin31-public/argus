@@ -113,19 +113,44 @@ test.describe("Catalog — discovery tile grid", () => {
     await expect(dialog.getByText(/Starts in Audit mode/)).toBeVisible();
   });
 
-  test("automation drawer links to its report; report drawer links back", async ({ page }) => {
+  test("the panel shows what's needed to decide, and links to the website for the rest", async ({ page }) => {
     await page.goto("/catalog?type=automation");
     await page.getByTestId("catalog-card-high-risk-user-containment").click();
-    await expect(page.getByTestId("catalog-drawer")).toHaveAttribute("data-item-type", "automation");
-    await expect(page.getByTestId("catalog-drawer-perms")).toBeVisible();
+    const drawer = page.getByTestId("catalog-drawer");
+    await expect(drawer).toHaveAttribute("data-item-type", "automation");
+    await expect(page.getByTestId("catalog-drawer-description")).toHaveText(
+      "Blocks sign-in and ends the sessions of users flagged at risk by Entra ID Protection.",
+    );
+    await expect(page.getByTestId("catalog-drawer-perms")).toContainText("6 permissions, asked for when you connect the app");
     await expect(page.getByTestId("catalog-drawer-setup")).toHaveText("Set up automation");
-    await expect(page.getByTestId("catalog-risk-high-risk-user-containment")).toHaveText("Big changes");
+    await expect(page.getByTestId("catalog-risk-high-risk-user-containment")).toContainText("Big changes");
+    await expect(page.getByTestId("catalog-drawer-in-use")).toContainText("Not yet");
+    await expect(page.getByTestId("catalog-drawer-docs")).toHaveAttribute(
+      "href",
+      "https://argus.griffin31.com/catalog/automations/high-risk-user-containment",
+    );
 
-    await page.getByTestId("catalog-drawer-report-link").click();
-    await expect(page.getByTestId("catalog-drawer")).toHaveAttribute("data-item-type", "report");
-    await expect(page.getByTestId("catalog-drawer-name")).toContainText(/Risky Users/i);
-    await page.getByTestId("catalog-drawer-automation-link-high-risk-user-containment").click();
-    await expect(page.getByTestId("catalog-drawer-name")).toContainText(/High-Risk User/i);
+    await page.goto("/catalog?type=report");
+    await page.getByTestId("catalog-card-risky-users").click();
+    await expect(page.getByTestId("catalog-drawer-docs")).toHaveAttribute("href", "https://argus.griffin31.com/catalog/reports/risky-users");
+  });
+
+  test("a permission is one line when granted, and named when it's missing", async ({ page }) => {
+    const answer = (data: unknown) => ({ json: { success: true, data } });
+    await page.route("**/api/settings/permissions", (r) => r.fulfill(answer({ status: "ok", missing: [] })));
+    await page.goto("/catalog");
+    await page.getByTestId("catalog-card-provisioning-summary").click();
+    const perms = page.getByTestId("catalog-drawer-perms");
+    await expect(perms).toContainText("2 permissions, all granted");
+    await expect(perms).not.toContainText("AuditLog.Read.All");
+
+    await page.route("**/api/settings/permissions", (r) => r.fulfill(answer({ status: "missing", missing: ["AuditLog.Read.All"] })));
+    await page.goto("/catalog");
+    await page.getByTestId("catalog-card-provisioning-summary").click();
+    await expect(perms).toContainText("1 of 2 is missing");
+    await expect(perms).toContainText("AuditLog.Read.All");
+    await expect(perms).not.toContainText("Directory.Read.All");
+    await expect(perms.getByRole("link", { name: /Grant in Integrations/ })).toBeVisible();
   });
 
   test("/automations/catalog redirects to the unified catalog filtered to automations", async ({ page }) => {
@@ -170,6 +195,8 @@ test("adding a report from the catalog says so, then shows it is already in Jobs
   // The drawer is a modal dialog: the toast must sit above it and take clicks.
   await toast.getByTestId("toast-action").click({ trial: true });
   await expect(page.getByTestId("catalog-drawer-already-in-jobs")).toBeVisible();
+  // The notice is the only place that says it's in use.
+  await expect(page.getByTestId("catalog-drawer-in-use")).toHaveCount(0);
   await expect(page.getByTestId("catalog-drawer-quick-enable")).toHaveCount(0);
   await expect(page.getByTestId("catalog-drawer-create")).toHaveText("Add another");
 

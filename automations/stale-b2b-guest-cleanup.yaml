@@ -1,7 +1,7 @@
 id: stale-b2b-guest-cleanup
 version: 1.1.0
 title: Stale & Unredeemed B2B Guest Cleanup
-summary: "Two-stage external guest hygiene: disables unredeemed B2B invitations or accepted guests with no sign-in for N days, or soft-deletes disabled guests to the 30-day Entra recycle bin. Guests whose activity is unknown (no sign-in recorded, or not in the Accepted state) are listed for review, never changed."
+summary: "Disables guests that never accepted their invitation or stopped signing in, or deletes guests that are already disabled. Two stages: disables unredeemed B2B invitations or accepted guests with no sign-in for N days, or soft-deletes disabled guests to the 30-day Entra recycle bin. Guests whose activity is unknown (no sign-in recorded, or not in the Accepted state) are listed for review, never changed."
 category: identity
 riskLevel: medium
 service: Microsoft Entra ID

@@ -1,7 +1,7 @@
 id: audit-log-summary
 version: 1.1.0
 title: Entra Directory Audit Summary
-summary: "High-risk Microsoft Entra directory changes from the last 24 hours (UTC): admin role assignments, Conditional Access and sign-in policy changes, app credentials and consent, federation, domain and tenant-trust changes. Each row says why the change matters and what to check. All other directory events are only counted. This is not the Purview Unified Audit Log."
+summary: "High-risk Microsoft Entra directory changes from the last 24 hours (UTC). Covers admin role assignments, Conditional Access and sign-in policy changes, app credentials and consent, federation, domain and tenant-trust changes. Each row says why the change matters and what to check. All other directory events are only counted. This is not the Purview Unified Audit Log."
 category: infrastructure
 service: Microsoft Entra ID
 icon: entra

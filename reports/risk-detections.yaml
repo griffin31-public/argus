@@ -1,7 +1,7 @@
 id: risk-detections
 version: 1.2.0
 title: User Risk Detections
-summary: "Users still at risk in Microsoft Entra ID Protection, with each type of risk detected in the last seven days: one row per user and detection type, the newest event's details, and a fix for that type. Remediated, dismissed and safe events, and users no longer at risk, are left out (the Risky Users report covers user risk as a whole)."
+summary: "Users still at risk in Microsoft Entra ID Protection, by type of risk detected in the last seven days. One row per user and detection type, with the newest event's details and a fix for that type. Remediated, dismissed and safe events, and users no longer at risk, are left out (the Risky Users report covers user risk as a whole)."
 category: security
 service: Microsoft Defender
 icon: defender

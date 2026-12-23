@@ -1,7 +1,7 @@
 id: disabled-user-license-group-reclaim
 version: 1.1.0
 title: Disabled User License & Group Reclaim
-summary: "Reclaims direct M365 SKUs and removes mutable cloud group memberships from sign-in-blocked accounts while preserving legal-hold/archiving SKUs and skipping group-inherited licenses or Dynamic/AD-synced groups."
+summary: "Removes licenses and group memberships from accounts that are blocked from signing in. Reclaims direct M365 SKUs and mutable cloud group memberships, preserves legal-hold/archiving SKUs, and skips group-inherited licenses and Dynamic/AD-synced groups."
 category: licensing
 riskLevel: medium
 service: Microsoft 365 Licensing

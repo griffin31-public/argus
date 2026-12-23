@@ -1,7 +1,7 @@
 id: external-mailbox-forwarding-remediation
 version: 1.0.0
 title: External Mailbox Forwarding Rule Remediation
-summary: "Scans Exchange Online Inbox rules for Business Email Compromise (BEC) forwarding or redirect rules pointing outside verified tenant domains, and disables (or deletes) them. Inbox rules only: mailbox-level forwarding and transport rules are not covered. Mailboxes Argus could not read are listed. Limit which mailboxes the automation app can change with Exchange RBAC for Applications."
+summary: "Disables or deletes inbox rules that forward mail outside your organization. Scans Exchange Online Inbox rules for Business Email Compromise (BEC) forwarding or redirect rules pointing outside verified tenant domains. Inbox rules only: mailbox-level forwarding and transport rules are not covered. Mailboxes Argus could not read are listed. Limit which mailboxes the automation app can change with Exchange RBAC for Applications."
 category: security
 riskLevel: medium
 service: Exchange Online

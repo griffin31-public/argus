@@ -1,7 +1,7 @@
 id: secure-score
 version: 1.2.0
 title: Secure Score Snapshot and Change
-summary: "Secure Score from the first snapshot returned by Graph, with change direction when a dated prior snapshot is available. The table lists the controls with the most points still available first, with Microsoft's remediation text and the page to act on. Points do not establish implementation status."
+summary: "Your Microsoft Secure Score, and the controls with the most points still available. The score comes from the first snapshot returned by Graph, with change direction when a dated prior snapshot is available. Controls with the most points left come first, with Microsoft's remediation text and the page to act on. Points do not establish implementation status."
 category: security
 service: Microsoft Defender
 icon: defender

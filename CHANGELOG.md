@@ -24,6 +24,7 @@ All notable changes to Argus are documented here. Format follows
 ### Changed
 
 - **Reporting, Automation and Drift Monitoring panels are tidier.** Each one says in short rows what is connected, what access it has and what to do next. Details such as permissions, the sender, webhooks and your own certificate open from their row. When something is wrong, the panel says what stopped and offers the one sign-in that fixes it.
+- **The Catalog shows less.** A card and its panel say in one sentence what the report or automation does. The panel keeps what you need to decide: what it requires, its permissions in one line, and where it's in use. When a permission is missing, it says which one. Everything else is on the item's page on the website, linked from the panel.
 - **Update app** (before: Re-deploy) explains what it will do before you sign in.
 - **The Compliance Administrator role is given from the Purview retention pack in the Catalog**, after a warning, and nowhere else. The Drift panel shows the role only when Argus gave it, with how to remove it. Argus keeps that audit log entry for good.
 - A settings update (`PUT /api/settings`) without any known setting is refused with `400`. Before, it answered `200` and changed nothing.

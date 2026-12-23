@@ -11,6 +11,7 @@ import { COMMUNITY_REPORTS_DIR } from "@/plugins/community";
 import { loadYamlReports } from "@/plugins/yaml-reports";
 import { getQuarantinedAutomations, listAutomations } from "@/services/automations/registry";
 import { runAutomationContracts } from "@/services/automations/contract";
+import { firstSentenceProblem } from "@/lib/catalog-items";
 import { checkGraphFieldsInDirs } from "@/plugins/graph-schema/check";
 import { loadDriftPacks } from "@/plugins/yaml-drift-packs";
 
@@ -119,6 +120,17 @@ async function main() {
       ].join("\n"),
       "utf8",
     );
+  }
+
+  // The Catalog shows only the first sentence of a summary, so it must be short.
+  for (const r of listReports()) {
+    const source = r.source ?? "builtin";
+    const problem = source === "declarative" ? null : firstSentenceProblem(r.description, source);
+    if (problem) errors.push(`${source === "community" ? "community report" : "report"} ${r.id}: ${problem}`);
+  }
+  for (const a of listAutomations()) {
+    const problem = firstSentenceProblem(a.description, "builtin");
+    if (problem) errors.push(`automation ${a.id}: ${problem}`);
   }
 
   // Graph fields: every select, and every write body, in reports/, automations/ and community-reports/

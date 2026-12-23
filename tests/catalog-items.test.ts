@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
   automatedStateLabel,
-  automationsByPairedReport,
   catalogState,
   countCatalogItems,
   filterCatalogItems,
+  firstSentence,
+  firstSentenceProblem,
   mapAutomationCategory,
   mergeCatalogItems,
   parseCatalogTypeParam,
@@ -230,17 +231,11 @@ describe("filterCatalogItems / sortCatalogItems / countCatalogItems", () => {
 });
 
 describe("pairing + type param", () => {
-  test("automationsByPairedReport groups by report id", () => {
-    const m = automationsByPairedReport(automations);
-    expect(m.get("risky-users")).toEqual([{ id: "high-risk-user-containment", name: "High-Risk User Containment" }]);
-    expect(m.has("license-utilization")).toBe(false);
-  });
-
   test("every built-in automation's pairedReportId names a real report", () => {
     const reportIds = new Set(listReports().map((r) => r.id));
-    const m = automationsByPairedReport(listAutomations().map((a) => ({ ...a, pairedReportId: a.pairedReportId ?? null })));
-    expect(m.size).toBeGreaterThan(0);
-    for (const reportId of m.keys()) expect(reportIds.has(reportId)).toBe(true);
+    const paired = listAutomations().flatMap((a) => a.pairedReportId ?? []);
+    expect(paired.length).toBeGreaterThan(0);
+    for (const reportId of paired) expect(reportIds.has(reportId)).toBe(true);
   });
 
   test("report and automation ids never collide (card test ids use the bare id)", () => {
@@ -260,5 +255,31 @@ describe("pairing + type param", () => {
     expect(parseCatalogTypeParam("investigation")).toBe("agent");
     expect(parseCatalogTypeParam("drift")).toBe("drift");
     expect(parseCatalogTypeParam("drifts")).toBe("drift");
+  });
+});
+
+describe("the one sentence the Catalog shows", () => {
+  test("stops at the end of the first sentence", () => {
+    expect(firstSentence("Guests with no sign-in. Each row has a fix.")).toBe("Guests with no sign-in.");
+    expect(firstSentence("Runs last week (UTC). By app.")).toBe("Runs last week (UTC).");
+    expect(firstSentence("No full stop")).toBe("No full stop");
+  });
+
+  test("doesn't stop at an abbreviation or a version number", () => {
+    expect(firstSentence("Devices below a version (e.g. Windows 10) or v1.0 apps. More.")).toBe("Devices below a version (e.g. Windows 10) or v1.0 apps.");
+  });
+
+  test("a long first sentence is a problem, a long second one isn't", () => {
+    expect(firstSentenceProblem(`Short. ${"Long ".repeat(60)}`, "builtin")).toBeNull();
+    expect(firstSentenceProblem(`${"long ".repeat(30)}end.`, "builtin")).toContain("at most 140");
+    expect(firstSentenceProblem(`${"long ".repeat(30)}end.`, "community")).toBeNull();
+  });
+
+  test("every built-in and community item fits", () => {
+    for (const r of listReports()) {
+      if (r.source === "declarative") continue;
+      expect(firstSentenceProblem(r.description, r.source ?? "builtin")).toBeNull();
+    }
+    for (const a of listAutomations()) expect(firstSentenceProblem(a.description, "builtin")).toBeNull();
   });
 });
