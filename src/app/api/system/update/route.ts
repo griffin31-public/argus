@@ -116,7 +116,7 @@ export async function POST(req: Request) {
           from: view.build.commit,
           to: last.latestCommit,
           version: last.latestVersion ?? null,
-          changes: last.behindBy ?? null,
+          releases: last.releasesAhead ?? null,
         },
       });
       return ok(updateView(true));
@@ -145,11 +145,11 @@ function blockMessage(block: string | undefined): string {
     case "branch":
       return "This install follows a custom branch instead of releases. Update it on the server.";
     case "incomplete":
-      return "Incomplete release history. Check again before updating.";
+      return "The release information on GitHub is incomplete. Try again later.";
     case "unreachable":
       return "Couldn't reach GitHub to check for updates. Try again later.";
     case "truncated":
-      return "Incomplete change list. Review all release notes and the manual bridge in INSTALL.md.";
+      return "Incomplete upgrade notes. Review all release notes and the manual bridge in INSTALL.md.";
     case "check-off":
       return "The update check is off.";
     case "unknown-version":
