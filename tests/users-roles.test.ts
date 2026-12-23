@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeAll, afterAll, beforeEach } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path, { join } from "node:path";
 import { NextRequest } from "next/server";
 
 const MASTER = "a".repeat(64);
@@ -22,6 +22,10 @@ const { requireRole } = await import("../src/services/auth/identity");
 const { proxy } = await import("../src/proxy");
 const usersRoute = await import("../src/app/api/users/route");
 const settingsRoute = await import("../src/app/api/settings/route");
+const meRoute = await import("../src/app/api/auth/me/route");
+const alertsRoute = await import("../src/app/api/alerts/route");
+const alertRoute = await import("../src/app/api/alerts/[id]/route");
+const updateRoute = await import("../src/app/api/system/update/route");
 const integrationsRoute = await import("../src/app/api/integrations/route");
 const { settingsDao } = await import("../src/db/dao/settings");
 const { vaultService } = await import("../src/services/vault/vault");
@@ -99,9 +103,6 @@ describe("what a viewer can read", () => {
     expect(admin.data.protectedPrincipals).toEqual([{ kind: "user", value: "bg@contoso.com", breakGlass: true }]);
     expect(admin.data.protectedMode).toBe("skip");
 
-    // No role at all is not an admin.
-    const none = await (await settingsRoute.GET(new Request("http://localhost/api/settings"))).json();
-    expect(none.data).not.toHaveProperty("protectedPrincipals");
     settingsDao.update({ protectedPrincipals: [], protectedMode: "report" });
   });
 
@@ -303,6 +304,60 @@ describe("requireRole (Enforce guard)", () => {
   test("viewers can't enforce, admins can", () => {
     expect(() => requireRole(req("viewer"), "admin", "switch an automation to Enforce")).toThrow(/Only Admins/);
     expect(() => requireRole(req("admin"), "admin", "x")).not.toThrow();
+  });
+});
+
+describe("a request without a known role", () => {
+  const ctx = { params: Promise.resolve({ id: "missing" }) };
+  /** Every route that reads the role itself. */
+  const routes: [string, (req: Request) => Promise<Response>][] = [
+    ["GET /api/auth/me", (r) => meRoute.GET(r)],
+    ["GET /api/settings", (r) => settingsRoute.GET(r)],
+    ["GET /api/alerts", (r) => alertsRoute.GET(r)],
+    ["GET /api/alerts/:id", (r) => alertRoute.GET(r, ctx)],
+    ["GET /api/system/update", (r) => updateRoute.GET(r)],
+    ["GET /api/system/update?log=1", (r) => updateRoute.GET(new Request(`${r.url}?log=1`, r))],
+    ["POST /api/system/update", (r) => updateRoute.POST(new Request(r, { method: "POST", body: "{}" }))],
+  ];
+  const withRole = (role?: string) => new Request("http://localhost/x", { headers: role === undefined ? {} : { "x-argus-role": role } });
+  const signInOff = async (run: () => Promise<void> | void) => {
+    process.env.ARGUS_AUTH_MODE = "off";
+    try {
+      await run();
+    } finally {
+      delete process.env.ARGUS_AUTH_MODE;
+    }
+  };
+
+  test.each(routes)("%s refuses it", async (_name, call) => {
+    for (const role of [undefined, "", "Admin", "owner", "constructor"]) {
+      const res = await call(withRole(role));
+      expect(res.status).toBe(401);
+      expect((await res.json()).error.code).toBe("UnauthorizedError");
+    }
+  });
+
+  test.each(routes)("%s accepts it when sign-in is turned off", async (_name, call) => {
+    await signInOff(async () => {
+      expect([401, 403]).not.toContain((await call(withRole())).status);
+    });
+  });
+
+  test("the Enforce guard refuses it, unless sign-in is turned off", async () => {
+    expect(() => requireRole(withRole(), "admin", "x")).toThrow("Sign in to Argus");
+    expect(() => requireRole(withRole("owner"), "admin", "x")).toThrow("Sign in to Argus");
+    await signInOff(() => {
+      expect(() => requireRole(withRole(), "admin", "x")).not.toThrow();
+      // A role that is there still counts, and an unknown one is still refused.
+      expect(() => requireRole(withRole("viewer"), "admin", "x")).toThrow(/Only Admins/);
+      expect(() => requireRole(withRole("owner"), "admin", "x")).toThrow("Sign in to Argus");
+    });
+  });
+
+  test("routes read the role only through requestRole, which never guesses", () => {
+    const api = path.join(import.meta.dir, "../src/app/api");
+    const direct = [...new Bun.Glob("**/*.ts").scanSync(api)].filter((f) => /ROLE_HEADER|x-argus-role/.test(readFileSync(path.join(api, f), "utf8")));
+    expect(direct).toEqual([]);
   });
 });
 

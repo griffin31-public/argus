@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { ok, fail } from "@/lib/api";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
-import { ROLE_HEADER, USER_HEADER } from "@/lib/auth/access";
-import { requireRole } from "@/services/auth/identity";
+import { USER_HEADER } from "@/lib/auth/access";
+import { requestRole, requireRole } from "@/services/auth/identity";
 import { auditDao } from "@/db/dao/audit";
 import { settingsDao } from "@/db/dao/settings";
 import { runUpdateCheck, updateCheckAllowed, updateCheckEnabled } from "@/services/update/check";
@@ -10,11 +10,6 @@ import { readUpdateLog, writeUpdateRequest } from "@/services/update/host";
 import { updateView } from "@/services/update/view";
 
 export const dynamic = "force-dynamic";
-
-function isAdmin(req: Request): boolean {
-  // The proxy sets the role; no header means sign-in is off, which acts as admin.
-  return (req.headers.get(ROLE_HEADER) ?? "admin") === "admin";
-}
 
 /**
  * GET /api/system/update — what this install runs (everyone signed in). Admins also get
@@ -35,7 +30,7 @@ export async function GET(req: Request) {
         },
       });
     }
-    return ok(updateView(isAdmin(req)));
+    return ok(updateView(requestRole(req) === "admin"));
   } catch (err) {
     return fail(err);
   }
