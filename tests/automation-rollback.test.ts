@@ -8,9 +8,10 @@ process.env.ARGUS_DB_PATH = join(dir, "test.db");
 process.env.ARGUS_MASTER_KEY = "0".repeat(64);
 
 const { runMigrations } = await import("../src/db/migrate");
-const { closeDb } = await import("../src/db/client");
+const { closeDb, getRawDb } = await import("../src/db/client");
 const { auditDao } = await import("../src/db/dao/audit");
 const { automationActionsDao, automationLogsDao, automationPoliciesDao, automationRunsDao } = await import("../src/db/dao/automations");
+const { runQueueDao } = await import("../src/db/dao/run-queue");
 const { runAutomationPolicy, rollbackAutomationAction } = await import("../src/services/automations/engine");
 const { liveAutomationGraphTransport } = await import("../src/services/graph/automation-client");
 const { POST } = await import("../src/app/api/automations/actions/[actionId]/rollback/route");
@@ -167,6 +168,108 @@ describe("a rollback Graph refuses", () => {
   });
 });
 
+describe("two rollbacks of the same action", () => {
+  const RESTORE_RULE = { method: "POST", path: `/users/${USER}/mailFolders/inbox/messageRules`, body: { displayName: "x" }, description: "Create the rule again" } as const;
+  const lease = (actionId: string) => runQueueDao.activeFor("automation", actionId);
+  /** What passing time does to a lease nobody renews. */
+  const expireLease = (actionId: string) =>
+    getRawDb().query("UPDATE run_queue SET lease_expires_at = ?2 WHERE target_id = ?1 AND status = 'running'").run(actionId, daysAgo(1));
+
+  test("at the same moment: one reaches Graph, the other gets a conflict and leaves no run", async () => {
+    const t = tenant();
+    const { id, policy } = storedAction({ rollbackPayload: RESTORE_RULE });
+    const results = await Promise.allSettled([1, 2].map(() => rollbackAutomationAction(id, { transport: t.transport })));
+
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const refused = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(refused.reason).toMatchObject({ code: "ConflictError", message: expect.stringContaining("already being rolled back") });
+    expect(t.writes).toEqual([`POST ${RESTORE_RULE.path}`]);
+    expect(rollbackRuns(policy.id)).toMatchObject([{ status: "success" }]);
+    expect(rollbackAudits(id)).toHaveLength(1);
+    expect(lease(id)).toBeUndefined();
+  });
+
+  test("two different actions don't block each other", async () => {
+    const t = tenant();
+    await Promise.all([storedAction({}), storedAction({})].map(({ id }) => rollbackAutomationAction(id, { transport: t.transport })));
+    expect(t.writes).toHaveLength(2);
+  });
+
+  test("from another process: refused while it runs, possible again after that process was killed", async () => {
+    const t = tenant();
+    const { id, policy } = storedAction({ rollbackPayload: RESTORE_RULE });
+    const child = Bun.spawn(["bun", "-e", `
+      const { rollbackAutomationAction } = await import("./src/services/automations/engine");
+      setInterval(() => {}, 1000);
+      await rollbackAutomationAction(${JSON.stringify(id)}, { transport: { post: () => { console.log("sent"); return new Promise(() => {}); } } });
+    `], { cwd: join(import.meta.dir, ".."), env: { ...process.env }, stdout: "pipe", stderr: "inherit" });
+    try {
+      const { value } = await child.stdout.getReader().read();
+      expect(new TextDecoder().decode(value)).toContain("sent");
+      await expect(rollbackAutomationAction(id, { transport: t.transport })).rejects.toMatchObject({ code: "ConflictError" });
+      expect(t.writes).toEqual([]);
+    } finally {
+      child.kill("SIGKILL");
+      await child.exited;
+    }
+
+    // A restart leaves the run to the lease, which is still live.
+    automationRunsDao.reconcileInterrupted(new Date(Date.now() + 1_000).toISOString());
+    expect(rollbackRuns(policy.id)).toMatchObject([{ endedAt: null }]);
+
+    expireLease(id);
+    const retry = await rollbackAutomationAction(id, { transport: t.transport });
+    expect(retry.action.status).toBe("rolled_back");
+    expect(t.writes).toHaveLength(1);
+    expect(rollbackRuns(policy.id).map((r) => r.status).sort()).toEqual(["interrupted", "success"]);
+  }, 20_000);
+
+  test("the worker closes a rollback that was cut off, without disabling its automation", () => {
+    const { id, policy } = storedAction({});
+    const claim = runQueueDao.claimRollback(id, "gone", 30_000, () =>
+      automationRunsDao.create({ policyId: policy.id, mode: "rollback", trigger: "rollback", status: "warning", startedAt: daysAgo(0) }))!;
+    expireLease(id);
+
+    const { requeued, failed } = runQueueDao.recoverExpired();
+    expect(requeued).toEqual([]);
+    expect(failed.map((r) => r.id)).toEqual([claim.queueId]);
+    const run = automationRunsDao.findById(claim.run.id)!;
+    expect(run).toMatchObject({ status: "interrupted", errorMessage: expect.stringContaining("may already be undone") });
+    expect(run.endedAt).not.toBeNull();
+    expect(automationPoliciesDao.findById(policy.id)?.status).toBe("active");
+    expect(automationActionsDao.findById(id)?.status).toBe("applied");
+  });
+
+  test("a process that lost its hold does not send the request again", async () => {
+    const t = tenant();
+    const { id } = storedAction({ rollbackPayload: RESTORE_RULE });
+    let sent = 0;
+    // As the live transport does: ask before every attempt.
+    const post = async <T,>(_path: string, _body?: unknown, beforeWrite?: () => void) => {
+      beforeWrite!();
+      sent++;
+      expireLease(id);
+      beforeWrite!();
+      sent++;
+      return { data: {} as T, latencyMs: 1 };
+    };
+    await expect(rollbackAutomationAction(id, { transport: { ...t.transport, post } })).rejects.toMatchObject({ code: "ConflictError" });
+    expect(sent).toBe(1);
+  });
+
+  test("a rollback Graph accepts after its hold ran out is still recorded", async () => {
+    const { id } = storedAction({});
+    const patch = async <T,>() => {
+      expireLease(id);
+      runQueueDao.recoverExpired();
+      return { data: {} as T, latencyMs: 1 };
+    };
+    const rb = await rollbackAutomationAction(id, { transport: { ...tenant().transport, patch } });
+    expect(rb.action.status).toBe("rolled_back");
+    expect(rb.run.status).toBe("interrupted");
+  });
+});
+
 describe("a rollback Argus refuses sends nothing to Graph and records no run", () => {
   test("an action that was already rolled back", async () => {
     const { t, policy, action } = await disabledAccount();
@@ -244,6 +347,14 @@ describe("POST /api/automations/actions/:actionId/rollback", () => {
     expect((await call(id, t)).status).toBe(400);
     expect(decisions(id)).toEqual([]);
     expect(t.writes).toHaveLength(1);
+  });
+
+  test("answers 409 to the second of two requests at the same moment", async () => {
+    const { t, action } = await disabledAccount();
+    const statuses = (await Promise.all([call(action.id, t), call(action.id, t)])).map((r) => r.status);
+    expect(statuses.sort()).toEqual([200, 409]);
+    expect(t.writes).toHaveLength(1);
+    expect(decisions(action.id)).toHaveLength(1);
   });
 
   test("answers with an error and records no decision when Graph refuses", async () => {

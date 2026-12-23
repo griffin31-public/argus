@@ -11,6 +11,7 @@ import {
   automationPoliciesDao,
   automationRunsDao,
 } from "@/db/dao/automations";
+import { runQueueDao } from "@/db/dao/run-queue";
 import { auditDao } from "@/db/dao/audit";
 import { settingsDao } from "@/db/dao/settings";
 import { integrationsDao } from "@/db/dao/integrations";
@@ -513,18 +514,11 @@ export async function runAutomationPolicy(
   }
 }
 
-/**
- * Execute the stored `rollbackPayload` for a previously applied `AutomationAction`,
- * restoring the captured pre-change state in Microsoft Graph and recording a forensic
- * `rollback` run + audit log entry.
- */
-export async function rollbackAutomationAction(
-  actionId: string,
-  deps: { transport?: AutomationGraphTransport; now?: () => Date } = {},
-): Promise<{ action: AutomationAction; run: AutomationRun }> {
-  const now = deps.now ?? (() => new Date());
-  const transport = deps.transport ?? liveAutomationGraphTransport;
+/** A rollback whose process stopped can be tried again once its lease runs out. */
+export const ROLLBACK_LEASE_MS = 30_000;
 
+/** The action, its policy and its rollback request, or why it cannot be rolled back now. */
+function rollbackTarget(actionId: string) {
   const action = automationActionsDao.findById(actionId);
   if (!action) throw new NotFoundError(`Automation action ${actionId} not found`);
   const sourceRun = automationRunsDao.findById(action.runId);
@@ -545,30 +539,103 @@ export async function rollbackAutomationAction(
   }
   const policy = automationPoliciesDao.findByIdIncludingDeleted(action.policyId);
   if (!policy) throw new NotFoundError(`Parent automation policy ${action.policyId} not found`);
+  return { action, policy, spec: action.rollbackPayload };
+}
 
-  const startedAt = now().toISOString();
-  const rbRun = automationRunsDao.create({
-    policyId: policy.id,
-    mode: "rollback",
-    trigger: "rollback",
-    status: "warning",
-    startedAt,
+/**
+ * Execute the stored `rollbackPayload` for a previously applied `AutomationAction`,
+ * restoring the captured pre-change state in Microsoft Graph and recording a forensic
+ * `rollback` run + audit log entry. The action is held with a lease while Graph is
+ * called, so a second rollback of it is refused, also from another process.
+ */
+export async function rollbackAutomationAction(
+  actionId: string,
+  deps: { transport?: AutomationGraphTransport; now?: () => Date } = {},
+): Promise<{ action: AutomationAction; run: AutomationRun }> {
+  const now = deps.now ?? (() => new Date());
+  const transport = deps.transport ?? liveAutomationGraphTransport;
+  const fence = { owner: crypto.randomUUID(), attempt: 1 };
+
+  const claim = runQueueDao.claimRollback(actionId, fence.owner, ROLLBACK_LEASE_MS, () => {
+    const target = rollbackTarget(actionId);
+    const run = automationRunsDao.create({
+      policyId: target.policy.id,
+      mode: "rollback",
+      trigger: "rollback",
+      status: "warning",
+      startedAt: now().toISOString(),
+    });
+    return { ...target, id: run.id };
+  });
+  if (!claim) {
+    throw new ConflictError("This change is already being rolled back. Wait a moment, then reload the run to see the result.");
+  }
+  const { queueId, run: { id: runId, action, policy, spec } } = claim;
+
+  const renew = setInterval(() => {
+    try {
+      runQueueDao.renew([[queueId, fence.attempt]], fence.owner, ROLLBACK_LEASE_MS);
+    } catch (err) {
+      // The next renewal tries again; if none lands, the lease check stops further writes.
+      console.error("[argus] could not renew a rollback lease:", err);
+    }
+  }, ROLLBACK_LEASE_MS / 3);
+  (renew as { unref?: () => void }).unref?.();
+  // Checked before every send, so a stalled process never repeats a request it no longer owns.
+  const assertLease = () => {
+    if (!runQueueDao.ownsLease(queueId, fence)) throw new ConflictError("This rollback no longer holds the change.");
+  };
+  const logRow = (level: "info" | "error", message: string): NewAutomationLog => ({
+    id: crypto.randomUUID(),
+    runId,
+    level,
+    message,
+    timestamp: now().toISOString(),
   });
 
-  const spec = action.rollbackPayload;
-  const start = performance.now();
   try {
-    if (spec.method === "PATCH") {
-      await transport.patch(spec.path, spec.body ?? {});
-    } else if (spec.method === "POST") {
-      await transport.post(spec.path, spec.body ?? {});
-    } else if (spec.method === "DELETE") {
-      await transport.delete(spec.path);
+    const start = performance.now();
+    try {
+      if (spec.method === "PATCH") {
+        await transport.patch(spec.path, spec.body ?? {}, assertLease);
+      } else if (spec.method === "POST") {
+        await transport.post(spec.path, spec.body ?? {}, assertLease);
+      } else if (spec.method === "DELETE") {
+        await transport.delete(spec.path, assertLease);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      automationRunsDao.finalize(
+        runId,
+        {
+          status: "failed",
+          endedAt: now().toISOString(),
+          evaluatedCount: 1,
+          plannedCount: 1,
+          appliedCount: 0,
+          failedCount: 1,
+          errorMessage: message,
+          summaryText: `Rollback failed for "${action.targetLabel}": ${message}`,
+        },
+        [logRow("error", `Rollback failed (${spec.method} ${spec.path}): ${message}`)],
+      );
+      auditDao.record({
+        action: "automation_action_rollback",
+        provider: AUTOMATION_PROVIDER,
+        outcome: "error",
+        detail: { actionId: action.id, error: message },
+      });
+      runQueueDao.complete(queueId, fence);
+      throw err;
     }
+
+    // Graph accepted it. An error from here on is not a failed rollback, and it leaves
+    // the hold to run out instead of offering a second try at once.
     const latencyMs = Math.round(performance.now() - start);
     const updatedAction = automationActionsDao.updateStatus(action.id, "rolled_back")!;
+    // Undefined when recovery closed the run first; the action still records the result.
     const finalizedRun = automationRunsDao.finalize(
-      rbRun.id,
+      runId,
       {
         status: "success",
         endedAt: now().toISOString(),
@@ -579,16 +646,9 @@ export async function rollbackAutomationAction(
         graphApiLatencyMs: latencyMs,
         summaryText: `Rolled back ${action.actionType} on "${action.targetLabel}": ${spec.description}`,
       },
-      [
-        {
-          id: crypto.randomUUID(),
-          runId: rbRun.id,
-          level: "info",
-          message: `Executed rollback (${spec.method} ${spec.path}): ${spec.description}`,
-          timestamp: now().toISOString(),
-        },
-      ],
-    )!;
+      [logRow("info", `Executed rollback (${spec.method} ${spec.path}): ${spec.description}`)],
+    ) ?? automationRunsDao.findById(runId)!;
+    runQueueDao.complete(queueId, fence);
 
     auditDao.record({
       action: "automation_action_rollback",
@@ -604,36 +664,7 @@ export async function rollbackAutomationAction(
     });
 
     return { action: updatedAction, run: finalizedRun };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    automationRunsDao.finalize(
-      rbRun.id,
-      {
-        status: "failed",
-        endedAt: now().toISOString(),
-        evaluatedCount: 1,
-        plannedCount: 1,
-        appliedCount: 0,
-        failedCount: 1,
-        errorMessage: message,
-        summaryText: `Rollback failed for "${action.targetLabel}": ${message}`,
-      },
-      [
-        {
-          id: crypto.randomUUID(),
-          runId: rbRun.id,
-          level: "error",
-          message: `Rollback failed (${spec.method} ${spec.path}): ${message}`,
-          timestamp: now().toISOString(),
-        },
-      ],
-    );
-    auditDao.record({
-      action: "automation_action_rollback",
-      provider: AUTOMATION_PROVIDER,
-      outcome: "error",
-      detail: { actionId: action.id, error: message },
-    });
-    throw err;
+  } finally {
+    clearInterval(renew);
   }
 }
