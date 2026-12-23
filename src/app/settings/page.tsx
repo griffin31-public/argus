@@ -8,6 +8,7 @@ import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-pane
 import { SettingsGroup, SettingsRow } from "@/components/ui/settings-rows";
 import { ApiTokensAdmin } from "@/components/api-tokens-admin";
 import { ProtectedAccountsPanel } from "@/components/protected-accounts-card";
+import { useCurrentUser } from "@/lib/use-current-user";
 import { GRIFFIN31_URL } from "@/lib/griffin31";
 import { ARGUS_LOGO_PNG } from "@/services/report-engine/argus-logo";
 
@@ -92,6 +93,7 @@ function describeWindow(w: MaintenanceWindowRow): string {
 }
 
 export default function GeneralSettingsPage() {
+  const isAdmin = useCurrentUser()?.role === "admin";
   const [state, setState] = useState<GeneralState>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -301,12 +303,14 @@ export default function GeneralSettingsPage() {
           onOpen={() => setPanel("quiet")}
           testId="row-quiet"
         />
-        <SettingsRow
-          title="Protected accounts"
-          value="Users, groups and apps no automation changes"
-          onOpen={() => setPanel("protected")}
-          testId="row-protected"
-        />
+        {isAdmin && (
+          <SettingsRow
+            title="Protected accounts"
+            value="Users, groups and apps no automation changes"
+            onOpen={() => setPanel("protected")}
+            testId="row-protected"
+          />
+        )}
       </SettingsGroup>
 
       <SettingsGroup title="API">

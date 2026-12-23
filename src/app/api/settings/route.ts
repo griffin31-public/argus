@@ -1,18 +1,21 @@
 import { hasMasterKey } from "@/config/env";
 import { settingsDao } from "@/db/dao/settings";
 import { auditDao } from "@/db/dao/audit";
-import { USER_HEADER } from "@/lib/auth/access";
+import { ROLE_HEADER, USER_HEADER } from "@/lib/auth/access";
 import { integrationsDao } from "@/db/dao/integrations";
 import { resolveOrganizationName } from "@/lib/org-name";
 import { rescheduleAll } from "@/services/scheduler";
 import { ok, fail } from "@/lib/api";
+import { ValidationError } from "@/lib/errors";
 import { parseBody, settingsInputSchema } from "@/lib/validation";
 import pkg from "../../../../package.json";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+/** GET /api/settings: every role reads it, but only an admin gets the protected accounts. */
+export async function GET(req: Request) {
   try {
+    const { protectedPrincipals, protectedMode, ...general } = settingsDao.get();
     const m365 = integrationsDao.findByProvider("microsoft365");
     const detectedOrganizationName = resolveOrganizationName({
       tenantDisplayName: m365?.config?.tenantDisplayName,
@@ -20,7 +23,9 @@ export async function GET() {
       fallback: "",
     });
     return ok({
-      ...settingsDao.get(),
+      ...general,
+      // The list names the most sensitive accounts, so without a clear admin role it stays out.
+      ...(req.headers.get(ROLE_HEADER) === "admin" ? { protectedPrincipals, protectedMode } : {}),
       detectedOrganizationName: detectedOrganizationName || null,
       appVersion: pkg.version,
       masterKeyPresent: hasMasterKey(),
@@ -33,6 +38,9 @@ export async function GET() {
 export async function PUT(req: Request) {
   try {
     const patch = await parseBody(req, settingsInputSchema);
+    if (Object.keys(patch).length === 0) {
+      throw new ValidationError("No known setting was sent, so nothing was saved. Check the field names.");
+    }
     const before = settingsDao.get();
     const updated = settingsDao.update(patch);
     if (
