@@ -1,7 +1,9 @@
-"""Read-only release API and smart HTTP Git fixture. Loopback in a throwaway guest only."""
+"""Read-only stand-in for GitHub (API, release files, Git) and ghcr.io. Loopback in a throwaway guest only."""
 import json
 import os
 import pathlib
+import re
+import shutil
 import socket
 import ssl
 import subprocess
@@ -51,6 +53,10 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if self.headers.get("Host") == "github.com" and self.path == f"/{REPO}.git/info/refs?service=git-upload-pack":
             return self.upload(url)
+        if self.headers.get("Host") == "ghcr.io":
+            return self.registry(url.path)
+        if self.headers.get("Host") == "github.com":
+            return self.release_file(url.path)
         if self.headers.get("Host") != "api.github.com":
             return self.send_error(404)
         prefix = f"/repos/{REPO}/"
@@ -69,6 +75,45 @@ class Handler(BaseHTTPRequestHandler):
         else:
             return self.send_error(404)
         self.reply(json.dumps(data).encode())
+
+    def do_HEAD(self):
+        if self.headers.get("Host") != "ghcr.io":
+            return self.send_error(404)
+        self.registry(self.path)
+
+    def release_file(self, path):
+        tags = (ROOT / "published").read_text().split()
+        wanted = re.fullmatch(rf"/{REPO}/releases/(?:latest/download|download/(v[0-9.]+))/update\.json", path)
+        file = ROOT / ((wanted[1] or tags[0]) + ".json") if wanted else None
+        # Releases before v0.9.3 have no such file.
+        if not file or file.stem not in tags or not file.exists():
+            return self.send_error(404)
+        self.reply(file.read_bytes())
+
+    def registry(self, path):
+        if path == "/token":
+            return self.reply(b'{"token":"guest"}')
+        if path == "/v2/":
+            return self.reply(b"{}")
+        store = ROOT / "registry"
+        wanted = re.fullmatch(rf"/v2/{REPO}/(manifests|blobs)/(?:sha256:([a-f0-9]{{64}})|(v[0-9.]+))", path)
+        if not wanted:
+            return self.send_error(404)
+        kind, name, tag = wanted.groups()
+        if tag and (store / "tags" / tag).exists():
+            name = (store / "tags" / tag).read_text()[7:]
+        blob = store / "blobs" / (name or "none")
+        if not blob.exists():
+            return self.send_error(404)
+        mime = json.loads(blob.read_bytes())["mediaType"] if kind == "manifests" else "application/octet-stream"
+        self.send_response(200)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(blob.stat().st_size))
+        self.send_header("Docker-Content-Digest", "sha256:" + name)
+        self.end_headers()
+        if self.command == "GET":
+            with blob.open("rb") as file:
+                shutil.copyfileobj(file, self.wfile)
 
     def do_POST(self):
         if self.headers.get("Host") != "github.com" or self.path != f"/{REPO}.git/git-upload-pack":
@@ -90,9 +135,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class PortalTunnel(BaseHTTPRequestHandler):
-    # Terminate only GitHub API CONNECTs locally. Never forward any traffic.
+    # Terminate only GitHub CONNECTs locally. Never forward any traffic.
     def do_CONNECT(self):
-        if self.path != "api.github.com:443":
+        if self.path not in ("api.github.com:443", "github.com:443"):
             return self.send_error(403)
         self.send_response_only(200, "Connection established")
         self.end_headers()
