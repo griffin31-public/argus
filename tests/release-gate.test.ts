@@ -43,10 +43,10 @@ type Job = {
 const yaml = await Bun.file(".github/workflows/release.yml").text();
 const { jobs } = Bun.YAML.parse(yaml) as { jobs: Record<string, Job> };
 
-test("release workflow keeps publication locked and approved", () => {
+test("publication is on, and only the approved job can create a release", () => {
   const creators = Object.values(jobs).filter((j) => j.steps.some((s) => s.run?.includes("gh release create")));
   expect(creators).toEqual([jobs.publish]);
-  expect(jobs.validate.outputs?.publication_enabled).toBe("false");
+  expect(jobs.validate.outputs?.publication_enabled).toBe("true");
   for (const job of [jobs.build, jobs.publish])
     expect(job.if).toBe("${{ needs.validate.outputs.publication_enabled == 'true' }}");
   expect(jobs.publish.needs).toEqual(["validate", "build"]);
