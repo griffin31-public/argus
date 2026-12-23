@@ -92,7 +92,9 @@ To stop publishing, set the hard-coded `validate.outputs.publication_enabled` in
 
 **Never rename the repository, the organization or `release.yml`.** Every installed version accepts only images signed under those exact names, so a rename strands all of them on their current version.
 
-The signature checker (cosign) is pinned by digest in `scripts/updater/image.ts`. Dependabot can't see it: bump it by hand and try it against a published release.
+The signature checker (cosign) is pinned by digest in `scripts/updater/image.ts`. Dependabot can't read that file, so it watches the same version in `.github/cosign/Dockerfile` and opens a pull request when a new one is out. The tests in that pull request fail on purpose: read what changed in cosign, put the new digest and version in `image.ts` too, and try it against a published release before merging.
+
+Every action in `.github/workflows/` is pinned to a commit, with its version in a comment. Dependabot updates both.
 
 Prereleases and historical backfills are outside this workflow.
 
