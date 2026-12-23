@@ -44,6 +44,8 @@ export interface RenderInput {
   timezone?: string;
   /** Optional organization logo (PNG/JPEG/GIF data URL) shown next to the Argus logo. */
   organizationLogo?: string | null;
+  /** Where Argus is opened, saved by the web process. Used when ARGUS_PUBLIC_ORIGIN isn't set here (the separate worker). */
+  publicOrigin?: string | null;
   /** Set for community reports: their email has its own layout (see community-email.ts). */
   community?: CommunityEmail;
 }
@@ -188,7 +190,7 @@ function emailRows(input: RenderInput) {
 function runReference(input: RenderInput) {
   if (!input.isFirstRun || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(input.executionId)) return null;
   const path = `/runs/${input.executionId}`;
-  const origin = process.env.ARGUS_PUBLIC_ORIGIN?.trim();
+  const origin = process.env.ARGUS_PUBLIC_ORIGIN?.trim() || input.publicOrigin;
   if (origin) {
     try {
       const url = canonicalOrigin(origin) + path;

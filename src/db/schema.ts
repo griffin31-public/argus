@@ -322,6 +322,9 @@ export const settings = sqliteTable("settings", {
   updateCheckEnabled: integer("update_check_enabled", { mode: "boolean" }).notNull().default(true),
   // The last answer of that check (src/services/update/check.ts), read by every page instead of GitHub.
   updateCheck: text("update_check", { mode: "json" }).$type<UpdateCheckResult>(),
+  // ARGUS_PUBLIC_ORIGIN as the web process sees it, saved by src/db/seed.ts at each start. The
+  // separate worker doesn't get that variable, and needs it for links in emails.
+  publicOrigin: text("public_origin"),
 });
 
 /** User accounts (username + password). Passwords are argon2id hashes (Bun.password). */

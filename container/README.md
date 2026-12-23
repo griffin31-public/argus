@@ -4,7 +4,7 @@ Everything that builds the Argus image. The release workflow builds and signs th
 
 | File | What it does |
 |------|--------------|
-| `Dockerfile` | Two stages. `build` installs every dependency and runs `next build`; `runtime` installs production dependencies only and takes the built `.next`. The Bun base image is pinned by digest (bump it by hand together with `.bun-version`; Dependabot cannot read it). `tini` runs as PID 1. |
+| `Dockerfile` | Two stages. `build` installs every dependency and runs `next build`; `runtime` installs only the packages that run, without optional and peer packages, and takes the built `.next` and the five scripts the container uses. CI fails when the image is over 120 MB compressed. The Bun base image is pinned by digest (bump it by hand together with `.bun-version`; Dependabot cannot read it). `tini` runs as PID 1. |
 | `Dockerfile.dockerignore` | What stays out of the build context. BuildKit picks it up automatically because it sits next to the Dockerfile. |
 | `entrypoint.sh` | Stops with a clear message when no master key is set, applies database migrations and seeds (not in the worker), then runs the command. |
 | `healthcheck.ts` | Docker's health check: exits 0 when `/api/health` answers on the loopback app port. |

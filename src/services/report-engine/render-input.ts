@@ -35,7 +35,7 @@ export interface RenderFacts {
   baselineMean?: number;
   addedCount?: number;
   removedCount?: number;
-  /** Organization name, time zone and logo: `renderContext()`. */
+  /** Organization name, time zone, logo and public address: `renderContext()`. */
   context: RenderContext;
 }
 
@@ -43,9 +43,10 @@ export interface RenderContext {
   organizationName: string;
   timezone?: string;
   organizationLogo?: string | null;
+  publicOrigin?: string | null;
 }
 
-/** Organization name, time zone and logo from Settings and the Microsoft 365 integration. */
+/** Organization name, time zone, logo and public address from Settings and the Microsoft 365 integration. */
 export function renderContext(tenantName?: string): RenderContext {
   const settings = settingsDao.get();
   const m365 = integrationsDao.findByProvider("microsoft365");
@@ -59,6 +60,7 @@ export function renderContext(tenantName?: string): RenderContext {
       }),
     timezone: settings.timezone,
     organizationLogo: settings.organizationLogo,
+    publicOrigin: settings.publicOrigin,
   };
 }
 
@@ -85,6 +87,7 @@ export function buildRenderInput(f: RenderFacts): RenderInput {
     totalCount: summary.count,
     timezone: f.context.timezone,
     organizationLogo: f.context.organizationLogo,
+    publicOrigin: f.context.publicOrigin,
     ...communityPart(f.report),
   };
 }
