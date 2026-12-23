@@ -20,7 +20,8 @@ All notable changes to Argus are documented here. Format follows
 
 ### Fixed
 
-- "New items" alerts now compare everything a report found. Before, only the first 50 rows were compared, so a new item further down sent no email, and an item that went away could send one. The first run of such a job after the update goes by the number of items.
+- "New items" alerts now compare everything a report found. Before, only the first 50 rows were compared, so a new item further down sent no email, and an item that went away could send one. If the last run before the update found more than 50 rows, the first run after it goes by the number of items.
+- The "Showing 50 of 60" line in report emails counts rows. Before, reports such as Secure Score showed their main number there, for example "Showing 30 of 500" with all 30 rows in the email, or left the line out when rows were missing.
 - The CSV download has every row, for each job's 10 latest runs made from this version on. Older runs keep their first 50 rows, and say so on the run page and in the file name.
 - The report "More than four Global Administrators" works again: Microsoft Graph refused its request.
 - The report "Conditional Access policies that aren't enforced" asks for the permission Microsoft Graph needs.
