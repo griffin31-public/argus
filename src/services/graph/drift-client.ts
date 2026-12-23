@@ -2,7 +2,7 @@ import { auditDao } from "@/db/dao/audit";
 import { integrationsDao } from "@/db/dao/integrations";
 import { vaultService } from "@/services/vault/vault";
 import { createEntraAppClient } from "./entra-app-client";
-import { appVaultKeys, DRIFT_APP } from "./entra-apps";
+import { appVaultKeys, DRIFT_APP, ROLE_GRANT_AUDIT_ACTION } from "./entra-apps";
 import type { DriftPack } from "@/plugins/yaml-drift-packs";
 
 /**
@@ -136,16 +136,31 @@ export async function requiredUtcmScopes(): Promise<string[]> {
 const EXCHANGE_ONLINE_APP_ID = "00000002-0000-0ff1-ce00-000000000000";
 export const UTCM_RESOURCE_APP_ROLES = [{ resourceAppId: EXCHANGE_ONLINE_APP_ID, value: "Exchange.ManageAsApp" }] as const;
 export const UTCM_DIRECTORY_ROLES = ["Global Reader", "Security Reader"] as const;
-/** Roles an admin can knowingly add for packs that need them; never part of a normal deploy. */
+/** Roles an admin can knowingly add for packs that need them, from the pack itself; never part of a normal deploy. */
 export const UTCM_OPT_IN_ROLES = ["Compliance Administrator"] as const;
 
-/** True when a Drift app deploy recorded assigning `role` to UTCM (roles are never removed by Argus). */
-export function utcmRoleAssigned(role: string): boolean {
+/** When Argus last recorded giving `role` to UTCM, or null. Argus never removes a role, so it may be gone in Entra. */
+export function utcmRoleGivenAt(role: string): string | null {
   const assigned = (d: Record<string, unknown>) => {
     const companion = d.companionSp as { rolesAssigned?: unknown } | undefined;
     return Array.isArray(companion?.rolesAssigned) && companion.rolesAssigned.includes(role);
   };
-  return [DRIFT_APP.deployAuditAction, DRIFT_APP.upgradeAuditAction].some((a) => auditDao.findLatest(a, assigned));
+  const dates = [ROLE_GRANT_AUDIT_ACTION, DRIFT_APP.deployAuditAction, DRIFT_APP.upgradeAuditAction].flatMap(
+    (a) => auditDao.findLatest(a, assigned)?.createdAt ?? [],
+  );
+  return dates.sort().at(-1) ?? null;
+}
+
+export function utcmRoleAssigned(role: string): boolean {
+  return utcmRoleGivenAt(role) !== null;
+}
+
+/** The opt-in roles Argus gave UTCM, for the integration panels. */
+export function givenUtcmRoles(): Array<{ name: string; grantedAt: string }> {
+  return UTCM_OPT_IN_ROLES.flatMap((name) => {
+    const grantedAt = utcmRoleGivenAt(name);
+    return grantedAt ? [{ name, grantedAt }] : [];
+  });
 }
 
 export const utcmCompanionSp = {

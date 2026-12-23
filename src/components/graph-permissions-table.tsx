@@ -45,7 +45,7 @@ export function GraphPermissionsTable({
         {rows.map((p) => (
           <li key={p.name} data-permission={p.name} className="flex items-start justify-between gap-4 px-4 py-2.5">
             <div className="min-w-0">
-              <p className="text-sm text-fg">
+              <p className="text-sm text-fg [overflow-wrap:anywhere]">
                 {p.name}
                 {tier0.has(p.name) && <HighRiskBadge className="ml-2" />}
               </p>

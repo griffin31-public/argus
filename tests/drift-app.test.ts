@@ -19,6 +19,7 @@ const {
   utcmScopesFor,
   UTCM_APP_ID,
   UTCM_DIRECTORY_ROLES,
+  givenUtcmRoles,
   utcmRoleAssigned,
 } = await import("../src/services/graph/drift-client");
 const { isReadOnlyScope } = await import("../src/services/graph/agents-client");
@@ -260,30 +261,39 @@ describe("one-click deploy & connection test provision and verify Microsoft's UT
       });
       expect(utcmRoleAssigned("Compliance Administrator")).toBe(false);
 
-      // Re-deploy updates the same app; Compliance Administrator only when the admin opts in.
-      const upgrade = await startAutomationDeploySession(
-        { app: driftApp, mode: "upgrade", extraCompanionRoles: ["Compliance Administrator"], origin: "http://localhost:8100" },
-        { fetch: fakeFetch },
-      );
-      const upgraded = await completeAutomationDeployLogin(upgrade.id, "delegated-admin-token", {
-        fetch: fakeFetch,
-        sleep: async () => {},
-        waitForPipeline: true,
-        testConnection: async () => ({
-          ok: true,
-          authMode: "certificate",
-          steps: {
-            auth: { ok: true, latencyMs: 5 },
-            permissions: { ok: true, readable: true, granted: driftScopes, missing: [] },
-            mailbox: { ok: true },
-          },
-        }),
-      });
-      expect(upgraded.phase).toBe("succeeded");
+      // The extra role comes on its own, from the pack: same app, same certificate.
+      const thumbprint = vaultService.get("drift_certThumbprint");
+      const give = async (deps: { fetch: typeof fetch }) => {
+        const role = await startAutomationDeploySession(
+          { app: driftApp, mode: "role", extraCompanionRoles: ["Compliance Administrator"], origin: "http://localhost:8100" },
+          deps,
+        );
+        expect(role.steps.map((s) => s.id)).toEqual(["login", "tenant", "companion"]);
+        return completeAutomationDeployLogin(role.id, "delegated-admin-token", { ...deps, sleep: async () => {}, waitForPipeline: true });
+      };
+
+      // Signed in to another tenant: nothing is written there.
+      const assignedBefore = dirAssignments.length;
+      const elsewhere = (async (input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).includes("/organization")
+          ? Response.json({ value: [{ id: "99999999-9999-9999-9999-999999999999", displayName: "Fabrikam" }] })
+          : fakeFetch(input, init)) as typeof fetch;
+      const refused = await give({ fetch: elsewhere });
+      expect(refused.phase).toBe("failed");
+      expect(refused.error).toContain("No role was given");
+      expect(dirAssignments).toHaveLength(assignedBefore);
+      expect(utcmRoleAssigned("Compliance Administrator")).toBe(false);
+
+      const given = await give({ fetch: fakeFetch });
+      expect(given.phase).toBe("succeeded");
+      expect(given.steps.every((s) => s.status === "done")).toBe(true);
       expect(createdSps).toEqual([newDriftAppId, UTCM_APP_ID]);
       expect(dirAssignments).toContain("def-Compliance Administrator");
-      expect(upgraded.result?.companionSp?.rolesAssigned).toContain("Compliance Administrator");
+      expect(vaultService.get("drift_certThumbprint")).toBe(thumbprint);
       expect(utcmRoleAssigned("Compliance Administrator")).toBe(true);
+      expect(givenUtcmRoles()).toEqual([{ name: "Compliance Administrator", grantedAt: expect.any(String) }]);
+
+      await expect(startAutomationDeploySession({ app: driftApp, mode: "role" }, { fetch: fakeFetch })).rejects.toThrow("Choose the role");
     } finally {
       if (prevFlow === undefined) delete process.env.ARGUS_M365_SETUP_FLOW;
       else process.env.ARGUS_M365_SETUP_FLOW = prevFlow;

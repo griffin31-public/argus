@@ -424,7 +424,8 @@ export function createEntraAppClient(
         status: "error",
         lastHealthCheck: nowIso,
         errorMessage: message,
-        config: { ...existingConfig, authMode },
+        // The scope lists are from an older test: not the reason for this failure.
+        config: { ...existingConfig, authMode, permissionsReadable: false },
       });
       return {
         ok: false,
@@ -490,9 +491,9 @@ export function createEntraAppClient(
             missingScopes: compMissing,
           };
           if (!comp.spFound) {
-            companionError = `Microsoft's ${opts.companionSp.label} service principal (${opts.companionSp.appId}) is not provisioned in this tenant yet. Re-deploy via Settings → Integrations → ${profile.label}, or run the setup script under Permissions, to set it up.`;
+            companionError = `Microsoft's ${opts.companionSp.label} service principal (${opts.companionSp.appId}) is not provisioned in this tenant yet. Update the app in Settings → Integrations → ${profile.label} to set it up.`;
           } else if (compMissing.length > 0) {
-            companionError = `Microsoft's ${opts.companionSp.label} service principal is missing ${compMissing.length} Graph read scope(s) (${compMissing.join(", ")}). Re-deploy via Settings → Integrations → ${profile.label}, or run the setup script under Permissions, to grant them.`;
+            companionError = `Microsoft's ${opts.companionSp.label} service principal is missing ${compMissing.length} Graph read scope(s) (${compMissing.join(", ")}). Update the app in Settings → Integrations → ${profile.label} to grant them.`;
           }
         }
       }
@@ -616,7 +617,7 @@ export function createEntraAppClient(
               done.push(role.value);
             } else {
               throw new GraphApiError(
-                `Failed to grant ${role.value} on ${on}. Re-deploy via Quick Setup or grant admin consent in Entra.${e.message ? ` (${e.message})` : ""}`,
+                `Failed to grant ${role.value} on ${on}. Update the app in Settings → Integrations or grant admin consent in Entra.${e.message ? ` (${e.message})` : ""}`,
                 { graphStatus: e.statusCode, requestId: requestIdFromError(err), cause: err },
               );
             }

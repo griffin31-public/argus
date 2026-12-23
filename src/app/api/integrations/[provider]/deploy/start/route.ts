@@ -16,14 +16,14 @@ import { ValidationError } from "@/lib/errors";
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
-  mode: z.enum(["create", "upgrade", "scope"]).default("create"),
+  mode: z.enum(["create", "upgrade", "scope", "role"]).default("create"),
   appName: z.string().min(1).max(80).optional(),
   mailbox: z.string().email().optional().or(z.literal("")),
   mailboxMode: z.enum(["existing", "create"]).default("existing"),
   includeDrift: z.boolean().default(false),
   // Omitted: "all" for a new app, "active" for an upgrade (see defaultScopeMode).
   scopeMode: z.enum(["all", "active"]).optional(),
-  // Opt-in roles for Microsoft's UTCM service principal (Drift app only), e.g. Compliance Administrator.
+  // Mode "role" only: opt-in roles for Microsoft's UTCM service principal, e.g. Compliance Administrator.
   utcmExtraRoles: z.array(z.enum(UTCM_OPT_IN_ROLES)).max(UTCM_OPT_IN_ROLES.length).optional(),
 });
 
@@ -41,9 +41,13 @@ export async function POST(req: Request, { params }: Ctx) {
 
     const app = dedicatedApp(provider);
     if (app) {
-      if (isSharedApp(app)) throw new ValidationError("Drift Monitoring is already configured to run on the Reporting app.");
+      // On the Reporting app there is nothing to deploy, but a pack can still need an extra role.
+      if (isSharedApp(app) && parsed.data.mode !== "role") throw new ValidationError("Drift Monitoring is already configured to run on the Reporting app.");
       // The sender-mailbox limit is a Reporting app setting only.
       if (parsed.data.mode === "scope") throw new ValidationError("The sender-mailbox limit applies to the Reporting app");
+      if (parsed.data.mode !== "role" && parsed.data.utcmExtraRoles?.length) {
+        throw new ValidationError("Give an extra role on its own, from the drift pack that needs it");
+      }
       const session = await startAutomationDeploySession({
         app,
         mode: parsed.data.mode,
@@ -64,6 +68,7 @@ export async function POST(req: Request, { params }: Ctx) {
       );
     }
 
+    if (parsed.data.mode === "role") throw new ValidationError("Only Drift Monitoring can give an extra role");
     const session = await startDeploySession({
       mode: parsed.data.mode,
       appName: parsed.data.appName,

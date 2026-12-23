@@ -1,4 +1,11 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+/** The page sees a Reporting app that is set up; the server behind it still has none. */
+async function mockReporting(page: Page) {
+  await page.route("**/api/vault", (route) =>
+    route.fulfill({ json: { success: true, data: { masterKeyPresent: true, configured: true, authMode: "certificate", entries: [], apps: {} } } }),
+  );
+}
 
 test.describe("Argus — navigation & workflows", () => {
   test("sidebar navigation routes between sections (real clicks)", async ({ page }) => {
@@ -124,16 +131,18 @@ test.describe("Argus — navigation & workflows", () => {
     await page.getByTestId("nav-integrations").click();
     await expect(page).toHaveURL(/\/settings\/integrations$/);
     await expect(page.getByTestId("integrations-panel")).toBeVisible();
-    await expect(page.getByTestId("one-click-deploy")).toHaveCount(0);
     await page.getByTestId("reporting-integration-overview").getByRole("link").click();
     await expect(page).toHaveURL(/\/settings\/integrations\?open=reporting$/);
     await expect(page.getByTestId("m365-status")).toBeVisible();
 
-    // The detail page hides manual credentials and consent tools until expanded.
-    await expect(page.getByTestId("one-click-deploy")).toBeVisible();
-    await expect(page.getByTestId("manual-creds-panel")).toBeHidden();
-
+    // The panel keeps manual credentials and consent tools in panels of their own.
+    await expect(page.getByTestId("deploy-azure-btn")).toBeVisible();
+    await expect(page.getByTestId("manual-creds-panel")).toHaveCount(0);
     await page.getByTestId("seg-advanced").click();
+    await expect(page.getByTestId("manual-creds-panel")).toBeVisible();
+    await page.getByTestId("seg-advanced-panel-close").click();
+
+    await page.getByTestId("reporting-permissions").click();
     await expect(page.getByTestId("permissions-panel")).toBeVisible();
     await expect(page.getByTestId("revalidate-permissions")).toBeVisible();
   });
@@ -247,9 +256,10 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(row).toBeVisible();
   });
 
-  test("settings Test Connection reports a result", async ({ page }) => {
+  test("settings: Test connection reports a result", async ({ page }) => {
+    await mockReporting(page);
     await page.goto("/settings/integrations/reporting");
-    await page.getByRole("button", { name: "Test Connection" }).click();
+    await page.getByRole("button", { name: "Test connection" }).click();
     await expect(page.getByTestId("connection-result")).toBeVisible({ timeout: 10_000 });
   });
 
@@ -360,7 +370,7 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page.getByTestId("setup-card")).toHaveCount(0);
   });
 
-  test("integrations: one-click deploy UI and onboarding checklist at 1440px and 1280px", async ({ page }) => {
+  test("integrations: Reporting panel and onboarding checklist at 1440px and 1280px", async ({ page }) => {
     for (const width of [1440, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/dashboard");
@@ -369,20 +379,18 @@ test.describe("Argus — navigation & workflows", () => {
       expect(overflowDash).toBe(false);
 
       await page.goto("/settings/integrations/reporting");
-      await expect(page.getByTestId("one-click-deploy")).toBeVisible();
-      await expect(page.getByTestId("mail-scope-panel")).toContainText("Mail access and bounces");
-      await expect(page.getByTestId("mail-scope-apply")).toBeVisible();
       await expect(page.getByTestId("deploy-azure-btn")).toBeVisible();
       await page.getByTestId("seg-advanced").click();
-      await expect(page.getByTestId("sender-mailbox-panel")).toBeVisible();
+      await expect(page.getByTestId("manual-creds-panel")).toBeVisible();
       const overflowInt = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       expect(overflowInt).toBe(false);
     }
   });
 
   test("integrations: toggle the sender mailbox strategy", async ({ page }) => {
+    await mockReporting(page);
     await page.goto("/settings/integrations/reporting");
-    await page.getByTestId("seg-advanced").click();
+    await page.getByTestId("reporting-sender").click();
     const panel = page.getByTestId("sender-mailbox-panel");
     await panel.getByTestId("m365-mailbox-mode").selectOption("create");
     await expect(page.getByTestId("dedicated-mailbox-address")).toBeVisible();

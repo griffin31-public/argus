@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CapabilityPanel } from "@/components/capability-panel";
 import { isEmailAddress } from "@/lib/email";
 import { GUID_RE } from "@/lib/validation";
+import { formatDay, integrationPanelHref } from "@/lib/integration-settings";
+import { STARTER_REPORTS } from "@/lib/starter-pack";
 import {
   IconTrash,
   IconSend,
@@ -13,23 +15,24 @@ import {
   IconEyeOff,
   IconRefresh,
 } from "@/components/icons";
-import {
-  Card,
-  CardContent,
-  Button,
-  Input,
-  Label,
-  Badge,
-  LinkButton,
-  Select,
-} from "@/components/ui/primitives";
+import { Button, Input, Label, LinkButton, Select } from "@/components/ui/primitives";
+import { PanelActions, SidePanel } from "@/components/ui/side-panel";
 import { GraphConsent } from "@/components/graph-consent";
-import { useToast } from "@/components/ui/toast";
-import { ConnectionPanel } from "./integration-layout";
-import { MailScopePanel } from "./mail-scope-panel";
+import { DeployProgress, useDeploySession } from "@/components/deploy-progress";
+import {
+  AppRows,
+  ExtraRoleRows,
+  IntegrationStatusBadge,
+  isExpired,
+  PanelCard,
+  PanelRow,
+  UpdateAppPanel,
+  type ExtraRole,
+  type IntegrationShell,
+} from "./integration-layout";
+import { MAIL_SCOPE_STATE, MailScopePanel, RecentEmails, type MailScopeView } from "./mail-scope-panel";
 import { SetupScriptButton } from "./setup-script-panel";
-import { PanelButton } from "@/components/ui/panel-button";
-import { authorizeWindow, openAuthorizeWindow } from "@/lib/authorize-popup";
+import type { DeploySessionSnapshot } from "@/services/graph/provisioner";
 
 interface Webhook {
   id: string;
@@ -59,6 +62,8 @@ interface IntegrationRecord {
   status: ConnStatus;
   errorMessage?: string | null;
   config?: {
+    provisionedWithReporting?: boolean;
+    app?: string;
     tenantDisplayName?: string;
     primaryDomain?: string;
     appDisplayName?: string;
@@ -66,51 +71,8 @@ interface IntegrationRecord {
     certExpiresAt?: string | null;
     certThumbprint?: string | null;
     grantedScopes?: string[];
+    missingScopes?: string[];
   };
-}
-
-interface DeployStep {
-  id: string;
-  label: string;
-  status: "pending" | "running" | "done" | "error";
-  detail?: string;
-  correlationId?: string;
-}
-
-interface DeploySession {
-  id: string;
-  mode: "create" | "upgrade";
-  phase: "awaiting_login" | "running" | "succeeded" | "failed";
-  authFlow?: "device-code" | "auth-code";
-  steps: DeployStep[];
-  deviceCode?: {
-    userCode: string;
-    verificationUri: string;
-    expiresAt: string;
-    intervalSec: number;
-  };
-  result?: {
-    tenantId: string;
-    tenantDisplayName: string;
-    primaryDomain?: string;
-    clientId: string;
-    appDisplayName: string;
-    certThumbprint: string;
-    certExpiresAt: string;
-    mailbox: string;
-    mailboxMode?: "existing" | "create";
-    mailboxExists?: boolean;
-    mailboxCreated?: boolean;
-    mailboxNote?: string;
-    dedicatedMailboxAddress?: string;
-    dedicatedMailboxExists?: boolean;
-    sharedMailboxScript?: string;
-    candidateMailboxes?: Array<{ displayName: string; address: string }>;
-    grantedCount: number;
-    missingScopes: string[];
-  };
-  error?: string;
-  correlationId?: string;
 }
 
 interface TenantMailboxItem {
@@ -143,36 +105,13 @@ type ConnStatus = "connected" | "disconnected" | "error";
 
 const PROVIDER = "microsoft365";
 
-const PERM_TONE: Record<string, string> = {
-  ok: "bg-success/10 text-success border-success/20",
-  missing: "bg-warning/10 text-warning border-warning/20",
-  error: "bg-danger/10 text-danger border-danger/20",
-};
+const DRIFT_PROVIDER = "microsoft365-drift";
 
-const STEP_MARK: Record<DeployStep["status"], string> = {
-  pending: "○",
-  running: "◌",
-  done: "✓",
-  error: "✕",
-};
+type SubPanel = "permissions" | "sender" | "mail-access" | "recent-emails" | "webhooks" | "update" | "starter" | "advanced";
 
-const STEP_TONE: Record<DeployStep["status"], string> = {
-  pending: "text-fg-muted/60",
-  running: "text-info",
-  done: "text-success",
-  error: "text-danger",
-};
-
-function StepNumber({ n }: { n: number }) {
-  return (
-    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border-subtle bg-surface-2 font-mono text-[12px] font-semibold text-fg">
-      {n}
-    </span>
-  );
-}
-
-export function ReportingIntegration({ showConsent }: { showConsent: boolean }) {
-  const [advanced, setAdvanced] = useState(showConsent);
+export function ReportingIntegration({ showConsent, shell }: { showConsent: boolean; shell: IntegrationShell }) {
+  // Back from Microsoft: the outcome is shown with the permissions.
+  const [sub, setSub] = useState<SubPanel | null>(showConsent ? "permissions" : null);
   const [replaceApp, setReplaceApp] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [syncSeq, setSyncSeq] = useState(0);
@@ -188,24 +127,15 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
   const [credMsg, setCredMsg] = useState<string | null>(null);
   const [status, setStatus] = useState<ConnStatus>("disconnected");
   const [testing, setTesting] = useState(false);
-  const [testSteps, setTestSteps] = useState<{
-    ok: boolean;
-    auth?: { ok: boolean; latencyMs?: number; error?: string; requestId?: string };
-    permissions?: { ok: boolean; readable: boolean; granted: string[]; missing: string[]; error?: string; requestId?: string };
-    mailbox?: { ok: boolean; note?: string };
-    fallbackText?: string;
-  } | null>(null);
+  const [testNote, setTestNote] = useState<{ ok: boolean; text: string } | null>(null);
+  // Drift can run on this app too: then its extra role is this app's business.
+  const [drift, setDrift] = useState<{ status: ConnStatus; roles: ExtraRole[] } | null>(null);
+  const [mailScope, setMailScope] = useState<MailScopeView | null>(null);
 
-  // Quick one-click deploy
-  const toast = useToast();
-  const [deployBusy, setDeployBusy] = useState(false);
-  const [deploySession, setDeploySession] = useState<DeploySession | null>(null);
-  const [authorizeUrl, setAuthorizeUrl] = useState<string | null>(null);
-  const [copiedCode, setCopiedCode] = useState(false);
-  const [starterMsg, setStarterMsg] = useState<string | null>(null);
-  const pollRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [starterBusy, setStarterBusy] = useState(false);
+  const [starterMsg, setStarterMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // Advanced progressive disclosure + mailbox + certificate
+  // Sender mailbox + certificate
   const [mailboxData, setMailboxData] = useState<MailboxWorkspaceState | null>(null);
   const [mailboxMode, setMailboxMode] = useState<"existing" | "create">("existing");
   const [selectedExistingMailbox, setSelectedExistingMailbox] = useState("");
@@ -221,7 +151,6 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
   const [certBusy, setCertBusy] = useState(false);
 
   // Permissions & audit
-  const [permStatus, setPermStatus] = useState("…");
   const [permLastCheck, setPermLastCheck] = useState<string | null>(null);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
 
@@ -250,13 +179,18 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
       const m365 = (body.data as IntegrationRecord[]).find((i) => i.provider === PROVIDER) ?? null;
       setIntegration(m365);
       if (m365) setStatus(m365.status);
+      const row = (body.data as IntegrationRecord[]).find((i) => i.provider === DRIFT_PROVIDER);
+      if (row?.config?.provisionedWithReporting || row?.config?.app === "reporting") {
+        const app = await fetch(`/api/integrations/${DRIFT_PROVIDER}/app`).then((r) => r.json()).catch(() => null);
+        // Drift may have got its own app since: then it has its own panel.
+        setDrift(app?.success && app.data.app !== "reporting" ? null : { status: row.status, roles: app?.data?.extraRoles ?? [] });
+      } else setDrift(null);
     }
   }), []);
 
   const loadPermissions = useCallback(() => fetch("/api/settings/permissions").then(async (res) => {
     const body = await res.json();
     if (body.success) {
-      setPermStatus(body.data.status);
       setPermLastCheck(body.data.lastCheck);
     }
   }), []);
@@ -286,6 +220,11 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
     }
   }), []);
 
+  const loadMailScope = useCallback(() => fetch(`/api/integrations/${PROVIDER}/mail-scope`).then(async (res) => {
+    const body = await res.json();
+    if (body.success) setMailScope(body.data);
+  }).catch(() => undefined), []);
+
   const refreshAll = useCallback(async () => {
     await Promise.all([loadVault(), loadIntegration(), loadPermissions(), loadAudit(), loadCert(), loadMailboxes()]);
   }, [loadVault, loadIntegration, loadPermissions, loadAudit, loadCert, loadMailboxes]);
@@ -295,69 +234,37 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
 
   useEffect(() => {
     void refreshPage();
-    return () => clearTimeout(pollRef.current);
-  }, [refreshPage]);
+    // On its own: it asks Exchange, so it can be slow.
+    void loadMailScope();
+  }, [refreshPage, loadMailScope]);
 
   const onConsentSynced = useCallback(() => void refreshPage(), [refreshPage]);
 
-  useEffect(() => {
-    if (!deploySession) return;
-    if (deploySession.phase !== "awaiting_login" && deploySession.phase !== "running") return;
-    const waitMs = deploySession.phase === "awaiting_login" ? (deploySession.deviceCode?.intervalSec ?? 4) * 1000 : 1200;
-    pollRef.current = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/integrations/${PROVIDER}/deploy/${deploySession.id}`);
-        const body = await res.json();
-        if (body.success) {
-          const next: DeploySession = body.data;
-          setDeploySession(next);
-          if (next.phase === "succeeded" || next.phase === "failed") {
-            if (next.phase === "succeeded" && next.result) {
-              const r = next.result;
-              if (r.dedicatedMailboxAddress) setDedicatedAddress(r.dedicatedMailboxAddress);
-              if (r.sharedMailboxScript) setGeneratedMailboxScript(r.sharedMailboxScript);
-              if (r.mailbox) {
-                setSelectedExistingMailbox(r.mailbox);
-                setTestEmailTo((prev) => prev || r.mailbox);
-              } else if (r.candidateMailboxes?.[0]?.address) {
-                setSelectedExistingMailbox(r.candidateMailboxes[0].address);
-              }
-              if (r.dedicatedMailboxExists) setMailboxMode("existing");
-              else if (r.mailboxMode === "create") setMailboxMode("create");
-            }
-            await refreshAll();
-            setSyncSeq((s) => s + 1);
-          }
-        }
-      } catch {
-        /* transient poll error — next tick will retry */
+  const deploy = useDeploySession<DeploySessionSnapshot>(PROVIDER, async (done) => {
+    const r = done.phase === "succeeded" ? done.result : undefined;
+    if (r) {
+      if (r.dedicatedMailboxAddress) setDedicatedAddress(r.dedicatedMailboxAddress);
+      if (r.sharedMailboxScript) setGeneratedMailboxScript(r.sharedMailboxScript);
+      if (r.mailbox) {
+        setSelectedExistingMailbox(r.mailbox);
+        setTestEmailTo((prev) => prev || r.mailbox);
+      } else if (r.candidateMailboxes?.[0]?.address) {
+        setSelectedExistingMailbox(r.candidateMailboxes[0].address);
       }
-    }, waitMs);
-    return () => clearTimeout(pollRef.current);
-  }, [deploySession, refreshAll]);
-
-  async function startDeploy(mode: "create" | "upgrade") {
-    const popup = authorizeWindow();
-    setDeployBusy(true);
-    setStarterMsg(null);
-    try {
-      const res = await fetch(`/api/integrations/${PROVIDER}/deploy/start`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode }),
-      });
-      const body = await res.json();
-      if (body.success) {
-        setDeploySession(body.data);
-        setAuthorizeUrl(body.data.authorizeUrl ?? null);
-        if (body.data.authorizeUrl) popup.go(body.data.authorizeUrl);
-      } else toast.push(body.error?.message ?? "Failed to start deployment", "danger");
-    } catch (e) {
-      toast.push(e instanceof Error ? e.message : String(e), "danger");
-    } finally {
-      setDeployBusy(false);
-      popup.done();
+      if (r.dedicatedMailboxExists) setMailboxMode("existing");
+      else if (r.mailboxMode === "create") setMailboxMode("create");
     }
+    await refreshPage();
+    void loadMailScope();
+    setSyncSeq((n) => n + 1);
+  });
+
+  function startDeploy(mode: "create" | "upgrade") {
+    setSub(null);
+    setReplaceApp(false);
+    setTestNote(null);
+    // Drift on this app needs its permissions too.
+    void deploy.start({ mode, ...(drift ? { includeDrift: true } : {}) });
   }
 
   async function generateLocalCert() {
@@ -375,10 +282,18 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
   }
 
   async function deployStarterPack() {
-    const res = await fetch("/api/onboarding/starter-pack", { method: "POST" });
-    const body = await res.json();
-    if (body.success) {
-      setStarterMsg(`Deployed ${body.data.createdCount} starter job(s) (${body.data.skippedCount} already existed).`);
+    setStarterBusy(true);
+    setStarterMsg(null);
+    try {
+      const res = await fetch("/api/onboarding/starter-pack", { method: "POST" });
+      const body = await res.json();
+      if (!body.success) throw new Error(body.error?.message ?? "Could not add the reports.");
+      const { createdCount, skippedCount } = body.data as { createdCount: number; skippedCount: number };
+      setStarterMsg({ ok: true, text: `Added ${createdCount}.${skippedCount ? ` ${skippedCount} were already there.` : ""}` });
+    } catch (e) {
+      setStarterMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setStarterBusy(false);
     }
   }
 
@@ -545,27 +460,20 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
 
   async function testConnection() {
     setTesting(true);
-    setTestSteps(null);
+    setTestNote(null);
     try {
       const res = await fetch("/api/vault/test", { method: "POST" });
       const body = await res.json();
       if (!body.success) {
-        setTestSteps({ ok: false, fallbackText: body.error?.message ?? "Test failed" });
+        setTestNote({ ok: false, text: body.error?.message ?? "The connection test failed." });
         setStatus("error");
       } else {
-        const r = body.data;
-        setTestSteps({
-          ok: Boolean(r.ok),
-          auth: r.steps?.auth,
-          permissions: r.steps?.permissions,
-          mailbox: r.steps?.mailbox,
-        });
-        await refreshAll();
-        setSyncSeq((s) => s + 1);
+        await refreshPage();
+        setSyncSeq((n) => n + 1);
+        setTestNote(body.data.ok ? { ok: true, text: "Tested just now." } : { ok: false, text: "Tested just now. It found a problem." });
       }
-    } catch (err) {
-      setTestSteps({ ok: false, fallbackText: err instanceof Error ? err.message : String(err) });
-      setStatus("error");
+    } catch {
+      setTestNote({ ok: false, text: "Could not complete the connection test. Try again." });
     } finally {
       setTesting(false);
     }
@@ -605,11 +513,22 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
 
   const keyMissing = vault ? !vault.masterKeyPresent : false;
   const authMode = vault?.authMode ?? integration?.config?.authMode ?? "none";
-  const tenantDisplay = integration?.config?.tenantDisplayName;
   const primaryDomain = integration?.config?.primaryDomain;
-  const appDisplay = integration?.config?.appDisplayName;
-  const grantedCount = integration?.config?.grantedScopes?.length ?? 0;
   const configured = Boolean(vault?.configured);
+  const ready = vault !== null;
+  const granted = integration?.config?.grantedScopes ?? [];
+  const missing = integration?.config?.missingScopes ?? [];
+  const reason = integration?.errorMessage;
+  const certExpired = authMode === "certificate" && isExpired(certInfo?.expiresAt);
+  const failed = configured && (status === "error" || certExpired);
+  // The list can be from an older test: it explains a failure only when the reason is about scopes.
+  const lacking = status === "connected" || reason?.startsWith("Missing") ? missing.length : 0;
+  const fix = !configured ? null : certExpired ? "renew" : lacking > 0 ? "add" : null;
+  const addWord = missing.length === 1 ? "it" : "them";
+  const canDeploy = !deploy.starting && !deploy.running && !keyMissing;
+  const senderAddress = mailboxData?.fromAddress || mailboxData?.configuredMailbox;
+  const bounced = mailScope?.recent.filter((m) => m.status === "bounced").length ?? 0;
+  const closeSub = () => setSub(null);
 
   const visibleCredFields = [
     { key: "tenantId", label: "Entra ID Tenant ID", secret: false },
@@ -617,457 +536,207 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
     ...(advAuthMode === "secret" ? [{ key: "clientSecret", label: "Entra ID Client Secret", secret: true }] : []),
   ];
 
-  const connectionResultBox = testSteps && (
-    <div
-      data-testid="connection-result"
-      className={`space-y-1.5 rounded-lg border p-3 text-xs ${
-        testSteps.ok ? "border-success/25 bg-success/5" : "border-danger/25 bg-danger/5"
-      }`}
-    >
-      {testSteps.fallbackText ? (
-        <p className="text-danger">✕ {testSteps.fallbackText}</p>
-      ) : (
-        <>
-          <div className="flex items-center justify-between">
-            <span className={testSteps.auth?.ok ? "text-success" : "text-danger"}>
-              {testSteps.auth?.ok ? `✓ 1. Entra Auth (${testSteps.auth.latencyMs} ms)` : `✕ 1. Entra Auth: ${testSteps.auth?.error}`}
-            </span>
-            {testSteps.auth?.requestId && !testSteps.auth.ok && <span className="font-mono text-[11px] text-fg-muted">req: {testSteps.auth.requestId}</span>}
-          </div>
-          <div className="flex items-center justify-between">
-            <span className={testSteps.permissions?.ok ? "text-success" : "text-warning"}>
-              {testSteps.permissions?.ok
-                ? `✓ 2. Permissions (${testSteps.permissions.granted.length} verified)`
-                : `! 2. Permissions: ${testSteps.permissions?.error ?? `${testSteps.permissions?.missing.length ?? 0} missing`}`}
-            </span>
-            {testSteps.permissions?.requestId && !testSteps.permissions.ok && <span className="font-mono text-[11px] text-fg-muted">req: {testSteps.permissions.requestId}</span>}
-          </div>
-          <div className={testSteps.mailbox?.ok ? "text-success" : "text-warning"}>
-            {testSteps.mailbox?.ok ? `✓ 3. Mailbox (${testSteps.mailbox.note})` : `! 3. Mailbox: ${testSteps.mailbox?.note}`}
-          </div>
-          {testSteps.ok && (
-            <div className="pt-1">
-              <Link href="/dashboard" className="text-[12px] font-medium text-primary hover:underline">
-                Continue to Dashboard →
-              </Link>
-            </div>
-          )}
-        </>
-      )}
-    </div>
+  const message = !ready ? (
+    <p className="text-fg-muted">{loadError ? "" : "Loading…"}</p>
+  ) : !configured ? (
+    <p className="text-fg-muted">
+      Setup creates an app for Argus in your Entra tenant. You sign in to Microsoft once, as a Global Administrator.
+    </p>
+  ) : certExpired || lacking > 0 || failed ? (
+    <>
+      <p role="alert" className={`break-words ${failed ? "text-danger" : "text-warning"}`}>
+        {certExpired
+          ? `The certificate expired on ${formatDay(certInfo!.expiresAt!)}, so reports can’t run and no email is sent.`
+          : lacking > 0
+            ? `${lacking} ${lacking === 1 ? "permission is" : "permissions are"} missing, so some reports may fail.`
+            : reason || "The last check failed. Test the connection for details."}
+      </p>
+      {fix && <p className="text-fg-muted">To {fix === "renew" ? "renew it" : `add ${addWord}`}, sign in to Microsoft as a Global Administrator.</p>}
+    </>
+  ) : (
+    <p className="text-fg-muted">{status === "connected" ? "Working. The last check passed." : "Not checked yet. Test the connection to see that it works."}</p>
   );
 
   return (
-    <>
-      <ConnectionPanel configured={configured} health={status} ready={vault !== null}
-        reason={integration?.errorMessage} testId="m365-status"
-        actions={vault && <Button type="button" variant="outline" size="sm" onClick={() => void testConnection()} disabled={testing || keyMissing}>
-          {testing ? "Testing…" : "Test Connection"}
-        </Button>}>
-        {loadError && <p role="alert" className="text-xs text-danger">Could not load every connection detail.{" "}
-          <button type="button" className="underline" onClick={() => { setLoadError(false); void refreshPage(); }}>Retry</button>
-        </p>}
-        {keyMissing && <p role="alert" className="text-xs text-danger">ARGUS_MASTER_KEY is not set. Credentials cannot be encrypted.</p>}
-        {connectionResultBox}
-      </ConnectionPanel>
+    <SidePanel
+      {...shell}
+      wide
+      footer={
+        <PanelActions onCancel={shell.onClose} cancelLabel="Close">
+          {!ready || deploy.running ? null : configured ? (
+            <LinkButton href="/catalog" variant={failed ? "outline" : "solid"} data-testid="reporting-open-workspace">Open Catalog</LinkButton>
+          ) : (
+            <Button type="button" variant="solid" disabled={!canDeploy} onClick={() => startDeploy("create")} data-testid="deploy-azure-btn">
+              {deploy.starting ? "Starting…" : "Set up Reporting"}
+            </Button>
+          )}
+        </PanelActions>
+      }
+    >
+      <p className="text-sm leading-relaxed text-fg-muted">Argus reads Microsoft 365 through this app, and sends its emails from one mailbox.</p>
 
-      <Card>
-        <CardContent className="divide-y divide-border-subtle p-0">
-              <div className="space-y-4 p-5" data-testid="one-click-deploy">
-                <h3 className="text-sm font-semibold text-fg">{configured ? "Manage connection" : "Set up connection"}</h3>
-                {configured && !deploySession ? (
-                  <>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-semibold text-fg">
-                          {tenantDisplay ?? "Microsoft 365"}
-                        </p>
-                        <p className="mt-0.5 text-xs text-fg-muted">
-                          {appDisplay ?? "Argus M365"} · {authMode === "certificate" ? "X.509 certificate" : "Client secret"}
-                          {grantedCount > 0 ? ` · ${grantedCount} Graph scopes` : ""}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {authMode !== "certificate" && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={deployBusy || keyMissing}
-                            onClick={() => void startDeploy("upgrade")}
-                            data-testid="upgrade-cert-btn"
-                          >
-                            Upgrade to certificate
-                          </Button>
-                        )}
-
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface-2/20 p-3.5 text-xs">
-                      <div>
-                        <p className="text-xs text-fg-muted">Domain</p>
-                        <p className="mt-0.5 font-mono text-fg">{primaryDomain ?? "—"}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-fg-muted">Sender mailbox</p>
-                        <div className="mt-0.5 flex items-center gap-2">
-                          <p className="truncate font-mono text-fg">{mailboxData?.configuredMailbox ?? "Not configured"}</p>
-                          <button
-                            type="button"
-                            onClick={() => { setAdvanced(true); setTimeout(() => document.querySelector('[data-testid="sender-mailbox-panel"]')?.scrollIntoView({ block: "start" }), 50); }}
-                            className="shrink-0 text-[12px] font-medium text-primary hover:underline"
-                          >
-                            {mailboxData?.configuredMailbox ? "Change / create" : "Configure"}
-                          </button>
-                        </div>
-                      </div>
-                      <div>
-                        <p className="text-xs text-fg-muted">Permissions</p>
-                        <p className="mt-0.5 font-medium capitalize text-fg">{permStatus}</p>
-                      </div>
-                    </div>
-
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button type="button" variant="outline" size="sm" onClick={() => void deployStarterPack()} data-testid="deploy-starter-pack">
-                        Deploy 4 Starter Reports
-                      </Button>
-                    </div>
-                    {starterMsg && <p className="text-xs text-fg-muted">{starterMsg}</p>}
-                  </>
-                ) : vault && (
-                  <>
-                    {!deploySession && <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold text-fg">Deploy Argus to Microsoft 365</p>
-                        <p className="text-xs text-fg-muted leading-relaxed">
-                          Sign in with Microsoft to register the Reporting app and set up a certificate. Review the permissions below before you start.
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="solid"
-                        onClick={() => void startDeploy("create")}
-                        disabled={deployBusy || keyMissing}
-                        data-testid="deploy-azure-btn"
-                      >
-                        {deployBusy ? "Starting…" : "Deploy to Microsoft 365"}
-                      </Button>
-                    </div>}
-
-                    {deploySession && (
-                      <div className="space-y-3 rounded-lg border border-border-subtle bg-surface-2/30 p-4" data-testid="deploy-progress">
-                        {deploySession.phase === "awaiting_login" && deploySession.authFlow === "auth-code" && authorizeUrl && (
-                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
-                            <p className="text-xs font-semibold text-fg">Sign in as an administrator in the Microsoft window.</p>
-                            <Button type="button" variant="outline" size="sm" onClick={() => openAuthorizeWindow(authorizeUrl)}>
-                              Open Microsoft sign-in again
-                            </Button>
-                          </div>
-                        )}
-                        {deploySession.phase === "awaiting_login" && deploySession.deviceCode && (
-                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
-                            <div className="space-y-1">
-                              <p className="text-xs font-semibold text-fg">Enter this code at Microsoft Device Login</p>
-                              <div className="flex items-center gap-2">
-                                <code className="rounded bg-sidebar-bg px-3 py-1 font-mono text-base font-semibold tracking-widest text-sidebar-fg">
-                                  {deploySession.deviceCode.userCode}
-                                </code>
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => {
-                                    void navigator.clipboard.writeText(deploySession.deviceCode!.userCode);
-                                    setCopiedCode(true);
-                                    setTimeout(() => setCopiedCode(false), 1500);
-                                  }}
-                                >
-                                  {copiedCode ? "Copied" : "Copy code"}
-                                </Button>
-                              </div>
-                            </div>
-                            <a
-                              href={deploySession.deviceCode.verificationUri}
-                              target="_blank"
-                              rel="noopener"
-                              className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-xs font-medium text-primary-fg hover:bg-primary/90"
-                            >
-                              Open Microsoft Sign-in ↗
-                            </a>
-                          </div>
-                        )}
-
-                        <ul className="space-y-1.5">
-                          {deploySession.steps.map((s) => (
-                            <li key={s.id} className="flex items-start justify-between gap-3 text-xs">
-                              <div className="flex items-start gap-2">
-                                <span className={`font-mono font-semibold ${STEP_TONE[s.status]}`}>{STEP_MARK[s.status]}</span>
-                                <div>
-                                  <span className="font-medium text-fg">{s.label}</span>
-                                  {s.detail && <p className="text-[12px] text-fg-muted">{s.detail}</p>}
-                                  {s.correlationId && (
-                                    <p className="font-mono text-[11px] text-fg-muted/70">Correlation ID: {s.correlationId}</p>
-                                  )}
-                                </div>
-                              </div>
-                              <span className={`font-mono text-[11px] uppercase ${STEP_TONE[s.status]}`}>{s.status}</span>
-                            </li>
-                          ))}
-                        </ul>
-
-                        {deploySession.phase === "failed" && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
-                            <span className="text-xs text-danger">{deploySession.error}</span>
-                            <Button type="button" variant="outline" size="sm" onClick={() => void startDeploy(deploySession.mode)}>
-                              Retry deployment
-                            </Button>
-                          </div>
-                        )}
-
-                        {deploySession.phase === "succeeded" && deploySession.result && (
-                          <div className="space-y-4 border-t border-border-subtle pt-3">
-                            <p className="text-xs font-semibold text-success">
-                              ✓ Connected to {deploySession.result.tenantDisplayName} ({deploySession.result.grantedCount} scopes granted)
-                            </p>
-
-                            <div className="space-y-3 rounded-lg border border-border-subtle bg-surface p-3.5" data-testid="deploy-mailbox-setup">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                  <p className="text-xs font-semibold text-fg">Sender mailbox (Mail.Send)</p>
-                                  <p className="text-[12px] text-fg-muted">
-                                    Active:{" "}
-                                    <code className="font-mono text-fg">
-                                      {mailboxData?.configuredMailbox ?? deploySession.result.mailbox ?? "Not configured"}
-                                    </code>
-                                  </p>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <Badge>
-                                    {deploySession.result.mailboxCreated
-                                      ? "Created automatically"
-                                      : deploySession.result.dedicatedMailboxExists
-                                        ? "Active"
-                                        : "Fallback"}
-                                  </Badge>
-                                  {!deploySession.result.dedicatedMailboxExists && (
-                                    <button
-                                      type="button"
-                                      onClick={() => { setAdvanced(true); setTimeout(() => document.querySelector('[data-testid="sender-mailbox-panel"]')?.scrollIntoView({ block: "start" }), 50); }}
-                                      className="text-[12px] font-medium text-primary hover:underline"
-                                    >
-                                      Configure in Advanced →
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-
-                              {deploySession.result.mailboxNote && !deploySession.result.dedicatedMailboxExists && (
-                                <p className="text-[12px] text-fg-muted">{deploySession.result.mailboxNote}</p>
-                              )}
-
-                              <div className="flex flex-wrap items-center gap-2">
-                                <Input
-                                  value={testEmailTo}
-                                  onChange={(e) => setTestEmailTo(e.target.value)}
-                                  placeholder="Test recipient (e.g. you@domain.com)"
-                                  className="min-w-[220px] flex-1 font-mono text-xs"
-                                />
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={testEmailBusy || !testEmailTo.trim()}
-                                  onClick={() => void sendTestEmail()}
-                                >
-                                  {testEmailBusy ? "Sending…" : "Send test email"}
-                                </Button>
-                              </div>
-
-                              {testEmailMsg && (
-                                <p className={`text-[12px] ${testEmailMsg.ok ? "text-success" : "text-danger"}`}>
-                                  {testEmailMsg.ok ? "✓ " : "✕ "}
-                                  {testEmailMsg.text}
-                                </p>
-                              )}
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Button type="button" variant="solid" size="sm" onClick={() => void deployStarterPack()} data-testid="deploy-starter-pack">
-                                Deploy 4 Starter Reports
-                              </Button>
-                              <LinkButton href="/dashboard" variant="outline" size="sm">
-                                Open Dashboard →
-                              </LinkButton>
-                              {starterMsg && <span className="text-xs text-fg-muted">{starterMsg}</span>}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </>
+      <PanelCard
+        title="Connection"
+        testId="reporting-integration-card"
+        aside={ready && <IntegrationStatusBadge configured={configured} health={failed ? "error" : status} testId="m365-status" />}
+        intro={
+          <>
+            {message}
+            {loadError && (
+              <p role="alert" className="text-danger">
+                Could not load every connection detail.{" "}
+                <button type="button" className="underline" onClick={() => { setLoadError(false); void refreshPage(); }}>Retry</button>
+              </p>
+            )}
+            {keyMissing && <p role="alert" className="text-danger">ARGUS_MASTER_KEY is not set. Credentials cannot be encrypted.</p>}
+            {deploy.error && <p role="alert" className="break-words text-danger">{deploy.error}</p>}
+            {ready && configured && (
+              <div className="flex flex-wrap items-center gap-2">
+                {fix && (
+                  <Button type="button" variant="solid" size="sm" disabled={!canDeploy} onClick={() => startDeploy("upgrade")} data-testid="reporting-fix-btn">
+                    {fix === "renew" ? "Sign in and renew it" : `Sign in and add ${addWord}`}
+                  </Button>
                 )}
+                <Button type="button" variant="outline" size="sm" onClick={() => void testConnection()} disabled={testing || keyMissing}>
+                  {testing ? "Testing…" : "Test connection"}
+                </Button>
+                {testNote && <span role="status" className={testNote.ok ? "text-xs text-success" : "text-xs text-danger"} data-testid="connection-result">{testNote.text}</span>}
               </div>
-        </CardContent>
-      </Card>
-      <CapabilityPanel />
-      <div>
-        <PanelButton label="Advanced settings" subtitle="App registration, Graph permissions and sender mailbox" testId="seg-advanced" open={advanced} onOpenChange={setAdvanced}>
-          {configured && <div className="space-y-2">
-            {!replaceApp ? <Button variant="outline" size="sm" onClick={() => setReplaceApp(true)}>Replace app…</Button> : <>
-              <p className="text-xs text-warning">This creates a new Entra app and replaces the connection when setup finishes.</p>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" disabled={deployBusy || keyMissing || Boolean(deploySession && ["awaiting_login", "running"].includes(deploySession.phase))}
-                  onClick={() => { void startDeploy("create"); setReplaceApp(false); window.scrollTo(0, 0); }}>Start replacement</Button>
-                <Button variant="ghost" size="sm" onClick={() => setReplaceApp(false)}>Cancel</Button>
+            )}
+          </>
+        }
+      >
+        {ready && configured && (
+          <>
+            <AppRows app={integration?.config?.appDisplayName ?? "Argus M365"}
+              tenant={[integration?.config?.tenantDisplayName, primaryDomain].filter(Boolean).join(", ")}
+              authMode={authMode} certExpiresAt={certInfo?.expiresAt} />
+            <PanelRow label="Permissions" onOpen={() => setSub("permissions")} testId="reporting-permissions">
+              {granted.length + missing.length === 0
+                ? "Test the connection to see them"
+                : missing.length === 0
+                  ? `${granted.length}, all granted`
+                  : <span className={lacking > 0 ? "text-warning" : undefined}>{granted.length} of {granted.length + missing.length} granted</span>}
+            </PanelRow>
+            {drift && (
+              <PanelRow label="Drift" testId="reporting-drift">
+                {drift.status === "error"
+                  ? <span className="text-danger">Needs attention. Use Update app to add what it needs, or see </span>
+                  : "Runs on this app too. "}
+                <Link href={drift.status === "error" ? integrationPanelHref("drift") : "/drift"} className="text-primary-press underline">
+                  {drift.status === "error" ? "Drift Monitoring" : "Open Drift"}
+                </Link>
+              </PanelRow>
+            )}
+            {drift && <ExtraRoleRows roles={drift.roles} />}
+          </>
+        )}
+        {ready && !configured && (
+          <>
+            <PanelRow label="It can">Read what the reports need, and send email from the mailbox you choose</PanelRow>
+            <PanelRow label="It can’t">Change any setting in your tenant</PanelRow>
+            <PanelRow label="Permissions" onOpen={() => setSub("permissions")} testId="reporting-permissions">See the full list</PanelRow>
+          </>
+        )}
+      </PanelCard>
+
+      {deploy.session && (
+        <DeployProgress session={deploy.session}>
+          {deploy.session.phase === "succeeded" && deploy.session.result && (
+            <p className="text-fg-muted">
+              Connected to {deploy.session.result.tenantDisplayName}.{" "}
+              {deploy.session.result.mailbox ? `Emails are sent from ${deploy.session.result.mailbox}.` : "Choose the mailbox that emails are sent from."}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={deploy.clear}>Done</Button>
+            {deploy.session.phase === "succeeded" && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setSub("sender")}>Send a test email</Button>
+            )}
+          </div>
+        </DeployProgress>
+      )}
+
+      {ready && configured && (
+        <PanelCard title="Email" testId="reporting-email-card">
+          <PanelRow label="Sender" onOpen={() => setSub("sender")} testId="reporting-sender">
+            {senderAddress ?? (mailboxData ? <span className="text-danger">Not set, so no email is sent</span> : "Loading…")}
+          </PanelRow>
+          <PanelRow label="Mail access" onOpen={() => setSub("mail-access")} testId="reporting-mail-access">
+            {!mailScope
+              ? "Loading…"
+              : mailScope.scope
+                ? <span className={mailScope.scope.state === "scoped" ? undefined : MAIL_SCOPE_STATE[mailScope.scope.state].tone}>{MAIL_SCOPE_STATE[mailScope.scope.state].short}</span>
+                : "Not checked"}
+          </PanelRow>
+          <PanelRow label="Last emails" onOpen={() => setSub("recent-emails")} testId="reporting-recent-emails">
+            {!mailScope ? "Loading…" : mailScope.recent.length === 0 ? "None sent yet" : (
+              <>{mailScope.recent.length} sent, {bounced ? <span className="text-danger">{bounced} bounced</span> : "none bounced"}</>
+            )}
+          </PanelRow>
+          <PanelRow label="Webhooks" onOpen={() => setSub("webhooks")} testId="webhooks-advanced">
+            {webhooks.length ? webhooks.map((w) => w.name).join(", ") : "None"}
+          </PanelRow>
+        </PanelCard>
+      )}
+
+      {ready && (
+        <PanelCard>
+          {configured && (
+            <>
+              <PanelRow label="Update app" onOpen={() => setSub("update")} testId="reporting-redeploy-btn">New certificate and any missing permissions</PanelRow>
+              <PanelRow label="Starter reports" onOpen={() => { setStarterMsg(null); setSub("starter"); }} testId="reporting-starter">
+                Add {STARTER_REPORTS.length} basic reports to Jobs
+              </PanelRow>
+            </>
+          )}
+          <PanelRow label="Advanced" onOpen={() => setSub("advanced")} testId="seg-advanced">
+            {configured ? "Replace the app, or use your own certificate or secret" : "Use an app you created yourself"}
+          </PanelRow>
+        </PanelCard>
+      )}
+
+      {sub === "update" && (
+        <UpdateAppPanel testId="reporting-update" busy={!canDeploy} onClose={closeSub} onStart={() => startDeploy("upgrade")}
+          text={
+            <>
+              <p>You sign in to Microsoft as a Global Administrator. Argus then updates this same app: it adds a new certificate and any permission that is missing.</p>
+              <p>Nothing is removed, and the sender mailbox stays the same{drift ? ". Paused drift packs stay paused" : ""}.</p>
+            </>
+          }
+        />
+      )}
+
+      {sub === "starter" && (
+        <SidePanel title="Starter reports" subtitle="A first set of reports for Jobs" onClose={closeSub} testId="starter-panel"
+          footer={
+            <PanelActions onCancel={closeSub} cancelLabel="Close">
+              <Button type="button" variant="solid" disabled={starterBusy || starterMsg?.ok} onClick={() => void deployStarterPack()} data-testid="deploy-starter-pack">
+                {starterBusy ? "Adding…" : `Add ${STARTER_REPORTS.length} reports`}
+              </Button>
+            </PanelActions>
+          }>
+          <PanelCard>
+            {STARTER_REPORTS.map((r) => (
+              <div key={r.reportType} className="px-5 py-3 text-sm">
+                <p className="text-fg">{r.label}</p>
+                <p className="text-xs text-fg-muted">{r.what}. {r.schedulePreset === "daily" ? "Every day" : "Every week"}.</p>
               </div>
-            </>}
-          </div>}
-          <CardContent className="-mx-5 divide-y divide-border-subtle p-0">
-              <>
-                {/* Advanced Step 1: App registration, certificate/secret & Tenant/Client IDs */}
-                <div className="space-y-4 p-5" data-testid="manual-creds-panel">
-                  <div className="flex items-center gap-2.5">
-                    <StepNumber n={1} />
-                    <div>
-                      <p className="text-sm font-semibold text-fg">App registration &amp; authentication</p>
-                      <p className="text-xs text-fg-muted">
-                        Choose certificate or secret auth, save your Entra IDs (encrypted via AES-256-GCM), then test auth.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="max-w-xs">
-                    <Label htmlFor="m365-auth-mode">Sign-in method</Label>
-                    <Select
-                      id="m365-auth-mode"
-                      value={advAuthMode}
-                      onChange={(e) => setAdvAuthMode(e.target.value as "certificate" | "secret")}
-                      data-testid="m365-auth-mode"
-                    >
-                      <option value="certificate">Certificate (recommended)</option>
-                      <option value="secret">Client secret</option>
-                    </Select>
-                  </div>
+            ))}
+          </PanelCard>
+          {starterMsg && (
+            <p role="status" className={`text-sm ${starterMsg.ok ? "text-success" : "text-danger"}`}>
+              {starterMsg.text} {starterMsg.ok && <Link href="/jobs" className="text-primary-press underline">Open Jobs</Link>}
+            </p>
+          )}
+        </SidePanel>
+      )}
 
-                  {advAuthMode === "certificate" && (
-                    <div className="space-y-2.5 rounded-lg border border-border-subtle bg-surface-2/20 p-3.5" data-testid="advanced-cert-panel">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="text-xs">
-                          <span className="font-medium text-fg">
-                            {certInfo?.present ? "Local X.509 certificate ready" : "Generate local RSA-2048 X.509 certificate"}
-                          </span>
-                          {certInfo?.present && certInfo.thumbprint && (
-                            <p className="font-mono text-[11px] text-fg-muted">
-                              Thumbprint: {certInfo.thumbprint} · Expires {certInfo.expiresAt?.slice(0, 10)}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button type="button" variant="outline" size="sm" disabled={certBusy || keyMissing} onClick={() => void generateLocalCert()}>
-                            {certBusy ? "Generating…" : certInfo?.present ? "Rotate Certificate" : "Generate Certificate"}
-                          </Button>
-                          {certInfo?.present && (
-                            <>
-                              <a
-                                href={`/api/integrations/${PROVIDER}/cert?download=1`}
-                                download
-                                className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs font-medium text-fg hover:bg-surface-2"
-                              >
-                                Download .cer
-                              </a>
-                              {certInfo.scripts && <SetupScriptButton scripts={certInfo.scripts} appName="Microsoft 365 reporting app" testId="m365-script" />}
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                    </div>
-                  )}
-
-                  <div className="flex flex-col gap-4">
-                    {visibleCredFields.map((f) => {
-                      const current = vault?.entries.find((e) => e.key === f.key);
-                      return (
-                        <div key={f.key}>
-                          <Label>
-                            {f.label}
-                            {current && <span className="ml-2 font-mono text-[11px] text-fg-muted/60">stored: {current.masked}</span>}
-                          </Label>
-                          <div className="relative">
-                            <Input
-                              type={f.secret && !showSecret ? "password" : "text"}
-                              value={values[f.key] ?? ""}
-                              placeholder={current ? "•••••• (unchanged)" : ""}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setValues((v) => ({ ...v, [f.key]: val }));
-                                if (fieldErrors[f.key]) {
-                                  setFieldErrors((fe) => {
-                                    const next = { ...fe };
-                                    delete next[f.key];
-                                    return next;
-                                  });
-                                }
-                              }}
-                              onBlur={(e) => {
-                                const err = validateField(f.key, e.target.value);
-                                setFieldErrors((fe) => {
-                                  const next = { ...fe };
-                                  if (err) next[f.key] = err;
-                                  else delete next[f.key];
-                                  return next;
-                                });
-                              }}
-                              disabled={keyMissing}
-                              data-testid={`cred-${f.key}`}
-                            />
-                            {f.secret && (
-                              <button
-                                type="button"
-                                onClick={() => setShowSecret((s) => !s)}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg transition-colors"
-                              >
-                                {showSecret ? <IconEyeOff className="h-4 w-4" /> : <IconEye className="h-4 w-4" />}
-                              </button>
-                            )}
-                          </div>
-                          {fieldErrors[f.key] && <p className="mt-1 text-[12px] text-danger">{fieldErrors[f.key]}</p>}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Button variant="solid" size="sm" onClick={() => void saveCreds()} disabled={savingCreds || keyMissing} data-testid="save-creds">
-                      {savingCreds ? "Saving…" : "Save credentials"}
-                    </Button>
-                    {credMsg && <span className={`text-xs ${credMsg.startsWith("Error") ? "text-danger" : "text-fg-muted"}`}>{credMsg}</span>}
-                  </div>
-
-                </div>
-
-                {/* Advanced Step 2: Graph Permissions */}
-                <div className="space-y-3 p-5" data-testid="permissions-panel">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <StepNumber n={2} />
-                      <div>
-                        <p className="text-sm font-semibold text-fg">Graph permissions</p>
-                        <p className="text-xs text-fg-muted">
-                          Grant all required application scopes via Microsoft admin consent and re-validate live.
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`rounded-md border px-2.5 py-0.5 text-[12px] font-medium capitalize ${
-                        PERM_TONE[permStatus] ?? "bg-surface-2 text-fg-muted border-border-subtle"
-                      }`}
-                    >
-                      {permStatus}
-                    </span>
-                  </div>
-
+      {sub === "permissions" && (
+        <SidePanel title="Permissions" onClose={closeSub} testId="reporting-permissions-panel" wide
+          footer={<PanelActions onCancel={closeSub} cancelLabel="Close">{null}</PanelActions>}>
+          <CapabilityPanel />
+                <div className="space-y-3" data-testid="permissions-panel">
                   <GraphConsent variant="full" refreshKey={syncSeq} onSynced={onConsentSynced} />
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3 text-xs">
@@ -1107,20 +776,13 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                   )}
                 </div>
 
-                {/* Advanced Step 3: Sender Mailbox & Delivery Verification */}
-                <div className="space-y-4 p-5" data-testid="sender-mailbox-panel">
-                  <div className="flex items-center gap-2.5">
-                    <StepNumber n={3} />
-                    <div>
-                      <p className="text-sm font-semibold text-fg">Sender mailbox (Graph Mail.Send)</p>
-                      <p className="text-xs text-fg-muted">
-                        Pick an existing M365 mailbox or provision a dedicated Shared Mailbox scoped by Exchange RBAC.{" "}
-                        {mailboxData?.configuredMailbox && (
-                          <span className="font-mono text-fg">Active: {mailboxData.configuredMailbox}</span>
-                        )}
-                      </p>
-                    </div>
-                  </div>
+        </SidePanel>
+      )}
+
+      {sub === "sender" && (
+        <SidePanel title="Sender" subtitle="The mailbox Argus sends its emails from" onClose={closeSub} testId="reporting-sender-panel" wide
+          footer={<PanelActions onCancel={closeSub} cancelLabel="Close">{null}</PanelActions>}>
+                <div className="space-y-4" data-testid="sender-mailbox-panel">
                   <div className="max-w-xs">
                     <Label htmlFor="m365-mailbox-mode">Sender mailbox</Label>
                     <Select
@@ -1154,7 +816,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                           disabled={!mailboxData?.mailboxes?.length}
                         >
                           {!mailboxData?.mailboxes?.length ? (
-                            <option value="">Complete Steps 1–2 to load mailboxes…</option>
+                            <option value="">No mailboxes loaded</option>
                           ) : (
                             mailboxData.mailboxes.map((m) => (
                               <option key={m.id} value={m.address}>
@@ -1273,22 +935,30 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                     )}
                   </div>
                 </div>
-              </>
-          </CardContent>
-        </PanelButton>
-      </div>
-      <MailScopePanel />
-      <div>
-        <PanelButton label="Webhooks" subtitle="Optional: post run results to Teams, Slack or any URL" testId="webhooks-advanced">
-        <CardContent className="p-0">
-            {/* Webhooks */}
+        </SidePanel>
+      )}
+
+      {sub === "mail-access" && (
+        <SidePanel title="Mail access" subtitle="Which mailboxes Argus can open" onClose={closeSub} testId="reporting-mail-access-panel" wide
+          footer={<PanelActions onCancel={closeSub} cancelLabel="Close">{null}</PanelActions>}>
+          <MailScopePanel onLoaded={setMailScope} />
+        </SidePanel>
+      )}
+
+      {sub === "recent-emails" && (
+        <SidePanel title="Last emails" onClose={closeSub} testId="reporting-recent-emails-panel" wide
+          footer={<PanelActions onCancel={closeSub} cancelLabel="Close">{null}</PanelActions>}>
+          <RecentEmails recent={mailScope?.recent ?? []} />
+        </SidePanel>
+      )}
+
+      {sub === "webhooks" && (
+        <SidePanel title="Webhooks" subtitle="Optional: post run results to Teams, Slack or any URL" onClose={closeSub} testId="webhooks-advanced-panel" wide
+          footer={<PanelActions onCancel={closeSub} cancelLabel="Close">{null}</PanelActions>}>
             <div className="space-y-4">
-              <div>
-                <p className="text-sm font-semibold text-fg">Webhooks</p>
-                <p className="mt-0.5 text-xs text-fg-muted leading-relaxed">
-                  Receive suppressed-execution notifications (with full report HTML). Each URL is retried 3× with backoff.
-                </p>
-              </div>
+              <p className="text-sm text-fg-muted">
+                Argus posts the result of a run here, with the full report. A failed delivery is tried 3 times.
+              </p>
               <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-[140px] flex-1">
                   <Label>Name</Label>
@@ -1337,9 +1007,140 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
                 )}
               </div>
             </div>
-        </CardContent>
-        </PanelButton>
-      </div>
-    </>
+        </SidePanel>
+      )}
+
+      {sub === "advanced" && (
+        <SidePanel title="Advanced" subtitle="App, certificate and client secret" onClose={closeSub} testId="seg-advanced-panel" wide
+          footer={<PanelActions onCancel={closeSub} cancelLabel="Close">{null}</PanelActions>}>
+          {configured && (
+            <div className="space-y-2">
+              {!replaceApp ? <Button variant="outline" size="sm" onClick={() => setReplaceApp(true)}>Replace app…</Button> : <>
+                <p className="text-sm text-warning">This creates a new app in Entra and replaces the connection when setup finishes.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setReplaceApp(false)}>Cancel</Button>
+                  <Button variant="outline" size="sm" disabled={!canDeploy} onClick={() => startDeploy("create")}>Start replacement</Button>
+                </div>
+              </>}
+            </div>
+          )}
+                <div className="space-y-4" data-testid="manual-creds-panel">
+                  <div>
+                    <p className="text-sm font-semibold text-fg">Use your own app</p>
+                    <p className="text-xs text-fg-muted">Create the app in Entra yourself, then save its IDs here. They are saved encrypted.</p>
+                  </div>
+                  <div className="max-w-xs">
+                    <Label htmlFor="m365-auth-mode">Sign-in method</Label>
+                    <Select
+                      id="m365-auth-mode"
+                      value={advAuthMode}
+                      onChange={(e) => setAdvAuthMode(e.target.value as "certificate" | "secret")}
+                      data-testid="m365-auth-mode"
+                    >
+                      <option value="certificate">Certificate (recommended)</option>
+                      <option value="secret">Client secret</option>
+                    </Select>
+                  </div>
+
+                  {advAuthMode === "certificate" && (
+                    <div className="space-y-2.5 rounded-lg border border-border-subtle bg-surface-2/20 p-3.5" data-testid="advanced-cert-panel">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs">
+                          <span className="font-medium text-fg">
+                            {certInfo?.present ? "Certificate ready" : "No certificate yet"}
+                          </span>
+                          {certInfo?.present && certInfo.thumbprint && (
+                            <p className="font-mono text-[11px] text-fg-muted">
+                              Thumbprint: {certInfo.thumbprint} · expires {certInfo.expiresAt?.slice(0, 10)}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button type="button" variant="outline" size="sm" disabled={certBusy || keyMissing} onClick={() => void generateLocalCert()}>
+                            {certBusy ? "Generating…" : certInfo?.present ? "Replace certificate" : "Create certificate"}
+                          </Button>
+                          {certInfo?.present && (
+                            <>
+                              <a
+                                href={`/api/integrations/${PROVIDER}/cert?download=1`}
+                                download
+                                className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs font-medium text-fg hover:bg-surface-2"
+                              >
+                                Download .cer
+                              </a>
+                              {certInfo.scripts && <SetupScriptButton scripts={certInfo.scripts} appName="Microsoft 365 reporting app" testId="m365-script" />}
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-4">
+                    {visibleCredFields.map((f) => {
+                      const current = vault?.entries.find((e) => e.key === f.key);
+                      return (
+                        <div key={f.key}>
+                          <Label>
+                            {f.label}
+                            {current && <span className="ml-2 font-mono text-[11px] text-fg-muted/60">stored: {current.masked}</span>}
+                          </Label>
+                          <div className="relative">
+                            <Input
+                              type={f.secret && !showSecret ? "password" : "text"}
+                              value={values[f.key] ?? ""}
+                              placeholder={current ? "•••••• (unchanged)" : ""}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setValues((v) => ({ ...v, [f.key]: val }));
+                                if (fieldErrors[f.key]) {
+                                  setFieldErrors((fe) => {
+                                    const next = { ...fe };
+                                    delete next[f.key];
+                                    return next;
+                                  });
+                                }
+                              }}
+                              onBlur={(e) => {
+                                const err = validateField(f.key, e.target.value);
+                                setFieldErrors((fe) => {
+                                  const next = { ...fe };
+                                  if (err) next[f.key] = err;
+                                  else delete next[f.key];
+                                  return next;
+                                });
+                              }}
+                              disabled={keyMissing}
+                              data-testid={`cred-${f.key}`}
+                            />
+                            {f.secret && (
+                              <button
+                                type="button"
+                                onClick={() => setShowSecret((s) => !s)}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-fg-muted hover:text-fg transition-colors"
+                              >
+                                {showSecret ? <IconEyeOff className="h-4 w-4" /> : <IconEye className="h-4 w-4" />}
+                              </button>
+                            )}
+                          </div>
+                          {fieldErrors[f.key] && <p className="mt-1 text-[12px] text-danger">{fieldErrors[f.key]}</p>}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button variant="solid" size="sm" onClick={() => void saveCreds()} disabled={savingCreds || keyMissing} data-testid="save-creds">
+                      {savingCreds ? "Saving…" : "Save credentials"}
+                    </Button>
+                    {credMsg && <span className={`text-xs ${credMsg.startsWith("Error") ? "text-danger" : "text-fg-muted"}`}>{credMsg}</span>}
+                  </div>
+
+                </div>
+
+        </SidePanel>
+      )}
+    </SidePanel>
   );
 }

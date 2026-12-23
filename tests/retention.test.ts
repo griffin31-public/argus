@@ -148,10 +148,13 @@ describe("pruneHistory", () => {
       db.insert(schema.audit).values({ id, action: "t", outcome: "success", detail: {}, createdAt: daysAgo(d) }).run();
     entry("audit-old", AUDIT_MIN_DAYS + 10);
     entry("audit-mid", 100);
+    // The only record that Argus gave Microsoft's service an extra role.
+    db.insert(schema.audit).values({ id: "audit-role", action: "drift_role_grant", outcome: "success", detail: {}, createdAt: daysAgo(AUDIT_MIN_DAYS + 10) }).run();
 
     const r = pruneHistory(30, NOW);
     expect(r.auditCutoff).toBe(daysAgo(AUDIT_MIN_DAYS));
     expect(exists("audit", "audit-old")).toBe(false);
     expect(exists("audit", "audit-mid")).toBe(true);
+    expect(exists("audit", "audit-role")).toBe(true);
   });
 });

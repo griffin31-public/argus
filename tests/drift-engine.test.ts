@@ -16,6 +16,7 @@ const {
   acceptDriftIntoBaseline,
   approvePackBaseline,
   bootstrapPackBaseline,
+  startFirstBaseline,
   clearSnapshotCacheForTests,
   getPackSnapshotStatus,
   startPackSnapshot,
@@ -312,10 +313,18 @@ describe("drift baseline & sync engine", () => {
     expect(driftPacksDao.findById("identity-core")?.monitorId).toBe("mon-auto");
   });
 
+  test("an app update leaves a paused identity pack paused", async () => {
+    expect(driftBaselinesDao.latest("identity-core")).toBeTruthy();
+    getRawDb().run("UPDATE drift_packs SET enabled = 0 WHERE id = 'identity-core'");
+    await startFirstBaseline();
+    expect(driftPacksDao.findById("identity-core")?.enabled).toBe(false);
+    getRawDb().run("UPDATE drift_packs SET enabled = 1 WHERE id = 'identity-core'");
+  });
+
   test("a pack that needs Compliance Administrator won't turn on until an admin grants it", async () => {
     getRawDb().run("DELETE FROM audit WHERE action IN ('drift_one_click_deploy', 'drift_cert_upgrade')");
     const view = (await getDriftOverview()).packs.find((p) => p.id === "purview-retention");
-    expect(view?.utcmRole).toEqual({ name: "Compliance Administrator", granted: false });
+    expect(view?.utcmRole).toEqual({ name: "Compliance Administrator", granted: false, grantedAt: null });
     await expect(bootstrapPackBaseline("purview-retention", "admin")).rejects.toThrow("Compliance Administrator");
     expect(driftPacksDao.findById("purview-retention")?.enabled ?? false).toBe(false);
 

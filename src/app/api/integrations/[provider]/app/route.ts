@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { integrationsDao } from "@/db/dao/integrations";
 import { auditDao } from "@/db/dao/audit";
-import { DRIFT_APP_CHOICES, driftApp, driftAppChoice } from "@/services/graph/drift-client";
+import { DRIFT_APP_CHOICES, driftApp, driftAppChoice, givenUtcmRoles } from "@/services/graph/drift-client";
 import { ok, fail } from "@/lib/api";
 import { ValidationError } from "@/lib/errors";
 import { parseBody } from "@/lib/validation";
@@ -18,11 +18,11 @@ function assertDrift(provider: string): void {
   }
 }
 
-/** GET /api/integrations/:provider/app — which Entra app drift runs on. */
+/** GET /api/integrations/:provider/app — which Entra app drift runs on, and the extra roles Argus gave for it. */
 export async function GET(_req: Request, { params }: Ctx) {
   try {
     assertDrift((await params).provider);
-    return ok({ app: driftAppChoice() });
+    return ok({ app: driftAppChoice(), extraRoles: givenUtcmRoles() });
   } catch (err) {
     return fail(err);
   }

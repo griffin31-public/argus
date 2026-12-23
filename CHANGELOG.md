@@ -22,11 +22,17 @@ All notable changes to Argus are documented here. Format follows
 
 ### Changed
 
+- **Reporting, Automation and Drift Monitoring panels are tidier.** Each one says in short rows what is connected, what access it has and what to do next. Details such as permissions, the sender, webhooks and your own certificate open from their row. When something is wrong, the panel says what stopped and offers the one sign-in that fixes it.
+- **Update app** (before: Re-deploy) explains what it will do before you sign in.
+- **The Compliance Administrator role is given from the Purview retention pack in the Catalog**, after a warning, and nowhere else. The Drift panel shows the role only when Argus gave it, with how to remove it. Argus keeps that audit log entry for good.
 - A settings update (`PUT /api/settings`) without any known setting is refused with `400`. Before, it answered `200` and changed nothing.
 
 ### Fixed
 
 - **Updates no longer fail because of GitHub's hourly API limit.** Checking for a release, Update now and new installations read one small file attached to the release instead of calling GitHub's API. The signature, commit and upgrade path checks are the same.
+- The Purview retention pack can be turned on also when Drift runs on the Reporting app. Before, there was no way to give the role it needs. Its details list only the retention policies it watches.
+- Updating the Reporting app keeps the sender mailbox you chose, and updating an app no longer turns a paused drift pack back on.
+- An expired Reporting certificate can be renewed with a Microsoft sign-in. Before, Microsoft refused that sign-in because of the expired certificate.
 - When GitHub refuses a request or can't be reached, Argus says that, with the time to try again when GitHub gives one. Before, it could wrongly tell you to use the manual bridge.
 - The Catalog and Integrations show a Viewer the right connection status. Integrations are read-only for a Viewer, and buttons that only an admin can use are hidden there.
 - Two rollbacks of the same automation change at the same moment no longer both reach Microsoft Graph. The second one is refused. A rollback that failed or was cut off can be tried again.
