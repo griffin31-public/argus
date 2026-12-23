@@ -382,6 +382,7 @@ const PLAIN_ACTION_LABEL: Record<string, string> = {
   "alert.incident_closed": "Failure alert resolved",
   "maintenance.backup": "Scheduled backup completed",
   "maintenance.retention": "Log retention cleanup completed",
+  "maintenance.vault": "Saved credentials moved to the new vault format",
   "backup.remote_uploaded": "Backup uploaded to remote storage",
   "backup.remote_saved": "Remote backup configured",
   "backup.remote_removed": "Remote backup removed",
@@ -505,6 +506,9 @@ function formatAuditEvent(r: RawFeedRow): ActivityFeedItem {
   } else if (action === "maintenance.retention") {
     title = isError ? "Log retention cleanup failed" : "Log retention cleanup completed";
     subtitle = "Expired logs and snapshots pruned";
+    actor = "System";
+  } else if (action === "maintenance.vault") {
+    if (isError) title = "Saved credentials couldn't be moved to the new vault format";
     actor = "System";
   } else if (action === CATALOG_REMOVAL_ACTION) {
     // Written by migration 0040 (and backup import) for each job or policy whose catalog item was deleted.

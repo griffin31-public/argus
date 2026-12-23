@@ -76,13 +76,15 @@ def records(path):
     with closing(sqlite3.connect("file:" + str(path) + "?mode=ro", uri=True)) as conn:
         assert conn.execute("pragma integrity_check").fetchall() == [("ok",)]
         assert not conn.execute("pragma foreign_key_check").fetchall()
-        # Our own login probe updates last_login_at. Compare every other original field.
+        # Our own login probe updates last_login_at, and daily maintenance may re-encrypt the
+        # vault (check() decrypts it separately). Compare every other original field.
+        skip = {("users", "last_login_at"), ("vault", "value"), ("vault", "iv"), ("vault", "tag")}
         rows = {}
         for table in ("users", "jobs", "executions", "vault", "run_queue"):
             query = conn.execute("select * from " + table)
             names = [column[0] for column in query.description]
             rows[table] = {tuple((k, v) for k, v in zip(names, row)
-                                 if (table, k) != ("users", "last_login_at")) for row in query}
+                                 if (table, k) not in skip) for row in query}
         return rows
 
 

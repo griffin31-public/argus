@@ -1,7 +1,29 @@
-import { eq } from "drizzle-orm";
+import { eq, like, not } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { vault } from "@/db/schema";
-import { encrypt, decrypt } from "./crypto";
+import { VaultError } from "@/lib/errors";
+import { encrypt, decrypt, type Encrypted } from "./crypto";
+
+/**
+ * Marks a value that is encrypted together with its key name, so it opens only in
+ * its own row. Rows from v0.9.2 and older have no mark (":" is not a base64
+ * character) and are read the old way until `bindLegacy()` rewrites them. A marked
+ * value that doesn't open is never tried the old way. The updater has its own copy
+ * of this format in scripts/updater/check-db.ts.
+ */
+const BOUND = "v2:";
+const context = (key: string) => `argus:vault:v2:${key}`;
+
+function seal(key: string, plaintext: string): Encrypted {
+  const enc = encrypt(plaintext, context(key));
+  return { ...enc, value: BOUND + enc.value };
+}
+
+function open(row: Encrypted & { key: string }): string {
+  const { key, value, iv, tag } = row;
+  if (value.startsWith(BOUND)) return decrypt({ value: value.slice(BOUND.length), iv, tag }, context(key));
+  return decrypt({ value, iv, tag });
+}
 
 /** Credential keys Argus knows about. Free-form keys are also allowed. */
 export const VAULT_KEYS = ["tenantId", "clientId", "clientSecret", "mailbox"] as const;
@@ -24,8 +46,10 @@ export interface MaskedEntry {
   updatedAt: string;
 }
 
-function mask(key: string, plaintext: string): string {
-  if (isSecretKey(key)) return "••••••••";
+function mask(row: Encrypted & { key: string }): string {
+  // An unbound value could be a secret moved here from another row: show nothing of it.
+  if (isSecretKey(row.key) || !row.value.startsWith(BOUND)) return "••••••••";
+  const plaintext = open(row);
   if (plaintext.length <= 6) return "••••";
   return `${plaintext.slice(0, 3)}••••${plaintext.slice(-3)}`;
 }
@@ -33,7 +57,7 @@ function mask(key: string, plaintext: string): string {
 export const vaultService = {
   /** Upsert an encrypted credential. */
   set(key: VaultKey, value: string): void {
-    const enc = encrypt(value);
+    const enc = seal(key, value);
     getDb()
       .insert(vault)
       .values({
@@ -55,7 +79,33 @@ export const vaultService = {
   get(key: VaultKey): string | undefined {
     const row = getDb().select().from(vault).where(eq(vault.key, key)).get();
     if (!row) return undefined;
-    return decrypt({ value: row.value, iv: row.iv, tag: row.tag });
+    return open(row);
+  },
+
+  /**
+   * Rewrite the rows of older versions so each value is bound to its key name.
+   * All or nothing: one row that can't be read leaves every row as it was.
+   * Older versions can't read the result, and their updater checks the vault right
+   * after it starts a new version, so never call this at start-up or in a migration:
+   * only right after a successful backup (see maintenance.ts). Returns the row count.
+   */
+  bindLegacy(): number {
+    return getDb().transaction(
+      (tx) => {
+        const rows = tx.select().from(vault).where(not(like(vault.value, `${BOUND}%`))).all();
+        for (const row of rows) {
+          let bound: Encrypted;
+          try {
+            bound = seal(row.key, open(row));
+          } catch (err) {
+            throw new VaultError(`The saved credential "${row.key}" can't be read. Save it again`, { cause: err });
+          }
+          tx.update(vault).set(bound).where(eq(vault.id, row.id)).run();
+        }
+        return rows.length;
+      },
+      { behavior: "immediate" },
+    );
   },
 
   has(key: VaultKey): boolean {
@@ -74,9 +124,7 @@ export const vaultService = {
       .all()
       .map((row) => ({
         key: row.key,
-        masked: isSecretKey(row.key)
-          ? "••••••••"
-          : mask(row.key, decrypt({ value: row.value, iv: row.iv, tag: row.tag })),
+        masked: mask(row),
         hasValue: true,
         updatedAt: row.updatedAt,
       }));
