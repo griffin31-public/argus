@@ -451,12 +451,12 @@ export function buildReportRuntime(
       }
       if (spec.display.groupBy) shown = groupRows(shown, spec.display.groupBy);
       if (spec.display.sort) shown = sortRows(shown, spec.display.sort);
-      shown = shown.slice(0, spec.display.limit);
       const cols = spec.columns;
       const table = Array.isArray(cols)
         ? shown.map((r) => buildRow(cols, r, env))
         : shown.map((r) => autoRow(r, input[0] ? Object.keys(input[0]).slice(0, cols.auto) : []));
-      return { count, variables, rows: table };
+      const { limit } = spec.display;
+      return { count, variables, ...(table.length > limit ? { rows: table.slice(0, limit), allRows: table } : { rows: table }) };
     },
     ...(spec.rowKey ? { rowKey: (row: Record<string, string | number>) => renderTemplate(spec.rowKey!, row) } : {}),
   };

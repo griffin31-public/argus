@@ -1,6 +1,6 @@
 # Community report — see docs/04-Guides/write-a-report.md
 id: conditional-access-not-enforced
-version: 1.0.0
+version: 1.0.1
 title: Conditional Access policies that aren't enforced
 summary: Lists Conditional Access policies that are off or only in report-only mode, so someone decides whether each should be turned on or deleted.
 author: "@argus-maintainers"
@@ -9,7 +9,7 @@ category: security
 severity: medium
 license: Microsoft Entra ID P1
 permissions:
-  - Policy.Read.ConditionalAccess
+  - Policy.Read.All
 schedule: weekly
 headline: "{{count}} Conditional Access policies aren't enforced"
 tags: [conditional-access, policy]

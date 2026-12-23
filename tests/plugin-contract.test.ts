@@ -1,5 +1,5 @@
 import { describe, test, expect, afterEach } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { listReports, getQuarantinedPlugins, getReport, reloadReports } from "../src/services/reports/registry";
@@ -40,6 +40,16 @@ describe("Plugin SDK, Security Sandbox & Fixture Contracts", () => {
     delete process.env.ARGUS_PLUGINS_DIR;
     reloadReports();
     for (const d of tempDirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  test("no shipped report or automation expands two properties: Microsoft Graph refuses it for directory data", () => {
+    for (const folder of ["reports", "community-reports", "automations"]) {
+      for (const file of readdirSync(folder).filter((f) => f.endsWith(".yaml"))) {
+        for (const [, value] of readFileSync(join(folder, file), "utf8").matchAll(/^\s*expand:\s*(.+)$/gm)) {
+          expect({ file, properties: value.replace(/\([^)]*\)/g, "").split(",").length }).toEqual({ file, properties: 1 });
+        }
+      }
+    }
   });
 
   test("every built-in YAML report is registered", () => {

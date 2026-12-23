@@ -177,7 +177,7 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 | Permissions still missing after "Grant admin consent" | That button only consents already-declared permissions. Use **Authorize** or the **One-time setup** script, which declare them first. |
 | Auth fails (not permissions) | Check Tenant ID, Client ID, and Client Secret **Value** (not the secret ID) and expiry. |
 | Email not sending | Confirm the sender mailbox exists in Microsoft 365 and `Mail.Send` is granted. **Test Connection** shows the active sender address. |
-| Security or Conditional Access report returns 403 | `SecurityAlert.Read.All`, `Policy.Read.ConditionalAccess`, or `CustomSecAttributeAuditLogs.Read.All` is not granted yet. Click **Authorize** once and **Re-validate**. |
+| Security or Conditional Access report returns 403 | `SecurityAlert.Read.All`, `Policy.Read.All`, or `CustomSecAttributeAuditLogs.Read.All` is not granted yet. Click **Authorize** once and **Re-validate**. |
 
 ---
 

@@ -68,7 +68,7 @@ export const PATH_PERMISSIONS: ReadonlyArray<readonly [prefix: string, scopes: r
   ["/identityProtection/servicePrincipalRiskDetections", ["IdentityRiskyServicePrincipal.Read.All"]],
   ["/identityProtection/riskyUsers", ["IdentityRiskyUser.Read.All"]],
   ["/identityProtection/riskDetections", ["IdentityRiskEvent.Read.All"]],
-  ["/identity/conditionalAccess", ["Policy.Read.ConditionalAccess", "Policy.Read.All"]],
+  ["/identity/conditionalAccess", ["Policy.Read.All"]],
   ["/reports/authenticationMethods", ["AuditLog.Read.All", "Reports.Read.All"]],
   ["/reports", ["Reports.Read.All"]],
   ["/auditLogs", ["AuditLog.Read.All"]],

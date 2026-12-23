@@ -78,7 +78,7 @@ against a live tenant. Updated as we work through them.
 | Report | id | Data source | Maturity | Required Graph permissions |
 |---|---|---|---|---|
 | Security Alerts Digest | `security-alerts-digest` | graph-v1 | stable | `SecurityAlert.Read.All` |
-| Conditional Access Failures | `conditional-access-failures` | graph-v1 | stable | `AuditLog.Read.All`, `Policy.Read.ConditionalAccess` |
+| Conditional Access Failures | `conditional-access-failures` | graph-v1 | stable | `AuditLog.Read.All`, `Policy.Read.All` |
 | Secure Score Snapshot and Change | `secure-score` | graph-v1 | stable | `SecurityEvents.Read.All` |
 | Risky Service Principals | `risky-service-principals` | graph-v1 | stable | `IdentityRiskyServicePrincipal.Read.All`, `IdentityRiskEvent.Read.All`, `Application.Read.All`, `User.Read.All` |
 | User Risk Detections | `risk-detections` | graph-v1 | stable | `IdentityRiskEvent.Read.All`, `IdentityRiskyUser.Read.All` |
@@ -105,7 +105,7 @@ Read-only YAML reports from `community-reports/` (see [write-a-report.md](write-
 |---|---|---|---|---|---|
 | [App consents granted in the last 7 days](../../community-reports/app-consent-grants.md) | `app-consent-grants` | Entra ID | high | @argus-maintainers | `AuditLog.Read.All` |
 | [App registrations without an owner](../../community-reports/app-registrations-without-owner.md) | `app-registrations-without-owner` | Entra ID | low | @argus-maintainers | `Application.Read.All` |
-| [Conditional Access policies that aren't enforced](../../community-reports/conditional-access-not-enforced.md) | `conditional-access-not-enforced` | Conditional Access | medium | @argus-maintainers | `Policy.Read.ConditionalAccess` |
+| [Conditional Access policies that aren't enforced](../../community-reports/conditional-access-not-enforced.md) | `conditional-access-not-enforced` | Conditional Access | medium | @argus-maintainers | `Policy.Read.All` |
 | [Guest invitations not accepted after 30 days](../../community-reports/guest-invitations-pending.md) | `guest-invitations-pending` | Entra ID | low | @argus-maintainers | `User.Read.All` |
 | [Guest accounts created in the last 7 days](../../community-reports/guests-invited-last-7-days.md) | `guests-invited-last-7-days` | Entra ID | medium | @argus-maintainers | `User.Read.All` |
 | [High-severity security alerts still open after 7 days](../../community-reports/high-severity-alerts-still-open.md) | `high-severity-alerts-still-open` | Defender | high | @RohiRIK | `SecurityAlert.Read.All` |
@@ -128,7 +128,7 @@ Read-only Microsoft Graph **application** permissions needed to run every built-
 - `IdentityRiskyServicePrincipal.Read.All` — `risky-service-principals`
 - `IdentityRiskyUser.Read.All` — `risky-users`, `risk-detections`
 - `LicenseAssignment.Read.All` — `dormant-licensed-users`, `license-utilization`
-- `Policy.Read.ConditionalAccess` — `conditional-access-failures`
+- `Policy.Read.All` — `conditional-access-failures`
 - `Reports.Read.All` — `mailbox-quota`, `groups-and-sites-activity`, `onedrive-usage`
 - `SecurityAlert.Read.All` — `security-alerts-digest`
 - `SecurityEvents.Read.All` — `secure-score`

@@ -1,9 +1,36 @@
-import { eq, and, ne, desc, sql } from "drizzle-orm";
+import { eq, and, count, ne, desc, sql } from "drizzle-orm";
 import { getDb, getRawDb } from "../client";
 import { executionRows, executions, type NewExecutionRow } from "../schema";
 
 /** Key in a run's metrics snapshot: the run could not check everything, so it is never a diff baseline. */
 export const INCOMPLETE_RUN_MARK = "_rowsIncomplete";
+
+/**
+ * Key in a run's metrics snapshot: how many rows the run found and stored. Runs from before
+ * v0.9.2 don't have it: they stored only the rows the table showed, up to 50.
+ */
+export const ROWS_FOUND_MARK = "_rowsFound";
+/** Rows kept of every run: what the run page shows. Also all that runs before v0.9.2 stored. */
+const FIRST_ROWS = 50;
+/** Each job's latest runs keep every row they found; older runs keep their first ones (database size). */
+export const RUNS_WITH_ALL_ROWS = 10;
+
+/** Rows per INSERT: SQLite refuses a statement with more than 32,766 values. */
+const INSERT_CHUNK = 500;
+
+/**
+ * Whether only part of what a run found is stored: it is no longer one of the job's latest runs,
+ * or it is from before v0.9.2 (no mark) and stopped at its table's limit, up to 50 rows.
+ */
+export function storedPartOfRows(
+  run: { recordsProcessed: number; metricsSnapshot: Record<string, number> | null },
+  stored: number,
+): boolean {
+  if (stored === 0) return false;
+  const found = run.metricsSnapshot?.[ROWS_FOUND_MARK];
+  if (found !== undefined) return found > stored;
+  return run.recordsProcessed > stored || (stored === FIRST_ROWS && run.recordsProcessed !== stored);
+}
 
 /** SQL test: this run checked everything (no incomplete mark), so it may serve as a comparison. */
 export function completeRunOnly() {
@@ -11,9 +38,11 @@ export function completeRunOnly() {
 }
 
 export const executionRowsDao = {
-  /** Insert a run's keyed snapshot in one statement (batched, AC-DB3 discipline). */
-  insertMany(rows: NewExecutionRow[]): void {
-    if (rows.length) getDb().insert(executionRows).values(rows).run();
+  /** Insert a run's keyed snapshot, a batch per statement (AC-DB3 discipline). Pass `tx` to join a transaction. */
+  insertMany(rows: NewExecutionRow[], tx: Pick<ReturnType<typeof getDb>, "insert"> = getDb()): void {
+    for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
+      tx.insert(executionRows).values(rows.slice(i, i + INSERT_CHUNK)).run();
+    }
   },
 
   /** The rows one run found (run page "Result"), capped at `limit`. */
@@ -22,9 +51,15 @@ export const executionRowsDao = {
       .select({ rowData: executionRows.rowData })
       .from(executionRows)
       .where(eq(executionRows.executionId, executionId))
+      .orderBy(sql`rowid`)
       .limit(limit)
       .all()
       .map((r) => r.rowData);
+  },
+
+  /** How many rows are stored for one run. */
+  countForExecution(executionId: string): number {
+    return getDb().select({ n: count() }).from(executionRows).where(eq(executionRows.executionId, executionId)).get()?.n ?? 0;
   },
 
   /** Every row one run found, in the order the report produced them (CSV download). */
@@ -41,12 +76,17 @@ export const executionRowsDao = {
   /**
    * Row keys from the most recent PRIOR execution that produced a snapshot for
    * this job, excluding the current run. Empty set on first run. Used by the
-   * diff to compute added/removed identities.
+   * diff to compute added/removed identities. `partial`: that run is from before
+   * v0.9.2 and kept only the first rows, so its keys can't be compared.
    */
-  keysForLatestPriorSnapshot(jobId: string, excludeExecutionId: string): Set<string> {
+  latestPriorSnapshot(jobId: string, excludeExecutionId: string): { keys: Set<string>; partial: boolean } {
     const db = getDb();
     const latest = db
-      .select({ executionId: executionRows.executionId })
+      .select({
+        executionId: executionRows.executionId,
+        recordsProcessed: executions.recordsProcessed,
+        metricsSnapshot: executions.metricsSnapshot,
+      })
       .from(executionRows)
       .innerJoin(executions, eq(executions.id, executionRows.executionId))
       .where(
@@ -60,13 +100,28 @@ export const executionRowsDao = {
       .orderBy(desc(executionRows.createdAt))
       .limit(1)
       .get();
-    if (!latest) return new Set();
+    if (!latest) return { keys: new Set(), partial: false };
     const keys = db
       .select({ k: executionRows.rowKey })
       .from(executionRows)
       .where(eq(executionRows.executionId, latest.executionId))
       .all();
-    return new Set(keys.map((r) => r.k));
+    return { keys: new Set(keys.map((r) => r.k)), partial: storedPartOfRows(latest, keys.length) };
+  },
+
+  /** Cut the runs just past the job's latest RUNS_WITH_ALL_ROWS to their first rows. Called as each run ends. */
+  trimOlderRuns(jobId: string): void {
+    const db = getRawDb();
+    // One run passes the limit each time; a few more covers any that were missed.
+    const older = db
+      .query("SELECT id FROM executions WHERE job_id = ?1 ORDER BY started_at DESC, rowid DESC LIMIT 5 OFFSET ?2")
+      .all(jobId, RUNS_WITH_ALL_ROWS) as { id: string }[];
+    for (const { id } of older) {
+      db.query(
+        `DELETE FROM execution_rows WHERE execution_id = ?1
+           AND rowid > (SELECT rowid FROM execution_rows WHERE execution_id = ?1 ORDER BY rowid LIMIT 1 OFFSET ?2)`,
+      ).run(id, FIRST_ROWS - 1);
+    }
   },
 
   /**
