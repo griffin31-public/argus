@@ -65,11 +65,28 @@ test("only the approved job can sign, and every action is pinned to a commit", (
   expect(yaml).not.toMatch(/cache-from|cache-to|type=gha/);
 });
 
-test("a release is signed and checked before anyone can see it, and latest moves last", () => {
-  const steps = jobs.publish.steps.map((s) => s.uses?.split("@")[0] ?? s.run ?? "");
-  const at = (text: string) => steps.findIndex((s) => s.includes(text));
-  const order = [":$TAG", "actions/attest", "image.ts check", "gh release create", ":latest"].map(at);
+const texts = (job: Job) => job.steps.map((s) => s.uses?.split("@")[0] ?? s.run ?? "");
+const inOrder = (steps: string[], wanted: string[]) => {
+  const order = wanted.map((text) => steps.findIndex((s) => s.includes(text)));
   expect(order).not.toContain(-1);
   expect(order).toEqual([...order].sort((a, b) => a - b));
-  expect(order.at(-1)).toBe(steps.length - 1);
+};
+
+test("a release is signed and checked before anyone can see it, and isn't offered yet", () => {
+  const steps = texts(jobs.publish);
+  inOrder(steps, ["release-file.ts", ":$TAG", "actions/attest", "image.ts check", "gh release create"]);
+  expect(steps.at(-1)).toContain("--latest=false");
+  expect(steps.at(-1)).toContain('"$RUNNER_TEMP/update.json"');
+  expect(steps.join("\n")).not.toContain(":latest");
+  // The file can fail to build, so it is tried before anything is published.
+  expect(texts(jobs.validate).join("\n")).toContain("release-file.ts");
+});
+
+test("installs are offered a release only after a second approval", () => {
+  expect(jobs.offer.needs).toEqual(["validate", "publish"]);
+  expect(jobs.offer.environment).toBe("release");
+  expect(jobs.offer.permissions).toEqual({ contents: "write", packages: "write" });
+  const markers = Object.entries(jobs).filter(([, job]) => /--latest(?!=false)|:latest/.test(texts(job).join("\n")));
+  expect(markers.map(([name]) => name)).toEqual(["offer"]);
+  inOrder(texts(jobs.offer), ["gh release edit", ":latest"]);
 });
