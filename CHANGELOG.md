@@ -6,16 +6,24 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.2] — 2026-12-23
+
 ### Upgrading
+
+**Upgrading from a supported installation:** Back up your database and master key first. Installations on v0.9.0 or v0.9.1 can use Update now. From v0.8.1, use the manual bridge in INSTALL.md: too many files changed since then for its updater to check, so it refuses the update.
 
 - **One new permission to approve:** the Reporting app now asks for `Policy.Read.All` (read-only) in place of `Policy.Read.ConditionalAccess`. After the update, open **Settings → Integrations → Microsoft 365** and approve it once. Until then only the report "Conditional Access policies that aren't enforced" fails, as it did before. Every other report and all email keep working.
 
 ### Security
 
 - **Signed release images:** every release now has one image signed by the release workflow. New installations and Update now check the signature against the exact version and commit before downloading it, and refuse an image that is unsigned, changed or signed by anyone else. Installing no longer builds on your server. The first update that checks a signature is the one after this version. The server needs access to `ghcr.io`, `pkg-containers.githubusercontent.com` and `tuf-repo-cdn.sigstore.dev`. See [INSTALL.md](INSTALL.md#check-an-image-yourself) to check an image yourself.
+- Only admins can read an integration's audit entries and its list of mailboxes. Before, a Viewer could too.
+- A signed-out or ended session no longer gets the detailed health answer.
+- Argus follows Microsoft Graph's links to further result pages only when they stay on Microsoft Graph.
 
 ### Changed
 
+- The email of a job's first run is short: the total, up to 10 rows and a link to the full run. Set `ARGUS_PUBLIC_ORIGIN` to get the link; without it the email shows the path to the run. Later emails keep the full table.
 - Griffin31, the team behind Argus, is mentioned in three more places: a small icon in the sidebar, a section in Settings in place of "AI: Coming soon", and one line in the details of a drift change that you can close for good.
 - **Smaller Docker image:** less than half the size. Packages that only a build needs, unused packages and debug files are left out.
 
@@ -27,8 +35,12 @@ All notable changes to Argus are documented here. Format follows
 - The report "More than four Global Administrators" works again: Microsoft Graph refused its request.
 - The report "Conditional Access policies that aren't enforced" asks for the permission Microsoft Graph needs.
 - If Argus stops in the middle of **Run now**, the answer says that the run was interrupted and that you should check whether the email arrived before running it again. Before, it was a general error.
-- With a separate worker container, the first email of each job now links to its results when `ARGUS_PUBLIC_ORIGIN` is set. Before, it showed only a path.
 - Emails of built-in reports are readable on a phone: each row of a wide table becomes a short list there. On a computer they look the same as before.
+- A report that already started isn't run again after Argus stops in the middle of it, so its email can't go out twice.
+- A failed restore of an encrypted backup no longer overwrites the file that was already there.
+- A drift change you accepted stays closed when Microsoft reports it again.
+- One webhook with a secret that can't be read no longer stops the other webhooks or the run.
+- After changing the theme from the command menu, the theme button works on the first click.
 
 ## [0.9.1] — 2026-12-21
 

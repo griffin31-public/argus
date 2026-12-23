@@ -52,8 +52,8 @@ describe("release changelog helpers", () => {
     });
     expect(proc.exitCode).toBe(0);
     const out = proc.stdout.toString();
-    if (version === "0.9.1") {
-      const notice = "Installations on v0.8.1 or v0.9.0 can use Update now.";
+    if (version === "0.9.2") {
+      const notice = "Installations on v0.9.0 or v0.9.1 can use Update now.";
       const patch = out.split("\n").map((line) => "+" + line).join("\n");
       expect(out).toContain("### Upgrading");
       expect(upgradeNotesFromBody(out)).toContain(notice);

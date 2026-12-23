@@ -118,7 +118,7 @@ before changing any service. The `registration` blocker alone means the optional
 
 ### Managed updates
 
-`./install.sh update` checks the same GitHub Releases and upgrade notes as the portal. It requires the exact starting version and target in the **target commit's** `release/upgrade-paths.json` for `stock-bind-v2`. The initial list is empty. Seeing an update is not approval to install it. A missing manifest, unsupported layout, incomplete comparison or unverified key is a stop, not permission to use a floating branch.
+`./install.sh update` checks the same GitHub Releases and upgrade notes as the portal. It requires the exact starting version and target in the **target commit's** `release/upgrade-paths.json` for `stock-bind-v2`. From any version that isn't listed there, use the manual bridge below. Seeing an update is not approval to install it. A missing manifest, unsupported layout, incomplete comparison or unverified key is a stop, not permission to use a floating branch.
 
 The built-in host path is intentionally narrow: local Docker on Linux, checkout owner and container uid 1000, readable Docker storage capacity, Git, Bun, jq, tar, coreutils and `flock`. Use a clean dedicated release checkout, unmodified stock mounts, non-symlink paths, a private `backups` directory, and `secrets/argus_master_key`. The updater checks the vault against that key; an empty vault without independent key evidence needs a manual upgrade. A separate operator backup is still required.
 
