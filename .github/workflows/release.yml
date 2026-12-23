@@ -15,9 +15,9 @@ env:
 
 jobs:
   validate:
-    # Code-level lock: no tag, repository variable or dispatch input can turn this on.
+    # Code-level switch: set it to "false" to stop publishing. No repository variable or input can change it.
     outputs:
-      publication_enabled: "false"
+      publication_enabled: "true"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -101,7 +101,7 @@ jobs:
           [[ $DIGEST =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "$ARCH=$DIGEST" >> "$GITHUB_OUTPUT"
 
-  # Do not enable until required reviewers on a protected release environment are verified.
+  # Waits for a required reviewer of the protected release environment.
   publish:
     if: ${{ needs.validate.outputs.publication_enabled == 'true' }}
     needs: [validate, build]

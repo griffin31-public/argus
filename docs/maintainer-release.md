@@ -45,7 +45,7 @@ After authorization refresh the canonical remote with full history and confirm `
    Preparation writes only the two review files. Sign off the commit and merge it into `dev` through a reviewed pull request. Do not rerun prepare on `main`.
 2. Open one pull request with `dev` as its head and `main` as its base, and squash it once its checks pass.
 3. Verify the merged main commit with `bun run release verify "$TAG"`. Confirm the latest **push** run of `ci.yml` on that exact main tip succeeded, and that the tag and release do not exist. Only the authorized maintainer creates a single annotated tag at that SHA and pushes that exact tag. Do not move tags to repair a release.
-4. Approve the release workflow's `publish` job. It signs the image, checks it, and creates the GitHub Release. While publication is disabled (below), there is no signed image, so a Release created by hand can't be installed by a version that checks signatures. For reference, the workflow's last step is equivalent to:
+4. Approve the release workflow's `publish` job. It signs the image, checks it, and creates the GitHub Release. Never create the Release by hand: without the signed image, no version that checks signatures can install it. For reference, the workflow creates it with:
 
    ```bash
    bun run scripts/release-notes.ts "$TAG" > notes.md
@@ -56,14 +56,16 @@ After authorization refresh the canonical remote with full history and confirm `
 
 ## Publication gate
 
-The workflow validates the peeled tag, checkout, canonical repository, main tip, CI result, version and release history. Publication is deliberately **disabled**, so the workflow only validates. Before enabling it in a separately approved change:
+The workflow validates the peeled tag, checkout, canonical repository, main tip, CI result, version and release history. Publication is **on**. It depends on these GitHub settings, so check them before each release:
 
-1. Create the `release` environment with required reviewers, and allow only tags that match `v*.*.*`. The `publish` job already names it; never rely on the name alone.
-2. In the repository rules, allow only admins to create `v*` tags.
-3. Check that the `argus` package is public, linked to this repository, and writable by its Actions.
-4. Change the hard-coded `validate.outputs.publication_enabled` from `"false"` to `"true"`.
+1. The `release` environment has required reviewers and allows only tags that match `v*.*.*`. The `publish` job already names it; never rely on the name alone.
+2. The repository rules allow only admins to create tags.
+3. The `argus` package is public, linked to this repository, and writable by its Actions.
+4. The Actions policy allows `actions/attest` and the `docker/*` actions.
 
-When enabled, `build` builds both architectures without a shared cache and without signing rights. After the approval, `publish` rechecks the evidence, signs the image, checks it with the installer's own code, runs `gh release create --verify-tag`, and moves `latest` last. If a step fails before the Release is created, nobody is offered the version, and the failed job can be run again. After the Release exists the job refuses to run again. If only the last step failed, point `latest` at the release by hand: `docker buildx imagetools create -t ghcr.io/griffin31-public/argus:latest ghcr.io/griffin31-public/argus:$TAG`.
+To stop publishing, set the hard-coded `validate.outputs.publication_enabled` in `release.yml` to `"false"`. The workflow then only validates.
+
+`build` builds both architectures without a shared cache and without signing rights. After the approval, `publish` rechecks the evidence, signs the image, checks it with the installer's own code, runs `gh release create --verify-tag`, and moves `latest` last. If a step fails before the Release is created, nobody is offered the version, and the failed job can be run again. After the Release exists the job refuses to run again. If only the last step failed, point `latest` at the release by hand: `docker buildx imagetools create -t ghcr.io/griffin31-public/argus:latest ghcr.io/griffin31-public/argus:$TAG`.
 
 **Never rename the repository, the organization or `release.yml`.** Every installed version accepts only images signed under those exact names, so a rename strands all of them on their current version.
 
