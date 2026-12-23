@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Security
+
+- **Signed release images:** every release now has one image signed by the release workflow. New installations and Update now check the signature against the exact version and commit before downloading it, and refuse an image that is unsigned, changed or signed by anyone else. Installing no longer builds on your server. The first update that checks a signature is the one after this version. The server needs access to `ghcr.io`, `pkg-containers.githubusercontent.com` and `tuf-repo-cdn.sigstore.dev`. See [INSTALL.md](INSTALL.md#check-an-image-yourself) to check an image yourself.
+
 ## [0.9.1] — 2026-12-21
 
 ### Upgrading

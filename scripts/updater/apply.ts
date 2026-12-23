@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { cutover, type Step } from "./cutover";
 import { inspectDb, regular } from "./check-db";
 import { checkSource, checkWriters, requireFact, reserveSpace, type Release } from "./host";
+import { ImageRefused, pullSigned } from "./image";
 import { snapshot, restore, verifyCopy, type Receipt } from "./storage";
 import { UPDATE_REPO } from "../../src/services/update/release-source";
 
@@ -166,6 +167,7 @@ export async function apply(
   const startedAt = new Date().toISOString();
   let receipt: Receipt | undefined,
     image = "",
+    refusal = "",
     startTime = 0,
     returning = false,
     step = 1;
@@ -243,7 +245,7 @@ export async function apply(
   };
   mkdirSync(folder, { mode: 0o700 });
   const advance = async (phase: Step) => {
-    if (phase === "build") step = 2;
+    if (phase === "image") step = 2;
     if (phase === "hold") step = 3;
     if (phase === "switch") step = 4;
     if (phase === "verify") step = 5;
@@ -313,36 +315,14 @@ export async function apply(
       case "approve":
         await approve();
         break;
-      case "build": {
+      case "image": {
         if (rollback) break;
-        const context = join(folder, "source"),
-          tar = join(folder, "source.tar");
-        mkdirSync(context);
-        git("archive", "--format=tar", "-o", tar, target.sha);
-        run("tar", "-xf", tar, "-C", context);
-        const name = `argus-${project}:candidate-${id}`;
-        docker(
-          "build",
-          "-t",
-          name,
-          "-f",
-          join(context, "container/Dockerfile"),
-          "--build-arg",
-          `ARGUS_COMMIT=${target.sha}`,
-          "--build-arg",
-          `ARGUS_VERSION=${target.tag}`,
-          "--build-arg",
-          "ARGUS_BRANCH=HEAD",
-          "--build-arg",
-          `ARGUS_COMMIT_DATE=${git("log", "-1", "--format=%cI", target.sha)}`,
-          context,
-        );
-        const built = JSON.parse(docker("image", "inspect", name))[0];
-        image = built.Id;
-        requireFact(
-          built.Config.Labels["org.opencontainers.image.revision"] === target.sha &&
-            built.Config.Labels["org.opencontainers.image.version"] === target.tag,
-        );
+        try {
+          image = await pullSigned(target, `argus-${project}:candidate-${id}`);
+        } catch (e) {
+          if (e instanceof ImageRefused) refusal = e.message;
+          throw e;
+        }
         break;
       }
       case "revalidate":
@@ -446,8 +426,11 @@ export async function apply(
     }
   };
   const result = await cutover(advance);
+  if (refusal) console.error(refusal);
   announce(
-    result === "manual" ? "Manual recovery required. Do not retry or remove the maintenance hold." : result,
+    result === "manual"
+      ? "Manual recovery required. Do not retry or remove the maintenance hold."
+      : refusal || result,
     result === "manual" ? "rollback-failed" : result,
   );
   return result;

@@ -2,7 +2,7 @@ const steps = [
   "preflight",
   "prepare",
   "approve",
-  "build",
+  "image",
   "revalidate",
   "hold",
   "drain",

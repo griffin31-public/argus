@@ -1,6 +1,6 @@
-# Prepare and verify a source release
+# Prepare and verify a release
 
-GitHub Releases are the distribution channel. CI builds, scans and tests an image without pushing it. A published Argus image is not a prerequisite. The installation resolver considers published stable versions, not the GitHub “latest” badge or local tags.
+GitHub Releases are the distribution channel, and each one has a signed image at `ghcr.io/griffin31-public/argus:<tag>`. New installations and managed updates run that image only after checking its signature. CI builds, scans and tests an image without pushing it; only the release workflow publishes. The installation resolver considers published stable versions, not the GitHub “latest” badge or local tags.
 
 ## During development
 
@@ -19,6 +19,8 @@ The runner creates and deletes a separate Colima profile without host mounts, po
 The first pass creates a provisional version, manifest and simulated squash commit **inside the VM only**. A successful run is evidence for review, not approval. After review, repeat with the actual stamped tree and exact routes. Record the input SHA, tree, simulated main SHA, source tags, each result and any missing coverage. The simulated commit is not the eventual public commit. Verify the public tag and release separately.
 
 The runner tests a private (umask 077) build, then each source from main with an integrated worker and detached HEAD with a separate worker. It interrupts a build, upgrades, restores the previous version interactively and forces a health failure. It then calls the portal's authenticated Update now endpoint, checks stale approval rejection and verifies that the systemd watcher completes the approved update. This tests the API, not a browser click. Verify the remaining failure cases below separately. Do not list a route after a partial run, a failed recovery or a CLI-only rehearsal.
+
+The rehearsal's simulated commit is never signed. It covers starting versions whose updater builds locally. A starting version that checks signatures refuses the simulated target, which is correct; rehearse that route against a published, signed release in a disposable VM.
 
 `release/upgrade-paths.json` starts as `[]`. For an eligible target add an object with `from` and `to` set to exact stable tags and `layout` set to `stock-bind-v2`. Include only routes proven in a disposable Linux VM, not every version with compatible SQL. An older binary without this protocol needs the manual bridge. No automatic backport or implicit downgrade.
 
@@ -43,7 +45,7 @@ After authorization refresh the canonical remote with full history and confirm `
    Preparation writes only the two review files. Sign off the commit and merge it into `dev` through a reviewed pull request. Do not rerun prepare on `main`.
 2. Open one pull request with `dev` as its head and `main` as its base, and squash it once its checks pass.
 3. Verify the merged main commit with `bun run release verify "$TAG"`. Confirm the latest **push** run of `ci.yml` on that exact main tip succeeded, and that the tag and release do not exist. Only the authorized maintainer creates a single annotated tag at that SHA and pushes that exact tag. Do not move tags to repair a release.
-4. Create the GitHub Release by hand while publication stays disabled (below). Installations only see published Releases, never bare tags:
+4. Approve the release workflow's `publish` job. It signs the image, checks it, and creates the GitHub Release. While publication is disabled (below), there is no signed image, so a Release created by hand can't be installed by a version that checks signatures. For reference, the workflow's last step is equivalent to:
 
    ```bash
    bun run scripts/release-notes.ts "$TAG" > notes.md
@@ -54,6 +56,19 @@ After authorization refresh the canonical remote with full history and confirm `
 
 ## Publication gate
 
-The workflow validates the peeled tag, checkout, canonical repository, main tip, CI result, version and release history. Publication is deliberately **disabled**, so the workflow only validates and the Release is created by hand (step 4 above). Before enabling it in a separately approved change, configure and verify required reviewers on the protected `release` environment, assign that environment to `publish`, and change the hard-coded `validate.outputs.publication_enabled` from `"false"` to `"true"`. Never rely on an environment name alone. The single publisher rechecks evidence and uses `gh release create --verify-tag`; there is no image push. Prereleases and historical backfills are outside this workflow.
+The workflow validates the peeled tag, checkout, canonical repository, main tip, CI result, version and release history. Publication is deliberately **disabled**, so the workflow only validates. Before enabling it in a separately approved change:
+
+1. Create the `release` environment with required reviewers, and allow only tags that match `v*.*.*`. The `publish` job already names it; never rely on the name alone.
+2. In the repository rules, allow only admins to create `v*` tags.
+3. Check that the `argus` package is public, linked to this repository, and writable by its Actions.
+4. Change the hard-coded `validate.outputs.publication_enabled` from `"false"` to `"true"`.
+
+When enabled, `build` builds both architectures without a shared cache and without signing rights. After the approval, `publish` rechecks the evidence, signs the image, checks it with the installer's own code, runs `gh release create --verify-tag`, and moves `latest` last. If a step fails before the Release is created, nobody is offered the version, and the failed job can be run again. After the Release exists the job refuses to run again. If only the last step failed, point `latest` at the release by hand: `docker buildx imagetools create -t ghcr.io/griffin31-public/argus:latest ghcr.io/griffin31-public/argus:$TAG`.
+
+**Never rename the repository, the organization or `release.yml`.** Every installed version accepts only images signed under those exact names, so a rename strands all of them on their current version.
+
+The signature checker (cosign) is pinned by digest in `scripts/updater/image.ts`. Dependabot can't see it: bump it by hand and try it against a published release.
+
+Prereleases and historical backfills are outside this workflow.
 
 After publication independently compare the public Release, tag, full commit, notes and resolver output. Rehearse installation from that source in isolation. Release publication does not authorize deploying to an existing installation.
