@@ -94,7 +94,11 @@ export function pruneHistory(retentionDays: number, now: Date = new Date()): Ret
           )`,
       cutoff,
     ),
-    audit: run(`DELETE FROM audit WHERE created_at < ?1`, auditCutoff),
+    // Kept for good: the only record that an app holds an extra role (utcmRoleGivenAt).
+    audit: run(
+      `DELETE FROM audit WHERE created_at < ?1 AND action NOT IN ('drift_role_grant', 'drift_one_click_deploy', 'drift_cert_upgrade')`,
+      auditCutoff,
+    ),
     mailSends: run(`DELETE FROM mail_sends WHERE created_at < ?1 AND execution_id IS NULL`, cutoff),
     // Queue rows are only bookkeeping; a week is plenty to debug a retry.
     runQueue: run(

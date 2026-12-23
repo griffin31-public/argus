@@ -368,6 +368,7 @@ const PLAIN_ACTION_LABEL: Record<string, string> = {
   agents_one_click_deploy: "AI Agents app deployed",
   drift_permission_grant: "Drift Monitoring permissions granted",
   drift_one_click_deploy: "Drift Monitoring app deployed",
+  drift_role_grant: "Extra role given for Drift Monitoring",
   automation_enforce_run: "Automation enforce run finished",
   automation_action_rollback: "Automation change rolled back",
   mailbox_select: "Sender mailbox selected",

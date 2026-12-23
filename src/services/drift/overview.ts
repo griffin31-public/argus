@@ -11,7 +11,7 @@ import {
   type WatchedCategorySummary,
 } from "@/lib/drift-human";
 import { loadDriftPacks, type DriftPack } from "@/plugins/yaml-drift-packs";
-import { driftAppChoice, isDriftProvisionedWithReporting, utcmRoleAssigned, utcmWorkloadSetupNote, type DriftAppChoice } from "@/services/graph/drift-client";
+import { driftAppChoice, isDriftProvisionedWithReporting, utcmRoleGivenAt, utcmWorkloadSetupNote, type DriftAppChoice } from "@/services/graph/drift-client";
 import { getPackSnapshotStatus, isDriftConfigured, type SnapshotResponse } from "./baseline";
 
 export interface DriftPackView {
@@ -21,8 +21,8 @@ export interface DriftPackView {
   workload: DriftPack["workload"];
   workloadLabel: string;
   setupNote: string | null;
-  /** A role UTCM needs that only an admin's explicit grant adds, and whether a deploy has assigned it. */
-  utcmRole: { name: string; granted: boolean } | null;
+  /** A role UTCM needs that only an admin's explicit grant adds, and when Argus gave it. */
+  utcmRole: { name: string; granted: boolean; grantedAt: string | null } | null;
   severity: "high" | "medium" | "low";
   enabled: boolean;
   monitorId: string | null;
@@ -72,6 +72,12 @@ export interface DriftOverview {
   items: HumanDriftItem[];
 }
 
+function utcmRoleView(name: string | undefined): DriftPackView["utcmRole"] {
+  if (!name) return null;
+  const grantedAt = utcmRoleGivenAt(name);
+  return { name, granted: grantedAt !== null, grantedAt };
+}
+
 const WORKLOAD_ORDER: Record<DriftPack["workload"], number> = {
   entra: 0,
   intune: 1,
@@ -108,8 +114,9 @@ export async function getDriftOverview(filterStatus?: "open" | "accepted" | "ign
         description: pack.description,
         workload: pack.workload,
         workloadLabel: DRIFT_WORKLOAD_LABEL[pack.workload],
-        setupNote: utcmWorkloadSetupNote(pack.workload),
-        utcmRole: pack.utcmRole ? { name: pack.utcmRole, granted: utcmRoleAssigned(pack.utcmRole) } : null,
+        // A pack with its own role explains that role instead.
+        setupNote: pack.utcmRole ? null : utcmWorkloadSetupNote(pack.workload),
+        utcmRole: utcmRoleView(pack.utcmRole),
         severity: pack.severity,
         enabled: row?.enabled ?? false,
         monitorId: row?.monitorId ?? null,

@@ -310,6 +310,12 @@ function scheduleAutoApprovePoll(packId: string, attempt = 0): void {
   pollTimerStore().set(packId, timer);
 }
 
+/** After setup, start watching sign-in settings. An app update must not turn a paused pack back on. */
+export async function startFirstBaseline(): Promise<void> {
+  if (driftBaselinesDao.latest("identity-core")) return;
+  await bootstrapPackBaseline("identity-core", "initial-setup");
+}
+
 /**
  * Enable a drift pack with zero manual baseline ceremony:
  * - If a baseline already exists, resumes it immediately.
@@ -327,9 +333,7 @@ export async function bootstrapPackBaseline(
     return { status: "active", baselineVersion: latest.version, snapshot: null };
   }
   if (pack.utcmRole && !utcmRoleAssigned(pack.utcmRole)) {
-    throw new ValidationError(
-      `"${pack.name}" needs the ${pack.utcmRole} role for Microsoft's UTCM service principal. Grant it from this pack first.`,
-    );
+    throw new ValidationError(`"${pack.name}" needs the ${pack.utcmRole} role first. An admin can give it from this pack in the Catalog.`);
   }
 
   let state = snapshotStore().get(packId);

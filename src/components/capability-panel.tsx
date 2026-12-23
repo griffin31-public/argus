@@ -18,11 +18,11 @@ interface CapabilityData {
 }
 
 function State({ ok, unknown }: { ok: boolean; unknown?: boolean }) {
-  if (unknown) return <span className="text-[12px] font-medium text-fg-muted">Not verified yet</span>;
+  if (unknown) return <span className="shrink-0 whitespace-nowrap text-[12px] font-medium text-fg-muted">Not verified yet</span>;
   return ok ? (
-    <span className="text-[12px] font-medium text-success">Ready</span>
+    <span className="shrink-0 whitespace-nowrap text-[12px] font-medium text-success">Ready</span>
   ) : (
-    <span className="text-[12px] font-medium text-warning">Needs attention</span>
+    <span className="shrink-0 whitespace-nowrap text-[12px] font-medium text-warning">Needs attention</span>
   );
 }
 
@@ -49,7 +49,7 @@ export function CapabilityPanel() {
       <CardHeader>
         <CardTitle className="text-sm">What Argus asks Microsoft for</CardTitle>
         <p className="mt-1 text-xs text-fg-muted">
-          Two separate capabilities. Run Test Connection to verify each one.
+          Two separate capabilities. Run Test connection to verify each one.
         </p>
       </CardHeader>
       <CardContent className="divide-y divide-border-subtle p-0">

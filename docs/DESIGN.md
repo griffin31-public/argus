@@ -46,6 +46,14 @@ Owner decision, fixed: an integration opens in the side panel from its row on In
 (`/settings/integrations?open=<id>`), never on a page of its own. The old
 `/settings/integrations/<id>` addresses (and Microsoft's consent returns) only redirect there.
 
+Every integration panel has the same order (`integration-layout.tsx`): one line on what the app is
+for; the **Connection** card (status, what to do when something is wrong, then rows for the app, its
+certificate and its permissions); any card of its own, such as Email; and last a card with
+**Update app** and **Advanced**. A row that ends in `›` opens its details in a panel on top. The
+footer's main action is setup when it isn't connected, and otherwise the page the integration feeds.
+A role that lets something change a tenant is never offered here: it is given where it is needed,
+after a warning, and the panel only reports it.
+
 - Opens from the right over the page on the panel colour (`bg-surface-2`); Esc, backdrop click
   and ✕ close it.
 - Title = the thing's name ("New alert" when creating); subtitle = its kind and one fact.

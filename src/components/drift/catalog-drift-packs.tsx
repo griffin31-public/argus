@@ -8,7 +8,9 @@ import { Button, LinkButton } from "@/components/ui/primitives";
 import { PanelActions, SidePanel } from "@/components/ui/side-panel";
 import { useToast } from "@/components/ui/toast";
 import { ACTIVE_SNAPSHOT_STATUSES, formatElapsedSince } from "@/lib/drift-human";
-import { integrationPanelHref } from "@/lib/integration-settings";
+import { HighRiskNote } from "@/components/high-risk";
+import { DeployProgress, useDeploySession } from "@/components/deploy-progress";
+import { formatDay, integrationPanelHref } from "@/lib/integration-settings";
 import { useCurrentUser } from "@/lib/use-current-user";
 import type { SnapshotResponse } from "@/services/drift/baseline";
 import type { DriftOverview, DriftPackView } from "@/services/drift/overview";
@@ -53,6 +55,8 @@ export function CatalogDriftPacks({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [techOpen, setTechOpen] = useState(false);
+  // The admin asked to give the pack's role and is reading the warning.
+  const [confirmRole, setConfirmRole] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const activeSnaps = packs.filter((p) => p.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(p.snapshot.status));
@@ -88,6 +92,16 @@ export function CatalogDriftPacks({
     if (refresh?.success) setPacks((refresh.data as DriftOverview).packs);
   }
 
+  const roleSession = useDeploySession("microsoft365-drift", refreshPacks);
+
+  function openPack(id: string) {
+    setTechOpen(false);
+    setConfirmRole(false);
+    // A sign-in that is still running keeps its progress.
+    if (!roleSession.running) roleSession.clear();
+    setSelectedId(id);
+  }
+
   async function enablePack(pack: DriftPackView) {
     setBusyId(pack.id);
     try {
@@ -119,6 +133,7 @@ export function CatalogDriftPacks({
   }
 
   const selected = selectedId ? packs.find((p) => p.id === selectedId) ?? null : null;
+  const neededRole = selected?.utcmRole && !selected.utcmRole.granted ? selected.utcmRole.name : null;
 
   return (
     <section className="space-y-3" data-testid="catalog-drift-packs">
@@ -156,15 +171,11 @@ export function CatalogDriftPacks({
                 role="button"
                 tabIndex={0}
                 data-testid={`catalog-drift-card-${pack.id}`}
-                onClick={() => {
-                  setTechOpen(false);
-                  setSelectedId(pack.id);
-                }}
+                onClick={() => openPack(pack.id)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    setTechOpen(false);
-                    setSelectedId(pack.id);
+                    openPack(pack.id);
                   }
                 }}
                 className="group flex h-full min-w-0 cursor-pointer flex-col gap-2.5 rounded-lg border border-border-subtle bg-surface p-4 shadow-sm transition-colors duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -263,15 +274,39 @@ export function CatalogDriftPacks({
           onClose={() => setSelectedId(null)}
           testId="catalog-drift-drawer"
           footer={
-            <PanelActions onCancel={() => setSelectedId(null)} cancelLabel="Close">
-              <LinkButton href={selected.enabled || selected.baseline ? "/jobs?tab=drift" : "/drift"} variant="outline" size="sm">
-                {selected.enabled || selected.baseline ? "Manage in Jobs" : "Open Drift"}
-              </LinkButton>
-              {configured && isAdmin && !(selected.enabled && selected.baseline) && !(selected.utcmRole && !selected.utcmRole.granted) && (
+            <PanelActions
+              onCancel={() => (confirmRole ? setConfirmRole(false) : setSelectedId(null))}
+              cancelLabel={confirmRole ? "Cancel" : "Close"}
+            >
+              {!neededRole && (
+                <LinkButton href={selected.enabled || selected.baseline ? "/jobs?tab=drift" : "/drift"} variant="outline">
+                  {selected.enabled || selected.baseline ? "Manage in Jobs" : "Open Drift"}
+                </LinkButton>
+              )}
+              {configured && isAdmin && neededRole && !roleSession.running && (
+                confirmRole ? (
+                  <Button
+                    type="button"
+                    variant="solid"
+                    disabled={roleSession.starting}
+                    onClick={() => {
+                      setConfirmRole(false);
+                      void roleSession.start({ mode: "role", utcmExtraRoles: [neededRole] });
+                    }}
+                    data-testid="catalog-drift-role-confirm"
+                  >
+                    Sign in and give the role
+                  </Button>
+                ) : (
+                  <Button type="button" variant="solid" onClick={() => { roleSession.clear(); setConfirmRole(true); }} data-testid="catalog-drift-role-start">
+                    Give the role…
+                  </Button>
+                )
+              )}
+              {configured && isAdmin && !(selected.enabled && selected.baseline) && !neededRole && (
                 <Button
                   type="button"
                   variant="solid"
-                  size="sm"
                   disabled={busyId === selected.id || Boolean(selected.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(selected.snapshot.status))}
                   onClick={() => void enablePack(selected)}
                   data-testid="catalog-drift-drawer-enable"
@@ -284,7 +319,7 @@ export function CatalogDriftPacks({
                         ? "Resume watching"
                         : selected.lastError
                           ? "Retry setup"
-                          : "Turn on & learn setup"}
+                          : "Turn on"}
                 </Button>
               )}
             </PanelActions>
@@ -310,20 +345,47 @@ export function CatalogDriftPacks({
               </div>
             )}
 
-            {selected.utcmRole && !selected.utcmRole.granted && (
+            {neededRole && !confirmRole && !roleSession.session && (
               <div
                 data-testid="catalog-drift-role-optin"
-                className="space-y-1.5 rounded-lg border border-warning/40 bg-bg px-3.5 py-2.5 text-xs leading-relaxed"
+                className="space-y-1.5 rounded-lg border border-warning/40 bg-bg px-3.5 py-3 text-sm leading-relaxed"
               >
-                <div className="font-medium text-fg">Needs {selected.utcmRole.name} for Microsoft&apos;s UTCM service principal</div>
+                <div className="font-medium text-fg">Needs the {neededRole} role</div>
                 <div className="text-fg-2">
-                  Microsoft only lets UTCM read these settings with this role, and it can also change compliance settings.
-                  Argus never assigns it unless an admin grants it.{" "}
-                  <Link href={integrationPanelHref("drift")} className="font-medium text-primary-press hover:underline">
-                    Grant it in Settings → Integrations → Drift Monitoring
-                  </Link>
+                  Microsoft&apos;s monitoring service can&apos;t read retention policies without it. The role can also change
+                  compliance settings, so Argus gives it only if you agree.{" "}
+                  {!isAdmin ? "An admin can give it here." : !configured && (
+                    <Link href={integrationPanelHref("drift")} className="text-primary-press underline">Set up Drift Monitoring first</Link>
+                  )}
                 </div>
               </div>
+            )}
+
+            {neededRole && confirmRole && (
+              <HighRiskNote testId="catalog-drift-role-warning">
+                <div className="space-y-2 text-sm">
+                  <p className="font-medium">Give {neededRole} to Microsoft&apos;s monitoring service?</p>
+                  <p>
+                    It will be able to <strong>change</strong> DLP, retention and other compliance settings in this tenant, not
+                    only read them.
+                  </p>
+                  <p>
+                    If you stop using this pack, remove the role in Entra → Roles and administrators. Argus doesn&apos;t remove
+                    it for you.
+                  </p>
+                  <p className="text-fg-muted">The service is called &ldquo;Unified Tenant Configuration Management&rdquo; in Entra.</p>
+                </div>
+              </HighRiskNote>
+            )}
+
+            {neededRole && roleSession.error && <p role="alert" className="break-words text-sm text-danger">{roleSession.error}</p>}
+            {neededRole && !confirmRole && roleSession.session && <DeployProgress session={roleSession.session} testId="catalog-drift-role-progress" />}
+
+            {selected.utcmRole?.grantedAt && (
+              <p className="text-sm text-fg-muted" data-testid="catalog-drift-role-given">
+                <span aria-hidden className="text-success">✓</span> The {selected.utcmRole.name} role was given on{" "}
+                {formatDay(selected.utcmRole.grantedAt)}. A new role can take up to an hour to work.
+              </p>
             )}
 
             {selected.setupNote && (

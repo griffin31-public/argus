@@ -22,25 +22,32 @@ interface RecentSend {
   createdAt: string;
 }
 
-const STATE: Record<ScopeState, { label: string; tone: string; text: string }> = {
-  scoped: { label: "Limited to the sender mailbox", tone: "text-success", text: "Argus can read only its sender mailbox(es) and nothing else." },
+export interface MailScopeView {
+  scope: MailScopeReport | null;
+  recent: RecentSend[];
+}
+
+/** `short` is the row's value on the Reporting panel. */
+export const MAIL_SCOPE_STATE: Record<ScopeState, { label: string; short: string; tone: string; text: string }> = {
+  scoped: { label: "Limited to the sender mailbox", short: "Only the sender mailbox", tone: "text-success", text: "Argus can read only its sender mailbox(es) and nothing else." },
   pending: {
     label: "Not active yet",
+    short: "The limit is not active yet",
     tone: "text-warning",
     text: "Argus can't read its sender mailbox yet, so it can't see bounces. A new limit takes 30 minutes to 2 hours to apply.",
   },
   "too-broad": {
     label: "Too broad",
+    short: "Too broad: can open other mailboxes",
     tone: "text-danger",
     text: "Argus can read other people's mailboxes. Remove tenant-wide Mail.Read from its app in Entra ID.",
   },
-  unknown: { label: "Unknown", tone: "text-fg-muted", text: "No sender mailbox, or no other mailbox to compare with." },
+  unknown: { label: "Unknown", short: "Unknown", tone: "text-fg-muted", text: "No sender mailbox, or no other mailbox to compare with." },
 };
 
-/** Microsoft 365 page: is Argus limited to its sender mailbox(es), and did recent emails bounce? */
-export function MailScopePanel() {
+/** Is Argus limited to its sender mailbox(es)? `onLoaded` keeps the row that opened this in step. */
+export function MailScopePanel({ onLoaded }: { onLoaded?: (view: MailScopeView) => void }) {
   const [scope, setScope] = useState<MailScopeReport | null>(null);
-  const [recent, setRecent] = useState<RecentSend[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<DeploySessionSnapshot | null>(null);
@@ -52,12 +59,12 @@ export function MailScopePanel() {
       .then((b) => {
         if (b.success) {
           setScope(b.data.scope);
-          setRecent(b.data.recent);
+          onLoaded?.(b.data);
           if (b.data.scopeError) setError(b.data.scopeError);
         } else setError(b.error?.message ?? "Could not check mail access.");
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setBusy(false)), []);
+      .finally(() => setBusy(false)), [onLoaded]);
 
   const checkAgain = useCallback(() => {
     setBusy(true);
@@ -122,14 +129,13 @@ export function MailScopePanel() {
 
   const scopeStep = session?.steps.find((st) => st.id === "mailscope");
 
-  const s = scope ? STATE[scope.state] : null;
+  const s = scope ? MAIL_SCOPE_STATE[scope.state] : null;
   return (
     <Card data-testid="mail-scope-panel">
       <CardContent className="space-y-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-fg">Mail access and bounces</p>
-            <p className="mt-0.5 text-xs text-fg-muted">Argus sends from, and reads bounces in, only the sender mailbox(es) you configure.</p>
+            <p className="text-xs text-fg-muted">Argus sends from, and reads bounces in, only the sender mailbox(es) you configure.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => void checkAgain()} disabled={busy}>{busy ? "Checking…" : "Check again"}</Button>
@@ -180,27 +186,26 @@ export function MailScopePanel() {
             )}
           </div>
         )}
-
-        <div>
-          <p className="mb-1.5 text-sm font-semibold text-fg">Recent emails</p>
-          {recent.length === 0 ? (
-            <p className="text-xs text-fg-muted">No emails sent yet.</p>
-          ) : (
-            <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle text-xs" data-testid="mail-recent">
-              {recent.map((m) => (
-                <li key={m.id} className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
-                  <span className="min-w-0 truncate text-fg">{m.subject} → {m.recipients.join(", ")}</span>
-                  {m.status === "bounced" ? (
-                    <span className="text-danger" title={m.bounceDiagnostic ?? undefined}>Bounced: {m.bounceCode}</span>
-                  ) : (
-                    <span className="text-fg-muted">Accepted{m.graphRequestId ? ` · request ${m.graphRequestId.slice(0, 8)}` : ""}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
       </CardContent>
     </Card>
+  );
+}
+
+/** The latest emails Argus sent, and which ones came back. */
+export function RecentEmails({ recent }: { recent: RecentSend[] }) {
+  if (recent.length === 0) return <p className="text-sm text-fg-muted">No emails sent yet.</p>;
+  return (
+    <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-sm" data-testid="mail-recent">
+      {recent.map((m) => (
+        <li key={m.id} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2.5">
+          <span className="min-w-0 break-words text-fg">{m.subject} → {m.recipients.join(", ")}</span>
+          {m.status === "bounced" ? (
+            <span className="text-xs text-danger" title={m.bounceDiagnostic ?? undefined}>Bounced: {m.bounceCode}</span>
+          ) : (
+            <span className="text-xs text-fg-muted">Accepted{m.graphRequestId ? ` · request ${m.graphRequestId.slice(0, 8)}` : ""}</span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

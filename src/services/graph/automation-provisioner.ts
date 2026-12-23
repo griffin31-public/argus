@@ -3,8 +3,8 @@ import { vaultService } from "@/services/vault/vault";
 import { generateSelfSignedCert } from "./cert";
 import { mapScopesToRoleIds, buildRequiredResourceAccess, GRAPH_APP_ID } from "./permissions-grant";
 import { automationApp, type testAutomationConnection } from "./automation-client";
-import type { EntraAppClient } from "./entra-app-client";
-import { appVaultKeys } from "./entra-apps";
+import type { CompanionServicePrincipal, EntraAppClient } from "./entra-app-client";
+import { appVaultKeys, ROLE_GRANT_AUDIT_ACTION } from "./entra-apps";
 import { auditDao } from "@/db/dao/audit";
 import { AUTHORIZE_CALLBACK_PATH } from "@/lib/graph-consent";
 import { GraphApiError, NotFoundError, VaultError, ValidationError } from "@/lib/errors";
@@ -49,6 +49,8 @@ const AUTH_CODE_LOGIN_MS = 10 * 60_000;
 
 const SESSION_TTL_MS = 15 * 60_000;
 
+/** `role` only assigns the opted-in roles to the companion service principal: no app or certificate change. */
+export type AutomationDeployMode = "create" | "upgrade" | "role";
 export type AutomationDeployStepId = "login" | "tenant" | "cert" | "app" | "sp" | "grants" | "companion" | "vault";
 export type AutomationDeployStepStatus = "pending" | "running" | "done" | "error";
 
@@ -81,7 +83,7 @@ export interface AutomationDeployResult {
 
 export interface AutomationDeploySnapshot {
   id: string;
-  mode: "create" | "upgrade";
+  mode: AutomationDeployMode;
   phase: "awaiting_login" | "running" | "succeeded" | "failed";
   /** How the admin signs in for this session (ARGUS_M365_SETUP_FLOW at start). */
   authFlow: "device-code" | "auth-code";
@@ -132,7 +134,14 @@ function store(): Map<string, InternalAutomationDeploySession> {
   return g.__argusAutomationDeploySessions;
 }
 
-function initialSteps(mode: "create" | "upgrade", app: EntraAppClient): AutomationDeployStep[] {
+function initialSteps(mode: AutomationDeployMode, app: EntraAppClient): AutomationDeployStep[] {
+  if (mode === "role") {
+    return [
+      { id: "login", label: "Sign in to Microsoft 365", status: "running", detail: "Waiting for device code authentication" },
+      { id: "tenant", label: "Verify tenant boundary", status: "pending" },
+      { id: "companion", label: "Give the role to Microsoft's monitoring service", status: "pending" },
+    ];
+  }
   const name = app.profile.label.replace(/^Microsoft 365 /u, "");
   const steps: AutomationDeployStep[] = [
     {
@@ -201,14 +210,14 @@ function toSnapshot(s: InternalAutomationDeploySession): AutomationDeploySnapsho
  * read scopes and every automation would need a second Global Admin consent. An upgrade
  * defaults to "active": it only adds to the app's existing permissions, never removes.
  */
-export function defaultScopeMode(mode: "create" | "upgrade"): "all" | "active" {
+export function defaultScopeMode(mode: AutomationDeployMode): "all" | "active" {
   return mode === "create" ? "all" : "active";
 }
 
 /** Graph application permissions a deploy requests for `app`. */
 export function deployScopes(
   app: EntraAppClient,
-  opts: { mode: "create" | "upgrade"; scopeMode?: "all" | "active" },
+  opts: { mode: AutomationDeployMode; scopeMode?: "all" | "active" },
 ): Promise<string[]> {
   const scopeMode = opts.scopeMode ?? defaultScopeMode(opts.mode);
   return app.requiredScopes({ activeOnly: scopeMode === "active" });
@@ -216,7 +225,7 @@ export function deployScopes(
 
 export async function startAutomationDeploySession(
   opts: {
-    mode?: "create" | "upgrade";
+    mode?: AutomationDeployMode;
     appName?: string;
     scopeMode?: "all" | "active";
     /** Extra Entra roles for the companion SP, only when the admin asked for them (e.g. Compliance Administrator). */
@@ -233,8 +242,11 @@ export async function startAutomationDeploySession(
     throw new VaultError(`ARGUS_MASTER_KEY must be set before deploying ${app.profile.label}`);
   }
   const mode = opts.mode ?? "create";
-  if (mode === "upgrade" && !vaultService.get(appVaultKeys(app.profile).clientId)) {
-    throw new ValidationError(`No existing ${app.profile.label} Client ID in vault to upgrade`);
+  if (mode === "role" && !(app.companionSp && opts.extraCompanionRoles?.length)) {
+    throw new ValidationError("Choose the role to give");
+  }
+  if (mode !== "create" && !vaultService.get(appVaultKeys(app.profile).clientId)) {
+    throw new ValidationError(`No existing ${app.profile.label} Client ID in vault to update`);
   }
 
   const origin = opts.origin ?? (opts.req ? authorizeOrigin(opts.req) : "http://localhost:8100");
@@ -318,7 +330,7 @@ export async function startAutomationDeploySession(
  */
 function startAuthCodeSession(opts: {
   app: EntraAppClient;
-  mode: "create" | "upgrade";
+  mode: AutomationDeployMode;
   appName: string;
   scopeMode?: "all" | "active";
   extraCompanionRoles?: string[];
@@ -395,6 +407,52 @@ export function failAutomationDeployLogin(sessionId: string, message: string): v
   setStep(session, "login", { status: "error", detail: message });
 }
 
+function auditAction(session: InternalAutomationDeploySession): string {
+  if (session.mode === "role") return ROLE_GRANT_AUDIT_ACTION;
+  return session.mode === "upgrade" ? session.app.profile.upgradeAuditAction : session.app.profile.deployAuditAction;
+}
+
+/** The app's companion service principal, plus the roles the admin opted into for this session. */
+function companionWithRoles(session: InternalAutomationDeploySession): CompanionServicePrincipal {
+  const companion = session.app.companionSp;
+  if (!companion) throw new ValidationError(`${session.app.profile.label} has no companion service principal`);
+  return { ...companion, directoryRoles: [...new Set([...(companion.directoryRoles ?? []), ...session.extraCompanionRoles])] };
+}
+
+/**
+ * `role` mode. The app, its certificate and its vault keys stay as they are, so this also works
+ * when drift runs on the Reporting app. The sign-in can be to any tenant (device code), so the
+ * tenant must match the connected one before anything is written.
+ */
+async function giveCompanionRoles(
+  session: InternalAutomationDeploySession,
+  signedInTenantId: string,
+  io: { f: typeof fetch; accessToken: string; sleep: (ms: number) => Promise<void> },
+): Promise<void> {
+  const tenantId = (vaultService.get(appVaultKeys(session.app.profile).tenantId) ?? vaultService.get("tenantId"))?.trim();
+  if (tenantId?.toLowerCase() !== signedInTenantId.toLowerCase()) {
+    setStep(session, "tenant", { status: "error" });
+    throw new GraphStepError(`Signed in to tenant ${signedInTenantId}, but Argus is connected to ${tenantId ?? "none"}. No role was given.`);
+  }
+  setStep(session, "companion", { status: "running" });
+  const graphSpRes = await mustGraphReq(
+    io.f,
+    io.accessToken,
+    `/servicePrincipals?$filter=appId eq '${GRAPH_APP_ID}'&$select=id,appId,appRoles`,
+  );
+  const graphSp = (graphSpRes.json.value as Array<{ id: string; appRoles?: Array<{ id: string; value: string }> }> | undefined)?.[0];
+  if (!graphSp) throw new GraphStepError("Microsoft Graph service principal not found in tenant", graphSpRes.correlationId);
+  const companionSp = await provisionCompanionSp({ ...io, graphSp, companion: companionWithRoles(session) });
+  auditDao.record({
+    action: auditAction(session),
+    provider: session.app.profile.provider,
+    outcome: "success",
+    detail: { tenantId: signedInTenantId, roles: session.extraCompanionRoles, companionSp },
+  });
+  setStep(session, "companion", { status: "done", detail: session.extraCompanionRoles.join(", ") });
+  session.phase = "succeeded";
+}
+
 async function runAutomationProvisioningPipeline(
   session: InternalAutomationDeploySession,
   accessToken: string,
@@ -427,6 +485,12 @@ async function runAutomationProvisioningPipeline(
       status: "done",
       detail: `${org.displayName ?? org.id}${primaryDomain ? ` (${primaryDomain})` : ""}`,
     });
+
+    if (session.mode === "role") {
+      activeStep = "companion";
+      await giveCompanionRoles(session, org.id, { f, accessToken, sleep });
+      return;
+    }
 
     activeStep = "cert";
     setStep(session, "cert", { status: "running" });
@@ -531,11 +595,7 @@ async function runAutomationProvisioningPipeline(
     if (app.companionSp) {
       activeStep = "companion";
       setStep(session, "companion", { status: "running" });
-      const extra = session.extraCompanionRoles.filter((r) => !app.companionSp?.directoryRoles?.includes(r));
-      const companion = extra.length
-        ? { ...app.companionSp, directoryRoles: [...(app.companionSp.directoryRoles ?? []), ...extra] }
-        : app.companionSp;
-      companionResult = await provisionCompanionSp({ f, accessToken, sleep, graphSp, companion });
+      companionResult = await provisionCompanionSp({ f, accessToken, sleep, graphSp, companion: companionWithRoles(session) });
       setStep(session, "companion", {
         status: "done",
         detail: `${companionResult.grantedCount}/${companionResult.grantedCount + companionResult.missingScopes.length} scopes granted${
@@ -568,7 +628,7 @@ async function runAutomationProvisioningPipeline(
 
     const allScopesGranted = missingScopes.length === 0 && (companionResult?.missingScopes.length ?? 0) === 0;
     auditDao.record({
-      action: session.mode === "upgrade" ? app.profile.upgradeAuditAction : app.profile.deployAuditAction,
+      action: auditAction(session),
       provider: app.profile.provider,
       outcome: allScopesGranted ? "success" : "partial",
       detail: {
@@ -604,7 +664,7 @@ async function runAutomationProvisioningPipeline(
     session.phase = "succeeded";
     if (app.profile.provider === "microsoft365-drift" && allScopesGranted && process.env.NODE_ENV !== "test") {
       void import("@/services/drift/baseline")
-        .then(({ bootstrapPackBaseline }) => bootstrapPackBaseline("identity-core", "initial-setup"))
+        .then(({ startFirstBaseline }) => startFirstBaseline())
         .catch((err) => console.warn("[argus] drift auto-baseline failed to start:", err));
     }
   } catch (err) {
@@ -619,7 +679,7 @@ async function runAutomationProvisioningPipeline(
     session.error = message;
     session.correlationId = cid;
     auditDao.record({
-      action: session.mode === "upgrade" ? app.profile.upgradeAuditAction : app.profile.deployAuditAction,
+      action: auditAction(session),
       provider: app.profile.provider,
       outcome: "error",
       detail: { step: activeStep, error: message, ...(cid ? { correlationId: cid } : {}) },

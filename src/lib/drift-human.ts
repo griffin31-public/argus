@@ -454,6 +454,18 @@ export function summarizeWatchedGroups(
         },
       ];
     }
+    // Its own pack: the only purview resource type it watches is the retention policy.
+    if (pack.id === "purview-retention") {
+      return [
+        {
+          id: "purview-retention",
+          title: "Retention policies",
+          description: "New, changed and deleted policies",
+          cadence: "Every 6h (Microsoft)",
+          countLabel: resources.length ? `${resources.length} policies` : "Ready",
+        },
+      ];
+    }
     if (pack.workload === "purview") {
       const dlpCount = countPrefix(["microsoft.securityandcompliance.dlp"]);
       const retCount = countPrefix([

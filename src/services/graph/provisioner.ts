@@ -198,6 +198,11 @@ function toSnapshot(s: InternalDeploySession): DeploySessionSnapshot {
   };
 }
 
+function certificateExpired(): boolean {
+  const expiresAt = vaultService.get("certExpiresAt");
+  return Boolean(expiresAt) && Date.parse(expiresAt!) <= Date.now();
+}
+
 export async function startDeploySession(
   opts: {
     mode?: "create" | "upgrade" | "scope";
@@ -227,8 +232,12 @@ export async function startDeploySession(
   const includeDrift = Boolean(opts.includeDrift) && mode !== "scope";
   const flow = setupFlow();
   const firstApp = mode === "create" && !vaultService.get("tenantId") && !vaultService.get("clientId");
-  if (flow === "auth-code" || (flow === "auto" && !firstApp)) {
-    return startAuthCodeSession({ mode, appName, mailbox: opts.mailbox, mailboxMode: opts.mailboxMode, includeDrift, redirectUri });
+  // An update keeps the sender the admin chose; without it the deploy would pick or create one.
+  const mailbox = opts.mailbox?.trim() || (mode === "upgrade" ? vaultService.get("mailbox")?.trim() : undefined) || undefined;
+  // Microsoft refuses a sign-in through an app whose certificate expired, so renewing it needs a device code.
+  const renewsExpired = mode === "upgrade" && certificateExpired();
+  if (flow === "auth-code" || (flow === "auto" && !firstApp && !renewsExpired)) {
+    return startAuthCodeSession({ mode, appName, mailbox, mailboxMode: opts.mailboxMode, includeDrift, redirectUri });
   }
   const f = deps.fetch ?? fetch;
 
@@ -279,7 +288,7 @@ export async function startDeploySession(
       intervalSec,
     },
     appName,
-    mailbox: opts.mailbox?.trim() || undefined,
+    mailbox,
     mailboxMode: opts.mailboxMode ?? "existing",
     includeDrift,
     redirectUri,
@@ -715,7 +724,7 @@ async function runProvisioningPipeline(
       });
       if (driftMissing.length === 0 && companionMissing.length === 0 && process.env.NODE_ENV !== "test") {
         void import("@/services/drift/baseline")
-          .then(({ bootstrapPackBaseline }) => bootstrapPackBaseline("identity-core", "initial-setup"))
+          .then(({ startFirstBaseline }) => startFirstBaseline())
           .catch((err) => console.warn("[argus] drift auto-baseline failed to start:", err));
       }
     }

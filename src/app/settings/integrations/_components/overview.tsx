@@ -49,25 +49,26 @@ function IntegrationPanel({ id, onClose }: { id: string; onClose: () => void }) 
   const integration = M365_INTEGRATIONS.find((i) => i.id === id);
   if (!integration || !me) return null;
   const query = Object.fromEntries(params.entries());
-  return (
-    <SidePanel
-      title={integration.title}
-      subtitle={integration.id === "reporting" ? "Required · read-only Graph app" : "Optional · its own Entra app"}
-      icon={<IconMicrosoft365 className="h-5 w-5 shrink-0" />}
-      onClose={onClose}
-      testId={`${integration.id}-integration-detail`}
-      wide
-    >
-      {me.role !== "admin" ? (
+  const shell = {
+    title: integration.title,
+    subtitle: integration.id === "reporting" ? "Required · read-only Graph app" : "Optional · its own Entra app",
+    icon: <IconMicrosoft365 className="h-5 w-5 shrink-0" />,
+    onClose,
+    testId: `${integration.id}-integration-detail`,
+  };
+  if (me.role !== "admin") {
+    return (
+      <SidePanel {...shell} wide>
         <p className="text-sm text-fg-muted" data-testid="integration-not-admin">
           Only admins can set up or change an integration. Your role is <span className="font-medium text-fg">{ROLE_LABEL[me.role]}</span>.
         </p>
-      ) : integration.id === "reporting" ? (
-        <ReportingIntegration showConsent={Boolean(query.authorized || query.admin_consent || query.error)} />
-      ) : (
-        <DedicatedIntegration variant={DEDICATED_VARIANTS[integration.id]} consent={dedicatedConsentMessage(query)} />
-      )}
-    </SidePanel>
+      </SidePanel>
+    );
+  }
+  return integration.id === "reporting" ? (
+    <ReportingIntegration shell={shell} showConsent={Boolean(query.authorized || query.admin_consent || query.error)} />
+  ) : (
+    <DedicatedIntegration shell={shell} variant={DEDICATED_VARIANTS[integration.id]} consent={dedicatedConsentMessage(query)} />
   );
 }
 

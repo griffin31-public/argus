@@ -228,7 +228,7 @@ test.describe("Security Drift portal and triage UX", () => {
     await expect(page.getByTestId("catalog-drift-setup-note")).toContainText("Exchange.ManageAsApp");
   });
 
-  test("Purview retention pack can't turn on until an admin grants Compliance Administrator", async ({ page }) => {
+  test("Purview retention pack can't turn on until an admin gives the role", async ({ page }) => {
     await page.goto("/catalog?type=drift");
     const card = page.getByTestId("catalog-drift-card-purview-retention");
     await expect(card).toBeVisible();
@@ -236,9 +236,11 @@ test.describe("Security Drift portal and triage UX", () => {
 
     await card.click();
     const optin = page.getByTestId("catalog-drift-role-optin");
-    await expect(optin).toContainText("Needs Compliance Administrator");
+    await expect(optin).toContainText("Needs the Compliance Administrator role");
     await expect(optin).toContainText("can also change compliance settings");
-    await expect(optin.getByRole("link")).toHaveAttribute("href", "/settings/integrations?open=drift");
+    // Drift isn't set up here, so there is nothing to give the role to yet.
+    await expect(optin).toContainText("Set up Drift Monitoring first");
+    await expect(page.getByTestId("catalog-drift-role-start")).toHaveCount(0);
     await expect(page.getByTestId("catalog-drift-drawer-enable")).toHaveCount(0);
 
     // Turning it on through the API is refused too, not only hidden in the UI.
@@ -247,41 +249,91 @@ test.describe("Security Drift portal and triage UX", () => {
     expect((await res.json()).error.message).toContain("Compliance Administrator");
   });
 
-  test("Drift panel offers Re-deploy and a warned, opt-in Compliance Administrator grant", async ({ page }) => {
+  for (const viewport of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+    test(`Retention pack gives the role after a warning, then can turn on (${viewport.width}px)`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      // The real pack list, as it looks once Drift is set up.
+      let grantedAt: string | null = null;
+      // The page gets this from the server, which has no Drift app in E2E.
+      await page.route("**/catalog?type=drift", async (route) => {
+        const res = await route.fetch();
+        await route.fulfill({ response: res, body: (await res.text()).replaceAll('\\"configured\\":false', '\\"configured\\":true') });
+      });
+      await page.route("**/api/drift", async (route) => {
+        const res = await route.fetch();
+        const body = await res.json();
+        body.data.configured = true;
+        for (const pack of body.data.packs) {
+          if (pack.utcmRole) pack.utcmRole = { ...pack.utcmRole, granted: grantedAt !== null, grantedAt };
+        }
+        await route.fulfill({ response: res, json: body });
+      });
+      const session = {
+        id: "role-e2e", mode: "role", authFlow: "device-code", phase: "awaiting_login",
+        steps: [{ id: "login", label: "Sign in", status: "running" }],
+        deviceCode: { userCode: "ROLE-CODE", verificationUri: "https://example.com/device", expiresAt: new Date(Date.now() + 600_000).toISOString(), intervalSec: 1 },
+      };
+      let deployBody: unknown = null;
+      let signedIn = false;
+      await page.route("**/api/integrations/microsoft365-drift/deploy/start", (route) => {
+        deployBody = route.request().postDataJSON();
+        return route.fulfill({ json: { success: true, data: session } });
+      });
+      await page.route(`**/api/integrations/microsoft365-drift/deploy/${session.id}`, (route) => {
+        if (!signedIn) return route.fulfill({ json: { success: true, data: session } });
+        grantedAt = "2026-12-23T10:00:00.000Z";
+        return route.fulfill({ json: { success: true, data: { ...session, deviceCode: undefined, phase: "succeeded", steps: [{ id: "login", label: "Sign in", status: "done" }] } } });
+      });
+
+      await page.goto("/catalog?type=drift");
+      await page.getByTestId("catalog-drift-card-purview-retention").click();
+      const drawer = page.getByTestId("catalog-drift-drawer");
+      await expect(drawer).toContainText("Retention policies");
+      await expect(drawer).not.toContainText("Data Loss Prevention");
+
+      await page.getByTestId("catalog-drift-role-start").click();
+      await expect(page.getByTestId("catalog-drift-role-warning")).toContainText("DLP, retention and other compliance settings");
+      await expect(page.getByTestId("catalog-drift-role-warning")).toContainText("Argus doesn't remove it");
+      await drawer.getByRole("button", { name: "Cancel" }).click();
+      await expect(page.getByTestId("catalog-drift-role-warning")).toHaveCount(0);
+      expect(deployBody).toBeNull();
+
+      await page.getByTestId("catalog-drift-role-start").click();
+      await page.getByTestId("catalog-drift-role-confirm").click();
+      await expect.poll(() => deployBody).toEqual({ mode: "role", utcmExtraRoles: ["Compliance Administrator"] });
+      await expect(page.getByTestId("catalog-drift-role-progress")).toContainText("ROLE-CODE");
+      await expect(page.getByTestId("catalog-drift-drawer-enable")).toHaveCount(0);
+
+      signedIn = true;
+      await expect(page.getByTestId("catalog-drift-role-given")).toContainText("was given on 23 Dec 2026", { timeout: 15_000 });
+      await expect(page.getByTestId("catalog-drift-role-optin")).toHaveCount(0);
+      await expect(page.getByTestId("catalog-drift-drawer-enable")).toHaveText("Turn on");
+      expect(await drawer.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test("Drift panel never offers the extra role, and says how to remove one that was given", async ({ page }) => {
     const response = (data: unknown) => ({ json: { success: true, data } });
     await page.route("**/api/vault", (route) => route.fulfill(response({
       masterKeyPresent: true, configured: true, authMode: "certificate", entries: [],
       apps: { "microsoft365-drift": { configured: true, authMode: "certificate" } },
     })));
     await page.route("**/api/integrations", (route) => route.fulfill(response([
-      { provider: "microsoft365", status: "connected" },
-      { provider: "microsoft365-drift", status: "connected", config: { grantedScopes: ["ConfigurationMonitoring.ReadWrite.All"], missingScopes: [] } },
+      { provider: "microsoft365", configured: true, status: "connected" },
+      { provider: "microsoft365-drift", configured: true, status: "connected", config: { grantedScopes: ["ConfigurationMonitoring.ReadWrite.All"], missingScopes: [] } },
     ])));
-    await page.route("**/api/integrations/microsoft365-drift/app", (route) => route.fulfill(response({ app: "dedicated" })));
-    let deployBody: unknown = null;
-    await page.route("**/api/integrations/microsoft365-drift/deploy/start", (route) => {
-      deployBody = route.request().postDataJSON();
-      return route.fulfill({ status: 400, json: { success: false, error: { code: "ValidationError", message: "stubbed" } } });
-    });
+    let extraRoles: unknown[] = [];
+    await page.route("**/api/integrations/microsoft365-drift/app", (route) => route.fulfill(response({ app: "dedicated", extraRoles })));
 
     await page.goto("/settings/integrations?open=drift");
-    await expect(page.getByTestId("drift-redeploy-btn")).toBeVisible();
+    const panel = page.getByTestId("drift-integration-detail");
+    await expect(panel.getByTestId("drift-open-workspace")).toHaveAttribute("href", "/drift");
+    await expect(panel).not.toContainText("Compliance Administrator");
 
-    const optin = page.getByTestId("drift-compliance-optin");
-    await expect(optin).toContainText("Argus never assigns it unless you grant it here");
-    await expect(page.getByTestId("drift-compliance-optin-warning")).toHaveCount(0);
-    await page.getByTestId("drift-compliance-optin-start").click();
-    await expect(page.getByTestId("drift-compliance-optin-warning")).toContainText("can change DLP, retention and other compliance settings");
-    await optin.getByRole("button", { name: "Cancel" }).click();
-    await expect(page.getByTestId("drift-compliance-optin-warning")).toHaveCount(0);
-
-    await page.getByTestId("drift-compliance-optin-start").click();
-    await page.getByTestId("drift-compliance-optin-confirm").click();
-    await expect.poll(() => deployBody).toEqual({ mode: "upgrade", utcmExtraRoles: ["Compliance Administrator"] });
-
-    deployBody = null;
-    await page.getByTestId("drift-redeploy-btn").click();
-    await expect.poll(() => deployBody).toEqual({ mode: "upgrade" });
+    extraRoles = [{ name: "Compliance Administrator", grantedAt: "2026-12-23T10:00:00.000Z" }];
+    await page.goto("/settings/integrations?open=drift");
+    await expect(panel.getByTestId("integration-extra-role")).toContainText("given on 23 Dec 2026");
+    await expect(panel.getByTestId("integration-extra-role").getByRole("link")).toHaveAttribute("href", /entra\.microsoft\.com/);
   });
 
   test("Catalog and Jobs surface plain-English license/permission failures instead of stuck Active/All clear", async ({ page }) => {
