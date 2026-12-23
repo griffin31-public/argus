@@ -2,21 +2,19 @@ import { getEnv } from "@/config/env";
 import { settingsDao } from "@/db/dao/settings";
 import type { UpdateCheckResult } from "@/db/schema";
 import { buildInfo } from "./build-info";
-import { fetchLatestUpdate, UPDATE_REPO } from "./release-source";
-export { UPDATE_REPO, GITHUB_COMPARE_MAX_COMMITS, GITHUB_COMPARE_MAX_FILES, interpretCompare, upgradeNotesFromPatch, type CompareResponse } from "./release-source";
+import { describeUpdate, GitHubError, readReleaseFile } from "./release-source";
 
 /**
- * Update check: twice a day the server (never the browser) asks GitHub's public
- * Releases & compare APIs what stable release exists beyond this install's commit.
- * GitHub sees the server's IP and the commit id, nothing else. The answer is kept
- * in the settings row, so pages read the cached result and nothing waits on GitHub.
+ * Update check: twice a day the server (never the browser) downloads the newest release's
+ * `update.json` from GitHub (release-source.ts) and compares it with this install. GitHub sees
+ * the server's address, nothing else. The answer is kept in the settings row, so pages read
+ * the cached result and nothing waits on GitHub.
  */
 
 /** Twice a day, UTC. The odd minute keeps installs from all calling at :00. */
 export const UPDATE_CHECK_CRON = "17 3,15 * * *";
 /** A result older than this is refreshed shortly after start. */
 export const UPDATE_CHECK_MAX_AGE_MS = 12 * 60 * 60_000;
-const TIMEOUT_MS = 10_000;
 
 /** ARGUS_UPDATE_CHECK=off turns the check off for good; the Settings switch can't turn it on. */
 export function updateCheckAllowed(): boolean {
@@ -66,29 +64,23 @@ async function doCheck({ fetchImpl, force }: { fetchImpl?: FetchLike; force?: bo
   const checkedAt = new Date().toISOString();
   const proxy = getEnv().ARGUS_HTTPS_PROXY?.trim();
   const doFetch: FetchLike = fetchImpl ?? ((u, init) => fetch(u, init));
-  const fetchGitHub = (path: string) =>
-    doFetch(`https://api.github.com/repos/${UPDATE_REPO}/${path}`, {
-      headers: {
-        Accept: path.startsWith("contents/") ? "application/vnd.github.raw+json" : "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "argus-update-check",
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      ...(proxy ? { proxy } : {}),
-    });
 
   let result: UpdateCheckResult;
   try {
-    result = await fetchLatestUpdate(fetchGitHub, info, checkedAt);
+    const file = await readReleaseFile((url, init) => doFetch(url, { ...init, ...(proxy ? { proxy } : {}) }));
+    result = describeUpdate(file, info, checkedAt);
   } catch (err) {
-    const name = err instanceof Error ? err.name : "";
-    result = {
-      checkedAt,
-      commit,
-      state: "unreachable",
-      error: name === "TimeoutError" ? "GitHub didn't answer in time" : "Couldn't reach GitHub",
-    };
+    if (!(err instanceof GitHubError)) throw err;
+    result =
+      err.kind === "incomplete"
+        ? { checkedAt, commit, state: "incomplete" }
+        : {
+            checkedAt,
+            commit,
+            state: "unreachable",
+            error: err.message,
+            ...(err.retryAt ? { retryAt: err.retryAt } : {}),
+          };
   }
   settingsDao.update({ updateCheck: result });
   return result;
