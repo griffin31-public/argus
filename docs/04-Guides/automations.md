@@ -74,6 +74,8 @@ Report-only findings (for example stale Entra devices from Stale Intune & Entra 
 
 In **Runs**, expand a run and click **Roll back** on an applied change. Argus replays the stored rollback request (re-enable a user, restore from the recycle bin, re-add or remove a group member, restore a policy state).
 
+Only one rollback of a change runs at a time; a second one is refused until it ends. If Microsoft Graph refuses the rollback, you can try again right away. If Argus stops in the middle, you can try again after about 30 seconds. The rollback run then says **interrupted**: check the change in Microsoft 365 first, because it may already be undone.
+
 Intune device retire and ownerless-group owner assignment have no rollback payload and cannot be undone — Enforce only applies them to targets a reviewed Audit run listed. Containment rollbacks re-enable the account but cannot undo revoked sessions or a compromise confirmation.
 
 ## 6. Catalog

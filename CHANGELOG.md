@@ -6,6 +6,11 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Two rollbacks of the same automation change at the same moment no longer both reach Microsoft Graph. The second one is refused. A rollback that failed or was cut off can be tried again.
+- History cleanup keeps a run with a partly applied change that can still be rolled back. Before, it was deleted, and the change could no longer be undone from Argus.
+
 ## [0.9.2] — 2026-12-23
 
 ### Upgrading
