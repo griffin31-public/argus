@@ -89,6 +89,30 @@ describe("email theme file", () => {
   });
 });
 
+describe("report emails on a phone", () => {
+  const row = { id: "0b7d", user: "a@contoso.com", riskLevel: "high", ip: "—" };
+  const html = () => renderReport({ ...input, rows: [row] });
+
+  test("a phone rule turns each table row into a block", () => {
+    expect(html()).toContain("@media only screen and (max-width:600px)");
+    expect(html()).toContain('<table class="rows"');
+  });
+
+  test("the first column that is not an ID is the title; IDs before it and empty cells are left out", () => {
+    expect(html()).toMatch(/<td class="t"[^>]*>a@contoso\.com<\/td>/);
+    expect(html()).toMatch(/<td class="e"[^>]*>0b7d<\/td>/);
+    expect(html()).toMatch(/<td class="e"[^>]*>—<\/td>/);
+  });
+
+  test("other cells carry a label that is hidden unless the phone rule shows it", () => {
+    expect(html()).toContain('<span class="l" style="display:none;mso-hide:all">Risk Level: </span>high');
+  });
+
+  test("a table with only ID columns still has a title", () => {
+    expect(renderReport({ ...input, rows: [{ id: "0b7d" }] })).toMatch(/<td class="t"[^>]*>0b7d<\/td>/);
+  });
+});
+
 describe("email rules", () => {
   test("merging keeps the defaults and adds the theme after them", () => {
     const merged = mergeEmailRules(new Map([["p", "a:1"]]), new Map([["p", "a:2"], ["h1", "b:1"]]));

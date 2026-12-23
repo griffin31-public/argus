@@ -26,6 +26,7 @@ All notable changes to Argus are documented here. Format follows
 - The report "Conditional Access policies that aren't enforced" asks for the permission Microsoft Graph needs.
 - If Argus stops in the middle of **Run now**, the answer says that the run was interrupted and that you should check whether the email arrived before running it again. Before, it was a general error.
 - With a separate worker container, the first email of each job now links to its results when `ARGUS_PUBLIC_ORIGIN` is set. Before, it showed only a path.
+- Emails of built-in reports are readable on a phone: each row of a wide table becomes a short list there. On a computer they look the same as before.
 
 ## [0.9.1] — 2026-12-21
 
