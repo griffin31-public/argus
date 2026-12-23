@@ -77,18 +77,21 @@
         <section class="reason"><h2>Why it matters</h2><p>A device can lose access when its grace period ends. An evaluation error, on the other hand, may mean Intune cannot tell whether the device meets the policy.</p></section>
         <section class="steps-list"><h2>What to do</h2><ol><li>Check the state and last check-in. Prioritize devices already blocked and those nearing the end of their grace period.</li><li>Open the device in Intune and select Device compliance. Inspect the specific failing setting or conflicting policies.</li><li>Correct the setting or resolve the policy conflict, then sync the device and confirm its new state.</li></ol></section>
         <h2>What it finds</h2><p>Intune managed devices that are noncompliant, in their grace period, in conflict or in error, each with the signals Intune reports on the device (encryption off, jailbroken, a reported threat, no recent check-in) and a fix for its state. The count is noncompliant devices only. The failing policy setting itself needs DeviceManagementConfiguration.Read.All, which this report does not request: open the device&#x27;s Device compliance page in Intune to see it.</p>
-        <p>Only the state “noncompliant” contributes to the finding count. A device with an unknown state does not count as compliant or noncompliant.</p>
 
+        <p>Only the state “noncompliant” contributes to the finding count. A device with an unknown state does not count as compliant or noncompliant.</p>
         <h2>Reading the results</h2><p>The list also includes devices in grace, conflict or error. Check the signals and suggested fix, then open Device compliance in Intune for the failing setting.</p>
+
+
       <section class="facts"><h2>Report details</h2>
-        <dl><dt>Service</dt><dd>Microsoft Intune</dd><dt>Category</dt><dd>infrastructure</dd><dt>Licence and prerequisites</dt><dd>An active Microsoft Intune licence</dd><dt>Default schedule</dt><dd>daily</dd></dl>
-        <h3>Metrics</h3><ul><li>Non-compliant devices</li><li>Devices in grace period</li><li>Signals and fix per device</li></ul>
+        <dl><dt>Name in Argus</dt><dd>Device Compliance (Intune)</dd><dt>Service</dt><dd>Microsoft Intune</dd><dt>Category</dt><dd>infrastructure</dd><dt>Licence and prerequisites</dt><dd>An active Microsoft Intune licence</dd><dt>Recommended schedule</dt><dd>daily</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Compares with last run</dt><dd>Yes, emails what changed</dd><dt>Version</dt><dd>1.2.0</dd><dt>ID</dt><dd class="id"><code>device-compliance</code></dd></dl>
+        <h3>What it tracks</h3><ul><li>Non-compliant devices</li><li>Devices in grace period</li><li>Signals and fix per device</li></ul>
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>DeviceManagementManagedDevices.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
       <h2>Set up in Argus</h2><p>Run daily. Investigate the policy behind each failure in Intune. A compliance failure alone does not tell you when a device last synced.</p><p><a href="/security#permissions">Review reporting permissions</a></p>
       <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
-      <h2>Related guide</h2><p><a href="/catalog/automations/stale-device-hygiene">Audit stale Intune and Entra devices</a></p>
+      <h2>Can be automated</h2><ul><li><a href="/catalog/automations/stale-device-hygiene">Audit stale Intune and Entra devices</a></li><li><a href="/catalog/automations/unsupported-os-lifecycle">Minimum OS Version Device Group</a></li></ul>
+
 
     </article></main>
 <footer class="footer">

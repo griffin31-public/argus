@@ -68,6 +68,8 @@ try {
           if(document.documentElement.scrollWidth>innerWidth) issues.push('overflow');
           if(![...document.fonts].some(f=>f.family.includes('IBM Plex Sans')&&f.status==='loaded')) issues.push('font');
           const shown=[...document.images].filter(i=>i.getClientRects().length);
+          // A lazy image far below the fold never loads, so decode() would wait forever.
+          for(const i of shown) i.loading='eager';
           await Promise.all(shown.map(i=>i.decode().catch(()=>{})));
           if(shown.some(i=>!i.complete||!i.naturalWidth)) issues.push('image');
           if(document.querySelectorAll('.hero-shot img').length && shown.filter(i=>i.closest('.hero-shot')).length!==1) issues.push('theme image');

@@ -74,18 +74,37 @@
       <p class="byline"><span class="badge">Automation</span></p>
       <h1>Unverified OAuth2 Phishing Consent Revocation</h1><p class="lede">Neutralizes illicit consent-phishing grants by revoking delegated oauth2PermissionGrants from unverified external publishers holding high-impact mail, files, or directory scopes, read-only ones included. App-only (application) permissions of such apps on Microsoft Graph and Exchange Online are reported for review, never removed. Grants or apps it cannot read are listed as not checked.</p>
 
-        <h2>What Argus checks</h2>
 
-        <ul><li>High-Risk Delegated Scopes</li><li>High-Risk App-Only Permissions</li><li>Only User-Consented Grants (consentType = Principal)</li><li>Approved Client App IDs</li></ul>
 
+
+
+
+      <h2>Before enforcement</h2>
+        <p>Audit first. Review the proposed changes before you enforce this policy.</p><p>Never changes the apps on <a href="/automations#limits">Settings → Protected accounts</a>.</p>
+
+        <section class="settings"><h2>Settings</h2>
+        <div class="setting"><h3>High-Risk Delegated Scopes</h3><p>Delegated scopes that trigger revocation on unverified external apps.</p>
+
+          <div class="default"><details><summary>Show the 12 default values</summary><ul class="scopes"><li><code>Mail.Read</code></li><li><code>Mail.ReadWrite</code></li><li><code>Mail.Send</code></li><li><code>MailboxSettings.ReadWrite</code></li><li><code>Contacts.Read</code></li><li><code>Notes.Read.All</code></li><li><code>Files.Read.All</code></li><li><code>Files.ReadWrite.All</code></li><li><code>Sites.Read.All</code></li><li><code>Sites.ReadWrite.All</code></li><li><code>Directory.AccessAsUser.All</code></li><li><code>RoleManagement.ReadWrite.Directory</code></li></ul></details></div></div>
+        <div class="setting"><h3>High-Risk App-Only Permissions</h3><p>Application permissions (app roles on Microsoft Graph or Exchange Online) reported when an unverified external app holds them. Report only, never removed.</p>
+
+          <div class="default"><details><summary>Show the 17 default values</summary><ul class="scopes"><li><code>Mail.Read</code></li><li><code>Mail.ReadWrite</code></li><li><code>Mail.Send</code></li><li><code>MailboxSettings.ReadWrite</code></li><li><code>Files.Read.All</code></li><li><code>Files.ReadWrite.All</code></li><li><code>Sites.Read.All</code></li><li><code>Sites.ReadWrite.All</code></li><li><code>Sites.FullControl.All</code></li><li><code>User.ReadWrite.All</code></li><li><code>Group.ReadWrite.All</code></li><li><code>Directory.ReadWrite.All</code></li><li><code>Application.ReadWrite.All</code></li><li><code>AppRoleAssignment.ReadWrite.All</code></li><li><code>RoleManagement.ReadWrite.Directory</code></li><li><code>full_access_as_app</code></li><li><code>Exchange.ManageAsApp</code></li></ul></details></div></div>
+        <div class="setting"><h3>Only User-Consented Grants (consentType = Principal)</h3><p>Skip tenant-wide admin-consented grants (consentType = AllPrincipals).</p>
+
+          <div class="default"><span>Default</span> On</div></div>
+        <div class="setting"><h3>Approved Client App IDs</h3><p>Third-party client appIds explicitly approved for delegated scopes.</p>
+
+          <div class="default"><span>Default</span> Empty</div></div>
+      </section>
       <section class="facts"><h2>Automation details</h2>
-        <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>security</dd><dt>Risk level</dt><dd>medium</dd><dt>Licence and prerequisites</dt><dd>No specific licence listed</dd><dt>Default schedule</dt><dd>daily</dd></dl>
+        <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>security</dd><dt>Risk level</dt><dd>Medium: some changes</dd><dt>Licence and prerequisites</dt><dd>No specific licence listed</dd><dt>Recommended schedule</dt><dd>daily</dd><dt>Recommended mode</dt><dd>Audit</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Version</dt><dd>1.1.0</dd><dt>ID</dt><dd class="id"><code>risky-oauth-consent-revocation</code></dd></dl>
 
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>DelegatedPermissionGrant.ReadWrite.All</code></li><li><code>Application.Read.All</code></li><li><code>Organization.Read.All</code></li></ul>
-        <p>Audit first. Review the proposed changes before you enforce this policy.</p>
+        <p>Granted to the separate automation app, which can make changes.</p>
       </section>
-
+      <p><a href="/security#automation">Review automation permissions</a></p>
       <p><a class="btn primary" href="/automations#audit">Run an audit first</a></p>
+
 
 
     </article></main>

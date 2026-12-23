@@ -74,18 +74,34 @@
       <p class="byline"><span class="badge">Automation</span></p>
       <h1>External Mailbox Forwarding Rule Remediation</h1><p class="lede">Scans Exchange Online Inbox rules for Business Email Compromise (BEC) forwarding or redirect rules pointing outside verified tenant domains, and disables (or deletes) them. Inbox rules only: mailbox-level forwarding and transport rules are not covered. Mailboxes Argus could not read are listed. Limit which mailboxes the automation app can change with Exchange RBAC for Applications.</p>
 
-        <h2>What Argus checks</h2>
 
-        <ul><li>Approved External Forwarding Domains</li><li>Rule Action</li><li>Excluded Mailbox UPNs</li></ul>
 
+
+
+
+      <h2>Before enforcement</h2>
+        <p>Audit first. Review the proposed changes before you enforce this policy.</p><p>Never changes the users and groups on <a href="/automations#limits">Settings → Protected accounts</a>.</p>
+
+        <section class="settings"><h2>Settings</h2>
+        <div class="setting"><h3>Approved External Forwarding Domains</h3><p>Approved external domains allowed in Inbox forwarding rules (verified tenant domains are always allowed).</p>
+
+          <div class="default"><span>Default</span> Empty</div></div>
+        <div class="setting"><h3>Rule Action</h3><p>Disable rule in place (preserves forensic evidence) or permanently delete it.</p>
+          <p>Choices: Disable Inbox Rule (Forensic Safe) · Delete Inbox Rule</p>
+          <div class="default"><span>Default</span> Disable Inbox Rule (Forensic Safe)</div></div>
+        <div class="setting"><h3>Excluded Mailbox UPNs</h3><p>Shared or service mailboxes exempt from external forwarding checks.</p>
+
+          <div class="default"><span>Default</span> Empty</div></div>
+      </section>
       <section class="facts"><h2>Automation details</h2>
-        <dl><dt>Service</dt><dd>Exchange Online</dd><dt>Category</dt><dd>security</dd><dt>Risk level</dt><dd>medium</dd><dt>Licence and prerequisites</dt><dd>Exchange Online</dd><dt>Default schedule</dt><dd>hourly</dd></dl>
+        <dl><dt>Service</dt><dd>Exchange Online</dd><dt>Category</dt><dd>security</dd><dt>Risk level</dt><dd>Medium: some changes</dd><dt>Licence and prerequisites</dt><dd>Exchange Online</dd><dt>Recommended schedule</dt><dd>hourly</dd><dt>Recommended mode</dt><dd>Audit</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Version</dt><dd>1.0.0</dd><dt>ID</dt><dd class="id"><code>external-mailbox-forwarding-remediation</code></dd></dl>
 
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>MailboxSettings.ReadWrite</code></li><li><code>User.Read.All</code></li><li><code>Organization.Read.All</code></li><li><code>GroupMember.Read.All</code></li></ul>
-        <p>Audit first. Review the proposed changes before you enforce this policy.</p>
+        <p>Granted to the separate automation app, which can make changes.</p>
       </section>
-
+      <p><a href="/security#automation">Review automation permissions</a></p>
       <p><a class="btn primary" href="/automations#audit">Run an audit first</a></p>
+
 
 
     </article></main>

@@ -84,14 +84,17 @@
 </section>
         <h2>What it finds</h2><p>Conditional Access policies whose state is <strong>Off</strong> or <strong>Report-only</strong>, with when each was last changed. Enforced policies are left out. Argus sends it when the list changes.</p>
 
+
+
       <section class="facts"><h2>Report details</h2>
-        <dl><dt>Service</dt><dd>Conditional Access</dd><dt>Category</dt><dd>security</dd><dt>Severity</dt><dd>medium</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P1</dd><dt>Default schedule</dt><dd>weekly</dd></dl>
+        <dl><dt>Service</dt><dd>Conditional Access</dd><dt>Category</dt><dd>security</dd><dt>Severity</dt><dd>medium</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P1</dd><dt>Recommended schedule</dt><dd>weekly</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Compares with last run</dt><dd>Yes, emails what changed</dd><dt>Status</dt><dd>Preview</dd><dt>Version</dt><dd>1.0.1</dd><dt>ID</dt><dd class="id"><code>conditional-access-not-enforced</code></dd></dl>
 
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>Policy.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
-
+      <p><a href="/security#permissions">Review reporting permissions</a></p>
       <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
+
 
       <h2>Notes</h2><ul>
 <li>Uses <code>Policy.Read.All</code>, the only application permission Microsoft Graph accepts for this list. An Argus set up before v0.9.2 asked for <code>Policy.Read.ConditionalAccess</code> instead: approve the new permission once in <strong>Settings → Integrations → Microsoft 365</strong>.</li>

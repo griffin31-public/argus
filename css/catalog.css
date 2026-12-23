@@ -84,7 +84,16 @@
 .steps-list li::before {content:counter(step); position:absolute; inset-inline-start:0; top:0; border-radius:50%; width:30px; line-height:30px; text-align:center; background:hsl(var(--solid)); color:white; font-size:16px; font-weight:600}
 .reference dt {font-size:14px; color:hsl(var(--muted)); margin-top:18px}
 .reference dd {margin:0; font-weight:500}
-.reference dd::first-letter {text-transform:uppercase}
+.reference dd:not(.id)::first-letter {text-transform:uppercase}
+.reference .setting {padding-block:18px; border-top:1px solid hsl(var(--subtle))}
+.reference .settings h2 {margin-bottom:18px}
+.reference .setting h3 {margin:0}
+.reference .setting p {margin-top:6px}
+.reference .setting .default {margin-top:8px; font-weight:500}
+.reference .setting .default > span {color:hsl(var(--muted)); font-weight:400}
+.reference .setting .scopes {margin:6px 0; padding:0}
+.reference .setting details {border:0}
+.reference .caution {padding:14px 18px; border-inline-start:4px solid hsl(var(--link)); background:hsl(var(--link)/.06)}
 .reference .facts h3 {margin-top:24px}
 .reference .facts .scopes {padding:0; margin:12px 0 18px}
 .reference .scopes li {margin:0}

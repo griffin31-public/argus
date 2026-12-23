@@ -74,18 +74,40 @@
       <p class="byline"><span class="badge">Automation</span></p>
       <h1>Conditional Access Baseline &amp; Trusted IP Guardrail</h1><p class="lede">Prevents configuration drift on mandatory Conditional Access policies (re-enabling any baseline policy left disabled/report-only) and reconciles corporate CIDR ranges on Trusted IP Named Locations.</p>
 
-        <h2>What Argus checks</h2>
 
-        <ul><li>Mandatory Enabled CA Policy IDs</li><li>Break-Glass User or Group IDs</li><li>Managed Trusted IP Named Location ID (Optional)</li><li>Approved Corporate Egress CIDRs</li><li>Trusted Location Flag</li></ul>
 
+
+
+
+      <h2>Before enforcement</h2>
+        <p>Audit first. Review the proposed changes before you enforce this policy.</p><p>Uses the emergency (break-glass) entries of <a href="/automations#limits">Settings → Protected accounts</a> when its own break-glass setting is empty.</p>
+
+        <section class="settings"><h2>Settings</h2>
+        <div class="setting"><h3>Mandatory Enabled CA Policy IDs</h3><p>Conditional Access policy GUIDs that must remain in state = &#x27;enabled&#x27;.</p>
+
+          <div class="default"><span>Default</span> Empty</div></div>
+        <div class="setting"><h3>Break-Glass User or Group IDs</h3><p>Object IDs (GUID) of the emergency-access users, or of the group that holds them. A policy for all users or for admin roles is only enabled when every ID here is excluded from it.</p>
+
+          <div class="default"><span>Default</span> Empty</div></div>
+        <div class="setting"><h3>Managed Trusted IP Named Location ID (Optional)</h3><p>GUID of an ipNamedLocation in Entra ID to keep synced with Approved CIDRs.</p>
+
+          <div class="default"><span>Default</span> Empty</div></div>
+        <div class="setting"><h3>Approved Corporate Egress CIDRs</h3><p>IPv4 or IPv6 CIDR ranges (e.g. 203.0.113.0/24, 2001:db8::/32) for the managed Named Location.</p>
+
+          <div class="default"><span>Default</span> Empty</div></div>
+        <div class="setting"><h3>Trusted Location Flag</h3><p>Leave the location&#x27;s &quot;Mark as trusted&quot; flag as it is, or keep it on or off. A trusted location can skip MFA in some policies.</p>
+          <p>Choices: Leave as it is · Keep trusted · Keep untrusted</p>
+          <div class="default"><span>Default</span> Leave as it is</div></div>
+      </section>
       <section class="facts"><h2>Automation details</h2>
-        <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>conditional-access</dd><dt>Risk level</dt><dd>high</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P1 or P2 (Conditional Access)</dd><dt>Default schedule</dt><dd>hourly</dd></dl>
+        <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>conditional access</dd><dt>Risk level</dt><dd>High: big changes</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P1 or P2 (Conditional Access)</dd><dt>Recommended schedule</dt><dd>hourly</dd><dt>Recommended mode</dt><dd>Audit</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Version</dt><dd>1.1.0</dd><dt>ID</dt><dd class="id"><code>ca-baseline-and-named-location-guardrail</code></dd></dl>
 
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>Policy.Read.All</code></li><li><code>Policy.ReadWrite.ConditionalAccess</code></li><li><code>User.Read.All</code></li></ul>
-        <p>Audit first. Review the proposed changes before you enforce this policy.</p>
+        <p>Granted to the separate automation app, which can make changes.</p>
       </section>
-
+      <p><a href="/security#automation">Review automation permissions</a></p>
       <p><a class="btn primary" href="/automations#audit">Run an audit first</a></p>
+      <h2>Based on this report</h2><ul><li><a href="/catalog/reports/conditional-access-failures">Conditional Access Failures</a></li></ul>
 
 
     </article></main>

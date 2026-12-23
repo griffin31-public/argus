@@ -84,14 +84,17 @@
 </section>
         <h2>What it finds</h2><p>Every account that holds the Global Administrator role right now: standing assignments and PIM activations in progress. Argus sends it only when more than four accounts hold the role. Accounts that are only PIM-eligible (not activated) aren't listed.</p>
 
+
+
       <section class="facts"><h2>Report details</h2>
-        <dl><dt>Service</dt><dd>Entra ID</dd><dt>Category</dt><dd>security</dd><dt>Severity</dt><dd>high</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID Free</dd><dt>Default schedule</dt><dd>weekly</dd></dl>
+        <dl><dt>Service</dt><dd>Entra ID</dd><dt>Category</dt><dd>security</dd><dt>Severity</dt><dd>high</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID Free</dd><dt>Recommended schedule</dt><dd>weekly</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Compares with last run</dt><dd>Yes, emails what changed</dd><dt>Status</dt><dd>Preview</dd><dt>Version</dt><dd>1.0.1</dd><dt>ID</dt><dd class="id"><code>too-many-global-admins</code></dd></dl>
 
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>Directory.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
-
+      <p><a href="/security#permissions">Review reporting permissions</a></p>
       <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
+
 
       <h2>Notes</h2><ul>
 <li>Uses <code>Directory.Read.All</code>, which the Argus Reporting app already has.</li>

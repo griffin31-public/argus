@@ -80,14 +80,17 @@
 
 
 
+
+
       <section class="facts"><h2>Report details</h2>
-        <dl><dt>Service</dt><dd>Microsoft Defender</dd><dt>Category</dt><dd>security</dd><dt>Licence and prerequisites</dt><dd>An entitled, onboarded source product that sends alerts to Microsoft Defender · Microsoft Sentinel onboarded to the Defender portal (for Sentinel alerts)</dd><dt>Default schedule</dt><dd>hourly</dd></dl>
-        <h3>Metrics</h3><ul><li>Active alerts</li><li>Severity breakdown</li><li>Detection provider</li></ul>
+        <dl><dt>Service</dt><dd>Microsoft Defender</dd><dt>Category</dt><dd>security</dd><dt>Licence and prerequisites</dt><dd>An entitled, onboarded source product that sends alerts to Microsoft Defender · Microsoft Sentinel onboarded to the Defender portal (for Sentinel alerts)</dd><dt>Recommended schedule</dt><dd>hourly</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Compares with last run</dt><dd>Yes, emails what changed</dd><dt>Version</dt><dd>1.1.0</dd><dt>ID</dt><dd class="id"><code>security-alerts-digest</code></dd></dl>
+        <h3>What it tracks</h3><ul><li>Active alerts</li><li>Severity breakdown</li><li>Detection provider</li></ul>
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>SecurityAlert.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
-
+      <p><a href="/security#permissions">Review reporting permissions</a></p>
       <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
+
 
 
     </article></main>

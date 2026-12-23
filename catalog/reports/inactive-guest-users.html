@@ -77,18 +77,21 @@
         <section class="reason"><h2>Why it matters</h2><p>An accepted guest can retain access to shared resources after a project ends. An invitation that was never accepted needs a different response.</p></section>
         <section class="steps-list"><h2>What to do</h2><ol><li>Check the invitation state and the last successful sign-in to this tenant. Treat an unknown date as a question, not proof of inactivity.</li><li>Ask the sponsor to confirm whether access is still needed. Cancel an unused pending invitation only after confirmation.</li><li>For an accepted guest whose access has ended, block sign-in first. Review dependencies before removing the account.</li></ol></section>
         <h2>What it finds</h2><p>Guests whose last successful sign-in to this tenant was 90 or more days ago, with their invitation state and a fix: cancel invitations that were never accepted and are no longer needed, and disable then remove accepted guests that went stale. Missing activity is shown separately as unknown, not as evidence for deletion.</p>
-        <p>Argus checks the last successful sign-in to this tenant. Guests with no recorded date appear separately from those inactive for at least 90 days.</p>
 
+        <p>Argus checks the last successful sign-in to this tenant. Guests with no recorded date appear separately from those inactive for at least 90 days.</p>
         <h2>Reading the results</h2><p>Check the invitation state first. Cancel unwanted pending invitations. Ask the sponsor before disabling an accepted guest. Missing history alone is not a reason to remove access.</p>
+
+
       <section class="facts"><h2>Report details</h2>
-        <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>identity</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P1 or P2 (signInActivity)</dd><dt>Default schedule</dt><dd>weekly</dd></dl>
-        <h3>Metrics</h3><ul><li>Stale B2B guests</li><li>Days inactive</li><li>Invitation and account state</li></ul>
+        <dl><dt>Name in Argus</dt><dd>Guest Sign-in Activity Review</dd><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>identity</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P1 or P2 (signInActivity)</dd><dt>Recommended schedule</dt><dd>weekly</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Compares with last run</dt><dd>Yes, emails what changed</dd><dt>Version</dt><dd>1.1.0</dd><dt>ID</dt><dd class="id"><code>inactive-guest-users</code></dd></dl>
+        <h3>What it tracks</h3><ul><li>Stale B2B guests</li><li>Days inactive</li><li>Invitation and account state</li></ul>
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
       <h2>Set up in Argus</h2><p>Run weekly. Ask the sponsor to confirm access before treating a missing sign-in as a reason to block a guest.</p><p><a href="/security#permissions">Review reporting permissions</a></p>
       <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
-      <h2>Related guide</h2><p><a href="/catalog/automations/stale-b2b-guest-cleanup">Review stale Entra B2B guests and invitations</a></p>
+      <h2>Can be automated</h2><ul><li><a href="/catalog/automations/stale-b2b-guest-cleanup">Review stale Entra B2B guests and invitations</a></li></ul>
+
 
     </article></main>
 <footer class="footer">

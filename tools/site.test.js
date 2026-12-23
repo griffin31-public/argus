@@ -3,6 +3,7 @@ import {test, expect} from 'bun:test';
 const read = path => Bun.file(path).text();
 import {routes, respond} from './site.js';
 import catalog from './catalog.json' with {type: 'json'};
+import published from './published-paths.json' with {type: 'json'};
 import {pages as render, markdown} from './pages.js';
 import {validate} from './validate.js';
 import {prompt, docker} from './install-tabs.js';
@@ -214,6 +215,42 @@ test('all shipped IDs are present once; retired reports do not enter the explore
   }
   expect(await read('reporting.html')).toContain('Tenant drift');
   expect(new Set(catalog.automations.flatMap(i=>i.permissions)).size).toBe(29);
+});
+
+test('a guide holds every fact the app shows about its catalog entry', async () => {
+  for (const {item,path} of topics) {
+    const body = (await read(path.slice(1)+'.html')).split('<main')[1].split('</main>')[0];
+    /** @param {string | undefined} text */
+    const has = text => { if (text) expect(body.includes(Bun.escapeHTML(text)),`${path}: ${text}`).toBe(true); };
+    for (const text of [item.title,item.version,item.id,item.service,item.schedule,...item.permissions,...(item.prerequisites || [])]) has(text);
+    has(item.summary);
+    expect(body,path).toContain('<dt>Data source</dt><dd>Microsoft');
+    if ('params' in item) {
+      expect(body,path).toContain('<dt>Recommended mode</dt><dd>Audit</dd>');
+      expect(body.includes('Settings → Protected accounts'),path).toBe(item.protects.length>0);
+      expect(body.includes('High-privilege permission.'),path).toBe(['privileged-role-drift-guard','risky-workload-identity-containment'].includes(item.id));
+      for (const param of /** @type {import('./pages.js').Param[]} */ (item.params)) {
+        has(param.label); has(param.description);
+        for (const value of [param.defaultValue].flat()) if (typeof value==='string' && !param.options) has(value);
+        for (const option of param.options || []) has(option.label);
+      }
+      if (item.pairedReport) {
+        expect(body,path).toContain(`href="/catalog/reports/${item.pairedReport}"`);
+        expect(await read(`catalog/reports/${item.pairedReport}.html`),path).toContain(`href="${path}"`);
+      }
+    } else {
+      expect(body,path).toContain('<dt>Compares with last run</dt>');
+      for (const metric of ('metrics' in item && item.metrics) || []) has(metric);
+      expect(body.includes('If names look scrambled'),path).toBe(['mailbox-quota','groups-and-sites-activity','onedrive-usage'].includes(item.id));
+    }
+  }
+});
+
+test('published guide addresses keep working: the app and its emails link to them', async () => {
+  for (const {path} of topics) expect(published,'add new guides to tools/published-paths.json').toContain(path);
+  // A retired guide needs a redirect in staticwebapp.config.json before its page goes away.
+  const {routes: rules} = await Bun.file('staticwebapp.config.json').json();
+  for (const path of published) expect(routes.has(path) || rules.some((/** @type {{route: string, redirect?: string}} */ rule)=>rule.route===path && rule.redirect),path).toBe(true);
 });
 
 test('loopback preview refuses non-public paths, no analytics requests', async () => {

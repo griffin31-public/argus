@@ -80,14 +80,17 @@
 
 
 
+
+
       <section class="facts"><h2>Report details</h2>
-        <dl><dt>Service</dt><dd>Microsoft Defender</dd><dt>Category</dt><dd>security</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P2 (current risky-user context; the detection API alone supports P1 or P2)</dd><dt>Default schedule</dt><dd>daily</dd></dl>
-        <h3>Metrics</h3><ul><li>Users still at risk</li><li>Active detections by type</li><li>Fix per detection type</li></ul>
+        <dl><dt>Service</dt><dd>Microsoft Defender</dd><dt>Category</dt><dd>security</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P2 (current risky-user context; the detection API alone supports P1 or P2)</dd><dt>Recommended schedule</dt><dd>daily</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Compares with last run</dt><dd>Yes, emails what changed</dd><dt>Version</dt><dd>1.2.0</dd><dt>ID</dt><dd class="id"><code>risk-detections</code></dd></dl>
+        <h3>What it tracks</h3><ul><li>Users still at risk</li><li>Active detections by type</li><li>Fix per detection type</li></ul>
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>IdentityRiskEvent.Read.All</code></li><li><code>IdentityRiskyUser.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
-
+      <p><a href="/security#permissions">Review reporting permissions</a></p>
       <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
+
 
 
     </article></main>
