@@ -138,6 +138,25 @@ describe("run_queue table", () => {
     expect(runQueueDao.findById(item.id)?.lastError).toContain("check whether the email arrived");
   });
 
+  test("Run now on a report whose worker stopped answers 409 with what happened, not a generic 500", async () => {
+    const { POST } = await import("../src/app/api/jobs/[id]/run/route");
+    const job = jobsDao.create({ name: "Crash answer", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" });
+    const answer = POST(new Request("http://t/run", { method: "POST" }), { params: Promise.resolve({ id: job.id }) });
+    let claimed: RunQueueItem | null = null;
+    while (!claimed) {
+      await Bun.sleep(5);
+      claimed = runQueueDao.claim({ owner: "dead-worker", leaseMs: LEASE, caps });
+    }
+    runQueueDao.setResult(claimed.id, "exec-1", { owner: "dead-worker", attempt: claimed.attempts });
+    runQueueDao.recoverExpired(new Date(Date.now() + LEASE + 1_000));
+
+    const res = await answer;
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.error.code).toBe("ConflictError");
+    expect(body.error.message).toContain("It was not retried; check whether the email arrived before running it again.");
+  });
+
   test("liveHandlers.job records execution id via onStarted so a crashed report is never replayed", async () => {
     const job = jobsDao.create({
       name: "Crash replay guard",

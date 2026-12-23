@@ -11,13 +11,13 @@ const { runJob } = await import("../src/services/executor");
 const { jobsDao } = await import("../src/db/dao/jobs");
 const { logsDao } = await import("../src/db/dao/executions");
 const { baselinesDao } = await import("../src/db/dao/baselines");
-const { executionRowsDao } = await import("../src/db/dao/execution-rows");
+const { executionRowsDao, storedPartOfRows } = await import("../src/db/dao/execution-rows");
 const { maintenanceWindowsDao } = await import("../src/db/dao/maintenance-windows");
 const { vaultService } = await import("../src/services/vault/vault");
 const { settingsDao } = await import("../src/db/dao/settings");
 const { alertsDao } = await import("../src/db/dao/alerts");
 const { runMigrations } = await import("../src/db/migrate");
-const { closeDb } = await import("../src/db/client");
+const { closeDb, getRawDb } = await import("../src/db/client");
 const { GraphApiError } = await import("../src/lib/errors");
 import type { GraphTransport } from "../src/services/graph/client";
 import type { EmailTransport, EmailMessage } from "../src/services/dispatch/email";
@@ -300,6 +300,72 @@ describe("runJob", () => {
     expect(r2.recordsProcessed).toBe(3);
     expect(r2.status).toBe("success");
     expect(logsDao.forExecution(r2.id).some((l) => l.message.includes("1 added, 1 removed"))).toBe(true);
+  });
+
+  describe("more rows than the 50 the table shows", () => {
+    const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+    const start = (name: string) => {
+      const job = makeJob({ name, reportType: "users-without-manager", conditionalRules: { mode: "new_items" } });
+      const email = capturingEmail();
+      const run = (ids: number[]) =>
+        runJob(job, {
+          transport: transportWith(ids.map((i) => ({ id: `id-${i}`, displayName: `User ${i}`, userPrincipalName: `u${i}@contoso.com` }))),
+          email: email.transport,
+          canSendEmail: true,
+          dispatchWebhooks: async () => [],
+        });
+      return { run, sent: email.sent };
+    };
+
+    test("a new item past row 50 is emailed, and every row is stored", async () => {
+      const { run, sent } = start("60 then 61");
+      await run(range(60));
+      const second = await run(range(61));
+      expect(sent).toHaveLength(2);
+      expect(executionRowsDao.allForExecution(second.id)).toHaveLength(61);
+      expect(executionRowsDao.forExecution(second.id)).toHaveLength(50);
+      expect(second.metricsSnapshot).toMatchObject({ count: 61, _rowsFound: 61 });
+      // The email's table is as long as before.
+      expect(sent[1].html).toContain("Showing 50 of 61");
+    });
+
+    test("an item that went away is not called new", async () => {
+      const { run, sent } = start("60 then 59");
+      await run(range(60));
+      const second = await run(range(60).slice(1));
+      expect(sent).toHaveLength(1);
+      expect(second.suppressionReason).toContain("no new items");
+    });
+
+    test("the first run after the update goes by the count when the last run kept only 50 rows", async () => {
+      const { run, sent } = start("Old run");
+      const old = await run(range(60));
+      // What v0.9.1 left behind: 50 of the 60 rows, and no mark.
+      getRawDb().query("DELETE FROM execution_rows WHERE execution_id = ?1 AND rowid NOT IN (SELECT rowid FROM execution_rows WHERE execution_id = ?1 ORDER BY rowid LIMIT 50)").run(old.id);
+      getRawDb().query("UPDATE executions SET metrics_snapshot = json_remove(metrics_snapshot, '$._rowsFound') WHERE id = ?").run(old.id);
+      await run(range(60));
+      expect(sent).toHaveLength(1);
+      // From here on the rows themselves are compared: same number, one of them new.
+      await run([...range(59), 99]);
+      expect(sent).toHaveLength(2);
+    });
+
+    test("a job's 10 latest runs keep every row, older ones their first 50", async () => {
+      const { run } = start("Trim");
+      const runs = [];
+      for (let i = 0; i < 12; i++) runs.push(await run(range(60)));
+      expect(runs.map((r) => executionRowsDao.countForExecution(r.id))).toEqual([50, 50, ...Array(10).fill(60)]);
+      expect(storedPartOfRows(runs[0], 50)).toBe(true);
+      expect(storedPartOfRows(runs[11], 60)).toBe(false);
+      expect(executionRowsDao.allForExecution(runs[0].id)).toEqual(executionRowsDao.forExecution(runs[11].id));
+    });
+
+    test("thousands of rows are stored in one run", async () => {
+      const { run } = start("Many");
+      const r = await run(range(7000));
+      expect(r.errorMessage).toBeNull();
+      expect(executionRowsDao.allForExecution(r.id)).toHaveLength(7000);
+    });
   });
 
   test("a run that could not check everyone is not compared, and the next full run compares with the last full one", async () => {

@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Upgrading
+
+- **One new permission to approve:** the Reporting app now asks for `Policy.Read.All` (read-only) in place of `Policy.Read.ConditionalAccess`. After the update, open **Settings → Integrations → Microsoft 365** and approve it once. Until then only the report "Conditional Access policies that aren't enforced" fails, as it did before. Every other report and all email keep working.
+
 ### Security
 
 - **Signed release images:** every release now has one image signed by the release workflow. New installations and Update now check the signature against the exact version and commit before downloading it, and refuse an image that is unsigned, changed or signed by anyone else. Installing no longer builds on your server. The first update that checks a signature is the one after this version. The server needs access to `ghcr.io`, `pkg-containers.githubusercontent.com` and `tuf-repo-cdn.sigstore.dev`. See [INSTALL.md](INSTALL.md#check-an-image-yourself) to check an image yourself.
@@ -16,6 +20,11 @@ All notable changes to Argus are documented here. Format follows
 
 ### Fixed
 
+- "New items" alerts now compare everything a report found. Before, only the first 50 rows were compared, so a new item further down sent no email, and an item that went away could send one. The first run of such a job after the update goes by the number of items.
+- The CSV download has every row, for each job's 10 latest runs made from this version on. Older runs keep their first 50 rows, and say so on the run page and in the file name.
+- The report "More than four Global Administrators" works again: Microsoft Graph refused its request.
+- The report "Conditional Access policies that aren't enforced" asks for the permission Microsoft Graph needs.
+- If Argus stops in the middle of **Run now**, the answer says that the run was interrupted and that you should check whether the email arrived before running it again. Before, it was a general error.
 - With a separate worker container, the first email of each job now links to its results when `ARGUS_PUBLIC_ORIGIN` is set. Before, it showed only a path.
 - Emails of built-in reports are readable on a phone: each row of a wide table becomes a short list there. On a computer they look the same as before.
 

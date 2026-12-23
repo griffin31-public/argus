@@ -12,7 +12,7 @@ metrics:
   - Impacted users
 permissions:
   - AuditLog.Read.All
-  - Policy.Read.ConditionalAccess
+  - Policy.Read.All
 prerequisites:
   - "Microsoft Entra ID P1 or P2 (sign-in logs and Conditional Access)"
 schedule: daily

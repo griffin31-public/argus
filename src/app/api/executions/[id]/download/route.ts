@@ -1,7 +1,7 @@
 import { executionsDao } from "@/db/dao/executions";
 import { fail } from "@/lib/api";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { executionRowsDao } from "@/db/dao/execution-rows";
+import { executionRowsDao, storedPartOfRows } from "@/db/dao/execution-rows";
 import { executionToCsv, reportRowsCsv } from "@/lib/export";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
  * GET /api/executions/:id/download?format=html|csv — download the stored report
  * as a rendered HTML file or the rows the run found as CSV (Content-Disposition attachment).
  * A run with no stored rows (nothing found, or older than the retention window) gets the
- * run summary as `key,value` lines instead.
+ * run summary as `key,value` lines instead. When only a run's first rows are kept
+ * (`storedPartOfRows`), the file name says so.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -23,11 +24,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (format === "csv") {
       const rows = executionRowsDao.allForExecution(id);
       // BOM: Excel reads the file as UTF-8 (names with accents, Hebrew) only with it.
+      const part = storedPartOfRows(execution, rows.length) ? `-first-${rows.length}-rows-only` : "";
       const csv = "\uFEFF" + (rows.length > 0 ? reportRowsCsv(rows) : executionToCsv(execution));
       return new Response(csv, {
         headers: {
           "content-type": "text/csv; charset=utf-8",
-          "content-disposition": `attachment; filename="argus-execution-${short}.csv"`,
+          "content-disposition": `attachment; filename="argus-execution-${short}${part}.csv"`,
         },
       });
     }

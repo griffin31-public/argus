@@ -62,6 +62,13 @@ describe("GET /api/executions/:id/download?format=csv", () => {
     expect(lines[60]).toBe("user59@contoso.com,59,");
   });
 
+  test("a run that kept only its first rows says so in the file name", async () => {
+    const id = executionsDao.create({ jobId, status: "success", startedAt: new Date().toISOString(), recordsProcessed: 60 }).id;
+    executionRowsDao.insertMany(Array.from({ length: 50 }, (_, i) => ({ id: crypto.randomUUID(), executionId: id, jobId, rowKey: `k${i}`, rowData: { user: `u${i}` } })));
+    expect((await download(id)).headers.get("content-disposition")).toContain("-first-50-rows-only.csv");
+    expect((await download(withRows)).headers.get("content-disposition")).not.toContain("only");
+  });
+
   test("a run with no stored rows still downloads its summary", async () => {
     const text = (await rawText(await download(noRows))).slice(1);
     expect(text.startsWith("key,value\r\n")).toBe(true);

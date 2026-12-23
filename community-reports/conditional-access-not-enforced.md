@@ -17,5 +17,5 @@ Report-only mode is meant for a short test before a policy goes live, but polici
 
 ## Notes
 
-- Uses `Policy.Read.ConditionalAccess`, which the Argus Reporting app already has.
+- Uses `Policy.Read.All`, the only application permission Microsoft Graph accepts for this list. An Argus set up before v0.9.2 asked for `Policy.Read.ConditionalAccess` instead: approve the new permission once in **Settings → Integrations → Microsoft 365**.
 - Conditional Access needs Microsoft Entra ID P1 or higher.

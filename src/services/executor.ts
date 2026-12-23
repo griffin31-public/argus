@@ -14,7 +14,7 @@ import { isIncomplete, notReadByReason } from "@/plugins/yaml-reports";
 import { renderReport, renderSubject } from "@/services/report-engine/default-template";
 import { buildRenderInput, renderContext } from "@/services/report-engine/render-input";
 import { executionsDao } from "@/db/dao/executions";
-import { executionRowsDao, INCOMPLETE_RUN_MARK } from "@/db/dao/execution-rows";
+import { executionRowsDao, INCOMPLETE_RUN_MARK, ROWS_FOUND_MARK } from "@/db/dao/execution-rows";
 import { baselinesDao } from "@/db/dao/baselines";
 import { settingsDao } from "@/db/dao/settings";
 import { webhooksDao } from "@/db/dao/webhooks";
@@ -169,20 +169,26 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     let newItemCount = previousCount === null ? summary.count : Math.max(0, summary.count - previousCount);
     let diffAdded = 0;
     let diffRemoved = 0;
-    if (summary.rows && summary.rows.length > 0) {
-      const keyed = toKeyedRows(report, summary.rows);
+    // Every row found, not only the ones the email and the run page show.
+    const foundRows = summary.allRows ?? summary.rows ?? [];
+    if (foundRows.length > 0) {
+      const keyed = toKeyedRows(report, foundRows);
       if (incomplete) {
         newItemCount = 0;
         log("warning", "Row diff: not compared, because some items could not be checked this run");
       } else {
-        const priorKeys = executionRowsDao.keysForLatestPriorSnapshot(job.id, execution.id);
-        const diff = diffRows(keyed, priorKeys);
-        newItemCount = diff.added.length;
-        if (priorKeys !== null) {
+        const prior = executionRowsDao.latestPriorSnapshot(job.id, execution.id);
+        if (prior.partial) {
+          // The last run is from before v0.9.2 and kept only its first rows. Comparing with it
+          // would call every later row new, so this one run goes by the count (set above).
+          log("info", "Row diff: not compared, because the last run kept only its first rows; going by the number of items this once");
+        } else {
+          const diff = diffRows(keyed, prior.keys);
+          newItemCount = diff.added.length;
           diffAdded = diff.added.length;
           diffRemoved = diff.removed.length;
+          log("info", `Row diff: ${diff.added.length} added, ${diff.removed.length} removed, ${diff.unchanged} unchanged`);
         }
-        log("info", `Row diff: ${diff.added.length} added, ${diff.removed.length} removed, ${diff.unchanged} unchanged`);
       }
       // Kept for the run page either way; an incomplete run is never the next run's comparison.
       snapshotRows = keyed.map((k) => ({
@@ -203,6 +209,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     for (const [k, v] of Object.entries(summary.variables)) {
       if (typeof v === "number" && Number.isFinite(v)) metricsSnapshot[k] = v;
     }
+    metricsSnapshot[ROWS_FOUND_MARK] = snapshotRows.length;
     if (incomplete) metricsSnapshot[INCOMPLETE_RUN_MARK] = 1;
     let metricValue: number | undefined;
     let previousMetricValue: number | null | undefined;

@@ -333,7 +333,9 @@ export const runQueueDao = {
                 SET status = 'failed', finished_at = ?1, lease_owner = NULL, lease_expires_at = NULL,
                     last_error = CASE WHEN kind = 'job' AND result_id IS NOT NULL
                       THEN 'The worker running this stopped after the report had started. It was not retried; check whether the email arrived before running it again.'
-                      ELSE 'The worker running this stopped before it finished, and no retries are left.' END
+                      ELSE 'The worker running this stopped before it finished, and no retries are left.' END,
+                    -- The person waiting on "Run now" gets the message above, not a generic error.
+                    error_code = CASE WHEN kind = 'job' AND result_id IS NOT NULL THEN 'ConflictError' ELSE 'UnavailableError' END
               WHERE status = 'running' AND lease_expires_at <= ?1
           RETURNING *`,
           )
