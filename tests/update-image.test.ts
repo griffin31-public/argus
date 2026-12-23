@@ -185,6 +185,24 @@ test("the signer installed versions look for is the workflow that signs", () => 
   expect(readFileSync(".github/workflows/release.yml", "utf8")).toContain("uses: actions/attest@");
 });
 
+test("the cosign version Dependabot watches is the one that checks signatures", () => {
+  // Fails on Dependabot's cosign pull request: review the new version, then update COSIGN by hand.
+  const watched = /^FROM (\S+):(v[\d.]+)(@sha256:[a-f0-9]{64})$/m.exec(readFileSync(".github/cosign/Dockerfile", "utf8"));
+  expect(`${watched?.[1]}${watched?.[3]}`).toBe(COSIGN);
+  expect(readFileSync("scripts/updater/image.ts", "utf8")).toContain(`cosign ${watched?.[2]}.`);
+});
+
+test("every workflow action is pinned to a commit, with its version in a comment", () => {
+  // A version tag can be moved to other code by whoever owns the action.
+  const uses = [...new Bun.Glob("*.{yml,yaml}").scanSync(".github/workflows")].flatMap((file) =>
+    readFileSync(join(".github/workflows", file), "utf8")
+      .split("\n")
+      .filter((line) => /^\s*(- )?uses:/.test(line)),
+  );
+  expect(uses.length).toBeGreaterThan(0);
+  expect(uses.filter((line) => !/uses: [\w./-]+@[a-f0-9]{40} # v\d+\.\d+\.\d+$/.test(line))).toEqual([]);
+});
+
 describe("installer", () => {
   function pull(bunExit: number) {
     const bin = mkdtempSync(join(tmpdir(), "argus-bin-"));
