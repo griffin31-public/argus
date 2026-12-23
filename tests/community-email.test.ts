@@ -6,7 +6,11 @@ import {
   layoutColumns,
   readableDate,
 } from "../src/services/report-engine/community-email";
-import { renderReport, type RenderInput } from "../src/services/report-engine/default-template";
+import { buildVars, DEFAULT_TEXT_TEMPLATE, renderReport, type RenderInput } from "../src/services/report-engine/default-template";
+import { buildRenderInput } from "../src/services/report-engine/render-input";
+import { renderPlain } from "../src/services/report-engine/template";
+import { loadCommunityReports } from "../src/plugins/community";
+import { buildYamlReport, yamlReportSchema } from "../src/plugins/yaml-reports";
 
 const report = {
   id: "guests-invited-last-7-days",
@@ -78,6 +82,84 @@ describe("community report email", () => {
     expect(html).not.toContain("First run");
     expect(html).not.toContain("@argus-maintainers");
     expect(html).not.toContain("User.Read.All");
+  });
+
+  for (const source of ["community", "built-in"]) {
+    test(`${source} first run preserves totals and limits long rows through the report pipeline`, async () => {
+      const now = () => new Date("2026-12-21T12:00:00Z");
+      const plugin = source === "community"
+        ? loadCommunityReports(new Set(["User.Read.All"]), undefined, { now }).entries
+            .find((entry) => entry.spec.id === report.id)!.plugin
+        : buildYamlReport(yamlReportSchema.parse(Bun.YAML.parse(
+            await Bun.file("reports/inactive-guest-users.yaml").text(),
+          )), { now });
+      const matches = Array.from({ length: 5000 }, (_, i) => {
+        const name = `guest-${i + 1}-${"a".repeat(512)}@example.test`;
+        return {
+          id: `id-${i}`, displayName: name, userPrincipalName: name, userType: "Guest",
+          createdDateTime: "2026-12-20T12:00:00Z", externalUserState: "Accepted",
+          signInActivity: { lastSuccessfulSignInDateTime: "2025-01-01T00:00:00Z" },
+        };
+      });
+      const summary = plugin.summarize(matches);
+      expect(summary.count).toBe(matches.length);
+      expect(summary.rows).toHaveLength(50);
+      const large = buildRenderInput({
+        report: plugin, summary, previousCount: null, incomplete: false,
+        executionId: "exec-1", decisionReason: "First run", context: { organizationName: "Contoso" },
+      });
+      expect(large.isFirstRun).toBe(true);
+      const html = renderReport(large);
+      const plain = renderPlain(DEFAULT_TEXT_TEMPLATE, buildVars(large));
+      expect(html).toContain("Showing 10 of 5000");
+      expect(plain).toContain("showing 10 of 5000");
+      for (const body of [html, plain]) {
+        expect(body).toContain(matches[9].displayName);
+        expect(body).not.toContain(matches[10].displayName);
+      }
+      expect(summary.rows).toHaveLength(50);
+      const repeat = { ...large, isFirstRun: false };
+      expect(renderReport(repeat)).toContain("Showing 50 of 5000");
+      expect(renderPlain(DEFAULT_TEXT_TEMPLATE, buildVars(repeat))).toContain("showing 25 of 5000");
+    });
+  }
+
+  test("first-run links require a real run ID and a configured HTTPS origin", () => {
+    const previous = process.env.ARGUS_PUBLIC_ORIGIN;
+    const executionId = crypto.randomUUID();
+    const path = `/runs/${executionId}`;
+    try {
+      for (const community of [report, undefined]) {
+        for (const count of [0, 10, 11]) {
+          process.env.ARGUS_PUBLIC_ORIGIN = "https://ARGUS.example.test:8443/";
+          const rows = Array.from({ length: count }, (_, i) => ({ Guest: `Example-${i + 1}!` }));
+          const run = { ...input, executionId, community, count, totalCount: count, rows };
+          const url = "https://argus.example.test:8443" + path;
+          const html = renderReport(run);
+          const plain = renderPlain(DEFAULT_TEXT_TEMPLATE, buildVars(run));
+          expect(html).toContain(`href="${url}"`);
+          expect(plain).toContain(url);
+          for (const body of [html, plain]) {
+            expect(body.match(/Example-\d+!/g) ?? []).toHaveLength(Math.min(count, 10));
+          }
+          expect(renderReport({ ...run, isFirstRun: false })).not.toContain(path);
+          expect(renderReport({ ...run, executionId: "../login?next=bad" })).not.toContain("/runs/");
+        }
+      }
+      for (const origin of ["", "http://unsafe.test", "https://user:secret@unsafe.test", "https://unsafe.test/x", "https://unsafe.test?q", "https://unsafe.test#fragment"]) {
+        if (origin) process.env.ARGUS_PUBLIC_ORIGIN = origin;
+        else delete process.env.ARGUS_PUBLIC_ORIGIN;
+        const run = { ...input, executionId };
+        for (const body of [renderReport(run), renderPlain(DEFAULT_TEXT_TEMPLATE, buildVars(run))]) {
+          expect(body).toContain(path);
+          expect(body).not.toContain("unsafe.test");
+          expect(body).not.toContain(`href="${path}`);
+        }
+      }
+    } finally {
+      if (previous === undefined) delete process.env.ARGUS_PUBLIC_ORIGIN;
+      else process.env.ARGUS_PUBLIC_ORIGIN = previous;
+    }
   });
 
   test("an empty result says so", () => {

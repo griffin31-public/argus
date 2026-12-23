@@ -10,6 +10,7 @@ process.env.ARGUS_MASTER_KEY = "0".repeat(64);
 const { integrationsDao } = await import("../src/db/dao/integrations");
 const { webhooksDao } = await import("../src/db/dao/webhooks");
 const { jobsDao } = await import("../src/db/dao/jobs");
+const { alertsDao } = await import("../src/db/dao/alerts");
 const { runJob } = await import("../src/services/executor");
 const { dispatchWebhooks } = await import("../src/services/dispatch/webhook");
 const { runMigrations } = await import("../src/db/migrate");
@@ -18,6 +19,7 @@ const listRoute = await import("../src/app/api/integrations/[provider]/webhooks/
 const itemRoute = await import("../src/app/api/integrations/[provider]/webhooks/[id]/route");
 const { auditDao } = await import("../src/db/dao/audit");
 const { requiredRole } = await import("../src/lib/auth/roles");
+const { VaultError } = await import("../src/lib/errors");
 import type { GraphTransport } from "../src/services/graph/client";
 import type { WebhookPayload, WebhookTarget } from "../src/services/dispatch/webhook";
 
@@ -203,5 +205,294 @@ describe("executor → webhook on suppression", () => {
     expect(exec.webhookDelivered).toBe(true);
     expect(captured).not.toBeNull();
     expect(captured!.fullHtml).toContain("Daily Interactive Sign-in Failures and Legacy Clients");
+  });
+
+  test("enabledTargets isolates decrypt failures per webhook while target() still throws", () => {
+    const intg = integrationsDao.upsert("m365", { status: "connected" });
+    const good = webhooksDao.create({
+      integrationId: intg.id,
+      name: "healthy-secret",
+      url: "https://example.com/good",
+      secret: "good-secret",
+    });
+    const bad = webhooksDao.create({
+      integrationId: intg.id,
+      name: "corrupt-secret",
+      url: "https://example.com/bad",
+      secret: "temp-secret",
+    });
+    try {
+      getRawDb().run("UPDATE webhooks SET secret = 'enc:v1:0000:0000:0000' WHERE id = ?", [bad.id]);
+      const targets = webhooksDao.enabledTargets();
+      const goodTarget = targets.find((t) => t.id === good.id);
+      const badTarget = targets.find((t) => t.id === bad.id);
+      expect(goodTarget?.secret).toBe("good-secret");
+      expect(goodTarget?.secretError).toBeUndefined();
+      expect(badTarget?.secret).toBeNull();
+      expect(badTarget?.secretError).toContain("Vault decryption failed");
+      expect(() => webhooksDao.target(webhooksDao.findById(bad.id)!)).toThrow(VaultError);
+    } finally {
+      webhooksDao.delete(good.id);
+      webhooksDao.delete(bad.id);
+    }
+  });
+
+  test("dispatchWebhooks skips targets with secretError and delivers healthy ones", async () => {
+    const called: string[] = [];
+    const results = await dispatchWebhooks(
+      [
+        {
+          id: "bad",
+          name: "bad",
+          url: "https://x/bad",
+          secret: null,
+          secretError: "Vault decryption failed — wrong master key or tampered data",
+          enabled: true,
+          includeFullHtml: false,
+        },
+        {
+          id: "good",
+          name: "good",
+          url: "https://x/good",
+          secret: "ok",
+          enabled: true,
+          includeFullHtml: false,
+        },
+      ],
+      {
+        executionId: "e",
+        jobId: "j",
+        jobName: "n",
+        suppressionReason: "r",
+        timestamp: "t",
+        recordsProcessed: 0,
+        baselineSnapshot: null,
+        metadata: {},
+      },
+      {
+        sleep: async () => {},
+        lookup: async () => ["52.1.2.3"],
+        fetchImpl: async (url) => {
+          called.push(String(url));
+          return new Response(null, { status: 200 });
+        },
+      },
+    );
+    expect(called).toEqual(["https://52.1.2.3/good"]);
+    expect(results.find((r) => r.webhookId === "bad")).toEqual({
+      webhookId: "bad",
+      status: "failed",
+      error: "Vault decryption failed — wrong master key or tampered data",
+    });
+    expect(results.find((r) => r.webhookId === "good")).toEqual({
+      webhookId: "good",
+      status: "success",
+    });
+  });
+
+  test("runJob degrades gracefully when a webhook secret cannot be decrypted", async () => {
+    const prevEnabled = getRawDb().query("SELECT id FROM webhooks WHERE enabled = 1").all() as Array<{ id: string }>;
+    for (const r of prevEnabled) webhooksDao.update(r.id, { enabled: false });
+
+    const intg = integrationsDao.upsert("m365", { status: "connected" });
+    const good = webhooksDao.create({
+      integrationId: intg.id,
+      name: "good-runjob",
+      url: "https://x/good",
+      secret: "ok",
+    });
+    const bad = webhooksDao.create({
+      integrationId: intg.id,
+      name: "bad-runjob",
+      url: "https://x/bad",
+      secret: "temp",
+    });
+    try {
+      getRawDb().run("UPDATE webhooks SET secret = 'enc:v1:0000:0000:0000' WHERE id = ?", [bad.id]);
+      const job = jobsDao.create({
+        name: "wh decrypt job",
+        reportType: "sign-in-anomalies",
+        scheduleType: "preset",
+        schedulePreset: "daily",
+        conditionalRules: { mode: "count_gt", threshold: 9999 },
+      });
+      const liveDispatch = (targets: WebhookTarget[], payload: WebhookPayload) =>
+        dispatchWebhooks(targets, payload, {
+          sleep: async () => {},
+          lookup: async () => ["52.1.2.3"],
+          fetchImpl: async () => new Response(null, { status: 200 }),
+        });
+
+      const mixed = await runJob(job, {
+        transport: transport([{ id: "1", userPrincipalName: "u@x", status: { errorCode: 1 } }]),
+        canSendEmail: true,
+        dispatchWebhooks: liveDispatch,
+      });
+      expect(mixed.status).toBe("suppressed");
+      expect(mixed.webhookDelivered).toBe(true);
+      expect(mixed.webhookError).toContain(bad.id);
+      expect(mixed.webhookError).toContain("Vault decryption failed");
+      expect(webhooksDao.findById(bad.id)?.lastDeliveryStatus).toBe("failed");
+      expect(webhooksDao.findById(good.id)?.lastDeliveryStatus).toBe("success");
+
+      webhooksDao.delete(good.id);
+      const onlyBad = await runJob(job, {
+        transport: transport([{ id: "1", userPrincipalName: "u@x", status: { errorCode: 1 } }]),
+        canSendEmail: true,
+        dispatchWebhooks: liveDispatch,
+      });
+      expect(onlyBad.status).toBe("suppressed");
+      expect(onlyBad.webhookDelivered).toBe(false);
+      expect(onlyBad.webhookError).toContain("Vault decryption failed");
+    } finally {
+      webhooksDao.delete(good.id);
+      webhooksDao.delete(bad.id);
+      for (const r of prevEnabled) webhooksDao.update(r.id, { enabled: true });
+    }
+  });
+
+  test("a run that sends email does not call webhooks", async () => {
+    const intg = integrationsDao.upsert("m365", { status: "connected" });
+    const wh = webhooksDao.create({ integrationId: intg.id, name: "not-for-email", url: "https://x/email" });
+    const job = jobsDao.create({
+      name: "wh email job",
+      reportType: "sign-in-anomalies",
+      scheduleType: "preset",
+      schedulePreset: "daily",
+      conditionalRules: { mode: "always" },
+    });
+    alertsDao.create({
+      name: "wh email alert",
+      covers: { all: false, kinds: [], ids: { report: [job.id], automation: [], investigation: [] } },
+      userIds: [],
+      emails: ["admin@contoso.com"],
+      when: "every_run",
+    });
+    let dispatched = false;
+    const sent: unknown[] = [];
+    try {
+      const exec = await runJob(job, {
+        transport: transport([{ id: "1", userPrincipalName: "u@x", status: { errorCode: 1 } }]),
+        email: { send: async (m) => void sent.push(m) },
+        canSendEmail: true,
+        dispatchWebhooks: async () => {
+          dispatched = true;
+          return [];
+        },
+      });
+      expect(exec.emailSent).toBe(true);
+      expect(sent).toHaveLength(1);
+      expect(dispatched).toBe(false);
+      expect(exec.webhookDelivered).toBe(false);
+    } finally {
+      webhooksDao.delete(wh.id);
+    }
+  });
+});
+
+describe("webhook delivery details", () => {
+  const payload: WebhookPayload = {
+    executionId: "e", jobId: "j", jobName: "n", suppressionReason: "r",
+    timestamp: "t", recordsProcessed: 0, baselineSnapshot: null, metadata: {}, fullHtml: "<p>report</p>",
+  };
+  const ok = () => new Response(null, { status: 200 });
+
+  test("sends the secret header only when a secret is set, and the HTML only when asked", async () => {
+    const seen = new Map<string, { headers: Headers; body: Record<string, unknown> }>();
+    await dispatchWebhooks(
+      [
+        { id: "signed", name: "signed", url: "https://x/signed", secret: "s3cret", enabled: true, includeFullHtml: true },
+        { id: "plain", name: "plain", url: "https://x/plain", secret: null, enabled: true, includeFullHtml: false },
+      ],
+      payload,
+      {
+        sleep: async () => {},
+        lookup: async () => ["52.1.2.3"],
+        fetchImpl: async (url, init) => {
+          seen.set(String(url), { headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) });
+          return ok();
+        },
+      },
+    );
+    const signed = seen.get("https://52.1.2.3/signed")!;
+    const plain = seen.get("https://52.1.2.3/plain")!;
+    expect(signed.headers.get("x-argus-secret")).toBe("s3cret");
+    expect(signed.headers.get("content-type")).toBe("application/json");
+    expect(signed.body.fullHtml).toBe("<p>report</p>");
+    expect(signed.body).toMatchObject({ executionId: "e", jobName: "n", suppressionReason: "r" });
+    expect(plain.headers.has("x-argus-secret")).toBe(false);
+    expect("fullHtml" in plain.body).toBe(false);
+    expect(plain.body).toMatchObject({ executionId: "e", jobName: "n" });
+  });
+
+  test("disabled webhooks are not called and not offered for sending", async () => {
+    const called: string[] = [];
+    const results = await dispatchWebhooks(
+      [{ id: "off", name: "off", url: "https://x/off", enabled: false, includeFullHtml: false }],
+      payload,
+      { sleep: async () => {}, lookup: async () => ["52.1.2.3"], fetchImpl: async (url) => (called.push(String(url)), ok()) },
+    );
+    expect(results).toEqual([]);
+    expect(called).toEqual([]);
+
+    const intg = integrationsDao.upsert("m365", { status: "connected" });
+    const wh = webhooksDao.create({ integrationId: intg.id, name: "paused", url: "https://x/paused", enabled: false });
+    try {
+      expect(webhooksDao.enabledTargets().some((t) => t.id === wh.id)).toBe(false);
+    } finally {
+      webhooksDao.delete(wh.id);
+    }
+  });
+
+  test("a webhook that never answers times out on each attempt and fails", async () => {
+    let attempts = 0;
+    const started = Date.now();
+    const [result] = await dispatchWebhooks(
+      [{ id: "slow", name: "slow", url: "https://x/slow", enabled: true, includeFullHtml: false }],
+      payload,
+      {
+        timeoutMs: 20,
+        sleep: async () => {},
+        lookup: async () => ["52.1.2.3"],
+        fetchImpl: (_url, init) => {
+          attempts++;
+          return new Promise<Response>((resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+            // Without the timeout this answers late, so the test fails instead of hanging.
+            setTimeout(() => resolve(ok()), 2_000);
+          });
+        },
+      },
+    );
+    expect(result.status).toBe("failed");
+    expect(attempts).toBe(3);
+    expect(Date.now() - started).toBeLessThan(1_500);
+  });
+});
+
+describe("webhook routes", () => {
+  const req = (method: string, body?: unknown) =>
+    new Request("http://x", { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+  test("adding or changing a webhook to a private address is refused", async () => {
+    integrationsDao.upsert("microsoft365", {});
+    const ctx = { params: Promise.resolve({ provider: "microsoft365" }) };
+    const refused = await listRoute.POST(req("POST", { name: "Inside", url: "http://127.0.0.1:8180/api/vault" }), ctx);
+    expect(refused.status).toBe(400);
+    const listed = await (await listRoute.GET(new Request("http://x"), ctx)).text();
+    expect(listed).not.toContain("127.0.0.1");
+
+    const created = (await (await listRoute.POST(req("POST", { name: "Public", url: "https://93.184.216.34/hook" }), ctx)).json()).data;
+    const idCtx = { params: Promise.resolve({ provider: "microsoft365", id: created.id }) };
+    const moved = await itemRoute.PUT(req("PUT", { url: "http://169.254.169.254/latest/meta-data/" }), idCtx);
+    expect(moved.status).toBe(400);
+    expect(webhooksDao.findById(created.id)?.url).toBe("https://93.184.216.34/hook");
+    await itemRoute.DELETE(req("DELETE"), idCtx);
+  });
+
+  test("changing or removing an unknown webhook is a 404", async () => {
+    const idCtx = { params: Promise.resolve({ provider: "microsoft365", id: "missing" }) };
+    expect((await itemRoute.PUT(req("PUT", { enabled: false }), idCtx)).status).toBe(404);
+    expect((await itemRoute.DELETE(req("DELETE"), idCtx)).status).toBe(404);
   });
 });

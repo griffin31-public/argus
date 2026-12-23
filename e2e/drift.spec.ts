@@ -120,6 +120,15 @@ test.describe("Security Drift portal and triage UX", () => {
     const drawer = page.getByTestId("drift-detail-drawer");
     await expect(drawer).toBeVisible();
     await expect(page.getByTestId("drift-tech-box")).toHaveCount(0);
+    // The Griffin31 line stays hidden after its X, also after a reload.
+    await expect(page.getByTestId("griffin31-drift-line").getByRole("link")).toHaveAttribute("href", "https://www.griffin31.com/");
+    await page.getByTestId("griffin31-drift-line-hide").click();
+    await expect(page.getByTestId("griffin31-drift-line")).toHaveCount(0);
+    await page.reload();
+    await page.getByTestId("drift-item-row").click();
+    await expect(page.getByTestId("drift-tech-toggle")).toBeVisible();
+    await expect(page.getByTestId("griffin31-drift-line")).toHaveCount(0);
+
     await page.getByTestId("drift-tech-toggle").click();
     await expect(page.getByTestId("drift-tech-box")).toContainText("microsoft.entra.conditionalaccesspolicy");
 

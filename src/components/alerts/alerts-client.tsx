@@ -54,11 +54,10 @@ export function AlertsClient() {
   const [targets, setTargets] = useState<Record<AlertKind, AlertTargetItem[]> | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    const r = await call("/api/alerts");
+  const load = useCallback(() => call("/api/alerts").then((r) => {
     if (r.ok) setAlerts(r.data as Alert[]);
     else setLoadError(r.message ?? "Could not load alerts");
-  }, []);
+  }), []);
 
   useEffect(() => {
     void load();

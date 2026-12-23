@@ -89,6 +89,11 @@ export interface ReportSummary {
   count: number;
   /** Flat string variables injected into the template ({{key}}). */
   variables: Record<string, string | number>;
-  /** Optional structured rows for table rendering. */
+  /** Optional structured rows for table rendering (email, saved report, run page): at most 50. */
   rows?: Record<string, string | number>[];
+  /**
+   * Every row found, in the same order, set only when `rows` was cut to the table limit.
+   * Run history stores and compares these, so "new items" and the CSV cover all of them.
+   */
+  allRows?: Record<string, string | number>[];
 }

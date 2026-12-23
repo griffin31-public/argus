@@ -24,10 +24,6 @@ export function hasRole(actual: Role, required: Role): boolean {
   return RANK[actual] >= RANK[required];
 }
 
-export function isRole(v: unknown): v is Role {
-  return typeof v === "string" && (ROLES as readonly string[]).includes(v);
-}
-
 type Rule = { test: RegExp; methods?: readonly string[]; role: Role };
 
 const ANY_ID = "[^/]+";
@@ -45,7 +41,7 @@ const RULES: readonly Rule[] = [
   { test: /^\/api\/backup$/, role: "admin" },
   // Database snapshots hold every record (and the encrypted vault); remote storage keys.
   { test: /^\/api\/db-backups(\/|$)/, role: "admin" },
-  { test: new RegExp(`^/api/integrations/${ANY_ID}/(app|authorize|consent-url|cert|deploy|disconnect|grant|test|mail-scope)(/|$)`), role: "admin" },
+  { test: new RegExp(`^/api/integrations/${ANY_ID}/(app|audit|authorize|consent-url|cert|deploy|disconnect|grant|test|mail-scope|mailboxes)(/|$)`), role: "admin" },
   // A webhook's URL (Teams, Slack) is itself a credential.
   { test: new RegExp(`^/api/integrations/${ANY_ID}/webhooks(/|$)`), role: "admin" },
   { test: /^\/api\/onboarding\//, role: "admin" },

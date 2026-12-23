@@ -115,10 +115,6 @@ export const agentRunsDao = {
       .all();
   },
 
-  recent(limit = 50): AgentRunSummary[] {
-    return getDb().select(summaryCols).from(agentRuns).orderBy(desc(agentRuns.startedAt)).limit(limit).all();
-  },
-
   /** Latest run per agent (for the agents list). */
   latestByAgentIds(agentIds: string[]): Map<string, AgentRunSummary> {
     const out = new Map<string, AgentRunSummary>();

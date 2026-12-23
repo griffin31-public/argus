@@ -1,10 +1,12 @@
 # Installing Argus
 
-Argus runs in Docker, built from this repository on your server, or directly from source with Bun. There is no prebuilt image to pull.
+Argus runs in Docker from a signed release image, or directly from source with Bun. The installer checks the signature before it downloads or starts the image.
 
 ## Requirements
 
-For the standard installer use Linux, Bash, Git, curl, jq 1.6+, OpenSSL, Docker with Compose v2, and [Bun](https://bun.sh) (tested with 1.4.0). Allow at least 2 GB free RAM for the build. The host resolver uses only Bun built-ins and repository code. A local build still needs the base image and build dependencies. No published Argus image is required.
+For the standard installer use Linux, Bash, Git, curl, jq 1.6+, OpenSSL, Docker with Compose v2, and [Bun](https://bun.sh) (tested with 1.4.0). Intel/AMD and ARM 64-bit servers are supported. The host resolver uses only Bun built-ins and repository code. Building from source instead needs at least 2 GB free RAM.
+
+The server needs outbound HTTPS to `github.com`, `api.github.com`, `ghcr.io`, `pkg-containers.githubusercontent.com` (image downloads) and `tuf-repo-cdn.sigstore.dev` (the public keys behind the signatures). Behind a proxy, set `HTTPS_PROXY` for the installer and configure Docker's own proxy for the download. The signature is checked inside a container, so a proxy on `127.0.0.1` doesn't work: use an address containers can reach.
 
 ## Install
 
@@ -32,9 +34,34 @@ bun --no-env-file scripts/updater/resolve.ts | jq -e --arg t "$TAG" --arg s "$SH
 
 This verifies the published record, peeled tag, ancestry and package before running release code. The resolver confirms the highest published stable version and commit. If it changed or GitHub is unavailable, stop and review again. A hash check does not authenticate a compromised upstream.
 
-`./install.sh` prepares `.env`, private key and password files, `data` and `backups`, builds locally, starts the selected services and waits for health. For two installs, set distinct `COMPOSE_PROJECT_NAME` and `PORT` in each checkout's `.env` **before** starting. Set `ARGUS_PROCESS_ROLE=web` for the separate worker. `./install.sh --no-start` prepares files only. `./install.sh --edge` is development-only: it builds the checked-out source without release verification. Never use it to upgrade data.
+`./install.sh` prepares `.env`, private key and password files, `data` and `backups`, checks the signature of the release image, downloads it, starts the selected services and waits for health. For two installs, set distinct `COMPOSE_PROJECT_NAME` and `PORT` in each checkout's `.env` **before** starting. Set `ARGUS_PROCESS_ROLE=web` for the separate worker. `./install.sh --no-start` prepares files only. `./install.sh --edge` is development-only: it builds the checked-out source without release or signature verification. Never use it to upgrade data.
 
-Manual Compose on a **new** empty checkout only, after verifying source as above. This is not a managed install:
+If the signature can't be checked, for any reason, nothing is installed. There is no automatic fallback to a local build.
+
+### Check an image yourself
+
+Every release image is signed by this repository's release workflow through [Sigstore](https://www.sigstore.dev/). The signature names the release tag and the source commit. With `TAG` and `SHA` set as above and [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3:
+
+```bash
+cosign verify-attestation --type slsaprovenance1 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity "https://github.com/griffin31-public/argus/.github/workflows/release.yml@refs/tags/$TAG" \
+  --certificate-github-workflow-sha "$SHA" \
+  "ghcr.io/griffin31-public/argus:$TAG" >/dev/null
+```
+
+With the GitHub CLI, signed in to GitHub:
+
+```bash
+gh attestation verify "oci://ghcr.io/griffin31-public/argus:$TAG" --repo griffin31-public/argus \
+  --signer-workflow griffin31-public/argus/.github/workflows/release.yml --source-ref "refs/tags/$TAG" --source-digest "$SHA"
+```
+
+A signature proves which source and workflow an image came from. It does not prove the code is free of bugs, and it does not watch files already on your disk. Images published before signing started (`0.6.3` and other old tags) are unsigned, and the installer refuses them.
+
+### Manual Compose
+
+On a **new** empty checkout only, after verifying source as above. This builds from source and is not a managed install:
 
 ```bash
 cp .env.example .env
@@ -91,15 +118,17 @@ before changing any service. The `registration` blocker alone means the optional
 
 ### Managed updates
 
-`./install.sh update` checks the same GitHub Releases and upgrade notes as the portal. It requires the exact starting version and target in the **target commit's** `release/upgrade-paths.json` for `stock-bind-v2`. The initial list is empty. Seeing an update is not approval to install it. A missing manifest, unsupported layout, incomplete comparison or unverified key is a stop, not permission to use a floating branch.
+`./install.sh update` checks the same GitHub Releases and upgrade notes as the portal. It requires the exact starting version and target in the **target commit's** `release/upgrade-paths.json` for `stock-bind-v2`. From any version that isn't listed there, use the manual bridge below. Seeing an update is not approval to install it. A missing manifest, unsupported layout, incomplete comparison or unverified key is a stop, not permission to use a floating branch.
 
 The built-in host path is intentionally narrow: local Docker on Linux, checkout owner and container uid 1000, readable Docker storage capacity, Git, Bun, jq, tar, coreutils and `flock`. Use a clean dedicated release checkout, unmodified stock mounts, non-symlink paths, a private `backups` directory, and `secrets/argus_master_key`. The updater checks the vault against that key; an empty vault without independent key evidence needs a manual upgrade. A separate operator backup is still required.
 
-For a qualified route the host resolves source, checks out no code before approval, builds an isolated archive, drains work, stops the selected services and takes a verified SQLite snapshot. It checks the replacement's identity, migration ledger, vault and health under a maintenance hold. A failure after reopening is **not** an invitation to restore stale data. Investigate it before allowing another change.
+For a qualified route the host resolves source, checks out no code before approval, checks the signature of the release image and downloads it, drains work, stops the selected services and takes a verified SQLite snapshot. It checks the replacement's identity, migration ledger, vault and health under a maintenance hold. A failure after reopening is **not** an invitation to restore stale data. Investigate it before allowing another change.
 
 **Portal, optional:** on a systemd host `./install.sh updater on` installs a project-specific watcher. `./install.sh updater status` reports its state and `./install.sh updater off` disables it. The portal records a single approval for the source and target commits, tag and reviewed notes. Requests expire after ten minutes. Run `doctor` to check actual registration and activity; the portal cannot see the host's service manager. Never edit a pending request to change its target.
 
-**Rollback:** `./install.sh rollback` is interactive. Confirm the previous image and database pair in `.argus-state/previous.json`, retain an independent copy of current writes and verify compatibility first. Restoring that snapshot discards later changes; `--yes` cannot consent to this. If a stop, restore or health check fails, inspect the private `.argus-state/<id>/phase.json`, matching backup receipt and any `data/.recovery-*/swap.json`. Keep writers stopped and retain every file set. Never clear a maintenance directory to force startup or mix one database with another's WAL.
+An image that is unsigned, changed, or signed for another version or commit stops the update before Argus is touched. So does a registry or Sigstore that can't be reached. The updater that is already installed does this check, so it applies to updates that start from a version with signed images.
+
+**Rollback:** `./install.sh rollback` is interactive. It uses the previous image already on the server and downloads nothing. Confirm the previous image and database pair in `.argus-state/previous.json`, retain an independent copy of current writes and verify compatibility first. Restoring that snapshot discards later changes; `--yes` cannot consent to this. If a stop, restore or health check fails, inspect the private `.argus-state/<id>/phase.json`, matching backup receipt and any `data/.recovery-*/swap.json`. Keep writers stopped and retain every file set. Never clear a maintenance directory to force startup or mix one database with another's WAL.
 
 During a restore the updater first copies the original database and its sidecars into a private recovery directory. It asks SQLite to checkpoint any committed WAL frames before replacing the live file with a single rename. An interruption leaves the hold in place. Keep the recovery copy, compare the live file with the recorded snapshot checksum and verify its integrity and key before deciding which code to start. Do not infer success from the presence of `swap.json` alone.
 

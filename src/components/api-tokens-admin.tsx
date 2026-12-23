@@ -59,11 +59,10 @@ export function ApiTokensAdmin() {
   const [created, setCreated] = useState<{ token: string; name: string } | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    const r = await call("/api/api-tokens");
+  const load = useCallback(() => call("/api/api-tokens").then((r) => {
     if (r.ok) setTokens(r.data as TokenRow[]);
     else setNotice({ tone: "error", text: r.message ?? "Could not load API tokens" });
-  }, []);
+  }), []);
 
   const isAdmin = me?.role === "admin";
   useEffect(() => {

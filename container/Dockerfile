@@ -9,7 +9,7 @@
 # tests/ never reach the image.
 #
 # Bun is pinned to the same version as CI (.bun-version), and the base image by
-# digest. Bump both together (Dependabot opens the PR for the image).
+# digest. Bump both together by hand: Dependabot cannot read an image from ARG.
 ARG BUN_IMAGE=oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
 
 # Both stages inherit the same Alpine security fixes. Fail the build if a
@@ -31,7 +31,7 @@ RUN bun install --frozen-lockfile
 # container/ only matters to the runtime stage: excluding it keeps this build
 # cached when the entrypoint or healthcheck changes.
 COPY --exclude=container . .
-RUN bun run build && rm -rf .next/cache
+RUN bun run build && rm -rf .next/cache .next/types .next/trace .next/trace-build .next/diagnostics
 
 FROM patched AS runtime
 LABEL org.opencontainers.image.title="Argus" \
@@ -56,38 +56,39 @@ ENV NODE_ENV=production \
     ARGUS_CONTAINER_NAME=argus \
     NEXT_TELEMETRY_DISABLED=1
 
-COPY package.json bun.lock ./
-# next lists @playwright/test as an optional peer, which bun installs even with
-# --production; the app never uses it.
-RUN bun install --frozen-lockfile --production \
-  && rm -rf node_modules/@playwright node_modules/playwright node_modules/playwright-core \
-     /root/.bun/install/cache
+COPY --chmod=go=rX package.json bun.lock ./
+# Leave out what only a build needs or nobody uses. Optional: the Next.js compiler
+# and image resizing (sharp), each in a musl and a glibc copy. Peer: types and
+# Playwright. The .map files only help when debugging other people's packages.
+# CI fails when the image grows past its size limit (.github/workflows/ci.yml).
+RUN bun install --frozen-lockfile --omit=dev --omit=optional --omit=peer \
+  && find node_modules -name '*.map' -delete \
+  && rm -rf /root/.bun/install/cache
 
 # Only what runs: the build output, plus the TypeScript the container scripts run
-# directly with Bun (migrate, seed, container-start, auth:*, db:backup), the
-# migrations, and the report plugin manifests/fixtures read from disk.
+# directly with Bun (migrate, seed, container-start, worker, auth:*, db:backup), the
+# migrations, and the report plugin manifests/fixtures read from disk. A new script
+# that must run in the container is added to the list below.
+# --chmod: the installed updater extracts with umask 077. Code stays root-owned but
+# readable by the runtime user, nested directories included. A separate chmod step
+# would store every file twice.
 COPY --from=build /app/.next ./.next
-COPY public ./public
-COPY tsconfig.json next.config.mjs ./
-COPY drizzle ./drizzle
-COPY examples ./examples
-COPY community-reports ./community-reports
-COPY reports ./reports
-COPY automations ./automations
-COPY drift-packs ./drift-packs
-COPY scripts ./scripts
-COPY src ./src
+COPY --chmod=go=rX public ./public
+COPY --chmod=go=rX tsconfig.json next.config.mjs ./
+COPY --chmod=go=rX drizzle ./drizzle
+COPY --chmod=go=rX community-reports ./community-reports
+COPY --chmod=go=rX reports ./reports
+COPY --chmod=go=rX automations ./automations
+COPY --chmod=go=rX drift-packs ./drift-packs
+COPY --chmod=go=rX scripts/access-key.ts scripts/container-start.ts scripts/db-backup.ts \
+     scripts/reset-password.ts scripts/worker.ts ./scripts/
+COPY --chmod=go=rX src ./src
 COPY --chmod=0755 container/entrypoint.sh /usr/local/bin/argus-entrypoint
-COPY container/healthcheck.ts /usr/local/lib/argus/healthcheck.ts
+COPY --chmod=go=rX container/healthcheck.ts /usr/local/lib/argus/healthcheck.ts
 
 # /app stays root-owned and read-only to the app. Writable: the data and backup
 # folders and Next's cache dir (a tmpfs under read_only in docker-compose.yml).
-# The installed updater extracts with umask 077. Keep code root-owned but
-# readable by the runtime user, including nested directories and the probe.
-RUN chmod -R go=rX package.json bun.lock tsconfig.json next.config.mjs public drizzle \
-      examples community-reports reports automations drift-packs scripts src \
-      /usr/local/lib/argus/healthcheck.ts \
-  && mkdir -p /app/data /app/backups /app/.next/cache \
+RUN mkdir -p /app/data /app/backups /app/.next/cache \
   && chown 1000:1000 /app/data /app/backups /app/.next/cache
 
 # bun user (uid/gid 1000 in the oven/bun image), numeric so the host can resolve it.

@@ -112,7 +112,9 @@ export function ChangePasswordForm() {
               <button
                 type="button"
                 className="hover:text-fg"
-                onClick={() => void fetch("/api/auth/logout", { method: "POST" }).finally(() => window.location.assign("/login"))}
+                onClick={() => void fetch("/api/auth/logout", { method: "POST" }).finally(() => {
+                  window.location.assign(new URL("/login", window.location.origin));
+                })}
               >
                 Sign out
               </button>

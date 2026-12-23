@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeAll, afterAll } from "bun:test";
+import { describe, test, expect, beforeAll, afterAll, spyOn } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +16,7 @@ const { runMigrations } = await import("../src/db/migrate");
 const { closeDb, getRawDb } = await import("../src/db/client");
 const { usersDao } = await import("../src/db/dao/users");
 const { auditDao } = await import("../src/db/dao/audit");
+const { endedSessionsDao } = await import("../src/db/dao/ended-sessions");
 const accounts = await import("../src/services/auth/accounts");
 const { ensureFirstAdmin, resetFirstAdminState } = await import("../src/services/auth/first-admin");
 const setupRoute = await import("../src/app/api/auth/setup/route");
@@ -302,5 +303,24 @@ describe("account management", () => {
 
   test("a malformed session cookie is no session, not an error", () => {
     expect(readCookie(`${SESSION_COOKIE}=%`, SESSION_COOKIE)).toBeUndefined();
+  });
+
+  test("logout returns a structured 500 response instead of throwing on unexpected errors", async () => {
+    const login = await loginRoute.POST(post("/api/auth/login", { username: "admin", password: "recovered password 2" }));
+    const token = decodeURIComponent((login.headers.get("set-cookie") ?? "").split(";")[0]!.split("=")[1] ?? "");
+    const spy = spyOn(endedSessionsDao, "end").mockImplementation(() => {
+      throw new Error("database is locked");
+    });
+    try {
+      const res = await logoutRoute.POST(post("/api/auth/logout", {}, { cookie: `${SESSION_COOKIE}=${encodeURIComponent(token)}` }));
+      expect(res.status).toBe(500);
+      const body = await res.json();
+      expect(body).toEqual({
+        success: false,
+        error: { code: "InternalError", message: "An unexpected error occurred" },
+      });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

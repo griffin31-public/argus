@@ -36,7 +36,7 @@ One image, two processes, one SQLite file.
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-- `docker-compose.yml` builds one image (`argus:local`) from the checkout and runs both services from it
+- `docker-compose.yml` runs both services from one local image name (`argus-<project>:local`)
   (`argus-worker` behind the `worker` profile). The web container applies migrations on start; the
   worker starts after the web container is healthy.
 - `ARGUS_PROCESS_ROLE=all` (the default) runs the scheduler and worker inside the
@@ -147,8 +147,8 @@ Linux capabilities. Details in [SECURITY.md](./SECURITY.md).
 
 ## Deployment
 
-- No prebuilt image: `docker compose up -d --build` builds from a checked-out release tag (`v*`) or
-  `main`. Data lives in host folders (`./data`, `./backups`), not Docker volumes.
+- `./install.sh` checks and downloads the signed release image and gives it the local name Compose uses.
+  `docker compose up -d --build` builds the checkout instead. Data lives in host folders (`./data`, `./backups`), not Docker volumes.
 - Install and upgrade: [INSTALL.md](../../INSTALL.md). Backup and restore: [BACKUPS.md](../04-Guides/BACKUPS.md).
 - Scaling with a separate worker container: [ADVANCED.md](../04-Guides/ADVANCED.md#scaling-with-a-separate-worker-container).
 - First run: open `https://<host>:8100`, sign in as the admin from `ARGUS_ADMIN_PASSWORD` (or the

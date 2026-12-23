@@ -93,8 +93,11 @@ export function RunConsole({ logs }: { logs: Array<{ id: string; timestamp: stri
   );
 }
 
-/** First `max` rows as a plain table; columns from the first row. */
-export function RowsTable({ rows, total }: { rows: Array<Record<string, string | number>>; total: number }) {
+/**
+ * First `max` rows as a plain table; columns from the first row.
+ * `partial`: only the first rows of this run were kept, so the CSV has no more either (`storedPartOfRows`).
+ */
+export function RowsTable({ rows, total, partial = false }: { rows: Array<Record<string, string | number>>; total: number; partial?: boolean }) {
   if (rows.length === 0) return null;
   const cols = Object.keys(rows[0]);
   return (
@@ -117,7 +120,13 @@ export function RowsTable({ rows, total }: { rows: Array<Record<string, string |
           ))}
         </tbody>
       </table>
-      {total > rows.length && <p className="mt-2 text-xs text-fg-muted">Showing {rows.length} of {total}. Download the CSV for all rows.</p>}
+      {partial ? (
+        <p className="mt-2 text-xs text-fg-muted" data-testid="rows-partial">
+          Argus kept only the first {rows.length} rows of this run, and the CSV has the same rows. Run the report again to get all of them.
+        </p>
+      ) : (
+        total > rows.length && <p className="mt-2 text-xs text-fg-muted">Showing {rows.length} of {total}. Download the CSV for all rows.</p>
+      )}
     </div>
   );
 }

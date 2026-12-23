@@ -53,7 +53,7 @@ const STEPS: { title: (v: UpdateView) => string; hint: (v: UpdateView) => string
     title: (v) => `Download ${v.check?.last?.latestVersion ?? "the latest release"}`,
     hint: () => "From GitHub Releases. Your settings and secrets stay as they are.",
   },
-  { title: () => "Build the new version", hint: () => "Argus keeps running while it builds." },
+  { title: () => "Download the new version", hint: () => "Checks its signature first. Argus keeps running." },
   { title: () => "Stop Argus and back up the database", hint: () => "Argus is offline from here, for about a minute." },
   {
     title: () => "Start the new version",
@@ -526,7 +526,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
         <>
           {available && view.canUpdate && (
             <p className="text-[13px] text-fg-muted">
-              Builds while Argus runs and backs up the database ({migrationSummary}). If recovery cannot be verified, service stays paused for manual inspection.
+              Checks the signature and downloads while Argus runs, then backs up the database ({migrationSummary}). If recovery cannot be verified, service stays paused for manual inspection.
             </p>
           )}
 

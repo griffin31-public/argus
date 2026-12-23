@@ -25,7 +25,7 @@ bun run dev:isolated    # isolated dev → http://localhost:8101 (./data/argus-d
 
 ### Docker (manual Compose)
 
-There is no prebuilt image: `docker-compose.yml` builds `argus-<project>:local` from `container/Dockerfile` in the checkout. Data goes to the host folders `./data` and `./backups`, and the master key to `./secrets/argus_master_key` (a Compose secret). [container/README.md](../../container/README.md) explains each file and how to run the image without Compose.
+`./install.sh` downloads a signed release image. Compose on its own never pulls: `docker compose up --build` builds `argus-<project>:local` from `container/Dockerfile` in the checkout. Data goes to the host folders `./data` and `./backups`, and the master key to `./secrets/argus_master_key` (a Compose secret). [container/README.md](../../container/README.md) explains each file and how to run the image without Compose.
 
 ```bash
 cp .env.example .env
@@ -177,7 +177,7 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 | Permissions still missing after "Grant admin consent" | That button only consents already-declared permissions. Use **Authorize** or the **One-time setup** script, which declare them first. |
 | Auth fails (not permissions) | Check Tenant ID, Client ID, and Client Secret **Value** (not the secret ID) and expiry. |
 | Email not sending | Confirm the sender mailbox exists in Microsoft 365 and `Mail.Send` is granted. **Test Connection** shows the active sender address. |
-| Security or Conditional Access report returns 403 | `SecurityAlert.Read.All`, `Policy.Read.ConditionalAccess`, or `CustomSecAttributeAuditLogs.Read.All` is not granted yet. Click **Authorize** once and **Re-validate**. |
+| Security or Conditional Access report returns 403 | `SecurityAlert.Read.All`, `Policy.Read.All`, or `CustomSecAttributeAuditLogs.Read.All` is not granted yet. Click **Authorize** once and **Re-validate**. |
 
 ---
 

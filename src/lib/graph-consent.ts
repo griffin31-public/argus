@@ -36,6 +36,48 @@ export function parseAdminConsentReturn(params: URLSearchParams): AdminConsentRe
   return { status: "none" };
 }
 
+/** What the consent banner says after Microsoft sends the admin back. */
+export interface ConsentOutcome {
+  ok: boolean;
+  text: string;
+  /** Test the permissions again: something was granted. */
+  recheck: boolean;
+  /** Came back from the admin consent page, so the one-click grant can run. */
+  adminConsent: boolean;
+}
+
+/** Result of "Authorize": from the popup's message, or from the page's query string. */
+export function authorizeOutcome(r: { authorized?: string | null; partial?: string | null; reason?: string | null }): ConsentOutcome {
+  if (r.authorized !== "ok") {
+    return { ok: false, text: `Authorize failed: ${r.reason ?? "unknown error"}`, recheck: false, adminConsent: false };
+  }
+  return {
+    ok: !r.partial,
+    text: r.partial
+      ? `Authorized, but still missing: ${r.partial}.`
+      : "Authorized — permissions appended + granted. Re-testing…",
+    recheck: true,
+    adminConsent: false,
+  };
+}
+
+/** Outcome in this page's query string (sign-in without a popup), or null on a normal visit. */
+export function consentReturnOutcome(params: URLSearchParams): ConsentOutcome | null {
+  const authorized = params.get("authorized");
+  if (authorized) return authorizeOutcome({ authorized, partial: params.get("partial"), reason: params.get("reason") });
+  const ret = parseAdminConsentReturn(params);
+  if (ret.status === "none") return null;
+  if (ret.status === "error") {
+    return { ok: false, text: `Admin consent failed: ${ret.errorDescription ?? ret.error}`, recheck: false, adminConsent: false };
+  }
+  return {
+    ok: true,
+    text: `Admin consent authorized${ret.tenant ? ` for tenant ${ret.tenant}` : ""}. Re-testing…`,
+    recheck: true,
+    adminConsent: true,
+  };
+}
+
 /** Whether both bootstrap scopes are present in the granted set, so D2 can run. */
 export function hasBootstrapScopes(granted: string[]): boolean {
   const g = new Set(granted);

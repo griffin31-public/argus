@@ -17,7 +17,7 @@ test("verify before traffic, never restore on a post-open failure", async () => 
     "preflight",
     "prepare",
     "approve",
-    "build",
+    "image",
     "revalidate",
     "hold",
     "drain",
@@ -37,7 +37,7 @@ test("verify before traffic, never restore on a post-open failure", async () => 
   }
 });
 test("unverified targets, drain and stop failures cannot reach database replacement", async () => {
-  for (const step of ["preflight", "prepare", "approve", "build", "revalidate", "hold", "drain", "stop"]) {
+  for (const step of ["preflight", "prepare", "approve", "image", "revalidate", "hold", "drain", "stop"]) {
     const { events, result } = await exercise([step]);
     expect(events).not.toContain("snapshot");
     expect(events).not.toContain("restore");

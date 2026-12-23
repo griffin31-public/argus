@@ -27,7 +27,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version-file: .bun-version
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -53,10 +53,13 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version-file: .bun-version
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
+
+      - name: Generate Next.js route types
+        run: bun run next typegen
 
       - name: Typecheck
         run: bun run typecheck
@@ -89,7 +92,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version-file: .bun-version
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -154,6 +157,15 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # The compressed size, about what a server downloads. If a new package needs the
+      # room, raise the limit on purpose. Otherwise find what came in with it.
+      - name: Check image size
+        run: |
+          limit_mb=120
+          size=$(docker save argus-ci:local | gzip | wc -c)
+          echo "Image: $((size / 1000000)) MB compressed, limit $limit_mb MB"
+          [ "$size" -le $((limit_mb * 1000000)) ] || { echo "::error::The image is over $limit_mb MB compressed"; exit 1; }
+
       - name: Scan image (warning only)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -189,10 +201,28 @@ jobs:
           echo "Container failed to become healthy" >&2
           exit 1
 
+      # The commands the docs tell people to run in the container.
+      - name: Run the backup and password reset commands
+        run: |
+          docker compose exec -T argus bun run db:backup
+          docker compose exec -T argus bun run db:backup --list
+          docker compose exec -T argus bun run auth:reset-password admin >/dev/null
+
+      # The same image and data as two containers: the web part and the separate worker.
+      - name: Boot web and worker containers and check them together
+        run: |
+          docker compose down
+          ARGUS_PROCESS_ROLE=web docker compose --profile worker up -d --no-build --wait --wait-timeout 180
+          curl -fsSk https://localhost:8100/api/health | grep -q '"status":"healthy"'
+          docker compose cp argus:/app/data/tls/cert.pem /tmp/argus-cert.pem
+          ARGUS_SMOKE_CACERT=/tmp/argus-cert.pem \
+          ARGUS_ACCESS_KEY="$(docker compose exec -T argus bun run --silent auth:access-key)" \
+            bash scripts/smoke-worker.sh https://localhost:8100
+
       - name: Container logs on failure
         if: failure()
-        run: docker compose logs || true
+        run: docker compose --profile worker logs || true
 
       - name: Cleanup container
         if: always()
-        run: docker compose down || true
+        run: docker compose --profile worker down || true

@@ -6,9 +6,11 @@ import { isAlreadyAssignedError } from "@/lib/graph-consent";
 import { vaultService } from "@/services/vault/vault";
 import { integrationsDao } from "@/db/dao/integrations";
 import { auditDao } from "@/db/dao/audit";
+import { buildTokenError } from "./auth";
 import { signClientAssertion } from "./cert";
 import {
   graphErrorMessage,
+  isGraphNextLink,
   requestIdFromError,
   retryAfterMsFromError,
   type GraphPage,
@@ -192,17 +194,7 @@ export function createEntraAppClient(
             body: new URLSearchParams(params),
           });
           if (!res.ok) {
-            const body = (await res.json().catch(() => null)) as {
-              error_description?: string;
-              correlation_id?: string;
-            } | null;
-            const firstLine = body?.error_description?.split(/\r?\n/)[0]?.trim();
-            throw new GraphApiError(
-              firstLine
-                ? `${profile.label} Entra token request failed (${res.status}): ${firstLine}`
-                : `${profile.label} token endpoint returned ${res.status}`,
-              { graphStatus: res.status, requestId: body?.correlation_id },
-            );
+            throw await buildTokenError(res, profile.label);
           }
           return (await res.json()) as { access_token: string; expires_in: number };
         },
@@ -300,6 +292,9 @@ export function createEntraAppClient(
         });
         if (res.value?.length) value.push(...res.value);
         nextUrl = res["@odata.nextLink"];
+        if (nextUrl && !isGraphNextLink(nextUrl)) {
+          throw new GraphApiError(`Refusing to follow a paging link outside Microsoft Graph for ${path}`);
+        }
         pages++;
       }
 

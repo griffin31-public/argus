@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Argus installer: builds and starts Argus with Docker Compose, and updates it.
+# Argus installer: starts the signed release image with Docker Compose, and updates it.
 #   ./install.sh                  set up and start      -> https://localhost:8100
 #   ./install.sh --no-start       only create .env, the secret files and the folders
+#   ./install.sh --edge           build this checkout instead (development only, no signature check)
 #   ./install.sh update [--yes]     update to a verified stable release
 #   ./install.sh rollback         go back to the version before the last update
 #   ./install.sh updater on|off|status   let admins update from the portal (Linux with systemd)
@@ -62,7 +63,7 @@ case "${1:-}" in
     CMD=updater; UPDATER_ACTION="${2:-status}"
     case "$UPDATER_ACTION" in on|off|status) ;; *) die "Use: ./install.sh updater on|off|status" ;; esac
     ;;
-  -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) die "Unknown option '$1'. See ./install.sh --help" ;;
 esac
 
@@ -168,6 +169,13 @@ setup() {
   fi
 }
 
+# The release image, only after its signature matches this tag and commit. Never falls back to a build.
+pull_image() {
+  say "Checking the signature of $VERIFIED_TAG and downloading it."
+  bun --no-env-file scripts/updater/image.ts pull "$VERIFIED_TAG" "$(git rev-parse HEAD)" "$IMAGE" >/dev/null ||
+    die "Argus was not started. To build from source instead, see INSTALL.md."
+}
+
 build_image() {
   if command -v git >/dev/null 2>&1 && git rev-parse --verify HEAD >/dev/null 2>&1; then
     local ctx rc=0
@@ -194,9 +202,13 @@ install_and_start() {
   fresh_instance
   setup
   if [[ $START == 0 ]]; then say "Prepared. Run ./install.sh to verify and start."; return; fi
-  export_build_info
-  if [[ $EDGE == 1 ]]; then export ARGUS_BRANCH=edge; else export ARGUS_VERSION="$VERIFIED_TAG"; fi
-  build_image
+  if [[ $EDGE == 1 ]]; then
+    export_build_info
+    export ARGUS_BRANCH=edge
+    build_image
+  else
+    pull_image
+  fi
   compose up -d --no-build --pull never "${SERVICES[@]}"
   wait_healthy || die "A selected Argus service did not become healthy."
 

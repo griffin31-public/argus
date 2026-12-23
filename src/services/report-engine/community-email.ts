@@ -131,6 +131,7 @@ function cardHtml(row: Record<string, string | number>, layout: RowLayout, timez
 }
 
 export interface CommunityBodyInput {
+  firstRunPreview?: boolean;
   report: CommunityEmail;
   count: number;
   totalCount?: number;
@@ -152,9 +153,12 @@ export function communityBody(input: CommunityBodyInput): string {
       : `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="width:100%;border-collapse:collapse;margin:0 0 16px">${rows
           .map((r) => cardHtml(r, layout, input.timezone))
           .join("\n")}</table>`;
+  const total = input.firstRunPreview
+    ? p("font-size:14px;margin:0 0 12px", `Total matches: ${escapeHtml(input.count)}`)
+    : "";
   const more =
     typeof input.totalCount === "number" && input.totalCount > rows.length
-      ? p("font-size:12px;line-height:1.5;color:#64748b;margin:0", `Showing ${escapeHtml(rows.length)} of ${escapeHtml(input.totalCount)}. The full list is in the run in Argus.`)
+      ? p("font-size:12px;line-height:1.5;color:#64748b;margin:0", `Showing ${escapeHtml(rows.length)} of ${escapeHtml(input.totalCount)}.${input.firstRunPreview ? "" : " The full list is in the run in Argus."}`)
       : "";
   return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:680px;margin:0 auto"><tr><td style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:24px;font-family:${FONT};color:#1a202c">
 ${input.logo}
@@ -165,6 +169,6 @@ ${
     ? p("font-size:13px;color:#64748b;margin:0 0 18px", "Draft report: not in the Argus catalog yet.")
     : p("font-size:14px;margin:0 0 18px", `<a href="${escapeHtml(communityDocsUrl(input.report.id))}" style="color:#2563eb;text-decoration:underline;font-weight:600">Why it matters and what to do →</a>`)
 }
-${list}${more}
+${total}${list}${more}
 </td></tr></table>`;
 }

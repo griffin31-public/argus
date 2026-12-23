@@ -1,3 +1,4 @@
+import { canonicalOrigin } from "@/lib/request-origin";
 import { ARGUS_LOGO_PNG } from "./argus-logo";
 import { STARTER_MARKDOWN_TEMPLATE } from "@/lib/markdown-template";
 import { render, renderPlain, escapeHtml, type TemplateVars } from "./template";
@@ -43,6 +44,8 @@ export interface RenderInput {
   timezone?: string;
   /** Optional organization logo (PNG/JPEG/GIF data URL) shown next to the Argus logo. */
   organizationLogo?: string | null;
+  /** Where Argus is opened, saved by the web process. Used when ARGUS_PUBLIC_ORIGIN isn't set here (the separate worker). */
+  publicOrigin?: string | null;
   /** Set for community reports: their email has its own layout (see community-email.ts). */
   community?: CommunityEmail;
 }
@@ -164,17 +167,61 @@ function detailsTable(rows?: Record<string, string | number>[], totalCount?: num
   return `<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px"><table style="width:100%;border-collapse:collapse"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${truncatedNote}</div>`;
 }
 
+/** `id`, `skuId`, `servicePrincipalId`: an object ID, not a name. */
+const ID_COLUMN = /^(id|\w*[a-z]Id)$/;
+
 /** The details table with no colors of its own, styled by the Markdown email style. */
 function plainDetailsTable(rows?: Record<string, string | number>[], totalCount?: number): string {
   if (!rows || rows.length === 0) return detailsTable(rows, totalCount);
   const headers = [...new Set(rows.flatMap((r) => Object.keys(r)))];
   const head = headers.map((h) => `<th>${escapeHtml(humanizeHeader(h))}</th>`).join("");
-  const body = rows.map((r) => `<tr>${headers.map((h) => `<td>${escapeHtml(r[h] ?? "—")}</td>`).join("")}</tr>`).join("");
+  // On a phone (PHONE_CSS) a row is a short block: this column is its title, and the
+  // object IDs before it are left out. On a wider screen the classes do nothing.
+  const title = Math.max(0, headers.findIndex((h) => !ID_COLUMN.test(h)));
+  const cell = (r: Record<string, string | number>, h: string, i: number) => {
+    const value = r[h] ?? "—";
+    if (i === title) return `<td class="t">${escapeHtml(value)}</td>`;
+    if (i < title || value === "—" || value === "") return `<td class="e">${escapeHtml(value)}</td>`;
+    return `<td><span class="l" style="display:none;mso-hide:all">${escapeHtml(humanizeHeader(h))}: </span>${escapeHtml(value)}</td>`;
+  };
+  const body = rows.map((r) => `<tr>${headers.map((h, i) => cell(r, h, i)).join("")}</tr>`).join("");
   const more =
     typeof totalCount === "number" && totalCount > rows.length
       ? `<p>Showing ${escapeHtml(rows.length)} of ${escapeHtml(totalCount)} total items.</p>`
       : "";
-  return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${more}`;
+  return `<table class="rows"><thead><tr style="vertical-align:middle">${head}</tr></thead><tbody>${body}</tbody></table>${more}`;
+}
+
+/** Text styles go once on the row instead of on every cell, so a long email stays under Gmail's cut-off. */
+function rowRules(rules: Map<string, string>): Map<string, string> {
+  const decls = (rules.get("td") ?? "").split(";").map((d) => d.replace(/:\s+/, ":"));
+  const onRow = (d: string) => /^(color|font-size|line-height|font-family|vertical-align):/.test(d);
+  return new Map(rules)
+    .set("td", decls.filter((d) => !onRow(d)).join(";"))
+    .set("tr", [rules.get("tr"), ...decls.filter(onRow)].filter(Boolean).join(";"));
+}
+
+const FIRST_RUN_ROWS = 10;
+
+function emailRows(input: RenderInput) {
+  return input.isFirstRun ? input.rows?.slice(0, FIRST_RUN_ROWS) : input.rows;
+}
+
+/** Scheduled runs have no trusted request host. Never link a preview or guess the server. */
+function runReference(input: RenderInput) {
+  if (!input.isFirstRun || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(input.executionId)) return null;
+  const path = `/runs/${input.executionId}`;
+  const origin = process.env.ARGUS_PUBLIC_ORIGIN?.trim() || input.publicOrigin;
+  if (origin) {
+    try {
+      const url = canonicalOrigin(origin) + path;
+      return { text: `View run results: ${url}`, html: `<a href="${escapeHtml(url)}">View run results in Argus</a>` };
+    } catch {
+      // An invalid optional origin must not stop delivery.
+    }
+  }
+  const text = `Open this path on your Argus server: ${path}`;
+  return { text, html: escapeHtml(text) };
 }
 
 function detailsText(rows?: Record<string, string | number>[], totalCount?: number): string {
@@ -228,7 +275,8 @@ export function buildVars(input: RenderInput): TemplateVars {
     removedCount: rem,
     anomalyText,
     diffText,
-    detailsText: detailsText(input.rows, input.totalCount),
+    detailsText: detailsText(emailRows(input), input.isFirstRun ? input.totalCount ?? input.count : input.totalCount) +
+      (runReference(input)?.text ?? ""),
     timestamp: formatReportTimestamp(input.timezone),
   };
 }
@@ -258,12 +306,21 @@ export function buildRawFragments(input: RenderInput): Record<string, string> {
 export const TAGLINE = "Powered by caffeine and questionable life choices.";
 
 /** Render a report inside a light-safe HTML document wrapper using the built-in Markdown layout. */
-export function renderReport(input: RenderInput, templateHtml?: string): string {
+export function renderReport(original: RenderInput, templateHtml?: string, target: "email" | "stored" = "email"): string {
+  const preview = target === "email" && original.isFirstRun;
+  const input = preview
+    ? { ...original, rows: emailRows(original), totalCount: original.totalCount ?? original.count }
+    : original;
+  const reference = preview ? runReference(input) : null;
+  const footer = reference
+    ? `<p style="max-width:680px;margin:16px auto;font-family:Arial,sans-serif">${reference.html}</p>`
+    : "";
   const vars = buildVars(input);
   const raw = buildRawFragments(input);
   if (input.community && !templateHtml) {
     const body = communityBody({
       report: input.community,
+      firstRunPreview: preview,
       count: input.count,
       totalCount: input.totalCount,
       rows: input.rows,
@@ -271,7 +328,7 @@ export function renderReport(input: RenderInput, templateHtml?: string): string 
       logo: raw.logo,
       timezone: input.timezone,
     });
-    return wrapDocument(body);
+    return wrapDocument(body, footer);
   }
   const source = templateHtml ?? STARTER_MARKDOWN_TEMPLATE;
   // A Markdown template (front matter first) becomes themed HTML; {{tokens}} are filled in below.
@@ -281,20 +338,36 @@ export function renderReport(input: RenderInput, templateHtml?: string): string 
     // The email style (defaults plus any theme file) covers the Markdown and the details
     // table; the banners keep their own colors.
     const rules = loadEmailRules();
-    const styledRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), rules) };
+    const styledRaw = { ...raw, detailsTable: inlineTheme(plainDetailsTable(input.rows, input.totalCount), rowRules(rules)) };
     body = render(markdownToEmailHtml(markdown, rules), vars, styledRaw);
   } else {
     body = render(source, vars, raw);
   }
-  return wrapDocument(body);
+  return wrapDocument(body, footer);
 }
 
+/**
+ * Phones: a wide table makes mail apps shrink the whole email, so each row becomes a
+ * short block, one "Label: value" per line. Apps that drop <style> keep the table.
+ */
+const PHONE_CSS = `<style>
+@media only screen and (max-width:600px) {
+.rows, .rows tbody, .rows tr, .rows td { display: block !important; width: auto !important; }
+.rows thead { display: none !important; }
+.rows tr { padding: 12px 0 !important; border-bottom: 1px solid #e2e8f0 !important; }
+.rows td { padding: 2px 0 !important; border: 0 !important; font-size: 14px !important; line-height: 1.5 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
+.rows td.t { font-size: 15px !important; font-weight: 600 !important; }
+.rows td.e { display: none !important; }
+.rows .l { display: inline !important; color: #64748b !important; }
+}
+</style>`;
+
 /** The light-safe document around an email body, with the tagline under it. */
-function wrapDocument(body: string): string {
+function wrapDocument(body: string, footer: string): string {
   const taglineHtml = `<p style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:680px;margin:12px auto 0;text-align:center;font-size:11px;font-style:italic;color:#64748b">${escapeHtml(TAGLINE)}</p>`;
 
   if (/<\/body>/i.test(body)) {
-    return body.replace(/<\/body>/i, `${taglineHtml}\n</body>`);
+    return body.replace(/<\/body>/i, `${footer}${taglineHtml}\n</body>`);
   }
   return `<!DOCTYPE html>
 <html lang="en">
@@ -303,10 +376,11 @@ function wrapDocument(body: string): string {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="supported-color-schemes" content="light">
+${PHONE_CSS}
 </head>
-<body style="margin:0;padding:16px;background:#f8fafc;color:#1a202c">
+<body style="-webkit-text-size-adjust:100%;margin:0;padding:16px;background:#f8fafc;color:#1a202c">
 ${body}
-${taglineHtml}
+${footer}${taglineHtml}
 </body>
 </html>`;
 }
@@ -314,9 +388,4 @@ ${taglineHtml}
 /** Render a subject line with the same variable set (plain text — not escaped). */
 export function renderSubject(input: RenderInput, subjectTemplate?: string): string {
   return renderPlain(subjectTemplate ?? DEFAULT_SUBJECT, buildVars(input));
-}
-
-/** Render the plain-text body (text/plain alternative). */
-export function renderText(input: RenderInput, textTemplate?: string): string {
-  return `${renderPlain(textTemplate ?? DEFAULT_TEXT_TEMPLATE, buildVars(input))}\n\n${TAGLINE}`;
 }

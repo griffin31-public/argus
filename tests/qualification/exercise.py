@@ -124,7 +124,7 @@ def fault(kind):
                 phase = json.loads(Path("data/update/update-status.json").read_text())
                 if phase["state"] != "running":
                     raise RuntimeError(phase["message"])
-                if kind == "interrupt" and phase["message"] == "build":
+                if kind == "interrupt" and phase["message"] in ("build", "image"):
                     os.killpg(proc.pid, signal.SIGKILL)
                     assert proc.wait(timeout=10) == -signal.SIGKILL
                     return

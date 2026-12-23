@@ -38,6 +38,7 @@ Counts only: no names, addresses, IDs, domains or raw output from your tenant.
 A report is merged only when it meets every point.
 
 - [ ] It solves a real problem and names who receives it.
+- [ ] Findings name the exact setting or rule and show the expected and observed values. Inventory reports say which items are included and why.
 - [ ] The recipient knows what to do, and the report says when Argus stays silent.
 - [ ] No existing report already covers it.
 - [ ] The query reads only the fields the report shows, with permissions Argus already holds.

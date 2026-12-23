@@ -3,14 +3,13 @@ import { getDb, getRawDb } from "../client";
 import {
   executions,
   logs,
-  executionRows,
   type Execution,
   type NewExecution,
   type Log,
   type NewLog,
   type NewExecutionRow,
 } from "../schema";
-import { completeRunOnly } from "./execution-rows";
+import { completeRunOnly, executionRowsDao } from "./execution-rows";
 
 export type ExecutionSummary = Omit<Execution, "outputHtml">;
 
@@ -64,8 +63,10 @@ export const executionsDao = {
   ): Execution | undefined {
     return getDb().transaction((tx) => {
       if (logRows.length) tx.insert(logs).values(logRows).run();
-      if (snapshotRows.length) tx.insert(executionRows).values(snapshotRows).run();
-      return tx.update(executions).set(patch).where(eq(executions.id, id)).returning().get();
+      executionRowsDao.insertMany(snapshotRows, tx);
+      const updated = tx.update(executions).set(patch).where(eq(executions.id, id)).returning().get();
+      if (snapshotRows.length && updated) executionRowsDao.trimOlderRuns(updated.jobId);
+      return updated;
     });
   },
 
@@ -250,11 +251,6 @@ export const executionsDao = {
       if (updated) out.push(updated);
     }
     return out;
-  },
-
-  /** Most recent executions across all jobs (dashboard activity feed). */
-  recent(limit = 100): Execution[] {
-    return getDb().select().from(executions).orderBy(desc(executions.startedAt)).limit(limit).all();
   },
 };
 

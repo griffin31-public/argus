@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
-import { closeSync, openSync, readSync, writeSync, fstatSync } from "node:fs";
+import { closeSync, openSync, readSync, writeSync, fstatSync, renameSync, unlinkSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { getEnv } from "@/config/env";
 import { VaultError } from "@/lib/errors";
 
@@ -36,7 +37,11 @@ function copyThrough(src: number, dst: number, transform: (chunk: Buffer) => Buf
     if (n === 0) break;
     pos += n;
     const out = transform(buf.subarray(0, n));
-    if (out.length) writeSync(dst, out);
+    for (let offset = 0; offset < out.length;) {
+      const written = writeSync(dst, out, offset, out.length - offset);
+      if (!written) throw new VaultError("Incomplete backup write");
+      offset += written;
+    }
   }
 }
 
@@ -74,16 +79,28 @@ export function decryptFile(srcPath: string, dstPath: string, key: Buffer = back
     readSync(src, tag, 0, TAG_BYTES, size - TAG_BYTES);
     const decipher = createDecipheriv("aes-256-gcm", key, head.subarray(MAGIC.length));
     decipher.setAuthTag(tag);
-    const dst = openSync(dstPath, "w", 0o600);
+    // Keep the destination intact until the full backup has authenticated.
+    const temp = join(dirname(dstPath), `.argus-restore-${randomBytes(16).toString("hex")}.tmp`);
+    const dst = openSync(temp, "wx", 0o600);
     try {
-      copyThrough(src, dst, (c) => decipher.update(c), size - head.length - TAG_BYTES, head.length);
       try {
-        decipher.final();
-      } catch (err) {
-        throw new VaultError("Backup decryption failed — wrong master key or damaged file", { cause: err });
+        copyThrough(src, dst, (c) => decipher.update(c), size - head.length - TAG_BYTES, head.length);
+        try {
+          decipher.final();
+        } catch (err) {
+          throw new VaultError("Backup decryption failed — wrong master key or damaged file", { cause: err });
+        }
+      } finally {
+        closeSync(dst);
       }
-    } finally {
-      closeSync(dst);
+      renameSync(temp, dstPath);
+    } catch (err) {
+      try {
+        unlinkSync(temp);
+      } catch {
+        // Preserve the original restore error.
+      }
+      throw err;
     }
   } finally {
     closeSync(src);

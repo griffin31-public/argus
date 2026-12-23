@@ -1,7 +1,6 @@
 import type { AutomationDefinition } from "./types";
 import type { QuarantinedPlugin } from "@/plugins/declarative";
 import { loadYamlAutomations, type YamlAutomationEntry } from "@/plugins/yaml-automations";
-import { ValidationError } from "@/lib/errors";
 
 /** Catalog order of the built-in automations (`automations/*.yaml`). */
 export const BUILTIN_AUTOMATION_ORDER: readonly string[] = [
@@ -53,11 +52,6 @@ reloadAutomations();
 /** YAML automation files that failed to load (they fail `plugin:validate`). */
 export function getQuarantinedAutomations(): QuarantinedPlugin[] {
   return [...QUARANTINED];
-}
-
-/** Spec + file of a YAML automation. */
-export function getYamlAutomationEntry(id: string): YamlAutomationEntry | undefined {
-  return YAML_ENTRIES.get(id);
 }
 
 export interface AutomationSolutionPack {

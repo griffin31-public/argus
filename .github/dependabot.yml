@@ -1,48 +1,72 @@
-# Controlled monthly upgrades on dev.
-# Minor/patch updates are batched into 1 PR per ecosystem; major upgrades are
-# ignored here and done intentionally.
+# Controlled weekly upgrades on dev.
+# Minor/patch updates are batched into 1 PR per ecosystem. Each major version
+# gets its own PR, to verify locally.
 version: 2
 updates:
   - package-ecosystem: docker
     directory: /container
     target-branch: dev
     schedule:
-      interval: monthly
-    open-pull-requests-limit: 1
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: UTC
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(docker)"
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev
     schedule:
-      interval: monthly
-    open-pull-requests-limit: 1
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: UTC
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"
     groups:
       actions:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: bun
     directory: /
     target-branch: dev
     schedule:
-      interval: monthly
-    open-pull-requests-limit: 2
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: UTC
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    ignore:
+      # eslint-config-next and typescript-eslint need TypeScript below 6.1.
+      # Remove this once they support a newer version.
+      - dependency-name: "typescript"
+        versions: [">=6.1.0"]
     groups:
       bun-minor-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+      # Packages that only work on the same major version.
+      react-major:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+        update-types: ["major"]
+      next-major:
+        patterns: ["next", "eslint-config-next"]
+        update-types: ["major"]
+      ai-major:
+        patterns: ["ai", "@ai-sdk/*"]
+        update-types: ["major"]
+      tailwind-major:
+        patterns: ["tailwindcss", "@tailwindcss/*"]
+        update-types: ["major"]

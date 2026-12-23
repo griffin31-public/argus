@@ -14,7 +14,7 @@ import { isIncomplete, notReadByReason } from "@/plugins/yaml-reports";
 import { renderReport, renderSubject } from "@/services/report-engine/default-template";
 import { buildRenderInput, renderContext } from "@/services/report-engine/render-input";
 import { executionsDao } from "@/db/dao/executions";
-import { executionRowsDao, INCOMPLETE_RUN_MARK } from "@/db/dao/execution-rows";
+import { executionRowsDao, INCOMPLETE_RUN_MARK, ROWS_FOUND_MARK } from "@/db/dao/execution-rows";
 import { baselinesDao } from "@/db/dao/baselines";
 import { settingsDao } from "@/db/dao/settings";
 import { webhooksDao } from "@/db/dao/webhooks";
@@ -51,6 +51,8 @@ export interface ExecutorDeps {
   dispatchWebhooks?: (targets: WebhookTarget[], payload: import("@/services/dispatch/webhook").WebhookPayload) => Promise<WebhookResult[]>;
   /** Override who gets the email (tests); defaults to the alerts covering the job. */
   resolveRecipients?: typeof alertRecipients;
+  /** Called once the execution row is persisted (before Graph fetch/delivery), so the run queue records it and never replays a started report. */
+  onStarted?: (execution: Execution) => void;
 }
 
 /**
@@ -73,6 +75,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     // Until finalize says otherwise; reconcileInterrupted() keys off endedAt = null.
     deliveryStatus: "not_attempted",
   });
+  deps.onStarted?.(execution);
   let deliveryAttempted = false;
   // Buffer log lines and flush them in a single transaction at finalize (AC-DB3):
   // a run emits ~8–10 lines; one commit instead of one per line.
@@ -166,20 +169,28 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     let newItemCount = previousCount === null ? summary.count : Math.max(0, summary.count - previousCount);
     let diffAdded = 0;
     let diffRemoved = 0;
-    if (summary.rows && summary.rows.length > 0) {
-      const keyed = toKeyedRows(report, summary.rows);
+    // Every row found, not only the ones the email and the run page show.
+    const foundRows = summary.allRows ?? summary.rows ?? [];
+    if (foundRows.length > 0) {
+      const keyed = toKeyedRows(report, foundRows);
       if (incomplete) {
         newItemCount = 0;
         log("warning", "Row diff: not compared, because some items could not be checked this run");
       } else {
-        const priorKeys = executionRowsDao.keysForLatestPriorSnapshot(job.id, execution.id);
-        const diff = diffRows(keyed, priorKeys);
-        newItemCount = diff.added.length;
-        if (priorKeys !== null) {
+        const prior = executionRowsDao.latestPriorSnapshot(job.id, execution.id, summary.allRows && summary.rows?.length);
+        if (prior.partial && summary.count === foundRows.length) {
+          // The last run is from before v0.9.2 and kept only its first rows. Comparing with it
+          // would call every later row new, so this one run goes by the count (set above).
+          log("info", "Row diff: not compared, because the last run kept only its first rows; going by the number of items this once");
+        } else {
+          // When the main number isn't the number of rows (a score), the count says nothing about new
+          // items: compare the first rows with the ones the last run kept, as v0.9.1 did.
+          const diff = diffRows(prior.partial ? keyed.slice(0, prior.stored) : keyed, prior.keys);
+          newItemCount = diff.added.length;
           diffAdded = diff.added.length;
           diffRemoved = diff.removed.length;
+          log("info", `Row diff: ${diff.added.length} added, ${diff.removed.length} removed, ${diff.unchanged} unchanged`);
         }
-        log("info", `Row diff: ${diff.added.length} added, ${diff.removed.length} removed, ${diff.unchanged} unchanged`);
       }
       // Kept for the run page either way; an incomplete run is never the next run's comparison.
       snapshotRows = keyed.map((k) => ({
@@ -200,6 +211,7 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     for (const [k, v] of Object.entries(summary.variables)) {
       if (typeof v === "number" && Number.isFinite(v)) metricsSnapshot[k] = v;
     }
+    metricsSnapshot[ROWS_FOUND_MARK] = snapshotRows.length;
     if (incomplete) metricsSnapshot[INCOMPLETE_RUN_MARK] = 1;
     let metricValue: number | undefined;
     let previousMetricValue: number | null | undefined;
@@ -248,7 +260,8 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
       removedCount: diffRemoved,
       context: renderContext(deps.tenantName),
     });
-    const html = renderReport(renderInput);
+    // Keep the full run output for storage and webhooks. Only email gets a preview.
+    const html = renderReport(renderInput, undefined, "stored");
     const subject = renderSubject(renderInput);
 
     // 6. Record baseline metric for future runs; prune old data at most once/day
@@ -325,8 +338,9 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
         });
       }
       const from = effectiveSender(settings).address ?? ""; // FR-2 — same sender the connection test verifies
+      const emailHtml = renderInput.isFirstRun ? renderReport(renderInput) : html;
       deliveryAttempted = true;
-      await email.send({ from, to: recipients, subject, html, replyTo: settings.replyTo ?? undefined, context: { kind: "report", executionId: execution.id } });
+      await email.send({ from, to: recipients, subject, html: emailHtml, replyTo: settings.replyTo ?? undefined, context: { kind: "report", executionId: execution.id } });
       log("info", `Email sent to ${recipients.length} recipient(s)`);
       return finalize("success", {
         recordsProcessed: summary.count,
@@ -346,29 +360,31 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
     // Suppressed by the condition or a mute → notify configured webhooks (non-critical; PRD §4.4).
     let webhookDelivered = false;
     let webhookError: string | null = null;
-    const targets = decision.send ? [] : webhooksDao.enabledTargets();
-    if (targets.length > 0) {
+    if (!decision.send) {
       try {
-        const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;
-        const results = await dispatch(targets, {
-          executionId: execution.id,
-          jobId: job.id,
-          jobName: job.name,
-          suppressionReason: decision.reason,
-          timestamp: now().toISOString(),
-          recordsProcessed: summary.count,
-          baselineSnapshot,
-          metadata: { graphApiLatencyMs: latencyMs, reportType: job.reportType },
-          fullHtml: html,
-        });
-        for (const r of results) webhooksDao.recordDelivery(r.webhookId, r.status);
-        const failures = results.filter((r) => r.status === "failed");
-        webhookDelivered = failures.length < results.length;
-        if (failures.length) {
-          webhookError = failures.map((f) => `${f.webhookId}: ${f.error}`).join("; ");
-          log("warning", `${failures.length}/${results.length} webhook(s) failed`);
-        } else {
-          log("info", `Delivered to ${results.length} webhook(s)`);
+        const targets = webhooksDao.enabledTargets();
+        if (targets.length > 0) {
+          const dispatch = deps.dispatchWebhooks ?? dispatchWebhooks;
+          const results = await dispatch(targets, {
+            executionId: execution.id,
+            jobId: job.id,
+            jobName: job.name,
+            suppressionReason: decision.reason,
+            timestamp: now().toISOString(),
+            recordsProcessed: summary.count,
+            baselineSnapshot,
+            metadata: { graphApiLatencyMs: latencyMs, reportType: job.reportType },
+            fullHtml: html,
+          });
+          for (const r of results) webhooksDao.recordDelivery(r.webhookId, r.status);
+          const failures = results.filter((r) => r.status === "failed");
+          webhookDelivered = failures.length < results.length;
+          if (failures.length) {
+            webhookError = failures.map((f) => `${f.webhookId}: ${f.error}`).join("; ");
+            log("warning", `${failures.length}/${results.length} webhook(s) failed`);
+          } else {
+            log("info", `Delivered to ${results.length} webhook(s)`);
+          }
         }
       } catch (err) {
         webhookError = errMsg(err);

@@ -11,7 +11,7 @@
 bun test tests/                  # everything (also: bun run test)
 bun test tests/automations-smoke.test.ts   # one file
 bun run typecheck                # tsc --noEmit
-bun run lint                     # eslint src
+bun run lint                     # eslint src scripts, warnings fail too
 bun run plugin:validate          # report/automation plugin registry, manifests and sandbox
 bun run docs:catalog:check       # docs/04-Guides/report-catalog.md is up to date
 bun run e2e:app                  # Playwright functional specs (run `bun run build` first)
@@ -35,6 +35,17 @@ const run = await runAutomationPolicy(policy, {
 ```
 
 - API routes are tested by importing the route module and calling `GET`/`POST` with a `Request`.
+
+### Host updater tests (Linux only)
+
+`tests/update-doctor.test.ts`, `tests/update-hold.test.ts`, and `tests/update-recovery.test.ts` cover Linux host-updater and container-entrypoint behavior (`scripts/updater/doctor.sh` checks `uname -s == Linux` and relies on GNU `stat`/`realpath`/`sha256sum` plus `jq`; `container/entrypoint.sh` expects `/bin/true`; `scripts/updater/check-db.ts` requires canonical non-symlink temp paths). They pass on Linux CI (`ubuntu-latest`) and are expected to fail on macOS.
+
+To run them from macOS in Docker (read-only mount):
+
+```bash
+docker run --rm -v "$PWD":/work:ro -w /work oven/bun:1.4.5 bash -c \
+  'DEBIAN_FRONTEND=noninteractive apt-get update -qq && apt-get install -y -qq jq >/dev/null && bun test tests/update-recovery.test.ts tests/update-hold.test.ts tests/update-doctor.test.ts'
+```
 
 ### Contract tests (CI gate)
 

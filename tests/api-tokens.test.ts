@@ -93,6 +93,15 @@ describe("API token service", () => {
     const { token } = await make();
     expect(await tokens.isAuthenticatedRequest(new Request("http://x/api/health", { headers: { authorization: `Bearer ${token}` } }))).toBe(true);
   });
+
+  test("public routes don't count a revoked or expired token as signed in", async () => {
+    const health = (token: string) => new Request("http://x/api/health", { headers: { authorization: `Bearer ${token}` } });
+    const revoked = await make();
+    tokens.revokeApiToken(revoked.apiToken.id, "ada");
+    expect(await tokens.isAuthenticatedRequest(health(revoked.token))).toBe(false);
+    const expired = await tokens.createApiToken({ name: "old", role: "admin", expiresInDays: 1 }, "ada", Date.now() - 2 * 86_400_000);
+    expect(await tokens.isAuthenticatedRequest(health(expired.token))).toBe(false);
+  });
 });
 
 describe("proxy: /api/v1 and API tokens", () => {
@@ -117,6 +126,8 @@ describe("proxy: /api/v1 and API tokens", () => {
     const { token, apiToken } = await make();
     tokens.revokeApiToken(apiToken.id, "ada");
     expect((await bearer("/api/v1/jobs", token)).status).toBe(401);
+    const expired = await tokens.createApiToken({ name: "old", role: "admin", expiresInDays: 1 }, "ada", Date.now() - 2 * 86_400_000);
+    expect((await bearer("/api/v1/jobs", expired.token)).status).toBe(401);
     expect((await bearer("/api/v1/jobs", "argus_pat_unknown")).status).toBe(401);
   });
 

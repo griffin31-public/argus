@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { getDb, getRawDb } from "../client";
 import {
   runQueue,
@@ -333,7 +333,9 @@ export const runQueueDao = {
                 SET status = 'failed', finished_at = ?1, lease_owner = NULL, lease_expires_at = NULL,
                     last_error = CASE WHEN kind = 'job' AND result_id IS NOT NULL
                       THEN 'The worker running this stopped after the report had started. It was not retried; check whether the email arrived before running it again.'
-                      ELSE 'The worker running this stopped before it finished, and no retries are left.' END
+                      ELSE 'The worker running this stopped before it finished, and no retries are left.' END,
+                    -- The person waiting on "Run now" gets the message above, not a generic error.
+                    error_code = CASE WHEN kind = 'job' AND result_id IS NOT NULL THEN 'ConflictError' ELSE 'UnavailableError' END
               WHERE status = 'running' AND lease_expires_at <= ?1
           RETURNING *`,
           )
@@ -371,10 +373,6 @@ export const runQueueDao = {
       runningAgents: r.running_agents ?? 0,
       failed24h: r.failed_24h ?? 0,
     };
-  },
-
-  recent(limit = 50): RunQueueItem[] {
-    return getDb().select().from(runQueue).orderBy(desc(runQueue.createdAt)).limit(limit).all();
   },
 
   /** Retention: delete finished rows older than `before`. */

@@ -232,8 +232,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
   const [busy, setBusy] = useState(false);
   const [hookMsg, setHookMsg] = useState<string | null>(null);
 
-  const loadVault = useCallback(async () => {
-    const res = await fetch("/api/vault");
+  const loadVault = useCallback(() => fetch("/api/vault").then(async (res) => {
     const body = await res.json();
     if (!res.ok || !body.success) throw new Error("Could not load saved credentials");
     if (body.success) {
@@ -242,10 +241,9 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
         setAdvAuthMode("secret");
       }
     }
-  }, []);
+  }), []);
 
-  const loadIntegration = useCallback(async () => {
-    const res = await fetch("/api/integrations");
+  const loadIntegration = useCallback(() => fetch("/api/integrations").then(async (res) => {
     const body = await res.json();
     if (!res.ok || !body.success) throw new Error("Could not load reporting status");
     if (body.success) {
@@ -253,37 +251,32 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
       setIntegration(m365);
       if (m365) setStatus(m365.status);
     }
-  }, []);
+  }), []);
 
-  const loadPermissions = useCallback(async () => {
-    const res = await fetch("/api/settings/permissions");
+  const loadPermissions = useCallback(() => fetch("/api/settings/permissions").then(async (res) => {
     const body = await res.json();
     if (body.success) {
       setPermStatus(body.data.status);
       setPermLastCheck(body.data.lastCheck);
     }
-  }, []);
+  }), []);
 
-  const loadWebhooks = useCallback(async () => {
-    const res = await fetch(`/api/integrations/${PROVIDER}/webhooks`);
+  const loadWebhooks = useCallback(() => fetch(`/api/integrations/${PROVIDER}/webhooks`).then(async (res) => {
     const body = await res.json();
     if (body.success) setWebhooks(body.data);
-  }, []);
+  }), []);
 
-  const loadAudit = useCallback(async () => {
-    const res = await fetch(`/api/integrations/${PROVIDER}/audit`);
+  const loadAudit = useCallback(() => fetch(`/api/integrations/${PROVIDER}/audit`).then(async (res) => {
     const body = await res.json();
     if (body.success) setAuditLog(body.data);
-  }, []);
+  }), []);
 
-  const loadCert = useCallback(async () => {
-    const res = await fetch(`/api/integrations/${PROVIDER}/cert`);
+  const loadCert = useCallback(() => fetch(`/api/integrations/${PROVIDER}/cert`).then(async (res) => {
     const body = await res.json();
     if (body.success) setCertInfo(body.data);
-  }, []);
+  }), []);
 
-  const loadMailboxes = useCallback(async () => {
-    const res = await fetch(`/api/integrations/${PROVIDER}/mailboxes`);
+  const loadMailboxes = useCallback(() => fetch(`/api/integrations/${PROVIDER}/mailboxes`).then(async (res) => {
     const body = await res.json();
     if (body.success) {
       const d = body.data as MailboxWorkspaceState;
@@ -291,17 +284,14 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
       setSelectedExistingMailbox((prev) => prev || d.configuredMailbox || d.mailboxes[0]?.address || "");
       setDedicatedAddress((prev) => prev || d.suggestedDedicatedAddress);
     }
-  }, []);
+  }), []);
 
   const refreshAll = useCallback(async () => {
     await Promise.all([loadVault(), loadIntegration(), loadPermissions(), loadAudit(), loadCert(), loadMailboxes()]);
   }, [loadVault, loadIntegration, loadPermissions, loadAudit, loadCert, loadMailboxes]);
 
-  const refreshPage = useCallback(async () => {
-    setLoadError(false);
-    try { await Promise.all([refreshAll(), loadWebhooks()]); }
-    catch { setLoadError(true); }
-  }, [refreshAll, loadWebhooks]);
+  const refreshPage = useCallback(() =>
+    Promise.all([refreshAll(), loadWebhooks()]).then(() => setLoadError(false), () => setLoadError(true)), [refreshAll, loadWebhooks]);
 
   useEffect(() => {
     void refreshPage();
@@ -675,7 +665,7 @@ export function ReportingIntegration({ showConsent }: { showConsent: boolean }) 
           {testing ? "Testing…" : "Test Connection"}
         </Button>}>
         {loadError && <p role="alert" className="text-xs text-danger">Could not load every connection detail.{" "}
-          <button type="button" className="underline" onClick={() => void refreshPage()}>Retry</button>
+          <button type="button" className="underline" onClick={() => { setLoadError(false); void refreshPage(); }}>Retry</button>
         </p>}
         {keyMissing && <p role="alert" className="text-xs text-danger">ARGUS_MASTER_KEY is not set. Credentials cannot be encrypted.</p>}
         {connectionResultBox}
