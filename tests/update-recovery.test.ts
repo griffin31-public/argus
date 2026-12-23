@@ -23,12 +23,12 @@ function fixture() {
   writeFileSync(keyFile, key.toString("hex"), { mode: 0o600 });
   const db = new Database(file);
   db.exec(`PRAGMA journal_mode=WAL; CREATE TABLE run_queue(status); CREATE TABLE agent_runs(status);
-    CREATE TABLE executions(ended_at); CREATE TABLE automation_runs(ended_at); CREATE TABLE vault(value,iv,tag);
+    CREATE TABLE executions(ended_at); CREATE TABLE automation_runs(ended_at); CREATE TABLE vault(key,value,iv,tag);
     CREATE TABLE __drizzle_migrations(created_at,hash); INSERT INTO __drizzle_migrations VALUES(1,'test');`);
   const iv = randomBytes(12),
     cipher = createCipheriv("aes-256-gcm", key, iv);
   const value = Buffer.concat([cipher.update("synthetic vault row"), cipher.final()]);
-  db.run("INSERT INTO vault VALUES(?,?,?)", [
+  db.run("INSERT INTO vault VALUES('clientSecret',?,?,?)", [
     value.toString("base64"),
     iv.toString("base64"),
     cipher.getAuthTag().toString("base64"),
@@ -59,7 +59,7 @@ describe("database safety", () => {
     expect(inspect()).toBe(0);
     db.exec("INSERT INTO agent_runs VALUES('running')");
     expect(inspect()).toBe(2);
-    db.exec("DELETE FROM agent_runs; INSERT INTO vault SELECT value,iv,'invalid' FROM vault");
+    db.exec("DELETE FROM agent_runs; INSERT INTO vault SELECT key,value,iv,'invalid' FROM vault");
     expect(inspect()).toBe(2);
     db.exec("DELETE FROM vault WHERE tag='invalid'");
     db.close();

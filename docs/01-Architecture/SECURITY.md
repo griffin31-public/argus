@@ -35,6 +35,9 @@
 ## Vault
 
 - AES-256-GCM, a fresh 12-byte IV and a 16-byte auth tag per value.
+- Each value is bound to its key name, so a value copied to another row doesn't open. Values saved
+  by v0.9.2 or older have no binding: Argus still reads them, never shows any part of them, and
+  rewrites them all at once right after the next successful daily backup.
 - Holds Entra app secrets and private keys (per app), AI provider API keys, remote-backup
   credentials and the TLS key.
 - The API never returns a value; settings pages show only whether a credential is set.

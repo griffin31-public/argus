@@ -4,6 +4,7 @@ import { settingsDao } from "@/db/dao/settings";
 import { logger } from "@/lib/logger";
 import { createDbBackup, listBackups, type BackupResult } from "./db-backup";
 import { pruneHistory, type RetentionResult } from "./retention";
+import { vaultService } from "./vault/vault";
 import { remoteBackupService } from "./backup-remote/config";
 import { uploadSnapshot, type UploadOutcome } from "./backup-remote/upload";
 
@@ -11,7 +12,8 @@ import { uploadSnapshot, type UploadOutcome } from "./backup-remote/upload";
  * Daily housekeeping: snapshot the database, copy it off-server when remote
  * storage is set up (Settings → Backups), then delete history past the
  * retention window. The snapshot runs first, so a retention bug can always be
- * undone from the copy taken minutes before. Each step is recorded in the audit
+ * undone from the copy taken minutes before. Credentials saved by v0.9.2 or older
+ * are rewritten in the current vault format only when that copy exists. Each step is recorded in the audit
  * log; a failed step never stops the other.
  */
 
@@ -56,6 +58,21 @@ export async function runMaintenance(now: Date = new Date()): Promise<Maintenanc
       auditDao.record({ action: "maintenance.backup", outcome: "error", detail: { error: result.backupError } });
     } catch {
       // the audit write can fail for the same reason (disk full); the log line above stands
+    }
+  }
+
+  // Before the first await, so an update can't start between the snapshot and this.
+  if (result.backup) {
+    try {
+      const credentials = vaultService.bindLegacy();
+      if (credentials) auditDao.record({ action: "maintenance.vault", outcome: "success", detail: { credentials } });
+    } catch (err) {
+      logger.error("maintenance: vault format upgrade failed", { error: message(err) });
+      try {
+        auditDao.record({ action: "maintenance.vault", outcome: "error", detail: { error: message(err) } });
+      } catch {
+        // see above
+      }
     }
   }
 

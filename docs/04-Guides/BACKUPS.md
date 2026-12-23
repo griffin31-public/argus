@@ -29,6 +29,8 @@ Vault credentials inside a snapshot remain encrypted. You must restore with the 
 3. Delete any `argus.db-wal` and `argus.db-shm` files next to it.
 4. Start Argus (`docker compose up -d`) with the same `ARGUS_MASTER_KEY`.
 
+**Going back to v0.9.2 or older:** those versions can't read credentials saved by a newer one. `./install.sh rollback` handles this, because it restores the database from before the update. If you install an older version yourself, also restore a snapshot taken before the update, or enter the credentials again.
+
 ## Off-server copy (S3, S3-compatible, Azure Blob)
 
 Configure **Settings → Backups → Off-server copy** to upload every daily and manual (*Back up now*) snapshot to storage you own.

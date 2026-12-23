@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Security
+
+- **Saved credentials are bound to their name:** a credential that someone copies to another row of the database no longer opens. Credentials you already saved keep working, and Argus moves them to the new format right after its next successful daily backup. Until then Settings shows them fully hidden. v0.9.2 and older can't read the new format: `./install.sh rollback` still works, because it restores the database from before the update. See [Backups](docs/04-Guides/BACKUPS.md#restore-from-a-local-snapshot) if you install an older version yourself.
+
 ## [0.9.2] — 2026-12-23
 
 ### Upgrading
