@@ -113,7 +113,8 @@ describe("community report email", () => {
       const plain = renderPlain(DEFAULT_TEXT_TEMPLATE, buildVars(large));
       expect(html).toContain("Showing 10 of 5000");
       expect(plain).toContain("showing 10 of 5000");
-      for (const body of [html, plain]) {
+      // A very long name has places to wrap in the HTML; the text is still complete.
+      for (const body of [html.replaceAll("<wbr><!--[if mso]><br><![endif]-->", ""), plain]) {
         expect(body).toContain(matches[9].displayName);
         expect(body).not.toContain(matches[10].displayName);
       }

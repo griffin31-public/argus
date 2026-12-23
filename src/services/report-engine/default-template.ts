@@ -109,6 +109,24 @@ function diffBanner(added?: number, removed?: number): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr><td style="padding:10px 14px;background:#eff6ff;border-left:4px solid #2563eb;border-radius:4px;font-size:13px;color:#1e3a8a"><strong>Changes vs. previous snapshot:</strong> ${parts.join(" · ")}</td></tr></table>`;
 }
 
+/** A run of characters this long has no place to wrap, and would widen the whole email. */
+const LONG_RUN = /[^\s\-/?]{61,}/gu;
+/** `<wbr>` lets mail apps wrap there; Outlook on Windows ignores it and needs a real line break. */
+const WRAP_HERE = "<wbr><!--[if mso]><br><![endif]-->";
+
+/** A cell's text, escaped, with places to wrap inside a very long name. Ordinary values are unchanged. */
+function cellText(value: string | number): string {
+  const text = String(value);
+  let html = "";
+  let from = 0;
+  for (const run of text.matchAll(LONG_RUN)) {
+    const parts = run[0].match(/.{1,30}/gu) ?? [];
+    html += escapeHtml(text.slice(from, run.index)) + parts.map(escapeHtml).join(WRAP_HERE);
+    from = run.index + run[0].length;
+  }
+  return html + escapeHtml(text.slice(from));
+}
+
 const COMPACT_COLUMNS = new Set([
   "ip",
   "ipaddress",
@@ -155,7 +173,7 @@ function detailsTable(rows?: Record<string, string | number>[], totalCount?: num
             const cellStyle = compact
               ? "padding:8px 10px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#1e293b;vertical-align:top;white-space:nowrap;word-break:normal"
               : "padding:8px 10px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#1e293b;vertical-align:top;min-width:130px;max-width:280px;word-break:normal;overflow-wrap:break-word";
-            return `<td style="${cellStyle}">${escapeHtml(r[h] ?? "—")}</td>`;
+            return `<td style="${cellStyle}">${cellText(r[h] ?? "—")}</td>`;
           })
           .join("")}</tr>`,
     )
@@ -180,9 +198,9 @@ function plainDetailsTable(rows?: Record<string, string | number>[], totalCount?
   const title = Math.max(0, headers.findIndex((h) => !ID_COLUMN.test(h)));
   const cell = (r: Record<string, string | number>, h: string, i: number) => {
     const value = r[h] ?? "—";
-    if (i === title) return `<td class="t">${escapeHtml(value)}</td>`;
-    if (i < title || value === "—" || value === "") return `<td class="e">${escapeHtml(value)}</td>`;
-    return `<td><span class="l" style="display:none;mso-hide:all">${escapeHtml(humanizeHeader(h))}: </span>${escapeHtml(value)}</td>`;
+    if (i === title) return `<td class="t">${cellText(value)}</td>`;
+    if (i < title || value === "—" || value === "") return `<td class="e">${cellText(value)}</td>`;
+    return `<td><span class="l" style="display:none;mso-hide:all">${escapeHtml(humanizeHeader(h))}: </span>${cellText(value)}</td>`;
   };
   const body = rows.map((r) => `<tr>${headers.map((h, i) => cell(r, h, i)).join("")}</tr>`).join("");
   const more =

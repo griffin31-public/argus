@@ -341,7 +341,7 @@ export const apiTokenCreateSchema = z.object({
 });
 
 /** Parse a request JSON body against a schema, throwing ValidationError on failure. */
-export async function parseBody<T>(req: Request, schema: z.ZodType<T>): Promise<T> {
+export async function parseBody<T>(req: Pick<Request, "json">, schema: z.ZodType<T>): Promise<T> {
   let raw: unknown;
   try {
     raw = await req.json();

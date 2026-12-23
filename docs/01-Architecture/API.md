@@ -133,7 +133,7 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `GET` | `/api/jobs/{id}/schedule-preview` | Next 5 run times. |
 | `POST` | `/api/jobs/{id}/snooze` | Pause scheduled fires for N hours/days (auto-resumes). |
 | `DELETE` | `/api/jobs/{id}/snooze` | Clear the snooze and resume immediately. |
-| `POST` | `/api/jobs/{id}/test-send` | Email a rendered sample of this job to yourself. |
+| `POST` | `/api/jobs/{id}/test-send` | Email a rendered sample of this job to `to`, or without it to the people of the alerts that cover the job. An invalid address is refused. |
 | `POST` | `/api/onboarding/starter-pack` | Idempotently create 4 recommended baseline jobs. |
 
 ### Run history & logs
