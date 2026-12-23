@@ -1,7 +1,8 @@
 import { hasMasterKey } from "@/config/env";
 import { settingsDao } from "@/db/dao/settings";
 import { auditDao } from "@/db/dao/audit";
-import { ROLE_HEADER, USER_HEADER } from "@/lib/auth/access";
+import { USER_HEADER } from "@/lib/auth/access";
+import { requestRole } from "@/services/auth/identity";
 import { integrationsDao } from "@/db/dao/integrations";
 import { resolveOrganizationName } from "@/lib/org-name";
 import { rescheduleAll } from "@/services/scheduler";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 /** GET /api/settings: every role reads it, but only an admin gets the protected accounts. */
 export async function GET(req: Request) {
   try {
+    const role = requestRole(req);
     const { protectedPrincipals, protectedMode, ...general } = settingsDao.get();
     const m365 = integrationsDao.findByProvider("microsoft365");
     const detectedOrganizationName = resolveOrganizationName({
@@ -24,8 +26,8 @@ export async function GET(req: Request) {
     });
     return ok({
       ...general,
-      // The list names the most sensitive accounts, so without a clear admin role it stays out.
-      ...(req.headers.get(ROLE_HEADER) === "admin" ? { protectedPrincipals, protectedMode } : {}),
+      // The list names the most sensitive accounts, so only an admin gets it.
+      ...(role === "admin" ? { protectedPrincipals, protectedMode } : {}),
       detectedOrganizationName: detectedOrganizationName || null,
       appVersion: pkg.version,
       masterKeyPresent: hasMasterKey(),

@@ -18,6 +18,7 @@ All notable changes to Argus are documented here. Format follows
 ### Security
 
 - Only admins can see the protected accounts list, on the Settings page and through `GET /api/settings`. Before, a Viewer could read it too.
+- API routes that check your role themselves refuse a request that arrives without a known role. Before, some of them treated it as an admin's. Argus sets the role on every signed-in request, so this is a second safeguard and changes nothing in normal use. With `ARGUS_AUTH_MODE=off` everything still works without signing in.
 - **Saved credentials are bound to their name:** a credential that someone copies to another row of the database no longer opens. Credentials you already saved keep working, and Argus moves them to the new format right after its next successful daily backup. Until then Settings shows them fully hidden. v0.9.2 and older can't read the new format: `./install.sh rollback` still works, because it restores the database from before the update. See [Backups](docs/04-Guides/BACKUPS.md#restore-from-a-local-snapshot) if you install an older version yourself.
 
 ### Changed

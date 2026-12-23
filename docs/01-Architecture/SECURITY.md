@@ -146,7 +146,9 @@ always dropped); sign-ins, failures, setup and password changes are written to t
   same username. The machine key has no session and is not affected.
 
 Anonymous API calls get `401 UnauthorizedError`; pages redirect to `/login?next=…`
-(same-site paths only).
+(same-site paths only). An API route that checks the role itself (`requestRole()` in
+`src/services/auth/identity.ts`) also answers `401` when a request has no known role.
+Only with `ARGUS_AUTH_MODE=off` does a request without a role act as admin.
 
 Both keys are derived from `ARGUS_MASTER_KEY` with HMAC-SHA256 under separate labels
 (`src/lib/auth/access.ts`), so the gate adds no secret to `.env`:
