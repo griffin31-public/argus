@@ -237,6 +237,30 @@ for (const [block, text, command] of [
   });
 }
 
+test("a GitHub refusal says so and when to try again, not that the server needs a manual update", async ({ page }) => {
+  const retryAt = new Date(Date.now() + 20 * 60_000).toISOString();
+  const error = "GitHub is limiting requests from this network";
+  await page.route("**/api/system/update", (route) =>
+    route.fulfill({ json: { success: true, data: {
+      build: { version: "v0.7.0", commit: OLD_COMMIT, shortCommit: "aaaaaaa", branch: "main", date: null },
+      admin: true,
+      check: { allowed: true, enabled: true, last: { state: "unreachable", error, retryAt, commit: OLD_COMMIT, checkedAt: new Date().toISOString() } },
+      updater: { installed: true },
+      status: { state: "failed", step: 1, steps: 5, message: `${error}. Nothing was changed.`, retryAt },
+      requested: false,
+      canUpdate: false,
+      block: "unreachable",
+    } } }),
+  );
+  await page.goto("/dashboard");
+  await page.getByTestId("update-line").click();
+  const panel = page.getByTestId("update-panel");
+  await expect(panel).toContainText(/network\. Nothing was changed\. Try again after \d\d:\d\d\./);
+  await expect(panel).toContainText(/network\. Try again after \d\d:\d\d\./);
+  await expect(panel).not.toContainText("INSTALL.md");
+  await expect(page.getByTestId("update-now")).toHaveCount(0);
+});
+
 test("real update endpoint and the panel agree on installed build and check policy", async ({page,request})=>{
   const response=await request.get("/api/system/update");
   expect(response.status()).toBe(200);

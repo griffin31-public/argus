@@ -43,29 +43,14 @@ for (const [tag, sha, count] of history)
 
 test("bridge requires canonical target metadata and exact stock pair", async () => {
   expect(await Bun.file("src/services/update/compatibility.ts").exists()).toBe(true);
-  const { eligible, managed } = await import("../src/services/update/compatibility");
+  const { managed, validRoutes } = await import("../src/services/update/compatibility");
   const route = { from: "v1.0.0", to: "v1.2.0", layout: "stock-bind-v2" } as const;
   expect(managed(route.from, route.to)).toBe(false);
   expect(managed(route.from, route.to, [route])).toBe(true);
   expect(managed("v1.0.1", route.to, [route])).toBe(false);
-  for (const value of [[], [null], {}, [{ ...route, layout: "volume" }], [route, {}]]) {
-    expect(await eligible(async () => Response.json(value), "a".repeat(40), route.from, route.to)).toBe(false);
-  }
-  for (const resp of [new Response(null, { status: 404 }), new Response("{")])
-    expect(await eligible(async () => resp, "a".repeat(40), route.from, route.to)).toBe(false);
-  const paths: string[] = [];
-  expect(
-    await eligible(
-      async (path) => {
-        paths.push(path);
-        return Response.json([route]);
-      },
-      "a".repeat(40),
-      route.from,
-      route.to,
-    ),
-  ).toBe(true);
-  expect(paths).toEqual([`contents/release/upgrade-paths.json?ref=${"a".repeat(40)}`]);
+  expect(validRoutes([route], route.to)).toBe(true);
+  for (const value of [null, {}, [null], [{ ...route, layout: "volume" }], [route, {}], [{ ...route, to: "v1.1.0" }]])
+    expect(validRoutes(value, route.to)).toBe(false);
 });
 
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from "node:fs";

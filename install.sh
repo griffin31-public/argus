@@ -4,6 +4,7 @@
 #   ./install.sh --no-start       only create .env, the secret files and the folders
 #   ./install.sh --edge           build this checkout instead (development only, no signature check)
 #   ./install.sh update [--yes]     update to a verified stable release
+#   ... --version vX.Y.Z          with install or update: that published release, not the newest
 #   ./install.sh rollback         go back to the version before the last update
 #   ./install.sh updater on|off|status   let admins update from the portal (Linux with systemd)
 #   ./install.sh doctor              inspect local update readiness (read-only)
@@ -43,27 +44,33 @@ START=1
 YES=0
 FROM_PORTAL=0
 EDGE=0
+VERSION=""
 UPDATER_ACTION=""
+# An exact release, for testing one before it is offered to everyone.
+set_version() { VERSION="${1:-}"; [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Use --version with a release such as v1.2.3."; }
 case "${1:-}" in
   "") ;;
   --no-start) START=0 ;;
   --edge) EDGE=1 ;;
+  --version) set_version "${2:-}" ;;
   doctor) shift; exec bash "$ROOT/scripts/updater/doctor.sh" "$@" ;;
   update|rollback)
     CMD="$1"; shift
-    for a in "$@"; do
-      case "$a" in
+    while (( $# )); do
+      case "$1" in
         --yes|-y) YES=1 ;;
         --from-portal) FROM_PORTAL=1 ;;
-        *) die "Unknown option '$a'. See ./install.sh --help" ;;
+        --version) [[ $CMD == update ]] || die "rollback takes no version."; set_version "${2:-}"; shift ;;
+        *) die "Unknown option '$1'. See ./install.sh --help" ;;
       esac
+      shift
     done
     ;;
   updater)
     CMD=updater; UPDATER_ACTION="${2:-status}"
     case "$UPDATER_ACTION" in on|off|status) ;; *) die "Use: ./install.sh updater on|off|status" ;; esac
     ;;
-  -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) die "Unknown option '$1'. See ./install.sh --help" ;;
 esac
 

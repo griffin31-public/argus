@@ -6,6 +6,20 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Upgrading
+
+- **If this update is refused:** v0.9.1 and v0.9.2 ask GitHub's API for releases, and GitHub allows 60 such requests an hour for everyone behind the same IP address. If Argus says "GitHub rate limit", or asks for the manual bridge although your version can use Update now, wait an hour and try again, or run `./install.sh update` on the server. Updates after this one no longer depend on that limit.
+- If a firewall limits what the server can reach, also allow `release-assets.githubusercontent.com`. `api.github.com` is no longer needed.
+
+### Added
+
+- `./install.sh --version vX.Y.Z` and `./install.sh update --version vX.Y.Z` install or update to that exact published release instead of the newest one.
+
+### Fixed
+
+- **Updates no longer fail because of GitHub's hourly API limit.** Checking for a release, Update now and new installations read one small file attached to the release instead of calling GitHub's API. The signature, commit and upgrade path checks are the same.
+- When GitHub refuses a request or can't be reached, Argus says that, with the time to try again when GitHub gives one. Before, it could wrongly tell you to use the manual bridge.
+
 ## [0.9.2] — 2026-12-23
 
 ### Upgrading

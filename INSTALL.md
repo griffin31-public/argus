@@ -6,7 +6,7 @@ Argus runs in Docker from a signed release image, or directly from source with B
 
 For the standard installer use Linux, Bash, Git, curl, jq 1.6+, OpenSSL, Docker with Compose v2, and [Bun](https://bun.sh) (tested with 1.4.0). Intel/AMD and ARM 64-bit servers are supported. The host resolver uses only Bun built-ins and repository code. Building from source instead needs at least 2 GB free RAM.
 
-The server needs outbound HTTPS to `github.com`, `api.github.com`, `ghcr.io`, `pkg-containers.githubusercontent.com` (image downloads) and `tuf-repo-cdn.sigstore.dev` (the public keys behind the signatures). Behind a proxy, set `HTTPS_PROXY` for the installer and configure Docker's own proxy for the download. The signature is checked inside a container, so a proxy on `127.0.0.1` doesn't work: use an address containers can reach.
+The server needs outbound HTTPS to `github.com`, `release-assets.githubusercontent.com`, `ghcr.io`, `pkg-containers.githubusercontent.com` (image downloads) and `tuf-repo-cdn.sigstore.dev` (the public keys behind the signatures). Behind a proxy, set `HTTPS_PROXY` for the installer and configure Docker's own proxy for the download. The signature is checked inside a container, so a proxy on `127.0.0.1` doesn't work: use an address containers can reach.
 
 ## Install
 
@@ -15,12 +15,12 @@ The server needs outbound HTTPS to `github.com`, `api.github.com`, `ghcr.io`, `p
 Review a stable [GitHub Release](https://github.com/griffin31-public/argus/releases) and its full source commit independently. Set `TAG` and `SHA` in Bash to those exact values. Use this procedure only for releases containing the new installer. Older releases have different instructions and do not gain these checks retroactively.
 
 ```bash
-set -euo pipefail
+( set -euo pipefail
 : "${TAG:?review the exact stable release tag first}" "${SHA:?review its full source commit first}"
 [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $SHA =~ ^[a-f0-9]{40}$ ]]
 repo=griffin31-public/argus
-curl -fsS --max-time 15 "https://api.github.com/repos/$repo/releases/tags/$TAG" |
- jq -e --arg t "$TAG" '.tag_name==$t and .draft==false and .prerelease==false and .published_at!=null' >/dev/null
+curl -fsSL --max-time 30 "https://github.com/$repo/releases/download/$TAG/update.json" |
+ jq -e --arg t "$TAG" --arg s "$SHA" '.tag==$t and .sha==$s' >/dev/null
 test ! -e argus
 git clone --no-checkout "https://github.com/$repo.git" argus
 cd argus
@@ -30,9 +30,10 @@ git checkout --detach "$SHA"
 jq -e --arg v "${TAG#v}" '.version==$v' package.json >/dev/null
 bun --no-env-file scripts/updater/resolve.ts | jq -e --arg t "$TAG" --arg s "$SHA" '.tag==$t and .sha==$s' >/dev/null
 ./install.sh
+)
 ```
 
-This verifies the published record, peeled tag, ancestry and package before running release code. The resolver confirms the highest published stable version and commit. If it changed or GitHub is unavailable, stop and review again. A hash check does not authenticate a compromised upstream.
+This verifies the published record, peeled tag, ancestry and package before running release code. The resolver confirms the highest published stable version and commit. If it changed or GitHub is unavailable, stop and review again. These steps don't use GitHub's API, so its hourly limit for requests without an account doesn't affect them. A hash check does not authenticate a compromised upstream.
 
 `./install.sh` prepares `.env`, private key and password files, `data` and `backups`, checks the signature of the release image, downloads it, starts the selected services and waits for health. For two installs, set distinct `COMPOSE_PROJECT_NAME` and `PORT` in each checkout's `.env` **before** starting. Set `ARGUS_PROCESS_ROLE=web` for the separate worker. `./install.sh --no-start` prepares files only. `./install.sh --edge` is development-only: it builds the checked-out source without release or signature verification. Never use it to upgrade data.
 
@@ -118,11 +119,13 @@ before changing any service. The `registration` blocker alone means the optional
 
 ### Managed updates
 
-`./install.sh update` checks the same GitHub Releases and upgrade notes as the portal. It requires the exact starting version and target in the **target commit's** `release/upgrade-paths.json` for `stock-bind-v2`. From any version that isn't listed there, use the manual bridge below. Seeing an update is not approval to install it. A missing manifest, unsupported layout, incomplete comparison or unverified key is a stop, not permission to use a floating branch.
+`./install.sh update` offers the same release and upgrade notes as the portal. Both read the small `update.json` file attached to the newest [GitHub Release](https://github.com/griffin31-public/argus/releases); the updater then takes the notes and the tested paths from the release's own commit in Git. To choose an exact published release instead, add `--version vX.Y.Z`. It requires the exact starting version and target in the **target commit's** `release/upgrade-paths.json` for `stock-bind-v2`. From any version that isn't listed there, use the manual bridge below. Seeing an update is not approval to install it. A missing manifest, unsupported layout, incomplete comparison or unverified key is a stop, not permission to use a floating branch.
 
 The built-in host path is intentionally narrow: local Docker on Linux, checkout owner and container uid 1000, readable Docker storage capacity, Git, Bun, jq, tar, coreutils and `flock`. Use a clean dedicated release checkout, unmodified stock mounts, non-symlink paths, a private `backups` directory, and `secrets/argus_master_key`. The updater checks the vault against that key; an empty vault without independent key evidence needs a manual upgrade. A separate operator backup is still required.
 
 For a qualified route the host resolves source, checks out no code before approval, checks the signature of the release image and downloads it, drains work, stops the selected services and takes a verified SQLite snapshot. It checks the replacement's identity, migration ledger, vault and health under a maintenance hold. A failure after reopening is **not** an invitation to restore stale data. Investigate it before allowing another change.
+
+**GitHub's limits:** from this version on, checking and updating don't use GitHub's API. If GitHub still refuses a request or can't be reached, Argus says so, and when to try again if GitHub said, and changes nothing. A server on v0.9.1 or v0.9.2 makes its next update with the old code. That code shares GitHub's 60 API requests an hour with everyone behind the same public IP address: **Check now** followed by **Update now** needs 12 of them, `./install.sh update` needs 4. If that update is refused without a clear reason, wait an hour and try once more.
 
 **Portal, optional:** on a systemd host `./install.sh updater on` installs a project-specific watcher. `./install.sh updater status` reports its state and `./install.sh updater off` disables it. The portal records a single approval for the source and target commits, tag and reviewed notes. Requests expire after ten minutes. Run `doctor` to check actual registration and activity; the portal cannot see the host's service manager. Never edit a pending request to change its target.
 

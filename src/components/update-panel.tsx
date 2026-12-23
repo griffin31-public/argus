@@ -24,6 +24,14 @@ function formatBuildDate(iso: string | null | undefined): string | null {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** "Try again after 15:26." in the reader's own time, or later when GitHub gave no time. */
+function tryAgain(retryAt: string | undefined): string {
+  const at = retryAt ? new Date(retryAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return "Try again later.";
+  if (at.getTime() <= Date.now()) return "Try again now.";
+  return `Try again after ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.`;
+}
+
 /** The sidebar's one line: what runs, and whether an update waits (admins). */
 export function updateLineLabel(view: UpdateView | null): { text: string; badge: string | null; urgent?: boolean } {
   const date = formatBuildDate(view?.build.date);
@@ -424,7 +432,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
 
       {failed && status && (
         <Notice tone="danger" title={status.state === "failed" ? "The update stopped before changing anything" : status.state === "rolled-back" ? `Argus went back to ${view.build.version ?? ranDate ?? "the version you ran"}` : "Argus couldn't go back on its own"} testId="update-failed">
-          <p>{status.message ?? "See the log for what happened."}</p>
+          <p>{status.message ?? "See the log for what happened."}{status.retryAt ? ` ${tryAgain(status.retryAt)}` : ""}</p>
           <a className={cn("mt-1 inline-block", QUIET_LINK)} href="/api/system/update?log=1">Download the log</a>
         </Notice>
       )}
@@ -467,7 +475,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
                 {!view.canUpdate && <StateSummary view={view} />}
                 {view.block === "truncated" && (
                   <p className="text-sm text-fg-2">
-                    The change list or upgrade notes are incomplete. Review the GitHub Releases and follow the manual bridge in INSTALL.md.
+                    The upgrade notes are incomplete. Review the GitHub Releases and follow the manual bridge in INSTALL.md.
                   </p>
                 )}
                 {last?.highlights && last.highlights.length > 0 ? (
@@ -478,22 +486,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
                     open={detailsOpen}
                     onToggle={() => setDetailsOpen((o) => !o)}
                   />
-                ) : (
-                  last?.changes && last.changes.length > 0 && (
-                    <>
-                      <ul className="space-y-1 pl-4 text-sm text-fg-2">
-                        {last.changes.map((c) => (
-                          <li key={c.sha} className="list-disc">{c.title}</li>
-                        ))}
-                      </ul>
-                      <div>
-                        <a className={cn("text-[13px] font-medium", QUIET_LINK)} href={`${REPO_URL}/compare/${view.build.commit}...${last.latestVersion ?? "main"}`} target="_blank" rel="noreferrer">
-                          See the changes on GitHub ↗
-                        </a>
-                      </div>
-                    </>
-                  )
-                )}
+                ) : null}
               </>
             )}
           </div>
@@ -581,8 +574,8 @@ function StateSummary({ view }: { view: UpdateView }) {
     "manual-bridge": "This update can't be installed from Argus. Run this on your server:",
     "request-stale": "The update request expired or isn't valid. Run this on your server to check:",
     "no-updater": "Argus can't update itself yet. Set up updates once by running this on your server:",
-    incomplete: "Release history is incomplete. Check again before updating.",
-    unreachable: `${view.check?.last?.error ?? "Couldn't reach GitHub"}. Argus tries again at the next check.`,
+    incomplete: "The release information on GitHub is incomplete. Try again later.",
+    unreachable: `${view.check?.last?.error ?? "Couldn't reach GitHub"}. ${tryAgain(view.check?.last?.retryAt)}`,
     "check-off": "Update check is off, so Argus doesn't ask GitHub whether a release is waiting.",
     "unknown-version": "This image was built without install.sh, so Argus doesn't know which version it runs. Check the installation with ./install.sh doctor.",
     "not-checked": "Not checked yet. Press Check now to ask GitHub.",
