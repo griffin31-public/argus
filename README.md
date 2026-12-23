@@ -69,7 +69,6 @@ See the [latest release](https://github.com/griffin31-public/argus/releases/late
 **Automations and Drift**
 - 18 automations with Audit, Enforce and Roll back, per-run safety limits and protected accounts. [Guide](docs/04-Guides/automations.md)
 - Drift packs for identity, Exchange, Intune, Teams and Purview: approve today's settings as the baseline, then review each change.
-- Coming soon: AI investigations, read-only agents that propose fixes for an admin to approve.
 
 **Running it**
 - Guided Microsoft 365 setup: one Global Administrator sign-in, and Argus registers its own Entra app and certificate.

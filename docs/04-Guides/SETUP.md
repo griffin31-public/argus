@@ -13,7 +13,7 @@ Once Argus is running and you have created the first admin account ([INSTALL.md]
 3. For the first connection, copy the device code, click **Open Microsoft Sign-in**, and sign in as your Microsoft 365 Global Administrator. You do not need to create an app or run a setup script.
 4. Argus registers a dedicated read-only Reporting app in Entra ID, generates a local certificate (the private key stays encrypted inside Argus), grants the required permissions, and verifies the connection.
 
-After the Reporting app exists, later setup and permission changes use normal Microsoft browser sign-in with Authorization Code + PKCE. Scheduled reports authenticate with the app's locally generated certificate. Automation and AI Agents setup also sign in through the Reporting app, so connect Reporting first.
+After the Reporting app exists, later setup and permission changes use normal Microsoft browser sign-in with Authorization Code + PKCE. Scheduled reports authenticate with the app's locally generated certificate. Automation setup also signs in through the Reporting app, so connect Reporting first.
 
 `ARGUS_M365_SETUP_FLOW=auto` is the default: device code for a fresh Reporting-app create and for renewing an expired certificate (Microsoft refuses a sign-in through an app whose certificate expired), otherwise PKCE. An incomplete saved connection or a saved app without a certificate produces a setup error instead of silently switching back to device code. Explicit `device-code` retains the legacy setup flow; strict `auth-code` requires an existing app and certificate and never uses device code.
 
@@ -46,7 +46,6 @@ Each new report is automatically covered by any alert set to **Every job** or **
 
 - **Add more reports:** click **+ Add from catalog** on the Dashboard to browse all 20 built-in reports, set schedules, and choose when Argus should email you. See the [Report catalog](./report-catalog.md).
 - **Automations (optional):** connect the separate Automation app under **Settings → Integrations** when you want Argus to fix findings. Every new automation starts in **Audit** mode — it previews what *would* change and changes nothing in Microsoft 365 until an admin reviews the run and switches it to **Enforce**. See [Automations](./automations.md).
-- **AI investigations:** coming soon.
 - **Backups:** Argus snapshots its database daily at 03:17. Set up encrypted off-server copies to S3 or Azure Blob under **Settings → Backups**. See [Backups](./BACKUPS.md).
 
 ---
