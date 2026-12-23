@@ -2,7 +2,7 @@ import { getEnv } from "@/config/env";
 import { settingsDao } from "@/db/dao/settings";
 import type { UpdateCheckResult } from "@/db/schema";
 import { buildInfo } from "./build-info";
-import { describeUpdate, GitHubError, readReleaseFile } from "./release-source";
+import { describeUpdate, GitHubError, incomplete, readReleaseFile } from "./release-source";
 
 /**
  * Update check: twice a day the server (never the browser) downloads the newest release's
@@ -35,8 +35,15 @@ export function updateCheckDue(now = Date.now()): boolean {
   if (!commit || !updateCheckEnabled()) return false;
   const last = lastUpdateCheck();
   if (!last || last.commit !== commit) return true;
-  const at = Date.parse(last.checkedAt);
+  const at = Date.parse(last.failed?.at ?? last.checkedAt);
   return Number.isNaN(at) || now - at > UPDATE_CHECK_MAX_AGE_MS;
+}
+
+/** True once the time has passed at which GitHub, refusing the last check, said to try again. */
+export function updateRetryDue(now = Date.now()): boolean {
+  const last = lastUpdateCheck();
+  const at = Date.parse(last?.failed?.retryAt ?? "");
+  return Number.isFinite(at) && at <= now && last?.commit === buildInfo().commit && updateCheckEnabled();
 }
 
 type FetchLike = (url: string, init: RequestInit & { proxy?: string }) => Promise<Response>;
@@ -46,7 +53,7 @@ let inFlight: Promise<UpdateCheckResult | null> | null = null;
 /**
  * Ask GitHub now and store the answer. Returns null (and stores nothing) when the
  * check is off or this build has no commit id. Never throws: a failed call is stored
- * as "unreachable" and the next slot tries again.
+ * beside the last good answer, and the next slot (or GitHub's retry time) tries again.
  */
 export function runUpdateCheck(opts: { fetchImpl?: FetchLike; force?: boolean } = {}): Promise<UpdateCheckResult | null> {
   if (inFlight) return inFlight;
@@ -69,18 +76,15 @@ async function doCheck({ fetchImpl, force }: { fetchImpl?: FetchLike; force?: bo
   try {
     const file = await readReleaseFile((url, init) => doFetch(url, { ...init, ...(proxy ? { proxy } : {}) }));
     result = describeUpdate(file, info, checkedAt);
+    if (result.state === "incomplete") throw incomplete();
   } catch (err) {
     if (!(err instanceof GitHubError)) throw err;
-    result =
-      err.kind === "incomplete"
-        ? { checkedAt, commit, state: "incomplete" }
-        : {
-            checkedAt,
-            commit,
-            state: "unreachable",
-            error: err.message,
-            ...(err.retryAt ? { retryAt: err.retryAt } : {}),
-          };
+    const before = lastUpdateCheck();
+    const good = before?.commit === commit && !["unreachable", "incomplete"].includes(before.state) ? before : null;
+    result = {
+      ...(good ?? { checkedAt, commit, state: err.kind === "incomplete" ? "incomplete" : "unreachable" }),
+      failed: { at: checkedAt, error: err.message, ...(err.retryAt ? { retryAt: err.retryAt } : {}) },
+    };
   }
   settingsDao.update({ updateCheck: result });
   return result;

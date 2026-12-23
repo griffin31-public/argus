@@ -68,6 +68,34 @@ test("recovery requires an uninterrupted hold and proof of stop; no restore befo
   }
 });
 
+test("the step that failed is reported first, then the one that failed while going back", async () => {
+  const { cutover } = await import("../scripts/updater/cutover");
+  const seen = async (...faults: string[]) => {
+    const steps: string[] = [];
+    await cutover(
+      async (step) => {
+        if (faults.includes(step)) throw Error(step);
+      },
+      (step) => steps.push(step),
+    );
+    return steps;
+  };
+  expect(await seen()).toEqual([]);
+  expect(await seen("image")).toEqual(["image"]);
+  expect(await seen("verify")).toEqual(["verify"]);
+  expect(await seen("verify", "restore")).toEqual(["verify", "restore"]);
+  expect(await seen("snapshot", "verifyOld")).toEqual(["snapshot", "verifyOld"]);
+});
+
+test("a step's reason is fixed words, never an error's own text", async () => {
+  const { stepReason } = await import("../scripts/updater/apply");
+  const { Refused } = await import("../scripts/updater/host");
+  expect(stepReason("verify", Error("/srv/argus token=secret"))).toBe(
+    "The version started but didn't pass its health and database checks.",
+  );
+  expect(stepReason("image", new Refused("No published image for v1.2.3."))).toBe("No published image for v1.2.3.");
+});
+
 test("a foreign writer, missing service, duplicate service or mismatched release cannot mutate anything", async () => {
   expect(existsSync("scripts/updater/host.ts")).toBe(true);
   const { checkWriters, checkSource, checkCapacity } = await import("../scripts/updater/host");

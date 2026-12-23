@@ -1,6 +1,6 @@
 /** The host updater against a real Git repository, with GitHub's answers replaced and its API refused. */
 import { afterAll, beforeEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describeUpdate, type ReleaseFile } from "../src/services/update/release-source";
@@ -81,7 +81,12 @@ async function update(answer: string, opts: { portal?: boolean; remote?: string;
   const err = await new Response(p.stderr).text();
   expect(await p.exited).toBe(2);
   const status = JSON.parse(readFileSync(join(app, "data/update/update-status.json"), "utf8"));
-  return { err, status, started: readdirSync(join(app, ".argus-state")).filter((f) => /^[a-f0-9]{32}$/.test(f)) };
+  // Every run leaves its reason in the log the portal offers, without local paths.
+  const log = readFileSync(join(app, "data/update/update.log"), "utf8");
+  expect(log).toContain(status.message.split(" Nothing was changed.")[0]);
+  expect(log).not.toContain(top);
+  expect(status.source).toBe(opts.portal ? "portal" : "terminal");
+  return { err, status, log, started: readdirSync(join(app, ".argus-state")).filter((f) => /^[a-f0-9]{32}$/.test(f)) };
 }
 const good = () => `Response.json(${JSON.stringify(file)})`;
 const untouched = () => {
@@ -139,7 +144,7 @@ test("GitHub refusing the Git download is named too", async () => {
 test("only Git decides which update is tested, whatever the download says", async () => {
   setUp([]);
   const r = await update(good());
-  expect(r.status.message).toStartWith("There is no tested update from v1.0.0 to v1.1.0. Nothing was changed.");
+  expect(r.status.message).toStartWith("There is no tested update from v1.0.0 to v1.1.0. Use the manual bridge in INSTALL.md. Nothing was changed.");
   expect(r.started).toEqual([]);
   untouched();
 });
@@ -147,7 +152,54 @@ test("only Git decides which update is tested, whatever the download says", asyn
 test("a download that names another commit is refused", async () => {
   file.sha = file.releases["v1.1.0"].sha = "f".repeat(40);
   const r = await update(good());
-  expect(r.status.message).toStartWith("Update refused.");
+  expect(r.status.message).toBe("v1.1.0 isn't on Argus's main branch. Nothing was changed.");
   expect(r.started).toEqual([]);
   untouched();
+});
+
+const doctor = (script: string) => writeFileSync(join(app, "scripts/updater/doctor.sh"), script);
+
+test("a server that isn't ready names every check that failed, and nothing else", async () => {
+  doctor(`echo '{"eligible":false,"cliEligible":false,"blockers":["dirty-tree","health","/etc/secret"]}'; exit 2`);
+  const r = await update(good());
+  expect(r.status.message).toBe(
+    "This installation isn't ready for an update: files in the Argus folder were changed or added; an Argus container isn't healthy. Run ./install.sh doctor on the server for details. Nothing was changed.",
+  );
+  doctor("echo /private/path >&2; exit 65");
+  expect((await update(good())).status.message).toBe(
+    "The server couldn't inspect this installation. Run ./install.sh doctor on it to see why. Nothing was changed.",
+  );
+  untouched();
+});
+
+test("every doctor blocker has words", async () => {
+  const { blockerReason } = await import("../scripts/updater/apply");
+  const names = [...readFileSync("scripts/updater/doctor.jq", "utf8").matchAll(/;\s*"([a-z-]+)"\)/g)].map((m) => m[1]);
+  expect(names).toHaveLength(13);
+  for (const name of names) expect(blockerReason([name], true), name).toContain("ready for an update: ");
+});
+
+test("an old or broken request is named and doesn't stay to start the updater again", async () => {
+  const request = join(app, "data/update/update-request.json");
+  writeFileSync(request, "{}", { mode: 0o640 });
+  const r = await update(good(), { portal: true });
+  expect(r.status.message).toStartWith("The update request was incomplete or older than ten minutes.");
+  expect(existsSync(request)).toBe(false);
+});
+
+test("after a recovery that needs help, a new try leaves its status and log alone", async () => {
+  await update(`new Response("", { status: 429 })`);
+  mkdirSync(join(app, "data/update/maintenance"));
+  const r = await update(good());
+  expect(r.status.message).toStartWith("GitHub is limiting");
+  expect(r.err).toContain("needs manual recovery");
+  expect(r.started).toEqual([]);
+});
+
+test("a link planted as the log is replaced, never followed", async () => {
+  const other = join(top, "other.txt");
+  writeFileSync(other, "keep");
+  symlinkSync(other, join(app, "data/update/update.log"));
+  await update(`new Response("", { status: 429 })`);
+  expect(readFileSync(other, "utf8")).toBe("keep");
 });

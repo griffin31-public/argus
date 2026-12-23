@@ -2,7 +2,7 @@ import { followsReleases } from "./releases";
 import type { UpdateCheckResult } from "@/db/schema";
 import { buildInfo, type BuildInfo } from "./build-info";
 import { lastUpdateCheck, updateCheckAllowed, updateCheckEnabled } from "./check";
-import { readUpdateStatus, readUpdater, pendingState, type UpdateRunStatus } from "./host";
+import { hasUpdateLog, readUpdateStatus, readUpdater, pendingState, type UpdateRunStatus } from "./host";
 
 /** Why the panel shows the command instead of Update now. */
 export type UpdateBlock =
@@ -34,6 +34,8 @@ export interface UpdateView {
   };
   updater?: { installed: boolean };
   status?: UpdateRunStatus | null;
+  /** The last update left a log to download. */
+  hasLog?: boolean;
   /** A request waits for the updater. */
   requested?: boolean;
   canUpdate?: boolean;
@@ -62,6 +64,7 @@ export function updateView(isAdmin: boolean): UpdateView {
     check: { allowed, enabled, last },
     updater,
     status,
+    hasLog: hasUpdateLog(),
     requested,
     canUpdate: block === undefined,
     block,
@@ -80,6 +83,8 @@ export function blockReason(v: {
   if (!v.build.commit) return "unknown-version";
   if (!v.enabled) return "check-off";
   if (!v.last) return "not-checked";
+  // The last good answer stays on screen, but nothing starts on an answer GitHub didn't confirm.
+  if (v.last.failed) return v.last.state === "incomplete" ? "incomplete" : "unreachable";
   if (v.last.state === "up-to-date") return "up-to-date";
   if (v.last.state === "custom") return "custom";
   if (v.last.state === "unreachable") return "unreachable";

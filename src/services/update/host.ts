@@ -24,7 +24,7 @@ import { requestState } from "./request";
  *   updater.json          written by `./install.sh updater on`: the updater is set up
  *   update-request.json   written here when an admin presses Update now
  *   update-status.json    written by `./install.sh update` at every step
- *   update.log            the last update's output
+ *   update.log            what the last update did, step by step (scripts/updater/log.ts)
  */
 
 export const UPDATE_STEPS = 5;
@@ -161,8 +161,18 @@ export function writeUpdateRequest(
   return id;
 }
 
+export function hasUpdateLog(dir = updateDir()): boolean {
+  try {
+    const stat = lstatSync(join(dir, "update.log"));
+    return stat.isFile() && stat.size > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** The last update's log (its end when long), or null. */
 export function readUpdateLog(dir = updateDir()): string | null {
+  if (!hasUpdateLog(dir)) return null;
   const path = join(dir, "update.log");
   try {
     const size = statSync(path).size;

@@ -6,16 +6,14 @@ import { validRoutes } from "../../src/services/update/compatibility";
 import { compareSemver, STABLE_TAG_RE } from "../../src/services/update/releases";
 import { describeUpdate, GitHubError, type ReleaseFile } from "../../src/services/update/release-source";
 import { apply, atomic, fetchSource, observe, run, type Pair } from "./apply";
-import { requireFact } from "./host";
+import { because, Refused, requireFact } from "./host";
+import { openLog, type Note } from "./log";
 import { explain, resolveTarget } from "./resolve";
-
-/** A refusal whose reason is safe to show in the portal. */
-class Refused extends Error {}
 
 /** The notes and tested paths come from the target commit in Git; the downloaded file only names it. */
 export function fromGit(file: ReleaseFile, show: (path: string) => string): ReleaseFile {
   const paths: unknown = JSON.parse(show("release/upgrade-paths.json"));
-  requireFact(validRoutes(paths, file.tag));
+  requireFact(validRoutes(paths, file.tag), `The upgrade paths of ${file.tag} can't be read.`);
   return { ...file, changelog: show("CHANGELOG.md"), paths };
 }
 
@@ -44,23 +42,38 @@ export function checkApproval(
   );
 }
 
-async function main() {
+const BAD_REQUEST = "The update request was incomplete or older than ten minutes. Press Update now again.";
+const CHANGED = "The release or its notes changed after the update was approved. Review it and press Update now again.";
+
+async function main(dir: string, note: Note) {
   const [cmd, source, yes, wanted] = process.argv.slice(2);
   const portal = source === "1";
   const root = realpathSync("."),
-    dir = join(root, "data/update"),
     state = join(root, ".argus-state");
-  requireFact(realpathSync(dir) === dir && (cmd === "update" || (cmd === "rollback" && !portal)));
-  const req = portal ? takeRequest(dir, state) : undefined;
-  requireFact(!existsSync(join(dir, "update-request.json")) && !existsSync(join(dir, "maintenance")));
+  requireFact(cmd === "update" || (cmd === "rollback" && !portal));
+  note(cmd === "update" ? `Update started from the ${portal ? "portal" : "terminal"}` : "Rollback started");
+  const req = portal ? because(BAD_REQUEST, () => takeRequest(dir, state)) : undefined;
+  // Only now: a request that isn't claimed would start the updater again and again.
+  requireFact(
+    !existsSync(join(dir, "maintenance")),
+    "An earlier update stopped halfway and Argus needs manual recovery. See Managed updates in INSTALL.md.",
+  );
+  requireFact(
+    !existsSync(join(dir, "update-request.json")),
+    "An update request from the portal is still waiting. Try again when it is done.",
+  );
   const current = observe(portal);
+  note(`Running ${current.version} (${current.runningCommit})`);
   if (cmd === "rollback") {
-    const pair = JSON.parse(readFileSync(join(state, "previous.json"), "utf8")) as Pair;
-    requireFact(
-      process.stdin.isTTY &&
-        yes !== "1" &&
-        pair.backup.path.startsWith(join(state, "backups") + "/") &&
-        realpathSync(pair.backup.path) === pair.backup.path,
+    const pair = because(
+      "No earlier update to go back from is recorded on this server.",
+      () => JSON.parse(readFileSync(join(state, "previous.json"), "utf8")) as Pair,
+    );
+    requireFact(process.stdin.isTTY && yes !== "1", "A rollback must be confirmed in a terminal.");
+    because("The backup from before the update is missing or changed.", () =>
+      requireFact(
+        pair.backup.path.startsWith(join(state, "backups") + "/") && realpathSync(pair.backup.path) === pair.backup.path,
+      ),
     );
     const consent = async () => {
       console.log(
@@ -68,53 +81,80 @@ async function main() {
       );
       requireFact(prompt(`Type RESTORE ${pair.from.sha} to confirm:`) === `RESTORE ${pair.from.sha}`);
     };
-    return apply(current, pair.from, consent, false, pair);
+    return apply(current, pair.from, consent, false, note, pair);
   }
   requireFact(!wanted || (!portal && STABLE_TAG_RE.test(wanted)));
+  note("Reading the release information on GitHub");
   const file = await resolveTarget(wanted || undefined);
   if (compareSemver(file.tag, current.version) <= 0 && !req) {
     console.log("Already current.");
+    note(`${current.version} is already the version to run.`);
     return "succeeded";
   }
+  note(`Found ${file.tag} (${file.sha}). Reading its source from Git`);
   const from = { tag: current.version, sha: current.runningCommit };
   fetchSource(file, from);
-  const info = describeUpdate(
-    fromGit(file, (path) => run("git", "show", `${file.sha}:${path}`)),
-    { version: from.tag, commit: from.sha },
-    new Date().toISOString(),
+  const info = because(`The changelog of ${file.tag} can't be read.`, () =>
+    describeUpdate(
+      fromGit(file, (path) => run("git", "show", `${file.sha}:${path}`)),
+      { version: from.tag, commit: from.sha },
+      new Date().toISOString(),
+    ),
   );
-  requireFact(info.state === "available" && !info.truncated && info.notesHash);
+  requireFact(info.state !== "custom", `The ${from.tag} on this server isn't the published one.`);
+  requireFact(
+    info.state === "available" && !info.truncated && info.notesHash,
+    `The upgrade notes of ${file.tag} are incomplete. Use the manual bridge in INSTALL.md.`,
+  );
   const release = { tag: file.tag, sha: file.sha, notes: info.upgradeNotes ?? "", notesHash: info.notesHash };
-  if (req) checkApproval(req, current.runningCommit, release);
-  if (info.managedPath !== true)
-    throw new Refused(
-      `There is no tested update from ${from.tag} to ${file.tag}. Nothing was changed. Use the manual bridge in INSTALL.md.`,
-    );
+  const approved = () => because(CHANGED, () => req && checkApproval(req, current.runningCommit, release));
+  approved();
+  requireFact(
+    info.managedPath === true,
+    `There is no tested update from ${from.tag} to ${file.tag}. Use the manual bridge in INSTALL.md.`,
+  );
   const consent = async () => {
-    if (req) {
-      checkApproval(req, current.runningCommit, release);
-      return;
-    }
+    if (req) return void approved();
     console.log(`Target: ${release.tag} (${release.sha}). Upgrade notices: ${JSON.stringify(release.notes)}`);
     if (yes !== "1") requireFact(process.stdin.isTTY && prompt("Type the release tag to proceed:") === release.tag);
   };
-  return apply(current, release, consent, portal);
+  return apply(current, release, consent, portal, note);
 }
 
 if (import.meta.main) {
+  const startedAt = new Date().toISOString();
+  const dir = join(realpathSync("."), "data/update");
+  let note: Note = () => {};
+  // After a recovery that needs help, its status and log stay as they are.
+  let ours = false;
   try {
-    const result = await main();
+    because("The data/update folder isn't the one install.sh creates.", () => requireFact(realpathSync(dir) === dir));
+    ours = !existsSync(join(dir, "maintenance"));
+    if (ours) note = openLog(dir);
+    const result = await main(dir, note);
     console.log(`Update result: ${result}`);
     if (result !== "succeeded") process.exitCode = 2;
   } catch (e) {
-    let message = "Update refused. Inspect the installation, approval and recovery journal before retrying.";
-    if (e instanceof Refused) message = e.message;
-    if (e instanceof GitHubError) message = `${e.message}. Nothing was changed.`;
+    const reason =
+      e instanceof GitHubError
+        ? `${e.message}.`
+        : e instanceof Refused
+          ? e.message
+          : "The updater couldn't check this installation. Run ./install.sh doctor on the server.";
+    const message = `${reason} Nothing was changed.`;
     console.error(e instanceof GitHubError ? explain(e) : message);
-    const retryAt = e instanceof GitHubError ? e.retryAt : undefined;
-    const dir = join(realpathSync("."), "data/update");
-    if (realpathSync(dir) === dir && !existsSync(join(dir, "maintenance")))
-      atomic(join(dir, "update-status.json"), { state: "failed", step: 1, steps: 5, message, retryAt });
+    note(e instanceof GitHubError ? explain(e) : message);
+    if (ours)
+      atomic(join(dir, "update-status.json"), {
+        state: "failed",
+        step: 1,
+        steps: 5,
+        source: process.argv[3] === "1" ? "portal" : "terminal",
+        startedAt,
+        finishedAt: new Date().toISOString(),
+        message,
+        retryAt: e instanceof GitHubError ? e.retryAt : undefined,
+      });
     process.exitCode = 2;
   }
 }

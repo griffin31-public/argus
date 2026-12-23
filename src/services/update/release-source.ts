@@ -46,7 +46,7 @@ export class GitHubError extends Error {
     this.retryAt = retryAt;
   }
 }
-const incomplete = () => new GitHubError("incomplete", "The release information on GitHub is incomplete");
+export const incomplete = () => new GitHubError("incomplete", "The release information on GitHub is incomplete");
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
