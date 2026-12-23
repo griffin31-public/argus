@@ -152,6 +152,17 @@ test('install requirements describe the signed image, not a server build', async
   }
 });
 
+test('the new Policy.Read.All permission is shown wherever an admin meets it', async () => {
+  for (const id of ['conditional-access-not-enforced','conditional-access-failures']) {
+    const item = catalog.reports.find(r=>r.id===id);
+    expect(item?.permissions,id).toContain('Policy.Read.All');
+    expect(item?.permissions,id).not.toContain('Policy.Read.ConditionalAccess');
+  }
+  expect((await read('install.html')).split('id="updates"')[1].split('</section>')[0]).toContain('Policy.Read.All');
+  expect(await read('changelog.html')).toContain('Policy.Read.All');
+  expect(await read('security.html')).toContain('id="signed"');
+});
+
 test('changelog shows current highlights and only the three most recent releases', async () => {
   const html = await read('changelog.html');
   const latestId = latestTag.replaceAll('.', '-');
