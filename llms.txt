@@ -41,7 +41,7 @@ git clone --branch v0.9.2 https://github.com/griffin31-public/argus.git && cd ar
 ## After installing
 
 - Argus listens on 127.0.0.1 only. To reach it from other machines, set `ARGUS_BIND=0.0.0.0` and the server's name or IP in `ARGUS_TLS_HOSTNAMES` in `.env`, then run `docker compose up -d`. Or keep it local and use an SSH tunnel: `ssh -L 8100:127.0.0.1:8100 you@server`.
-- Update: use Update now in Argus or run `./install.sh update` in the `argus` folder. Never use a fresh install on existing data.
+- Update: use Update now in Argus or run `./install.sh update` in the `argus` folder. Installations on v0.9.0 or v0.9.1 can use Update now. From v0.8.1, use the manual bridge in INSTALL.md: too many files changed since then for its updater to check, so it refuses the update. Never use a fresh install on existing data.
 - Forgotten password: `docker compose exec argus bun run auth:reset-password <username>`
 
 ## Docs

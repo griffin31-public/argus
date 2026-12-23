@@ -163,6 +163,13 @@ test('the new Policy.Read.All permission is shown wherever an admin meets it', a
   expect(await read('security.html')).toContain('id="signed"');
 });
 
+test('update steps say which versions can use Update now', async () => {
+  for (const file of ['install.html','llms.txt','changelog.html']) {
+    const text = (await read(file)).replace(/<[^>]+>/g,'');
+    expect(text,file).toMatch(/nstallations on v0\.9\.0 or v0\.9\.1 can use Update now\. From v0\.8\.1, use the manual bridge in INSTALL\.md/);
+  }
+});
+
 test('changelog shows current highlights and only the three most recent releases', async () => {
   const html = await read('changelog.html');
   const latestId = latestTag.replaceAll('.', '-');

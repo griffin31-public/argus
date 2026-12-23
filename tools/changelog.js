@@ -8,7 +8,7 @@ export const latestTag = 'v' + version;
 // Summarize the three most recent releases for administrators. Do not republish obsolete setup instructions.
 const shown = 3;
 const highlightsByVersion = new Map([
-  ['0.9.2', 'Installing now downloads a signed image, less than half the size, instead of building one on your server. The installer checks the signature first, and later updates do too. Alerts and CSV files now cover every row, and report emails are readable on a phone. After updating, approve one new read-only permission: see Install.'],
+  ['0.9.2', 'Installations on v0.9.0 or v0.9.1 can use Update now. From v0.8.1, use the manual bridge in INSTALL.md: too many files changed since then for its updater to check, so it refuses the update. Installing now downloads a signed image, less than half the size, instead of building one on your server. The installer checks the signature first, and later updates do too. Alerts and CSV files now cover every row, and report emails are readable on a phone. After updating, approve one new read-only permission: see Install.'],
   ['0.9.1', 'Servers on v0.8.1 and v0.9.0 can now update from the screen with Update now. The update screen explains what to do when an update can’t run.'],
   ['0.9.0', 'Argus now watches for tenant drift against an approved baseline and ships eleven community reports. You can check a community report draft on live data and run it as a job. Sign-out, outbound requests and scheduling are more robust. Existing installations upgrade manually.'],
   ['0.8.1', 'Jobs now explain why a report was removed rather than letting you start a run that will fail. The installer’s doctor command identifies the failed check.'],
