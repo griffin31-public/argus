@@ -199,7 +199,7 @@ Generated from the route files on `dev`. Roles follow the rules above.
 
 | Method | Path | What it does |
 |---|---|---|
-| `GET` | `/api/integrations` | All integrations with their webhook counts. |
+| `GET` | `/api/integrations` | All integrations with their webhook counts and whether each is set up. |
 | `GET` | `/api/integrations/{provider}/audit` | Recent privileged-action audit entries. |
 | `GET` | `/api/integrations/{provider}/authorize` | Build the delegated admin authorization URL (the "Authorize" button opens it in a popup) and stash a CSRF state cookie. |
 | `GET` | `/api/integrations/{provider}/authorize/callback` | The OAuth redirect target. |
@@ -231,8 +231,8 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `GET` | `/api/maintenance-windows/{id}` | Fetch a single maintenance window. |
 | `PUT` | `/api/maintenance-windows/{id}` | Update or toggle a maintenance window. |
 | `DELETE` | `/api/maintenance-windows/{id}` | Remove a maintenance window. |
-| `GET` | `/api/settings` | General settings and the app version. |
-| `PUT` | `/api/settings` | Save general settings. |
+| `GET` | `/api/settings` | General settings and the app version. Only an admin also gets the protected accounts. |
+| `PUT` | `/api/settings` | Save general settings. `400` if no known setting was sent. |
 | `GET` | `/api/settings/permissions` | Current mailbox permission status. |
 | `POST` | `/api/settings/permissions/remediate` | Re-validate after admin applied a fix. |
 | `GET` | `/api/vault` | Which credentials are stored (values are never returned). |

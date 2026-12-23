@@ -11,10 +11,10 @@ test("integration rows separate configuration from health and open in the side p
     },
   })));
   await page.route("**/api/integrations", (route) => route.fulfill(response([
-    { provider: "microsoft365", status: "error", errorMessage: "Saved credentials have expired." },
-    { provider: "microsoft365-automation", status: "disconnected" },
-    { provider: "microsoft365-agents", status: "disconnected" },
-    { provider: "microsoft365-drift", status: "disconnected" },
+    { provider: "microsoft365", configured: true, status: "error", errorMessage: "Saved credentials have expired." },
+    { provider: "microsoft365-automation", configured: false, status: "disconnected" },
+    { provider: "microsoft365-agents", configured: true, status: "disconnected" },
+    { provider: "microsoft365-drift", configured: false, status: "disconnected" },
   ])));
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -86,7 +86,7 @@ test("the Permissions panel lists each granted and missing Graph permission", as
     apps: { "microsoft365-automation": { configured: true, authMode: "certificate" } },
   })));
   await page.route("**/api/integrations", (route) => route.fulfill(response([
-    { provider: "microsoft365", status: "connected" },
+    { provider: "microsoft365", configured: true, status: "connected" },
     {
       provider: "microsoft365-automation",
       status: "connected",
@@ -117,8 +117,8 @@ test("Drift integration has no app-choice dropdown and hides when provisioned wi
     apps: { "microsoft365-drift": { configured: false, authMode: "none" } },
   })));
   await page.route("**/api/integrations", (route) => route.fulfill(response([
-    { provider: "microsoft365", status: "connected" },
-    { provider: "microsoft365-drift", status: "disconnected", config: {} },
+    { provider: "microsoft365", configured: true, status: "connected" },
+    { provider: "microsoft365-drift", configured: false, status: "disconnected", config: {} },
   ])));
 
   await page.goto("/settings/integrations?open=drift");
@@ -127,8 +127,8 @@ test("Drift integration has no app-choice dropdown and hides when provisioned wi
 
   // Shared case: Drift was opted in on Reporting -> separate Drift row is hidden.
   await page.route("**/api/integrations", (route) => route.fulfill(response([
-    { provider: "microsoft365", status: "connected" },
-    { provider: "microsoft365-drift", status: "connected", config: { app: "reporting", provisionedWithReporting: true } },
+    { provider: "microsoft365", configured: true, status: "connected" },
+    { provider: "microsoft365-drift", configured: true, status: "connected", config: { app: "reporting", provisionedWithReporting: true } },
   ])));
 
   await page.goto("/settings/integrations");

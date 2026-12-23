@@ -64,7 +64,7 @@ test("PUT /api/settings refuses an unknown time zone and keeps the old one", asy
   const bad = await put("Mars/Olympus");
   expect(bad.status).toBe(400);
   expect((await bad.json()).error.fields.timezone).toMatch(/Unknown time zone/);
-  expect((await (await settingsRoute.GET()).json()).data.timezone).toBe("Europe/London");
+  expect((await (await settingsRoute.GET(new Request("http://test/api/settings"))).json()).data.timezone).toBe("Europe/London");
 });
 
 test("PUT /api/settings saves, clears, and validates organizationLogo", async () => {
@@ -80,7 +80,7 @@ test("PUT /api/settings saves, clears, and validates organizationLogo", async ()
   const saveBody = await saveRes.json();
   expect(saveBody.data.organizationLogo).toBe(png);
 
-  const getBody = await (await settingsRoute.GET()).json();
+  const getBody = await (await settingsRoute.GET(new Request("http://test/api/settings"))).json();
   expect(getBody.data.organizationLogo).toBe(png);
 
   const badMime = await settingsRoute.PUT(

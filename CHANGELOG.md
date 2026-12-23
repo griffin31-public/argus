@@ -6,6 +6,18 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Security
+
+- Only admins can see the protected accounts list, on the Settings page and through `GET /api/settings`. Before, a Viewer could read it too.
+
+### Changed
+
+- A settings update (`PUT /api/settings`) without any known setting is refused with `400`. Before, it answered `200` and changed nothing.
+
+### Fixed
+
+- The Catalog and Integrations show a Viewer the right connection status. Integrations are read-only for a Viewer, and buttons that only an admin can use are hidden there.
+
 ## [0.9.2] — 2026-12-23
 
 ### Upgrading

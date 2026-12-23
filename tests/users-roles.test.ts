@@ -21,6 +21,10 @@ const accounts = await import("../src/services/auth/accounts");
 const { requireRole } = await import("../src/services/auth/identity");
 const { proxy } = await import("../src/proxy");
 const usersRoute = await import("../src/app/api/users/route");
+const settingsRoute = await import("../src/app/api/settings/route");
+const integrationsRoute = await import("../src/app/api/integrations/route");
+const { settingsDao } = await import("../src/db/dao/settings");
+const { vaultService } = await import("../src/services/vault/vault");
 const { formatEvent } = await import("../src/db/dao/activity-logs");
 
 beforeAll(() => runMigrations());
@@ -68,6 +72,53 @@ describe("role policy table", () => {
     expect(hasRole("admin", "viewer")).toBe(true);
     expect(hasRole("admin", "admin")).toBe(true);
     expect(hasRole("viewer", "admin")).toBe(false);
+  });
+});
+
+describe("what a viewer can read", () => {
+  /** The route's answer when the request goes through the proxy as `user`. */
+  async function readAs(user: string, path: string, route: { GET: (req: Request) => Promise<Response> }) {
+    const passed = await asUser(user, path);
+    expect(passed.headers.get("x-middleware-next")).toBe("1");
+    const role = passed.headers.get("x-middleware-request-x-argus-role") ?? "";
+    return (await route.GET(new Request(`http://localhost${path}`, { headers: { "x-argus-role": role } }))).json();
+  }
+
+  test("the protected accounts are only in an admin's settings", async () => {
+    await local("vera", "viewer");
+    await local("ada", "admin");
+    settingsDao.update({ timezone: "Europe/London", protectedPrincipals: [{ kind: "user", value: "bg@contoso.com", breakGlass: true }], protectedMode: "skip" });
+
+    const viewer = await readAs("vera", "/api/settings", settingsRoute);
+    expect(viewer.data.timezone).toBe("Europe/London");
+    expect(viewer.data).not.toHaveProperty("protectedPrincipals");
+    expect(viewer.data).not.toHaveProperty("protectedMode");
+    expect(JSON.stringify(viewer)).not.toContain("bg@contoso.com");
+
+    const admin = await readAs("ada", "/api/settings", settingsRoute);
+    expect(admin.data.protectedPrincipals).toEqual([{ kind: "user", value: "bg@contoso.com", breakGlass: true }]);
+    expect(admin.data.protectedMode).toBe("skip");
+
+    // No role at all is not an admin.
+    const none = await (await settingsRoute.GET(new Request("http://localhost/api/settings"))).json();
+    expect(none.data).not.toHaveProperty("protectedPrincipals");
+    settingsDao.update({ protectedPrincipals: [], protectedMode: "report" });
+  });
+
+  test("integrations say whether each one is set up, without the credentials", async () => {
+    await local("vera", "viewer");
+    const configured = async () => {
+      const body = await readAs("vera", "/api/integrations", integrationsRoute as never);
+      expect(JSON.stringify(body)).not.toContain("s3cret-value");
+      return Object.fromEntries((body.data as { provider: string; configured: boolean }[]).map((i) => [i.provider, i.configured]));
+    };
+    expect(await configured()).toMatchObject({ microsoft365: false, "microsoft365-automation": false, "microsoft365-drift": false });
+
+    const id = "11111111-2222-3333-4444-555555555555";
+    for (const [k, v] of Object.entries({ tenantId: id, clientId: id, mailbox: "argus@contoso.com", clientSecret: "s3cret-value" })) vaultService.set(k, v);
+    expect(await configured()).toMatchObject({ microsoft365: true, "microsoft365-automation": false });
+    for (const [k, v] of Object.entries({ auto_clientId: id, auto_clientSecret: "s3cret-value" })) vaultService.set(k, v);
+    expect(await configured()).toMatchObject({ microsoft365: true, "microsoft365-automation": true });
   });
 });
 

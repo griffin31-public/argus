@@ -12,6 +12,7 @@ const { closeDb } = await import("../src/db/client");
 const { usersDao } = await import("../src/db/dao/users");
 const { fail } = await import("../src/lib/api");
 const { importBackup } = await import("../src/services/backup");
+const { settingsDao } = await import("../src/db/dao/settings");
 const settingsRoute = await import("../src/app/api/settings/route");
 
 beforeAll(() => runMigrations());
@@ -24,11 +25,15 @@ const put = (body: string) =>
   settingsRoute.PUT(new Request("http://localhost/api/settings", { method: "PUT", headers: { "content-type": "application/json" }, body }));
 
 describe("bad or racing input gets a clear answer, not a server error", () => {
-  test("a settings update with nothing to change", async () => {
+  test("a settings update without any known setting is refused and changes nothing", async () => {
+    const before = settingsDao.get();
     for (const body of ["{}", '{"unknownField":1}', '{"__proto__":{"admin":true}}']) {
       const res = await put(body);
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.message).toContain("No known setting was sent");
     }
+    expect(settingsDao.get()).toEqual(before);
+    expect((await put('{"timezone":"UTC"}')).status).toBe(200);
   });
 
   test("a duplicate insert lost to a race is a conflict", async () => {
