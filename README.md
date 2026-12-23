@@ -29,9 +29,9 @@
 
 ## What Argus does
 
-- **Reports:** 20 built-in Microsoft Graph reports on a schedule. Argus emails only when something matters: a threshold, a change, an anomaly or new items.
+- **Reports:** 20 built-in Microsoft Graph reports, plus 11 community reports, on a schedule. Argus emails only when something matters: a threshold, a change, an anomaly or new items.
 - **Automations:** 18 automations that fix what the reports find. Each starts in Audit mode, moves to Enforce when you're ready, and can roll back.
-- **AI investigations (optional):** read-only agents that look through your tenant and propose fixes for an admin to approve.
+- **Drift:** compares tenant settings with a baseline you approve, and shows what changed and, when Microsoft records it, who changed it.
 
 Argus runs in Docker on your own server, over HTTPS, behind its own sign-in.
 
@@ -41,7 +41,7 @@ Start from the [verified release bootstrap](INSTALL.md#install). Use a published
 
 1. Open `https://localhost:8100` and accept the self-signed certificate warning once.
 2. Sign in as `admin` with the initial password from the private local server logs, then choose your own.
-3. Follow the four-step checklist on the Dashboard to connect Microsoft 365 and turn on your first reports.
+3. Follow the three setup steps on the Dashboard: connect Microsoft 365, send a test email and turn on your first reports.
 
 > **Keep a copy of `secrets/argus_master_key` off this server**, for example in a password manager. It decrypts your stored credentials and backups, and nothing can recover them without it.
 
@@ -49,9 +49,11 @@ Argus listens on this machine only. To reach it from other machines, pick the fi
 
 ## Updating
 
-The current release is [v0.8.1](https://github.com/griffin31-public/argus/releases/latest). An installation on 0.7.x sees it in the portal, but **Update now** stays off: update through the [manual bridge](INSTALL.md#manual-bridge). Version 0.8.0 removes eight reports and one automation; on first start, migration 0040 moves saved jobs to the report that replaces them, or pauses them when nothing does, and lists each change on the Activity page. See the [changelog](CHANGELOG.md) for the details.
+Update from the portal with **Update now**, or run `./install.sh update` on the server. Both work only between the versions listed in [release/upgrade-paths.json](release/upgrade-paths.json). From any other version, or a custom layout, use the [manual bridge](INSTALL.md#manual-bridge). To check an installation first, run `./install.sh doctor`.
 
-Check an existing installation with `./install.sh doctor` where supported. Release discovery works independently of the optional systemd watcher. Only an explicitly qualified source/target pair can use `./install.sh update` or **Update now**. There are no qualified historical pairs in this revision.
+**Updating to v0.9.2:** the Reporting app asks for one new read-only permission, `Policy.Read.All`. After the update, open **Settings → Integrations → Microsoft 365** and approve it once. Until then, only the report "Conditional Access policies that aren't enforced" fails.
+
+See the [latest release](https://github.com/griffin31-public/argus/releases/latest) and the [changelog](CHANGELOG.md) for what changed.
 
 - [Upgrade and recovery](INSTALL.md#updating) — approval, backups and rollback limits.
 - [Manual bridge](INSTALL.md#manual-bridge) — older versions, named volumes and custom layouts. Before crossing 0.7.0, ensure a local admin works: Microsoft accounts are disabled and Operators become Viewers.
@@ -60,13 +62,14 @@ Check an existing installation with `./install.sh doctor` where supported. Relea
 ## Features
 
 **Reports**
-- 27 built-in reports across identity, security, infrastructure and usage, plus a custom Graph query. [Catalog](docs/04-Guides/report-catalog.md)
+- 20 built-in reports across identity, security, infrastructure and usage, plus 11 community reports. [Catalog](docs/04-Guides/report-catalog.md)
 - Email on: always, threshold, change, anomaly, new items or metric delta, with maintenance windows.
 - Alerts decide who gets which email, in one place. Emails use Argus's built-in layout, and an `email-theme.css` file changes how they look.
 
-**Automations and AI**
+**Automations and Drift**
 - 18 automations with Audit, Enforce and Roll back, per-run safety limits and protected accounts. [Guide](docs/04-Guides/automations.md)
-- AI investigations (optional): read-only agents that email findings and propose fixes for admin approval. [Guide](docs/04-Guides/ai-investigations.md)
+- Drift packs for identity, Exchange, Intune, Teams and Purview: approve today's settings as the baseline, then review each change.
+- Coming soon: AI investigations, read-only agents that propose fixes for an admin to approve.
 
 **Running it**
 - Guided Microsoft 365 setup: one Global Administrator sign-in, and Argus registers its own Entra app and certificate.
@@ -77,7 +80,8 @@ Check an existing installation with `./install.sh doctor` where supported. Relea
 ## Security
 
 - Every page and API route needs a username and password; HTTPS by default.
-- Three separate Entra ID apps: Reporting (read and send mail), Automation (write, only if you connect it) and AI Agents (read-only).
+- Separate Entra ID apps: Reporting (read and send mail) and Automation (write, only if you connect it).
+- Release images are signed. The installer checks the signature before it downloads one.
 - Credentials are encrypted with AES-256-GCM using the master key.
 
 Details: [SECURITY.md](docs/01-Architecture/SECURITY.md)
@@ -88,7 +92,7 @@ Details: [SECURITY.md](docs/01-Architecture/SECURITY.md)
 |-----|--------------|
 | [INSTALL.md](INSTALL.md) | Install, first sign-in, updates, remote access, settings |
 | [SETUP.md](docs/04-Guides/SETUP.md) | Connect Microsoft 365 and turn on your first reports |
-| [Report catalog](docs/04-Guides/report-catalog.md) | Every built-in report and the permissions it needs |
+| [Report catalog](docs/04-Guides/report-catalog.md) | Every built-in and community report and the permissions it needs |
 | [ADVANCED.md](docs/04-Guides/ADVANCED.md) | Manual install, your own HTTPS certificate, separate worker, troubleshooting |
 | [docs/INDEX.md](docs/INDEX.md) | All docs, including architecture and API |
 | [CHANGELOG.md](CHANGELOG.md) | Release history and upgrade notes |

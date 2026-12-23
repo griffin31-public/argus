@@ -1,6 +1,6 @@
 # First-Time Setup Guide
 
-Once Argus is running and you have created the first admin account ([INSTALL.md](../../INSTALL.md)), open the Dashboard. You will see a four-step checklist that walks you from a fresh install to your first report in your inbox.
+Once Argus is running and you have created the first admin account ([INSTALL.md](../../INSTALL.md)), open the Dashboard. Three setup steps take you from a fresh install to your first report in your inbox.
 
 **What you need:** a Microsoft 365 **Global Administrator** account to authorize Argus once.
 
@@ -19,28 +19,24 @@ After the Reporting app exists, later setup and permission changes use normal Mi
 
 > Conditional Access blocking device sign-in, or prefer to register the Entra app yourself? Expand **Advanced settings** on the same page and follow [Manual Microsoft 365 setup](./ADVANCED.md#manual-microsoft-365-setup).
 
-## 2. Choose sender mailbox
+## 2. Send a test email
 
 Reports are emailed through Microsoft 365 from a mailbox in your tenant.
 
 1. On **Settings → Integrations → Microsoft 365 Reporting**, pick an existing mailbox or run the provided Exchange Online PowerShell script to create a dedicated shared mailbox (for example `argus@yourdomain.com`).
 2. Click **Test Connection** to confirm authentication, permissions, and the sender mailbox are all green.
+3. Back in the setup steps, click **Send test email** and check that it arrives.
 
-## 3. Who gets reports?
+## 3. Turn on your first reports
 
-1. Click **Set up alerts →** on the checklist (or open **Alerts** in the sidebar).
-   - Fresh installs create an **Everything** alert covering every job (*Only when something is found*); add your address on **My account** or add recipients directly on the alert.
-   - Create separate alerts for specific reports, automations, investigations, or failure notifications (*Only on failure*).
-2. Return to the Dashboard and click **Send a test email now** to confirm delivery to your inbox.
-
-## 4. Turn on starter reports
-
-On the Dashboard checklist, click **Turn on starter reports**. Argus schedules four recommended reports:
+In the last setup step, keep the reports you want and turn them on. One runs right away. Argus recommends four:
 
 - **Risky Users** (daily, emails on new items)
 - **MFA Registration Coverage** (weekly)
 - **App Secrets & Certs Expiring** (weekly, emails when any are found)
 - **License Utilization** (weekly)
+
+**Who gets the emails:** a fresh install creates an **Everything** alert that covers every job and sends *only when something is found*. Add your address on **My account**, or add people to the alert on the **Alerts** page. You can also create separate alerts for specific jobs or for failures only.
 
 Each new report is automatically covered by any alert set to **Every job** or **All reports**, and you can manage which alerts email it from its side panel.
 
@@ -50,7 +46,7 @@ Each new report is automatically covered by any alert set to **Every job** or **
 
 - **Add more reports:** click **+ Add from catalog** on the Dashboard to browse all 20 built-in reports, set schedules, and choose when Argus should email you. See the [Report catalog](./report-catalog.md).
 - **Automations (optional):** connect the separate Automation app under **Settings → Integrations** when you want Argus to fix findings. Every new automation starts in **Audit** mode — it previews what *would* change and changes nothing in Microsoft 365 until an admin reviews the run and switches it to **Enforce**. See [Automations](./automations.md).
-- **AI investigations (optional):** disabled by default. To enable read-only AI agents, review and accept the data-handling notice in **Settings → AI**, connect a model provider (cloud or local Ollama), and connect the separate read-only AI Agents app. Agents can only propose automations for an admin to approve. See [AI investigations](./ai-investigations.md).
+- **AI investigations:** coming soon.
 - **Backups:** Argus snapshots its database daily at 03:17. Set up encrypted off-server copies to S3 or Azure Blob under **Settings → Backups**. See [Backups](./BACKUPS.md).
 
 ---
