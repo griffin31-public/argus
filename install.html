@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Install Argus with Docker or Bun and connect Microsoft 365 · Argus</title>
-  <meta name="description" content="Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.">
+  <meta name="description" content="Install Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.">
   <link rel="canonical" href="https://argus.griffin31.com/install">
   <meta name="author" content="Griffin31">
   <meta name="theme-color" content="#101c3d">
@@ -13,14 +13,14 @@
   <meta property="og:site_name" content="Argus">
   <meta property="og:url" content="https://argus.griffin31.com/install">
   <meta property="og:title" content="Install Argus with Docker or Bun and connect Microsoft 365 · Argus">
-  <meta property="og:description" content="Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.">
+  <meta property="og:description" content="Install Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.">
   <meta property="og:image" content="https://argus.griffin31.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Install Argus with Docker or Bun and connect Microsoft 365 · Argus">
-  <meta name="twitter:description" content="Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.">
+  <meta name="twitter:description" content="Install Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.">
   <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -68,23 +68,27 @@
   </div>
 </header>
 <main id="main">
-    <section class="page-head"><div class="wrap"><p class="eyebrow">Install &amp; operate</p><h1>Install Argus and keep it running</h1><p class="lede">Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.</p></div></section>
+    <section class="page-head"><div class="wrap"><p class="eyebrow">Install &amp; operate</p><h1>Install Argus and keep it running</h1><p class="lede">Install Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.</p></div></section>
     <div class="wrap guide-layout">
       <nav class="rail" aria-label="On this page"><strong>On this page</strong><a href="#requirements">What you need</a><a href="#quick-start">Install</a><a href="#qs2">Sign in</a><a href="#connect">Connect Microsoft 365</a><a href="#mail">When mail goes quiet</a><a href="#updates">Update</a><a href="#backups">Back up</a><a href="#recovery">Recover the admin account</a><a href="#api">Scale and connect</a></nav>
-      <div class="guide-text"><section id="requirements"><h2><a class="permalink" href="#requirements" aria-label="Link to What you need" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>What you need</h2><p>For Docker: Linux, Bash, Git, OpenSSL, Docker Compose v2 and about 2 GB of free memory for the build. For Bun: Bun 1.4.5 and OpenSSL. Either way, a Microsoft 365 Global Administrator for the first connection and a mailbox to send from.</p></section>
+      <div class="guide-text"><section id="requirements"><h2><a class="permalink" href="#requirements" aria-label="Link to What you need" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>What you need</h2><ul><li><strong>For Docker:</strong> Linux (Intel/AMD or ARM, 64-bit), Bash, Git, curl, jq 1.6+, OpenSSL, Bun and Docker with Compose v2.</li>
+        <li><strong>For Bun:</strong> Git, Bun 1.4.5, OpenSSL and at least 2 GB of free memory, because it builds from source.</li>
+        <li><strong>For Microsoft 365:</strong> a Global Administrator for the first connection and a mailbox to send from.</li></ul>
+        <p>The Docker install downloads a signed image, so allow outbound HTTPS to <code>github.com</code>, <code>api.github.com</code>, <code>ghcr.io</code>, <code>pkg-containers.githubusercontent.com</code> and <code>tuf-repo-cdn.sigstore.dev</code>.</p></section>
 <section id="quick-start"><h2><a class="permalink" href="#quick-start" aria-label="Link to Install" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Install</h2><p>For a new installation, choose one method below. Already running Argus? <a href="#updates">Update instead</a>.</p>
+        <p>With Docker, the installer checks that the image was signed for this exact release before it downloads it. If the check fails, nothing is installed.</p>
         <div class="install-tabs">
         <div class="tablist js-only" role="tablist" aria-label="Install with"><button type="button" role="tab" id="qs-docker-tab" aria-controls="qs-docker-panel" aria-selected="true" tabindex="0">Docker</button><button type="button" role="tab" id="qs-bun-tab" aria-controls="qs-bun-panel" aria-selected="false" tabindex="-1">Bun</button><button type="button" role="tab" id="qs-prompt-tab" aria-controls="qs-prompt-panel" aria-selected="false" tabindex="-1">AI prompt</button></div>
         <div class="tab-panel panel-docker" role="tabpanel" id="qs-docker-panel" aria-labelledby="qs-docker-tab">
           <p class="panel-label">Docker</p>
-          <div class="panel-code"><pre id="qs-docker" tabindex="0" aria-label="Docker install"><code>git clone --branch v0.9.1 https://github.com/griffin31-public/argus.git &amp;&amp; cd argus &amp;&amp; ./install.sh</code></pre>
+          <div class="panel-code"><pre id="qs-docker" tabindex="0" aria-label="Docker install"><code>git clone --branch v0.9.2 https://github.com/griffin31-public/argus.git &amp;&amp; cd argus &amp;&amp; ./install.sh</code></pre>
           <button class="js-only copy-btn" type="button" data-copy="qs-docker"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg><span>Copy</span></button></div>
-          <p class="panel-note">Run on a Linux server with Docker.</p>
+          <p class="panel-note">Run on a Linux server with Docker, Bun and jq. It checks and downloads the signed release image.</p>
           <p class="copy-live" id="qs-docker-live" role="status"></p>
         </div>
         <div class="tab-panel panel-bun" role="tabpanel" id="qs-bun-panel" aria-labelledby="qs-bun-tab">
           <p class="panel-label">Bun</p>
-          <div class="panel-code"><pre id="qs-bun" tabindex="0" aria-label="Bun install"><code>git clone --branch v0.9.1 https://github.com/griffin31-public/argus.git
+          <div class="panel-code"><pre id="qs-bun" tabindex="0" aria-label="Bun install"><code>git clone --branch v0.9.2 https://github.com/griffin31-public/argus.git
 cd argus
 key=$(openssl rand -hex 32)
 printf &#x27;ARGUS_MASTER_KEY=%s\n&#x27; &quot;$key&quot; &gt; .env
@@ -115,7 +119,8 @@ bun run start</code></pre>
 <section id="mail"><h2><a class="permalink" href="#mail" aria-label="Link to When mail goes quiet" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>When mail goes quiet</h2><p>Open <strong>Activity</strong> to see report runs, automation runs and admin events. Filter, search or export to CSV.</p>
         <ol><li>Check the job is active and the run finished. A muted run or an unmatched rule isn’t an error.</li><li>Check the sender, the alerts that cover the job and any bounce on the delivery record.</li><li>Add an alert that sends only on failure, so someone hears when a job keeps failing.</li></ol>
         <p>Is Argus up? Run <code>docker compose ps</code>, or open <code>https://localhost:8100/api/health</code> on the host.</p></section>
-<section id="updates"><h2><a class="permalink" href="#updates" aria-label="Link to Update" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Update</h2><p>Use <strong>Update now</strong> in Argus, or run <code>./install.sh update</code> in the <code>argus</code> folder.</p></section>
+<section id="updates"><h2><a class="permalink" href="#updates" aria-label="Link to Update" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Update</h2><p>Use <strong>Update now</strong> in Argus, or run <code>./install.sh update</code> in the <code>argus</code> folder.</p>
+        <p>Updates that start from v0.9.2 or later check the new image’s signature first. If the check fails, Argus keeps running on its current version.</p></section>
 <section id="backups"><h2><a class="permalink" href="#backups" aria-label="Link to Back up" title="Link to this section"><svg aria-hidden="true" class="icon i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><svg aria-hidden="true" class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg></a>Back up</h2><p>Data lives in <code>./data</code>. Argus keeps seven daily snapshots in <code>./backups</code> and takes one before every migration. Argus checks backup integrity before rotation or recovery. Run history is kept for 90 days by default.</p>
         <div class="terminal"><div class="code-head"><span>Docker Compose</span><button class="js-only" type="button" data-copy="backup-cmd"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg> Copy</button></div>
     <pre id="backup-cmd" tabindex="0" aria-label="Docker Compose"><code>docker compose exec argus bun run db:backup

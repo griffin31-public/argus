@@ -6,6 +6,20 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.2]
+
+### Security
+
+- **Signed release images:** every release now has one image signed by the release workflow. New installations and Update now check the signature against the exact version and commit before downloading it, and refuse an image that is unsigned, changed or signed by anyone else. Installing no longer builds on your server. The first update that checks a signature is the one after this version. The server needs access to `ghcr.io`, `pkg-containers.githubusercontent.com` and `tuf-repo-cdn.sigstore.dev`. See [INSTALL.md](INSTALL.md#check-an-image-yourself) to check an image yourself.
+
+### Changed
+
+- **Smaller Docker image:** less than half the size. Packages that only a build needs, unused packages and debug files are left out.
+
+### Fixed
+
+- With a separate worker container, the first email of each job now links to its results when `ARGUS_PUBLIC_ORIGIN` is set. Before, it showed only a path.
+
 ## [0.9.1] — 2026-12-21
 
 ### Upgrading

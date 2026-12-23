@@ -97,10 +97,14 @@ export const guides = [
       topic('Where data goes','privacy',`<p>Run history stays in a SQLite database on your host. Stored credentials are encrypted with AES-256-GCM. Data leaves the host only through email, webhooks and off-site backups you configure. See the <a href="/disclaimer#privacy">data handling notice</a>.</p>`),
     ]},
   {slug:'install', title:'Install Argus with Docker or Bun and connect Microsoft 365', name:'Install & operate', heading:'Install Argus and keep it running',
-    description:'Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.',
+    description:'Install Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.',
     sections:[
-      topic('What you need','requirements',`<p>For Docker: Linux, Bash, Git, OpenSSL, Docker Compose v2 and about 2 GB of free memory for the build. For Bun: Bun 1.4.5 and OpenSSL. Either way, a Microsoft 365 Global Administrator for the first connection and a mailbox to send from.</p>`),
+      topic('What you need','requirements',`<ul><li><strong>For Docker:</strong> Linux (Intel/AMD or ARM, 64-bit), Bash, Git, curl, jq 1.6+, OpenSSL, Bun and Docker with Compose v2.</li>
+        <li><strong>For Bun:</strong> Git, Bun 1.4.5, OpenSSL and at least 2 GB of free memory, because it builds from source.</li>
+        <li><strong>For Microsoft 365:</strong> a Global Administrator for the first connection and a mailbox to send from.</li></ul>
+        <p>The Docker install downloads a signed image, so allow outbound HTTPS to <code>github.com</code>, <code>api.github.com</code>, <code>ghcr.io</code>, <code>pkg-containers.githubusercontent.com</code> and <code>tuf-repo-cdn.sigstore.dev</code>.</p>`),
       topic('Install','quick-start',`<p>For a new installation, choose one method below. Already running Argus? <a href="#updates">Update instead</a>.</p>
+        <p>With Docker, the installer checks that the image was signed for this exact release before it downloads it. If the check fails, nothing is installed.</p>
         ${installTabs('qs')}
         <aside><strong>Back up the key.</strong> Keep a copy of <code>secrets/argus_master_key</code> (Docker) or <code>.env</code> (Bun) off the server. Without it, stored credentials and encrypted backups can’t be recovered.</aside>`),
       topic('Sign in','qs2',`<p>Open <code>https://localhost:8100</code> on the host (the certificate is self-signed; Bun installs use <code>http://</code>). Sign in as <code>admin</code> with the password the installer printed, then set a new one. On a remote server, use an SSH tunnel instead of exposing the port.</p>`),
@@ -112,7 +116,8 @@ export const guides = [
       topic('When mail goes quiet','mail',`<p>Open <strong>Activity</strong> to see report runs, automation runs and admin events. Filter, search or export to CSV.</p>
         <ol><li>Check the job is active and the run finished. A muted run or an unmatched rule isn’t an error.</li><li>Check the sender, the alerts that cover the job and any bounce on the delivery record.</li><li>Add an alert that sends only on failure, so someone hears when a job keeps failing.</li></ol>
         <p>Is Argus up? Run <code>docker compose ps</code>, or open <code>https://localhost:8100/api/health</code> on the host.</p>`),
-      topic('Update','updates',`<p>Use <strong>Update now</strong> in Argus, or run <code>./install.sh update</code> in the <code>argus</code> folder.</p>`),
+      topic('Update','updates',`<p>Use <strong>Update now</strong> in Argus, or run <code>./install.sh update</code> in the <code>argus</code> folder.</p>
+        <p>Updates that start from v0.9.2 or later check the new image’s signature first. If the check fails, Argus keeps running on its current version.</p>`),
       topic('Back up','backups',`<p>Data lives in <code>./data</code>. Argus keeps seven daily snapshots in <code>./backups</code> and takes one before every migration. Argus checks backup integrity before rotation or recovery. Run history is kept for 90 days by default.</p>
         ${snippet('backup-cmd','Docker Compose', 'docker compose exec argus bun run db:backup\ndocker compose exec argus bun run db:backup --list')}
         <p>A copy on the same disk isn’t disaster recovery. Under <strong>Backups</strong>, add encrypted off-site copies to S3-compatible storage or Azure Blob.</p>`),
