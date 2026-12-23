@@ -6,6 +6,11 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The page of a run from before v0.9.2 no longer says "Showing 30 of 500" when it shows every row. It compared the rows with the report's main number, which can count something else.
+- A run from before v0.9.2 by a custom plugin with a `rowLimit` below 50 now says, on its page and in the name of its CSV file, that only the first rows were kept.
+
 ## [0.9.2] — 2026-12-23
 
 ### Upgrading

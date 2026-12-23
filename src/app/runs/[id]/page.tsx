@@ -9,6 +9,7 @@ import {
   automationPoliciesDao,
   automationRunsDao,
 } from "@/db/dao/automations";
+import { getDeclarativeEntry } from "@/services/reports/registry";
 import { getAutomation } from "@/services/automations/registry";
 import { AppShell } from "@/components/app-shell";
 import { Badge, LinkButton } from "@/components/ui/primitives";
@@ -56,7 +57,8 @@ function ReportRun({ execution: e }: { execution: Execution }) {
   const idx = history.findIndex((h) => h.id === e.id);
   const previous = idx >= 0 ? history[idx + 1] : undefined;
   const rows = executionRowsDao.forExecution(e.id);
-  const partial = storedPartOfRows(e, executionRowsDao.countForExecution(e.id));
+  const stored = executionRowsDao.countForExecution(e.id);
+  const partial = storedPartOfRows(e, stored, job && getDeclarativeEntry(job.reportType)?.spec.query.rowLimit);
   const diff = previous ? e.recordsProcessed - previous.recordsProcessed : 0;
   const recipients = e.emailRecipients ?? [];
   const sends = mailSendsDao.listForExecution(e.id);
@@ -87,7 +89,7 @@ function ReportRun({ execution: e }: { execution: Execution }) {
               </span>
             )}
           </p>
-          <RowsTable rows={rows} total={e.metricsSnapshot?.[ROWS_FOUND_MARK] ?? e.recordsProcessed} partial={partial} />
+          <RowsTable rows={rows} total={e.metricsSnapshot?.[ROWS_FOUND_MARK] ?? stored} partial={partial} />
           {history.length > 1 && (
             <TrendChart
               points={[...history].reverse().map((h) => ({ value: h.recordsProcessed, status: h.status, iso: h.startedAt, id: h.id }))}

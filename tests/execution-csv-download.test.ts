@@ -1,13 +1,35 @@
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const dir = mkdtempSync(join(tmpdir(), "argus-csv-"));
 process.env.ARGUS_DB_PATH = join(dir, "test.db");
 process.env.ARGUS_MASTER_KEY = "0".repeat(64);
+const pluginsBefore = process.env.ARGUS_PLUGINS_DIR;
+process.env.ARGUS_PLUGINS_DIR = join(dir, "plugins");
+mkdirSync(process.env.ARGUS_PLUGINS_DIR);
+writeFileSync(
+  join(process.env.ARGUS_PLUGINS_DIR, "short-table.json"),
+  JSON.stringify({
+    apiVersion: "argus.report/v1",
+    id: "short-table",
+    version: "1.0.0",
+    name: "Short table",
+    category: "identity",
+    description: "A custom plugin whose table holds 25 rows.",
+    requiredPermissions: ["User.Read.All"],
+    baselineSupport: false,
+    query: { endpoint: "/users", columns: ["userPrincipalName"], rowLimit: 25 },
+  }),
+);
 
 const downloadRoute = await import("../src/app/api/executions/[id]/download/route");
+const { default: RunPage } = await import("../src/app/runs/[id]/page");
+const { RowsTable } = await import("../src/components/runs/run-parts");
+const { getDeclarativeEntry, reloadReports } = await import("../src/services/reports/registry");
 const { jobsDao } = await import("../src/db/dao/jobs");
 const { executionsDao } = await import("../src/db/dao/executions");
 const { executionRowsDao } = await import("../src/db/dao/execution-rows");
@@ -20,6 +42,7 @@ let noRows = "";
 
 beforeAll(() => {
   runMigrations();
+  reloadReports(); // other test files may have loaded the catalog without this plugin
   jobId = jobsDao.create({ name: "csv", reportType: "sign-in-anomalies", scheduleType: "preset", schedulePreset: "daily" }).id;
   const startedAt = new Date().toISOString();
   withRows = executionsDao.create({ jobId, status: "success", startedAt, recordsProcessed: 3 }).id;
@@ -37,6 +60,9 @@ beforeAll(() => {
 });
 afterAll(() => {
   closeDb();
+  if (pluginsBefore === undefined) delete process.env.ARGUS_PLUGINS_DIR;
+  else process.env.ARGUS_PLUGINS_DIR = pluginsBefore;
+  reloadReports();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -84,5 +110,53 @@ describe("GET /api/executions/:id/download?format=csv", () => {
   test("an unknown run is 404 and an unknown format is 400", async () => {
     expect((await download("nope")).status).toBe(404);
     expect((await download(withRows, "xlsx")).status).toBe(400);
+  });
+});
+
+/** The rows table of a run's page, with what the page passes to it, as text. */
+async function pageTable(id: string): Promise<string> {
+  const find = (node: ReactNode): ReactElement | undefined => {
+    if (Array.isArray(node)) return node.map(find).find(Boolean);
+    if (!isValidElement<{ children?: ReactNode }>(node)) return undefined;
+    return node.type === RowsTable ? node : find(node.props.children);
+  };
+  const page = (await RunPage({ params: Promise.resolve({ id }) })) as ReactElement;
+  const table = find((page.type as (props: unknown) => ReactNode)(page.props));
+  if (!table) throw new Error("no rows table on the page");
+  return renderToStaticMarkup(table).replace(/<[^>]+>/g, " ");
+}
+
+describe("the page of a run", () => {
+  /** A run as v0.9.1 left it: the rows its table showed, and no count of the rows found. */
+  const oldRun = (found: number, kept: number, job = jobId) => {
+    const id = executionsDao.create({ jobId: job, status: "success", startedAt: new Date().toISOString(), recordsProcessed: found }).id;
+    executionRowsDao.insertMany(Array.from({ length: kept }, (_, i) => ({ id: crypto.randomUUID(), executionId: id, jobId: job, rowKey: `k${i}`, rowData: { user: `u${i}` } })));
+    return id;
+  };
+
+  test("an old run that kept all its rows doesn't say some are missing, whatever its main number", async () => {
+    const text = await pageTable(oldRun(500, 30));
+    expect(text).toContain("u29");
+    expect(text).not.toContain("Showing");
+    expect(text).not.toContain("kept only");
+  });
+
+  test("an old run that kept 50 of its rows says so", async () => {
+    expect(await pageTable(oldRun(60, 50))).toContain("kept only the first 50 rows");
+  });
+
+  test("a run with more rows than the page shows still gives the full number", async () => {
+    expect(await pageTable(withRows)).toContain("Showing 50 of 60");
+  });
+
+  test("an old run cut at its plugin's own rowLimit says so, on the page and in the file name", async () => {
+    expect(getDeclarativeEntry("short-table")?.spec.query.rowLimit).toBe(25);
+    const job = jobsDao.create({ name: "short", reportType: "short-table", scheduleType: "preset", schedulePreset: "daily" }).id;
+    const cut = oldRun(60, 25, job);
+    expect(await pageTable(cut)).toContain("kept only the first 25 rows");
+    expect((await download(cut)).headers.get("content-disposition")).toContain("-first-25-rows-only.csv");
+    const whole = oldRun(25, 25, job);
+    expect(await pageTable(whole)).not.toContain("kept only");
+    expect((await download(whole)).headers.get("content-disposition")).not.toContain("only");
   });
 });

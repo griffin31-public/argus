@@ -142,7 +142,7 @@ Generated from the route files on `dev`. Roles follow the rules above.
 |---|---|---|
 | `GET` | `/api/alerts/incidents` | Recent failure-alert incidents and their notification attempts. |
 | `GET` | `/api/executions/{id}` | Execution details plus its logs. |
-| `GET` | `/api/executions/{id}/download` | Download the stored report as a rendered HTML file or every row the run found as CSV (Content-Disposition attachment). Text cells that start with `=`, `+`, `-` or `@` get a leading `'` so a spreadsheet doesn't run them; a run with no stored rows (nothing found, or past the retention window) downloads its `key,value` summary instead. Each job's 10 latest runs keep every row; older runs, and runs from before v0.9.2, keep their first 50, and the file name then ends in `-first-50-rows-only.csv`. |
+| `GET` | `/api/executions/{id}/download` | Download the stored report as a rendered HTML file or every row the run found as CSV (Content-Disposition attachment). Text cells that start with `=`, `+`, `-` or `@` get a leading `'` so a spreadsheet doesn't run them; a run with no stored rows (nothing found, or past the retention window) downloads its `key,value` summary instead. Each job's 10 latest runs keep every row; older runs, and runs from before v0.9.2, keep their first 50 (from before v0.9.2, a custom plugin's `rowLimit` if lower), and the file name then ends in `-first-50-rows-only.csv`. |
 | `GET` | `/api/executions/{id}/preview` | The generated HTML report (raw). |
 | `GET` | `/api/logs` | Report and automation logs merged newest first, keyset-paginated. |
 | `GET` | `/api/runs` | Report executions and automation runs merged newest first, keyset-paginated. |
