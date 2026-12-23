@@ -148,3 +148,21 @@ test("alerts: tick an alert while creating a job, and the new job joins it on sa
     await page.request.delete(`/api/alerts/${alertId}`);
   }
 });
+
+test("alerts: a failed load offers Retry, which loads the list", async ({ page }) => {
+  let fail = true;
+  await page.route("**/api/alerts", (route) => fail
+    ? route.fulfill({ status: 500, json: { success: false, error: { code: "INTERNAL_ERROR", message: "Internal error" } } })
+    : route.fulfill({ json: { success: true, data: [
+        { id: "retry-alert", name: "Retry check", covers: { all: true, kinds: [], ids: { report: [], automation: [], investigation: [] } }, userIds: [], emails: ["ops@contoso.example"], pendingEmails: [], when: "every_run" },
+      ] } }));
+  await page.goto("/alerts");
+  const error = page.getByTestId("alerts-load-error");
+  await expect(error).toContainText("Internal error");
+  await expect(page.getByText("No alerts yet")).toHaveCount(0);
+
+  fail = false;
+  await error.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByTestId("alert-row-Retry check")).toBeVisible();
+  await expect(error).toHaveCount(0);
+});

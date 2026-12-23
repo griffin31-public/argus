@@ -6,6 +6,12 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings → Integrations → Mail access keeps checking your Microsoft sign-in when one request fails. Before, it stopped until you reloaded the page. If Argus restarted in the meantime, it now asks you to start the sign-in again.
+- When Users or Alerts can't load, the page offers **Retry**. Users no longer says "0 users" then.
+- On a phone, the **Finish setting up Argus** button stays behind the open menu.
+
 ## [0.9.2] — 2026-12-23
 
 ### Upgrading

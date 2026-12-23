@@ -56,7 +56,7 @@ export function AlertsClient() {
 
   const load = useCallback(() => call("/api/alerts").then((r) => {
     if (r.ok) setAlerts(r.data as Alert[]);
-    else setLoadError(r.message ?? "Could not load alerts");
+    setLoadError(r.ok ? null : r.message ?? "Request failed");
   }), []);
 
   useEffect(() => {
@@ -94,9 +94,14 @@ export function AlertsClient() {
 
   return (
     <div className="space-y-4" data-testid="alerts-page">
-      {loadError && <p className="text-sm text-danger">{loadError}</p>}
+      {loadError && (
+        <div className="flex flex-wrap items-center gap-3" role="alert" data-testid="alerts-load-error">
+          <p className="text-sm text-danger">Could not load alerts: {loadError}</p>
+          <Button variant="outline" size="sm" onClick={() => { setLoadError(null); void load(); }}>Retry</Button>
+        </div>
+      )}
 
-      {alerts && alerts.length === 0 ? (
+      {!alerts && loadError ? null : alerts && alerts.length === 0 ? (
         <EmptyState
           title="No alerts yet"
           hint="Without an alert, jobs still run but email nobody."
@@ -144,7 +149,7 @@ export function AlertsClient() {
                   <td className={cn(TD, "text-fg-2")}>{WHEN_LABEL[a.when]}</td>
                 </tr>
               ))}
-              {alerts === null && !loadError && (
+              {alerts === null && (
                 <tr>
                   <td colSpan={4} className={cn(TD, "text-fg-muted")}>
                     Loading…
