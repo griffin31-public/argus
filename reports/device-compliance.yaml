@@ -1,7 +1,7 @@
 id: device-compliance
 version: 1.2.0
 title: Device Compliance (Intune)
-summary: "Intune managed devices that are noncompliant, in their grace period, in conflict or in error, each with the signals Intune reports on the device (encryption off, jailbroken, a reported threat, no recent check-in) and a fix for its state. The count is noncompliant devices only. The failing policy setting itself needs DeviceManagementConfiguration.Read.All, which this report does not request: open the device's Device compliance page in Intune to see it."
+summary: "Intune managed devices that are noncompliant, in their grace period, in conflict or in error. Each row has the signals Intune reports on the device (encryption off, jailbroken, a reported threat, no recent check-in) and a fix for its state. The count is noncompliant devices only. The failing policy setting itself needs DeviceManagementConfiguration.Read.All, which this report does not request: open the device's Device compliance page in Intune to see it."
 category: infrastructure
 service: Microsoft Intune
 icon: intune

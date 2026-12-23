@@ -1,7 +1,7 @@
 id: tenant-authorization-policy-guardrail
 version: 1.0.0
 title: Entra Tenant Authorization Policy Guardrail
-summary: "Keeps the Entra authorizationPolicy on CIS-aligned defaults: no app registrations or tenant creation by standard users, limited guest invitations, and MSOnline PowerShell blocked. It does not change user consent settings."
+summary: "Keeps the default permissions of users and guests on CIS-aligned settings. Through the Entra authorizationPolicy: no app registrations or tenant creation by standard users, limited guest invitations, and MSOnline PowerShell blocked. It does not change user consent settings."
 category: identity
 riskLevel: high
 service: Microsoft Entra ID

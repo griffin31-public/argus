@@ -1,7 +1,7 @@
 id: conditional-access-failures
 version: 1.1.0
 title: Conditional Access Failures
-summary: Interactive user sign-ins that failed Conditional Access in the last seven days (UTC), one row per user, failing policy and reason, with the number of attempts and when the last one happened. Only failed policy evaluations are attributed to a policy.
+summary: "User sign-ins that failed Conditional Access in the last seven days (UTC). Interactive sign-ins only, one row per user, failing policy and reason, with the number of attempts and when the last one happened. Only failed policy evaluations are attributed to a policy."
 category: security
 service: Microsoft Entra ID
 icon: conditional-access

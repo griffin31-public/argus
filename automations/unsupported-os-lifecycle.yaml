@@ -1,7 +1,7 @@
 id: unsupported-os-lifecycle
 version: 1.1.0
 title: Minimum OS Version Device Group
-summary: "OS-floor policy: finds Intune devices running an OS below your minimum per platform (e.g. Windows 10) and keeps them in an 'Unsupported OS' Entra group, removing devices once upgraded. Devices it cannot check (no OS version, or no Entra device object) are listed, never changed. A version floor is not the vendor's support status: exempt LTSC or ESU devices by name. Use the group for Intune targeting or reporting; for Conditional Access prefer device filters."
+summary: "Keeps Intune devices with an OS below your minimum version in an 'Unsupported OS' Entra group. The minimum is set per platform, such as Windows 10, and devices leave the group once upgraded. Devices it cannot check (no OS version, or no Entra device object) are listed, never changed. A version floor is not the vendor's support status: exempt LTSC or ESU devices by name. Use the group for Intune targeting or reporting; for Conditional Access prefer device filters."
 category: devices
 riskLevel: low
 service: Microsoft Intune & Entra

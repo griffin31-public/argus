@@ -14,7 +14,6 @@ import { CatalogPermissionsBanner } from "@/components/catalog-permissions-banne
 import { CatalogClient, type CatalogJobRef, type CatalogReport } from "@/components/catalog-client";
 import type { CatalogAutomationItem } from "@/components/automations-client";
 import { automationIntegrationInfo } from "@/services/automations/integration-info";
-import { readCommunityGuide } from "@/plugins/community";
 import { parseCatalogTypeParam, type CatalogRunnerRef } from "@/lib/catalog-items";
 import { aiConfigService } from "@/services/ai/config";
 import { AGENT_TEMPLATES } from "@/services/agents/templates";
@@ -49,7 +48,6 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     dataSource: r.dataSource ?? "graph-v1",
     metrics: r.metrics ?? [],
     author: r.author ?? "Argus Official",
-    ...(r.source === "community" ? { guide: readCommunityGuide(r.id) ?? undefined } : {}),
   }));
 
   const jobsByReport: Record<string, CatalogJobRef[]> = {};

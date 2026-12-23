@@ -1,7 +1,7 @@
 id: ca-baseline-and-named-location-guardrail
 version: 1.1.0
 title: Conditional Access Baseline & Trusted IP Guardrail
-summary: "Prevents configuration drift on mandatory Conditional Access policies (re-enabling any baseline policy left disabled/report-only) and reconciles corporate CIDR ranges on Trusted IP Named Locations."
+summary: "Keeps mandatory Conditional Access policies turned on and trusted IP locations up to date. Re-enables any baseline policy left disabled or report-only, and reconciles corporate CIDR ranges on Trusted IP Named Locations."
 category: conditional-access
 riskLevel: high
 service: Microsoft Entra ID

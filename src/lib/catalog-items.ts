@@ -75,11 +75,7 @@ export type CatalogReportInput = {
   dataSource?: PluginDataSource;
   metrics?: string[];
   author?: string;
-  /** Community reports: "What it finds" and "How to fix" from the report's `.md`. */
-  guide?: CatalogGuide;
 };
-
-export type CatalogGuide = { finds: string; fix: string[] };
 
 export type CatalogAutomationInput = {
   id: string;
@@ -131,12 +127,36 @@ export type CatalogItem = {
   protects?: ("users" | "apps" | "breakGlass")[];
   recommendedMode?: "audit" | "enforce";
   pairedReportId?: string | null;
-  /** Community reports only. */
-  guide?: CatalogGuide;
 };
 
 export function catalogItemKey(type: CatalogItemType, id: string): string {
   return `${type}:${id}`;
+}
+
+/**
+ * The first sentence of a summary: all the Catalog shows, on the card and in the panel. The rest is on
+ * the item's website page. `plugin:validate` keeps it short (MAX_FIRST_SENTENCE).
+ */
+export function firstSentence(summary: string): string {
+  const text = summary.trim();
+  // A sentence ends at . ! or ? before a capital letter, but not after an abbreviation such as "e.g.".
+  for (const m of text.matchAll(/[.!?](?=\s+[A-Z])/g)) {
+    const end = m.index + 1;
+    if (!/\b(e\.g|i\.e|etc|vs)\.$/i.test(text.slice(0, end))) return text.slice(0, end);
+  }
+  return text;
+}
+
+/** Longest first sentence allowed, in characters. Community reports also say who should act. */
+export const MAX_FIRST_SENTENCE = { builtin: 140, community: 170 } as const;
+
+/** What `plugin:validate` reports for a summary the Catalog can't show in one short sentence, or null. */
+export function firstSentenceProblem(summary: string, source: keyof typeof MAX_FIRST_SENTENCE): string | null {
+  const length = firstSentence(summary).length;
+  const max = MAX_FIRST_SENTENCE[source];
+  return length > max
+    ? `the first sentence of "summary" has ${length} characters, at most ${max}: the Catalog shows only that sentence, so keep it short and put the rest after it`
+    : null;
 }
 
 /** Map an automation's category onto the closest shared catalog chip. Never drops an item. */
@@ -177,7 +197,6 @@ export function reportToCatalogItem(r: CatalogReportInput): CatalogItem {
     maturity: r.maturity ?? "stable",
     prerequisites: r.prerequisites ?? [],
     origin: r.source === "community" ? "community" : r.source === "declarative" ? "custom" : "builtin",
-    ...(r.guide ? { guide: r.guide } : {}),
   };
 }
 
@@ -225,20 +244,6 @@ export function mergeCatalogItems(
 export function catalogState(runners: readonly CatalogRunnerRef[] | undefined): CatalogState {
   if (!runners || runners.length === 0) return "available";
   return runners.some((r) => r.status === "active") ? "automated" : "paused";
-}
-
-/** reportId → automations that are based on it (an automation's `pairedReportId`). */
-export function automationsByPairedReport(
-  automations: readonly Pick<CatalogAutomationInput, "id" | "name" | "pairedReportId">[],
-): Map<string, { id: string; name: string }[]> {
-  const out = new Map<string, { id: string; name: string }[]>();
-  for (const a of automations) {
-    if (!a.pairedReportId) continue;
-    const list = out.get(a.pairedReportId) ?? [];
-    list.push({ id: a.id, name: a.name });
-    out.set(a.pairedReportId, list);
-  }
-  return out;
 }
 
 /** `?type=` query value → initial type filter (anything unknown → "all"). */

@@ -1,7 +1,7 @@
 id: risky-workload-identity-containment
 version: 1.1.0
 title: Compromised Workload Identity Auto-Containment
-summary: "Disables Enterprise Service Principals flagged at high risk by Entra Workload ID Protection (leaked credentials, suspicious token replay) while protecting Microsoft first-party and allowlisted apps. Tells apps registered in this tenant from third-party apps, and lists each contained app's live credentials to rotate (report only)."
+summary: "Disables enterprise apps flagged at high risk by Entra Workload ID Protection. Risks include leaked credentials and suspicious token replay. Microsoft first-party and allowlisted apps are protected. Tells apps registered in this tenant from third-party apps, and lists each contained app's live credentials to rotate (report only)."
 category: security
 riskLevel: high
 service: Entra Workload ID

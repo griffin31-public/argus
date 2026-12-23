@@ -24,7 +24,7 @@ import {
   type CatalogAutomationItem,
 } from "@/components/automations-client";
 import { cn } from "@/lib/utils";
-import { HighRiskBadge, HighRiskNote } from "@/components/high-risk";
+import { HighRiskNote } from "@/components/high-risk";
 import { CatalogAgents, agentTemplateMatches, type CatalogAgentTemplate } from "@/components/agents/catalog-agents";
 import { CatalogDriftPacks, driftPackMatches } from "@/components/drift/catalog-drift-packs";
 import { CatalogDraftsView, MyDraftsButton } from "@/components/catalog-drafts";
@@ -34,13 +34,13 @@ import { ConnectStep } from "@/components/setup-card/connect-step";
 import {
   CATALOG_CATEGORIES,
   automatedStateLabel,
-  automationsByPairedReport,
   CATALOG_ORIGIN_LABEL,
   CATALOG_ORIGINS,
   catalogItemKey,
   catalogState,
   countCatalogItems,
   filterCatalogItems,
+  firstSentence,
   mergeCatalogItems,
   sortCatalogItems,
   type CatalogCategory,
@@ -56,7 +56,7 @@ import {
   type CatalogTypeView,
   shortServiceLabel,
 } from "@/lib/catalog-items";
-import type { PluginDataSource } from "@/services/reports/types";
+import { catalogDocsUrl } from "@/lib/catalog-docs";
 import { CADENCE_LABEL } from "@/lib/schedule";
 
 export type CatalogReport = CatalogReportInput;
@@ -83,12 +83,6 @@ const CATEGORY_LABEL: Record<CategoryFilter, string> = {
   security: "Security",
   infrastructure: "Infrastructure",
   custom: "Custom",
-};
-
-const DATA_SOURCE_BADGE: Record<PluginDataSource, { long: string }> = {
-  "graph-v1": { long: "Microsoft Graph v1.0" },
-  "graph-beta": { long: "Microsoft Graph Beta" },
-  "usage-csv": { long: "M365 Usage Reports CSV" },
 };
 
 /** Report solution packs (quick-enable each report as a scheduled job). */
@@ -156,47 +150,12 @@ function Chip({
 }
 
 
-/** How big the automation's changes are (drawer only); only "Big changes" gets a red dot. */
+/** How big an automation's changes are (panel only). */
 const RISK_LABEL = { high: "Big changes", medium: "Some changes", low: "Small changes" } as const;
 
-function RiskBadge({ item }: { item: CatalogItem }) {
-  if (!item.riskLevel) return null;
-  return (
-    <Badge className="text-[11px]" data-testid={`catalog-risk-${item.id}`}>
-      {item.riskLevel === "high" && <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-danger" aria-hidden />}
-      {RISK_LABEL[item.riskLevel]}
-    </Badge>
-  );
-}
-
-/** Inline text link that switches the drawer to another catalog item (does not bubble to the card). */
-function ItemLink({
-  label,
-  onOpen,
-  testId,
-}: {
-  label: string;
-  onOpen: () => void;
-  testId?: string;
-}) {
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      onClick={(e) => {
-        e.stopPropagation();
-        onOpen();
-      }}
-      onKeyDown={(e) => e.stopPropagation()}
-      className="font-medium text-fg underline decoration-border underline-offset-2 hover:decoration-fg"
-    >
-      {label}
-    </button>
-  );
-}
-
-/** Where an item comes from (Official, Community, Custom): one quiet tag at the top of its card and drawer. */
+/** Marks what didn't ship as an official item: one quiet tag on a Community or Custom card. */
 function OriginTag({ origin, testId }: { origin: CatalogItem["origin"]; testId?: string }) {
+  if (origin === "builtin") return null;
   return (
     <span
       data-testid={testId}
@@ -209,25 +168,14 @@ function OriginTag({ origin, testId }: { origin: CatalogItem["origin"]; testId?:
   );
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <h3 className="mb-2.5 text-sm font-semibold text-fg">{children}</h3>;
-}
-
-/** One fact in the details panel: name on the left, value on the right. */
-function DetailRow({ label, testId, children }: { label: string; testId?: string; children: React.ReactNode }) {
+/** One fact in the panel: name on the left, value next to it. */
+function Fact({ label, testId, children }: { label: string; testId?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 px-3.5 py-2.5">
-      <dt className="shrink-0 text-fg-muted">{label}</dt>
-      <dd className="min-w-0 truncate text-right text-fg" data-testid={testId}>{children}</dd>
+    <div className="flex items-start gap-3 px-3.5 py-2.5" data-testid={testId}>
+      <dt className="w-26 shrink-0 text-fg-muted">{label}</dt>
+      <dd className="min-w-0 flex-1 break-words text-fg">{children}</dd>
     </div>
   );
-}
-
-function formatParamDefault(value: unknown): string {
-  if (value === undefined || value === null || value === "") return "—";
-  if (Array.isArray(value)) return value.length === 0 ? "—" : value.join(", ");
-  if (typeof value === "boolean") return value ? "On" : "Off";
-  return String(value);
 }
 
 export function CatalogClient({
@@ -355,9 +303,7 @@ export function CatalogClient({
 
   const items = useMemo(() => mergeCatalogItems(reports, automations), [reports, automations]);
   const itemByKey = useMemo(() => new Map(items.map((i) => [i.key, i])), [items]);
-  const reportById = useMemo(() => new Map(reports.map((r) => [r.id, r])), [reports]);
   const automationById = useMemo(() => new Map(automations.map((a) => [a.id, a])), [automations]);
-  const pairedAutomations = useMemo(() => automationsByPairedReport(automations), [automations]);
 
   const runnersOf = useMemo(
     () => (item: CatalogItem): CatalogRunnerRef[] =>
@@ -654,6 +600,62 @@ export function CatalogClient({
   }
 
 
+  /** One line when all is granted; when something is missing, which ones and where to grant them. */
+  function renderPermissions(item: CatalogItem) {
+    const total = item.requiredPermissions.length;
+    if (total === 0) return "None needed";
+    const isAutomation = item.type === "automation";
+    const missingHere = item.requiredPermissions.filter((p) => missingFor(item).has(p));
+    if (missingHere.length > 0) {
+      return (
+        <div className="space-y-1.5">
+          <BarStatus tone="warn">
+            {total === 1 ? "1 permission, missing" : `${missingHere.length} of ${total} ${missingHere.length === 1 ? "is" : "are"} missing`}
+          </BarStatus>
+          <ul className="space-y-0.5 font-mono text-xs">
+            {missingHere.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+          <Link
+            href={`/settings/integrations/${isAutomation ? "automation" : "reporting"}`}
+            className="inline-block font-medium text-primary-press hover:underline"
+          >
+            Grant in Integrations →
+          </Link>
+        </div>
+      );
+    }
+    const count = `${total} permission${total === 1 ? "" : "s"}`;
+    const granted = isAutomation ? item.requiredPermissions.every((p) => automationGrantedSet.has(p)) : permStatus === "ok";
+    if (granted) return <BarStatus tone="ok">{`${count}, ${total === 1 ? "granted" : "all granted"}`}</BarStatus>;
+    const notConnected = isAutomation ? automationNotConnected : permStatus === "missing";
+    return notConnected ? `${count}, asked for when you connect ${isAutomation ? "the app" : "Microsoft 365"}` : count;
+  }
+
+  /** The jobs (or automations) that run an item, each with its schedule and a link to edit it. */
+  function renderRunners(item: CatalogItem) {
+    return runnersOf(item).map((r, i) => {
+      const facts = [
+        r.mode ? (r.mode === "enforce" ? "Enforce" : "Audit") : null,
+        r.schedule,
+        r.status === "active" ? null : r.status,
+      ].filter(Boolean);
+      return (
+        <span key={r.id} className={item.type === "automation" ? "block" : undefined}>
+          {i > 0 && item.type === "report" && ", "}
+          <Link
+            href={`?edit=${item.type === "automation" ? "automation" : "job"}:${encodeURIComponent(r.id)}`}
+            className="font-medium underline"
+          >
+            {r.name}
+          </Link>
+          {facts.length > 0 && ` (${facts.join(", ")})`}
+        </span>
+      );
+    });
+  }
+
   function renderPrimaryCta(item: CatalogItem, list = false) {
     if (item.type === "automation") {
       return (
@@ -694,9 +696,6 @@ export function CatalogClient({
   }
 
   const selectedRunners = selected ? runnersOf(selected) : [];
-  const selectedAutomation = selected?.type === "automation" ? automationById.get(selected.id) ?? null : null;
-  const selectedReport = selected?.type === "report" ? reportById.get(selected.id) ?? null : null;
-
   return (
     <>
       {/* One column: what kind of thing, then search and filters, then the grid (the one allowed two-up layout). */}
@@ -956,7 +955,7 @@ export function CatalogClient({
                   <OriginTag origin={item.origin} testId={`catalog-origin-tag-${item.id}`} />
                 </div>
 
-                <p className="line-clamp-2 flex-1 text-xs leading-relaxed text-fg-muted">{item.description}</p>
+                <p className="line-clamp-2 flex-1 text-xs leading-relaxed text-fg-muted">{firstSentence(item.description)}</p>
 
                 {/* One quiet meta line + CTA (CTA must not open the drawer) */}
                 <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5 text-xs text-fg-muted">
@@ -1020,7 +1019,7 @@ export function CatalogClient({
                         </span>
                         <OriginTag origin={item.origin} />
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-fg-muted">{item.description}</p>
+                      <p className="mt-0.5 truncate text-xs text-fg-muted">{firstSentence(item.description)}</p>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-4 text-xs">
@@ -1195,7 +1194,7 @@ export function CatalogClient({
             </PanelActions>
           }
         >
-          <div className="space-y-6" data-testid="catalog-drawer" data-item-type={selected.type}>
+          <div className="space-y-5" data-testid="catalog-drawer" data-item-type={selected.type}>
               {enableMsg && selected.type === "report" && (
                 <Notice tone={enableMsg.href ? "warn" : "danger"} title={enableMsg.href ? "Added, but paused" : "Could not add"} testId="catalog-drawer-enable-msg">
                   {enableMsg.text}
@@ -1211,78 +1210,14 @@ export function CatalogClient({
               )}
               {selected.type === "report" && selectedRunners.length > 0 && !enableMsg && (
                 <Notice tone="info" title="Already in Jobs" testId="catalog-drawer-already-in-jobs">
-                  Runs as{" "}
-                  {selectedRunners.map((r, i) => (
-                    <span key={r.id}>
-                      {i > 0 && ", "}
-                      <Link href={`?edit=job:${encodeURIComponent(r.id)}`} className="font-medium underline">
-                        {r.name}
-                      </Link>
-                    </span>
-                  ))}
+                  Runs as {renderRunners(selected)}
                   . Add another only if you want it on a different schedule or with other settings.
                 </Notice>
               )}
-              <div className="flex flex-wrap items-center gap-2">
-                <OriginTag origin={selected.origin} testId="catalog-drawer-origin-tag" />
-                {renderStateTag(selected)}
-                <RiskBadge item={selected} />
-                {selected.maturity === "preview" && <Badge className="text-[11px]">Preview</Badge>}
-                <span className="text-xs text-fg-muted">
-                  {selected.type === "report" ? "Read-only" : "Makes changes"} · v{selected.version}
-                  {selected.origin === "community" && <> · {selected.author}</>}
-                </span>
-              </div>
-
+              {/* A custom report has no website page, so its whole text stays here. */}
               <p className="text-sm leading-relaxed text-fg-2" data-testid="catalog-drawer-description">
-                {selected.description}
+                {selected.origin === "custom" ? selected.description : firstSentence(selected.description)}
               </p>
-              {selected.guide && selected.guide.fix.length > 0 && (
-                <div data-testid="catalog-drawer-how-to-fix">
-                  <SectionLabel>How to fix</SectionLabel>
-                  <ol className="list-decimal space-y-1.5 pl-5 text-sm text-fg">
-                    {selected.guide.fix.map((step) => (
-                      <li key={step}>{step}</li>
-                    ))}
-                  </ol>
-                </div>
-              )}
-
-              {/* Report ↔ automation link */}
-              {selected.type === "report" && (pairedAutomations.get(selected.id)?.length ?? 0) > 0 && (
-                <div
-                  className="rounded-lg border border-border-subtle bg-surface px-3.5 py-3 text-sm"
-                  data-testid="catalog-drawer-automations"
-                >
-                  <p className="font-semibold text-fg">Can be automated</p>
-                  <ul className="mt-1.5 space-y-1">
-                    {pairedAutomations.get(selected.id)!.map((a) => (
-                      <li key={a.id}>
-                        <ItemLink
-                          label={`${a.name} →`}
-                          onOpen={() => openDrawer(catalogItemKey("automation", a.id))}
-                          testId={`catalog-drawer-automation-link-${a.id}`}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {selected.type === "automation" && selected.pairedReportId && reportById.has(selected.pairedReportId) && (
-                <div
-                  className="rounded-lg border border-border-subtle bg-surface px-3.5 py-3 text-sm"
-                  data-testid="catalog-drawer-paired-report"
-                >
-                  <p className="text-fg-muted">
-                    Based on report:{" "}
-                    <ItemLink
-                      label={reportById.get(selected.pairedReportId)!.name}
-                      onOpen={() => openDrawer(catalogItemKey("report", selected.pairedReportId!))}
-                      testId="catalog-drawer-report-link"
-                    />
-                  </p>
-                </div>
-              )}
 
               {selected.type === "automation" && automationIntegration && !automationIntegration.configured && (
                 <div
@@ -1304,47 +1239,6 @@ export function CatalogClient({
                 </div>
               )}
 
-              {selected.metrics.length > 0 && (
-                <div>
-                  <SectionLabel>What it tracks</SectionLabel>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selected.metrics.map((metric) => (
-                      <span
-                        key={metric}
-                        className="rounded-md border border-border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-fg"
-                      >
-                        {metric}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {selectedReport?.usageConcealmentNote && (
-                <div
-                  className="rounded-lg border border-border-subtle bg-surface px-3.5 py-3 text-xs text-fg-muted"
-                  data-testid="usage-reports-notice"
-                >
-                  <p className="font-semibold text-fg">Name concealment note</p>
-                  <p className="mt-1 leading-relaxed">
-                    Microsoft hashes user, group, and site names in M365 usage CSVs by default. Uncheck{" "}
-                    <span className="font-medium text-fg">“Display concealed user, group, and site names”</span> in M365
-                    Admin → Org settings → Reports to display real names.
-                  </p>
-                </div>
-              )}
-
-              {selected.prerequisites.length > 0 && (
-                <div data-testid="catalog-prerequisites">
-                  <SectionLabel>Requires</SectionLabel>
-                  <ul className="list-disc space-y-1 pl-5 text-sm text-fg">
-                    {selected.prerequisites.map((p) => (
-                      <li key={p}>{p}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
               {(selected.tier0Permissions?.length ?? 0) > 0 && (
                 <HighRiskNote testId="catalog-tier0-warning">
                   This automation needs {selected.tier0Permissions!.join(", ")}. With it, the automation app can give itself
@@ -1353,144 +1247,70 @@ export function CatalogClient({
                 </HighRiskNote>
               )}
 
-              {(selected.protects?.length ?? 0) > 0 && (
-                <p data-testid="catalog-protects" className="text-[12px] leading-relaxed text-fg-muted">
-                  {selected.protects!.includes("breakGlass")
-                    ? "Uses the break-glass entries of "
-                    : `Never changes the ${selected.protects!.includes("users") ? "users and groups" : "apps"} on `}
-                  <a href="/settings" className="underline">Settings → Protected accounts</a>
-                  {selected.protects!.includes("breakGlass") ? " when its own break-glass setting is empty." : "."}
-                </p>
-              )}
-
-              {/* Graph permissions (read-only for reports; write for automations, on the automation app) */}
-              <div>
-                <div className="mb-2.5 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-fg">
-                    {selected.type === "automation" ? "Graph permissions (write, on the automation app)" : "Graph permissions (read-only)"}
-                  </h3>
-                  {hasGap(selected) && (
-                    <Link href="/settings/integrations/reporting" className="text-xs font-medium text-primary-press hover:underline">
-                      Grant in Integrations →
-                    </Link>
-                  )}
-                </div>
-                {selected.requiredPermissions.length === 0 ? (
-                  <p className="text-xs text-fg-muted">None required</p>
-                ) : (
-                  <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface" data-testid="catalog-drawer-perms">
-                    {selected.requiredPermissions.map((p) => {
-                      const isMissing = missingFor(selected).has(p);
-                      const isGranted =
-                        selected.type === "automation"
-                          ? automationGrantedSet.has(p)
-                          : permStatus === "ok" && !p.startsWith("(");
-                      return (
-                        <div
-                          key={p}
-                          className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                        >
-                          <span className="truncate font-mono text-xs text-fg">
-                            {p}
-                            {selected.tier0Permissions?.includes(p) && <HighRiskBadge className="ml-1.5" />}
-                          </span>
-                          {isMissing ? (
-                            <BarStatus tone="warn" className="shrink-0 text-xs">Missing</BarStatus>
-                          ) : isGranted ? (
-                            <BarStatus tone="ok" className="shrink-0 text-xs">Granted</BarStatus>
-                          ) : (
-                            <BarStatus tone="muted" className="shrink-0 text-xs">Required</BarStatus>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+              <dl
+                className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-sm"
+                data-testid="catalog-drawer-facts"
+              >
+                {selected.riskLevel && (
+                  <Fact label="Changes" testId={`catalog-risk-${selected.id}`}>
+                    {RISK_LABEL[selected.riskLevel]}. Starts in Audit, which changes nothing
+                  </Fact>
                 )}
-              </div>
-
-              {/* Automation parameters */}
-              {selectedAutomation && selectedAutomation.paramSchema.length > 0 && (
-                <div data-testid="catalog-drawer-params">
-                  <SectionLabel>Parameters ({selectedAutomation.paramSchema.length})</SectionLabel>
-                  <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
-                    {selectedAutomation.paramSchema.map((f) => (
-                      <div key={f.key} className="px-3 py-2 text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-fg">
-                            {f.label}
-                            {f.required && <span className="text-danger"> *</span>}
-                          </span>
-                          <code className="truncate font-mono text-[11px] text-fg-muted">
-                            {formatParamDefault(selectedAutomation.defaultParams[f.key])}
-                          </code>
-                        </div>
-                        <p className="mt-0.5 text-[12px] text-fg-muted">{f.description}</p>
-                      </div>
+                {selected.prerequisites.length > 0 && (
+                  <Fact label="Requires" testId="catalog-prerequisites">
+                    {selected.prerequisites.map((p) => (
+                      <span key={p} className="block">
+                        {p}
+                      </span>
                     ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Facts: one per row, name left, value right */}
-              <div>
-                <SectionLabel>Details</SectionLabel>
-                <dl className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-sm">
-                  <DetailRow label="Recommended schedule"><span className="capitalize">{selected.recommendedSchedule}</span></DetailRow>
-                  <DetailRow label="Data source">{DATA_SOURCE_BADGE[selected.dataSource].long}</DetailRow>
-                  {selected.type === "automation" ? (
-                    <>
-                      <DetailRow label="Recommended mode" testId="catalog-drawer-mode">
-                        {selected.recommendedMode === "enforce" ? "Enforce (after an audit)" : "Audit"}
-                      </DetailRow>
-                      <DetailRow label="Area"><span className="capitalize">{selected.subcategory.replace("-", " ")}</span></DetailRow>
-                    </>
+                  </Fact>
+                )}
+                <Fact label="Permissions" testId="catalog-drawer-perms">
+                  {renderPermissions(selected)}
+                </Fact>
+                {(selected.protects?.length ?? 0) > 0 &&
+                  (selected.protects!.includes("breakGlass") ? (
+                    <Fact label="Break-glass" testId="catalog-protects">
+                      Uses the entries in <Link href="/settings" className="font-medium underline">Protected accounts</Link> when its
+                      own setting is empty
+                    </Fact>
                   ) : (
-                    <DetailRow label="Compares with last run">
-                      {selectedReport?.baselineSupport ? "Yes, emails what changed" : "No, a snapshot each time"}
-                    </DetailRow>
-                  )}
-                  <DetailRow label="ID"><code className="font-mono text-xs">{selected.id}</code></DetailRow>
-                </dl>
-              </div>
-
-              {/* Jobs (reports) / policies (automations) that run this item */}
-              <div>
-                <SectionLabel>
-                  In use ({selectedRunners.length})
-                </SectionLabel>
-                {selectedRunners.length === 0 ? (
-                  <p className="text-xs text-fg-muted">
-                    {selected.type === "automation"
-                      ? "None yet. Starts in Audit."
-                      : "None yet."}
-                  </p>
-                ) : (
-                  <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
-                    {selectedRunners.map((r) => (
-                      <div key={r.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
-                        <span className="min-w-0 truncate font-medium text-fg">
-                          {r.name}
-                          <span className="ml-1.5 font-normal text-fg-muted">
-                            {[
-                              r.mode ? (r.mode === "enforce" ? "Enforce" : "Audit") : null,
-                              r.schedule,
-                              r.status !== "active" ? r.status : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </span>
-                        </span>
-                        <Link
-                          href={selected.type === "automation" ? `?edit=automation:${encodeURIComponent(r.id)}` : `?edit=job:${encodeURIComponent(r.id)}`}
-                          className="shrink-0 text-xs font-medium text-primary-press hover:underline"
-                        >
-                          {selected.type === "automation" ? "Manage →" : "Edit →"}
-                        </Link>
-                      </div>
-                    ))}
-                  </div>
+                    <Fact label="Never changes" testId="catalog-protects">
+                      {selected.protects!.includes("users") ? "Users and groups" : "Apps"} in{" "}
+                      <Link href="/settings" className="font-medium underline">Protected accounts</Link>
+                    </Fact>
+                  ))}
+                {/* A report that runs says so in the notice above, once. */}
+                {(selected.type === "automation" || selectedRunners.length === 0) && (
+                  <Fact label="In use" testId="catalog-drawer-in-use">
+                    {selectedRunners.length === 0 ? "Not yet" : renderRunners(selected)}
+                  </Fact>
                 )}
-              </div>
+              </dl>
+
+              {selected.origin !== "custom" && (
+                <a
+                  href={catalogDocsUrl(selected.type, selected.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-block text-sm font-medium text-primary-press hover:underline"
+                  data-testid="catalog-drawer-docs"
+                >
+                  Full details on the website ↗
+                </a>
+              )}
+
+              <p className="text-xs text-fg-muted" data-testid="catalog-drawer-version">
+                {[
+                  selected.type === "report" ? "Read-only" : null,
+                  `v${selected.version}`,
+                  selected.maturity === "preview" ? "Preview" : null,
+                  selected.origin === "builtin" ? null : CATALOG_ORIGIN_LABEL[selected.origin],
+                  selected.origin === "community" ? selected.author : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
           </div>
         </SidePanel>
       )}
