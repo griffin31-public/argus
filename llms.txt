@@ -8,7 +8,7 @@ This file is written for coding assistants. If someone asked you to install Argu
 
 You are installing Argus for the person who sent you here. They sign in and choose their own admin password afterwards, so your work ends when Argus reports healthy and you have sent the report.
 
-1. Check the prerequisites. `docker info` must succeed (Docker installed and running), `docker compose version` must work (Compose v2), and Linux, Bash, `git`, `openssl` and `curl` must exist. The image build needs about 2 GB of free memory. If anything is missing, stop and tell the user what to install.
+1. Check the prerequisites. `docker info` must succeed (Docker installed and running), `docker compose version` must work (Compose v2), and Linux, Bash, `git`, `curl`, `jq` 1.6+, `openssl` and `bun` (Bun, https://bun.sh) must exist. The server needs outbound HTTPS to github.com, api.github.com, ghcr.io, pkg-containers.githubusercontent.com and tuf-repo-cdn.sigstore.dev. If anything is missing or blocked, stop and tell the user what to install or allow.
 
 2. New installation only. Stop if an installation, database, volume or key already exists. Work outside OneDrive, Dropbox and iCloud.
 
@@ -17,10 +17,12 @@ You are installing Argus for the person who sent you here. They sign in and choo
 4. Run this command once:
 
 ```bash
-git clone --branch v0.9.1 https://github.com/griffin31-public/argus.git && cd argus && ./install.sh
+git clone --branch v0.9.2 https://github.com/griffin31-public/argus.git && cd argus && ./install.sh
 ```
 
    If Linux asks for sudo to set permissions for the container user (uid 1000), let the user enter the password privately.
+
+   The installer checks the signature of the release image, then downloads it. Nothing is built on the server. If the signature can't be checked, nothing is installed: stop and show the user the message. Do not build the image yourself or use `--edge` to get past it.
 
 5. Verify. `curl -fsk https://localhost:8100/api/health` (with your port, if you changed it) must return `"status":"healthy"`. If it does not, read `docker compose logs --tail 100 argus` and fix what it shows.
 
@@ -39,7 +41,7 @@ git clone --branch v0.9.1 https://github.com/griffin31-public/argus.git && cd ar
 ## After installing
 
 - Argus listens on 127.0.0.1 only. To reach it from other machines, set `ARGUS_BIND=0.0.0.0` and the server's name or IP in `ARGUS_TLS_HOSTNAMES` in `.env`, then run `docker compose up -d`. Or keep it local and use an SSH tunnel: `ssh -L 8100:127.0.0.1:8100 you@server`.
-- Update: use Update now in Argus or run `./install.sh update` in the `argus` folder. Never use a fresh install on existing data.
+- Update: use Update now in Argus or run `./install.sh update` in the `argus` folder. Installations on v0.9.0 or v0.9.1 can use Update now. From v0.8.1, use the manual bridge in INSTALL.md: too many files changed since then for its updater to check, so it refuses the update. Never use a fresh install on existing data.
 - Forgotten password: `docker compose exec argus bun run auth:reset-password <username>`
 
 ## Docs

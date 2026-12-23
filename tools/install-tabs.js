@@ -7,7 +7,7 @@ export const docker = clone + ' && ./install.sh';
 export const prompt = (await Bun.file('tools/install-prompt.txt').text()).trimEnd();
 
 const options = [
-  {key: 'docker', label: 'Docker', code: docker, note: 'Run on a Linux server with Docker.'},
+  {key: 'docker', label: 'Docker', code: docker, note: 'Run on a Linux server with Docker, Bun and jq. It checks and downloads the signed release image.'},
   {key: 'bun', label: 'Bun', code: [
     ...clone.split(' && '),
     'key=$(openssl rand -hex 32)',

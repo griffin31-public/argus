@@ -93,14 +93,19 @@ export const guides = [
       topic('Automation permissions','automation',`<p>The Automation app is a separate registration because it can make changes. A new registration requests all ${allScopes.length} catalog permissions by default. Review the actual grants in Entra.</p>
         <div class="disclosures"><details><summary>All automation permissions</summary>${chips(allScopes)}</details></div>
         <aside><strong>Review high-privilege permissions</strong><p><code>RoleManagement.ReadWrite.Directory</code> and <code>Application.ReadWrite.All</code> allow changes to directory roles and applications across your tenant. Review whether you need them and restrict who can manage the Automation app registration.</p></aside>`),
+      topic('Signed releases','signed',`<p>Every release image from v0.9.2 on is signed by the release workflow. The installer checks that the signature matches the exact version and source commit before it downloads the image, and refuses one that is unsigned or changed. The signature proves where the image came from. It doesn’t prove that the code is free of bugs.</p>`),
       topic('Review access and changes','audit-log',`<p>Signing out ends the session. Webhook secrets are encrypted and hidden from Viewers. Check Activity for changes to webhooks, settings and credentials, disconnections and backup imports.</p><p>Argus checks outbound destinations before sending data. A content security policy also limits what the browser can load.</p>`),
       topic('Where data goes','privacy',`<p>Run history stays in a SQLite database on your host. Stored credentials are encrypted with AES-256-GCM. Data leaves the host only through email, webhooks and off-site backups you configure. See the <a href="/disclaimer#privacy">data handling notice</a>.</p>`),
     ]},
   {slug:'install', title:'Install Argus with Docker or Bun and connect Microsoft 365', name:'Install & operate', heading:'Install Argus and keep it running',
-    description:'Build Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.',
+    description:'Install Argus on your server, connect Microsoft 365, then back it up, troubleshoot and connect scripts.',
     sections:[
-      topic('What you need','requirements',`<p>For Docker: Linux, Bash, Git, OpenSSL, Docker Compose v2 and about 2 GB of free memory for the build. For Bun: Bun 1.4.5 and OpenSSL. Either way, a Microsoft 365 Global Administrator for the first connection and a mailbox to send from.</p>`),
+      topic('What you need','requirements',`<ul><li><strong>For Docker:</strong> Linux (Intel/AMD or ARM, 64-bit), Bash, Git, curl, jq 1.6+, OpenSSL, Bun and Docker with Compose v2.</li>
+        <li><strong>For Bun:</strong> Git, Bun 1.4.5, OpenSSL and at least 2 GB of free memory, because it builds from source.</li>
+        <li><strong>For Microsoft 365:</strong> a Global Administrator for the first connection and a mailbox to send from.</li></ul>
+        <p>The Docker install downloads a signed image, so allow outbound HTTPS to <code>github.com</code>, <code>api.github.com</code>, <code>ghcr.io</code>, <code>pkg-containers.githubusercontent.com</code> and <code>tuf-repo-cdn.sigstore.dev</code>.</p>`),
       topic('Install','quick-start',`<p>For a new installation, choose one method below. Already running Argus? <a href="#updates">Update instead</a>.</p>
+        <p>With Docker, the installer checks that the image was signed for this exact release before it downloads it. If the check fails, nothing is installed.</p>
         ${installTabs('qs')}
         <aside><strong>Back up the key.</strong> Keep a copy of <code>secrets/argus_master_key</code> (Docker) or <code>.env</code> (Bun) off the server. Without it, stored credentials and encrypted backups can’t be recovered.</aside>`),
       topic('Sign in','qs2',`<p>Open <code>https://localhost:8100</code> on the host (the certificate is self-signed; Bun installs use <code>http://</code>). Sign in as <code>admin</code> with the password the installer printed, then set a new one. On a remote server, use an SSH tunnel instead of exposing the port.</p>`),
@@ -112,7 +117,10 @@ export const guides = [
       topic('When mail goes quiet','mail',`<p>Open <strong>Activity</strong> to see report runs, automation runs and admin events. Filter, search or export to CSV.</p>
         <ol><li>Check the job is active and the run finished. A muted run or an unmatched rule isn’t an error.</li><li>Check the sender, the alerts that cover the job and any bounce on the delivery record.</li><li>Add an alert that sends only on failure, so someone hears when a job keeps failing.</li></ol>
         <p>Is Argus up? Run <code>docker compose ps</code>, or open <code>https://localhost:8100/api/health</code> on the host.</p>`),
-      topic('Update','updates',`<p>Use <strong>Update now</strong> in Argus, or run <code>./install.sh update</code> in the <code>argus</code> folder.</p>`),
+      topic('Update','updates',`<p>Use <strong>Update now</strong> in Argus, or run <code>./install.sh update</code> in the <code>argus</code> folder.</p>
+        <p><strong>Updating to v0.9.2:</strong> installations on v0.9.0 or v0.9.1 can use Update now. From v0.8.1, use the manual bridge in <code>INSTALL.md</code>: too many files changed since then for its updater to check, so it refuses the update.</p>
+        <p>After the update, open <strong>Settings → Integrations → Microsoft 365</strong> and approve <code>Policy.Read.All</code> once. It is read-only and replaces <code>Policy.Read.ConditionalAccess</code>. Until you approve it, only the report on Conditional Access policies that aren’t enforced fails.</p>
+        <p>Updates that start from v0.9.2 or later check the new image’s signature first. If the check fails, Argus keeps running on its current version.</p>`),
       topic('Back up','backups',`<p>Data lives in <code>./data</code>. Argus keeps seven daily snapshots in <code>./backups</code> and takes one before every migration. Argus checks backup integrity before rotation or recovery. Run history is kept for 90 days by default.</p>
         ${snippet('backup-cmd','Docker Compose', 'docker compose exec argus bun run db:backup\ndocker compose exec argus bun run db:backup --list')}
         <p>A copy on the same disk isn’t disaster recovery. Under <strong>Backups</strong>, add encrypted off-site copies to S3-compatible storage or Azure Blob.</p>`),

@@ -7,6 +7,8 @@ import {latestTag} from './changelog.js';
 const live = process.argv[2];
 /** @param {string} html */
 const allowGuideTerms = html => html.replaceAll('>AI prompt <small>Recommended</small>', '>')
+  // Addresses the installer needs, not links or development builds.
+  .replaceAll('<code>ghcr.io</code>','').replaceAll('<code>tuf-repo-cdn.sigstore.dev</code>','')
   .replaceAll('git clone --branch ' + latestTag + ' https://github.com/griffin31-public/argus.git','')
   .replaceAll('Create your own report with AI','').replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
   .replace(/<section id="community">[\s\S]*?<\/section>/g, section =>
@@ -178,8 +180,8 @@ try {
       assert.equal(await page.locator('#community-prompt').textContent(), 'Use the argus-community-report skill to create a report that finds users without a manager.');
       await page.locator('[data-copy="community-prompt"]').click();
       await page.waitForFunction(()=>Boolean(document.querySelector('#community-prompt-live')?.textContent));
-      await page.goto(origin+'/changelog#v0-8-1');
-      await page.locator('#v0-8-1[open] .cl-body').waitFor({state:'visible'});
+      await page.goto(origin+'/changelog#v0-9-0');
+      await page.locator('#v0-9-0[open] .cl-body').waitFor({state:'visible'});
       await page.goto(origin+'/disclaimer#privacy');
       await page.waitForFunction(()=>{const notice=document.getElementById('privacy');const header=document.querySelector('header');return notice && header && notice.getBoundingClientRect().top>=header.offsetHeight && notice.getBoundingClientRect().top<innerHeight;});
     }

@@ -10,6 +10,8 @@ import {latestTag} from './changelog.js';
 // Allow only the approved install and community guide wording.
 /** @param {string} html */
 const allowGuideTerms = html => html.replaceAll('>AI prompt <small>Recommended</small>', '>')
+  // Addresses the installer needs, not links or development builds.
+  .replaceAll('<code>ghcr.io</code>','').replaceAll('<code>tuf-repo-cdn.sigstore.dev</code>','')
   .replaceAll('git clone --branch ' + latestTag + ' https://github.com/griffin31-public/argus.git','')
   .replaceAll('Create your own report with AI','').replace(/<div class="tab-panel panel-prompt"[\s\S]*?<\/p>\s*<\/div>/g,'').replaceAll('>AI prompt<','><')
   .replace(/<section id="community">[\s\S]*?<\/section>/g, section =>
@@ -139,13 +141,42 @@ test('both install panels use the latest stable release in one block', async () 
   }
 });
 
+test('install requirements describe the signed image, not a server build', async () => {
+  const hosts = ['github.com','api.github.com','ghcr.io','pkg-containers.githubusercontent.com','tuf-repo-cdn.sigstore.dev'];
+  for (const file of ['install.html','llms.txt']) {
+    const text = await read(file);
+    for (const host of hosts) expect(text.includes(host),`${file}: ${host}`).toBe(true);
+    for (const tool of ['jq','Bun','curl']) expect(text.includes(tool),`${file}: ${tool}`).toBe(true);
+    expect(text,file).toMatch(/signature/);
+    expect(text,file).not.toMatch(/image build needs|memory for the build|Build Argus on your server/);
+  }
+});
+
+test('the new Policy.Read.All permission is shown wherever an admin meets it', async () => {
+  for (const id of ['conditional-access-not-enforced','conditional-access-failures']) {
+    const item = catalog.reports.find(r=>r.id===id);
+    expect(item?.permissions,id).toContain('Policy.Read.All');
+    expect(item?.permissions,id).not.toContain('Policy.Read.ConditionalAccess');
+  }
+  expect((await read('install.html')).split('id="updates"')[1].split('</section>')[0]).toContain('Policy.Read.All');
+  expect(await read('changelog.html')).toContain('Policy.Read.All');
+  expect(await read('security.html')).toContain('id="signed"');
+});
+
+test('update steps say which versions can use Update now', async () => {
+  for (const file of ['install.html','llms.txt','changelog.html']) {
+    const text = (await read(file)).replace(/<[^>]+>/g,'');
+    expect(text,file).toMatch(/nstallations on v0\.9\.0 or v0\.9\.1 can use Update now\. From v0\.8\.1, use the manual bridge in INSTALL\.md/);
+  }
+});
+
 test('changelog shows current highlights and only the three most recent releases', async () => {
   const html = await read('changelog.html');
   const latestId = latestTag.replaceAll('.', '-');
   expect(await read('index.html')).toContain('/changelog#'+latestId);
   expect(html).toContain('<details id="'+latestId+'" open>');
   expect(html).not.toContain('Coming next');
-  for (const id of ['highlights',latestId,'v0-9-0','v0-8-1']) expect(html.includes(`id="${id}"`), id).toBe(true);
+  for (const id of ['highlights',latestId,'v0-9-1','v0-9-0']) expect(html.includes(`id="${id}"`), id).toBe(true);
   expect(html.match(/<details id="v/g)).toHaveLength(3);
 });
 
