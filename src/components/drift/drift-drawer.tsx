@@ -4,22 +4,26 @@ import { useState } from "react";
 import { SidePanel, PanelActions } from "@/components/ui/side-panel";
 import { BarStatus } from "@/components/ui/bar-status";
 import { Button } from "@/components/ui/primitives";
+import { Griffin31DriftLine } from "@/components/griffin31";
 import { RelativeTime } from "@/components/ui/relative-time";
 import type { HumanDriftItem } from "@/lib/drift-human";
+import type { CurrentUser } from "@/lib/use-current-user";
 
 export function DriftDrawer({
   item,
-  isAdmin,
+  me,
   busy,
   onClose,
   onTriage,
 }: {
   item: HumanDriftItem;
-  isAdmin: boolean;
+  /** Null until the browser knows who is signed in. */
+  me: CurrentUser | null;
   busy: boolean;
   onClose: () => void;
   onTriage: (id: string, status: "accepted" | "ignored" | "reverted") => void;
 }) {
+  const isAdmin = me?.role === "admin";
   const [techOpen, setTechOpen] = useState(false);
 
   return (
@@ -105,6 +109,8 @@ export function DriftDrawer({
           </p>
         )}
       </div>
+
+      {me && <Griffin31DriftLine userId={me.id} />}
 
       <div>
         <button

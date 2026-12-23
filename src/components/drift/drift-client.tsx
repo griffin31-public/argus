@@ -267,7 +267,7 @@ export function DriftClient({ initial }: { initial: DriftOverview }) {
       {selectedItem && (
         <DriftDrawer
           item={selectedItem}
-          isAdmin={isAdmin}
+          me={me}
           busy={triaging}
           onClose={() => {
             setSelectedId(null);

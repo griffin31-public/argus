@@ -26,6 +26,7 @@ import { EditPanelHost } from "@/components/edit-panel-host";
 import { SetupCard } from "@/components/setup-card/setup-card";
 import { useCurrentUser, type CurrentUser } from "@/lib/use-current-user";
 import { ROLE_LABEL } from "@/lib/auth/roles";
+import { Griffin31Credit } from "@/components/griffin31";
 import { UpdatePanel, updateLineLabel } from "@/components/update-panel";
 import type { UpdateView } from "@/services/update/view";
 
@@ -329,6 +330,7 @@ function SidebarBody({
           <div className="flex items-center gap-2">
             <span className={cn("status-dot", health.dotClass)} />
             <span className="truncate text-[12px] font-medium text-sidebar-fg-muted">{health.label}</span>
+            <Griffin31Credit />
           </div>
           {update ? (
             <UpdateLine view={update} onOpen={onOpenUpdate} />

@@ -41,7 +41,7 @@ Sign out) and the light/dark toggle in the sidebar footer.
 | `/alerts` | email rules: what jobs/kinds an alert covers, people (users and emails), and when |
 | `/users` | accounts, roles, password resets, sign out everywhere (admin) |
 | `/account` | My account: email, password, sign out other sessions |
-| `/settings` | General · Integrations · AI · Backups · API |
+| `/settings` | General · API · Griffin31 |
 | `/settings/integrations?open=reporting` (`automation`, `ai-agents`) | setup and health of each Microsoft 365 app in the side panel |
 
 Old URLs redirect: `/settings/users` → `/users`, `/settings/account` → `/account`,

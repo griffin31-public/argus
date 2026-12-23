@@ -8,6 +8,7 @@ import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-pane
 import { SettingsGroup, SettingsRow } from "@/components/ui/settings-rows";
 import { ApiTokensAdmin } from "@/components/api-tokens-admin";
 import { ProtectedAccountsPanel } from "@/components/protected-accounts-card";
+import { GRIFFIN31_URL } from "@/lib/griffin31";
 import { ARGUS_LOGO_PNG } from "@/services/report-engine/argus-logo";
 
 const LOGO_MAX_BYTES = 200 * 1024;
@@ -312,8 +313,13 @@ export default function GeneralSettingsPage() {
         <SettingsRow title="API tokens" value="Access for scripts and other tools" onOpen={() => setPanel("api")} testId="row-api" />
       </SettingsGroup>
 
-      <SettingsGroup title="AI">
-        <SettingsRow title="AI investigations" value="Coming soon" testId="ai-coming-soon" />
+      <SettingsGroup title="Griffin31">
+        <SettingsRow
+          title="About Griffin31"
+          value="The team behind Argus. Checks Microsoft 365 settings against security recommendations."
+          href={GRIFFIN31_URL}
+          testId="row-griffin31"
+        />
       </SettingsGroup>
 
       <p className="text-xs text-fg-muted" data-testid="app-version">Version {state.appVersion}</p>
