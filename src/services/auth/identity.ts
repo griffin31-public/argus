@@ -1,9 +1,9 @@
 import { endedSessionsDao } from "@/db/dao/ended-sessions";
 import { usersDao } from "@/db/dao/users";
 import type { User } from "@/db/schema";
-import { API_KEY_USER, API_TOKEN_USER, ROLE_HEADER } from "@/lib/auth/access";
-import { ROLE_LABEL, hasRole, type Role } from "@/lib/auth/roles";
-import { ForbiddenError } from "@/lib/errors";
+import { API_KEY_USER, API_TOKEN_USER, ROLE_HEADER, authMode } from "@/lib/auth/access";
+import { ROLES, ROLE_LABEL, hasRole, type Role } from "@/lib/auth/roles";
+import { ForbiddenError, UnauthorizedError } from "@/lib/errors";
 
 export interface Identity {
   username: string;
@@ -33,11 +33,21 @@ export function resolveIdentity(name: string, issuedAt: number | null = null): I
 }
 
 /**
- * Route-level role check for rules that depend on the request body (e.g. Enforce
- * mode). Reads the role the proxy set; a missing header (auth off) counts as admin.
+ * The role the proxy set on this request. A route that reads the role must use this:
+ * a missing or unknown role is refused, never guessed. Only with sign-in turned off
+ * (ARGUS_AUTH_MODE=off) does a request without a role act as admin.
  */
+export function requestRole(req: Request): Role {
+  const header = req.headers.get(ROLE_HEADER);
+  const role = ROLES.find((r) => r === header);
+  if (role) return role;
+  if (header === null && authMode() === "off") return "admin";
+  throw new UnauthorizedError("Sign in to Argus");
+}
+
+/** Route-level role check for rules that depend on the request body (e.g. Enforce mode). */
 export function requireRole(req: Request, needed: Role, action: string): void {
-  const role = (req.headers.get(ROLE_HEADER) as Role | null) ?? "admin";
+  const role = requestRole(req);
   if (!hasRole(role, needed)) {
     throw new ForbiddenError(`Only ${ROLE_LABEL[needed]}s can ${action}. Your role is ${ROLE_LABEL[role]}.`);
   }

@@ -1,4 +1,4 @@
-import { ROLE_HEADER } from "@/lib/auth/access";
+import { requestRole } from "@/services/auth/identity";
 import { alertsDao } from "@/db/dao/alerts";
 import { ok, fail } from "@/lib/api";
 import { ConflictError, NotFoundError } from "@/lib/errors";
@@ -9,12 +9,13 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
 /** GET /api/alerts/:id — one alert. */
-export async function GET(_req: Request, { params }: Ctx) {
+export async function GET(req: Request, { params }: Ctx) {
   try {
+    const role = requestRole(req);
     const { id } = await params;
     const alert = alertsDao.findById(id);
     if (!alert) throw new NotFoundError(`Alert ${id} not found`);
-    if (_req.headers.get(ROLE_HEADER) !== "admin") alert.pendingEmails = [];
+    if (role !== "admin") alert.pendingEmails = [];
     return ok(alert);
   } catch (err) {
     return fail(err);
