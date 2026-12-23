@@ -155,3 +155,24 @@ test("old Settings URLs redirect to the new Users and My account pages", async (
   await page.goto("/settings/account");
   await expect(page).toHaveURL(/\/account$/);
 });
+
+test("Users: a failed load offers Retry and shows no count until the list is there", async ({ page }) => {
+  let fail = true;
+  await page.route("**/api/users", (route) => fail
+    ? route.fulfill({ status: 500, json: { success: false, error: { code: "INTERNAL_ERROR", message: "Internal error" } } })
+    : route.continue());
+  await page.goto("/settings/users");
+  const error = page.getByTestId("users-load-error");
+  await expect(error).toContainText("Internal error");
+  await expect(page.getByTestId("users-count")).toHaveCount(0);
+  await expect(page.getByText(/^\d+ users?$/)).toHaveCount(0);
+
+  // Still failing: the error stays.
+  await error.getByRole("button", { name: "Retry" }).click();
+  await expect(error).toBeVisible();
+
+  fail = false;
+  await error.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByTestId("users-count")).toHaveText(/^[1-9]\d* users?$/);
+  await expect(error).toHaveCount(0);
+});

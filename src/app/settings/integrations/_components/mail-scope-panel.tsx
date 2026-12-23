@@ -93,13 +93,31 @@ export function MailScopePanel() {
 
   useEffect(() => {
     if (!session || session.phase === "succeeded" || session.phase === "failed") return;
-    const t = window.setTimeout(async () => {
-      const b = await fetch(`${DEPLOY}/${session.id}`).then((r) => r.json()).catch(() => null);
-      if (!b?.success) return;
-      setSession(b.data);
-      if (b.data.phase === "succeeded") void checkAgain();
-    }, Math.max(3, session.deviceCode?.intervalSec ?? 3) * 1000);
-    return () => window.clearTimeout(t);
+    const waitMs = Math.max(3, session.deviceCode?.intervalSec ?? 3) * 1000;
+    let active = true;
+    let t = 0;
+    const poll = async () => {
+      const res = await fetch(`${DEPLOY}/${session.id}`).catch(() => null);
+      const b = await res?.json().catch(() => null);
+      if (!active) return;
+      if (b?.success) {
+        setSession(b.data);
+        if (b.data.phase === "succeeded") void checkAgain();
+      } else if (res?.status === 404) {
+        // Sign-ins live in memory: a restart forgets them, so asking again can't help.
+        setSession(null);
+        setAuthorizeUrl(null);
+        setError("Argus no longer has this sign-in. Start it again.");
+      } else {
+        // A dropped request or a server error says nothing about the sign-in: ask again.
+        t = window.setTimeout(poll, waitMs);
+      }
+    };
+    t = window.setTimeout(poll, waitMs);
+    return () => {
+      active = false;
+      window.clearTimeout(t);
+    };
   }, [session, checkAgain]);
 
   const scopeStep = session?.steps.find((st) => st.id === "mailscope");

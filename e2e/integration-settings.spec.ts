@@ -135,3 +135,56 @@ test("Drift integration has no app-choice dropdown and hides when provisioned wi
   await expect(page.getByTestId("reporting-integration-need")).toContainText("Includes security drift watch");
   await expect(page.getByTestId("drift-integration-overview")).toHaveCount(0);
 });
+
+test("Mail access keeps checking the sign-in after a failed request", async ({ page }) => {
+  const response = (data: unknown) => ({ json: { success: true, data } });
+  await page.route("**/api/vault", (route) => route.fulfill(response({
+    masterKeyPresent: true, configured: true, authMode: "certificate", entries: [], apps: {},
+  })));
+  await page.route("**/api/integrations", (route) => route.fulfill(response([{ provider: "microsoft365", status: "connected" }])));
+  let state = "pending";
+  await page.route("**/api/integrations/microsoft365/mail-scope", (route) => route.fulfill(response({
+    scope: { state, senders: [{ address: "argus@contoso.example", readable: state === "scoped" }], probe: null, sendTenantWide: false },
+    recent: [],
+  })));
+
+  // The sign-in succeeds, but the first two answers never reach the page: one dropped, one server error.
+  const session = {
+    id: "mail-scope-poll-test", mode: "scope", authFlow: "device-code", phase: "awaiting_login", steps: [],
+    deviceCode: { userCode: "MAIL-SCOPE", verificationUri: "https://example.com/device", expiresAt: new Date(Date.now() + 600_000).toISOString(), intervalSec: 3 },
+  };
+  let polls = 0;
+  await page.route("**/api/integrations/microsoft365/deploy/start", (route) => route.fulfill(response(session)));
+  await page.route(`**/api/integrations/microsoft365/deploy/${session.id}`, (route) => {
+    polls += 1;
+    if (polls === 1) return route.abort();
+    if (polls === 2) return route.fulfill({ status: 500, json: { success: false, error: { code: "INTERNAL_ERROR", message: "Internal error" } } });
+    state = "scoped";
+    return route.fulfill(response({ ...session, deviceCode: undefined, phase: "succeeded" }));
+  });
+
+  await page.goto("/settings/integrations?open=reporting");
+  const panel = page.getByTestId("mail-scope-panel");
+  await expect(panel.getByTestId("mail-scope-state")).toHaveAttribute("data-state", "pending");
+  await panel.getByTestId("mail-scope-apply").click();
+  await expect(panel.getByTestId("mail-scope-device-code")).toContainText("MAIL-SCOPE");
+
+  await expect(panel.getByTestId("mail-scope-state")).toHaveAttribute("data-state", "scoped", { timeout: 15_000 });
+  await expect(panel.getByTestId("mail-scope-device-code")).toHaveCount(0);
+  await expect(panel.getByTestId("mail-scope-apply")).toBeEnabled();
+  expect(polls).toBe(3);
+});
+
+test("Mail access offers a new sign-in when Argus no longer knows the old one", async ({ page }) => {
+  const response = (data: unknown) => ({ json: { success: true, data } });
+  const session = { id: "mail-scope-gone-test", mode: "scope", authFlow: "auth-code", phase: "awaiting_login", steps: [] };
+  await page.route("**/api/integrations/microsoft365/mail-scope", (route) => route.fulfill(response({ scope: null, recent: [] })));
+  await page.route("**/api/integrations/microsoft365/deploy/start", (route) => route.fulfill(response(session)));
+  // Not mocked further: this server never started that sign-in, as after a restart.
+  await page.goto("/settings/integrations?open=reporting");
+  const panel = page.getByTestId("mail-scope-panel");
+  await panel.getByTestId("mail-scope-apply").click();
+  await expect(panel.getByTestId("mail-scope-apply")).toBeDisabled();
+  await expect(panel.getByRole("alert")).toContainText("Start it again");
+  await expect(panel.getByTestId("mail-scope-apply")).toBeEnabled();
+});
