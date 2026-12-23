@@ -1,4 +1,5 @@
 import { ArgusMark, IconCoffee } from "@/components/icons";
+import { GRIFFIN31_URL } from "@/lib/griffin31";
 
 /**
  * Split screen for the signed-out pages (sign in, set up, reset and change password):
@@ -51,7 +52,7 @@ function AuthFooter() {
   return (
     <footer className="text-[13px] text-fg-muted" data-testid="login-footer">
       <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
-        <a href="https://www.griffin31.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-fg">
+        <a href={GRIFFIN31_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-fg">
           Powered by
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static wordmark, no optimizer needed */}
           <img src="/brand/griffin31-wordmark-dark.png" alt="Griffin31" width={66} height={18} className="h-[18px] w-auto dark:hidden" />

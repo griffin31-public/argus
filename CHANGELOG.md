@@ -16,6 +16,7 @@ All notable changes to Argus are documented here. Format follows
 
 ### Changed
 
+- Griffin31, the team behind Argus, is mentioned in three more places: a small icon in the sidebar, a section in Settings in place of "AI: Coming soon", and one line in the details of a drift change that you can close for good.
 - **Smaller Docker image:** less than half the size. Packages that only a build needs, unused packages and debug files are left out.
 
 ### Fixed
