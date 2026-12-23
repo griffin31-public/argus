@@ -166,8 +166,19 @@ describe("buildRenderInput", () => {
       isAnomaly: false,
       addedCount: 0,
       removedCount: 0,
-      totalCount: 4,
+      totalCount: 1,
     });
+  });
+
+  test("the total is the number of rows, not the main number", () => {
+    const row = { User: "A" };
+    const total = (summary: Partial<typeof facts.summary> & { allRows?: (typeof row)[] }) =>
+      buildRenderInput({ ...facts, summary: { ...facts.summary, ...summary }, previousCount: 2 }).totalCount;
+    // A score of 500 with 30 rows, and one of 40 with 60 rows of which the table shows 50.
+    expect(total({ count: 500, rows: Array(30).fill(row) })).toBe(30);
+    expect(total({ count: 40, rows: Array(50).fill(row), allRows: Array(60).fill(row) })).toBe(60);
+    // A report without rows has only its count.
+    expect(total({ rows: undefined })).toBe(4);
   });
 
   test("a later run compares with the last count; an incomplete run shows no trend", () => {

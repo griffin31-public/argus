@@ -69,6 +69,12 @@ describe("GET /api/executions/:id/download?format=csv", () => {
     expect((await download(withRows)).headers.get("content-disposition")).not.toContain("only");
   });
 
+  test("a run from before v0.9.2 whose main number isn't its number of rows is complete", async () => {
+    const id = executionsDao.create({ jobId, status: "success", startedAt: new Date().toISOString(), recordsProcessed: 500 }).id;
+    executionRowsDao.insertMany(Array.from({ length: 30 }, (_, i) => ({ id: crypto.randomUUID(), executionId: id, jobId, rowKey: `k${i}`, rowData: { user: `u${i}` } })));
+    expect((await download(id)).headers.get("content-disposition")).not.toContain("only");
+  });
+
   test("a run with no stored rows still downloads its summary", async () => {
     const text = (await rawText(await download(noRows))).slice(1);
     expect(text.startsWith("key,value\r\n")).toBe(true);

@@ -177,13 +177,15 @@ export async function runJob(job: Job, deps: ExecutorDeps = {}): Promise<Executi
         newItemCount = 0;
         log("warning", "Row diff: not compared, because some items could not be checked this run");
       } else {
-        const prior = executionRowsDao.latestPriorSnapshot(job.id, execution.id);
-        if (prior.partial) {
+        const prior = executionRowsDao.latestPriorSnapshot(job.id, execution.id, summary.allRows && summary.rows?.length);
+        if (prior.partial && summary.count === foundRows.length) {
           // The last run is from before v0.9.2 and kept only its first rows. Comparing with it
           // would call every later row new, so this one run goes by the count (set above).
           log("info", "Row diff: not compared, because the last run kept only its first rows; going by the number of items this once");
         } else {
-          const diff = diffRows(keyed, prior.keys);
+          // When the main number isn't the number of rows (a score), the count says nothing about new
+          // items: compare the first rows with the ones the last run kept, as v0.9.1 did.
+          const diff = diffRows(prior.partial ? keyed.slice(0, prior.stored) : keyed, prior.keys);
           newItemCount = diff.added.length;
           diffAdded = diff.added.length;
           diffRemoved = diff.removed.length;

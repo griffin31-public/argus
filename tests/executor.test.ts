@@ -350,6 +350,47 @@ describe("runJob", () => {
       expect(sent).toHaveLength(2);
     });
 
+    describe("first run after the update, when the main number isn't the number of rows", () => {
+      // One row per user; the main number counts every failed sign-in, two per user or more.
+      const signIns = (users: number[], each = 2) => users.flatMap((u) => Array.from({ length: each }, () => failedSignInsFor([u])[0]));
+      const startOld = async (name: string, users: number[]) => {
+        const job = makeJob({ name, conditionalRules: { mode: "new_items" } });
+        const email = capturingEmail();
+        const run = (rows: unknown[]) =>
+          runJob(job, { transport: transportWith(rows), email: email.transport, canSendEmail: true, dispatchWebhooks: async () => [] });
+        const old = await run(signIns(users));
+        // As v0.9.1 left it: no mark, and at most 50 rows.
+        getRawDb().query("DELETE FROM execution_rows WHERE execution_id = ?1 AND rowid NOT IN (SELECT rowid FROM execution_rows WHERE execution_id = ?1 ORDER BY rowid LIMIT 50)").run(old.id);
+        getRawDb().query("UPDATE executions SET metrics_snapshot = json_remove(metrics_snapshot, '$._rowsFound') WHERE id = ?").run(old.id);
+        return { run, sent: email.sent };
+      };
+
+      test("the same rows with a higher number aren't new", async () => {
+        const { run, sent } = await startOld("Same rows", range(12));
+        const second = await run(signIns(range(12), 3));
+        expect(second.recordsProcessed).toBe(36);
+        expect(second.suppressionReason).toContain("no new items");
+        expect(sent).toHaveLength(1);
+      });
+
+      test("one row gone and one new is emailed, though the number is the same", async () => {
+        const { run, sent } = await startOld("Swap", range(12));
+        const second = await run(signIns([...range(12).slice(1), 99]));
+        expect(second.recordsProcessed).toBe(24);
+        expect(sent).toHaveLength(2);
+        expect(sent[1].html).not.toContain("Showing");
+      });
+
+      test("with 50 of 60 rows kept, the rows it didn't keep aren't called new", async () => {
+        const { run, sent } = await startOld("Kept 50", range(60));
+        await run(signIns(range(60), 3));
+        expect(sent).toHaveLength(1);
+        await run(signIns([...range(60), 99], 3));
+        expect(sent).toHaveLength(2);
+        expect(sent[1].html).toContain("Showing 50 of 61");
+      });
+    });
+
     test("a job's 10 latest runs keep every row, older ones their first 50", async () => {
       const { run } = start("Trim");
       const runs = [];

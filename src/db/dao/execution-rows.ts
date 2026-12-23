@@ -20,16 +20,18 @@ const INSERT_CHUNK = 500;
 
 /**
  * Whether only part of what a run found is stored: it is no longer one of the job's latest runs,
- * or it is from before v0.9.2 (no mark) and stopped at its table's limit, up to 50 rows.
+ * or it is from before v0.9.2 (no mark) and filled its table (`tableRows`). A main number above
+ * the stored rows proves nothing by itself: it can be a score, or count sign-ins grouped into rows.
  */
 export function storedPartOfRows(
   run: { recordsProcessed: number; metricsSnapshot: Record<string, number> | null },
   stored: number,
+  tableRows = FIRST_ROWS,
 ): boolean {
   if (stored === 0) return false;
   const found = run.metricsSnapshot?.[ROWS_FOUND_MARK];
   if (found !== undefined) return found > stored;
-  return run.recordsProcessed > stored || (stored === FIRST_ROWS && run.recordsProcessed !== stored);
+  return stored === tableRows && run.recordsProcessed !== stored;
 }
 
 /** SQL test: this run checked everything (no incomplete mark), so it may serve as a comparison. */
@@ -77,9 +79,9 @@ export const executionRowsDao = {
    * Row keys from the most recent PRIOR execution that produced a snapshot for
    * this job, excluding the current run. Empty set on first run. Used by the
    * diff to compute added/removed identities. `partial`: that run is from before
-   * v0.9.2 and kept only the first rows, so its keys can't be compared.
+   * v0.9.2 and kept only the `stored` rows its table had room for (`tableRows`).
    */
-  latestPriorSnapshot(jobId: string, excludeExecutionId: string): { keys: Set<string>; partial: boolean } {
+  latestPriorSnapshot(jobId: string, excludeExecutionId: string, tableRows?: number): { keys: Set<string>; stored: number; partial: boolean } {
     const db = getDb();
     const latest = db
       .select({
@@ -100,13 +102,13 @@ export const executionRowsDao = {
       .orderBy(desc(executionRows.createdAt))
       .limit(1)
       .get();
-    if (!latest) return { keys: new Set(), partial: false };
+    if (!latest) return { keys: new Set(), stored: 0, partial: false };
     const keys = db
       .select({ k: executionRows.rowKey })
       .from(executionRows)
       .where(eq(executionRows.executionId, latest.executionId))
       .all();
-    return { keys: new Set(keys.map((r) => r.k)), partial: storedPartOfRows(latest, keys.length) };
+    return { keys: new Set(keys.map((r) => r.k)), stored: keys.length, partial: storedPartOfRows(latest, keys.length, tableRows) };
   },
 
   /** Cut the runs just past the job's latest RUNS_WITH_ALL_ROWS to their first rows. Called as each run ends. */
