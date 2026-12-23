@@ -2,8 +2,22 @@ import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { requestState, type UpdateRequest } from "../../src/services/update/request";
-import { apply, atomic, observe, run, type Pair } from "./apply";
+import { validRoutes } from "../../src/services/update/compatibility";
+import { compareSemver, STABLE_TAG_RE } from "../../src/services/update/releases";
+import { describeUpdate, GitHubError, type ReleaseFile } from "../../src/services/update/release-source";
+import { apply, atomic, fetchSource, observe, run, type Pair } from "./apply";
 import { requireFact } from "./host";
+import { explain, resolveTarget } from "./resolve";
+
+/** A refusal whose reason is safe to show in the portal. */
+class Refused extends Error {}
+
+/** The notes and tested paths come from the target commit in Git; the downloaded file only names it. */
+export function fromGit(file: ReleaseFile, show: (path: string) => string): ReleaseFile {
+  const paths: unknown = JSON.parse(show("release/upgrade-paths.json"));
+  requireFact(validRoutes(paths, file.tag));
+  return { ...file, changelog: show("CHANGELOG.md"), paths };
+}
 
 export function takeRequest(dir: string, state: string): UpdateRequest {
   // Rename within the same mount before parsing, even on rejection (PathExists).
@@ -31,7 +45,7 @@ export function checkApproval(
 }
 
 async function main() {
-  const [cmd, source, yes] = process.argv.slice(2);
+  const [cmd, source, yes, wanted] = process.argv.slice(2);
   const portal = source === "1";
   const root = realpathSync("."),
     dir = join(root, "data/update"),
@@ -56,18 +70,26 @@ async function main() {
     };
     return apply(current, pair.from, consent, false, pair);
   }
-  const release = JSON.parse(
-    run(process.execPath, "--no-env-file", "scripts/updater/resolve.ts", current.version, current.runningCommit),
-  );
-  if (release.current && !req) {
+  requireFact(!wanted || (!portal && STABLE_TAG_RE.test(wanted)));
+  const file = await resolveTarget(wanted || undefined);
+  if (compareSemver(file.tag, current.version) <= 0 && !req) {
     console.log("Already current.");
     return "succeeded";
   }
+  const from = { tag: current.version, sha: current.runningCommit };
+  fetchSource(file, from);
+  const info = describeUpdate(
+    fromGit(file, (path) => run("git", "show", `${file.sha}:${path}`)),
+    { version: from.tag, commit: from.sha },
+    new Date().toISOString(),
+  );
+  requireFact(info.state === "available" && !info.truncated && info.notesHash);
+  const release = { tag: file.tag, sha: file.sha, notes: info.upgradeNotes ?? "", notesHash: info.notesHash };
   if (req) checkApproval(req, current.runningCommit, release);
-  if (release.managedPath !== true) {
-    console.error("This source and target need the manual bridge in INSTALL.md.");
-    throw Error();
-  }
+  if (info.managedPath !== true)
+    throw new Refused(
+      `There is no tested update from ${from.tag} to ${file.tag}. Nothing was changed. Use the manual bridge in INSTALL.md.`,
+    );
   const consent = async () => {
     if (req) {
       checkApproval(req, current.runningCommit, release);
@@ -84,12 +106,15 @@ if (import.meta.main) {
     const result = await main();
     console.log(`Update result: ${result}`);
     if (result !== "succeeded") process.exitCode = 2;
-  } catch {
-    const message = "Update refused. Inspect the installation, approval and recovery journal before retrying.";
-    console.error(message);
+  } catch (e) {
+    let message = "Update refused. Inspect the installation, approval and recovery journal before retrying.";
+    if (e instanceof Refused) message = e.message;
+    if (e instanceof GitHubError) message = `${e.message}. Nothing was changed.`;
+    console.error(e instanceof GitHubError ? explain(e) : message);
+    const retryAt = e instanceof GitHubError ? e.retryAt : undefined;
     const dir = join(realpathSync("."), "data/update");
     if (realpathSync(dir) === dir && !existsSync(join(dir, "maintenance")))
-      atomic(join(dir, "update-status.json"), { state: "failed", step: 1, steps: 5, message });
+      atomic(join(dir, "update-status.json"), { state: "failed", step: 1, steps: 5, message, retryAt });
     process.exitCode = 2;
   }
 }

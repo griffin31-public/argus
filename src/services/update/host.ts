@@ -48,6 +48,8 @@ export interface UpdateRunStatus {
   finishedAt?: string;
   /** Plain sentence for the panel: what failed, or what went back. */
   message?: string;
+  /** When GitHub said to try again (ISO). */
+  retryAt?: string;
   /** The database copy taken before the update (file name in ./backups). */
   backup?: string;
 }
@@ -102,6 +104,7 @@ export function readUpdateStatus(dir = updateDir(), now = Date.now()): UpdateRun
     startedAt: str("startedAt"),
     finishedAt: str("finishedAt"),
     message: str("message"),
+    retryAt: Number.isFinite(Date.parse(str("retryAt") ?? "")) ? str("retryAt") : undefined,
     backup: str("backup"),
   };
   const started = Date.parse(status.startedAt ?? "");
