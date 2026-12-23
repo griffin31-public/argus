@@ -114,6 +114,12 @@ function assertValid(p: unknown): asserts p is BackupPayload {
   if (b.settings !== undefined && (b.settings === null || typeof b.settings !== "object" || Array.isArray(b.settings))) {
     throw new ValidationError("settings must be an object");
   }
+  const timezone: unknown = b.settings?.timezone;
+  if (!isEmptyValue(timezone) && !timeZoneSchema.safeParse(timezone).success) {
+    throw new ValidationError(
+      `The backup's time zone ${JSON.stringify(timezone).slice(0, 80)} doesn't exist, so nothing was imported. Change settings.timezone in the file to a name such as Europe/London or UTC, and import it again.`,
+    );
+  }
   // Address lists (current alerts and older bundles' recipients) must be lists of text.
   const lists = [
     ...(b.alerts ?? []).flatMap((a) => [a.emails, a.userIds]),

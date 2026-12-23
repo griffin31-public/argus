@@ -6,6 +6,12 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Sending a test email of a job to an address that isn't valid is refused. Before, the test went to the people of the alerts that cover the job. This affects calls to the API; the **Test-send** button sends no address and works as before.
+- Importing a configuration backup with a time zone that doesn't exist is refused, and the message says what to change in the file. Before, the import succeeded and left the time zone out without saying so.
+- A very long name without spaces no longer makes a built-in report's email wider than a computer screen.
+
 ## [0.9.2] — 2026-12-23
 
 ### Upgrading

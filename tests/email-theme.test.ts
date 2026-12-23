@@ -119,3 +119,26 @@ describe("email rules", () => {
     expect([...merged]).toEqual([["p", "a:1;a:2"], ["h1", "b:1"]]);
   });
 });
+
+describe("very long names", () => {
+  const cell = (value: string) => renderReport({ ...input, rows: [{ user: value }] });
+
+  test("a name with no spaces gets places to wrap, for Outlook too, and keeps every character", () => {
+    const name = `${"a".repeat(170)}<&`;
+    const html = cell(name);
+    const pieces = html.split("<wbr><!--[if mso]><br><![endif]-->");
+    expect(pieces).toHaveLength(6);
+    expect(pieces.join("")).toContain(`${"a".repeat(170)}&lt;&amp;</td>`);
+  });
+
+  test("ordinary names, addresses and links are left alone", () => {
+    for (const value of [
+      "Dana Contractor",
+      "firstname.lastname-contractor@subsidiary.contoso.onmicrosoft.com",
+      "x".repeat(60),
+      "https://contoso.sharepoint.com/sites/finance-and-operations/Shared%20Documents/Reports/2026/December/summary.xlsx",
+    ]) {
+      expect(cell(value)).not.toContain("<wbr>");
+    }
+  });
+});
