@@ -18,9 +18,8 @@ const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
 const { settingsDao } = await import("../src/db/dao/settings");
 const { auditDao } = await import("../src/db/dao/audit");
-const { interpretCompare, upgradeNotesFromPatch, runUpdateCheck, updateCheckDue } = await import(
-  "../src/services/update/check"
-);
+const { runUpdateCheck, updateCheckDue } = await import("../src/services/update/check");
+const { describeUpdate, releaseFileUrl } = await import("../src/services/update/release-source");
 const { aggregateReleases, compareSemver, parseReleaseSections, upgradeNotesFromBody } = await import(
   "../src/services/update/releases"
 );
@@ -55,19 +54,6 @@ afterEach(() => {
   process.env.ARGUS_BRANCH = "main";
 });
 
-const CHANGELOG_PATCH = [
-  "@@ -6,6 +6,12 @@",
-  " ## [Unreleased]",
-  " ",
-  "+**Upgrading: sign-in changes.** Migration 0035 runs on the first start.",
-  "+Read this before you update.",
-  "+",
-  "+- **Operators become Viewers.**",
-  "+### Added",
-  "+- Something new",
-  " ### Changed",
-].join("\n");
-
 const RELEASE_071 = {
   tag_name: "v0.7.1",
   name: "v0.7.1",
@@ -87,44 +73,32 @@ const RELEASE_071 = {
   ].join("\n"),
 };
 
-function compareBody() {
-  return {
-    status: "ahead",
-    ahead_by: 2,
-    behind_by: 0,
-    commits: [
-      { sha: "c".repeat(40), commit: { message: "First change\n\nbody", committer: { date: "2026-12-05T10:00:00Z" } } },
-      { sha: NEW, commit: { message: "Second change", committer: { date: "2026-12-12T10:00:00Z" } } },
-    ],
-    files: [
-      { filename: "drizzle/0036_giant_legion.sql", status: "added" },
-      { filename: "drizzle/meta/0036_snapshot.json", status: "added" },
-      { filename: "src/x.ts", status: "modified" },
-      { filename: "CHANGELOG.md", status: "modified", patch: CHANGELOG_PATCH },
-    ],
-  };
-}
+const releaseFile = () => ({
+  schema: 1 as const,
+  tag: "v0.7.1",
+  sha: NEW,
+  date: "2026-12-14T10:00:00Z",
+  changelog: [
+    "# Changelog",
+    "## [Unreleased]",
+    "## [0.7.1] — 2026-12-14",
+    "### Upgrading",
+    "**Upgrading: sign-in changes.** Migration 0036 runs on the first start.",
+    RELEASE_071.body,
+    "## [0.7.0] — 2026-12-01",
+    "### Added",
+    "- First",
+  ].join("\n"),
+  paths: [{ from: "v0.7.0", to: "v0.7.1", layout: "stock-bind-v2" as const }],
+  releases: { "v0.7.0": { sha: OLD, migrations: 36 }, "v0.7.1": { sha: NEW, migrations: 37 } },
+});
+const available = () => describeUpdate(releaseFile(), { version: "v0.7.0", commit: OLD }, "t");
 
-function mockGitHub(opts: {
-  releases?: { status: number; body: unknown };
-  compare?: { status: number; body: unknown };
-  commit?: { status: number; body: unknown };
-}) {
+function mockGitHub(file: object = releaseFile()) {
   const calls: string[] = [];
   globalThis.fetch = (async (url: string | URL | Request) => {
-    const u = String(url);
-    calls.push(u);
-    if (u.includes("/contents/")) return Response.json([{from:"v0.7.0",to:"v0.7.1",layout:"stock-bind-v2"}]);
-    if (u.includes("/releases")) {
-      const r = opts.releases ?? { status: 200, body: [RELEASE_071] };
-      return new Response(JSON.stringify(r.body), { status: r.status, headers: { "content-type": "application/json" } });
-    }
-    if (u.includes("/commits/")) {
-      const r = opts.commit ?? { status: 200, body: { sha: NEW, commit: { committer: { date: "2026-12-14T10:00:00Z" } } } };
-      return new Response(JSON.stringify(r.body), { status: r.status, headers: { "content-type": "application/json" } });
-    }
-    const r = opts.compare ?? { status: 200, body: compareBody() };
-    return new Response(JSON.stringify(r.body), { status: r.status, headers: { "content-type": "application/json" } });
+    calls.push(String(url));
+    return Response.json(file);
   }) as typeof fetch;
   return calls;
 }
@@ -156,15 +130,6 @@ describe("build info", () => {
 });
 
 describe("upgrade notes", () => {
-  test("takes the added **Upgrading blocks up to the next heading", () => {
-    expect(upgradeNotesFromPatch(CHANGELOG_PATCH)).toBe(
-      "**Upgrading: sign-in changes.** Migration 0035 runs on the first start.\nRead this before you update.\n\n- **Operators become Viewers.**",
-    );
-  });
-  test("ignores Upgrading text that was already there", () => {
-    expect(upgradeNotesFromPatch(" **Upgrading: old.**\n+- new line")).toBeUndefined();
-    expect(upgradeNotesFromPatch(undefined)).toBeUndefined();
-  });
   test("extracts **Upgrading blocks from a GitHub Release body", () => {
     const notes = upgradeNotesFromBody([
       "**Upgrading to v0.7.2:** Check retention.",
@@ -211,110 +176,71 @@ describe("releases parser and aggregation", () => {
   });
 });
 
-describe("interpretCompare", () => {
-  test("ahead: newest change first, migrations and notes counted", () => {
-    const r = interpretCompare(OLD, compareBody(), "2026-12-13T08:00:00Z");
-    expect(r.state).toBe("available");
-    expect(r.behindBy).toBe(2);
-    expect(r.latestCommit).toBe(NEW);
-    expect(r.latestDate).toBe("2026-12-12T10:00:00Z");
-    expect(r.changes?.map((c) => c.title)).toEqual(["Second change", "First change"]);
-    expect(r.migrations).toBe(1);
-    expect(r.upgradeNotes).toStartWith("**Upgrading: sign-in changes.**");
-  });
-  test("identical or behind (docs commits after release tag) is up to date; diverged is custom", () => {
-    expect(interpretCompare(OLD, { status: "identical" }, "t").state).toBe("up-to-date");
-    expect(interpretCompare(OLD, { status: "behind" }, "t").state).toBe("up-to-date");
-    expect(interpretCompare(OLD, { status: "behind" }, "t", { treatBehindAsUpToDate: false }).state).toBe("custom");
-    expect(interpretCompare(OLD, { status: "diverged" }, "t").state).toBe("custom");
-  });
-  test("marks truncated when commits or files exceed GitHub compare caps", () => {
-    const commitTruncated = interpretCompare(OLD, { ...compareBody(), ahead_by: 260 }, "t");
-    expect(commitTruncated.truncated).toBe(true);
-    expect(commitTruncated.latestCommit).toBeUndefined();
-
-    const manyFiles = Array.from({ length: 300 }, (_, i) => ({ filename: `src/f${i}.ts`, status: "modified" }));
-    expect(interpretCompare(OLD, { ...compareBody(), files: manyFiles }, "t").truncated).toBe(true);
-
-    const patchlessChangelog = interpretCompare(
-      OLD,
-      { ...compareBody(), files: [{ filename: "CHANGELOG.md", status: "modified" }] },
-      "t",
-    );
-    expect(patchlessChangelog.truncated).toBe(true);
-  });
-});
-
 describe("runUpdateCheck", () => {
-  test("retains instructions from skipped releases and the diff, without authorizing a partial list", async () => {
-    const older = { ...RELEASE_071, tag_name: "v0.7.1", body: "**Upgrading:** Keep the recovery file." };
-    const newest = { ...RELEASE_071, tag_name: "v0.7.2" };
-    mockGitHub({ releases: { status: 200, body: [newest, older] } });
-    const last = await runUpdateCheck();
-    expect(last?.upgradeNotes).toContain("Keep the recovery file");
-    expect(last?.upgradeNotes).toContain("Operators become Viewers");
-    mockGitHub({ releases: { status: 200, body: [newest, { ...older, body: older.body + "x".repeat(6200) }] } });
-    expect((await runUpdateCheck())?.truncated).toBe(true);
-  });
-  test("pins the highest published stable version across pages before comparing", async () => {
-    const seen: string[] = [];
-    const result = await runUpdateCheck({ fetchImpl: async (url) => {
-      seen.push(url);
-      if (url.includes("/releases?")) return Response.json(url.endsWith("&page=2") ? [RELEASE_071] :
-        Array.from({ length: 20 }, (_, i) => ({ ...RELEASE_071, tag_name: `v0.6.${i}` })));
-      if (url.includes("/commits/")) return Response.json({ sha: NEW });
-      return Response.json(compareBody());
-    }});
-    expect(result?.latestVersion).toBe("v0.7.1");
-    expect(seen.at(-2)).toEndWith(`/compare/${OLD}...${NEW}`);
-  });
-  test("rejects a moved release or partial history", async () => {
-    for (const body of [[null], [RELEASE_071, RELEASE_071], [{ ...RELEASE_071, published_at: null }]]) {
-      mockGitHub({ releases: { status: 200, body } });
-      expect((await runUpdateCheck())?.state).toBe("incomplete");
-    }
-    mockGitHub({ commit: { status: 200, body: { sha: "d".repeat(40) } } });
-    expect((await runUpdateCheck())?.state).toBe("incomplete");
-  });
-  test("empty feed cannot certify the current version", async () => {
-    mockGitHub({ releases: { status: 200, body: [] } });
-    expect((await runUpdateCheck())?.state).toBe("incomplete");
-    expect(updateView(true).canUpdate).toBe(false);
-  });
-  test("compares against the resolved stable release SHA", async () => {
-    const calls = mockGitHub({});
+  test("one download answers everything, and nothing goes to GitHub's API", async () => {
+    const calls = mockGitHub();
     const r = await runUpdateCheck();
-    expect(calls).toEqual([
-      "https://api.github.com/repos/griffin31-public/argus/releases?per_page=20",
-      "https://api.github.com/repos/griffin31-public/argus/commits/v0.7.1",
-      `https://api.github.com/repos/griffin31-public/argus/compare/${OLD}...${NEW}`,
-      `https://api.github.com/repos/griffin31-public/argus/contents/release/upgrade-paths.json?ref=${NEW}`,
-    ]);
-    expect(r?.state).toBe("available");
-    expect(r?.latestVersion).toBe("v0.7.1");
-    expect(r?.hasSecurity).toBe(true);
+    expect(calls).toEqual([releaseFileUrl()]);
+    expect(r).toMatchObject({
+      state: "available",
+      commit: OLD,
+      latestVersion: "v0.7.1",
+      releasesAhead: 1,
+      hasSecurity: true,
+      migrations: 1,
+      managedPath: true,
+    });
     expect(r?.highlights?.[0]).toMatchObject({ category: "security" });
+    expect(r?.upgradeNotes).toStartWith("**Upgrading: sign-in changes.**");
     expect(settingsDao.get().updateCheck?.latestCommit).toBe(NEW);
     expect(updateCheckDue()).toBe(false);
   });
-  test("treats main docs-only commits beyond the latest release tag as up-to-date", async () => {
-    mockGitHub({ compare: { status: 200, body: { status: "behind" } } });
-    const r = await runUpdateCheck();
-    expect(r?.state).toBe("up-to-date");
-    expect(r?.latestVersion).toBe("v0.7.1");
+  test("a damaged or contradicting file certifies nothing", async () => {
+    for (const bad of [{}, { ...releaseFile(), sha: "d".repeat(40) }, { ...releaseFile(), paths: [null] }]) {
+      mockGitHub(bad);
+      expect((await runUpdateCheck())?.state).toBe("incomplete");
+      expect(updateView(true).canUpdate).toBe(false);
+    }
   });
-  test("404 means a commit GitHub doesn't know; 403 and network errors mean unreachable", async () => {
-    mockGitHub({ compare: { status: 404, body: {} } });
-    expect((await runUpdateCheck())?.state).toBe("custom");
-    mockGitHub({ releases: { status: 403, body: {} } });
-    expect(await runUpdateCheck()).toMatchObject({ state: "unreachable", error: "GitHub rate limit" });
-    globalThis.fetch = (async () => {
-      throw new TypeError("fetch failed");
-    }) as unknown as typeof fetch;
-    expect(await runUpdateCheck()).toMatchObject({ state: "unreachable", error: "Couldn't reach GitHub" });
+  test("every refusal keeps its own reason, and GitHub's time to try again", async () => {
+    const soon = Math.floor(Date.now() / 1000) + 600;
+    const answers: [() => Response, string, boolean][] = [
+      [
+        () => new Response("", { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": `${soon}` } }),
+        "GitHub is limiting requests from this network",
+        true,
+      ],
+      [
+        () => new Response("", { status: 429, headers: { "retry-after": "120" } }),
+        "GitHub is limiting requests from this network",
+        true,
+      ],
+      [() => new Response("", { status: 502 }), "GitHub answered with an error (502)", false],
+      [
+        () => {
+          throw new TypeError("fetch failed");
+        },
+        "Couldn't reach github.com from this server",
+        false,
+      ],
+      [
+        () => {
+          throw new DOMException("", "TimeoutError");
+        },
+        "GitHub didn't answer in time",
+        false,
+      ],
+    ];
+    for (const [answer, error, timed] of answers) {
+      globalThis.fetch = (async () => answer()) as unknown as typeof fetch;
+      const r = await runUpdateCheck();
+      expect(r).toMatchObject({ state: "unreachable", error });
+      expect(Boolean(r?.retryAt), error).toBe(timed);
+      expect(updateView(true)).toMatchObject({ block: "unreachable", canUpdate: false });
+    }
   });
   test("does nothing when the switch or ARGUS_UPDATE_CHECK turns it off", async () => {
-    const calls = mockGitHub({});
+    const calls = mockGitHub();
     settingsDao.update({ updateCheckEnabled: false });
     expect(await runUpdateCheck()).toBeNull();
     settingsDao.update({ updateCheckEnabled: true });
@@ -322,18 +248,6 @@ describe("runUpdateCheck", () => {
     expect(await runUpdateCheck({ force: true })).toBeNull();
     expect(calls).toHaveLength(0);
     expect(updateCheckDue()).toBe(false);
-  });
-  test("fetches commits/<tag> when compare truncates commits (>250)", async () => {
-    const calls = mockGitHub({ compare: { status: 200, body: { ...compareBody(), ahead_by: 260 } } });
-    const r = await runUpdateCheck();
-    expect(calls).toEqual([
-      "https://api.github.com/repos/griffin31-public/argus/releases?per_page=20",
-      "https://api.github.com/repos/griffin31-public/argus/commits/v0.7.1",
-      `https://api.github.com/repos/griffin31-public/argus/compare/${OLD}...${NEW}`,
-    ]);
-    expect(r?.truncated).toBe(true);
-    expect(r?.latestCommit).toBe(NEW);
-    expect(r?.latestVersion).toBe("v0.7.1");
   });
 });
 
@@ -382,6 +296,11 @@ describe("host files", () => {
     writeFileSync(join(updDir, "update-status.json"), JSON.stringify({ state: "running", step: 2, steps: 5, source: "portal", startedAt }));
     expect(readUpdateStatus(updDir, Date.parse(startedAt) + 60_000)).toMatchObject({ state: "running", step: 2, source: "portal" });
     expect(readUpdateStatus(updDir, Date.parse(startedAt) + 3 * 3600_000)?.state).toBe("failed");
+    const failed = { state: "failed", source: "portal", startedAt, message: "GitHub is limiting requests from this network" };
+    for (const [retryAt, kept] of [["2026-12-13T09:00:00.000Z", true], ["soon", false], [5, false]] as const) {
+      writeFileSync(join(updDir, "update-status.json"), JSON.stringify({ ...failed, retryAt }));
+      expect(readUpdateStatus(updDir)?.retryAt).toBe(kept ? (retryAt as string) : undefined);
+    }
   });
   test("updater.json says the updater is set up", () => {
     expect(readUpdater(updDir).installed).toBe(false);
@@ -395,7 +314,7 @@ describe("blockReason", () => {
   const base = {
     build: { version: "v0.7.0", commit: OLD, shortCommit: "aaaaaaa", date: null, branch: "main" },
     enabled: true,
-    last: interpretCompare(OLD, compareBody(), "t"),
+    last: available(),
     updater: { installed: true },
     status: null,
     requested: false,
@@ -436,7 +355,7 @@ describe("blockReason", () => {
 
 describe("/api/system/update", () => {
   test("viewers see only what this install runs", async () => {
-    settingsDao.update({ updateCheck: interpretCompare(OLD, compareBody(), "t") });
+    settingsDao.update({ updateCheck: available() });
     const res = await route.GET(new Request("http://t/api/system/update", asViewer()));
     const body = await res.json();
     expect(body.data ?? body).toEqual({ build: buildInfo(), admin: false });
@@ -450,7 +369,7 @@ describe("/api/system/update", () => {
   });
   test("Update now waits for the notes tick, then asks the updater for the release commit", async () => {
     writeFileSync(join(updDir, "updater.json"), JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
-    mockGitHub({});
+    mockGitHub();
     const last = await runUpdateCheck();
     const approval={ expectedCommit: NEW, expectedVersion: "v0.7.1", expectedNotesHash: last?.notesHash };
     const noTick = await post({ action: "update", ...approval });
@@ -471,31 +390,39 @@ describe("/api/system/update", () => {
     expect((await post({ action: "update", notesRead: true })).status).toBe(409);
   });
   test("Update now is refused without the updater, and when up to date", async () => {
-    mockGitHub({});
+    mockGitHub();
     expect((await post({ action: "update", notesRead: true })).status).toBe(409);
     writeFileSync(join(updDir, "updater.json"), JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
-    mockGitHub({ compare: { status: 200, body: { status: "identical" } } });
+    process.env.ARGUS_VERSION = "v0.7.1";
+    process.env.ARGUS_COMMIT = NEW;
     expect((await post({ action: "update", notesRead: true })).status).toBe(409);
+    process.env.ARGUS_COMMIT = OLD;
     expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
   });
-  test("Update now rejects stale expectedCommit and truncated compares", async () => {
+  test("Update now rejects stale expectedCommit, cut-off notes and a GitHub refusal", async () => {
     writeFileSync(join(updDir, "updater.json"), JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
-    mockGitHub({});
+    mockGitHub();
     expect((await post({ action: "update", notesRead: true, expectedCommit: "c".repeat(40), expectedVersion:"v0.7.1",expectedNotesHash:"a".repeat(64) })).status).toBe(409);
     expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
 
-    mockGitHub({ compare: { status: 200, body: { ...compareBody(), files: [{ filename: "CHANGELOG.md", status: "modified" }] } } });
+    const long = releaseFile();
+    long.changelog = long.changelog.replace("sign-in changes", "x".repeat(6200));
+    mockGitHub(long);
     expect((await post({ action: "update", notesRead: true })).status).toBe(409);
+    globalThis.fetch = (async () => new Response("", { status: 429, headers: { "retry-after": "120" } })) as unknown as typeof fetch;
+    const refused = await post({ action: "update", notesRead: true });
+    expect(refused.status).toBe(409);
+    expect(JSON.stringify(await refused.json())).toContain("GitHub");
     expect(existsSync(join(updDir, "update-request.json"))).toBe(false);
   });
   test("the switch turns the check off, and ARGUS_UPDATE_CHECK=off keeps it off", async () => {
-    const calls = mockGitHub({});
+    const calls = mockGitHub();
     const off = await post({ action: "setCheck", enabled: false });
     expect(off.status).toBe(200);
     expect(settingsDao.get().updateCheckEnabled).toBe(false);
     expect((await post({ action: "check" })).status).toBe(409);
     expect((await post({ action: "setCheck", enabled: true })).status).toBe(200);
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(1);
     process.env.ARGUS_UPDATE_CHECK = "off";
     expect((await post({ action: "setCheck", enabled: true })).status).toBe(409);
   });
@@ -511,7 +438,7 @@ describe("/api/system/update", () => {
 
 test("missing approved commit and changed notices cannot queue a release",async()=>{
   writeFileSync(join(updDir,"updater.json"),JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
-  mockGitHub({});
+  mockGitHub();
   expect((await post({action:"update",notesRead:true})).status).toBe(400);
   expect((await post({action:"update",expectedCommit:NEW,expectedVersion:"v0.7.1",expectedNotesHash:"1".repeat(64),notesRead:true})).status).toBe(409);
   expect(existsSync(join(updDir,"update-request.json"))).toBe(false);
@@ -539,8 +466,7 @@ test("request collision keeps original and request expiry does not spin indefini
 
 test("missing qualified route leaves discovery visible but blocks the portal",async()=>{
   writeFileSync(join(updDir,"updater.json"),JSON.stringify({protocol:2,unit:"argus-updater-1234abcd",installedAt:new Date().toISOString()}));
-  mockGitHub({});const mocked=globalThis.fetch;
-  globalThis.fetch=(async (url:string)=>url.includes("/contents/")?Response.json([]):mocked(url)) as typeof fetch;
+  mockGitHub({...releaseFile(),paths:[]});
   expect((await runUpdateCheck())?.state).toBe("available");
   expect(updateView(true)).toMatchObject({block:"manual-bridge",canUpdate:false});
 });

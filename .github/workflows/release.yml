@@ -43,6 +43,7 @@ jobs:
           bun run release verify "$TAG"
           bun run scripts/release-notes.ts "$TAG" > "$RUNNER_TEMP/notes.md"
           test -s "$RUNNER_TEMP/notes.md"
+          bun run --silent scripts/release-file.ts "$TAG" > /dev/null
 
   # Runs the source's own build steps, so it can push unnamed layers but can't sign or release.
   # No shared cache: a poisoned cache must never reach a signed image.
@@ -107,6 +108,8 @@ jobs:
     needs: [validate, build]
     runs-on: ubuntu-latest
     environment: release
+    outputs:
+      digest: ${{ steps.index.outputs.digest }}
     permissions:
       contents: write # create the GitHub Release
       actions: read
@@ -137,6 +140,7 @@ jobs:
           bun run release verify "$TAG"
           bun run scripts/release-notes.ts "$TAG" > "$RUNNER_TEMP/notes.md"
           test -s "$RUNNER_TEMP/notes.md"
+          bun run --silent scripts/release-file.ts "$TAG" > "$RUNNER_TEMP/update.json"
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -170,12 +174,50 @@ jobs:
           bun --no-env-file scripts/updater/image.ts check "$TAG" "$GITHUB_SHA" "$DIGEST"
           id=$(bun --no-env-file scripts/updater/image.ts pull "$TAG" "$GITHUB_SHA" argus-release:check)
           [[ $id =~ ^sha256:[a-f0-9]{64}$ ]]
+      # Not "latest" yet: installs aren't offered this version until the offer job is approved.
       - name: Publish the reviewed tag without creating another one
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+        run: >-
+          gh release create "$TAG" "$RUNNER_TEMP/update.json" --verify-tag --latest=false
+          --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+
+  # Waits for a second approval, given after a real update and a new install of this release
+  # passed against GitHub itself (docs/maintainer-release.md). Then every install is offered it.
+  offer:
+    if: ${{ needs.validate.outputs.publication_enabled == 'true' }}
+    needs: [validate, publish]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write # mark the Release as latest
+      packages: write # point the image's latest at it
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Offer the tested release to every install
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --verify-tag --latest
+          # What an install without an account now sees.
+          url="https://github.com/$GH_REPO/releases/latest/download/update.json"
+          for _ in 1 2 3 4 5 6; do
+            seen=$(curl -fsSL --max-time 20 "$url" | jq -r .tag) || seen=""
+            [[ $seen != "$TAG" ]] || break
+            sleep 10
+          done
+          [[ $seen == "$TAG" ]]
       - name: Point latest at the released image
         env:
-          DIGEST: ${{ steps.index.outputs.digest }}
-        run: docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE@$DIGEST"
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          [[ $DIGEST =~ ^sha256:[a-f0-9]{64}$ ]]
+          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE@$DIGEST"
