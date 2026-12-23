@@ -53,6 +53,15 @@ After authorization refresh the canonical remote with full history and confirm `
    ```
 
    Generate the notes from a checkout of that tag, so the package version matches.
+5. Merge `main` back into `dev`, in its own pull request. The squash in step 2 makes a commit that `dev` doesn't have, so without this step the next release pull request conflicts. On a branch from `dev`:
+
+   ```bash
+   git fetch origin dev main
+   git log --format='%T %h %s' origin/dev | grep "$(git log -1 --format=%T origin/main)"
+   git merge -s ours --signoff -m "chore: merge main back into dev" origin/main
+   ```
+
+   Go on to the merge only if the `grep` finds a commit: it means `dev` already has everything on `main`, so keeping `dev`'s side is safe. If it finds nothing, `main` got a change of its own; merge without `-s ours` and resolve it. Merge this pull request with **Create a merge commit**. A squash drops the link to `main` and the conflicts stay.
 
 ## Publication gate
 
