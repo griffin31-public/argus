@@ -63,11 +63,12 @@ The workflow validates the peeled tag, checkout, canonical repository, main tip,
 3. Check that the `argus` package is public, linked to this repository, and writable by its Actions.
 4. Change the hard-coded `validate.outputs.publication_enabled` from `"false"` to `"true"`.
 
-When enabled, `build` builds both architectures without a shared cache and without signing rights. After the approval, `publish` rechecks the evidence, signs the image, checks it with the installer's own code, runs `gh release create --verify-tag`, and moves `latest` last. If a step fails before the Release is created, nobody is offered the version, and the job can be run again.
+When enabled, `build` builds both architectures without a shared cache and without signing rights. After the approval, `publish` rechecks the evidence, signs the image, checks it with the installer's own code, runs `gh release create --verify-tag`, and moves `latest` last. If a step fails before the Release is created, nobody is offered the version, and the failed job can be run again. After the Release exists the job refuses to run again. If only the last step failed, point `latest` at the release by hand: `docker buildx imagetools create -t ghcr.io/griffin31-public/argus:latest ghcr.io/griffin31-public/argus:$TAG`.
 
 **Never rename the repository, the organization or `release.yml`.** Every installed version accepts only images signed under those exact names, so a rename strands all of them on their current version.
 
 The signature checker (cosign) is pinned by digest in `scripts/updater/image.ts`. Dependabot can't see it: bump it by hand and try it against a published release.
- Prereleases and historical backfills are outside this workflow.
+
+Prereleases and historical backfills are outside this workflow.
 
 After publication independently compare the public Release, tag, full commit, notes and resolver output. Rehearse installation from that source in isolation. Release publication does not authorize deploying to an existing installation.

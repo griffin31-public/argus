@@ -6,7 +6,7 @@ Argus runs in Docker from a signed release image, or directly from source with B
 
 For the standard installer use Linux, Bash, Git, curl, jq 1.6+, OpenSSL, Docker with Compose v2, and [Bun](https://bun.sh) (tested with 1.4.0). Intel/AMD and ARM 64-bit servers are supported. The host resolver uses only Bun built-ins and repository code. Building from source instead needs at least 2 GB free RAM.
 
-The server needs outbound HTTPS to `github.com`, `api.github.com`, `ghcr.io`, `pkg-containers.githubusercontent.com` (image downloads) and `tuf-repo-cdn.sigstore.dev` (the public keys behind the signatures). Behind a proxy, set `HTTPS_PROXY` for the installer and configure Docker's own proxy for the download.
+The server needs outbound HTTPS to `github.com`, `api.github.com`, `ghcr.io`, `pkg-containers.githubusercontent.com` (image downloads) and `tuf-repo-cdn.sigstore.dev` (the public keys behind the signatures). Behind a proxy, set `HTTPS_PROXY` for the installer and configure Docker's own proxy for the download. The signature is checked inside a container, so a proxy on `127.0.0.1` doesn't work: use an address containers can reach.
 
 ## Install
 

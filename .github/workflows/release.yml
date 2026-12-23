@@ -86,7 +86,7 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           no-cache: true
           provenance: false
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true,oci-mediatypes=true
           build-args: |
             ARGUS_VERSION=${{ github.ref_name }}
             ARGUS_COMMIT=${{ github.sha }}

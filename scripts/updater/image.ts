@@ -21,6 +21,9 @@ export const IMAGE = `${REGISTRY}/${SIGNER_REPO}`;
 export const COSIGN =
   "ghcr.io/sigstore/cosign/cosign@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d";
 
+/** A multi-architecture image, in either of the two formats registries use. */
+const INDEX_TYPES =
+  "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json";
 const DIGEST = /^sha256:[a-f0-9]{64}$/;
 const PROXY_VARS = ["HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy"];
 const MINUTE = 60_000;
@@ -59,7 +62,7 @@ export async function findDigest(tag: string, deps: ImageDeps = hostDeps) {
     res = await deps.fetch(`https://${REGISTRY}/v2/${SIGNER_REPO}/manifests/${tag}`, {
       ...init(),
       method: "HEAD",
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.oci.image.index.v1+json" },
+      headers: { Authorization: `Bearer ${token}`, Accept: INDEX_TYPES },
     });
   } catch {
     throw new ImageRefused(`Couldn't reach ${REGISTRY} to find the image of ${tag}. Check the network and try again.`);

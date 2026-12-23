@@ -147,6 +147,21 @@ describe("signed release image", () => {
     const w = world({ env: { HTTPS_PROXY: "http://proxy", ARGUS_MASTER_KEY: "secret" } });
     checkSignature(target, DIGEST, w.deps);
     const cmd = w.calls.find((c) => c[0] === "run")!;
+    // Dropping any of these would accept more than the release workflow's own signature.
+    expect(cmd.slice(cmd.indexOf(COSIGN) + 1)).toEqual([
+      "verify-attestation",
+      "--type",
+      "slsaprovenance1",
+      "--certificate-oidc-issuer",
+      signed.issuer,
+      "--certificate-identity",
+      signed.identity,
+      "--certificate-github-workflow-repository",
+      "griffin31-public/argus",
+      "--certificate-github-workflow-sha",
+      target.sha,
+      `${IMAGE}@${DIGEST}`,
+    ]);
     expect(COSIGN).toMatch(/^ghcr\.io\/sigstore\/cosign\/cosign@sha256:[a-f0-9]{64}$/);
     for (const flag of ["--read-only", "no-new-privileges", "65532:65532"]) expect(cmd).toContain(flag);
     expect(cmd).toContain("HTTPS_PROXY");
