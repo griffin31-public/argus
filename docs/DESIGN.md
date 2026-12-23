@@ -20,7 +20,7 @@ on Settings.
 | **Pulse page** | Dashboard | Morning check: what needs a look (or the `AllClear` card), tenant trend, and what runs next. Links into Jobs and Activity; clicking an item opens the side panel. |
 | **List page** | Many things of one kind: Jobs, Alerts, Users, Activity | One line saying what the page is for, `New …` / `+ Add …` button top right (when items are created there), one full-width table. Clicking a row opens the side panel (or `/runs/:id` for a run row on Activity). |
 | **Detail page** | One investigation | A card with what it is and its actions (main action `solid`, last on the right), then the latest result, then a full-width table of runs. A run opens in the side panel. |
-| **Settings page** | One-off settings: Settings, Backups, Integrations | Titled groups of **rows**. Each row: name on the left, its current value in grey (a status is a `BarStatus`), `›` on the right. Clicking a row opens the side panel, Integrations too. |
+| **Settings page** | One-off settings: Settings, Backups, Integrations | Titled groups of **rows**. Each row: name on the left, its current value in grey (a status is a `BarStatus`), `›` on the right. Clicking a row opens the side panel, Integrations too. A row that leads to another site is a link and ends with `↗`. |
 | **Catalog** | Everything Argus can run | `TabBar` for the kind (Everything / Reports / Automations / Drift packs), with `My drafts` (dashed, amber) at its right end only when `data/community-drafts/` has report drafts, then the search field on its own full-width line, one line of filter dropdowns, then the count, `Solution packs`, sort and view. Cards two to a row (the one exception to one column). A card opens its details in the side panel; Solution packs open in the side panel too, stacked. No filter sidebar. `My drafts` swaps all of that for one line about the drafts folder and the draft cards (dashed border, `Draft` tag); a draft's panel lists what to fix, or has one action, `Check on live data`. |
 
 Pages are full width. No tabs inside a page; split into rows or sidebar entries instead.
@@ -98,7 +98,10 @@ Owner decision, fixed: an integration opens in the side panel from its row on In
   Catalog the button that sets a report up is `Add report`, not "Create job".
 - Say what happens in plain words: "Counts as found when: New items appear",
   not "Send condition: count_gt 0".
-- Things not in this release say **Coming soon** and are not clickable (AI).
+- Things not in this release say **Coming soon** and are not clickable.
+- Griffin31 is mentioned in few places: the sign-in page, the sidebar icon, its section in Settings, and
+  one line in the details of a drift change. A line inside a task can be closed for good. Never put one
+  next to an error or an action button, in the drift list, setup or emails, and never tie it to a feature.
 
 ## Text size
 

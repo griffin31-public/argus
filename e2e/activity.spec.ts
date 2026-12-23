@@ -130,12 +130,14 @@ test("investigations: new and edit open side panels, the old pages redirect", as
   await expect(page).toHaveURL(/\/agents$/);
 });
 
-test("Settings rows open side panels; AI says Coming soon; Backups lives in the sidebar", async ({ page }) => {
+test("Settings rows open side panels; Griffin31 is a link; Backups lives in the sidebar", async ({ page }) => {
   await page.goto("/settings/ai");
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByTestId("settings-tab-ai")).toHaveCount(0);
-  await expect(page.getByTestId("ai-coming-soon")).toBeDisabled();
-  await expect(page.getByTestId("ai-coming-soon")).toContainText("Coming soon");
+  await expect(page.getByTestId("ai-coming-soon")).toHaveCount(0);
+  await expect(page.getByTestId("row-griffin31")).toHaveAttribute("href", "https://www.griffin31.com/");
+  await expect(page.getByTestId("row-griffin31")).toHaveAttribute("target", "_blank");
+  await expect(page.getByRole("link", { name: "Powered by Griffin31" })).toBeVisible();
 
   await page.getByTestId("row-api").click();
   await expect(page.getByTestId("api-panel")).toBeVisible();
