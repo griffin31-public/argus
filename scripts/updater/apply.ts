@@ -18,7 +18,7 @@ import { inspectDb, regular } from "./check-db";
 import { checkSource, checkWriters, requireFact, reserveSpace, type Release } from "./host";
 import { ImageRefused, pullSigned } from "./image";
 import { snapshot, restore, verifyCopy, type Receipt } from "./storage";
-import { UPDATE_REPO } from "../../src/services/update/release-source";
+import { GitHubError, UPDATE_REPO } from "../../src/services/update/release-source";
 
 type Service = { Id: string; Config: { Labels: Record<string, string> }; State: { Running: boolean } };
 export function validateServices(rows: Service[], project: string, root: string, services: string[]) {
@@ -113,12 +113,25 @@ function verifyLedger(facts: ReturnType<typeof inspectDb>) {
   requireFact(JSON.stringify(expected) === JSON.stringify(facts.ledger));
 }
 
-// Re-read the API and compare the local peeled tag, main ancestry and package version.
-function fetchSource(target: Release, from: Release) {
+/** Git's own words decide the message only; any failure refuses the update. */
+export function fetchFailure(exitCode: number | null, stderr: string) {
+  if (/returned error: (403|429)\b/.test(stderr))
+    return new GitHubError("limited", "GitHub is limiting requests from this network");
+  // 128 is a failed connection. A tag that differs from the local one ends with 1.
+  if (exitCode === 128) return new GitHubError("unreachable", "Couldn't reach github.com from this server");
+  return Error("Unverified installation fact");
+}
+
+// Compare the published commit with the peeled tag, main ancestry and package version.
+export function fetchSource(target: Release, from: Release) {
   requireFact(/^v\d+\.\d+\.\d+$/.test(target.tag) && /^[a-f0-9]{40}$/.test(target.sha));
   const upstream = `https://github.com/${UPDATE_REPO}.git`;
   const ref = `refs/tags/${target.tag}`;
-  run("git", "fetch", "--no-tags", upstream, `${ref}:${ref}`, "refs/heads/main:refs/argus/upstream-main");
+  const fetched = Bun.spawnSync(
+    ["git", "fetch", "--no-tags", upstream, `${ref}:${ref}`, "refs/heads/main:refs/argus/upstream-main"],
+    { stdout: "pipe", stderr: "pipe", env: { ...process.env, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" } },
+  );
+  if (fetched.exitCode !== 0) throw fetchFailure(fetched.exitCode, fetched.stderr.toString());
   run("git", "merge-base", "--is-ancestor", target.sha, "refs/argus/upstream-main");
   run("git", "merge-base", "--is-ancestor", from.sha, target.sha);
   checkSource(
@@ -310,7 +323,13 @@ export async function apply(
             JSON.parse(git("show", `${target.sha}:package.json`)).version,
             true,
           );
-        } else fetchSource(target, previous);
+        } else
+          try {
+            fetchSource(target, previous);
+          } catch (e) {
+            if (e instanceof GitHubError) refusal = `${e.message}. Nothing was changed. Try again later.`;
+            throw e;
+          }
         break;
       case "approve":
         await approve();

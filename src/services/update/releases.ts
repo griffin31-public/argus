@@ -160,6 +160,28 @@ export function upgradeNotesFromBody(body: string | null | undefined): string | 
   return extractUpgradingBlocks(body.split(/\r?\n/u));
 }
 
+/** The stable releases in CHANGELOG.md, newest first: each `## [X.Y.Z]` heading and the text under it. */
+export function changelogReleases(markdown: string): (GitHubRelease & { tag_name: string })[] {
+  const releases: { tag_name: string; body: string }[] = [];
+  let lines: string[] | null = null;
+  const close = () => {
+    if (lines) releases[releases.length - 1].body = lines.join("\n").trim();
+    lines = null;
+  };
+  for (const line of markdown.split(/\r?\n/u)) {
+    if (/^## \[/u.test(line)) {
+      close();
+      const version = /^## \[(\d+\.\d+\.\d+)\]/u.exec(line)?.[1];
+      if (version) {
+        releases.push({ tag_name: `v${version}`, body: "" });
+        lines = [];
+      }
+    } else lines?.push(line);
+  }
+  close();
+  return releases;
+}
+
 export interface AggregatedReleases {
   latest: GitHubRelease;
   releasesAhead: number;

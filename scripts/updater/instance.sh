@@ -64,8 +64,8 @@ verify_fresh() {
   head=$(git rev-parse --verify HEAD)
   git merge-base --is-ancestor "$head" origin/main || die "Release is not on main."
   [[ -z $(git status --porcelain --untracked-files=all) ]] || die "Use a clean release checkout."
-  release=$(bun --no-env-file scripts/updater/resolve.ts) || die "Unable to verify release."
-  pinned_release "$release" "$head" "$(jq -er .version package.json)" || die "Checkout is not the current published release."
+  release=$(bun --no-env-file scripts/updater/resolve.ts "${VERSION:-}") || die "Argus was not installed."
+  pinned_release "$release" "$head" "$(jq -er .version package.json)" || die "Checkout is not the ${VERSION:-current} published release."
   tag=$(jq -er .tag <<<"$release")
   VERIFIED_TAG=$tag
   [[ $(git rev-parse --verify "refs/tags/$tag^{commit}") == "$head" ]] || die "Tag does not match the release."
