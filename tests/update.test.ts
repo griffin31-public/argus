@@ -18,7 +18,7 @@ const { runMigrations } = await import("../src/db/migrate");
 const { closeDb } = await import("../src/db/client");
 const { settingsDao } = await import("../src/db/dao/settings");
 const { auditDao } = await import("../src/db/dao/audit");
-const { runUpdateCheck, updateCheckDue } = await import("../src/services/update/check");
+const { runUpdateCheck, updateCheckDue, updateRetryDue } = await import("../src/services/update/check");
 const { describeUpdate, releaseFileUrl } = await import("../src/services/update/release-source");
 const { aggregateReleases, compareSemver, parseReleaseSections, upgradeNotesFromBody } = await import(
   "../src/services/update/releases"
@@ -234,10 +234,44 @@ describe("runUpdateCheck", () => {
     for (const [answer, error, timed] of answers) {
       globalThis.fetch = (async () => answer()) as unknown as typeof fetch;
       const r = await runUpdateCheck();
-      expect(r).toMatchObject({ state: "unreachable", error });
-      expect(Boolean(r?.retryAt), error).toBe(timed);
+      expect(r).toMatchObject({ state: "unreachable", failed: { error } });
+      expect(Boolean(r?.failed?.retryAt), error).toBe(timed);
       expect(updateView(true)).toMatchObject({ block: "unreachable", canUpdate: false });
     }
+  });
+  test("a refused or damaged answer keeps the last good one on screen, and starts nothing", async () => {
+    mockGitHub();
+    const good = await runUpdateCheck();
+    for (const [answer, error] of [
+      [() => new Response("", { status: 429, headers: { "retry-after": "120" } }), "GitHub is limiting requests from this network"],
+      [() => new Response("{"), "The release information on GitHub is incomplete"],
+    ] as const) {
+      globalThis.fetch = (async () => answer()) as unknown as typeof fetch;
+      const { failed, ...rest } = (await runUpdateCheck())!;
+      expect(rest).toEqual(good!);
+      expect(failed?.error).toBe(error);
+      expect(updateView(true)).toMatchObject({ block: "unreachable", canUpdate: false });
+    }
+    // Another build's answer says nothing about this one.
+    process.env.ARGUS_COMMIT = NEW;
+    expect((await runUpdateCheck())?.state).toBe("incomplete");
+    process.env.ARGUS_COMMIT = OLD;
+    mockGitHub();
+    expect((await runUpdateCheck())?.failed).toBeUndefined();
+  });
+  test("after GitHub's retry time the check is due once, and not before", async () => {
+    globalThis.fetch = (async () => new Response("", { status: 429, headers: { "retry-after": "120" } })) as unknown as typeof fetch;
+    await runUpdateCheck();
+    const now = Date.now();
+    expect(updateRetryDue(now)).toBe(false);
+    expect(updateCheckDue(now)).toBe(false);
+    expect(updateRetryDue(now + 121_000)).toBe(true);
+    settingsDao.update({ updateCheckEnabled: false });
+    expect(updateRetryDue(now + 121_000)).toBe(false);
+    settingsDao.update({ updateCheckEnabled: true });
+    mockGitHub();
+    await runUpdateCheck();
+    expect(updateRetryDue(now + 121_000)).toBe(false);
   });
   test("does nothing when the switch or ARGUS_UPDATE_CHECK turns it off", async () => {
     const calls = mockGitHub();
@@ -428,7 +462,10 @@ describe("/api/system/update", () => {
   });
   test("admins download the last update's log, or 404 when none exists", async () => {
     expect((await route.GET(new Request("http://t/api/system/update?log=1", asAdmin()))).status).toBe(404);
+    expect(updateView(true).hasLog).toBe(false);
     writeFileSync(join(updDir, "update.log"), "[argus] Argus is updated\n");
+    expect(updateView(true).hasLog).toBe(true);
+    expect(updateView(false)).not.toHaveProperty("hasLog");
     const res = await route.GET(new Request("http://t/api/system/update?log=1", asAdmin()));
     expect(res.status).toBe(200);
     expect(res.headers.get("content-disposition")).toContain("argus-update.log");

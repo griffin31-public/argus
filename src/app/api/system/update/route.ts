@@ -84,7 +84,10 @@ export async function POST(req: Request) {
       // Re-resolve; an approval cannot follow a moving release or edited notes.
       if (updateCheckEnabled()) await runUpdateCheck();
       const view = updateView(true);
-      if (!view.canUpdate) throw new ConflictError(blockMessage(view.block));
+      if (!view.canUpdate) {
+        const failed = view.block === "unreachable" ? view.check?.last?.failed?.error : undefined;
+        throw new ConflictError(failed ? `${failed}. Try again later.` : blockMessage(view.block));
+      }
       const last = view.check?.last;
       if (!last?.latestCommit) throw new ConflictError("Check for updates again, then try once more.");
       if (typeof body.expectedCommit !== "string" || !/^[0-9a-f]{40}$/u.test(body.expectedCommit) ||

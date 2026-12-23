@@ -27,7 +27,7 @@ export interface ProtectedPrincipal {
 }
 /** The last answer of the update check against the newest GitHub Release (src/services/update/check.ts). */
 export interface UpdateCheckResult {
-  /** When Argus last asked GitHub (ISO). */
+  /** When GitHub gave this answer (ISO). */
   checkedAt: string;
   /** The running commit that was compared with the latest release. */
   commit: string;
@@ -58,9 +58,11 @@ export interface UpdateCheckResult {
   upgradeNotes?: string;
   /** available: the upgrade notes are too long or missing for a skipped release. */
   truncated?: boolean;
-  /** unreachable: a short reason, and when GitHub says to try again (ISO). */
-  error?: string;
-  retryAt?: string;
+  /**
+   * The newest check got no usable answer: when (ISO), a short reason, and when GitHub says to try
+   * again (ISO). The rest is the last good answer, when there is one for this commit.
+   */
+  failed?: { at: string; error: string; retryAt?: string };
 }
 export type Tags = string[];
 export type ConditionalRules = {

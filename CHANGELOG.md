@@ -39,6 +39,9 @@ All notable changes to Argus are documented here. Format follows
 - A very long name without spaces no longer makes a built-in report's email wider than a computer screen.
 - The page of a run from before v0.9.2 no longer says "Showing 30 of 500" when it shows every row. It compared the rows with the report's main number, which can count something else.
 - A run from before v0.9.2 by a custom plugin with a `rowLimit` below 50 now says, on its page and in the name of its CSV file, that only the first rows were kept.
+- When an update is refused or stops, the update panel and the terminal name the check that failed, such as changed files in the Argus folder or too little disk space. Before, both gave the same general message for almost every cause.
+- "Download the log" now works: every update and rollback writes its steps and result to `data/update/update.log`, and the link shows only when there is a log.
+- A failed update check keeps the last good answer on screen, and Argus checks again by itself after the time GitHub gives.
 
 ## [0.9.2] — 2026-12-23
 

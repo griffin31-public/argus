@@ -1,8 +1,25 @@
 import { statSync, statfsSync } from "node:fs";
 import { resolve } from "node:path";
+import { GitHubError } from "../../src/services/update/release-source";
 
-export function requireFact(value: unknown): asserts value {
-  if (!value) throw Error("Unverified installation fact");
+/**
+ * An update stopped for a reason an admin can read: fixed words, a version or a check's name.
+ * Never command output, a path or an error's own text, which may hold local details.
+ */
+export class Refused extends Error {}
+
+/** Without a reason, the caller's step gives one (see `because`). */
+export function requireFact(value: unknown, reason?: string): asserts value {
+  if (!value) throw reason ? new Refused(reason) : Error("Unverified installation fact");
+}
+
+/** Name what was being checked when anything inside fails without a reason of its own. */
+export function because<T>(reason: string, check: () => T): T {
+  try {
+    return check();
+  } catch (e) {
+    throw e instanceof Refused || e instanceof GitHubError ? e : new Refused(reason);
+  }
 }
 type Container = { Id: string; Mounts: { Source: string; RW: boolean }[] };
 export function checkWriters(rows: Container[], expected: string[], data: string) {

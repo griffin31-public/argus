@@ -15,7 +15,7 @@ import type { Agent, AutomationPolicy, Job } from "@/db/schema";
 import { MAINTENANCE_CRON, dailyBackupDue, runMaintenance } from "@/services/maintenance";
 import { pollBounces } from "@/services/bounce/watcher";
 import { vaultService } from "@/services/vault/vault";
-import { UPDATE_CHECK_CRON, runUpdateCheck, updateCheckDue } from "@/services/update/check";
+import { UPDATE_CHECK_CRON, runUpdateCheck, updateCheckDue, updateRetryDue } from "@/services/update/check";
 
 /** Resolve a job's effective cron expression, or null if invalid/missing. */
 export function resolveCron(
@@ -350,10 +350,13 @@ function safeBouncePoll(): void {
 }
 
 const UPDATE_CHECK_KEY = "system:update-check";
+/** Looks every minute whether GitHub's retry time after a refused check has passed. */
+const UPDATE_RETRY_KEY = "system:update-retry";
+const UPDATE_RETRY_CRON = "* * * * *";
 /** Delay before a missed update check at boot, so it never competes with startup. */
 const UPDATE_CHECK_CATCHUP_MS = 60_000;
 
-/** Ask GitHub whether main has newer changes (src/services/update/check.ts). Never throws. */
+/** Ask GitHub whether a newer release waits (src/services/update/check.ts). Never throws. */
 function safeUpdateCheck(): void {
   if (held()) return;
   pendingSystemTasks++;
@@ -383,6 +386,12 @@ function scheduleMaintenanceTask(): void {
   if (!state.tasks.has(BOUNCE_KEY)) setTask(BOUNCE_KEY, BOUNCE_CRON, "UTC", cronTask(BOUNCE_CRON, "UTC", safeBouncePoll));
   if (!state.tasks.has(UPDATE_CHECK_KEY)) {
     setTask(UPDATE_CHECK_KEY, UPDATE_CHECK_CRON, "UTC", cronTask(UPDATE_CHECK_CRON, "UTC", safeUpdateCheck));
+  }
+  if (!state.tasks.has(UPDATE_RETRY_KEY)) {
+    const retry = () => {
+      if (!held() && updateRetryDue()) safeUpdateCheck();
+    };
+    setTask(UPDATE_RETRY_KEY, UPDATE_RETRY_CRON, "UTC", cronTask(UPDATE_RETRY_CRON, "UTC", retry));
   }
   if (!state.tasks.has(DRIFT_CHECKS_KEY)) {
     setTask(DRIFT_CHECKS_KEY, DRIFT_CHECKS_CRON, "UTC", cronTask(DRIFT_CHECKS_CRON, "UTC", () => safeDriftRun(false)));
