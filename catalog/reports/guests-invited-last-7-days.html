@@ -84,14 +84,17 @@
 </section>
         <h2>What it finds</h2><p>Guest (B2B) accounts created in your tenant in the last 7 days, with who they are, when they were invited and whether they accepted.</p>
 
+
+
       <section class="facts"><h2>Report details</h2>
-        <dl><dt>Service</dt><dd>Entra ID</dd><dt>Category</dt><dd>identity</dd><dt>Severity</dt><dd>medium</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID Free</dd><dt>Default schedule</dt><dd>weekly</dd></dl>
+        <dl><dt>Service</dt><dd>Entra ID</dd><dt>Category</dt><dd>identity</dd><dt>Severity</dt><dd>medium</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID Free</dd><dt>Recommended schedule</dt><dd>weekly</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Compares with last run</dt><dd>Yes, emails what changed</dd><dt>Status</dt><dd>Preview</dd><dt>Version</dt><dd>1.0.0</dd><dt>ID</dt><dd class="id"><code>guests-invited-last-7-days</code></dd></dl>
 
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>User.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
-
+      <p><a href="/security#permissions">Review reporting permissions</a></p>
       <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
+
 
       <h2>Notes</h2><ul>
 <li>Uses <code>User.Read.All</code>, which the Argus Reporting app already has.</li>

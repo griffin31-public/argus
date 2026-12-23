@@ -84,14 +84,17 @@
 </section>
         <h2>What it finds</h2><p>High-severity alerts in Microsoft Defender that were created more than 7 days ago and are still New or In progress, with their source, owner and a link to each alert. When no high-severity alert has been open for more than 7 days, Argus sends nothing.</p>
 
+
+
       <section class="facts"><h2>Report details</h2>
-        <dl><dt>Service</dt><dd>Defender</dd><dt>Category</dt><dd>security</dd><dt>Severity</dt><dd>high</dd><dt>Licence and prerequisites</dt><dd>Microsoft Defender XDR (an onboarded product that sends alerts to Defender)</dd><dt>Default schedule</dt><dd>daily</dd></dl>
+        <dl><dt>Service</dt><dd>Defender</dd><dt>Category</dt><dd>security</dd><dt>Severity</dt><dd>high</dd><dt>Licence and prerequisites</dt><dd>Microsoft Defender XDR (an onboarded product that sends alerts to Defender)</dd><dt>Recommended schedule</dt><dd>daily</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Compares with last run</dt><dd>Yes, emails what changed</dd><dt>Status</dt><dd>Preview</dd><dt>Version</dt><dd>1.0.0</dd><dt>ID</dt><dd class="id"><code>high-severity-alerts-still-open</code></dd></dl>
 
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>SecurityAlert.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
-
+      <p><a href="/security#permissions">Review reporting permissions</a></p>
       <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
+
 
       <h2>Notes</h2><ul>
 <li>Uses <code>SecurityAlert.Read.All</code>, which the Argus Reporting app already has.</li>

@@ -80,14 +80,17 @@
 
 
 
+
+
       <section class="facts"><h2>Report details</h2>
-        <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>infrastructure</dd><dt>Licence and prerequisites</dt><dd>No specific licence listed</dd><dt>Default schedule</dt><dd>daily</dd></dl>
-        <h3>Metrics</h3><ul><li>High-risk directory changes</li><li>Changes by risk area</li><li>Failed operations</li></ul>
+        <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>infrastructure</dd><dt>Licence and prerequisites</dt><dd>No specific licence listed</dd><dt>Recommended schedule</dt><dd>daily</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Compares with last run</dt><dd>Yes, emails what changed</dd><dt>Version</dt><dd>1.1.0</dd><dt>ID</dt><dd class="id"><code>audit-log-summary</code></dd></dl>
+        <h3>What it tracks</h3><ul><li>High-risk directory changes</li><li>Changes by risk area</li><li>Failed operations</li></ul>
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>AuditLog.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
-
+      <p><a href="/security#permissions">Review reporting permissions</a></p>
       <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
+
 
 
     </article></main>

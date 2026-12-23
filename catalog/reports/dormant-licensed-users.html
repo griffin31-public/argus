@@ -80,14 +80,17 @@
 
 
 
+
+
       <section class="facts"><h2>Report details</h2>
-        <dl><dt>Service</dt><dd>Microsoft 365</dd><dt>Category</dt><dd>identity</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P1 or P2 (signInActivity)</dd><dt>Default schedule</dt><dd>weekly</dd></dl>
-        <h3>Metrics</h3><ul><li>Dormant and disabled licensed users</li><li>Users with unknown activity</li><li>Direct and group license assignments</li></ul>
+        <dl><dt>Service</dt><dd>Microsoft 365</dd><dt>Category</dt><dd>identity</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P1 or P2 (signInActivity)</dd><dt>Recommended schedule</dt><dd>weekly</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Compares with last run</dt><dd>Yes, emails what changed</dd><dt>Version</dt><dd>1.0.0</dd><dt>ID</dt><dd class="id"><code>dormant-licensed-users</code></dd></dl>
+        <h3>What it tracks</h3><ul><li>Dormant and disabled licensed users</li><li>Users with unknown activity</li><li>Direct and group license assignments</li></ul>
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>User.Read.All</code></li><li><code>AuditLog.Read.All</code></li><li><code>LicenseAssignment.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
-
+      <p><a href="/security#permissions">Review reporting permissions</a></p>
       <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
+      <h2>Can be automated</h2><ul><li><a href="/catalog/automations/dormant-user-license-reclaim">Dormant Premium &amp; Add-On License Reclaim</a></li><li><a href="/catalog/automations/inactive-user-disable">Inactive Member Account Disable</a></li></ul>
 
 
     </article></main>

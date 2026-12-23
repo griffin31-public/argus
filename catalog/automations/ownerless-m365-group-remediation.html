@@ -74,18 +74,34 @@
       <p class="byline"><span class="badge">Automation</span></p>
       <h1>Ownerless M365 Group &amp; Team Custodian Assignment</h1><p class="lede">Detects Microsoft 365 Unified Groups and Teams left with zero active owners after employee offboarding and assigns a governance custodian (or promotes an active member).</p>
 
-        <h2>What Argus checks</h2>
 
-        <ul><li>Fallback Custodian User Object ID</li><li>Promote Active Group Member Before Fallback</li><li>Excluded Group IDs</li></ul>
 
+
+
+
+      <h2>Before enforcement</h2>
+        <p>Audit first. Review the proposed changes before you enforce this policy.</p><p>Never changes the users and groups on <a href="/automations#limits">Settings → Protected accounts</a>.</p>
+
+        <section class="settings"><h2>Settings</h2>
+        <div class="setting"><h3>Fallback Custodian User Object ID</h3><p>Entra User Object ID (GUID) assigned when a Unified Group has 0 active owners.</p>
+
+          <div class="default"><span>Default</span> Empty</div></div>
+        <div class="setting"><h3>Promote Active Group Member Before Fallback</h3><p>Promote the first enabled internal Member of the group if available; otherwise assign fallback custodian.</p>
+
+          <div class="default"><span>Default</span> Off</div></div>
+        <div class="setting"><h3>Excluded Group IDs</h3><p>Unified Group GUIDs exempt from owner assignment.</p>
+
+          <div class="default"><span>Default</span> Empty</div></div>
+      </section>
       <section class="facts"><h2>Automation details</h2>
-        <dl><dt>Service</dt><dd>Microsoft Teams &amp; Groups</dd><dt>Category</dt><dd>governance</dd><dt>Risk level</dt><dd>low</dd><dt>Licence and prerequisites</dt><dd>No specific licence listed</dd><dt>Default schedule</dt><dd>weekly</dd></dl>
+        <dl><dt>Service</dt><dd>Microsoft Teams &amp; Groups</dd><dt>Category</dt><dd>governance</dd><dt>Risk level</dt><dd>Low: small changes</dd><dt>Licence and prerequisites</dt><dd>No specific licence listed</dd><dt>Recommended schedule</dt><dd>weekly</dd><dt>Recommended mode</dt><dd>Audit</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Version</dt><dd>1.2.1</dd><dt>ID</dt><dd class="id"><code>ownerless-m365-group-remediation</code></dd></dl>
 
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>Group.ReadWrite.All</code></li><li><code>User.Read.All</code></li></ul>
-        <p>Audit first. Review the proposed changes before you enforce this policy.</p>
+        <p>Granted to the separate automation app, which can make changes.</p>
       </section>
-
+      <p><a href="/security#automation">Review automation permissions</a></p>
       <p><a class="btn primary" href="/automations#audit">Run an audit first</a></p>
+      <h2>Based on this report</h2><ul><li><a href="/catalog/reports/groups-and-sites-activity">Microsoft 365 Groups and SharePoint Sites Activity</a></li></ul>
 
 
     </article></main>

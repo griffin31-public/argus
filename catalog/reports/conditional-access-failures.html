@@ -80,14 +80,17 @@
 
 
 
+
+
       <section class="facts"><h2>Report details</h2>
-        <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>security</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P1 or P2 (sign-in logs and Conditional Access)</dd><dt>Default schedule</dt><dd>daily</dd></dl>
-        <h3>Metrics</h3><ul><li>Blocked sign-ins</li><li>Failing CA policies</li><li>Impacted users</li></ul>
+        <dl><dt>Service</dt><dd>Microsoft Entra ID</dd><dt>Category</dt><dd>security</dd><dt>Licence and prerequisites</dt><dd>Microsoft Entra ID P1 or P2 (sign-in logs and Conditional Access)</dd><dt>Recommended schedule</dt><dd>daily</dd><dt>Data source</dt><dd>Microsoft Graph v1.0</dd><dt>Compares with last run</dt><dd>Yes, emails what changed</dd><dt>Version</dt><dd>1.1.0</dd><dt>ID</dt><dd class="id"><code>conditional-access-failures</code></dd></dl>
+        <h3>What it tracks</h3><ul><li>Blocked sign-ins</li><li>Failing CA policies</li><li>Impacted users</li></ul>
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>AuditLog.Read.All</code></li><li><code>Policy.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
-
+      <p><a href="/security#permissions">Review reporting permissions</a></p>
       <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
+      <h2>Can be automated</h2><ul><li><a href="/catalog/automations/break-glass-ca-exclusion-guardrail">Break-Glass Conditional Access Exclusion Guardrail</a></li><li><a href="/catalog/automations/ca-baseline-and-named-location-guardrail">Conditional Access Baseline &amp; Trusted IP Guardrail</a></li></ul>
 
 
     </article></main>

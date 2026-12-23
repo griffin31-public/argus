@@ -80,14 +80,17 @@
 
 
 
+      <h2>If names look scrambled</h2><p>Microsoft hides user, group and site names in usage reports by default. To see real names, open the Microsoft 365 admin center, go to <strong>Settings → Org settings → Services → Reports</strong> and clear the option that conceals user, group and site names in all reports.</p>
+
       <section class="facts"><h2>Report details</h2>
-        <dl><dt>Service</dt><dd>Microsoft 365</dd><dt>Category</dt><dd>infrastructure</dd><dt>Licence and prerequisites</dt><dd>No specific licence listed</dd><dt>Default schedule</dt><dd>weekly</dd></dl>
-        <h3>Metrics</h3><ul><li>Inactive groups and sites</li><li>Groups with guests</li><li>Unknown activity</li></ul>
+        <dl><dt>Service</dt><dd>Microsoft 365</dd><dt>Category</dt><dd>infrastructure</dd><dt>Licence and prerequisites</dt><dd>No specific licence listed</dd><dt>Recommended schedule</dt><dd>weekly</dd><dt>Data source</dt><dd>Microsoft 365 usage reports (CSV)</dd><dt>Compares with last run</dt><dd>Yes, emails what changed</dd><dt>Version</dt><dd>1.1.0</dd><dt>ID</dt><dd class="id"><code>groups-and-sites-activity</code></dd></dl>
+        <h3>What it tracks</h3><ul><li>Inactive groups and sites</li><li>Groups with guests</li><li>Unknown activity</li></ul>
         <h3>Microsoft Graph permissions</h3><ul class="scopes"><li><code>Reports.Read.All</code></li></ul>
         <p>Read-only: never changes anything in your tenant.</p>
       </section>
-
+      <p><a href="/security#permissions">Review reporting permissions</a></p>
       <p><a class="btn primary" href="/reporting#starter">Schedule this report</a></p>
+      <h2>Can be automated</h2><ul><li><a href="/catalog/automations/ownerless-m365-group-remediation">Ownerless M365 Group &amp; Team Custodian Assignment</a></li></ul>
 
 
     </article></main>
