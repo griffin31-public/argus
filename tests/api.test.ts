@@ -85,7 +85,7 @@ describe("GET /api/catalog", () => {
 
 describe("settings", () => {
   test("GET returns singleton; PUT updates language", async () => {
-    const got = await (await settingsRoute.GET()).json();
+    const got = await (await settingsRoute.GET(new Request("http://test/api/settings", { headers: { "x-argus-role": "admin" } }))).json();
     expect(got.data.id).toBe("singleton");
     const put = await settingsRoute.PUT(post("http://test/api/settings", { language: "he" }));
     const body = await put.json();

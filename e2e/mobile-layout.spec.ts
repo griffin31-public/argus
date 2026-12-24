@@ -64,3 +64,19 @@ test("a Jobs row opens its panel on a phone, where its actions are", async ({ pa
     await page.request.delete(`/api/jobs/${jobId}`);
   }
 });
+
+test("the setup button stays behind the open menu", async ({ page }) => {
+  await page.route("**/api/onboarding/state", (route) => route.fulfill({
+    json: { success: true, data: { integrationStatus: "disconnected", deployed: false, hasMailSend: false, hasAlert: false, jobsCount: 0 } },
+  }));
+  await page.goto("/dashboard");
+  await expect(page.getByTestId("setup-pill")).toBeVisible();
+  await page.getByTestId("nav-toggle").click();
+  const credit = page.getByRole("dialog").getByTestId("griffin31-credit");
+  await expect(credit).toBeVisible();
+  // Playwright refuses a click on a covered element. `trial` checks that without opening the site.
+  await credit.click({ trial: true, timeout: 5_000 });
+  // Closing the menu brings the button back within reach.
+  await page.keyboard.press("Escape");
+  await page.getByTestId("setup-pill").click({ trial: true });
+});

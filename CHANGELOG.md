@@ -6,6 +6,62 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.3] — 2026-12-24
+
+### Upgrading
+
+**Upgrading from a supported installation:** Back up your database and master key first. Installations on v0.9.0, v0.9.1 or v0.9.2 can use Update now. From v0.8.1, use the manual bridge in INSTALL.md.
+
+- **If this update is refused:** v0.9.1 and v0.9.2 ask GitHub's API for releases, and GitHub allows 60 such requests an hour for everyone behind the same IP address. If Argus says "GitHub rate limit", or asks for the manual bridge although your version can use Update now, wait an hour and try again, or run `./install.sh update` on the server. Updates after this one no longer depend on that limit.
+- If a firewall limits what the server can reach, also allow `release-assets.githubusercontent.com`. `api.github.com` is no longer needed.
+- **Two Argus installations in one Microsoft 365 tenant:** if both already used Drift Monitoring, they may share one monitor, and updating doesn't separate them. In [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer), list the monitors with `GET /admin/configurationManagement/configurationMonitors` and delete the shared one with `DELETE /admin/configurationManagement/configurationMonitors/{id}`. Then, in each Argus, open the drift pack under **Jobs**, press **Update normal** and approve. Each one then creates its own monitor.
+
+### Added
+
+- `./install.sh --version vX.Y.Z` and `./install.sh update --version vX.Y.Z` install or update to that exact published release instead of the newest one.
+
+### Security
+
+- **Next.js 16.5.3**, with the security fixes Next.js released since 16.5.1. Twelve other packages got small updates.
+- Only admins can see the protected accounts list, on the Settings page and through `GET /api/settings`. Before, a Viewer could read it too.
+- API routes that check your role themselves refuse a request that arrives without a known role. Before, some of them treated it as an admin's. Argus sets the role on every signed-in request, so this is a second safeguard and changes nothing in normal use. With `ARGUS_AUTH_MODE=off` everything still works without signing in.
+- **Saved credentials are bound to their name:** a credential that someone copies to another row of the database no longer opens. Credentials you already saved keep working, and Argus moves them to the new format right after its next successful daily backup. Until then Settings shows them fully hidden. v0.9.2 and older can't read the new format: `./install.sh rollback` still works, because it restores the database from before the update. See [Backups](docs/04-Guides/BACKUPS.md#restore-from-a-local-snapshot) if you install an older version yourself.
+
+### Changed
+
+- **Reporting, Automation and Drift Monitoring panels are tidier.** Each one says in short rows what is connected, what access it has and what to do next. Details such as permissions, the sender, webhooks and your own certificate open from their row. When something is wrong, the panel says what stopped and offers the one sign-in that fixes it.
+- **The Catalog shows less.** A card and its panel say in one sentence what the report or automation does. The panel keeps what you need to decide: what it requires, its permissions in one line, and where it's in use. When a permission is missing, it says which one. Everything else is on the item's page on the website, linked from the panel.
+- **Update app** (before: Re-deploy) explains what it will do before you sign in.
+- **The Compliance Administrator role is given from the Purview retention pack in the Catalog**, after a warning, and nowhere else. The Drift panel shows the role only when Argus gave it, with how to remove it. Argus keeps that audit log entry for good.
+- A settings update (`PUT /api/settings`) without any known setting is refused with `400`. Before, it answered `200` and changed nothing.
+- **AI investigations are no longer announced as "Coming soon"** in Integrations and in the README, and their guide is removed. An installation that turned them on before v0.7.0 keeps its investigations.
+
+### Fixed
+
+- **Settings that didn't load can't be saved over.** When Settings or the protected accounts list failed to load, the page showed default values and an empty list, and Save stored them. Now it says what failed, offers Retry, and saves nothing until the real values are there.
+- **A second Argus in the same tenant no longer takes over the first one's drift monitor.** Every installation used the same monitor names, so setting up Drift Monitoring in another Argus, such as a test server, replaced the first one's saved settings in Microsoft 365 and the changes it had found. Each installation now names its own monitors. After an update or a restore, Argus keeps the monitors it already has. A new installation without a backup no longer reuses an old monitor: delete that one in Microsoft 365, because it still counts toward Microsoft's daily limit.
+- **A drift pack that Microsoft doesn't monitor no longer says Active.** Microsoft limits how many settings it monitors in a tenant each day. When a pack went over the limit, Argus showed it as active although nothing was monitored. Now the Catalog, Jobs, Drift and the Dashboard say so, and the pack shows the reason and a **Try again** button. Packs refused before this update show it too. Resuming a pack that Microsoft refuses leaves it paused and says why.
+- Turning on a drift pack no longer saves the starting settings twice, or creates a second monitor, when two pages check its progress at the same moment.
+- **Updates no longer fail because of GitHub's hourly API limit.** Checking for a release, Update now and new installations read one small file attached to the release instead of calling GitHub's API. The signature, commit and upgrade path checks are the same.
+- The Purview retention pack can be turned on also when Drift runs on the Reporting app. Before, there was no way to give the role it needs. Its details list only the retention policies it watches.
+- Updating the Reporting app keeps the sender mailbox you chose, and updating an app no longer turns a paused drift pack back on.
+- An expired Reporting certificate can be renewed with a Microsoft sign-in. Before, Microsoft refused that sign-in because of the expired certificate.
+- When GitHub refuses a request or can't be reached, Argus says that, with the time to try again when GitHub gives one. Before, it could wrongly tell you to use the manual bridge.
+- The Catalog and Integrations show a Viewer the right connection status. Integrations are read-only for a Viewer, and buttons that only an admin can use are hidden there.
+- Two rollbacks of the same automation change at the same moment no longer both reach Microsoft Graph. The second one is refused. A rollback that failed or was cut off can be tried again.
+- History cleanup keeps a run with a partly applied change that can still be rolled back. Before, it was deleted, and the change could no longer be undone from Argus.
+- Settings → Integrations → Mail access keeps checking your Microsoft sign-in when one request fails. Before, it stopped until you reloaded the page. If Argus restarted in the meantime, it now asks you to start the sign-in again.
+- When Users or Alerts can't load, the page offers **Retry**. Users no longer says "0 users" then.
+- On a phone, the **Finish setting up Argus** button stays behind the open menu.
+- Sending a test email of a job to an address that isn't valid is refused. Before, the test went to the people of the alerts that cover the job. This affects calls to the API; the **Test-send** button sends no address and works as before.
+- Importing a configuration backup with a time zone that doesn't exist is refused, and the message says what to change in the file. Before, the import succeeded and left the time zone out without saying so.
+- A very long name without spaces no longer makes a built-in report's email wider than a computer screen.
+- The page of a run from before v0.9.2 no longer says "Showing 30 of 500" when it shows every row. It compared the rows with the report's main number, which can count something else.
+- A run from before v0.9.2 by a custom plugin with a `rowLimit` below 50 now says, on its page and in the name of its CSV file, that only the first rows were kept.
+- When an update is refused or stops, the update panel and the terminal name the check that failed, such as changed files in the Argus folder or too little disk space. Before, both gave the same general message for almost every cause.
+- "Download the log" now works: every update and rollback writes its steps and result to `data/update/update.log`, and the link shows only when there is a log.
+- A failed update check keeps the last good answer on screen, and Argus checks again by itself after the time GitHub gives.
+
 ## [0.9.2] — 2026-12-23
 
 ### Upgrading

@@ -1,3 +1,4 @@
+import { catalogDocsUrl } from "@/lib/catalog-docs";
 import { escapeHtml } from "./template";
 import { humanizeHeader } from "./default-template";
 
@@ -9,12 +10,9 @@ import { humanizeHeader } from "./default-template";
  * Object IDs stay in Argus and its CSV export.
  */
 
-/** Where each community report's explanation lives: `<base>/<id>`. */
-export const COMMUNITY_DOCS_BASE = "https://argus.griffin31.com/catalog/reports";
-
 /** The public page for one community report. */
 export function communityDocsUrl(id: string): string {
-  return `${COMMUNITY_DOCS_BASE}/${encodeURIComponent(id)}`;
+  return catalogDocsUrl("report", id);
 }
 
 /** The column a report's `nextAction` fills in (same key as `NEXT_ACTION_COLUMN` in plugins/community.ts). */

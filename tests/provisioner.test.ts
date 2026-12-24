@@ -377,6 +377,36 @@ describe("One-click Azure provisioner", () => {
     expect(vaultService.get("mailbox")).toBe("alerts@contoso.com");
   });
 
+  test("upgrade mode keeps the sender the admin chose, also when argus@ exists", async () => {
+    vaultService.set("mailbox", "alerts@contoso.com");
+    const mock = makeMockFetch({ mode: "upgrade", existingMailboxes: [{ displayName: "Argus", mail: "argus@contoso.com" }] });
+    const session = await startDeploySession({ mode: "upgrade" }, { fetch: mock.fetchImpl });
+    await pollDeploySession(session.id, { fetch: mock.fetchImpl });
+    const done = await pollDeploySession(session.id, {
+      fetch: mock.fetchImpl, sleep: async () => {}, waitForPipeline: true,
+      testConnection: async () => ({ ok: true, authMode: "certificate", steps: { auth: { ok: true, latencyMs: 1 }, permissions: { ok: true, readable: true, granted: requiredScopes(), missing: [] }, mailbox: { ok: true } } }),
+    });
+    expect(done.phase).toBe("succeeded");
+    expect(mock.stats().exoCreatedMailbox).toBe(false);
+    expect(vaultService.get("mailbox")).toBe("alerts@contoso.com");
+  });
+
+  test("an expired certificate is renewed with a device code: Microsoft refuses a sign-in through that app", async () => {
+    const flow = process.env.ARGUS_M365_SETUP_FLOW;
+    const expiry = vaultService.get("certExpiresAt")!;
+    process.env.ARGUS_M365_SETUP_FLOW = "auto";
+    try {
+      const mock = makeMockFetch({ mode: "upgrade" });
+      const flowOf = async () => (await startDeploySession({ mode: "upgrade", origin: "https://argus.contoso.com" }, { fetch: mock.fetchImpl })).authFlow;
+      expect(await flowOf()).toBe("auth-code");
+      vaultService.set("certExpiresAt", "2020-01-01T00:00:00.000Z");
+      expect(await flowOf()).toBe("device-code");
+    } finally {
+      process.env.ARGUS_M365_SETUP_FLOW = flow;
+      vaultService.set("certExpiresAt", expiry);
+    }
+  });
+
   test("login failure captures correlationId cleanly", async () => {
     const mock = makeMockFetch({ denyLogin: true });
     const session = await startDeploySession({ mode: "create" }, { fetch: mock.fetchImpl });

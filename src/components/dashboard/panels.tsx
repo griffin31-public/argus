@@ -9,6 +9,7 @@ import { RelativeTime } from "@/components/ui/relative-time";
 import { lastOutcome } from "@/lib/job-filter";
 import type { WorkItem } from "@/lib/work-items";
 import type { HumanDriftItem } from "@/lib/drift-human";
+import type { DriftPackView } from "@/services/drift/overview";
 
 const TH = "h-10 px-3 text-left text-xs font-medium text-fg-muted first:pl-5 last:pr-5";
 const TD = "px-3 py-2.5 first:pl-5 last:pr-5";
@@ -75,15 +76,18 @@ export function NeedsALook({
   items,
   activeJobs,
   drifts = [],
+  unmonitored = [],
   driftActive = false,
 }: {
   items: WorkItem[];
   activeJobs: number;
   drifts?: HumanDriftItem[];
+  /** Drift packs that are on but that Microsoft doesn't monitor. */
+  unmonitored?: DriftPackView[];
   driftActive?: boolean;
 }) {
   const router = useRouter();
-  const totalAttention = items.length + drifts.length;
+  const totalAttention = items.length + drifts.length + unmonitored.length;
 
   if (totalAttention === 0) {
     const baseDetail = `${activeJobs} active ${activeJobs === 1 ? "job" : "jobs"} with no failures or drift`;
@@ -112,7 +116,9 @@ export function NeedsALook({
 
   const link = drifts.length > 0 && items.length === 0
     ? { href: "/drift", label: "Open Drift" }
-    : { href: "/activity", label: "Open Activity" };
+    : unmonitored.length > 0 && items.length === 0
+      ? { href: "/jobs?tab=drift", label: "Open Jobs" }
+      : { href: "/activity", label: "Open Activity" };
 
   return (
     <DashboardCard title="Needs a look" count={totalAttention} link={link} testId="needs-a-look" flush>
@@ -120,13 +126,32 @@ export function NeedsALook({
         <table className="w-full text-sm">
           <thead className="border-b border-border-subtle">
             <tr>
-              <th className={TH}>{items.length === 0 ? "Setting" : "Job"}</th>
+              <th className={TH}>{drifts.length > 0 && items.length === 0 ? "Setting" : "Job"}</th>
               <th className={TH}>Kind</th>
               <th className={TH}>What happened</th>
               <th className={`${TH} text-right`}>When</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle">
+            {unmonitored.map((p) => (
+              <tr
+                key={`pack:${p.id}`}
+                data-testid="attention-unmonitored-row"
+                onClick={() => router.push("/jobs?tab=drift", { scroll: false })}
+                className={ROW}
+              >
+                <td className={TD}>
+                  <div className="text-fg">{p.name}</div>
+                </td>
+                <td className={`${TD} whitespace-nowrap text-fg-2`}>Security drift · {p.workloadLabel}</td>
+                <td className={`${TD} whitespace-nowrap`}>
+                  <BarStatus tone="danger">Not monitored</BarStatus>
+                </td>
+                <td className={`${TD} whitespace-nowrap text-right font-mono text-[13px] text-fg-muted`}>
+                  {p.lastError?.at ? <RelativeTime iso={p.lastError.at} /> : "—"}
+                </td>
+              </tr>
+            ))}
             {drifts.map((d) => (
               <tr
                 key={`drift:${d.id}`}

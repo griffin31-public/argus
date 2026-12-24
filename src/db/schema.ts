@@ -25,15 +25,15 @@ export interface ProtectedPrincipal {
   /** Break-glass account or group: the default for the Conditional Access guardrails. */
   breakGlass?: boolean;
 }
-/** The last answer of the update check against GitHub Releases (src/services/update/check.ts). */
+/** The last answer of the update check against the newest GitHub Release (src/services/update/check.ts). */
 export interface UpdateCheckResult {
-  /** When Argus last asked GitHub (ISO). */
+  /** When GitHub gave this answer (ISO). */
   checkedAt: string;
   /** The running commit that was compared with the latest release. */
   commit: string;
   /**
    * up-to-date: no newer release · available: a newer stable release exists ·
-   * custom: the commit isn't comparable (a fork or local changes) · unreachable: GitHub didn't answer.
+   * custom: the commit isn't a published release (a fork or local changes) · unreachable: GitHub didn't answer.
    */
   state: "up-to-date" | "available" | "custom" | "unreachable" | "incomplete";
   /** Latest stable release tag on GitHub (e.g. "v0.7.1"). */
@@ -46,24 +46,23 @@ export interface UpdateCheckResult {
   hasSecurity?: boolean;
   /** Categorized highlights (Security, New features, Bug fixes, Changed) across pending releases. */
   highlights?: UpdateHighlightCategory[];
-  /** available: how many commits the target release has that this install doesn't. */
-  behindBy?: number;
   /** available: the target release commit and its date (ISO). */
   /** Binds an approval to the full instructions, including skipped releases. */
   managedPath?: boolean;
   notesHash?: string;
   latestCommit?: string;
   latestDate?: string;
-  /** available: the newest change titles, newest first (at most 10). */
-  changes?: { sha: string; title: string; date: string }[];
   /** available: database migrations among the changes. */
   migrations?: number;
   /** available: the "Upgrading" notes from CHANGELOG.md or release notes, as Markdown. */
   upgradeNotes?: string;
-  /** available: GitHub truncated the compare commits or files list, so notes/migrations may be incomplete. */
+  /** available: the upgrade notes are too long or missing for a skipped release. */
   truncated?: boolean;
-  /** unreachable: a short reason. */
-  error?: string;
+  /**
+   * The newest check got no usable answer: when (ISO), a short reason, and when GitHub says to try
+   * again (ISO). The rest is the last good answer, when there is one for this commit.
+   */
+  failed?: { at: string; error: string; retryAt?: string };
 }
 export type Tags = string[];
 export type ConditionalRules = {

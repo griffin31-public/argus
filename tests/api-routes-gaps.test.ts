@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -49,6 +49,10 @@ const { agentsDao, agentRunsDao, agentProposalsDao } = await import("../src/db/d
 const { automationPoliciesDao, automationRunsDao, automationLogsDao } = await import("../src/db/dao/automations");
 const { listAutomations } = await import("../src/services/automations/registry");
 const { vaultService } = await import("../src/services/vault/vault");
+const { settingsDao } = await import("../src/db/dao/settings");
+const { alertsDao } = await import("../src/db/dao/alerts");
+const { emptyCovers } = await import("../src/lib/alerts");
+const { liveEmailTransport } = await import("../src/services/dispatch/email");
 const { USER_HEADER } = await import("../src/lib/auth/access");
 
 beforeAll(() => runMigrations());
@@ -181,6 +185,39 @@ describe("/api/jobs/:id", () => {
     expect((await testSendRoute.POST(req("POST", {}), ctx({ id: "nope" }))).status).toBe(404);
     await expectError(await testSendRoute.POST(req("POST", {}), ctx({ id: job.id })), 400, /No alert covers this job/);
     await expectError(await testSendRoute.POST(req("POST", { to: ["a@contoso.com"] }), ctx({ id: job.id })), 400, /Mail\.Send isn't granted/);
+  });
+
+  test("test-send refuses a bad address instead of emailing the alert's people", async () => {
+    const job = newJob("Test send address");
+    const alert = alertsDao.create({
+      name: "Covers test send",
+      covers: emptyCovers({ ids: { report: [job.id], automation: [], investigation: [] } }),
+      userIds: [],
+      emails: ["team@contoso.com"],
+      when: "every_run",
+    });
+    const before = settingsDao.get().permissionStatus;
+    settingsDao.update({ permissionStatus: "ok" });
+    const send = spyOn(liveEmailTransport, "send").mockResolvedValue(undefined as never);
+    const post = (body?: unknown) => testSendRoute.POST(req("POST", body), ctx({ id: job.id }));
+    try {
+      for (const body of [{ to: ["not-an-address"] }, { to: ["a@contoso.com", "b@"] }, { to: "a@contoso.com" }, { to: [] }]) {
+        await expectError(await post(body), 400, /Validation failed/);
+      }
+      const notJson = new Request("http://localhost/api/x", { method: "POST", body: "{to:" });
+      await expectError(await testSendRoute.POST(notJson, ctx({ id: job.id })), 400, /valid JSON/);
+      expect(send).not.toHaveBeenCalled();
+
+      expect((await json(await post({ to: ["a@contoso.com"] }))).data.recipients).toEqual(["a@contoso.com"]);
+      for (const body of [undefined, {}]) {
+        expect((await json(await post(body))).data.recipients).toEqual(["team@contoso.com"]);
+      }
+      expect(send.mock.calls.map(([m]) => m.to)).toEqual([["a@contoso.com"], ["team@contoso.com"], ["team@contoso.com"]]);
+    } finally {
+      send.mockRestore();
+      settingsDao.update({ permissionStatus: before });
+      alertsDao.delete(alert.id);
+    }
   });
 });
 

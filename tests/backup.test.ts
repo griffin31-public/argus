@@ -211,9 +211,19 @@ describe("backup import safety (H6)", () => {
     expect(JSON.stringify(p)).not.toContain("clientSecret");
   });
 
-  test("an unknown time zone in a bundle is left out, not imported", () => {
+  test("an unknown time zone refuses the bundle before anything changes", () => {
     const bundle = bundleWithActiveJob("h6-bad-tz-job");
-    bundle.settings = { ...bundle.settings, timezone: "Mars/Olympus" };
+    const before = JSON.stringify(settingsDao.get());
+    bundle.settings = { ...bundle.settings, timezone: "Mars/Olympus", retentionDays: 11 };
+    expect(() => previewImport(bundle)).toThrow(/time zone "Mars\/Olympus" doesn't exist/);
+    expect(() => importBackup(bundle)).toThrow(/time zone "Mars\/Olympus" doesn't exist/);
+    expect(jobsDao.findById("h6-bad-tz-job")).toBeUndefined();
+    expect(JSON.stringify(settingsDao.get())).toBe(before);
+  });
+
+  test("a bundle with an empty time zone still imports and keeps the current one", () => {
+    const bundle = bundleWithActiveJob("h6-empty-tz-job");
+    bundle.settings = { ...bundle.settings, timezone: "" };
     expect(previewImport(bundle).settingsChanges).not.toContain("timezone");
   });
 

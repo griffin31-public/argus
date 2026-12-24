@@ -8,8 +8,13 @@ target=$1; shift
 profile=argus-qa-$(openssl rand -hex 6)
 scratch=$(mktemp -d)
 vm(){ colima ssh -p "$profile" -- "$@"; }
+# Every earlier release: the release file lists them all. The target's tag is made in the guest.
 refs=()
-for tag in "$@"; do refs+=("refs/tags/$tag"); done
+while read -r tag; do
+  if [[ $tag != "$target" && $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then refs+=("refs/tags/$tag"); fi
+done < <(git tag --list 'v*')
+cosign=$(sed -n 's/^ *"\(ghcr.io\/sigstore\/cosign\/cosign@sha256:[a-f0-9]*\)";$/\1/p' scripts/updater/image.ts)
+[[ -n $cosign ]]
 git bundle create "$scratch/source.bundle" HEAD "${refs[@]}"
 trap 'colima delete -p "$profile" --force --data; rm -f "$scratch/source.bundle"; rmdir "$scratch"' EXIT
 colima start -p "$profile" --activate=false --mount none --port-forwarder none \
@@ -27,16 +32,36 @@ bun --version'
 for tag in "$@"; do
   git diff --exit-code "$tag" HEAD -- scripts/updater/argus-updater.{path,service}.in
 done
-COPYFILE_DISABLE=1 tar -cf - -C "$scratch" source.bundle -C "$PWD/scripts/updater" argus-updater.{path,service}.in -C "$PWD/tests/qualification" mirror.py guest.sh exercise.py | \
+COPYFILE_DISABLE=1 tar -cf - -C "$scratch" source.bundle -C "$PWD/scripts/updater" argus-updater.{path,service}.in -C "$PWD/tests/qualification" mirror.py guest.sh exercise.py registry.py docker.sh | \
   vm sudo -Hu qa tar --no-same-owner --warning=no-unknown-keyword -xf - -C /var/lib/argus-qa
-# Private mount namespace: only the guest rehearsal process tree sees the two DNS overrides.
+# Images of published releases, while ghcr.io is still the real one.
+for tag in "$@"; do
+  git cat-file -e "$tag:scripts/updater/image.ts" 2>/dev/null || continue
+  rc=0; vm sudo -Hu qa python3 /var/lib/argus-qa/registry.py fetch "$tag" || rc=$?
+  case $rc in
+    0) echo "$tag: the published image and its real signature" ;;
+    3) echo "$tag isn't published: built here, with a stand-in for its signature" ;;
+    *) exit "$rc" ;;
+  esac
+  for image in $(git show "$tag:scripts/updater/image.ts" | grep -o 'ghcr.io/sigstore/cosign/cosign@sha256:[a-f0-9]*') "$cosign"; do
+    vm docker pull -q "$image" >/dev/null
+  done
+done
+# The guest's Docker reads /etc/hosts itself, so ghcr.io changes for the whole guest. Containers,
+# such as cosign, still reach the real one.
+vm sudo bash -ec '
+  install -m 755 /var/lib/argus-qa/docker.sh /usr/local/bin/docker
+  cd /var/lib/argus-qa
+  sudo -Hu qa openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout key.pem -out cert.pem \
+    -subj /CN=localhost -addext "subjectAltName=DNS:github.com,DNS:api.github.com,DNS:ghcr.io" 2>/dev/null
+  install -D -m 644 cert.pem /etc/docker/certs.d/ghcr.io/ca.crt
+  echo "127.0.0.1 ghcr.io" >> /etc/hosts'
+# Private mount namespace: only the guest rehearsal process tree sees the two GitHub overrides.
 vm sudo unshare --mount --propagation private bash -ec '
   cp /etc/hosts /run/argus-qa-hosts
   echo "127.0.0.1 github.com api.github.com" >> /run/argus-qa-hosts
   mount --bind /run/argus-qa-hosts /etc/hosts
   cd /var/lib/argus-qa
-  sudo -Hu qa openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout key.pem -out cert.pem \
-    -subj /CN=localhost -addext "subjectAltName=DNS:github.com,DNS:api.github.com" 2>/dev/null
   # Render the stock templates as install.sh does. The test account has no sudo.
   for ((i=0; i<2*($#-1); i++)); do
     root=$PWD/q$((18100+i))

@@ -22,6 +22,7 @@ const {
   requiredUtcmScopes,
   UTCM_APP_ID,
 } = await import("../src/services/graph/drift-client");
+const { generateSelfSignedCert } = await import("../src/services/graph/cert");
 const { dedicatedApp } = await import("../src/services/graph/dedicated-apps");
 const { GRAPH_APP_ID } = await import("../src/services/graph/permissions-grant");
 const appRoute = await import("../src/app/api/integrations/[provider]/app/route");
@@ -106,6 +107,31 @@ describe("on the Reporting app, drift never touches Reporting's app or certifica
     const res = await deployStart.POST(req, ctx(DRIFT));
     expect(res.status).toBe(400);
     expect((await res.json()).error.message).toContain("Reporting app");
+  });
+
+  test("giving an extra role is allowed: it changes no app and no certificate", async () => {
+    const cert = generateSelfSignedCert({ commonName: "Argus M365" });
+    vaultService.set("tenantId", "11111111-1111-1111-1111-111111111111");
+    vaultService.set("clientId", "22222222-2222-2222-2222-222222222222");
+    vaultService.set("clientPrivateKey", cert.privateKeyPem);
+    vaultService.set("certThumbprintX5t", cert.x5t);
+    const start = (body: unknown) =>
+      deployStart.POST(
+        new Request(`http://localhost/api/integrations/${DRIFT}/deploy/start`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-argus-user": "admin", cookie: "argus_session=role-session" },
+          body: JSON.stringify(body),
+        }),
+        ctx(DRIFT),
+      );
+    const res = await start({ mode: "role", utcmExtraRoles: ["Compliance Administrator"] });
+    expect(res.status).toBe(200);
+    const { data } = await res.json();
+    expect(data.steps.map((s: { id: string }) => s.id)).toEqual(["login", "tenant", "companion"]);
+    expect(data.authorizeUrl).toContain("login.microsoftonline.com");
+
+    expect((await start({ mode: "role" })).status).toBe(400);
+    expect((await start({ mode: "role", utcmExtraRoles: ["Global Administrator"] })).status).toBe(400);
   });
 
   test("generating a certificate is refused", async () => {

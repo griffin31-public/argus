@@ -1,4 +1,11 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+/** The page sees a Reporting app that is set up; the server behind it still has none. */
+async function mockReporting(page: Page) {
+  await page.route("**/api/vault", (route) =>
+    route.fulfill({ json: { success: true, data: { masterKeyPresent: true, configured: true, authMode: "certificate", entries: [], apps: {} } } }),
+  );
+}
 
 test.describe("Argus — navigation & workflows", () => {
   test("sidebar navigation routes between sections (real clicks)", async ({ page }) => {
@@ -80,6 +87,47 @@ test.describe("Argus — navigation & workflows", () => {
     expect(await isDark()).toBe(before);
   });
 
+  test("settings that fail to load can't be saved over; Retry brings them back", async ({ page }) => {
+    const before = (await (await page.request.get("/api/settings")).json()).data;
+    const saved = { protectedPrincipals: [{ kind: "user", value: "bg01@example.com", breakGlass: true }], protectedMode: "skip" };
+    expect((await page.request.put("/api/settings", { data: saved })).ok()).toBe(true);
+    let broken = true;
+    const puts: string[] = [];
+    await page.route("**/api/settings", (route) => {
+      if (route.request().method() === "PUT") puts.push(route.request().postData() ?? "");
+      if (route.request().method() !== "GET" || !broken) return route.continue();
+      return route.fulfill({ status: 500, json: { success: false, error: { code: "INTERNAL_ERROR", message: "Something went wrong" } } });
+    });
+    try {
+      await page.goto("/settings");
+      const error = page.getByTestId("settings-load-error");
+      await expect(error).toContainText("Could not load settings: Something went wrong");
+      await expect(page.getByTestId("row-org")).toHaveCount(0);
+      broken = false;
+      await error.getByRole("button", { name: "Retry" }).click();
+      await expect(error).toHaveCount(0);
+      await expect(page.getByTestId("row-org")).toBeVisible();
+
+      // The protected accounts panel loads its own copy.
+      broken = true;
+      await page.getByTestId("row-protected").click();
+      const panel = page.getByTestId("protected-panel");
+      const panelError = panel.getByTestId("protected-load-error");
+      await expect(panelError).toContainText("Something went wrong");
+      await expect(panel).not.toContainText("0 protected");
+      for (const id of ["protected-save", "protected-add", "protected-mode"]) await expect(panel.getByTestId(id)).toBeDisabled();
+      broken = false;
+      await panelError.getByRole("button", { name: "Retry" }).click();
+      await expect(panel.getByTestId("protected-row-0").getByLabel("Account")).toHaveValue("bg01@example.com");
+      await expect(panel.getByTestId("protected-save")).toBeEnabled();
+      expect(puts).toEqual([]);
+    } finally {
+      await page.request.put("/api/settings", {
+        data: { protectedPrincipals: before.protectedPrincipals ?? [], protectedMode: before.protectedMode ?? "report" },
+      });
+    }
+  });
+
   test("settings: Organization logo uploads, previews next to Argus, persists and removes", async ({ page }) => {
     const pngBytes = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
@@ -124,16 +172,18 @@ test.describe("Argus — navigation & workflows", () => {
     await page.getByTestId("nav-integrations").click();
     await expect(page).toHaveURL(/\/settings\/integrations$/);
     await expect(page.getByTestId("integrations-panel")).toBeVisible();
-    await expect(page.getByTestId("one-click-deploy")).toHaveCount(0);
     await page.getByTestId("reporting-integration-overview").getByRole("link").click();
     await expect(page).toHaveURL(/\/settings\/integrations\?open=reporting$/);
     await expect(page.getByTestId("m365-status")).toBeVisible();
 
-    // The detail page hides manual credentials and consent tools until expanded.
-    await expect(page.getByTestId("one-click-deploy")).toBeVisible();
-    await expect(page.getByTestId("manual-creds-panel")).toBeHidden();
-
+    // The panel keeps manual credentials and consent tools in panels of their own.
+    await expect(page.getByTestId("deploy-azure-btn")).toBeVisible();
+    await expect(page.getByTestId("manual-creds-panel")).toHaveCount(0);
     await page.getByTestId("seg-advanced").click();
+    await expect(page.getByTestId("manual-creds-panel")).toBeVisible();
+    await page.getByTestId("seg-advanced-panel-close").click();
+
+    await page.getByTestId("reporting-permissions").click();
     await expect(page.getByTestId("permissions-panel")).toBeVisible();
     await expect(page.getByTestId("revalidate-permissions")).toBeVisible();
   });
@@ -247,9 +297,10 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(row).toBeVisible();
   });
 
-  test("settings Test Connection reports a result", async ({ page }) => {
+  test("settings: Test connection reports a result", async ({ page }) => {
+    await mockReporting(page);
     await page.goto("/settings/integrations/reporting");
-    await page.getByRole("button", { name: "Test Connection" }).click();
+    await page.getByRole("button", { name: "Test connection" }).click();
     await expect(page.getByTestId("connection-result")).toBeVisible({ timeout: 10_000 });
   });
 
@@ -360,7 +411,7 @@ test.describe("Argus — navigation & workflows", () => {
     await expect(page.getByTestId("setup-card")).toHaveCount(0);
   });
 
-  test("integrations: one-click deploy UI and onboarding checklist at 1440px and 1280px", async ({ page }) => {
+  test("integrations: Reporting panel and onboarding checklist at 1440px and 1280px", async ({ page }) => {
     for (const width of [1440, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/dashboard");
@@ -369,20 +420,18 @@ test.describe("Argus — navigation & workflows", () => {
       expect(overflowDash).toBe(false);
 
       await page.goto("/settings/integrations/reporting");
-      await expect(page.getByTestId("one-click-deploy")).toBeVisible();
-      await expect(page.getByTestId("mail-scope-panel")).toContainText("Mail access and bounces");
-      await expect(page.getByTestId("mail-scope-apply")).toBeVisible();
       await expect(page.getByTestId("deploy-azure-btn")).toBeVisible();
       await page.getByTestId("seg-advanced").click();
-      await expect(page.getByTestId("sender-mailbox-panel")).toBeVisible();
+      await expect(page.getByTestId("manual-creds-panel")).toBeVisible();
       const overflowInt = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       expect(overflowInt).toBe(false);
     }
   });
 
   test("integrations: toggle the sender mailbox strategy", async ({ page }) => {
+    await mockReporting(page);
     await page.goto("/settings/integrations/reporting");
-    await page.getByTestId("seg-advanced").click();
+    await page.getByTestId("reporting-sender").click();
     const panel = page.getByTestId("sender-mailbox-panel");
     await panel.getByTestId("m365-mailbox-mode").selectOption("create");
     await expect(page.getByTestId("dedicated-mailbox-address")).toBeVisible();

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { ok, fail } from "@/lib/api";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
-import { ROLE_HEADER, USER_HEADER } from "@/lib/auth/access";
-import { requireRole } from "@/services/auth/identity";
+import { USER_HEADER } from "@/lib/auth/access";
+import { requestRole, requireRole } from "@/services/auth/identity";
 import { auditDao } from "@/db/dao/audit";
 import { settingsDao } from "@/db/dao/settings";
 import { runUpdateCheck, updateCheckAllowed, updateCheckEnabled } from "@/services/update/check";
@@ -10,11 +10,6 @@ import { readUpdateLog, writeUpdateRequest } from "@/services/update/host";
 import { updateView } from "@/services/update/view";
 
 export const dynamic = "force-dynamic";
-
-function isAdmin(req: Request): boolean {
-  // The proxy sets the role; no header means sign-in is off, which acts as admin.
-  return (req.headers.get(ROLE_HEADER) ?? "admin") === "admin";
-}
 
 /**
  * GET /api/system/update — what this install runs (everyone signed in). Admins also get
@@ -35,7 +30,7 @@ export async function GET(req: Request) {
         },
       });
     }
-    return ok(updateView(isAdmin(req)));
+    return ok(updateView(requestRole(req) === "admin"));
   } catch (err) {
     return fail(err);
   }
@@ -84,7 +79,10 @@ export async function POST(req: Request) {
       // Re-resolve; an approval cannot follow a moving release or edited notes.
       if (updateCheckEnabled()) await runUpdateCheck();
       const view = updateView(true);
-      if (!view.canUpdate) throw new ConflictError(blockMessage(view.block));
+      if (!view.canUpdate) {
+        const failed = view.block === "unreachable" ? view.check?.last?.failed?.error : undefined;
+        throw new ConflictError(failed ? `${failed}. Try again later.` : blockMessage(view.block));
+      }
       const last = view.check?.last;
       if (!last?.latestCommit) throw new ConflictError("Check for updates again, then try once more.");
       if (typeof body.expectedCommit !== "string" || !/^[0-9a-f]{40}$/u.test(body.expectedCommit) ||
@@ -116,7 +114,7 @@ export async function POST(req: Request) {
           from: view.build.commit,
           to: last.latestCommit,
           version: last.latestVersion ?? null,
-          changes: last.behindBy ?? null,
+          releases: last.releasesAhead ?? null,
         },
       });
       return ok(updateView(true));
@@ -145,11 +143,11 @@ function blockMessage(block: string | undefined): string {
     case "branch":
       return "This install follows a custom branch instead of releases. Update it on the server.";
     case "incomplete":
-      return "Incomplete release history. Check again before updating.";
+      return "The release information on GitHub is incomplete. Try again later.";
     case "unreachable":
       return "Couldn't reach GitHub to check for updates. Try again later.";
     case "truncated":
-      return "Incomplete change list. Review all release notes and the manual bridge in INSTALL.md.";
+      return "Incomplete upgrade notes. Review all release notes and the manual bridge in INSTALL.md.";
     case "check-off":
       return "The update check is off.";
     case "unknown-version":

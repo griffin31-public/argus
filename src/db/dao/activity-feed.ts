@@ -368,6 +368,7 @@ const PLAIN_ACTION_LABEL: Record<string, string> = {
   agents_one_click_deploy: "AI Agents app deployed",
   drift_permission_grant: "Drift Monitoring permissions granted",
   drift_one_click_deploy: "Drift Monitoring app deployed",
+  drift_role_grant: "Extra role given for Drift Monitoring",
   automation_enforce_run: "Automation enforce run finished",
   automation_action_rollback: "Automation change rolled back",
   mailbox_select: "Sender mailbox selected",
@@ -382,6 +383,7 @@ const PLAIN_ACTION_LABEL: Record<string, string> = {
   "alert.incident_closed": "Failure alert resolved",
   "maintenance.backup": "Scheduled backup completed",
   "maintenance.retention": "Log retention cleanup completed",
+  "maintenance.vault": "Saved credentials moved to the new vault format",
   "backup.remote_uploaded": "Backup uploaded to remote storage",
   "backup.remote_saved": "Remote backup configured",
   "backup.remote_removed": "Remote backup removed",
@@ -505,6 +507,9 @@ function formatAuditEvent(r: RawFeedRow): ActivityFeedItem {
   } else if (action === "maintenance.retention") {
     title = isError ? "Log retention cleanup failed" : "Log retention cleanup completed";
     subtitle = "Expired logs and snapshots pruned";
+    actor = "System";
+  } else if (action === "maintenance.vault") {
+    if (isError) title = "Saved credentials couldn't be moved to the new vault format";
     actor = "System";
   } else if (action === CATALOG_REMOVAL_ACTION) {
     // Written by migration 0040 (and backup import) for each job or policy whose catalog item was deleted.

@@ -30,7 +30,7 @@ export function inspectDb(file: string, keyFile: string, expectedKey?: string) {
       const match = table === "executions" || table === "automation_runs" ? "ended_at IS NULL" : "status='running'";
       if (db.query(`SELECT 1 FROM ${table} WHERE ${match} LIMIT 1`).get()) throw Error("Work in progress");
     }
-    const vault = db.query("SELECT value,iv,tag FROM vault").all() as { value: string; iv: string; tag: string }[];
+    const vault = db.query("SELECT key,value,iv,tag FROM vault").all() as { key: string; value: string; iv: string; tag: string }[];
     if (!vault.length && !expectedKey) throw Error("No independent key proof");
     for (const row of vault) {
       const iv = Buffer.from(row.iv, "base64"),
@@ -38,7 +38,10 @@ export function inspectDb(file: string, keyFile: string, expectedKey?: string) {
       if (iv.length !== 12 || tag.length !== 16) throw Error("Invalid vault entry");
       const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
       decipher.setAuthTag(tag);
-      decipher.update(Buffer.from(row.value, "base64"));
+      // Same format as src/services/vault/vault.ts: "v2:" values are bound to their key name.
+      const bound = row.value.startsWith("v2:");
+      if (bound) decipher.setAAD(Buffer.from(`argus:vault:v2:${row.key}`, "utf8"));
+      decipher.update(Buffer.from(bound ? row.value.slice(3) : row.value, "base64"));
       decipher.final();
     }
     return { fingerprint, ledger, vaultRows: vault.length };

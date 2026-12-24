@@ -41,7 +41,7 @@ export function deliveryPreflight(settings = settingsDao.get()): DeliveryPreflig
   if (!hasMailSend) {
     blockers.push({
       code: "no_mail_send",
-      message: "Mail.Send is not verified — run Test Connection or grant consent.",
+      message: "Mail.Send is not verified — run Test connection or grant consent.",
       repairHref: integrationPanelHref("reporting"),
     });
   }

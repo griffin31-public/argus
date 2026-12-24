@@ -97,9 +97,82 @@ test.describe("Users", () => {
   });
 });
 
+test("a Viewer's pages load without a refused request and show the right status", async ({ page, browser, baseURL }) => {
+  const created = await page.request.post("/api/users", { data: { username: "e2e-reader", role: "viewer" } });
+  expect(created.ok()).toBe(true);
+  const viewer = await signIn(browser, baseURL, "e2e-reader", (await created.json()).data.password as string);
+  await chooseOwnPassword(viewer, "reader own password");
+
+  const refused: string[] = [];
+  viewer.on("response", (r) => {
+    if (r.status() >= 400 && new URL(r.url()).pathname.startsWith("/api/")) refused.push(`${r.status()} ${r.url()}`);
+  });
+
+  // Microsoft 365 isn't connected here: say so, without a button only an admin can use.
+  for (const path of ["/catalog", "/automations/catalog"]) {
+    await viewer.goto(path);
+    const banner = viewer.getByTestId("catalog-perms-banner");
+    await expect(banner).toContainText("Microsoft 365 not connected");
+    await expect(banner).toContainText("until an admin connects it");
+    await expect(banner.getByRole("link")).toHaveCount(0);
+    await viewer.waitForLoadState("networkidle");
+  }
+
+  await viewer.goto("/jobs/new?report=risky-users");
+  await expect(viewer.getByTestId("report-panel")).toBeVisible();
+  await viewer.waitForLoadState("networkidle");
+
+  await viewer.goto("/settings/integrations");
+  await expect(viewer.getByTestId("reporting-integration-overview")).toContainText("Not set up");
+  await expect(viewer.getByTestId("integrations-panel").getByRole("link")).toHaveCount(0);
+  await expect(viewer.getByTestId("integrations-panel").getByRole("alert")).toHaveCount(0);
+  await viewer.goto("/settings/integrations?open=reporting");
+  await expect(viewer.getByTestId("integration-not-admin")).toContainText("Viewer");
+  await viewer.waitForLoadState("networkidle");
+
+  await viewer.goto("/settings");
+  await expect(viewer.getByTestId("row-org")).toBeVisible();
+  await expect(viewer.getByTestId("app-version")).not.toContainText("—");
+  await expect(viewer.getByTestId("row-protected")).toHaveCount(0);
+  await viewer.waitForLoadState("networkidle");
+
+  expect(refused).toEqual([]);
+
+  // The admin still gets the button, the links and the protected accounts.
+  await page.goto("/catalog");
+  await expect(page.getByTestId("catalog-perms-banner").getByRole("link")).toBeVisible();
+  await page.goto("/settings/integrations");
+  await expect(page.getByRole("link", { name: "Set up Microsoft 365 Reporting" })).toBeVisible();
+  await page.goto("/settings");
+  await page.getByTestId("row-protected").click();
+  await expect(page.getByTestId("protected-panel")).toBeVisible();
+  await viewer.context().close();
+});
+
 test("old Settings URLs redirect to the new Users and My account pages", async ({ page }) => {
   await page.goto("/settings/users");
   await expect(page).toHaveURL(/\/users$/);
   await page.goto("/settings/account");
   await expect(page).toHaveURL(/\/account$/);
+});
+
+test("Users: a failed load offers Retry and shows no count until the list is there", async ({ page }) => {
+  let fail = true;
+  await page.route("**/api/users", (route) => fail
+    ? route.fulfill({ status: 500, json: { success: false, error: { code: "INTERNAL_ERROR", message: "Internal error" } } })
+    : route.continue());
+  await page.goto("/settings/users");
+  const error = page.getByTestId("users-load-error");
+  await expect(error).toContainText("Internal error");
+  await expect(page.getByTestId("users-count")).toHaveCount(0);
+  await expect(page.getByText(/^\d+ users?$/)).toHaveCount(0);
+
+  // Still failing: the error stays.
+  await error.getByRole("button", { name: "Retry" }).click();
+  await expect(error).toBeVisible();
+
+  fail = false;
+  await error.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByTestId("users-count")).toHaveText(/^[1-9]\d* users?$/);
+  await expect(error).toHaveCount(0);
 });

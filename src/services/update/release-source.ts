@@ -1,196 +1,185 @@
 // Shared by the portal and the installer. Never import the application database or settings here.
-import { eligible } from "./compatibility";
 import { createHash } from "node:crypto";
 import type { UpdateCheckResult } from "@/db/schema";
-import { aggregateReleases, extractUpgradingBlocks, STABLE_TAG_RE, type GitHubRelease } from "./releases";
-
-export const UPDATE_REPO = "griffin31-public/argus";
-const MAX_CHANGES = 10;
-/** GitHub's compare API returns at most 250 commits and 300 files. */
-export const GITHUB_COMPARE_MAX_COMMITS = 250;
-export const GITHUB_COMPARE_MAX_FILES = 300;
-const COMMIT_SHA_RE = /^[0-9a-f]{40}$/u;
-
-interface CompareCommit {
-  sha?: string;
-  commit?: { message?: string; committer?: { date?: string } | null; author?: { date?: string } | null };
-}
-interface CompareFile {
-  filename?: string;
-  status?: string;
-  patch?: string;
-}
-export interface CompareResponse {
-  status?: string;
-  ahead_by?: number;
-  behind_by?: number;
-  total_commits?: number;
-  commits?: CompareCommit[];
-  files?: CompareFile[];
-}
-
-/** A new migration file under drizzle/, e.g. drizzle/0036_giant_legion.sql. */
-const MIGRATION_RE = /^drizzle\/\d{4}_[\w-]+\.sql$/u;
+import { managed, validRoutes, type Route } from "./compatibility";
+import { aggregateReleases, changelogReleases, compareSemver, STABLE_TAG_RE } from "./releases";
 
 /**
- * The "**Upgrading…**" paragraphs a change adds to CHANGELOG.md, from the diff's added
- * lines. A block starts at a line beginning with **Upgrading and runs to the next
- * heading or the next line that wasn't added.
+ * Where Argus learns about releases: one small file, `update.json`, that release.yml attaches to
+ * every GitHub Release. It is an ordinary download, so it doesn't use GitHub's API, whose limit
+ * without an account (60 calls an hour, shared by everyone behind one address) stopped updates.
+ *
+ * The file only says what to look at. The host updater checks the tag, commit, notes and upgrade
+ * path against Git, and the image against its signature, before it changes anything.
  */
-export function upgradeNotesFromPatch(patch: string | undefined): string | undefined {
-  if (!patch) return undefined;
-  return extractUpgradingBlocks(
-    patch.split("\n").map((line) => (line.startsWith("+") && !line.startsWith("+++") ? line.slice(1) : null)),
-  );
+export const UPDATE_REPO = "griffin31-public/argus";
+const FILE = "update.json";
+const REPO_URL = `https://github.com/${UPDATE_REPO}`;
+/** GitHub answers a download with redirects to its file hosts. Follow no other host. */
+const HOSTS = new Set(["github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"]);
+const MAX_REDIRECTS = 4;
+const MAX_BYTES = 2 * 1024 * 1024;
+const TIMEOUT_MS = 10_000;
+const MAX_NOTES = 6000;
+const COMMIT_RE = /^[0-9a-f]{40}$/u;
+
+export interface ReleaseFile {
+  schema: 1;
+  /** This release, its full commit and that commit's date (ISO). */
+  tag: string;
+  sha: string;
+  date: string;
+  /** CHANGELOG.md and release/upgrade-paths.json, as they are in that commit. */
+  changelog: string;
+  paths: Route[];
+  /** Every stable release up to this one: its commit and how many database migrations it has. */
+  releases: Record<string, { sha: string; migrations: number }>;
 }
 
-function firstLine(message: string | undefined): string {
-  return (message ?? "").split("\n")[0].trim().slice(0, 200);
-}
-
-/** Turn GitHub's compare answer for `<commit>...<target>` into what the portal shows. */
-export function interpretCompare(
-  commit: string,
-  body: CompareResponse,
-  checkedAt: string,
-  opts: { treatBehindAsUpToDate?: boolean } = {},
-): UpdateCheckResult {
-  // base = this install, head = target release tag.
-  // "behind" means this checkout has newer commits (e.g. README updates on main) after the release tag.
-  if (body.status === "identical" || (body.status === "behind" && opts.treatBehindAsUpToDate !== false)) {
-    return { checkedAt, commit, state: "up-to-date" };
+/** GitHub gave no usable answer. The message is safe to show; `retryAt` (ISO) is when to try again. */
+export class GitHubError extends Error {
+  readonly kind: "limited" | "unreachable" | "incomplete";
+  readonly retryAt?: string;
+  constructor(kind: GitHubError["kind"], message: string, retryAt?: string) {
+    super(message);
+    this.kind = kind;
+    this.retryAt = retryAt;
   }
-  if (body.status !== "ahead") return { checkedAt, commit, state: "custom" };
-  const commits = (body.commits ?? []).filter((c) => typeof c.sha === "string");
-  const changes = commits
-    .map((c) => ({
-      sha: c.sha as string,
-      title: firstLine(c.commit?.message),
-      date: c.commit?.committer?.date ?? c.commit?.author?.date ?? "",
-    }))
-    .reverse();
-  const behindBy = body.ahead_by ?? body.total_commits ?? changes.length;
-  const commitsTruncated = behindBy > commits.length;
-  const files = body.files ?? [];
-  const migrations = files.filter((f) => f.status === "added" && MIGRATION_RE.test(f.filename ?? "")).length;
-  const changelog = files.find((f) => f.filename === "CHANGELOG.md");
-  const filesTruncated =
-    files.length >= GITHUB_COMPARE_MAX_FILES || (changelog !== undefined && changelog.patch === undefined);
-  const truncated = commitsTruncated || filesTruncated;
-  // When compare truncates commits (>250), changes[0] is commit #250, not the target tag's commit.
-  const latest = commitsTruncated ? undefined : changes[0];
-  return {
+}
+export const incomplete = () => new GitHubError("incomplete", "The release information on GitHub is incomplete");
+
+export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
+
+/** The newest release offered to everyone, or one exact published release. */
+export function releaseFileUrl(tag?: string): string {
+  if (tag === undefined) return `${REPO_URL}/releases/latest/download/${FILE}`;
+  if (!STABLE_TAG_RE.test(tag)) throw incomplete();
+  return `${REPO_URL}/releases/download/${tag}/${FILE}`;
+}
+
+/** When GitHub says to come back: Retry-After (seconds or a date), else the end of its hourly window. */
+export function retryAt(headers: Headers, now = Date.now()): string | undefined {
+  const after = headers.get("retry-after")?.trim();
+  let at = Number.NaN;
+  if (after) at = /^\d+$/u.test(after) ? now + Number(after) * 1000 : Date.parse(after);
+  else if (headers.get("x-ratelimit-remaining") === "0") at = Number(headers.get("x-ratelimit-reset")) * 1000;
+  // A wrong clock or header must not send anyone away for days.
+  return at > now && at - now <= 24 * 60 * 60_000 ? new Date(at).toISOString() : undefined;
+}
+
+async function download(doFetch: FetchLike, start: string): Promise<string> {
+  let url = start;
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  try {
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      const res = await doFetch(url, { redirect: "manual", signal, headers: { "User-Agent": "argus-update-check" } });
+      if (res.status >= 300 && res.status < 400) {
+        const next = new URL(res.headers.get("location") ?? "", url);
+        if (next.protocol !== "https:" || next.port || !HOSTS.has(next.hostname)) throw incomplete();
+        url = next.href;
+        continue;
+      }
+      if (res.status === 403 || res.status === 429)
+        throw new GitHubError("limited", "GitHub is limiting requests from this network", retryAt(res.headers));
+      if (res.status === 404) throw incomplete();
+      if (!res.ok) throw new GitHubError("unreachable", `GitHub answered with an error (${res.status})`);
+      if (Number(res.headers.get("content-length")) > MAX_BYTES) throw incomplete();
+      const text = await res.text();
+      if (text.length > MAX_BYTES) throw incomplete();
+      return text;
+    }
+    throw incomplete();
+  } catch (err) {
+    if (err instanceof GitHubError) throw err;
+    if (err instanceof Error && err.name === "TimeoutError")
+      throw new GitHubError("unreachable", "GitHub didn't answer in time");
+    throw new GitHubError("unreachable", "Couldn't reach github.com from this server");
+  }
+}
+
+/** Accept only a complete file that agrees with itself. */
+export function parseReleaseFile(text: string, wanted?: string): ReleaseFile {
+  let f: ReleaseFile;
+  try {
+    f = JSON.parse(text) as ReleaseFile;
+  } catch {
+    throw incomplete();
+  }
+  const isTag = (v: unknown): v is string => typeof v === "string" && STABLE_TAG_RE.test(v);
+  const isSha = (v: unknown): v is string => typeof v === "string" && COMMIT_RE.test(v);
+  if (
+    f?.schema !== 1 ||
+    !isTag(f.tag) ||
+    (wanted !== undefined && f.tag !== wanted) ||
+    !isSha(f.sha) ||
+    typeof f.date !== "string" ||
+    !Number.isFinite(Date.parse(f.date)) ||
+    typeof f.changelog !== "string" ||
+    !validRoutes(f.paths, f.tag) ||
+    !f.releases ||
+    typeof f.releases !== "object" ||
+    f.releases[f.tag]?.sha !== f.sha ||
+    !Object.entries(f.releases).every(
+      ([tag, r]) =>
+        isTag(tag) &&
+        compareSemver(tag, f.tag) <= 0 &&
+        isSha(r?.sha) &&
+        Number.isSafeInteger(r.migrations) &&
+        r.migrations >= 0,
+    )
+  )
+    throw incomplete();
+  return f;
+}
+
+export async function readReleaseFile(doFetch: FetchLike, tag?: string): Promise<ReleaseFile> {
+  return parseReleaseFile(await download(doFetch, releaseFileUrl(tag)), tag);
+}
+
+/** What a release means for this install. Pure: the portal and the host updater get the same answer. */
+export function describeUpdate(
+  file: ReleaseFile,
+  info: { commit: string | null; version?: string | null },
+  checkedAt: string,
+): UpdateCheckResult {
+  const commit = info.commit ?? "";
+  const version = info.version ?? "";
+  const about = {
     checkedAt,
     commit,
+    latestVersion: file.tag,
+    latestDate: file.date,
+    releaseUrl: `${REPO_URL}/releases/tag/${file.tag}`,
+  };
+  if (STABLE_TAG_RE.test(version) && compareSemver(version, file.tag) > 0) {
+    // A release that isn't offered to everyone yet: this install is ahead of the newest offer.
+    return { checkedAt, commit, state: "up-to-date" };
+  }
+  const own = Object.hasOwn(file.releases, version) ? file.releases[version] : undefined;
+  if (own?.sha !== commit) return { checkedAt, commit, state: "custom" };
+  if (version === file.tag) return { ...about, state: "up-to-date" };
+
+  const sections = changelogReleases(file.changelog);
+  // Notes are complete only when the changelog covers both ends of the jump.
+  const covered = [version, file.tag].every((tag) => sections.some((s) => s.tag_name === tag));
+  const agg = aggregateReleases(
+    sections.filter((s) => compareSemver(s.tag_name, file.tag) <= 0),
+    { currentVersion: version },
+  );
+  if (!covered || !agg) return { checkedAt, commit, state: "incomplete" };
+  const notes = agg.releaseUpgradeNotes ?? "";
+  const truncated = agg.notesIncomplete || notes.length > MAX_NOTES;
+  return {
+    ...about,
     state: "available",
-    behindBy,
-    latestCommit: latest?.sha,
-    latestDate: latest?.date || undefined,
-    changes: changes.slice(0, MAX_CHANGES),
-    migrations,
-    upgradeNotes: upgradeNotesFromPatch(changelog?.patch),
+    latestCommit: file.sha,
+    releasesAhead: agg.releasesAhead,
+    hasSecurity: agg.hasSecurity,
+    ...(agg.highlights.length > 0 ? { highlights: agg.highlights } : {}),
+    migrations: Math.max(0, file.releases[file.tag].migrations - own.migrations),
+    upgradeNotes: notes.slice(0, MAX_NOTES) || undefined,
+    notesHash: createHash("sha256").update(notes).digest("hex"),
+    managedPath: !truncated && managed(version, file.tag, file.paths),
     ...(truncated ? { truncated: true } : {}),
   };
-}
-
-type Read = (path: string) => Promise<Response>;
-class Incomplete extends Error {}
-class Unavailable extends Error {}
-
-async function json(response: Response): Promise<unknown> {
-  if (!response.ok) {
-    throw new Unavailable(
-      [403, 429].includes(response.status) ? "GitHub rate limit" : `GitHub answered ${response.status}`,
-    );
-  }
-  try {
-    return await response.json();
-  } catch {
-    throw new Incomplete();
-  }
-}
-
-export async function published(read: Read): Promise<GitHubRelease[]> {
-  const releases: GitHubRelease[] = [];
-  const seen = new Set<string>();
-  for (let page = 1; page <= 10; page++) {
-    // Only ever follow pagination on the configured origin, not an arbitrary Link URL.
-    const response = await read(`releases?per_page=20${page === 1 ? "" : `&page=${page}`}`);
-    const data = await json(response);
-    if (!Array.isArray(data) || data.length > 20) throw new Incomplete();
-    for (const item of data) {
-      if (
-        !item ||
-        typeof item.draft !== "boolean" ||
-        typeof item.prerelease !== "boolean" ||
-        typeof item.tag_name !== "string"
-      )
-        throw new Incomplete();
-      if (item.draft || item.prerelease) continue;
-      const tag: string = item.tag_name;
-      if (!STABLE_TAG_RE.test(tag.trim())) continue;
-      if (
-        tag !== tag.trim() ||
-        !tag
-          .slice(1)
-          .split(".")
-          .every((n) => Number.isSafeInteger(+n) && String(+n) === n) ||
-        seen.has(tag) ||
-        typeof item.published_at !== "string" ||
-        !Number.isFinite(Date.parse(item.published_at)) ||
-        (item.body != null && typeof item.body !== "string")
-      )
-        throw new Incomplete();
-      releases.push(item);
-      seen.add(tag);
-    }
-    if (data.length < 20 && !/rel="next"/.test(response.headers.get("link") ?? "")) return releases;
-  }
-  throw new Incomplete();
-}
-
-export async function selectRelease(read: Read, version?: string | null, date?: string | null) {
-  const agg = aggregateReleases(await published(read), { currentVersion: version, currentDate: date });
-  const tag = agg?.latest.tag_name;
-  if (!agg || !tag) throw new Incomplete();
-  const head = (await json(await read(`commits/${tag}`))) as CompareCommit | null;
-  if (!head || typeof head.sha !== "string" || !COMMIT_SHA_RE.test(head.sha)) throw new Incomplete();
-  return { agg, tag, sha: head.sha };
-}
-
-export async function fetchLatestUpdate(
-  read: Read,
-  info: { commit: string | null; version?: string | null; date?: string | null },
-  checkedAt: string,
-): Promise<UpdateCheckResult> {
-  const commit = info.commit!;
-  try {
-    const { agg, tag, sha } = await selectRelease(read, info.version, info.date);
-    const response = await read(`compare/${commit}...${sha}`);
-    if (response.status === 404) return { checkedAt, commit, state: "custom" };
-    const body = (await json(response)) as CompareResponse | null;
-    if (!body || !["ahead", "behind", "diverged", "identical"].includes(body.status ?? "")) throw new Incomplete();
-    const result = interpretCompare(commit, body, checkedAt);
-    if (result.state === "custom") return result;
-    result.latestVersion = tag;
-    result.latestDate = agg.latest.published_at ?? undefined;
-    result.releaseUrl = `https://github.com/${UPDATE_REPO}/releases/tag/${tag}`;
-    if (result.state === "up-to-date") return result;
-    if (result.latestCommit && result.latestCommit !== sha) throw new Incomplete();
-    if (!result.latestCommit || !Array.isArray(body.files) || !Array.isArray(body.commits)) result.truncated = true;
-    result.latestCommit = sha;
-    result.releasesAhead = agg.releasesAhead;
-    result.hasSecurity = agg.hasSecurity;
-    if (agg.highlights.length > 0) result.highlights = agg.highlights;
-    const notes = [...new Set([agg.releaseUpgradeNotes, result.upgradeNotes].filter(Boolean))].join("\n\n");
-    if (agg.notesIncomplete || notes.length > 6000) result.truncated = true;
-    result.upgradeNotes = notes.slice(0, 6000) || undefined;
-    result.managedPath = !result.truncated && (await eligible(read, sha, info.version, tag));
-    result.notesHash = createHash("sha256").update(notes).digest("hex");
-    return result;
-  } catch (error) {
-    if (error instanceof Incomplete) return { checkedAt, commit, state: "incomplete" };
-    if (error instanceof Unavailable) return { checkedAt, commit, state: "unreachable", error: error.message };
-    throw error;
-  }
 }

@@ -33,6 +33,7 @@ const STATUS_BAR: Record<ReturnType<typeof statusOf>, string> = {
 export function UsersAdmin() {
   const me = useCurrentUser();
   const [users, setUsers] = useState<UserRow[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -41,7 +42,7 @@ export function UsersAdmin() {
 
   const load = useCallback(() => call("/api/users").then((r) => {
     if (r.ok) setUsers(r.data as UserRow[]);
-    else setNotice({ tone: "error", text: r.message ?? "Could not load users" });
+    setLoadError(r.ok ? null : r.message ?? "Request failed");
   }), []);
 
   const isAdmin = me?.role === "admin";
@@ -106,8 +107,15 @@ export function UsersAdmin() {
       </div>
       {/* While the panel is open it shows the notice itself (the dialog covers the page). */}
       {!open && <NoticeBanner notice={notice} />}
+      {loadError && (
+        <div className="flex flex-wrap items-center gap-3" role="alert" data-testid="users-load-error">
+          <p className="text-sm text-danger">Could not load users: {loadError}</p>
+          <Button variant="outline" size="sm" onClick={() => { setLoadError(null); void load(); }}>Retry</Button>
+        </div>
+      )}
+      {adding && <AddUser onClose={() => setAdding(false)} onDone={load} />}
 
-      <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-sm">
+      {(users || !loadError) && <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-sm">
         <div className="border-b border-border-subtle p-3">
           <Input
             type="search"
@@ -118,16 +126,9 @@ export function UsersAdmin() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        {adding && (
-          <AddUser
-            onClose={() => setAdding(false)}
-            onDone={load}
-          />
-        )}
-
         <div className="relative overflow-x-auto">
-          <p className="border-b border-border-subtle px-3 py-2.5 font-mono text-xs text-fg-muted">
-            {rows.length} {rows.length === 1 ? "user" : "users"}
+          <p className="border-b border-border-subtle px-3 py-2.5 font-mono text-xs text-fg-muted" data-testid={users ? "users-count" : undefined}>
+            {users ? `${rows.length} ${rows.length === 1 ? "user" : "users"}` : "Loading…"}
           </p>
           <table className="w-full text-sm" data-testid="users-table">
             <thead className="whitespace-nowrap border-b border-border-subtle text-left text-xs text-fg-muted">
@@ -167,7 +168,7 @@ export function UsersAdmin() {
           </table>
         </div>
         <ShowMoreFooter shown={page.shown} total={page.total} onMore={page.more} testId="users-more" />
-      </div>
+      </div>}
 
       {open && (
         <UserPanel

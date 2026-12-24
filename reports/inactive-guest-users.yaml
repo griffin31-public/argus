@@ -1,7 +1,7 @@
 id: inactive-guest-users
 version: 1.1.0
 title: Guest Sign-in Activity Review
-summary: "Guests whose last successful sign-in to this tenant was 90 or more days ago, with their invitation state and a fix: cancel invitations that were never accepted and are no longer needed, and disable then remove accepted guests that went stale. Missing activity is shown separately as unknown, not as evidence for deletion."
+summary: "Guests whose last successful sign-in to this tenant was 90 or more days ago. Each row shows the invitation state and a fix: cancel invitations that were never accepted and are no longer needed, and disable then remove accepted guests that went stale. Missing activity is shown separately as unknown, not as evidence for deletion."
 category: identity
 service: Microsoft Entra ID
 icon: entra

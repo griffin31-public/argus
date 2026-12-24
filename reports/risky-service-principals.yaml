@@ -1,7 +1,7 @@
 id: risky-service-principals
 version: 1.2.0
 title: Risky Service Principals
-summary: Application service principals currently marked at risk or confirmed compromised in Microsoft Entra ID Protection, one row per app and detection type from the last 90 days, with the app's owners, why it is at risk and what to do. Managed identities are not covered.
+summary: "Application service principals marked at risk or confirmed compromised in Microsoft Entra ID Protection. One row per app and detection type from the last 90 days, with the app's owners, why it is at risk and what to do. Managed identities are not covered."
 category: security
 service: Microsoft Entra ID
 icon: credentials

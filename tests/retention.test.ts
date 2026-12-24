@@ -64,7 +64,7 @@ describe("pruneHistory", () => {
     expect(exists("executions", "lone-old")).toBe(true);
   });
 
-  test("keeps automation runs with rollback or unconfirmed actions", () => {
+  test("keeps automation runs with an unconfirmed change or one that can still be rolled back", () => {
     const db = getDb();
     db.insert(schema.automationPolicies)
       .values({ id: "pol", name: "p", automationType: "x", createdAt: daysAgo(400), updatedAt: daysAgo(400) })
@@ -74,7 +74,7 @@ describe("pruneHistory", () => {
         .insert(schema.automationRuns)
         .values({ id, policyId: "pol", mode: "enforce", status: "success", startedAt: daysAgo(200), endedAt: daysAgo(200) })
         .run();
-    const action = (id: string, runId: string, status: "applied" | "planned" | "unconfirmed", rollback: boolean) =>
+    const action = (id: string, runId: string, status: "applied" | "planned" | "unconfirmed" | "failed" | "rolled_back", rollback: boolean, afterState: Record<string, unknown> | null = null) =>
       db
         .insert(schema.automationActions)
         .values({
@@ -87,6 +87,7 @@ describe("pruneHistory", () => {
           actionType: "disable",
           status,
           reason: "r",
+          afterState,
           rollbackPayload: rollback ? ({ kind: "patch" } as never) : null,
         })
         .run();
@@ -96,8 +97,20 @@ describe("pruneHistory", () => {
     action("act-plan", "auto-audit", "planned", false);
     run("auto-unconfirmed");
     action("act-unconfirmed", "auto-unconfirmed", "unconfirmed", false);
+    // The same marks the engine writes when a later write of an action fails.
+    const partial = { partial: true, completedWrites: ["disable"], failedWrite: "revoke" };
+    run("auto-partial");
+    action("act-partial", "auto-partial", "failed", true, partial);
+    run("auto-partial-no-rollback");
+    action("act-partial-no-rollback", "auto-partial-no-rollback", "failed", false, partial);
+    run("auto-partial-undone");
+    action("act-partial-undone", "auto-partial-undone", "rolled_back", true, partial);
+    run("auto-failed");
+    action("act-failed", "auto-failed", "failed", true);
 
     pruneHistory(90, NOW);
+    expect(exists("automation_actions", "act-partial")).toBe(true);
+    for (const id of ["auto-partial-no-rollback", "auto-partial-undone", "auto-failed"]) expect(exists("automation_runs", id)).toBe(false);
     expect(exists("automation_runs", "auto-reversible")).toBe(true);
     expect(exists("automation_actions", "act-rev")).toBe(true);
     expect(exists("automation_runs", "auto-unconfirmed")).toBe(true);
@@ -135,10 +148,13 @@ describe("pruneHistory", () => {
       db.insert(schema.audit).values({ id, action: "t", outcome: "success", detail: {}, createdAt: daysAgo(d) }).run();
     entry("audit-old", AUDIT_MIN_DAYS + 10);
     entry("audit-mid", 100);
+    // The only record that Argus gave Microsoft's service an extra role.
+    db.insert(schema.audit).values({ id: "audit-role", action: "drift_role_grant", outcome: "success", detail: {}, createdAt: daysAgo(AUDIT_MIN_DAYS + 10) }).run();
 
     const r = pruneHistory(30, NOW);
     expect(r.auditCutoff).toBe(daysAgo(AUDIT_MIN_DAYS));
     expect(exists("audit", "audit-old")).toBe(false);
     expect(exists("audit", "audit-mid")).toBe(true);
+    expect(exists("audit", "audit-role")).toBe(true);
   });
 });

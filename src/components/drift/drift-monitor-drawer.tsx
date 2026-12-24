@@ -98,14 +98,14 @@ export function DriftMonitorDrawer({
     }
   }
 
-  async function toggleEnabled() {
+  async function setEnabled(enabled: boolean) {
     setError(null);
     setBusy(true);
     try {
       const res = await fetch(`/api/drift/packs/${encodeURIComponent(pack.id)}/toggle`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ enabled: !pack.enabled }),
+        body: JSON.stringify({ enabled }),
       });
       const body = await res.json();
       if (!body.success) {
@@ -180,7 +180,7 @@ export function DriftMonitorDrawer({
               </div>
               {snapRunning ? (
                 <BarStatus tone="info">Learning…</BarStatus>
-              ) : activeError && !pack.baseline ? (
+              ) : activeError && (!pack.baseline || pack.missingMonitor) ? (
                 <BarStatus tone="danger">{activeError.badge}</BarStatus>
               ) : pack.enabled ? (
                 <BarStatus tone="ok">Active</BarStatus>
@@ -257,13 +257,26 @@ export function DriftMonitorDrawer({
                   </Button>
                 )}
 
+                {pack.missingMonitor && !snapRunning && (
+                  <Button
+                    type="button"
+                    variant="solid"
+                    size="sm"
+                    disabled={!configured || busy}
+                    onClick={() => void setEnabled(true)}
+                    data-testid="drift-drawer-retry-monitor"
+                  >
+                    {busy ? "Trying…" : "Try again"}
+                  </Button>
+                )}
+
                 {pack.baseline && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     disabled={busy}
-                    onClick={() => void toggleEnabled()}
+                    onClick={() => void setEnabled(!pack.enabled)}
                     data-testid="drift-drawer-toggle"
                   >
                     {pack.enabled ? "Pause" : "Resume"}

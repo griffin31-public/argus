@@ -31,7 +31,7 @@ const def = listAutomations()[0]!;
 const req = (method: string, body: unknown, user = "alice") =>
   new Request("http://x", {
     method,
-    headers: { "content-type": "application/json", "x-argus-user": user },
+    headers: { "content-type": "application/json", "x-argus-user": user, "x-argus-role": "admin" },
     body: JSON.stringify(body),
   });
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });

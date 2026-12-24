@@ -6,7 +6,7 @@
  *   bun --no-env-file scripts/updater/image.ts pull <tag> <commit> <local name>
  *   bun --no-env-file scripts/updater/image.ts check <tag> <commit> <digest>
  */
-import type { Release } from "./host";
+import { Refused, type Release } from "./host";
 
 /**
  * Installed versions look for exactly this signer. Renaming the repository, the organization or
@@ -29,7 +29,7 @@ const PROXY_VARS = ["HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "htt
 const MINUTE = 60_000;
 
 /** Carries a message that is safe to show: never command output, which may hold local details. */
-export class ImageRefused extends Error {}
+export class ImageRefused extends Refused {}
 
 type Result = { ok: boolean; out: string; err: string };
 export type ImageDeps = {

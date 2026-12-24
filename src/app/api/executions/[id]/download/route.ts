@@ -2,6 +2,8 @@ import { executionsDao } from "@/db/dao/executions";
 import { fail } from "@/lib/api";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { executionRowsDao, storedPartOfRows } from "@/db/dao/execution-rows";
+import { jobsDao } from "@/db/dao/jobs";
+import { getDeclarativeEntry } from "@/services/reports/registry";
 import { executionToCsv, reportRowsCsv } from "@/lib/export";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +26,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (format === "csv") {
       const rows = executionRowsDao.allForExecution(id);
       // BOM: Excel reads the file as UTF-8 (names with accents, Hebrew) only with it.
-      const part = storedPartOfRows(execution, rows.length) ? `-first-${rows.length}-rows-only` : "";
+      const job = jobsDao.findById(execution.jobId);
+      const part = storedPartOfRows(execution, rows.length, job && getDeclarativeEntry(job.reportType)?.spec.query.rowLimit) ? `-first-${rows.length}-rows-only` : "";
       const csv = "\uFEFF" + (rows.length > 0 ? reportRowsCsv(rows) : executionToCsv(execution));
       return new Response(csv, {
         headers: {

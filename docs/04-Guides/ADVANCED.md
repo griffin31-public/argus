@@ -105,15 +105,15 @@ How the queue works across processes:
 
 ## Manual Microsoft 365 setup
 
-Use **Advanced settings** on **Settings → Integrations → Microsoft 365 Reporting** (or **Automation** / **AI Agents**) when Conditional Access blocks Microsoft Device Login or you prefer to register the Entra app yourself:
+Use **Advanced** on **Settings → Integrations → Microsoft 365 Reporting** (or **Automation**) when Conditional Access blocks Microsoft Device Login or you prefer to register the Entra app yourself:
 
 1. Enter your **Tenant ID** and **Client ID** (plus **Client Secret** if not using a certificate) and save. Credentials are encrypted in the vault.
 2. **Certificate (recommended):** generate a local X.509 certificate in Argus and download `.cer`, or upload your own. Register it on the Entra app using the Azure CLI or PowerShell snippet shown in the card.
-3. **Grant permissions:** click **Authorize** (declares and grants admin consent) or run the **One-time setup** script, then click **Re-validate** until all permissions show granted.
+3. **Grant permissions** (the **Permissions** row): click **Authorize** (declares and grants admin consent) or run the **One-time setup** script, then click **Re-validate** until all permissions show granted.
    - For the Automation app, scope mode defaults to **all catalog scopes on create** and **active-policy scopes on upgrade** (upgrades only add permissions and never remove existing ones).
-4. **Dedicated sender mailbox:** pick an existing Microsoft 365 mailbox or run the Exchange Online Shared Mailbox + RBAC-for-Applications PowerShell script (`argus@yourdomain.com`), verify it, then send a test email.
+4. **Sender mailbox** (the **Sender** row): pick an existing Microsoft 365 mailbox or run the Exchange Online Shared Mailbox + RBAC-for-Applications PowerShell script (`argus@yourdomain.com`), verify it, then send a test email.
 
-Reports are sent from the configured sender address (**Settings → General → From address**, otherwise the integration mailbox). **Test Connection** shows which sender address Argus will use.
+Reports are sent from the configured sender address (**Settings → General → From address**, otherwise the integration mailbox). The **Sender** row of the Reporting panel shows which address Argus will use.
 
 ---
 
@@ -171,12 +171,12 @@ Main variables (`ARGUS_MASTER_KEY`, `PORT`, `ARGUS_BIND`, `ARGUS_TLS_HOSTNAMES`,
 | Port 8100 in use | Set `PORT` in `.env`, or stop the other process. |
 | Credentials won't decrypt after a key change | Restore the original key file (`secrets/argus_master_key`) from your backup, or re-enter credentials in **Settings → Integrations**. |
 | Webhook or AI URL "is not allowed" | The target is on a private or link-local address. For an internal webhook receiver, add its host to `ARGUS_ALLOWED_PRIVATE_HOSTS`. |
-| Device Login blocked by Conditional Access | Use [Manual Microsoft 365 setup](#manual-microsoft-365-setup) under **Advanced settings**. |
+| Device Login blocked by Conditional Access | Use [Manual Microsoft 365 setup](#manual-microsoft-365-setup) under **Advanced**. |
 | `AADSTS50011` redirect mismatch on Authorize | Register the exact `<origin>/api/integrations/microsoft365/authorize/callback` (scheme, host, and port) on the Entra app. |
 | "Consent pending — can't read grants yet" | Normal before permissions are granted; click **Authorize** or run the **One-time setup** script. |
 | Permissions still missing after "Grant admin consent" | That button only consents already-declared permissions. Use **Authorize** or the **One-time setup** script, which declare them first. |
 | Auth fails (not permissions) | Check Tenant ID, Client ID, and Client Secret **Value** (not the secret ID) and expiry. |
-| Email not sending | Confirm the sender mailbox exists in Microsoft 365 and `Mail.Send` is granted. **Test Connection** shows the active sender address. |
+| Email not sending | Confirm the sender mailbox exists in Microsoft 365 and `Mail.Send` is granted. The **Sender** row of the Reporting panel shows the active address. |
 | Security or Conditional Access report returns 403 | `SecurityAlert.Read.All`, `Policy.Read.All`, or `CustomSecAttributeAuditLogs.Read.All` is not granted yet. Click **Authorize** once and **Re-validate**. |
 
 ---

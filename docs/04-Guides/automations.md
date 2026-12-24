@@ -18,8 +18,8 @@ Automations use a **separate, read-write Entra app** (`microsoft365-automation`,
 
 Open **Settings → Integrations** and find the **Microsoft 365 Automation** card:
 
-1. **Quick Setup** — sign in with a Microsoft device code. Argus registers the Entra app, provisions the Enterprise service principal, generates a self-signed X.509 certificate (private key never leaves Argus; encrypted in the SQLite vault), grants the Graph scopes the catalog needs, and verifies live certificate authentication.
-2. **Advanced** — save Tenant ID and Client ID manually, then upload a `.cer` certificate or enter a client secret. Grant Graph permissions and run **Test Connection**.
+1. **Set up Automation** — sign in with a Microsoft device code. Argus registers the Entra app, provisions the Enterprise service principal, generates a self-signed X.509 certificate (private key never leaves Argus; encrypted in the SQLite vault), grants the Graph scopes the catalog needs, and verifies live certificate authentication.
+2. **Advanced** — save Tenant ID and Client ID manually, then upload a `.cer` certificate or enter a client secret. Grant Graph permissions and run **Test connection**.
 3. Choose the scope mode: **all catalog scopes on create**, **active-policy scopes on upgrade**. A new app gets every scope the catalog needs; on upgrade Argus only adds to the app's existing permissions and never removes any (`src/services/graph/automation-provisioner.ts`, `defaultScopeMode`).
 4. Re-run the grant whenever a new automation or a new permission (for example `Group.Create`) is added — the card lists missing scopes. User writes use narrow scopes (`User.EnableDisableAccount.All`, `User.RevokeSessions.All`, `User.DeleteRestore.All`, `LicenseAssignment.ReadWrite.All`) instead of `User.ReadWrite.All`; an app set up before that change needs a re-grant.
 5. For least privilege, choose **active-policy scopes** on create as well: the app then holds only what your enabled policies use, and each new policy asks for its own scopes.
@@ -73,6 +73,8 @@ Report-only findings (for example stale Entra devices from Stale Intune & Entra 
 ## 5. Roll back
 
 In **Runs**, expand a run and click **Roll back** on an applied change. Argus replays the stored rollback request (re-enable a user, restore from the recycle bin, re-add or remove a group member, restore a policy state).
+
+Only one rollback of a change runs at a time; a second one is refused until it ends. If Microsoft Graph refuses the rollback, you can try again right away. If Argus stops in the middle, you can try again after about 30 seconds. The rollback run then says **interrupted**: check the change in Microsoft 365 first, because it may already be undone.
 
 Intune device retire and ownerless-group owner assignment have no rollback payload and cannot be undone — Enforce only applies them to targets a reviewed Audit run listed. Containment rollbacks re-enable the account but cannot undo revoked sessions or a compromise confirmation.
 

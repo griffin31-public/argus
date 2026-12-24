@@ -4,6 +4,7 @@ import { VaultError } from "@/lib/errors";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_BYTES = 12; // GCM standard nonce length
+const TAG_BYTES = 16; // a shorter tag would be easier to forge, so it is refused
 
 export interface Encrypted {
   value: string; // base64 ciphertext
@@ -23,10 +24,14 @@ function masterKey(): Buffer {
   return Buffer.from(hex, "hex"); // 32 bytes (validated as 64 hex chars by env schema)
 }
 
-/** Encrypt a UTF-8 string with a fresh random IV. */
-export function encrypt(plaintext: string): Encrypted {
+/**
+ * Encrypt a UTF-8 string with a fresh random IV. `context` is not stored: the
+ * same one must be passed to `decrypt`, so a value can't be used elsewhere.
+ */
+export function encrypt(plaintext: string, context?: string): Encrypted {
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv(ALGORITHM, masterKey(), iv);
+  if (context !== undefined) cipher.setAAD(Buffer.from(context, "utf8"));
   const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   return {
     value: ciphertext.toString("base64"),
@@ -35,10 +40,13 @@ export function encrypt(plaintext: string): Encrypted {
   };
 }
 
-/** Decrypt and verify. Throws VaultError on wrong key or tampered ciphertext/tag. */
-export function decrypt(enc: Encrypted): string {
+/** Decrypt and verify. Throws VaultError on wrong key, wrong context or tampered ciphertext/tag. */
+export function decrypt(enc: Encrypted, context?: string): string {
   try {
-    const decipher = createDecipheriv(ALGORITHM, masterKey(), Buffer.from(enc.iv, "base64"));
+    const decipher = createDecipheriv(ALGORITHM, masterKey(), Buffer.from(enc.iv, "base64"), {
+      authTagLength: TAG_BYTES,
+    });
+    if (context !== undefined) decipher.setAAD(Buffer.from(context, "utf8"));
     decipher.setAuthTag(Buffer.from(enc.tag, "base64"));
     const plaintext = Buffer.concat([
       decipher.update(Buffer.from(enc.value, "base64")),

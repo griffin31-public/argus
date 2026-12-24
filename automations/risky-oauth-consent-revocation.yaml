@@ -1,7 +1,7 @@
 id: risky-oauth-consent-revocation
 version: 1.1.0
 title: Unverified OAuth2 Phishing Consent Revocation
-summary: "Neutralizes illicit consent-phishing grants by revoking delegated oauth2PermissionGrants from unverified external publishers holding high-impact mail, files, or directory scopes, read-only ones included. App-only (application) permissions of such apps on Microsoft Graph and Exchange Online are reported for review, never removed. Grants or apps it cannot read are listed as not checked."
+summary: "Revokes risky delegated permissions held by apps from unverified outside publishers. Neutralizes illicit consent phishing by revoking oauth2PermissionGrants with high-impact mail, files, or directory scopes, read-only ones included. App-only (application) permissions of such apps on Microsoft Graph and Exchange Online are reported for review, never removed. Grants or apps it cannot read are listed as not checked."
 category: security
 riskLevel: medium
 service: Microsoft Entra ID

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BarStatus } from "@/components/ui/bar-status";
@@ -121,6 +122,7 @@ export function DriftClient({ initial }: { initial: DriftOverview }) {
 
   const visibleItems: HumanDriftItem[] = data.items.filter((i) => tab === "all" || i.status === tab);
   const selectedItem = selectedId ? data.items.find((i) => i.id === selectedId) ?? null : null;
+  const unmonitored = data.packs.filter((p) => p.missingMonitor);
   const hasBaseline = data.packs.some((p) => Boolean(p.baseline));
 
   return (
@@ -158,6 +160,14 @@ export function DriftClient({ initial }: { initial: DriftOverview }) {
         <p className="text-sm text-danger" role="alert">
           {error}
         </p>
+      )}
+
+      {unmonitored.length > 0 && (
+        <div role="alert" data-testid="drift-unmonitored" className="rounded-lg border border-danger/30 bg-surface px-4 py-3 text-sm text-fg-2">
+          <span className="font-medium text-danger">Microsoft isn&apos;t monitoring {unmonitored.map((p) => p.name).join(", ")}.</span>{" "}
+          Changes there may not show here.{" "}
+          <Link href="/jobs?tab=drift" className="text-primary-press underline">See why in Jobs</Link>
+        </div>
       )}
 
       {!data.configured ? (

@@ -133,7 +133,7 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `GET` | `/api/jobs/{id}/schedule-preview` | Next 5 run times. |
 | `POST` | `/api/jobs/{id}/snooze` | Pause scheduled fires for N hours/days (auto-resumes). |
 | `DELETE` | `/api/jobs/{id}/snooze` | Clear the snooze and resume immediately. |
-| `POST` | `/api/jobs/{id}/test-send` | Email a rendered sample of this job to yourself. |
+| `POST` | `/api/jobs/{id}/test-send` | Email a rendered sample of this job to `to`, or without it to the people of the alerts that cover the job. An invalid address is refused. |
 | `POST` | `/api/onboarding/starter-pack` | Idempotently create 4 recommended baseline jobs. |
 
 ### Run history & logs
@@ -142,7 +142,7 @@ Generated from the route files on `dev`. Roles follow the rules above.
 |---|---|---|
 | `GET` | `/api/alerts/incidents` | Recent failure-alert incidents and their notification attempts. |
 | `GET` | `/api/executions/{id}` | Execution details plus its logs. |
-| `GET` | `/api/executions/{id}/download` | Download the stored report as a rendered HTML file or every row the run found as CSV (Content-Disposition attachment). Text cells that start with `=`, `+`, `-` or `@` get a leading `'` so a spreadsheet doesn't run them; a run with no stored rows (nothing found, or past the retention window) downloads its `key,value` summary instead. Each job's 10 latest runs keep every row; older runs, and runs from before v0.9.2, keep their first 50, and the file name then ends in `-first-50-rows-only.csv`. |
+| `GET` | `/api/executions/{id}/download` | Download the stored report as a rendered HTML file or every row the run found as CSV (Content-Disposition attachment). Text cells that start with `=`, `+`, `-` or `@` get a leading `'` so a spreadsheet doesn't run them; a run with no stored rows (nothing found, or past the retention window) downloads its `key,value` summary instead. Each job's 10 latest runs keep every row; older runs, and runs from before v0.9.2, keep their first 50 (from before v0.9.2, a custom plugin's `rowLimit` if lower), and the file name then ends in `-first-50-rows-only.csv`. |
 | `GET` | `/api/executions/{id}/preview` | The generated HTML report (raw). |
 | `GET` | `/api/logs` | Report and automation logs merged newest first, keyset-paginated. |
 | `GET` | `/api/runs` | Report executions and automation runs merged newest first, keyset-paginated. |
@@ -199,7 +199,7 @@ Generated from the route files on `dev`. Roles follow the rules above.
 
 | Method | Path | What it does |
 |---|---|---|
-| `GET` | `/api/integrations` | All integrations with their webhook counts. |
+| `GET` | `/api/integrations` | All integrations with their webhook counts and whether each is set up. |
 | `GET` | `/api/integrations/{provider}/audit` | Recent privileged-action audit entries. |
 | `GET` | `/api/integrations/{provider}/authorize` | Build the delegated admin authorization URL (the "Authorize" button opens it in a popup) and stash a CSRF state cookie. |
 | `GET` | `/api/integrations/{provider}/authorize/callback` | The OAuth redirect target. |
@@ -231,8 +231,8 @@ Generated from the route files on `dev`. Roles follow the rules above.
 | `GET` | `/api/maintenance-windows/{id}` | Fetch a single maintenance window. |
 | `PUT` | `/api/maintenance-windows/{id}` | Update or toggle a maintenance window. |
 | `DELETE` | `/api/maintenance-windows/{id}` | Remove a maintenance window. |
-| `GET` | `/api/settings` | General settings and the app version. |
-| `PUT` | `/api/settings` | Save general settings. |
+| `GET` | `/api/settings` | General settings and the app version. Only an admin also gets the protected accounts. |
+| `PUT` | `/api/settings` | Save general settings. `400` if no known setting was sent. |
 | `GET` | `/api/settings/permissions` | Current mailbox permission status. |
 | `POST` | `/api/settings/permissions/remediate` | Re-validate after admin applied a fix. |
 | `GET` | `/api/vault` | Which credentials are stored (values are never returned). |

@@ -1,7 +1,7 @@
 # Argus Documentation
 
-> **Version:** 0.9.2
-> **Last updated:** 2026-12-23
+> **Version:** 0.9.3
+> **Last updated:** 2026-12-24
 
 ---
 
@@ -16,7 +16,6 @@ Start here to install Argus, connect Microsoft 365, and run your first reports.
 | [Backups & Retention](./04-Guides/BACKUPS.md) | Daily snapshots, S3/Azure off-server copy, restore, and history retention |
 | [Report Catalog](./04-Guides/report-catalog.md) | All built-in reports, what they answer, and required permissions |
 | [Automations](./04-Guides/automations.md) | Automation catalog, Audit vs Enforce, safety guards, and rollback |
-| [AI Investigations](./04-Guides/ai-investigations.md) | Optional read-only AI agents, model providers, and proposals |
 | [Advanced Operations](./04-Guides/ADVANCED.md) | Manual install, custom HTTPS certs, separate worker container, all settings, troubleshooting |
 
 ---

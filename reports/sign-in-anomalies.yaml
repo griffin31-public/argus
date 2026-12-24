@@ -1,7 +1,7 @@
 id: sign-in-anomalies
 version: 1.1.0
 title: Daily Interactive Sign-in Failures and Legacy Clients
-summary: Interactive sign-ins over the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.
+summary: "Failed interactive sign-ins, and sign-ins from legacy clients, from the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added."
 category: identity
 service: Microsoft Entra ID
 icon: entra

@@ -35,6 +35,9 @@
 ## Vault
 
 - AES-256-GCM, a fresh 12-byte IV and a 16-byte auth tag per value.
+- Each value is bound to its key name, so a value copied to another row doesn't open. Values saved
+  by v0.9.2 or older have no binding: Argus still reads them, never shows any part of them, and
+  rewrites them all at once right after the next successful daily backup.
 - Holds Entra app secrets and private keys (per app), AI provider API keys, remote-backup
   credentials and the TLS key.
 - The API never returns a value; settings pages show only whether a credential is set.
@@ -49,7 +52,7 @@
 | Reporting | the read scopes of the 20 reports, plus `Mail.Send` | read-only except `Mail.Send` (Argus never writes Entra groups for email); also holds the Drift Monitoring scopes when drift runs on it |
 | Automation | the read and write scopes of the 18 automations | used only by automation runs; a new app gets every catalog scope, an upgrade adds the active policies' scopes |
 | AI Agents | read scopes only | a scope that writes (`ReadWrite`, `Send`, `Manage`) is never requested |
-| Drift Monitoring | `ConfigurationMonitoring.ReadWrite.All`, the read scopes of the drift packs, `AuditLog.Read.All` | runs on the Reporting app by default, or on its own app (Settings → Integrations → Drift Monitoring → "Run drift on"); the one write scope manages Microsoft's configuration monitors and snapshots, never a tenant setting. Microsoft's UTCM service principal (`03b07b79-…`) gets read-only scopes to take the snapshots |
+| Drift Monitoring | `ConfigurationMonitoring.ReadWrite.All`, the read scopes of the drift packs, `AuditLog.Read.All` | runs on the Reporting app when it is turned on during the first setup, or on its own app (Settings → Integrations → Drift Monitoring); the one write scope manages Microsoft's configuration monitors and snapshots, never a tenant setting. Microsoft's UTCM service principal (`03b07b79-…`) gets read-only scopes to take the snapshots. The Purview retention pack also needs Compliance Administrator on that principal: an admin gives it from the pack in the Catalog, after a warning, and it never comes with setup or an app update. The grant is in the audit log, and that entry is kept for good |
 
 All of them authenticate app-only (client credentials) with a certificate (`RS256` client assertion)
 or a client secret; tokens are cached in memory per app. The exact list for each app is on its
@@ -143,7 +146,9 @@ always dropped); sign-ins, failures, setup and password changes are written to t
   same username. The machine key has no session and is not affected.
 
 Anonymous API calls get `401 UnauthorizedError`; pages redirect to `/login?next=…`
-(same-site paths only).
+(same-site paths only). An API route that checks the role itself (`requestRole()` in
+`src/services/auth/identity.ts`) also answers `401` when a request has no known role.
+Only with `ARGUS_AUTH_MODE=off` does a request without a role act as admin.
 
 Both keys are derived from `ARGUS_MASTER_KEY` with HMAC-SHA256 under separate labels
 (`src/lib/auth/access.ts`), so the gate adds no secret to `.env`:

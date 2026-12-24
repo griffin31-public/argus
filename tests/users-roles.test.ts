@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeAll, afterAll, beforeEach } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import path, { join } from "node:path";
 import { NextRequest } from "next/server";
 
 const MASTER = "a".repeat(64);
@@ -21,6 +21,14 @@ const accounts = await import("../src/services/auth/accounts");
 const { requireRole } = await import("../src/services/auth/identity");
 const { proxy } = await import("../src/proxy");
 const usersRoute = await import("../src/app/api/users/route");
+const settingsRoute = await import("../src/app/api/settings/route");
+const meRoute = await import("../src/app/api/auth/me/route");
+const alertsRoute = await import("../src/app/api/alerts/route");
+const alertRoute = await import("../src/app/api/alerts/[id]/route");
+const updateRoute = await import("../src/app/api/system/update/route");
+const integrationsRoute = await import("../src/app/api/integrations/route");
+const { settingsDao } = await import("../src/db/dao/settings");
+const { vaultService } = await import("../src/services/vault/vault");
 const { formatEvent } = await import("../src/db/dao/activity-logs");
 
 beforeAll(() => runMigrations());
@@ -68,6 +76,50 @@ describe("role policy table", () => {
     expect(hasRole("admin", "viewer")).toBe(true);
     expect(hasRole("admin", "admin")).toBe(true);
     expect(hasRole("viewer", "admin")).toBe(false);
+  });
+});
+
+describe("what a viewer can read", () => {
+  /** The route's answer when the request goes through the proxy as `user`. */
+  async function readAs(user: string, path: string, route: { GET: (req: Request) => Promise<Response> }) {
+    const passed = await asUser(user, path);
+    expect(passed.headers.get("x-middleware-next")).toBe("1");
+    const role = passed.headers.get("x-middleware-request-x-argus-role") ?? "";
+    return (await route.GET(new Request(`http://localhost${path}`, { headers: { "x-argus-role": role } }))).json();
+  }
+
+  test("the protected accounts are only in an admin's settings", async () => {
+    await local("vera", "viewer");
+    await local("ada", "admin");
+    settingsDao.update({ timezone: "Europe/London", protectedPrincipals: [{ kind: "user", value: "bg@contoso.com", breakGlass: true }], protectedMode: "skip" });
+
+    const viewer = await readAs("vera", "/api/settings", settingsRoute);
+    expect(viewer.data.timezone).toBe("Europe/London");
+    expect(viewer.data).not.toHaveProperty("protectedPrincipals");
+    expect(viewer.data).not.toHaveProperty("protectedMode");
+    expect(JSON.stringify(viewer)).not.toContain("bg@contoso.com");
+
+    const admin = await readAs("ada", "/api/settings", settingsRoute);
+    expect(admin.data.protectedPrincipals).toEqual([{ kind: "user", value: "bg@contoso.com", breakGlass: true }]);
+    expect(admin.data.protectedMode).toBe("skip");
+
+    settingsDao.update({ protectedPrincipals: [], protectedMode: "report" });
+  });
+
+  test("integrations say whether each one is set up, without the credentials", async () => {
+    await local("vera", "viewer");
+    const configured = async () => {
+      const body = await readAs("vera", "/api/integrations", integrationsRoute as never);
+      expect(JSON.stringify(body)).not.toContain("s3cret-value");
+      return Object.fromEntries((body.data as { provider: string; configured: boolean }[]).map((i) => [i.provider, i.configured]));
+    };
+    expect(await configured()).toMatchObject({ microsoft365: false, "microsoft365-automation": false, "microsoft365-drift": false });
+
+    const id = "11111111-2222-3333-4444-555555555555";
+    for (const [k, v] of Object.entries({ tenantId: id, clientId: id, mailbox: "argus@contoso.com", clientSecret: "s3cret-value" })) vaultService.set(k, v);
+    expect(await configured()).toMatchObject({ microsoft365: true, "microsoft365-automation": false });
+    for (const [k, v] of Object.entries({ auto_clientId: id, auto_clientSecret: "s3cret-value" })) vaultService.set(k, v);
+    expect(await configured()).toMatchObject({ microsoft365: true, "microsoft365-automation": true });
   });
 });
 
@@ -252,6 +304,60 @@ describe("requireRole (Enforce guard)", () => {
   test("viewers can't enforce, admins can", () => {
     expect(() => requireRole(req("viewer"), "admin", "switch an automation to Enforce")).toThrow(/Only Admins/);
     expect(() => requireRole(req("admin"), "admin", "x")).not.toThrow();
+  });
+});
+
+describe("a request without a known role", () => {
+  const ctx = { params: Promise.resolve({ id: "missing" }) };
+  /** Every route that reads the role itself. */
+  const routes: [string, (req: Request) => Promise<Response>][] = [
+    ["GET /api/auth/me", (r) => meRoute.GET(r)],
+    ["GET /api/settings", (r) => settingsRoute.GET(r)],
+    ["GET /api/alerts", (r) => alertsRoute.GET(r)],
+    ["GET /api/alerts/:id", (r) => alertRoute.GET(r, ctx)],
+    ["GET /api/system/update", (r) => updateRoute.GET(r)],
+    ["GET /api/system/update?log=1", (r) => updateRoute.GET(new Request(`${r.url}?log=1`, r))],
+    ["POST /api/system/update", (r) => updateRoute.POST(new Request(r, { method: "POST", body: "{}" }))],
+  ];
+  const withRole = (role?: string) => new Request("http://localhost/x", { headers: role === undefined ? {} : { "x-argus-role": role } });
+  const signInOff = async (run: () => Promise<void> | void) => {
+    process.env.ARGUS_AUTH_MODE = "off";
+    try {
+      await run();
+    } finally {
+      delete process.env.ARGUS_AUTH_MODE;
+    }
+  };
+
+  test.each(routes)("%s refuses it", async (_name, call) => {
+    for (const role of [undefined, "", "Admin", "owner", "constructor"]) {
+      const res = await call(withRole(role));
+      expect(res.status).toBe(401);
+      expect((await res.json()).error.code).toBe("UnauthorizedError");
+    }
+  });
+
+  test.each(routes)("%s accepts it when sign-in is turned off", async (_name, call) => {
+    await signInOff(async () => {
+      expect([401, 403]).not.toContain((await call(withRole())).status);
+    });
+  });
+
+  test("the Enforce guard refuses it, unless sign-in is turned off", async () => {
+    expect(() => requireRole(withRole(), "admin", "x")).toThrow("Sign in to Argus");
+    expect(() => requireRole(withRole("owner"), "admin", "x")).toThrow("Sign in to Argus");
+    await signInOff(() => {
+      expect(() => requireRole(withRole(), "admin", "x")).not.toThrow();
+      // A role that is there still counts, and an unknown one is still refused.
+      expect(() => requireRole(withRole("viewer"), "admin", "x")).toThrow(/Only Admins/);
+      expect(() => requireRole(withRole("owner"), "admin", "x")).toThrow("Sign in to Argus");
+    });
+  });
+
+  test("routes read the role only through requestRole, which never guesses", () => {
+    const api = path.join(import.meta.dir, "../src/app/api");
+    const direct = [...new Bun.Glob("**/*.ts").scanSync(api)].filter((f) => /ROLE_HEADER|x-argus-role/.test(readFileSync(path.join(api, f), "utf8")));
+    expect(direct).toEqual([]);
   });
 });
 

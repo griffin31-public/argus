@@ -61,3 +61,8 @@ export function dedicatedConsentMessage(query: Record<string, string | string[] 
   }
   return null;
 }
+
+/** "22 Dec 2028": the one date format of the integration and drift pack panels. */
+export function formatDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}

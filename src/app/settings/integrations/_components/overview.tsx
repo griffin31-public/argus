@@ -7,18 +7,16 @@ import Link from "next/link";
 import { Button, Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 import { SidePanel } from "@/components/ui/side-panel";
+import { ROLE_LABEL } from "@/lib/auth/roles";
+import { useCurrentUser } from "@/lib/use-current-user";
 import { dedicatedConsentMessage, integrationPanelHref, integrationStatus, INTEGRATIONS_SETTINGS, M365_INTEGRATIONS, type IntegrationHealth } from "@/lib/integration-settings";
 import { IntegrationStatusBadge } from "./integration-layout";
 import { ReportingIntegration } from "./reporting-integration";
 import { DedicatedIntegration } from "./dedicated-integration";
 
-interface VaultStatus {
-  configured: boolean;
-  apps?: Record<string, { configured: boolean }>;
-}
-
 interface RegistryRow {
   provider: string;
+  configured: boolean;
   status: IntegrationHealth;
   config?: {
     provisionedWithReporting?: boolean;
@@ -47,36 +45,43 @@ const DEDICATED_VARIANTS = {
 /** One integration in the side panel (owner decision: integrations never get their own page). */
 function IntegrationPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const params = useSearchParams();
+  const me = useCurrentUser();
   const integration = M365_INTEGRATIONS.find((i) => i.id === id);
-  if (!integration) return null;
+  if (!integration || !me) return null;
   const query = Object.fromEntries(params.entries());
-  return (
-    <SidePanel
-      title={integration.title}
-      subtitle={integration.id === "reporting" ? "Required · read-only Graph app" : "Optional · its own Entra app"}
-      icon={<IconMicrosoft365 className="h-5 w-5 shrink-0" />}
-      onClose={onClose}
-      testId={`${integration.id}-integration-detail`}
-      wide
-    >
-      {integration.id === "reporting" ? (
-        <ReportingIntegration showConsent={Boolean(query.authorized || query.admin_consent || query.error)} />
-      ) : (
-        <DedicatedIntegration variant={DEDICATED_VARIANTS[integration.id]} consent={dedicatedConsentMessage(query)} />
-      )}
-    </SidePanel>
+  const shell = {
+    title: integration.title,
+    subtitle: integration.id === "reporting" ? "Required · read-only Graph app" : "Optional · its own Entra app",
+    icon: <IconMicrosoft365 className="h-5 w-5 shrink-0" />,
+    onClose,
+    testId: `${integration.id}-integration-detail`,
+  };
+  if (me.role !== "admin") {
+    return (
+      <SidePanel {...shell} wide>
+        <p className="text-sm text-fg-muted" data-testid="integration-not-admin">
+          Only admins can set up or change an integration. Your role is <span className="font-medium text-fg">{ROLE_LABEL[me.role]}</span>.
+        </p>
+      </SidePanel>
+    );
+  }
+  return integration.id === "reporting" ? (
+    <ReportingIntegration shell={shell} showConsent={Boolean(query.authorized || query.admin_consent || query.error)} />
+  ) : (
+    <DedicatedIntegration shell={shell} variant={DEDICATED_VARIANTS[integration.id]} consent={dedicatedConsentMessage(query)} />
   );
 }
 
 export function IntegrationOverview() {
   const router = useRouter();
   const open = useSearchParams().get("open");
-  const [data, setData] = useState<{ vault: VaultStatus; rows: RegistryRow[] } | null>(null);
+  const isAdmin = useCurrentUser()?.role === "admin";
+  const [data, setData] = useState<RegistryRow[] | null>(null);
   const [error, setError] = useState(false);
   const refresh = useCallback(() =>
-    Promise.all([load<VaultStatus>("/api/vault"), load<RegistryRow[]>("/api/integrations")]).then(
-      ([vault, rows]) => {
-        setData({ vault, rows });
+    load<RegistryRow[]>("/api/integrations").then(
+      (rows) => {
+        setData(rows);
         setError(false);
       },
       () => setError(true),
@@ -96,7 +101,7 @@ export function IntegrationOverview() {
 
   return (
     <div className="space-y-5" data-testid="integrations-panel">
-      <p className="text-sm text-fg-muted">How Argus connects to Microsoft 365. Each app has its own permissions; click one to set it up or change it.</p>
+      <p className="text-sm text-fg-muted">How Argus connects to Microsoft 365. Each app has its own permissions{isAdmin ? "; click one to set it up or change it" : ""}.</p>
       {error && <div className="flex flex-wrap items-center gap-3" role="alert">
         <p className="text-sm text-danger">Could not load integration status.</p>
         <Button variant="outline" size="sm" onClick={() => { setError(false); void refresh(); }}>Retry</Button>
@@ -105,12 +110,13 @@ export function IntegrationOverview() {
         <h2 className="text-lg font-semibold tracking-tight text-fg">Microsoft 365</h2>
         <div className="divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-sm">
           {(() => {
-            const driftRow = data?.rows.find((row) => row.provider === "microsoft365-drift");
+            const driftRow = data?.find((row) => row.provider === "microsoft365-drift");
             const driftOnReporting = Boolean(driftRow?.config?.provisionedWithReporting);
-            return M365_INTEGRATIONS.filter((integration) => !(integration.id === "drift" && driftOnReporting)).map((integration) => {
-              const configured = integration.id === "reporting" ? Boolean(data?.vault.configured)
-                : Boolean(data?.vault.apps?.[integration.provider]?.configured);
-              const health = data?.rows.find((row) => row.provider === integration.provider)?.status ?? "disconnected";
+            // AI Agents has no row. Its panel still opens by link, for installs that turned AI on before v0.7.0.
+            return M365_INTEGRATIONS.filter((integration) => integration.id !== "ai-agents" && !(integration.id === "drift" && driftOnReporting)).map((integration) => {
+              const row = data?.find((r) => r.provider === integration.provider);
+              const configured = Boolean(row?.configured);
+              const health = row?.status ?? "disconnected";
               const { action } = integrationStatus(configured, health);
               const needText = integration.id === "reporting"
                 ? (driftOnReporting ? "Required · Includes security drift watch" : "Required")
@@ -127,12 +133,17 @@ export function IntegrationOverview() {
                 </span>
               );
               const rowCls = "flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-sm";
-              // AI is not in the first release: not clickable, same note as Settings → AI.
-              if (integration.id === "ai-agents") {
+              const badge = (
+                <span className="min-w-0 flex-1">
+                  {data && !error ? <IntegrationStatusBadge configured={configured} health={health} /> : !error && <Skeleton className="h-5 w-24" />}
+                </span>
+              );
+              // Only an admin can open the setup panel; a viewer reads the status here.
+              if (!isAdmin) {
                 return (
-                  <div key={integration.id} className={cn(rowCls, "opacity-70")} data-testid={`${integration.id}-integration-overview`}>
+                  <div key={integration.id} className={rowCls} data-testid={`${integration.id}-integration-overview`}>
                     {name}
-                    <span className="min-w-0 flex-1 text-fg-muted" data-testid="ai-agents-coming-soon">Coming soon</span>
+                    {badge}
                   </div>
                 );
               }
@@ -145,9 +156,7 @@ export function IntegrationOverview() {
                   className={cn(rowCls, "transition-colors hover:bg-bg-subtle/70")}
                 >
                   {name}
-                  <span className="min-w-0 flex-1">
-                    {data && !error ? <IntegrationStatusBadge configured={configured} health={health} /> : !error && <Skeleton className="h-5 w-24" />}
-                  </span>
+                  {badge}
                   <span className="text-sm text-fg-muted">{action}</span>
                   <span aria-hidden className="text-fg-muted">›</span>
                 </Link>

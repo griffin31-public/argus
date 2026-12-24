@@ -26,6 +26,17 @@ function interruptEnforce(item: RunQueueItem, endedAt: string): boolean {
   return true;
 }
 
+const INTERRUPTED_ROLLBACK = "Argus stopped during this rollback. The change may already be undone: check it in Microsoft 365 before you roll it back again.";
+
+/** Close the run of a rollback whose process stopped, so the action can be rolled back again. */
+function interruptRollback(item: RunQueueItem, endedAt: string): boolean {
+  if (item.kind !== "automation" || !item.resultId) return false;
+  return changesOf(getRawDb().query(
+    `UPDATE automation_runs SET status = 'interrupted', ended_at = ?2, error_message = ?3
+      WHERE id = ?1 AND ended_at IS NULL AND mode = 'rollback'`,
+  ).run(item.resultId, endedAt, INTERRUPTED_ROLLBACK)) > 0;
+}
+
 const iso = (d: Date) => d.toISOString();
 /** bun:sqlite returns `{ changes }` from run(); Drizzle's types say void. */
 const changesOf = (res: unknown) => (res as { changes?: number } | undefined)?.changes ?? 0;
@@ -197,6 +208,51 @@ export const runQueueDao = {
   },
 
   /**
+   * Hold one automation action while its rollback runs. The row starts as running, so
+   * no worker picks it up; the unique index on live targets makes the hold exclusive
+   * across processes. `start` checks the action and creates the rollback run under the
+   * same write lock. Null when another rollback of this action holds a live lease; a
+   * lease that ran out (its process stopped) is taken over.
+   */
+  claimRollback<T extends { id: string }>(
+    actionId: string,
+    owner: string,
+    leaseMs: number,
+    start: () => T,
+    now: Date = new Date(),
+  ): { queueId: string; run: T } | null {
+    const nowIso = iso(now);
+    return getRawDb().transaction(() => {
+      const active = this.activeFor("automation", actionId);
+      if (active) {
+        if (active.leaseExpiresAt && active.leaseExpiresAt > nowIso) return null;
+        getDb().update(runQueue)
+          .set({ status: "failed", finishedAt: nowIso, leaseOwner: null, leaseExpiresAt: null, lastError: INTERRUPTED_ROLLBACK })
+          .where(eq(runQueue.id, active.id)).run();
+        interruptRollback(active, nowIso);
+      }
+      const run = start();
+      const queueId = crypto.randomUUID();
+      getDb().insert(runQueue).values({
+        id: queueId,
+        kind: "automation",
+        targetId: actionId,
+        payload: { trigger: "rollback" },
+        status: "running",
+        attempts: 1,
+        maxAttempts: 1,
+        availableAt: nowIso,
+        leaseOwner: owner,
+        leaseExpiresAt: iso(new Date(now.getTime() + leaseMs)),
+        resultId: run.id,
+        createdAt: nowIso,
+        startedAt: nowIso,
+      }).run();
+      return { queueId, run };
+    }).immediate();
+  },
+
+  /**
    * Extend the leases this worker still holds (`held`: row id → attempt it
    * claimed). Returns how many were renewed; a row that was lost and re-claimed
    * meanwhile is not touched.
@@ -342,6 +398,7 @@ export const runQueueDao = {
           .all(nowIso) as Record<string, unknown>[]
       ).map(fromRaw);
       for (const item of failed) {
+        if (interruptRollback(item, nowIso)) continue;
         if (!interruptEnforce(item, nowIso)) continue;
         db.query("UPDATE run_queue SET last_error = ?2, error_code = 'ConflictError' WHERE id = ?1")
           .run(item.id, INTERRUPTED_ENFORCE);

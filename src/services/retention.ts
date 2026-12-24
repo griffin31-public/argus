@@ -13,8 +13,8 @@ import { executionRowsDao } from "@/db/dao/execution-rows";
  * Never deleted, whatever their age:
  *  - runs that have not finished (no ended_at): reconciliation owns those;
  *  - the newest execution of each job: alerting and row diffs compare against it;
- *  - automation runs with an unconfirmed change to reconcile or an applied
- *    change that can still be rolled back;
+ *  - automation runs with an unconfirmed change to reconcile, or an applied or
+ *    partly applied change that can still be rolled back;
  *  - AI investigation runs with a proposal still waiting for an admin.
  */
 
@@ -79,7 +79,9 @@ export function pruneHistory(retentionDays: number, now: Date = new Date()): Ret
             SELECT 1 FROM automation_actions a
              WHERE a.run_id = automation_runs.id
                AND (a.status = 'unconfirmed' OR
-                    (a.status = 'applied' AND a.rollback_payload IS NOT NULL AND a.rollback_payload != 'null'))
+                    -- The second case is isPartiallyApplied() in automations/types.ts.
+                    ((a.status = 'applied' OR (a.status = 'failed' AND json_extract(a.after_state, '$.partial') = 1))
+                     AND a.rollback_payload IS NOT NULL AND a.rollback_payload != 'null'))
           )`,
       cutoff,
     ),
@@ -92,7 +94,11 @@ export function pruneHistory(retentionDays: number, now: Date = new Date()): Ret
           )`,
       cutoff,
     ),
-    audit: run(`DELETE FROM audit WHERE created_at < ?1`, auditCutoff),
+    // Kept for good: the only record that an app holds an extra role (utcmRoleGivenAt).
+    audit: run(
+      `DELETE FROM audit WHERE created_at < ?1 AND action NOT IN ('drift_role_grant', 'drift_one_click_deploy', 'drift_cert_upgrade')`,
+      auditCutoff,
+    ),
     mailSends: run(`DELETE FROM mail_sends WHERE created_at < ?1 AND execution_id IS NULL`, cutoff),
     // Queue rows are only bookkeeping; a week is plenty to debug a retry.
     runQueue: run(

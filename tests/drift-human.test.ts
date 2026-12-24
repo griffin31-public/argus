@@ -181,6 +181,12 @@ describe("summarizeWatchedGroups and groupBaselineResources", () => {
   });
 });
 
+test("the retention pack says it watches retention policies only", () => {
+  const pack = loadDriftPacks().entries.find((e) => e.pack.id === "purview-retention")!.pack;
+  expect(pack.watch.map((w) => ("tcm" in w ? w.tcm : w.check))).toEqual(["microsoft.securityandcompliance.retentioncompliancepolicy"]);
+  expect(summarizeWatchedGroups(pack, null).groups.map((g) => g.title)).toEqual(["Retention policies"]);
+});
+
 describe("explainDriftFailure", () => {
   test("classifies missing license, missing scopes, unsupported types, workload roles, and generic fallback", () => {
     const lic = explainDriftFailure({

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ $PWD == /var/lib/argus-qa && $(hostname) == colima-argus-qa-* && $(id -u) == 1000 ]]
-for host in api.github.com github.com; do
+for host in api.github.com github.com ghcr.io; do
   [[ $(getent ahostsv4 "$host" | awk '{print $1}' | sort -u) == 127.0.0.1 ]]
 done
 umask 022
@@ -11,6 +11,19 @@ export NODE_EXTRA_CA_CERTS="$lab/cert.pem" GIT_SSL_CAINFO="$lab/cert.pem" GIT_TE
 export GIT_AUTHOR_NAME=Qualification GIT_AUTHOR_EMAIL=qa@example.invalid
 export GIT_COMMITTER_NAME=$GIT_AUTHOR_NAME GIT_COMMITTER_EMAIL=$GIT_AUTHOR_EMAIL
 mirror=$lab/griffin31-public/argus.git
+# What release.yml builds for a tag, for the guest's registry. Nobody signs it yet.
+build_release() {
+  local tag=$1 sha=$2 context
+  context=$(mktemp -d)
+  git archive "$sha" | tar -xf - -C "$context"
+  docker build -q --provenance=false -t "qa-release:$tag" -f "$context/container/Dockerfile" \
+    --build-arg "ARGUS_VERSION=$tag" --build-arg "ARGUS_COMMIT=$sha" \
+    --build-arg "ARGUS_COMMIT_DATE=$(git log -1 --format=%cI "$sha")" --build-arg ARGUS_BRANCH=HEAD "$context" >/dev/null
+  docker save "qa-release:$tag" | python3 "$lab/registry.py" add "$tag"
+  docker image rm "qa-release:$tag" >/dev/null
+  rm -rf "$context"
+}
+sign() { echo "$1 $2" > "$lab/registry/signed/$(cut -d: -f2 "$lab/registry/tags/$1")"; }
 git clone -q --bare source.bundle "$mirror"
 git clone -q source.bundle candidate
 cd candidate
@@ -39,6 +52,23 @@ bash tests/qualification/umask.sh "$candidate"
 # Transfer only inside this VM. The mirror initially advertises the source releases.
 git --git-dir="$mirror" fetch -q "$PWD" "$candidate"
 git --git-dir="$mirror" update-ref "refs/tags/$target" "$candidate" ""
+git update-ref "refs/tags/$target" "$candidate" ""
+bun run --silent scripts/release-file.ts "$target" > "$lab/$target.json"
+build_release "$target" "$candidate"
+for tag in "$@"; do
+  if git cat-file -e "$tag:scripts/release-file.ts" 2>/dev/null; then
+    bun run --silent scripts/release-file.ts "$tag" > "$lab/$tag.json"
+  fi
+  git cat-file -e "$tag:scripts/updater/image.ts" 2>/dev/null || continue
+  if [[ ! -e $lab/registry/tags/$tag ]]; then
+    build_release "$tag" "$(git rev-parse "$tag^{commit}")"
+    sign "$tag" "$(git rev-parse "$tag^{commit}")"
+  # The stand-in has no part in this one: cosign itself refuses a published image for another commit.
+  elif answer=$(bun --no-env-file scripts/updater/image.ts check "$tag" "$candidate" "$(cat "$lab/registry/tags/$tag")" 2>&1) ||
+    [[ $answer != *"isn't signed by the Argus release"* ]]; then
+    echo "cosign didn't refuse $tag for another commit: $answer"; exit 1
+  fi
+done
 cd "$lab"
 docker run -d --name argus --network none oven/bun:1.4.5 tail -f /dev/null >/dev/null
 port=18100

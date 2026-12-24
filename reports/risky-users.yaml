@@ -1,7 +1,7 @@
 id: risky-users
 version: 1.2.0
 title: Risky Users Report
-summary: "Non-deleted users currently marked at risk or confirmed compromised in Microsoft Entra ID Protection, riskiest first, with why Entra last changed their risk, when, and the fix for their state: contain confirmed-compromised accounts, and give at-risk users a secure password reset and revoke their sessions."
+summary: "Users currently marked at risk or confirmed compromised in Microsoft Entra ID Protection, riskiest first. Deleted users are left out. Each row says why Entra last changed the risk, when, and the fix for the user's state: contain confirmed-compromised accounts, and give at-risk users a secure password reset and revoke their sessions."
 category: identity
 service: Microsoft Entra ID
 icon: entra

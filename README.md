@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/argus-tour.gif" alt="A tour of Argus: the dashboard, jobs and the edit panel, the catalog, a report run, activity and settings" width="100%" />
+  <img src="docs/assets/argus-tour.gif" alt="A tour of Argus: the dashboard, a job's settings, a security setting that drifted and who changed it, the catalog, the Microsoft 365 connections, and the result of a report run" width="100%" />
 </p>
 
 ## What Argus does
@@ -51,7 +51,7 @@ Argus listens on this machine only. To reach it from other machines, pick the fi
 
 Update from the portal with **Update now**, or run `./install.sh update` on the server. Both work only between the versions listed in [release/upgrade-paths.json](release/upgrade-paths.json). From any other version, or a custom layout, use the [manual bridge](INSTALL.md#manual-bridge). To check an installation first, run `./install.sh doctor`.
 
-**Updating to v0.9.2:** the Reporting app asks for one new read-only permission, `Policy.Read.All`. After the update, open **Settings → Integrations → Microsoft 365** and approve it once. Until then, only the report "Conditional Access policies that aren't enforced" fails.
+**Updating from v0.9.1 or v0.9.0:** since v0.9.2, the Reporting app asks for one more read-only permission, `Policy.Read.All`. After the update, open **Settings → Integrations → Microsoft 365** and approve it once. Until then, only the report "Conditional Access policies that aren't enforced" fails.
 
 See the [latest release](https://github.com/griffin31-public/argus/releases/latest) and the [changelog](CHANGELOG.md) for what changed.
 
@@ -69,7 +69,6 @@ See the [latest release](https://github.com/griffin31-public/argus/releases/late
 **Automations and Drift**
 - 18 automations with Audit, Enforce and Roll back, per-run safety limits and protected accounts. [Guide](docs/04-Guides/automations.md)
 - Drift packs for identity, Exchange, Intune, Teams and Purview: approve today's settings as the baseline, then review each change.
-- Coming soon: AI investigations, read-only agents that propose fixes for an admin to approve.
 
 **Running it**
 - Guided Microsoft 365 setup: one Global Administrator sign-in, and Argus registers its own Entra app and certificate.

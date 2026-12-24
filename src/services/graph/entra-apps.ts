@@ -67,6 +67,9 @@ export const DRIFT_APP: EntraAppProfile = {
   grantStepLabel: "Grant configuration monitoring and read permissions",
 };
 
+/** An admin gave Microsoft's monitoring service an extra role from a drift pack. */
+export const ROLE_GRANT_AUDIT_ACTION = "drift_role_grant";
+
 /** Vault key names of one app. */
 export function appVaultKeys(p: Pick<EntraAppProfile, "vaultPrefix">) {
   const k = (s: string) => `${p.vaultPrefix}${s}`;

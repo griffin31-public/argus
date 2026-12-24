@@ -1,31 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { GUID_RE } from "@/lib/validation";
-import { ConnectionPanel } from "./integration-layout";
-import { useToast } from "@/components/ui/toast";
+import { AppRows, ExtraRoleRows, IntegrationStatusBadge, isExpired, PanelCard, PanelRow, UpdateAppPanel, type ExtraRole, type IntegrationShell } from "./integration-layout";
 import { tier0Permissions } from "@/lib/tier0-permissions";
-import {
-  IconEye,
-  IconEyeOff,
-} from "@/components/icons";
-import {
-  Button,
-  Card,
-  CardContent,
-  Input,
-  Label,
-  LinkButton,
-  Select,
-} from "@/components/ui/primitives";
+import { IconEye, IconEyeOff } from "@/components/icons";
+import { Button, Input, Label, LinkButton, Select } from "@/components/ui/primitives";
 import { SetupScriptButton } from "./setup-script-panel";
-import { PanelButton } from "@/components/ui/panel-button";
-import { authorizeWindow, openAuthorizeWindow } from "@/lib/authorize-popup";
+import { PanelActions, SidePanel } from "@/components/ui/side-panel";
+import { DeployProgress, useDeploySession } from "@/components/deploy-progress";
 import { GraphPermissionsTable } from "@/components/graph-permissions-table";
 import { HighRiskNote } from "@/components/high-risk";
 import { AGENTS_APP, AUTOMATION_APP, DRIFT_APP } from "@/services/graph/entra-apps";
-import { REPORTING_SETTINGS } from "@/lib/integration-settings";
+import { formatDay, REPORTING_SETTINGS } from "@/lib/integration-settings";
 
 /** Automation, AI Agents and Drift Monitoring share the controls for their dedicated Entra apps. */
 const VARIANTS = {
@@ -35,10 +23,14 @@ const VARIANTS = {
     tid: "automation",
     name: "Automation",
     appName: AUTOMATION_APP.defaultAppName,
+    intro: "Automations use this app to make changes in your tenant. A change is made only by an automation that you set to Enforce.",
+    can: "Read and change only what the automations need",
+    cannot: "Change anything while an automation is in Audit",
+    // What an admin loses while the connection is broken.
+    broken: "automations can’t run",
+    incomplete: "some automations may fail",
     workspaceHref: "/dashboard",
-    workspaceLabel: "Open Dashboard →",
-    doneLabel: "Configure Automations →",
-    scopeNote: null,
+    workspaceLabel: "Open Dashboard",
     permissionsNote: "This app uses separate Microsoft Graph permissions for your configured automations.",
   },
   agents: {
@@ -47,11 +39,13 @@ const VARIANTS = {
     tid: "agents",
     name: "AI Agents",
     appName: AGENTS_APP.defaultAppName,
+    intro: "AI investigations read Microsoft 365 through this app. It never gets a permission that writes.",
+    can: "Read what the report catalog reads",
+    cannot: "Change any setting in your tenant",
+    broken: "investigations can’t run",
+    incomplete: "investigations may miss data",
     workspaceHref: "/settings/ai",
-    workspaceLabel: "Open AI settings →",
-    doneLabel: "Open AI settings →",
-    scopeNote:
-      "The app gets the read-only Graph scopes the report catalog uses (for example User.Read.All, AuditLog.Read.All). It never gets a write scope.",
+    workspaceLabel: "Open AI settings",
     permissionsNote: "The AI Agents app only requests Microsoft Graph read permissions.",
   },
   drift: {
@@ -60,52 +54,20 @@ const VARIANTS = {
     tid: "drift",
     name: "Drift Monitoring",
     appName: DRIFT_APP.defaultAppName,
+    intro: "Argus watches your Microsoft 365 settings and tells you when one changes. Drift never changes a setting itself.",
+    can: "Read your settings and the sign-in and audit logs, and manage its own change monitors in Microsoft 365",
+    cannot: "Change any setting in your tenant",
+    broken: "changes aren’t found",
+    incomplete: "some changes may not be found",
     workspaceHref: "/drift",
-    workspaceLabel: "Open Drift →",
-    doneLabel: "Open Drift →",
-    scopeNote:
-      "The app can create and update Microsoft's configuration monitors and snapshots (ConfigurationMonitoring.ReadWrite.All). Everything else it gets is read-only: what the drift packs need to read, plus sign-in and audit logs to explain a change. It never changes a tenant setting.",
-    permissionsNote: "The Drift Monitoring app manages configuration monitors and reads everything else.",
+    workspaceLabel: "Open Drift",
+    permissionsNote: "The Drift Monitoring app manages its own change monitors (ConfigurationMonitoring.ReadWrite.All) and reads everything else.",
   },
 } as const;
 
 export type DedicatedAppVariant = keyof typeof VARIANTS;
 
 type ConnStatus = "connected" | "disconnected" | "error";
-
-interface DeployStep {
-  id: string;
-  label: string;
-  status: "pending" | "running" | "done" | "error";
-  detail?: string;
-  correlationId?: string;
-}
-
-interface AutomationDeploySession {
-  id: string;
-  mode: "create" | "upgrade";
-  phase: "awaiting_login" | "running" | "succeeded" | "failed";
-  authFlow?: "device-code" | "auth-code";
-  steps: DeployStep[];
-  deviceCode?: {
-    userCode: string;
-    verificationUri: string;
-    expiresAt: string;
-    intervalSec: number;
-  };
-  result?: {
-    tenantId: string;
-    tenantDisplayName: string;
-    primaryDomain?: string;
-    clientId: string;
-    appDisplayName: string;
-    certThumbprint: string;
-    certExpiresAt: string;
-    grantedCount: number;
-    missingScopes: string[];
-  };
-  error?: string;
-}
 
 interface CertInfo {
   present: boolean;
@@ -123,23 +85,28 @@ interface AuditEntry {
   createdAt: string;
 }
 
-const STEP_MARK: Record<DeployStep["status"], string> = {
-  pending: "○",
-  running: "◌",
-  done: "✓",
-  error: "✕",
-};
+interface AppConfig {
+  tenantDisplayName?: string;
+  appDisplayName?: string;
+  permissionsReadable?: boolean;
+  grantedScopes?: string[];
+  missingScopes?: string[];
+  activeMissingScopes?: string[];
+  /** Microsoft's monitoring service, which drift reads settings through. */
+  companionSp?: { present: boolean; missingScopes: string[] };
+}
 
-const STEP_TONE: Record<DeployStep["status"], string> = {
-  pending: "text-fg-muted/60",
-  running: "text-info",
-  done: "text-success",
-  error: "text-danger",
-};
+/** Permissions the app or Microsoft's monitoring service still needs for what is turned on. */
+function missingCount(c: AppConfig): number {
+  if (c.permissionsReadable === false) return 0;
+  return (c.activeMissingScopes ?? c.missingScopes ?? []).length + (c.companionSp?.missingScopes.length ?? 0);
+}
+
+type SubPanel = "permissions" | "update" | "advanced";
 
 export function DedicatedIntegration({
-  variant, consent,
-}: { variant: DedicatedAppVariant; consent: { ok: boolean; text: string } | null }) {
+  variant, consent, shell,
+}: { variant: DedicatedAppVariant; consent: { ok: boolean; text: string } | null; shell: IntegrationShell }) {
   const v = VARIANTS[variant];
   const PROVIDER = v.provider;
   const [keyMissing, setKeyMissing] = useState(false);
@@ -147,7 +114,8 @@ export function DedicatedIntegration({
   const [loadError, setLoadError] = useState(false);
   const [failureReason, setFailureReason] = useState<string | null>(null);
   const [replaceApp, setReplaceApp] = useState(false);
-  const [grantCompliance, setGrantCompliance] = useState(false);
+  const [sub, setSub] = useState<SubPanel | null>(null);
+  const [extraRoles, setExtraRoles] = useState<ExtraRole[]>([]);
   const [scopeMode, setScopeMode] = useState<"all" | "active">("all");
   const [advAuthMode, setAdvAuthMode] = useState<"certificate" | "secret">("certificate");
   // Drift only: true when provisioned alongside Reporting in Initial Setup.
@@ -157,34 +125,10 @@ export function DedicatedIntegration({
   const [status, setStatus] = useState<ConnStatus>("disconnected");
   const [configured, setConfigured] = useState(false);
   const [authMode, setAuthMode] = useState<"certificate" | "secret" | "none">("none");
-  const [configInfo, setConfigInfo] = useState<{
-    tenantDisplayName?: string;
-    primaryDomain?: string;
-    appDisplayName?: string;
-    grantedScopes?: string[];
-    missingScopes?: string[];
-    activeMissingScopes?: string[];
-  }>({});
+  const [configInfo, setConfigInfo] = useState<AppConfig>({});
 
-  // Deploy session
-  const toast = useToast();
-  const [deployBusy, setDeployBusy] = useState(false);
-  const [deploySession, setDeploySession] = useState<AutomationDeploySession | null>(null);
-  const [authorizeUrl, setAuthorizeUrl] = useState<string | null>(null);
-  const [copiedCode, setCopiedCode] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  // Test & Grant
   const [testing, setTesting] = useState(false);
-  const [granting, setGranting] = useState(false);
-  const [testResult, setTestResult] = useState<{
-    ok: boolean;
-    authOk?: boolean;
-    latencyMs?: number;
-    grantedCount?: number;
-    missingCount?: number;
-    message?: string;
-  } | null>(null);
+  const [testNote, setTestNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Advanced manual fields & cert
   const [tenantIdInput, setTenantIdInput] = useState("");
@@ -206,7 +150,10 @@ export function DedicatedIntegration({
       fetch(`/api/integrations/${PROVIDER}/audit`).then((r) => r.json()),
       variant === "drift" ? fetch(`/api/integrations/${PROVIDER}/app`).then((r) => r.json()) : null,
     ]).then(([vaultRes, intRes, certRes, auditRes, appRes]) => {
-    if (appRes?.success) setDriftAppChoice(appRes.data.app);
+    if (appRes?.success) {
+      setDriftAppChoice(appRes.data.app);
+      setExtraRoles(appRes.data.extraRoles ?? []);
+    }
     if (!vaultRes.success || !intRes.success) throw new Error("Could not load connection details");
     if (vaultRes.success) {
       setKeyMissing(!vaultRes.data.masterKeyPresent);
@@ -219,7 +166,7 @@ export function DedicatedIntegration({
       if (m === "secret") setAdvAuthMode("secret");
     }
     if (intRes.success) {
-      const rec = (intRes.data as Array<{ provider: string; status: ConnStatus; errorMessage?: string | null; config?: typeof configInfo }>).find(
+      const rec = (intRes.data as Array<{ provider: string; status: ConnStatus; errorMessage?: string | null; config?: AppConfig }>).find(
         (i) => i.provider === PROVIDER,
       );
       if (rec) {
@@ -238,107 +185,36 @@ export function DedicatedIntegration({
 
   useEffect(() => {
     void refreshPage();
-    return () => clearTimeout(pollRef.current);
   }, [refreshPage]);
 
-  useEffect(() => {
-    if (!deploySession) return;
-    if (deploySession.phase !== "awaiting_login" && deploySession.phase !== "running") return;
-    const waitMs =
-      deploySession.phase === "awaiting_login"
-        ? (deploySession.deviceCode?.intervalSec ?? 4) * 1000
-        : 1200;
-    pollRef.current = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/integrations/${PROVIDER}/deploy/${deploySession.id}`);
-        const body = await res.json();
-        if (body.success) {
-          const next: AutomationDeploySession = body.data;
-          setDeploySession(next);
-          if (next.phase === "succeeded" || next.phase === "failed") {
-            await refreshState();
-          }
-        }
-      } catch {
-        /* transient retry */
-      }
-    }, waitMs);
-    return () => clearTimeout(pollRef.current);
-  }, [PROVIDER, deploySession, refreshState]);
+  const deploy = useDeploySession(PROVIDER, refreshPage);
 
-  async function startDeploy(mode: "create" | "upgrade", utcmExtraRoles?: string[]) {
-    const popup = authorizeWindow();
-    setDeployBusy(true);
-    try {
-      const res = await fetch(`/api/integrations/${PROVIDER}/deploy/start`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        // The scope choice is shown for a new app only; an upgrade lets the server default to "active".
-        body: JSON.stringify({ ...(mode === "create" ? { mode, scopeMode } : { mode }), ...(utcmExtraRoles ? { utcmExtraRoles } : {}) }),
-      });
-      const body = await res.json();
-      if (body.success) {
-        setDeploySession(body.data);
-        setAuthorizeUrl(body.data.authorizeUrl ?? null);
-        if (body.data.authorizeUrl) popup.go(body.data.authorizeUrl);
-      }
-      else toast.push(body.error?.message ?? `Failed to start ${v.name} deployment`, "danger");
-    } catch (e) {
-      toast.push(e instanceof Error ? e.message : String(e), "danger");
-    } finally {
-      setDeployBusy(false);
-      popup.done();
-    }
+  function startDeploy(mode: "create" | "upgrade", scopes?: "all" | "active") {
+    setSub(null);
+    setReplaceApp(false);
+    setTestNote(null);
+    // The scope choice is shown for a new app only; an update lets the server default to "active".
+    const chosen = scopes ?? (mode === "create" ? scopeMode : undefined);
+    void deploy.start({ mode, ...(chosen ? { scopeMode: chosen } : {}) });
   }
 
   async function runConnectionTest() {
     setTesting(true);
-    setTestResult(null);
+    setTestNote(null);
     try {
       const res = await fetch(`/api/integrations/${PROVIDER}/test`, { method: "POST" });
       const body = await res.json();
       if (!body.success) {
-        setTestResult({ ok: false, message: body.error?.message ?? "Connection test failed" });
+        setTestNote({ ok: false, text: body.error?.message ?? "The connection test failed." });
         setStatus("error");
       } else {
-        const d = body.data;
-        setTestResult({
-          ok: Boolean(d.ok),
-          authOk: d.steps?.auth?.ok,
-          latencyMs: d.steps?.auth?.latencyMs,
-          grantedCount: d.steps?.permissions?.granted?.length ?? 0,
-          missingCount: d.steps?.permissions?.missing?.length ?? 0,
-          message: d.steps?.auth?.error ?? d.steps?.permissions?.error ?? d.steps?.permissions?.note,
-        });
         await refreshPage();
+        setTestNote(body.data.ok ? { ok: true, text: "Tested just now." } : { ok: false, text: "Tested just now. It found a problem." });
       }
     } catch {
-      setTestResult({ ok: false, message: "Could not complete the connection test. Try again." });
+      setTestNote({ ok: false, text: "Could not complete the connection test. Try again." });
     } finally {
       setTesting(false);
-    }
-  }
-
-  async function grantMissing() {
-    setGranting(true);
-    try {
-      const res = await fetch(`/api/integrations/${PROVIDER}/grant`, { method: "POST" });
-      const body = await res.json();
-      if (body.success) {
-        setTestResult({
-          ok: body.data.stillMissing.length === 0,
-          message: `Granted ${body.data.granted.length} scope(s). Still missing: ${body.data.stillMissing.length}.`,
-        });
-        await refreshState();
-      } else {
-        const msg = String(body.error?.message ?? "Grant failed");
-        const hint = msg.includes("Insufficient privileges") || msg.includes("AppRoleAssignment.ReadWrite.All")
-          ? " Re-deploy via One-Click Setup (or run the setup script) as a Global Administrator to grant missing scopes."
-          : "";
-        setTestResult({ ok: false, message: `${msg}${hint}` });
-      }
-    } finally {
-      setGranting(false);
     }
   }
 
@@ -413,339 +289,265 @@ export function DedicatedIntegration({
     }
   }
 
-  const grantedCount = configInfo.grantedScopes?.length ?? 0;
+  const granted = configInfo.grantedScopes ?? [];
+  const missing = configInfo.missingScopes ?? [];
+  const lacking = missingCount(configInfo);
+  const certExpired = authMode === "certificate" && isExpired(certInfo?.expiresAt);
+  const failed = configured && (status === "error" || certExpired);
+  // A new sign-in fixes these two; for anything else the reason says what to do.
+  const fix = !failed ? null : certExpired ? "renew" : lacking > 0 || configInfo.companionSp?.present === false ? "add" : null;
+  const addWord = missing.length === 1 ? "it" : "them";
+  const tier0 = variant === "automation" ? tier0Permissions(granted) : [];
+  const canDeploy = !deploy.starting && !deploy.running && !keyMissing;
+
+  const failure = certExpired
+    ? `The certificate expired on ${formatDay(certInfo!.expiresAt!)}, so ${v.broken}.`
+    : lacking > 0
+      ? `${lacking} ${lacking === 1 ? "permission is" : "permissions are"} missing, so ${v.incomplete}.`
+      : failureReason ?? "The last check failed. Test the connection for details.";
+
+  const message = !ready ? (
+    <p className="text-fg-muted">{loadError ? "" : "Loading…"}</p>
+  ) : !configured ? (
+    shared ? (
+      <p className="text-fg-muted" data-testid="drift-needs-reporting">
+        Connect Microsoft 365 Reporting first. Drift runs on that app.{" "}
+        <Link href={REPORTING_SETTINGS} className="text-primary-press underline">Set up Reporting</Link>
+      </p>
+    ) : (
+      <p className="text-fg-muted">
+        Setup creates an app for Argus in your Entra tenant. You sign in to Microsoft once, as a Global Administrator.
+      </p>
+    )
+  ) : failed ? (
+    <>
+      <p role="alert" className="break-words text-danger">{failure}</p>
+      {fix && (
+        <p className="text-fg-muted">
+          {shared
+            ? "To fix it, open Microsoft 365 Reporting and use Update app: Drift runs on that app."
+            : `To ${fix === "renew" ? "renew it" : `add ${addWord}`}, sign in to Microsoft as a Global Administrator.`}
+        </p>
+      )}
+    </>
+  ) : (
+    <p className="text-fg-muted">{status === "connected" ? "Working. The last check passed." : "Not checked yet. Test the connection to see that it works."}</p>
+  );
 
   return (
-    <>
-      <ConnectionPanel configured={configured} health={status} ready={ready} reason={failureReason}
-        testId={`m365-${v.tid}-status`}
-        actions={configured && <Button type="button" variant="outline" size="sm" disabled={testing}
-          onClick={() => void runConnectionTest()}>{testing ? "Testing…" : "Test Connection"}</Button>}>
-        {loadError && <p role="alert" className="text-xs text-danger">Could not load connection details.{" "}
-          <button type="button" className="underline" onClick={() => { setLoadError(false); void refreshPage(); }}>Retry</button>
-        </p>}
-        {keyMissing && <p role="alert" className="text-xs text-danger">ARGUS_MASTER_KEY is not set. Credentials cannot be encrypted.</p>}
-        {consent && !testResult && <p role={consent.ok ? "status" : "alert"}
-          data-testid="dedicated-consent-result" className={consent.ok ? "text-xs text-fg-muted" : "break-words text-xs text-danger"}>
-          {consent.ok ? consent.text : `Admin consent was not granted: ${consent.text}`}
-        </p>}
-        {testResult && <p role="status" className={testResult.ok ? "text-xs text-success" : "text-xs text-warning"}>
-          {testResult.ok
-            ? testResult.message ?? `${v.name} connection verified · ${testResult.grantedCount ?? 0} scopes granted`
-            : testResult.message ?? `Missing ${testResult.missingCount ?? 0} scope(s)`}
-        </p>}
-      </ConnectionPanel>
-      <Card data-testid={`${v.tid}-integration-card`}>
-        <CardContent className="divide-y divide-border-subtle p-0">
-          {/* Delivery is shared with reports: no separate sender / recipients for automations. */}
-          {variant === "automation" && (
-          <p className="px-5 py-3 text-xs text-fg-muted" data-testid="automation-shared-delivery">
-            Automation emails use the same sender as reports (Settings &ldquo;From address&rdquo;, else the reporting
-            integration mailbox). Who gets them is set on the Alerts page.{" "}
-            <Link href="/settings" className="font-medium text-primary hover:underline">
-              Sender settings
-            </Link>
-            {" · "}
-            <Link href="/alerts" className="font-medium text-primary hover:underline">
-              Alerts
-            </Link>
-          </p>
+    <SidePanel
+      {...shell}
+      subtitle={shared ? "Optional · runs on the Reporting app" : shell.subtitle}
+      wide
+      footer={
+        <PanelActions onCancel={shell.onClose} cancelLabel="Close">
+          {!ready || deploy.running ? null : configured ? (
+            <LinkButton href={v.workspaceHref} variant={failed ? "outline" : "solid"} data-testid={`${v.tid}-open-workspace`}>{v.workspaceLabel}</LinkButton>
+          ) : shared ? null : (
+            <Button type="button" variant="solid" disabled={!canDeploy} onClick={() => startDeploy("create")} data-testid={`deploy-${v.tid}-azure-btn`}>
+              {deploy.starting ? "Starting…" : `Set up ${v.name}`}
+            </Button>
           )}
-            <div className="space-y-4 p-5">
-              <h3 className="text-sm font-semibold text-fg">{configured ? "Manage connection" : "Set up connection"}</h3>
-              {configured && !deploySession ? (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-fg">
-                        {configInfo.appDisplayName ?? (shared ? "Microsoft 365 Reporting app" : v.appName)}
-                      </p>
-                      <p className="mt-0.5 text-xs text-fg-muted">
-                        {authMode === "certificate"
-                          ? `X.509 Certificate${certInfo?.expiresAt ? ` · exp ${certInfo.expiresAt.slice(0, 10)}` : ""}`
-                          : "Client Secret"}
-                        {configInfo.tenantDisplayName ? ` · ${configInfo.tenantDisplayName}` : ""}
-                        {grantedCount > 0 ? ` · ${grantedCount} Graph scopes granted` : ""}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {((configInfo.missingScopes?.length ?? 0) > 0 || (shared && status !== "connected")) && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={granting}
-                          onClick={() => void grantMissing()}
-                        >
-                          {granting ? "Granting…" : `Grant Missing (${configInfo.missingScopes?.length ?? 0})`}
-                        </Button>
-                      )}
-                      {!shared && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={deployBusy || keyMissing}
-                          onClick={() => void startDeploy("upgrade")}
-                          data-testid={`${v.tid}-redeploy-btn`}
-                        >
-                          Re-deploy
-                        </Button>
-                      )}
+        </PanelActions>
+      }
+    >
+      <p className="text-sm leading-relaxed text-fg-muted">{v.intro}</p>
 
-                    </div>
-                  </div>
+      <PanelCard
+        title="Connection"
+        testId={`${v.tid}-integration-card`}
+        aside={ready && <IntegrationStatusBadge configured={configured} health={failed ? "error" : status} testId={`m365-${v.tid}-status`} />}
+        intro={
+          <>
+            {message}
+            {loadError && (
+              <p role="alert" className="text-danger">
+                Could not load connection details.{" "}
+                <button type="button" className="underline" onClick={() => { setLoadError(false); void refreshPage(); }}>Retry</button>
+              </p>
+            )}
+            {keyMissing && <p role="alert" className="text-danger">ARGUS_MASTER_KEY is not set. Credentials cannot be encrypted.</p>}
+            {consent && !testNote && (
+              <p role={consent.ok ? "status" : "alert"} data-testid="dedicated-consent-result" className={consent.ok ? "text-fg-muted" : "break-words text-danger"}>
+                {consent.ok ? consent.text : `Admin consent was not granted: ${consent.text}`}
+              </p>
+            )}
+            {deploy.error && <p role="alert" className="break-words text-danger">{deploy.error}</p>}
+            {ready && configured && (
+              <div className="flex flex-wrap items-center gap-2">
+                {fix && (shared ? (
+                  <LinkButton href={REPORTING_SETTINGS} variant="solid" size="sm">Open Reporting</LinkButton>
+                ) : (
+                  <Button type="button" variant="solid" size="sm" disabled={!canDeploy} onClick={() => startDeploy("upgrade")} data-testid={`${v.tid}-fix-btn`}>
+                    {fix === "renew" ? "Sign in and renew it" : `Sign in and add ${addWord}`}
+                  </Button>
+                ))}
+                <Button type="button" variant="outline" size="sm" disabled={testing} onClick={() => void runConnectionTest()}>
+                  {testing ? "Testing…" : "Test connection"}
+                </Button>
+                {testNote && <span role="status" className={testNote.ok ? "text-xs text-success" : "text-xs text-danger"}>{testNote.text}</span>}
+              </div>
+            )}
+          </>
+        }
+      >
+        {ready && configured && (
+          <>
+            <AppRows app={configInfo.appDisplayName ?? (shared ? "The Reporting app" : v.appName)} tenant={configInfo.tenantDisplayName}
+              authMode={authMode} certExpiresAt={certInfo?.expiresAt} />
+            <PanelRow label="Permissions" onOpen={() => setSub("permissions")} testId={`${variant}-permissions`}>
+              {granted.length + missing.length === 0
+                ? "Test the connection to see them"
+                : missing.length === 0
+                  ? `${granted.length}, all granted`
+                  : <span className={failed && lacking > 0 ? "text-danger" : undefined}>{granted.length} of {granted.length + missing.length} granted</span>}
+            </PanelRow>
+            <ExtraRoleRows roles={extraRoles} />
+            {/* Delivery is shared with reports: no separate sender or recipients for automations. */}
+            {variant === "automation" && (
+              <PanelRow label="Emails" testId="automation-shared-delivery">
+                Sent from the reporting mailbox. <Link href="/alerts" className="text-primary-press underline">Alerts</Link> decide who gets them
+              </PanelRow>
+            )}
+          </>
+        )}
+        {ready && !configured && !shared && (
+          <div data-testid={`${v.tid}-scope-note`} className="divide-y divide-border-subtle">
+            <PanelRow label="It can">{v.can}</PanelRow>
+            <PanelRow label="It can’t">{v.cannot}</PanelRow>
+          </div>
+        )}
+      </PanelCard>
 
-                  {variant === "automation" && tier0Permissions(configInfo.grantedScopes ?? []).length > 0 && (
-                    <HighRiskNote testId="automation-tier0-note">
-                      This app holds {tier0Permissions(configInfo.grantedScopes ?? []).join(", ")}, so it can give itself or
-                      anyone more access. Protect it like a Global Admin: certificate credentials only, a Conditional Access
-                      policy for the app, and alerts on its sign-ins.
-                    </HighRiskNote>
-                  )}
+      {deploy.session && (
+        <DeployProgress session={deploy.session}>
+          <Button type="button" variant="outline" size="sm" onClick={deploy.clear}>Done</Button>
+        </DeployProgress>
+      )}
 
-                  {!shared && (
-                    <p className="text-xs text-fg-muted">
-                      Re-deploy signs you in as an admin and updates this same app: a new certificate and any missing
-                      permissions{variant === "drift" ? ", plus the read-only access Microsoft's UTCM service principal needs" : ""}.
-                    </p>
-                  )}
+      {tier0.length > 0 && (
+        <HighRiskNote testId="automation-tier0-note">
+          This app holds {tier0.join(", ")}, so it can give itself or anyone more access. Protect it like a Global Admin:
+          certificate only, a Conditional Access policy for the app, and alerts on its sign-ins.
+        </HighRiskNote>
+      )}
 
-                  {variant === "drift" && !shared && (
-                    <div className="space-y-2 rounded-lg border border-border-subtle bg-surface-2/30 p-3.5 text-xs" data-testid="drift-compliance-optin">
-                      <p className="font-semibold text-fg">Purview retention policies (optional)</p>
-                      <p className="text-fg-muted">
-                        Microsoft only lets UTCM read retention policies with the Compliance Administrator role. That role can
-                        also change compliance settings, so Argus never assigns it unless you grant it here.
-                      </p>
-                      {!grantCompliance ? (
-                        <Button type="button" variant="outline" size="sm" onClick={() => setGrantCompliance(true)} data-testid="drift-compliance-optin-start">
-                          Grant Compliance Administrator…
-                        </Button>
-                      ) : (
-                        <>
-                          <HighRiskNote testId="drift-compliance-optin-warning">
-                            You are giving Microsoft&apos;s UTCM service principal Compliance Administrator in this tenant. It can
-                            change DLP, retention and other compliance settings, not only read them. Remove it in Entra → Roles
-                            and administrators if you stop using the retention pack.
-                          </HighRiskNote>
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              type="button"
-                              variant="solid"
-                              size="sm"
-                              disabled={deployBusy || keyMissing}
-                              onClick={() => {
-                                setGrantCompliance(false);
-                                void startDeploy("upgrade", ["Compliance Administrator"]);
-                              }}
-                              data-testid="drift-compliance-optin-confirm"
-                            >
-                              Sign in and grant
-                            </Button>
-                            <Button type="button" variant="ghost" size="sm" onClick={() => setGrantCompliance(false)}>
-                              Cancel
-                            </Button>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )}
+      {ready && !configured && variant === "automation" && !deploy.session && (
+        <fieldset className="space-y-3 rounded-lg border border-border-subtle bg-surface px-5 pb-4 pt-2 shadow-sm" data-testid="automation-scope-mode">
+          <legend className="px-1 text-sm font-semibold text-fg">Which permissions should the app get?</legend>
+          {(
+            [
+              {
+                value: "all",
+                label: "Every automation in the catalog (recommended)",
+                hint: "One admin sign-in covers every built-in automation. Each still starts in Audit and needs your confirmation before Enforce.",
+              },
+              {
+                value: "active",
+                label: "Only automations I've set up",
+                hint: "The fewest permissions. On a new tenant that is almost none, so you sign in again for each automation you add later.",
+              },
+            ] as const
+          ).map((opt) => (
+            <label key={opt.value} className="flex cursor-pointer items-start gap-2 text-sm">
+              <input
+                type="radio"
+                name="automation-scope-mode"
+                value={opt.value}
+                checked={scopeMode === opt.value}
+                onChange={() => setScopeMode(opt.value)}
+                data-testid={`automation-scope-${opt.value}`}
+                className="mt-1"
+              />
+              <span>
+                <span className="font-medium text-fg">{opt.label}</span>
+                <span className="mt-0.5 block text-xs text-fg-muted">{opt.hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <LinkButton href={v.workspaceHref} variant="secondary" size="sm">
-                      {v.workspaceLabel}
-                    </LinkButton>
-                  </div>
-                </div>
-              ) : ready && shared ? (
-                <p className="text-xs text-fg-muted" data-testid="drift-needs-reporting">
-                  Connect the Microsoft 365 Reporting app first. Drift then runs on it: no second app or certificate.{" "}
-                  <Link href={REPORTING_SETTINGS} className="font-medium text-primary hover:underline">
-                    Set up Reporting
-                  </Link>
-                </p>
-              ) : ready && !deploySession ? (
-                <div className="space-y-4">
-                  {v.scopeNote ? (
-                    <p className="rounded-lg border border-border-subtle bg-surface-2/30 p-3.5 text-xs text-fg-muted" data-testid={`${v.tid}-scope-note`}>
-                      {v.scopeNote}
-                    </p>
-                  ) : (
-                  <fieldset
-                    className="space-y-2 rounded-lg border border-border-subtle bg-surface-2/30 p-3.5"
-                    data-testid="automation-scope-mode"
-                  >
-                    <legend className="px-1 text-xs font-semibold text-fg">Which permissions should the app get?</legend>
-                    {(
-                      [
-                        {
-                          value: "all",
-                          label: "Every automation in the catalog (recommended)",
-                          hint: "One admin sign-in covers every built-in automation. Each still starts in Audit and needs your confirmation before Enforce.",
-                        },
-                        {
-                          value: "active",
-                          label: "Only automations I've set up",
-                          hint: "Least privilege: grants just the write scopes of your active automation policies. On a new tenant that is almost nothing, so each automation you add later needs Grant Missing.",
-                        },
-                      ] as const
-                    ).map((opt) => (
-                      <label key={opt.value} className="flex cursor-pointer items-start gap-2 text-xs">
-                        <input
-                          type="radio"
-                          name="automation-scope-mode"
-                          value={opt.value}
-                          checked={scopeMode === opt.value}
-                          onChange={() => setScopeMode(opt.value)}
-                          data-testid={`automation-scope-${opt.value}`}
-                          className="mt-0.5"
-                        />
-                        <span>
-                          <span className="font-medium text-fg">{opt.label}</span>
-                          <span className="mt-0.5 block text-[12px] text-fg-muted">{opt.hint}</span>
-                        </span>
-                      </label>
-                    ))}
-                  </fieldset>
-                  )}
+      {ready && !shared && (
+        <PanelCard>
+          {configured && (
+            <PanelRow label="Update app" onOpen={() => setSub("update")} testId={`${v.tid}-redeploy-btn`}>New certificate and any missing permissions</PanelRow>
+          )}
+          <PanelRow label="Advanced" onOpen={() => setSub("advanced")} testId={`${variant === "automation" ? "auto" : variant}-seg-advanced`}>
+            {configured ? "Replace the app, or use your own certificate or secret" : "Use an app you created yourself"}
+          </PanelRow>
+        </PanelCard>
+      )}
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="solid"
-                      disabled={deployBusy || keyMissing}
-                      onClick={() => void startDeploy("create")}
-                      data-testid={`deploy-${v.tid}-azure-btn`}
-                    >
-                      {deployBusy ? "Starting…" : `Deploy ${v.name} App to Entra ID`}
-                    </Button>
-
-                  </div>
-                </div>
-              ) : null}
-
-              {deploySession && (
-                <div className="space-y-3 rounded-lg border border-border-subtle bg-surface-2/20 p-4">
-                  {deploySession.phase === "awaiting_login" && deploySession.authFlow === "auth-code" && authorizeUrl && (
-                    <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3.5">
-                      <p className="text-xs font-semibold text-fg">Sign in as an administrator in the Microsoft window.</p>
-                      <Button type="button" variant="outline" size="sm" onClick={() => openAuthorizeWindow(authorizeUrl)}>
-                        Open Microsoft sign-in again
-                      </Button>
-                    </div>
-                  )}
-                  {deploySession.phase === "awaiting_login" && deploySession.deviceCode && (
-                    <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3.5">
-                      <p className="text-xs font-semibold text-fg">
-                        Authorize Entra Provisioning (Global / Privileged Role Admin)
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <code className="rounded border border-border bg-surface px-3 py-1.5 font-mono text-base font-bold tracking-widest text-fg">
-                          {deploySession.deviceCode.userCode}
-                        </code>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            void navigator.clipboard.writeText(deploySession.deviceCode!.userCode);
-                            setCopiedCode(true);
-                            setTimeout(() => setCopiedCode(false), 2000);
-                          }}
-                        >
-                          {copiedCode ? "Copied ✓" : "Copy Code"}
-                        </Button>
-                        <a
-                          href={deploySession.deviceCode.verificationUri}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-8 items-center rounded-lg bg-primary px-3 text-xs font-medium text-primary-fg hover:bg-primary/90"
-                        >
-                          Open Microsoft Login ↗
-                        </a>
-                      </div>
-                    </div>
-                  )}
-
-                  <ul className="space-y-1.5 text-xs">
-                    {deploySession.steps.map((s) => (
-                      <li key={s.id} className="flex items-start justify-between gap-2">
-                        <span className={STEP_TONE[s.status]}>
-                          <span className="mr-2 font-mono">{STEP_MARK[s.status]}</span>
-                          {s.label}
-                          {s.detail && <span className="ml-2 text-fg-muted">— {s.detail}</span>}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  {(deploySession.phase === "succeeded" || deploySession.phase === "failed") && (
-                    <div className="flex items-center gap-2 pt-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setDeploySession(null)}
-                      >
-                        Done
-                      </Button>
-                      {deploySession.phase === "succeeded" && (
-                        <Link
-                          href={v.workspaceHref}
-                          className="text-xs font-medium text-primary hover:underline"
-                        >
-                          {v.doneLabel}
-                        </Link>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-            </div>
-        </CardContent>
-      </Card>
       {variant === "agents" && (
         <p className="text-sm text-fg-muted" data-testid="ai-setup-moved">
           The data notice and the switch to turn investigations on are in{" "}
-          <a href="/settings/ai" className="font-medium text-primary underline">Settings → AI</a>.
+          <Link href="/settings/ai" className="text-primary-press underline">Settings → AI</Link>.
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        {configured && <PanelButton label="Permissions" testId={`${variant}-permissions`}>
-        <p className="text-xs text-fg-muted">
-          {v.permissionsNote}{" "}
-          {grantedCount ? "From the last connection test." : "Run a connection test to verify the granted scopes."}
-        </p>
-        {(grantedCount > 0 || !!configInfo.missingScopes?.length) && (
-          <GraphPermissionsTable
-            permissions={[
-              ...(configInfo.missingScopes ?? []).map((name) => ({ name, status: "missing" as const })),
-              ...(configInfo.grantedScopes ?? []).map((name) => ({ name, status: "granted" as const })),
-            ]}
-            tenantName={configInfo.tenantDisplayName}
-            testId={`${variant}-permissions-table`}
-          />
-        )}
-        </PanelButton>}
-        {!shared && <PanelButton label="Advanced settings" subtitle="App credentials and certificate" testId={`${variant === "automation" ? "auto" : variant}-seg-advanced`}>
-          {configured && <div className="space-y-2">
-            {!replaceApp ? <Button variant="outline" size="sm" onClick={() => setReplaceApp(true)}>Replace app…</Button> : <>
-              <p className="text-xs text-warning">This creates a new Entra app and replaces the connection when setup finishes.</p>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" disabled={deployBusy || keyMissing || Boolean(deploySession && ["awaiting_login", "running"].includes(deploySession.phase))}
-                  onClick={() => { void startDeploy("create"); setReplaceApp(false); window.scrollTo(0, 0); }}>Start replacement</Button>
-                <Button variant="ghost" size="sm" onClick={() => setReplaceApp(false)}>Cancel</Button>
-              </div>
-            </>}
-          </div>}
-          <CardContent className="p-0">
+
+      {sub === "update" && (
+        <UpdateAppPanel
+          testId={`${v.tid}-update`}
+          busy={!canDeploy}
+          onClose={() => setSub(null)}
+          onStart={() => startDeploy("upgrade")}
+          text={
+            <>
+              <p>You sign in to Microsoft as a Global Administrator. Argus then updates this same app: it adds a new certificate and any permission that is missing.</p>
+              <p>Nothing is removed{variant === "drift" ? ", and paused drift packs stay paused" : ""}.</p>
+            </>
+          }
+        />
+      )}
+
+      {sub === "permissions" && (
+        <SidePanel title="Permissions" onClose={() => setSub(null)} testId={`${variant}-permissions-panel`} wide
+          footer={
+            <PanelActions onCancel={() => setSub(null)} cancelLabel="Close">
+              {missing.length > 0 && !shared && (
+                <Button type="button" variant="solid" disabled={!canDeploy} onClick={() => startDeploy("upgrade", "all")} data-testid={`${v.tid}-add-permissions`}>
+                  Sign in and add {addWord}
+                </Button>
+              )}
+            </PanelActions>
+          }>
+          <p className="text-sm text-fg-muted">
+            {v.permissionsNote} {granted.length ? "From the last connection test." : "Test the connection to see them."}
+          </p>
+          {granted.length + missing.length > 0 && (
+            <GraphPermissionsTable
+              permissions={[
+                ...missing.map((name) => ({ name, status: "missing" as const })),
+                ...granted.map((name) => ({ name, status: "granted" as const })),
+              ]}
+              tenantName={configInfo.tenantDisplayName}
+              testId={`${variant}-permissions-table`}
+            />
+          )}
+        </SidePanel>
+      )}
+
+      {sub === "advanced" && (
+        <SidePanel title="Advanced" subtitle="App, certificate and client secret" onClose={() => setSub(null)}
+          testId={`${variant === "automation" ? "auto" : variant}-seg-advanced-panel`} wide
+          footer={<PanelActions onCancel={() => setSub(null)} cancelLabel="Close">{null}</PanelActions>}>
+          {configured && (
+            <div className="space-y-2">
+              {!replaceApp ? <Button variant="outline" size="sm" onClick={() => setReplaceApp(true)}>Replace app…</Button> : <>
+                <p className="text-sm text-warning">This creates a new app in Entra and replaces the connection when setup finishes.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setReplaceApp(false)}>Cancel</Button>
+                  <Button variant="outline" size="sm" disabled={!canDeploy} onClick={() => startDeploy("create")}>Start replacement</Button>
+                </div>
+              </>}
+            </div>
+          )}
             <div className="space-y-5">
               <div>
-                <p className="text-sm font-semibold text-fg">1. Isolated App Credentials</p>
+                <p className="text-sm font-semibold text-fg">Use your own app</p>
                 <p className="text-xs text-fg-muted">
-                  Stored under encrypted `{v.prefix}*` vault keys. Tenant ID defaults to your primary M365 Tenant ID if left blank.
+                  Saved encrypted, only for {v.name}. Leave the tenant ID empty to use the Reporting app&apos;s tenant.
                 </p>
               </div>
               <div className="max-w-xs">
@@ -765,11 +567,11 @@ export function DedicatedIntegration({
                 <div className="space-y-3 rounded-lg border border-border-subtle bg-surface-2/20 p-3.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="font-semibold text-fg">Dedicated {v.name} X.509 Certificate</p>
+                      <p className="font-semibold text-fg">{v.name} certificate</p>
                       <p className="text-fg-muted">
                         {certInfo?.present
                           ? `Thumbprint ${certInfo.thumbprint?.slice(0, 16)}… · expires ${certInfo.expiresAt?.slice(0, 10)}`
-                          : `No ${v.name} certificate generated yet.`}
+                          : "No certificate yet."}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -780,7 +582,7 @@ export function DedicatedIntegration({
                         disabled={certBusy || keyMissing}
                         onClick={() => void generateCert()}
                       >
-                        {certBusy ? "Generating…" : certInfo?.present ? "Rotate Certificate" : "Generate Certificate"}
+                        {certBusy ? "Generating…" : certInfo?.present ? "Replace certificate" : "Create certificate"}
                       </Button>
                       {certInfo?.present && (
                         <>
@@ -801,7 +603,7 @@ export function DedicatedIntegration({
 
               <div className="flex flex-col gap-3">
                 <div>
-                  <Label>Entra Tenant ID (Optional if shared with Reporting)</Label>
+                  <Label>Tenant ID (optional)</Label>
                   <Input
                     value={tenantIdInput}
                     onChange={(e) => setTenantIdInput(e.target.value)}
@@ -809,7 +611,7 @@ export function DedicatedIntegration({
                   />
                 </div>
                 <div>
-                  <Label>{v.name} App Client ID</Label>
+                  <Label>{v.name} app client ID</Label>
                   <Input
                     value={clientIdInput}
                     onChange={(e) => setClientIdInput(e.target.value)}
@@ -817,8 +619,8 @@ export function DedicatedIntegration({
                   />
                 </div>
                 {advAuthMode === "secret" && (
-                  <div className="sm:col-span-2">
-                    <Label>{v.name} Client Secret</Label>
+                  <div>
+                    <Label>{v.name} client secret</Label>
                     <div className="relative">
                       <Input
                         type={showSecret ? "text" : "password"}
@@ -846,7 +648,7 @@ export function DedicatedIntegration({
                   disabled={savingCreds || keyMissing}
                   onClick={() => void saveManualCreds()}
                 >
-                  {savingCreds ? "Saving…" : `Save ${v.name} Credentials`}
+                  {savingCreds ? "Saving…" : "Save credentials"}
                 </Button>
                 <Button
                   type="button"
@@ -854,7 +656,7 @@ export function DedicatedIntegration({
                   size="sm"
                   onClick={() => void openConsentUrl()}
                 >
-                  Open Entra Admin Consent ↗
+                  Open admin consent in Entra ↗
                 </Button>
               </div>
               {credMsg && (
@@ -865,7 +667,7 @@ export function DedicatedIntegration({
 
               {auditLog.length > 0 && (
                 <div className="space-y-2 border-t border-border-subtle pt-4">
-                  <p className="text-xs font-semibold text-fg">Recent {v.name} Security Audit Trail</p>
+                  <p className="text-xs font-semibold text-fg">Recent changes to this app</p>
                   <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle text-xs">
                     {auditLog.slice(0, 5).map((entry) => (
                       <div key={entry.id} className="flex items-center justify-between px-3 py-2">
@@ -879,10 +681,8 @@ export function DedicatedIntegration({
                 </div>
               )}
             </div>
-          </CardContent>
-        </PanelButton>}
-      </div>
-    </>
+        </SidePanel>
+      )}
+    </SidePanel>
   );
 }
-

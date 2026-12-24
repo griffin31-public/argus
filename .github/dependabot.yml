@@ -4,7 +4,9 @@
 version: 2
 updates:
   - package-ecosystem: docker
-    directory: /container
+    # .github/cosign only reports a new signature checker. Its CI fails until a person
+    # updates the pin in scripts/updater/image.ts too.
+    directories: [/container, /.github/cosign]
     target-branch: dev
     schedule:
       interval: weekly

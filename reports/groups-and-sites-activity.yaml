@@ -1,7 +1,7 @@
 id: groups-and-sites-activity
 version: 1.1.0
 title: Microsoft 365 Groups and SharePoint Sites Activity
-summary: "Non-deleted Microsoft 365 groups and SharePoint sites (each listed once, typed by kind) with no activity for more than 90 days (a job setting), groups with guests, and items whose activity is unknown. Each row gives its reasons and a fix for each. Replaces the removed M365 Groups Activity and SharePoint Site Usage reports."
+summary: "Microsoft 365 groups and SharePoint sites with no activity for more than 90 days, with guests, or with unknown activity. The number of days is a job setting. Deleted ones are left out, and each group or site is listed once, typed by kind. Each row gives its reasons and a fix for each. Replaces the removed M365 Groups Activity and SharePoint Site Usage reports."
 category: infrastructure
 service: Microsoft 365
 icon: sharepoint
