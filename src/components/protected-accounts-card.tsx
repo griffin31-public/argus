@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button, Input, Select } from "@/components/ui/primitives";
 import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-panel";
+import { call } from "@/components/users/types";
 
 type Kind = "user" | "group" | "app";
 type Mode = "report" | "skip";
@@ -40,21 +41,26 @@ async function errorOf(res: Response): Promise<string> {
 export function ProtectedAccountsPanel({ onClose }: { onClose: () => void }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [mode, setMode] = useState<Mode>("report");
+  // Only true with the saved list on screen: a save replaces the whole list.
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [checks, setChecks] = useState<CheckResult[] | null>(null);
 
+  const load = useCallback(() => call("/api/settings").then((r) => {
+    setLoadError(r.ok ? null : r.message ?? "Request failed");
+    if (!r.ok) return;
+    const d = r.data as { protectedPrincipals?: Entry[]; protectedMode?: Mode };
+    setEntries(d.protectedPrincipals ?? []);
+    setMode(d.protectedMode ?? "report");
+    setLoaded(true);
+  }), []);
+
   useEffect(() => {
-    void fetch("/api/settings")
-      .then((r) => r.json())
-      .then((b: { data?: { protectedPrincipals?: Entry[]; protectedMode?: Mode } }) => {
-        setEntries(b.data?.protectedPrincipals ?? []);
-        setMode(b.data?.protectedMode ?? "report");
-        setLoaded(true);
-      });
-  }, []);
+    void load();
+  }, [load]);
 
   const clean = () =>
     entries
@@ -117,7 +123,7 @@ export function ProtectedAccountsPanel({ onClose }: { onClose: () => void }) {
     <SidePanel
       testId="protected-panel"
       title="Protected accounts"
-      subtitle={`Never changed by an automation · ${entries.length} protected`}
+      subtitle={`Never changed by an automation${loaded ? ` · ${entries.length} protected` : ""}`}
       onClose={onClose}
       wide
       footer={
@@ -139,6 +145,13 @@ export function ProtectedAccountsPanel({ onClose }: { onClose: () => void }) {
         <p className="text-sm text-fg-muted">
           No automation changes these users, groups or apps. A group covers its members.
         </p>
+
+        {loadError && (
+          <div className="flex flex-wrap items-center gap-3" role="alert" data-testid="protected-load-error">
+            <p className="text-sm text-danger">Could not load the protected accounts: {loadError}</p>
+            <Button variant="outline" size="sm" onClick={() => void load()}>Retry</Button>
+          </div>
+        )}
 
         {entries.length > 0 && (
           <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
@@ -187,6 +200,7 @@ export function ProtectedAccountsPanel({ onClose }: { onClose: () => void }) {
               setMode(e.target.value as Mode);
               setMsg(null);
             }}
+            disabled={!loaded}
             data-testid="protected-mode"
           >
             <option value="report">Show it as skipped</option>

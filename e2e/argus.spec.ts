@@ -87,6 +87,47 @@ test.describe("Argus — navigation & workflows", () => {
     expect(await isDark()).toBe(before);
   });
 
+  test("settings that fail to load can't be saved over; Retry brings them back", async ({ page }) => {
+    const before = (await (await page.request.get("/api/settings")).json()).data;
+    const saved = { protectedPrincipals: [{ kind: "user", value: "bg01@example.com", breakGlass: true }], protectedMode: "skip" };
+    expect((await page.request.put("/api/settings", { data: saved })).ok()).toBe(true);
+    let broken = true;
+    const puts: string[] = [];
+    await page.route("**/api/settings", (route) => {
+      if (route.request().method() === "PUT") puts.push(route.request().postData() ?? "");
+      if (route.request().method() !== "GET" || !broken) return route.continue();
+      return route.fulfill({ status: 500, json: { success: false, error: { code: "INTERNAL_ERROR", message: "Something went wrong" } } });
+    });
+    try {
+      await page.goto("/settings");
+      const error = page.getByTestId("settings-load-error");
+      await expect(error).toContainText("Could not load settings: Something went wrong");
+      await expect(page.getByTestId("row-org")).toHaveCount(0);
+      broken = false;
+      await error.getByRole("button", { name: "Retry" }).click();
+      await expect(error).toHaveCount(0);
+      await expect(page.getByTestId("row-org")).toBeVisible();
+
+      // The protected accounts panel loads its own copy.
+      broken = true;
+      await page.getByTestId("row-protected").click();
+      const panel = page.getByTestId("protected-panel");
+      const panelError = panel.getByTestId("protected-load-error");
+      await expect(panelError).toContainText("Something went wrong");
+      await expect(panel).not.toContainText("0 protected");
+      for (const id of ["protected-save", "protected-add", "protected-mode"]) await expect(panel.getByTestId(id)).toBeDisabled();
+      broken = false;
+      await panelError.getByRole("button", { name: "Retry" }).click();
+      await expect(panel.getByTestId("protected-row-0").getByLabel("Account")).toHaveValue("bg01@example.com");
+      await expect(panel.getByTestId("protected-save")).toBeEnabled();
+      expect(puts).toEqual([]);
+    } finally {
+      await page.request.put("/api/settings", {
+        data: { protectedPrincipals: before.protectedPrincipals ?? [], protectedMode: before.protectedMode ?? "report" },
+      });
+    }
+  });
+
   test("settings: Organization logo uploads, previews next to Argus, persists and removes", async ({ page }) => {
     const pngBytes = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
