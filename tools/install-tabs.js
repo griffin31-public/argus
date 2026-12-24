@@ -3,7 +3,8 @@ import {esc, icon} from './shell.js';
 import {latestTag} from './changelog.js';
 
 const clone = (await Bun.file('tools/release-source.txt').text()).trim().replace('{{VERSION}}', latestTag);
-export const docker = clone + ' && ./install.sh';
+// Names the version, so the command keeps working after a newer release. Without it, install.sh accepts only the newest.
+export const docker = clone + ' && ./install.sh --version ' + latestTag;
 export const prompt = (await Bun.file('tools/install-prompt.txt').text()).trimEnd();
 
 const options = [

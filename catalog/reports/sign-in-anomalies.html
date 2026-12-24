@@ -4,24 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Daily Interactive Sign-in Failures and Legacy Clients · Argus</title>
-  <meta name="description" content="Interactive sign-ins over the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.">
+  <meta name="description" content="Failed interactive sign-ins, and sign-ins from legacy clients, from the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.">
   <link rel="canonical" href="https://argus.griffin31.com/catalog/reports/sign-in-anomalies">
   <meta name="author" content="Griffin31">
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Daily Interactive Sign-in Failures and Legacy Clients","description":"Interactive sign-ins over the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.","url":"https://argus.griffin31.com/catalog/reports/sign-in-anomalies","publisher":{"@type":"Organization","name":"Griffin31","url":"https://www.griffin31.com/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Argus","item":"https://argus.griffin31.com/"},{"@type":"ListItem","position":2,"name":"Catalog","item":"https://argus.griffin31.com/catalog"},{"@type":"ListItem","position":3,"name":"Daily Interactive Sign-in Failures and Legacy Clients","item":"https://argus.griffin31.com/catalog/reports/sign-in-anomalies"}]}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Daily Interactive Sign-in Failures and Legacy Clients","description":"Failed interactive sign-ins, and sign-ins from legacy clients, from the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.","url":"https://argus.griffin31.com/catalog/reports/sign-in-anomalies","publisher":{"@type":"Organization","name":"Griffin31","url":"https://www.griffin31.com/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Argus","item":"https://argus.griffin31.com/"},{"@type":"ListItem","position":2,"name":"Catalog","item":"https://argus.griffin31.com/catalog"},{"@type":"ListItem","position":3,"name":"Daily Interactive Sign-in Failures and Legacy Clients","item":"https://argus.griffin31.com/catalog/reports/sign-in-anomalies"}]}]}</script>
   <meta name="theme-color" content="#101c3d">
   <meta name="color-scheme" content="light dark">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Argus">
   <meta property="og:url" content="https://argus.griffin31.com/catalog/reports/sign-in-anomalies">
   <meta property="og:title" content="Daily Interactive Sign-in Failures and Legacy Clients · Argus">
-  <meta property="og:description" content="Interactive sign-ins over the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.">
+  <meta property="og:description" content="Failed interactive sign-ins, and sign-ins from legacy clients, from the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.">
   <meta property="og:image" content="https://argus.griffin31.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Argus — self-hosted reporting and automation for Microsoft 365">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Daily Interactive Sign-in Failures and Legacy Clients · Argus">
-  <meta name="twitter:description" content="Interactive sign-ins over the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.">
+  <meta name="twitter:description" content="Failed interactive sign-ins, and sign-ins from legacy clients, from the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.">
   <meta name="twitter:image" content="https://argus.griffin31.com/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -76,7 +76,7 @@
 
         <section class="reason"><h2>Why it matters</h2><p>Repeated failures may point to an outdated client or an account under attack. An interrupted MFA prompt is not the same as a failed login.</p></section>
         <section class="steps-list"><h2>What to do</h2><ol><li>Compare the user, application and error code. Check the original sign-in events for the time and device.</li><li>Review legacy protocols separately. Identify the workload before migrating it to modern authentication.</li><li>Fix the client or escalate unfamiliar activity. Confirm the next sign-in succeeds without relying on a legacy protocol.</li></ol></section>
-        <h2>What it finds</h2><p>Interactive sign-ins over the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.</p>
+        <h2>What it finds</h2><p>Failed interactive sign-ins, and sign-ins from legacy clients, from the last 24 hours (UTC). The table groups failures by user, app and error code; MFA and other sign-in interrupts are counted separately, not as failures. Legacy-client sign-ins that did not fail are listed per user and protocol; a failed legacy sign-in stays in its failure row, with the same fix added.</p>
 
 
 
