@@ -23,6 +23,7 @@ import {
   fetchSnapshotBaseline,
   getSnapshotJob,
   updateMonitor,
+  type MonitorInput,
   type TcmDeps,
   type TcmSnapshotJob,
   type TcmWriter,
@@ -69,12 +70,23 @@ export interface DriftBaselineDeps {
 const g = globalThis as unknown as {
   __argusDriftSnapshots?: Map<string, PackSnapshotState>;
   __argusDriftPollTimers?: Map<string, ReturnType<typeof setTimeout>>;
+  __argusDriftInFlight?: Map<string, Promise<unknown>>;
 };
 function snapshotStore(): Map<string, PackSnapshotState> {
   return (g.__argusDriftSnapshots ??= new Map());
 }
 function pollTimerStore(): Map<string, ReturnType<typeof setTimeout>> {
   return (g.__argusDriftPollTimers ??= new Map());
+}
+
+/** Callers that arrive while `run` is still working on `key` get the same result instead of a second run. */
+function shareInFlight<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const running = (g.__argusDriftInFlight ??= new Map());
+  const current = running.get(key) as Promise<T> | undefined;
+  if (current) return current;
+  const next = run().finally(() => running.delete(key));
+  running.set(key, next);
+  return next;
 }
 
 export function clearSnapshotCacheForTests(): void {
@@ -214,11 +226,19 @@ export async function startPackSnapshot(packId: string, deps: DriftBaselineDeps 
   return toPublicSnapshot(state);
 }
 
-/** Poll snapshot job progress; when completed, downloads & groups baseline resources ready for approval. */
-export async function getPackSnapshotStatus(
+/**
+ * Poll snapshot job progress; when completed, downloads & groups baseline resources ready for approval.
+ * Open pages and the timer poll at the same time, and a finished first snapshot is approved here, so
+ * they share one run.
+ */
+export function getPackSnapshotStatus(
   packId: string,
   deps: DriftBaselineDeps = {},
 ): Promise<SnapshotResponse | null> {
+  return shareInFlight(`snapshot:${packId}`, () => readPackSnapshotStatus(packId, deps));
+}
+
+async function readPackSnapshotStatus(packId: string, deps: DriftBaselineDeps): Promise<SnapshotResponse | null> {
   const pack = loadPackOrThrow(packId);
   const state = snapshotStore().get(packId);
   if (!state) return null;
@@ -260,6 +280,12 @@ export async function getPackSnapshotStatus(
       state.failure = explained;
       state.error = `${explained.summary} ${explained.action}`;
     } else if (state.autoApprove && downloadedResources && downloadedResources.length > 0) {
+      if (driftBaselinesDao.latest(packId)) {
+        // The other process (web or worker) saved the starting settings first.
+        await deleteSnapshotJob(state.jobId, deps.writer).catch(() => undefined);
+        snapshotStore().delete(packId);
+        return toPublicSnapshot({ ...state, status: "approved" });
+      }
       try {
         const captureChecks =
           deps.captureCheckResources ??
@@ -398,7 +424,7 @@ export async function approvePackBaseline(
     ? await deps.captureCheckResources(pack).catch(() => [])
     : [];
   const storedResources = [...resources, ...extraChecks];
-  const tcmResources = resources.filter((r) => !r.resourceType.startsWith("argus.check."));
+  const tcmResources = monitoredResources(resources);
 
   const baseline = driftBaselinesDao.createNext({
     packId,
@@ -410,22 +436,11 @@ export async function approvePackBaseline(
   const existingPack = driftPacksDao.findById(packId);
   let monitorId: string | null = existingPack?.monitorId ?? null;
   if (tcmResources.length > 0) {
-    const synced = await ensureMonitor(
-      {
-        displayName: monitorName(pack),
-        description: pack.description.slice(0, 250),
-        baseline: {
-          displayName: tcmSafeName(pack, "Base"),
-          description: `Approved baseline v${baseline.version}`,
-          resources: tcmResources,
-        },
-      },
-      {
-        existingId: existingPack?.monitorId,
-        writer: deps.writer,
-        deps: deps.tcm,
-      },
-    );
+    const synced = await ensureMonitor(monitorInput(pack, baseline.version, tcmResources), {
+      existingId: existingPack?.monitorId,
+      writer: deps.writer,
+      deps: deps.tcm,
+    });
     monitorId = synced.id;
   }
 
@@ -446,19 +461,86 @@ export async function approvePackBaseline(
   return { pack: updatedPack, baseline, monitorId };
 }
 
-/** Toggle a drift pack on/off and pause/activate its TCM monitor if one exists. */
-export async function toggleDriftPack(
+/** The part of a baseline that Microsoft monitors. Argus runs its own `argus.check.*` checks itself. */
+export function monitoredResources(resources: DriftBaselineResource[]): DriftBaselineResource[] {
+  return resources.filter((r) => !r.resourceType.startsWith("argus.check."));
+}
+
+function monitorInput(pack: DriftPack, version: number, resources: DriftBaselineResource[]): MonitorInput {
+  return {
+    displayName: monitorName(pack),
+    description: pack.description.slice(0, 250),
+    baseline: {
+      displayName: tcmSafeName(pack, "Base"),
+      description: `Approved baseline v${version}`,
+      resources,
+    },
+  };
+}
+
+/** Activate the pack's monitor, or create it from the saved settings when Microsoft has none. */
+async function startMonitor(pack: DriftPack, savedId: string | null, deps: DriftBaselineDeps): Promise<string | null> {
+  if (savedId) {
+    try {
+      await updateMonitor(savedId, { status: "active" }, deps.writer);
+      return savedId;
+    } catch (err) {
+      if (!(err instanceof GraphApiError) || err.graphStatus !== 404) throw err;
+    }
+  }
+  const latest = driftBaselinesDao.latest(pack.id);
+  const resources = monitoredResources(latest?.resources ?? []);
+  if (!latest || resources.length === 0) return null;
+  return (await ensureMonitor(monitorInput(pack, latest.version, resources), { writer: deps.writer, deps: deps.tcm })).id;
+}
+
+/**
+ * Turn a drift pack on or off, together with its Microsoft monitor. When Microsoft refuses to
+ * monitor it, this throws and the pack stays as it was: it must not look active.
+ */
+export function toggleDriftPack(
   packId: string,
   enabled: boolean,
   actor: string,
   deps: DriftBaselineDeps = {},
 ): Promise<DriftPackRow> {
-  loadPackOrThrow(packId);
+  return shareInFlight(`toggle:${packId}:${enabled}`, () => applyDriftPackToggle(packId, enabled, actor, deps));
+}
+
+async function applyDriftPackToggle(  packId: string,
+  enabled: boolean,
+  actor: string,
+  deps: DriftBaselineDeps = {},
+): Promise<DriftPackRow> {
+  const pack = loadPackOrThrow(packId);
   const existing = driftPacksDao.findById(packId);
-  if (existing?.monitorId) {
-    await updateMonitor(existing.monitorId, { status: enabled ? "active" : "inactive" }, deps.writer).catch(() => undefined);
+  const savedId = existing?.monitorId ?? null;
+  let monitorId = savedId;
+  if (enabled) {
+    try {
+      monitorId = await startMonitor(pack, savedId, deps);
+    } catch (err) {
+      const explained = recordSnapshotFailure(pack, err instanceof Error ? err.message : String(err));
+      throw new GraphApiError(`${explained.summary} ${explained.action}`, {
+        graphStatus: err instanceof GraphApiError ? err.graphStatus : undefined,
+        requestId: err instanceof GraphApiError ? err.requestId : undefined,
+        cause: err,
+      });
+    }
+    // Drop a failed setup kept in memory: the monitor works now.
+    if (snapshotStore().get(packId)?.failure) snapshotStore().delete(packId);
+    if (monitorId) {
+      auditDao.record({
+        action: "drift.monitor_restored",
+        provider: "microsoft365-drift",
+        outcome: "success",
+        detail: { packId, monitorId, actor },
+      });
+    }
+  } else if (savedId) {
+    await updateMonitor(savedId, { status: "inactive" }, deps.writer).catch(() => undefined);
   }
-  const row = driftPacksDao.upsert(packId, { enabled });
+  const row = driftPacksDao.upsert(packId, { enabled, monitorId });
   auditDao.record({
     action: "drift.pack_toggled",
     provider: "microsoft365-drift",
@@ -543,22 +625,15 @@ export async function acceptDriftIntoBaseline(
     baselineVersion = nextBase.version;
 
     if (!existing.resourceType.startsWith("argus.check.") && packRow?.enabled) {
-      const tcmOnly = patched.filter((r) => !r.resourceType.startsWith("argus.check."));
+      const tcmOnly = monitoredResources(patched);
       if (tcmOnly.length > 0) {
         const isLiveNew = existing.context?.source === "live-diff" && existing.kind === "new";
         try {
-          const synced = await ensureMonitor(
-            {
-              displayName: monitorName(pack),
-              description: pack.description.slice(0, 250),
-              baseline: {
-                displayName: tcmSafeName(pack, "Base"),
-                description: `Approved baseline v${nextBase.version}`,
-                resources: tcmOnly,
-              },
-            },
-            { existingId: packRow.monitorId, writer: deps.writer, deps: deps.tcm },
-          );
+          const synced = await ensureMonitor(monitorInput(pack, nextBase.version, tcmOnly), {
+            existingId: packRow.monitorId,
+            writer: deps.writer,
+            deps: deps.tcm,
+          });
           if (synced.id !== packRow.monitorId) {
             driftPacksDao.upsert(existing.packId, { monitorId: synced.id });
           }

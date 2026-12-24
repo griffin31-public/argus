@@ -5,7 +5,7 @@ import { ComingUp, NeedsALook } from "@/components/dashboard/panels";
 import { kpiTrends, comingUp, needsAttention } from "@/services/dashboard";
 import { loadWorkItems } from "@/services/work-items-loader";
 import { driftItemsDao } from "@/db/dao/drift";
-import { humanizeDriftItem, toJobsDriftState } from "@/lib/drift-human";
+import { humanizeDriftItem, isPackWatching, toJobsDriftState } from "@/lib/drift-human";
 import { getDriftOverview } from "@/services/drift/overview";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export default async function DashboardPage() {
 
   const driftOverview = isBuild ? null : await getDriftOverview();
   const driftJobPacks = driftOverview ? toJobsDriftState(driftOverview).packs : [];
-  const activeDriftCount = driftJobPacks.filter((p) => p.enabled && Boolean(p.baseline)).length;
+  const activeDriftCount = driftJobPacks.filter(isPackWatching).length;
   const totalJobsCount = cards.length + driftJobPacks.length;
 
   const activeJobs = cards.filter((c) => c.status === "active").length + activeDriftCount;
@@ -52,7 +52,7 @@ export default async function DashboardPage() {
         />
       ) : (
         <div className="space-y-6" data-testid="dashboard-pulse">
-          <NeedsALook items={attention} activeJobs={activeJobs} drifts={drifts} driftActive={driftActive} />
+          <NeedsALook items={attention} activeJobs={activeJobs} drifts={drifts} unmonitored={driftJobPacks.filter((p) => p.missingMonitor)} driftActive={driftActive} />
           <TrendPanel trends={isBuild ? [] : kpiTrends(cards)} now={new Date().toISOString()} />
           <ComingUp items={comingUp(cards, 5)} />
         </div>
