@@ -18,7 +18,6 @@
 
 ## v1.0.0 Architecture & Multi-Agent Handoff
 - **Single rulebook:** `CLAUDE.md` is authoritative for every agent (`Claude Code`, `Claude`, `Raycast Agents`, `AGY`, etc.); `AGENTS.md` is a thin pointer to this file.
-- **Rolling handoff state (outside repo):** Read/update `../argus-project/v0.9.0-to-v1.0.0-audit/HANDOFF.md` when starting or ending a session so switching tools loses zero context.
 - **8-Piece acyclic order:** `P1 (core-kernel)` ← `P2 (data-store)` ← `P3 (plugin-compiler)` ← `P4 (m365-graph)` ← `P5 (domain-engines)` ← `P6 (runtime-ops)` ← `P7 (web-edge-ui)` ← `P8 (delivery-tooling)`. Higher Pieces may depend only on lower Pieces; `"use client"` files may not value-import `@/services/*` or `@/db/*`.
 - **Verification gate:** Run `bun run check` (`typecheck` + `lint` + `plugin:validate` + `arch:check`) before handing off any PR. `scripts/check-architecture.ts` ratchets down existing SCCs, back-edges, and client leaks toward zero.
 - **Hard upgrade invariants:** Never squash `drizzle/0000`–`0044` before `v1.0.0` (`scripts/updater/apply.ts` checks exact journal ledger equality). Finalize `docker-compose.yml` and `.env.schema` changes in `v0.9.2` so `v0.9.2 → v1.0.0` stays diff-quiet for `release/upgrade-paths.json` (`v0.9.1` is reserved for updater qualification).
