@@ -4,7 +4,7 @@ Static, product-facing pages for Microsoft 365 administrators. The product sourc
 
 Six main pages, plus three linked from the footer:
 
-- `/` — centered hero (open-source label, problem-first headline, one line, install tabs: AI prompt selected by default, Docker, Bun) above a real screenshot of the Argus catalog, then the setup wizard’s three steps, three change-control promises and the app’s sign-in brand panel. The page body links to install only through the tabs; the header button and footer column cover the guide. No invented sample data.
+- `/` — centered hero (open-source label, problem-first headline, one line, install tabs: AI prompt selected by default, Docker, Bun) above a real screenshot of the Argus catalog, then the setup wizard’s three steps, three change-control promises and the app’s sign-in brand panel. The page body links to install only through the tabs; the header button and footer column cover the guide. The screenshot uses a made-up company, and the caption says so; no other sample data.
 - `/reporting` (including run comparisons), `/automations`, `/security`, `/install` (Install & operate: setup, troubleshooting, backups, recovery, API) — practical pages with on-page navigation.
 - `/catalog` — secondary reference. Titles link to `/catalog/reports/<id>` or `/catalog/automations/<id>`. Expand a row to see licence requirements and permissions. The contributor guide is at `/reporting#community`. Direct links take the form `/catalog#item-<id>`; legacy home fragments still resolve with JavaScript.
 - `404.html` — the app’s closed-eye 404 (“Even Argus can’t see this one.”), served by Vercel and the local preview for unknown paths. Not indexed, no canonical URL.
@@ -50,7 +50,7 @@ Current factual reference: `0d1df7da10f0149c63a2d34eda2c5ffd2438ab6c`. Check the
 
 ## Product screenshots
 
-`assets/argus-catalog-{light,dark}.webp` are real captures of `/catalog` from `ee43860b` (v0.6.3), built locally with `bun run build` and served with the `scripts/e2e-server.sh` steps (fresh database, `db:migrate` + `db:seed`, no tenant connected). Captured at 1440 × 828 CSS pixels, 2× scale, signed in as the first `admin` through the login form. Only first-run onboarding notices were hidden before capture: the "Microsoft 365 not connected" banner, the setup checklist pill and the sidebar "Setup required" dot. No data was added or edited. The homepage shows the variant that matches the site theme; the social card uses the light one. Recapture both when the catalog UI changes.
+`assets/argus-catalog-v0-9-3-{light,dark}.webp` are real captures of `/catalog` from `37c7f51` (the code of v0.9.3 before its release), built locally with `bun run build`. The database holds only made-up data: the Contoso company with its three Microsoft 365 connections and a few reports in use, the same data as the README tour. Nothing was hidden or edited in the picture. Captured at 1440 × 828 CSS pixels, 2× scale, signed in as the made-up admin, with `ARGUS_VERSION=v0.9.3` so the sidebar shows the version. The homepage shows the variant that matches the site theme; the social card uses the light one. Recapture both when the catalog UI or its counts change, and give the files a new name: `/assets/` is cached for a year, so a returning visitor keeps the old picture under an old name.
 
 ## Manual capture checklist
 

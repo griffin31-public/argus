@@ -93,7 +93,7 @@ test('the homepage asks for one install action and ends on the app’s brand pan
   const main=html.split('<main')[1].split('</main>')[0];
   for (const text of ['Open source <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> Self-hosted',
     'Microsoft 365 problems in your inbox — <em>before they become incidents.</em>',
-    'role="tablist"','data-copy="hero-docker"','data-copy="hero-bun"','data-copy="hero-prompt"','./install.sh','bun run db:migrate\nbun run db:seed','/assets/argus-catalog-light.webp','/assets/argus-catalog-dark.webp',
+    'role="tablist"','data-copy="hero-docker"','data-copy="hero-bun"','data-copy="hero-prompt"','./install.sh','bun run db:migrate\nbun run db:seed','/assets/argus-catalog-v0-9-3-light.webp','/assets/argus-catalog-v0-9-3-dark.webp',
     'Connect Microsoft 365','Send a test email','Turn on reports','About 5 minutes. You can stop at any step and pick up later.',
     'Nothing needs a look? Go get coffee.','Keep an eye on Microsoft 365. Not on another cloud vendor.','Less clicking, more coffee',
     'Fix it in bulk: dry run first, undo after.','Email only when something actually changed.','Your tenant data stays on your server.',
@@ -108,7 +108,7 @@ test('the homepage asks for one install action and ends on the app’s brand pan
   expect(main).not.toMatch(/sample data|Example email|class="mail/);
   expect(html.split('<footer')[1]).toMatch(/<p class="powered">Powered by <span class="cup"><svg[^>]*class="icon i-cup"[\s\S]*?<\/svg>&nbsp;caffeine<\/span> and questionable life choices\.<\/p>/);
   expect(main).not.toContain('class="item"');
-  for (const name of ['argus-catalog-light','argus-catalog-dark']) {
+  for (const name of ['argus-catalog-v0-9-3-light','argus-catalog-v0-9-3-dark']) {
     expect((await Bun.file(`assets/${name}.webp`).slice(8, 12).text())).toBe('WEBP');
   }
 });
