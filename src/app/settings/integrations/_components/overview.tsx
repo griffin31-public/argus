@@ -112,7 +112,8 @@ export function IntegrationOverview() {
           {(() => {
             const driftRow = data?.find((row) => row.provider === "microsoft365-drift");
             const driftOnReporting = Boolean(driftRow?.config?.provisionedWithReporting);
-            return M365_INTEGRATIONS.filter((integration) => !(integration.id === "drift" && driftOnReporting)).map((integration) => {
+            // AI Agents has no row. Its panel still opens by link, for installs that turned AI on before v0.7.0.
+            return M365_INTEGRATIONS.filter((integration) => integration.id !== "ai-agents" && !(integration.id === "drift" && driftOnReporting)).map((integration) => {
               const row = data?.find((r) => r.provider === integration.provider);
               const configured = Boolean(row?.configured);
               const health = row?.status ?? "disconnected";
@@ -132,15 +133,6 @@ export function IntegrationOverview() {
                 </span>
               );
               const rowCls = "flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-sm";
-              // AI is not in the first release: not clickable, same note as Settings → AI.
-              if (integration.id === "ai-agents") {
-                return (
-                  <div key={integration.id} className={cn(rowCls, "opacity-70")} data-testid={`${integration.id}-integration-overview`}>
-                    {name}
-                    <span className="min-w-0 flex-1 text-fg-muted" data-testid="ai-agents-coming-soon">Coming soon</span>
-                  </div>
-                );
-              }
               const badge = (
                 <span className="min-w-0 flex-1">
                   {data && !error ? <IntegrationStatusBadge configured={configured} health={health} /> : !error && <Skeleton className="h-5 w-24" />}

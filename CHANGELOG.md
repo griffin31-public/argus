@@ -28,6 +28,7 @@ All notable changes to Argus are documented here. Format follows
 - **Update app** (before: Re-deploy) explains what it will do before you sign in.
 - **The Compliance Administrator role is given from the Purview retention pack in the Catalog**, after a warning, and nowhere else. The Drift panel shows the role only when Argus gave it, with how to remove it. Argus keeps that audit log entry for good.
 - A settings update (`PUT /api/settings`) without any known setting is refused with `400`. Before, it answered `200` and changed nothing.
+- **AI investigations are no longer announced as "Coming soon"** in Integrations and in the README, and their guide is removed. An installation that turned them on before v0.7.0 keeps its investigations.
 
 ### Fixed
 

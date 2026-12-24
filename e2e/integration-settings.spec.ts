@@ -21,7 +21,7 @@ test("integration rows separate configuration from health and open in the side p
   await page.goto("/settings/integrations");
   await expect(page.getByTestId("reporting-integration-overview")).toContainText("Needs attention");
   await expect(page.getByTestId("automation-integration-overview")).toContainText("Not set up");
-  await expect(page.getByTestId("ai-agents-integration-overview")).toContainText("Coming soon");
+  await expect(page.getByTestId("ai-agents-integration-overview")).toHaveCount(0);
   await expect(page.getByTestId("drift-integration-overview")).toContainText("Not set up");
   await expect(page.getByText("Saved credentials have expired.")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Microsoft 365 AI Agents/ })).toHaveCount(0);

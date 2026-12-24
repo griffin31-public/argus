@@ -105,7 +105,7 @@ How the queue works across processes:
 
 ## Manual Microsoft 365 setup
 
-Use **Advanced** on **Settings → Integrations → Microsoft 365 Reporting** (or **Automation** / **AI Agents**) when Conditional Access blocks Microsoft Device Login or you prefer to register the Entra app yourself:
+Use **Advanced** on **Settings → Integrations → Microsoft 365 Reporting** (or **Automation**) when Conditional Access blocks Microsoft Device Login or you prefer to register the Entra app yourself:
 
 1. Enter your **Tenant ID** and **Client ID** (plus **Client Secret** if not using a certificate) and save. Credentials are encrypted in the vault.
 2. **Certificate (recommended):** generate a local X.509 certificate in Argus and download `.cer`, or upload your own. Register it on the Entra app using the Azure CLI or PowerShell snippet shown in the card.
