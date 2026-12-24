@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/argus-tour.gif" alt="A tour of Argus: the dashboard, jobs and the edit panel, the catalog, a report run, activity and settings" width="100%" />
+  <img src="docs/assets/argus-tour.gif" alt="A tour of Argus: the dashboard, a job's settings, a security setting that drifted and who changed it, the catalog, the Microsoft 365 connections, and the result of a report run" width="100%" />
 </p>
 
 ## What Argus does
