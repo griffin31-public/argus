@@ -6,7 +6,11 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.3] — 2026-12-24
+
 ### Upgrading
+
+**Upgrading from a supported installation:** Back up your database and master key first. Installations on v0.9.0, v0.9.1 or v0.9.2 can use Update now. From v0.8.1, use the manual bridge in INSTALL.md.
 
 - **If this update is refused:** v0.9.1 and v0.9.2 ask GitHub's API for releases, and GitHub allows 60 such requests an hour for everyone behind the same IP address. If Argus says "GitHub rate limit", or asks for the manual bridge although your version can use Update now, wait an hour and try again, or run `./install.sh update` on the server. Updates after this one no longer depend on that limit.
 - If a firewall limits what the server can reach, also allow `release-assets.githubusercontent.com`. `api.github.com` is no longer needed.
@@ -17,6 +21,7 @@ All notable changes to Argus are documented here. Format follows
 
 ### Security
 
+- **Next.js 16.5.3**, with the security fixes Next.js released since 16.5.1. Twelve other packages got small updates.
 - Only admins can see the protected accounts list, on the Settings page and through `GET /api/settings`. Before, a Viewer could read it too.
 - API routes that check your role themselves refuse a request that arrives without a known role. Before, some of them treated it as an admin's. Argus sets the role on every signed-in request, so this is a second safeguard and changes nothing in normal use. With `ARGUS_AUTH_MODE=off` everything still works without signing in.
 - **Saved credentials are bound to their name:** a credential that someone copies to another row of the database no longer opens. Credentials you already saved keep working, and Argus moves them to the new format right after its next successful daily backup. Until then Settings shows them fully hidden. v0.9.2 and older can't read the new format: `./install.sh rollback` still works, because it restores the database from before the update. See [Backups](docs/04-Guides/BACKUPS.md#restore-from-a-local-snapshot) if you install an older version yourself.

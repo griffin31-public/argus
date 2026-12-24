@@ -51,12 +51,12 @@ describe("release changelog helpers", () => {
     });
     expect(proc.exitCode).toBe(0);
     const out = proc.stdout.toString();
-    if (version === "0.9.2") {
-      const notice = "Installations on v0.9.0 or v0.9.1 can use Update now.";
+    if (version === "0.9.3") {
+      const notice = "Installations on v0.9.0, v0.9.1 or v0.9.2 can use Update now.";
       expect(out).toContain("### Upgrading");
       expect(upgradeNotesFromBody(out)).toContain(notice);
       // The panel reads the changelog and the Release page shows this text: same notes.
-      const own = changelogReleases(changelog).filter((r) => r.tag_name === "v0.9.2");
+      const own = changelogReleases(changelog).filter((r) => r.tag_name === "v0.9.3");
       expect(own).toHaveLength(1);
       expect(upgradeNotesFromBody(own[0].body)).toEqual(upgradeNotesFromBody(out));
     }
