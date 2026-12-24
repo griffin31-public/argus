@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { auditDao } from "@/db/dao/audit";
 import { driftBaselinesDao, driftItemsDao, driftPacksDao } from "@/db/dao/drift";
 import { integrationsDao } from "@/db/dao/integrations";
@@ -13,7 +13,7 @@ import {
 import { logger } from "@/lib/logger";
 import { loadDriftPacks, type DriftPack } from "@/plugins/yaml-drift-packs";
 import { capturePrivilegedRoleBaselineResources } from "@/services/drift/checks";
-import { activeDriftApp, utcmRoleAssigned } from "@/services/graph/drift-client";
+import { activeDriftApp, driftClientId, utcmRoleAssigned } from "@/services/graph/drift-client";
 import { appVaultKeys, DRIFT_APP } from "@/services/graph/entra-apps";
 import { vaultService } from "@/services/vault/vault";
 import {
@@ -99,6 +99,15 @@ export function tcmSafeName(pack: Pick<DriftPack, "id" | "name">, suffix = ""): 
   const maxBase = Math.max(1, 32 - cleanSuffix.length - 1);
   const full = `${baseRaw.slice(0, maxBase).trim()} ${cleanSuffix}`.trim();
   return full.length >= 8 ? full.slice(0, 32).trim() : full.padEnd(8, "0").slice(0, 32).trim();
+}
+
+/**
+ * A pack's monitor name in this Argus. ensureMonitor() falls back to the name, so two
+ * installs in one tenant must not share it. The Entra app differs per install and stays
+ * the same across updates and restores.
+ */
+export function monitorName(pack: Pick<DriftPack, "id" | "name">): string {
+  return tcmSafeName(pack, createHash("sha256").update(driftClientId()).digest("hex").slice(0, 6));
 }
 
 /** Strip pack-ignored noisy properties (e.g. ModifiedDateTime, CreatedDateTime). */
@@ -403,7 +412,7 @@ export async function approvePackBaseline(
   if (tcmResources.length > 0) {
     const synced = await ensureMonitor(
       {
-        displayName: tcmSafeName(pack),
+        displayName: monitorName(pack),
         description: pack.description.slice(0, 250),
         baseline: {
           displayName: tcmSafeName(pack, "Base"),
@@ -540,7 +549,7 @@ export async function acceptDriftIntoBaseline(
         try {
           const synced = await ensureMonitor(
             {
-              displayName: tcmSafeName(pack),
+              displayName: monitorName(pack),
               description: pack.description.slice(0, 250),
               baseline: {
                 displayName: tcmSafeName(pack, "Base"),

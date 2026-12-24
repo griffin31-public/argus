@@ -223,6 +223,7 @@ export async function deleteMonitor(id: string, writer: TcmWriter = liveWriter):
  * Idempotently create or update a pack's TCM monitor. Guards against duplicate
  * monitors if an earlier POST succeeded after a transient 5xx/429 retry by
  * checking `existingId` first, then matching `displayName` in `listMonitors()`.
+ * The name must be unique to this Argus: a match is overwritten.
  */
 export async function ensureMonitor(
   input: MonitorInput,

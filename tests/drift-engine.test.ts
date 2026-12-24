@@ -19,10 +19,13 @@ const {
   startFirstBaseline,
   clearSnapshotCacheForTests,
   getPackSnapshotStatus,
+  monitorName,
   startPackSnapshot,
   stripIgnoredProperties,
   tcmSafeName,
 } = await import("../src/services/drift/baseline");
+const { vaultService } = await import("../src/services/vault/vault");
+const { appVaultKeys, DRIFT_APP } = await import("../src/services/graph/entra-apps");
 const { syncPackTcmDrifts } = await import("../src/services/drift/sync");
 const { getDriftOverview } = await import("../src/services/drift/overview");
 
@@ -421,5 +424,91 @@ describe("drift baseline & sync engine", () => {
     });
     const overviewAfterSuccess = await getDriftOverview();
     expect(overviewAfterSuccess.packs.find((p) => p.id === "teams-governance")?.lastError).toBeNull();
+  });
+});
+
+describe("two Argus installs in one tenant", () => {
+  const PACK = "identity-core";
+  const driftClientId = appVaultKeys(DRIFT_APP).clientId;
+  const resources = [
+    { resourceType: "microsoft.entra.securitydefaults", displayName: "AADSecurityDefaults", properties: { IsEnabled: true } },
+  ];
+  type Monitor = { id: string; displayName: string; mode: string; status: string };
+  let tenant: Monitor[] = [];
+  let writes: string[] = [];
+  const deps = {
+    tcm: { transport: { get: async <T>() => ({ value: tenant as T[], latencyMs: 1 }) } },
+    writer: {
+      post: async (_path: string, body: unknown) => {
+        const m = { id: `mon-${tenant.length + 1}`, displayName: (body as Monitor).displayName, mode: "monitorOnly", status: "active" };
+        tenant.push(m);
+        writes.push(`create ${m.id}`);
+        return m;
+      },
+      patch: async (path: string, body: unknown) => {
+        const id = path.split("/").pop()!;
+        Object.assign(tenant.find((m) => m.id === id)!, { displayName: (body as Monitor).displayName });
+        writes.push(`update ${id}`);
+        return {};
+      },
+      delete: async () => {},
+    },
+  };
+  const approve = async () => (await approvePackBaseline(PACK, "admin", { resources, deps })).monitorId;
+  /** The state of an install that never turned this pack on. */
+  const forget = () => {
+    getRawDb().run("DELETE FROM drift_baselines WHERE pack_id = 'identity-core'");
+    getRawDb().run("DELETE FROM drift_packs WHERE id = 'identity-core'");
+  };
+
+  beforeEach(() => {
+    forget();
+    tenant = [];
+    writes = [];
+    vaultService.set(driftClientId, "11111111-1111-4111-8111-111111111111");
+  });
+  afterAll(() => vaultService.remove(driftClientId));
+
+  test("a second install creates its own monitor and leaves the others alone", async () => {
+    // One from v0.9.2 or older (no suffix), one from this version.
+    tenant = [{ id: "mon-old", displayName: "Argus Identity core", mode: "monitorOnly", status: "active" }];
+    const first = await approve();
+    forget();
+    vaultService.set(driftClientId, "22222222-2222-4222-8222-222222222222");
+    const second = await approve();
+    expect(new Set(["mon-old", first, second]).size).toBe(3);
+    expect(writes).toEqual([`create ${first}`, `create ${second}`]);
+  });
+
+  test("an updated or restored install keeps the monitor it saved, whatever its name", async () => {
+    tenant = [{ id: "mon-old", displayName: "Argus Identity core", mode: "monitorOnly", status: "active" }];
+    driftPacksDao.upsert(PACK, { enabled: true, monitorId: "mon-old" });
+    expect(await approve()).toBe("mon-old");
+    expect(await approve()).toBe("mon-old");
+    expect(writes).toEqual(["update mon-old", "update mon-old"]);
+  });
+
+  test("a create that reached Microsoft but was not saved is picked up again", async () => {
+    const id = await approve();
+    forget();
+    expect(await approve()).toBe(id);
+    expect(tenant).toHaveLength(1);
+  });
+
+  test("when a shared monitor is deleted, each install gets its own", async () => {
+    driftPacksDao.upsert(PACK, { enabled: true, monitorId: "mon-shared" });
+    const first = await approve();
+    forget();
+    vaultService.set(driftClientId, "22222222-2222-4222-8222-222222222222");
+    driftPacksDao.upsert(PACK, { enabled: true, monitorId: "mon-shared" });
+    expect(await approve()).not.toBe(first);
+    expect(tenant).toHaveLength(2);
+  });
+
+  test("the name fits Microsoft's rules for every shipped pack", async () => {
+    const { loadDriftPacks } = await import("../src/plugins/yaml-drift-packs");
+    const names = loadDriftPacks().entries.map((e) => monitorName(e.pack));
+    for (const n of names) expect(n).toMatch(/^[A-Za-z0-9 ]{8,32}$/);
+    expect(new Set(names).size).toBe(names.length);
   });
 });
