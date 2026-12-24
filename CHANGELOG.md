@@ -32,6 +32,7 @@ All notable changes to Argus are documented here. Format follows
 
 ### Fixed
 
+- **Settings that didn't load can't be saved over.** When Settings or the protected accounts list failed to load, the page showed default values and an empty list, and Save stored them. Now it says what failed, offers Retry, and saves nothing until the real values are there.
 - **Updates no longer fail because of GitHub's hourly API limit.** Checking for a release, Update now and new installations read one small file attached to the release instead of calling GitHub's API. The signature, commit and upgrade path checks are the same.
 - The Purview retention pack can be turned on also when Drift runs on the Reporting app. Before, there was no way to give the role it needs. Its details list only the retention policies it watches.
 - Updating the Reporting app keeps the sender mailbox you chose, and updating an app no longer turns a paused drift pack back on.

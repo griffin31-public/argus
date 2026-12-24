@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { IconAlert } from "@/components/icons";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
@@ -8,6 +8,7 @@ import { PanelActions, PanelSection, SidePanel } from "@/components/ui/side-pane
 import { SettingsGroup, SettingsRow } from "@/components/ui/settings-rows";
 import { ApiTokensAdmin } from "@/components/api-tokens-admin";
 import { ProtectedAccountsPanel } from "@/components/protected-accounts-card";
+import { call } from "@/components/users/types";
 import { useCurrentUser } from "@/lib/use-current-user";
 import { GRIFFIN31_URL } from "@/lib/griffin31";
 import { ARGUS_LOGO_PNG } from "@/services/report-engine/argus-logo";
@@ -27,6 +28,9 @@ interface GeneralState {
   appVersion: string;
   masterKeyPresent: boolean;
 }
+
+/** `GET /api/settings`, the fields this page shows. */
+type SettingsResponse = Partial<Omit<GeneralState, "retentionDays" | "alertThreshold"> & { retentionDays: number; alertThreshold: number }>;
 
 const EMPTY: GeneralState = {
   timezone: "UTC",
@@ -95,7 +99,9 @@ function describeWindow(w: MaintenanceWindowRow): string {
 export default function GeneralSettingsPage() {
   const isAdmin = useCurrentUser()?.role === "admin";
   const [state, setState] = useState<GeneralState>(EMPTY);
+  // Only true with the saved settings on screen: a save writes every field.
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
@@ -112,31 +118,31 @@ export default function GeneralSettingsPage() {
   const [winBusy, setWinBusy] = useState(false);
   const [winErr, setWinErr] = useState<string | null>(null);
 
-  useEffect(() => {
-    void fetch("/api/settings")
-      .then((r) => r.json())
-      .then((b) => {
-        if (!b.success) return;
-        const d = b.data;
-        setState({
-          timezone: d.timezone ?? "UTC",
-          retentionDays: String(d.retentionDays ?? 90),
-          fromAddress: d.fromAddress ?? "",
-          replyTo: d.replyTo ?? "",
-          organizationDisplayName: d.organizationDisplayName ?? "",
-          detectedOrganizationName: d.detectedOrganizationName ?? "",
-          organizationLogo: d.organizationLogo ?? null,
-          alertThreshold: String(d.alertThreshold ?? 0),
-          appVersion: d.appVersion ?? "—",
-          masterKeyPresent: d.masterKeyPresent ?? true,
-        });
-      })
-      .finally(() => setLoaded(true));
+  const load = useCallback(() => call("/api/settings").then((r) => {
+    setLoadError(r.ok ? null : r.message ?? "Request failed");
+    if (!r.ok) return;
+    const d = r.data as SettingsResponse;
+    setState({
+      timezone: d.timezone ?? "UTC",
+      retentionDays: String(d.retentionDays ?? 90),
+      fromAddress: d.fromAddress ?? "",
+      replyTo: d.replyTo ?? "",
+      organizationDisplayName: d.organizationDisplayName ?? "",
+      detectedOrganizationName: d.detectedOrganizationName ?? "",
+      organizationLogo: d.organizationLogo ?? null,
+      alertThreshold: String(d.alertThreshold ?? 0),
+      appVersion: d.appVersion ?? "—",
+      masterKeyPresent: d.masterKeyPresent ?? true,
+    });
+    setLoaded(true);
+  }), []);
 
+  useEffect(() => {
+    void load();
     void fetch("/api/maintenance-windows")
       .then((r) => r.json())
       .then((b) => b.success && setWindows(b.data));
-  }, []);
+  }, [load]);
 
   async function addWindow() {
     setWinBusy(true);
@@ -252,6 +258,7 @@ export default function GeneralSettingsPage() {
   const saveBar = (
     <>
       {msg && <span className="mr-auto text-xs text-fg-muted">{msg}</span>}
+      {loadError && <span className="mr-auto text-xs text-danger">Could not load settings</span>}
       <PanelActions onCancel={close}>
         <Button variant="solid" onClick={() => void saveAndClose()} disabled={saving || !loaded} data-testid="save-general">
           {saving ? "Saving…" : "Save"}
@@ -275,43 +282,50 @@ export default function GeneralSettingsPage() {
         </div>
       )}
 
-      <SettingsGroup title="General">
-        <SettingsRow
-          title="Organization"
-          value={`${state.organizationDisplayName || state.detectedOrganizationName || "Name from Microsoft 365"} · ${state.timezone.replace(/_/g, " ")}${state.organizationLogo ? " · Logo set" : ""}`}
-          onOpen={() => {
-            setLogoError(null);
-            setPanel("org");
-          }}
-          testId="row-org"
-        />
-        <SettingsRow
-          title="Email sender"
-          value={`${state.fromAddress || "The connected mailbox"}${state.replyTo ? ` · Reply-To ${state.replyTo}` : ""}`}
-          onOpen={() => setPanel("email")}
-          testId="row-email"
-        />
-        <SettingsRow
-          title="Failure email and history"
-          value={`${threshold ? `After ${threshold} ${threshold === 1 ? "failure" : "failures in a row"}` : "Escalation off"} · keep ${state.retentionDays} days`}
-          onOpen={() => setPanel("alerts")}
-          testId="row-alerts"
-        />
-        <SettingsRow
-          title="Quiet times"
-          value={activeWindows.length ? `${activeWindows.length} active: ${activeWindows.map((w) => w.name).join(", ")}` : "None"}
-          onOpen={() => setPanel("quiet")}
-          testId="row-quiet"
-        />
-        {isAdmin && (
+      {loadError ? (
+        <div className="flex flex-wrap items-center gap-3" role="alert" data-testid="settings-load-error">
+          <p className="text-sm text-danger">Could not load settings: {loadError}</p>
+          <Button variant="outline" size="sm" onClick={() => void load()}>Retry</Button>
+        </div>
+      ) : (
+        <SettingsGroup title="General">
           <SettingsRow
-            title="Protected accounts"
-            value="Users, groups and apps no automation changes"
-            onOpen={() => setPanel("protected")}
-            testId="row-protected"
+            title="Organization"
+            value={`${state.organizationDisplayName || state.detectedOrganizationName || "Name from Microsoft 365"} · ${state.timezone.replace(/_/g, " ")}${state.organizationLogo ? " · Logo set" : ""}`}
+            onOpen={() => {
+              setLogoError(null);
+              setPanel("org");
+            }}
+            testId="row-org"
           />
-        )}
-      </SettingsGroup>
+          <SettingsRow
+            title="Email sender"
+            value={`${state.fromAddress || "The connected mailbox"}${state.replyTo ? ` · Reply-To ${state.replyTo}` : ""}`}
+            onOpen={() => setPanel("email")}
+            testId="row-email"
+          />
+          <SettingsRow
+            title="Failure email and history"
+            value={`${threshold ? `After ${threshold} ${threshold === 1 ? "failure" : "failures in a row"}` : "Escalation off"} · keep ${state.retentionDays} days`}
+            onOpen={() => setPanel("alerts")}
+            testId="row-alerts"
+          />
+          <SettingsRow
+            title="Quiet times"
+            value={activeWindows.length ? `${activeWindows.length} active: ${activeWindows.map((w) => w.name).join(", ")}` : "None"}
+            onOpen={() => setPanel("quiet")}
+            testId="row-quiet"
+          />
+          {isAdmin && (
+            <SettingsRow
+              title="Protected accounts"
+              value="Users, groups and apps no automation changes"
+              onOpen={() => setPanel("protected")}
+              testId="row-protected"
+            />
+          )}
+        </SettingsGroup>
+      )}
 
       <SettingsGroup title="API">
         <SettingsRow title="API tokens" value="Access for scripts and other tools" onOpen={() => setPanel("api")} testId="row-api" />
