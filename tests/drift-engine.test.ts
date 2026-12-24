@@ -19,12 +19,18 @@ const {
   startFirstBaseline,
   clearSnapshotCacheForTests,
   getPackSnapshotStatus,
+  monitorName,
   startPackSnapshot,
   stripIgnoredProperties,
   tcmSafeName,
+  toggleDriftPack,
 } = await import("../src/services/drift/baseline");
+const { vaultService } = await import("../src/services/vault/vault");
+const { appVaultKeys, DRIFT_APP } = await import("../src/services/graph/entra-apps");
 const { syncPackTcmDrifts } = await import("../src/services/drift/sync");
 const { getDriftOverview } = await import("../src/services/drift/overview");
+const { isPackWatching, toJobsDriftState } = await import("../src/lib/drift-human");
+const { GraphApiError } = await import("../src/lib/errors");
 
 beforeAll(() => {
   runMigrations();
@@ -421,5 +427,254 @@ describe("drift baseline & sync engine", () => {
     });
     const overviewAfterSuccess = await getDriftOverview();
     expect(overviewAfterSuccess.packs.find((p) => p.id === "teams-governance")?.lastError).toBeNull();
+  });
+});
+
+describe("two Argus installs in one tenant", () => {
+  const PACK = "identity-core";
+  const driftClientId = appVaultKeys(DRIFT_APP).clientId;
+  const resources = [
+    { resourceType: "microsoft.entra.securitydefaults", displayName: "AADSecurityDefaults", properties: { IsEnabled: true } },
+  ];
+  type Monitor = { id: string; displayName: string; mode: string; status: string };
+  let tenant: Monitor[] = [];
+  let writes: string[] = [];
+  const deps = {
+    tcm: { transport: { get: async <T>() => ({ value: tenant as T[], latencyMs: 1 }) } },
+    writer: {
+      post: async (_path: string, body: unknown) => {
+        const m = { id: `mon-${tenant.length + 1}`, displayName: (body as Monitor).displayName, mode: "monitorOnly", status: "active" };
+        tenant.push(m);
+        writes.push(`create ${m.id}`);
+        return m;
+      },
+      patch: async (path: string, body: unknown) => {
+        const id = path.split("/").pop()!;
+        Object.assign(tenant.find((m) => m.id === id)!, { displayName: (body as Monitor).displayName });
+        writes.push(`update ${id}`);
+        return {};
+      },
+      delete: async () => {},
+    },
+  };
+  const approve = async () => (await approvePackBaseline(PACK, "admin", { resources, deps })).monitorId;
+  /** The state of an install that never turned this pack on. */
+  const forget = () => {
+    getRawDb().run("DELETE FROM drift_baselines WHERE pack_id = 'identity-core'");
+    getRawDb().run("DELETE FROM drift_packs WHERE id = 'identity-core'");
+  };
+
+  beforeEach(() => {
+    forget();
+    tenant = [];
+    writes = [];
+    vaultService.set(driftClientId, "11111111-1111-4111-8111-111111111111");
+  });
+  afterAll(() => vaultService.remove(driftClientId));
+
+  test("a second install creates its own monitor and leaves the others alone", async () => {
+    // One from v0.9.2 or older (no suffix), one from this version.
+    tenant = [{ id: "mon-old", displayName: "Argus Identity core", mode: "monitorOnly", status: "active" }];
+    const first = await approve();
+    forget();
+    vaultService.set(driftClientId, "22222222-2222-4222-8222-222222222222");
+    const second = await approve();
+    expect(new Set(["mon-old", first, second]).size).toBe(3);
+    expect(writes).toEqual([`create ${first}`, `create ${second}`]);
+  });
+
+  test("an updated or restored install keeps the monitor it saved, whatever its name", async () => {
+    tenant = [{ id: "mon-old", displayName: "Argus Identity core", mode: "monitorOnly", status: "active" }];
+    driftPacksDao.upsert(PACK, { enabled: true, monitorId: "mon-old" });
+    expect(await approve()).toBe("mon-old");
+    expect(await approve()).toBe("mon-old");
+    expect(writes).toEqual(["update mon-old", "update mon-old"]);
+  });
+
+  test("a create that reached Microsoft but was not saved is picked up again", async () => {
+    const id = await approve();
+    forget();
+    expect(await approve()).toBe(id);
+    expect(tenant).toHaveLength(1);
+  });
+
+  test("when a shared monitor is deleted, each install gets its own", async () => {
+    driftPacksDao.upsert(PACK, { enabled: true, monitorId: "mon-shared" });
+    const first = await approve();
+    forget();
+    vaultService.set(driftClientId, "22222222-2222-4222-8222-222222222222");
+    driftPacksDao.upsert(PACK, { enabled: true, monitorId: "mon-shared" });
+    expect(await approve()).not.toBe(first);
+    expect(tenant).toHaveLength(2);
+  });
+
+  test("the name fits Microsoft's rules for every shipped pack", async () => {
+    const { loadDriftPacks } = await import("../src/plugins/yaml-drift-packs");
+    const names = loadDriftPacks().entries.map((e) => monitorName(e.pack));
+    for (const n of names) expect(n).toMatch(/^[A-Za-z0-9 ]{8,32}$/);
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe("a monitor Microsoft refuses, and two checks at once", () => {
+  const PACK = "identity-core";
+  const LIMIT =
+    "Bad request (400) on /admin/configurationManagement/configurationMonitors. Daily resource limit of 800 would be exceeded. " +
+    "Current usage: 784.00, Requested additional: 640.00. It may need advanced query parameters or isn't supported on your tenant.";
+  type Monitor = { id: string; displayName: string; mode: string; status: string };
+  let tenant: Monitor[] = [];
+  let calls: string[] = [];
+  let refuse: InstanceType<typeof GraphApiError> | null = null;
+  const pause = () => new Promise((r) => setTimeout(r, 5));
+  const deps = {
+    captureCheckResources: async () => [],
+    tcm: {
+      transport: {
+        get: async <T>() => {
+          await pause();
+          return { value: tenant.map((m) => ({ ...m })) as T[], latencyMs: 1 };
+        },
+      },
+      getOne: async (path: string) => {
+        await pause();
+        return path.includes("snap-x") && !path.includes("$value")
+          ? { id: "snap-x", status: "succeeded", resourceLocation: "https://graph.microsoft.com/v1.0/admin/configurationManagement/configurationSnapshotJobs('snap-x')/$value" }
+          : {
+              displayName: "Argus Identity core Snap",
+              resources: [{ resourceType: "microsoft.entra.securitydefaults", displayName: "SD", properties: { IsEnabled: true } }],
+            };
+      },
+    },
+    writer: {
+      post: async (path: string, body: unknown) => {
+        await pause();
+        if (path.includes("createSnapshot")) return { id: "snap-x", status: "notStarted" };
+        if (refuse) throw refuse;
+        const m = { id: `mon-${tenant.length + 1}`, displayName: (body as Monitor).displayName, mode: "monitorOnly", status: "active" };
+        tenant.push(m);
+        calls.push(`create ${m.id}`);
+        return m;
+      },
+      patch: async (path: string, body: unknown) => {
+        await pause();
+        if (refuse) throw refuse;
+        const m = tenant.find((x) => x.id === path.split("/").pop());
+        if (!m) throw new GraphApiError("Not found", { graphStatus: 404 });
+        Object.assign(m, { status: (body as Monitor).status });
+        calls.push(`${(body as Monitor).status} ${m.id}`);
+        return {};
+      },
+      delete: async () => {},
+    },
+  };
+  const view = async () => (await getDriftOverview("all")).packs.find((p) => p.id === PACK)!;
+  const row = () => driftPacksDao.findById(PACK);
+
+  beforeEach(() => {
+    getRawDb().run("DELETE FROM drift_baselines WHERE pack_id = 'identity-core'");
+    getRawDb().run("DELETE FROM drift_packs WHERE id = 'identity-core'");
+    getRawDb().run("DELETE FROM audit WHERE action LIKE 'drift.%'");
+    tenant = [];
+    calls = [];
+    refuse = null;
+  });
+
+  test("two status checks at the same moment make one baseline and one monitor", async () => {
+    await bootstrapPackBaseline(PACK, "admin", deps);
+    const both = await Promise.all([getPackSnapshotStatus(PACK, deps), getPackSnapshotStatus(PACK, deps)]);
+    expect(both.map((s) => s?.status)).toEqual(["approved", "approved"]);
+    expect(tenant).toHaveLength(1);
+    expect(driftBaselinesDao.listByPack(PACK)).toHaveLength(1);
+    expect(row()?.monitorId).toBe("mon-1");
+  });
+
+  test("starting settings that another process saved first aren't saved again", async () => {
+    await bootstrapPackBaseline(PACK, "admin", deps);
+    driftBaselinesDao.createNext({ packId: PACK, approvedBy: "worker", resources: [] });
+    expect((await getPackSnapshotStatus(PACK, deps))?.status).toBe("approved");
+    expect(driftBaselinesDao.listByPack(PACK)).toHaveLength(1);
+    expect(tenant).toHaveLength(0);
+  });
+
+  test("a refused first monitor is shown as not monitored, and trying again creates it from the same baseline", async () => {
+    refuse = new GraphApiError(LIMIT, { graphStatus: 400 });
+    await bootstrapPackBaseline(PACK, "admin", deps);
+    await getPackSnapshotStatus(PACK, deps);
+
+    let pack = await view();
+    expect(pack.enabled).toBe(true);
+    expect(pack.baseline?.version).toBe(1);
+    expect(pack.missingMonitor).toBe(true);
+    expect(isPackWatching(pack)).toBe(false);
+    expect(pack.lastError?.reason).toBe("limit");
+    expect(pack.lastError?.action).toContain("up to 800 settings a day in this tenant. 784 are in use, and this pack needs 640 more.");
+
+    // Still after a restart, when only the database is left.
+    clearSnapshotCacheForTests();
+    pack = await view();
+    expect(pack.missingMonitor).toBe(true);
+    expect(pack.lastError?.reason).toBe("limit");
+
+    await expect(bootstrapPackBaseline(PACK, "admin", deps)).rejects.toThrow("daily limit");
+    expect((await view()).missingMonitor).toBe(true);
+
+    refuse = null;
+    await pause();
+    await Promise.all([toggleDriftPack(PACK, true, "admin", deps), toggleDriftPack(PACK, true, "admin", deps)]);
+    expect(calls).toEqual(["create mon-1"]);
+    pack = await view();
+    expect(isPackWatching(pack)).toBe(true);
+    expect(pack.lastError).toBeNull();
+    expect(driftBaselinesDao.listByPack(PACK)).toHaveLength(1);
+  });
+
+  test("a refused resume leaves the pack paused, and a deleted monitor is created again", async () => {
+    await approvePackBaseline(PACK, "admin", {
+      resources: [{ resourceType: "microsoft.entra.securitydefaults", displayName: "SD", properties: { IsEnabled: true } }],
+      deps,
+    });
+    await toggleDriftPack(PACK, false, "admin", deps);
+    refuse = new GraphApiError(LIMIT, { graphStatus: 400 });
+    await expect(toggleDriftPack(PACK, true, "admin", deps)).rejects.toThrow("daily limit");
+    expect(row()?.enabled).toBe(false);
+    expect(row()?.monitorId).toBe("mon-1");
+
+    refuse = null;
+    await toggleDriftPack(PACK, true, "admin", deps);
+    expect(calls).toEqual(["create mon-1", "inactive mon-1", "active mon-1"]);
+
+    tenant = [{ id: "mon-other", displayName: "Argus Identity core", mode: "monitorOnly", status: "active" }];
+    await toggleDriftPack(PACK, true, "admin", deps);
+    expect(row()?.monitorId).toBe("mon-2");
+  });
+
+  test("a refusal saved by an older version gets today's text", async () => {
+    driftBaselinesDao.createNext({
+      packId: PACK,
+      approvedBy: "admin",
+      approvedAt: "2026-12-17T09:09:49.022Z",
+      resources: [{ resourceType: "microsoft.entra.securitydefaults", displayName: "SD", properties: { IsEnabled: true } }],
+    });
+    driftPacksDao.upsert(PACK, { enabled: true });
+    auditDao.record({
+      action: "drift.snapshot_failed",
+      provider: "microsoft365-drift",
+      outcome: "error",
+      detail: { packId: PACK, reason: "error", badge: "Setup failed", summary: "Could not read Entra ID settings from Microsoft.", action: LIMIT, technical: LIMIT },
+    });
+    const pack = await view();
+    expect(pack.lastError?.badge).toBe("Daily limit reached");
+    expect(toJobsDriftState(await getDriftOverview("all")).packs.filter(isPackWatching)).not.toContainEqual(pack);
+  });
+
+  test("a pack with only Argus's own checks needs no Microsoft monitor", async () => {
+    driftBaselinesDao.createNext({
+      packId: PACK,
+      approvedBy: "admin",
+      resources: [{ resourceType: "argus.check.privileged-role-holders", displayName: "Global Administrator", properties: { holders: [] } }],
+    });
+    await toggleDriftPack(PACK, true, "admin", deps);
+    expect(isPackWatching(await view())).toBe(true);
+    expect(calls).toEqual([]);
   });
 });

@@ -14,6 +14,7 @@ All notable changes to Argus are documented here. Format follows
 
 - **If this update is refused:** v0.9.1 and v0.9.2 ask GitHub's API for releases, and GitHub allows 60 such requests an hour for everyone behind the same IP address. If Argus says "GitHub rate limit", or asks for the manual bridge although your version can use Update now, wait an hour and try again, or run `./install.sh update` on the server. Updates after this one no longer depend on that limit.
 - If a firewall limits what the server can reach, also allow `release-assets.githubusercontent.com`. `api.github.com` is no longer needed.
+- **Two Argus installations in one Microsoft 365 tenant:** if both already used Drift Monitoring, they may share one monitor, and updating doesn't separate them. In [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer), list the monitors with `GET /admin/configurationManagement/configurationMonitors` and delete the shared one with `DELETE /admin/configurationManagement/configurationMonitors/{id}`. Then, in each Argus, open the drift pack under **Jobs**, press **Update normal** and approve. Each one then creates its own monitor.
 
 ### Added
 
@@ -38,6 +39,9 @@ All notable changes to Argus are documented here. Format follows
 ### Fixed
 
 - **Settings that didn't load can't be saved over.** When Settings or the protected accounts list failed to load, the page showed default values and an empty list, and Save stored them. Now it says what failed, offers Retry, and saves nothing until the real values are there.
+- **A second Argus in the same tenant no longer takes over the first one's drift monitor.** Every installation used the same monitor names, so setting up Drift Monitoring in another Argus, such as a test server, replaced the first one's saved settings in Microsoft 365 and the changes it had found. Each installation now names its own monitors. After an update or a restore, Argus keeps the monitors it already has. A new installation without a backup no longer reuses an old monitor: delete that one in Microsoft 365, because it still counts toward Microsoft's daily limit.
+- **A drift pack that Microsoft doesn't monitor no longer says Active.** Microsoft limits how many settings it monitors in a tenant each day. When a pack went over the limit, Argus showed it as active although nothing was monitored. Now the Catalog, Jobs, Drift and the Dashboard say so, and the pack shows the reason and a **Try again** button. Packs refused before this update show it too. Resuming a pack that Microsoft refuses leaves it paused and says why.
+- Turning on a drift pack no longer saves the starting settings twice, or creates a second monitor, when two pages check its progress at the same moment.
 - **Updates no longer fail because of GitHub's hourly API limit.** Checking for a release, Update now and new installations read one small file attached to the release instead of calling GitHub's API. The signature, commit and upgrade path checks are the same.
 - The Purview retention pack can be turned on also when Drift runs on the Reporting app. Before, there was no way to give the role it needs. Its details list only the retention policies it watches.
 - Updating the Reporting app keeps the sender mailbox you chose, and updating an app no longer turns a paused drift pack back on.

@@ -409,4 +409,66 @@ test.describe("Security Drift portal and triage UX", () => {
       await expect(page.getByTestId("catalog-drift-error")).toContainText("license required for Defender & Purview");
     }
   });
+
+  test("a pack Microsoft refused to monitor never says Active, and can be tried again", async ({ page }) => {
+    const pack = {
+      id: "identity-core",
+      name: "Identity core",
+      description: "Conditional Access and sign-in settings.",
+      workload: "entra",
+      workloadLabel: "Entra ID",
+      setupNote: null,
+      severity: "high",
+      enabled: true,
+      monitorId: null as string | null,
+      missingMonitor: true,
+      baseline: { version: 1, resourceCount: 160, approvedBy: "admin", approvedAt: "2026-12-24T13:51:25.000Z" },
+      watched: { groups: [], roleDefinitionsCount: 0 },
+      watchTypes: [],
+      snapshot: null,
+      lastError: {
+        reason: "limit",
+        badge: "Daily limit reached",
+        summary: "Microsoft isn't monitoring this pack, because it would go over your tenant's daily limit.",
+        action: "Microsoft monitors up to 800 settings a day in this tenant.",
+        technical: "Daily resource limit of 800 would be exceeded.",
+        at: "2026-12-24T13:51:27.000Z",
+      } as object | null,
+    };
+    const overview = {
+      configured: true,
+      appChoice: "dedicated",
+      provisionedWithReporting: false,
+      lastCheckedAt: "2026-12-24T14:00:00.000Z",
+      counts: { open: 0, accepted: 0, ignored: 0, reverted: 0, all: 0 },
+      packs: [pack],
+      items: [],
+    };
+    await page.route("**/api/drift", (route) => route.fulfill({ json: { success: true, data: overview } }));
+
+    await page.goto("/drift");
+    await expect(page.getByTestId("drift-unmonitored")).toContainText("Microsoft isn't monitoring Identity core.");
+
+    await page.goto("/jobs?tab=drift");
+    const row = page.getByTestId("drift-job-row-identity-core");
+    await expect(row).toContainText("Not monitored");
+    await expect(row).toContainText("Daily limit reached");
+    await expect(row).not.toContainText("Active");
+
+    await row.click();
+    const drawer = page.getByTestId("drift-monitor-drawer");
+    await expect(drawer.getByTestId("drift-drawer-error")).toContainText("daily limit");
+    await expect(drawer.getByText("Active", { exact: true })).toHaveCount(0);
+
+    let sent: unknown;
+    await page.route("**/api/drift/packs/identity-core/toggle", async (route) => {
+      sent = route.request().postDataJSON();
+      Object.assign(pack, { monitorId: "mon-1", missingMonitor: false, lastError: null });
+      await route.fulfill({ json: { success: true, data: {} } });
+    });
+    await drawer.getByTestId("drift-drawer-retry-monitor").click();
+    await expect(drawer.getByText("Active", { exact: true })).toBeVisible();
+    await expect(drawer.getByTestId("drift-drawer-retry-monitor")).toHaveCount(0);
+    expect(sent).toEqual({ enabled: true });
+  });
 });

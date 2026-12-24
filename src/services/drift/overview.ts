@@ -2,6 +2,7 @@ import { auditDao } from "@/db/dao/audit";
 import { driftBaselinesDao, driftItemsDao, driftPacksDao } from "@/db/dao/drift";
 import {
   ACTIVE_SNAPSHOT_STATUSES,
+  explainDriftFailure,
   DRIFT_WORKLOAD_LABEL,
   humanizeDriftItem,
   summarizeWatchedGroups,
@@ -12,7 +13,7 @@ import {
 } from "@/lib/drift-human";
 import { loadDriftPacks, type DriftPack } from "@/plugins/yaml-drift-packs";
 import { driftAppChoice, isDriftProvisionedWithReporting, utcmRoleGivenAt, utcmWorkloadSetupNote, type DriftAppChoice } from "@/services/graph/drift-client";
-import { getPackSnapshotStatus, isDriftConfigured, type SnapshotResponse } from "./baseline";
+import { getPackSnapshotStatus, isDriftConfigured, monitoredResources, type SnapshotResponse } from "./baseline";
 
 export interface DriftPackView {
   id: string;
@@ -26,6 +27,8 @@ export interface DriftPackView {
   severity: "high" | "medium" | "low";
   enabled: boolean;
   monitorId: string | null;
+  /** On, but Microsoft never accepted the monitor its saved settings need. */
+  missingMonitor?: boolean;
   baseline: {
     version: number;
     resourceCount: number;
@@ -41,9 +44,13 @@ export interface DriftPackView {
   lastError?: DriftPackFailure | null;
 }
 
-const VALID_REASONS = new Set<DriftFailureReason>(["license", "permissions", "role", "unsupported", "error"]);
+const VALID_REASONS = new Set<DriftFailureReason>(["limit", "license", "permissions", "role", "unsupported", "error"]);
 
-function failureFromAudit(detail: Record<string, unknown>, createdAt: string): DriftPackFailure | null {
+function failureFromAudit(
+  workload: DriftPack["workload"],
+  detail: Record<string, unknown>,
+  createdAt: string,
+): DriftPackFailure | null {
   const summary = typeof detail.summary === "string" ? detail.summary.trim() : "";
   const action = typeof detail.action === "string" ? detail.action.trim() : "";
   const badge = typeof detail.badge === "string" ? detail.badge.trim() : "";
@@ -53,6 +60,8 @@ function failureFromAudit(detail: Record<string, unknown>, createdAt: string): D
     ? (rawReason as DriftFailureReason)
     : "error";
   const technical = typeof detail.technical === "string" ? detail.technical : summary;
+  // An entry from before v0.9.3 gives a refused monitor the general text.
+  if (reason === "error") return { ...explainDriftFailure({ workload, rawError: technical }), at: createdAt };
   return { reason, badge, summary, action, technical, at: createdAt };
 }
 
@@ -104,9 +113,26 @@ export async function getDriftOverview(filterStatus?: "open" | "accepted" | "ign
         lastError = { ...snapshot.failure, at: snapshot.completedAt ?? snapshot.startedAt };
       } else if (!snapshot || snapshot.status !== "succeeded") {
         const failedAudit = auditDao.findLatest("drift.snapshot_failed", (d) => d.packId === pack.id);
-        if (failedAudit && (!latest || failedAudit.createdAt > latest.approvedAt)) {
-          lastError = failureFromAudit(failedAudit.detail, failedAudit.createdAt);
+        const restored = failedAudit && auditDao.findLatest("drift.monitor_restored", (d) => d.packId === pack.id);
+        if (
+          failedAudit &&
+          (!latest || failedAudit.createdAt > latest.approvedAt) &&
+          (!restored || failedAudit.createdAt > restored.createdAt)
+        ) {
+          lastError = failureFromAudit(pack.workload, failedAudit.detail, failedAudit.createdAt);
         }
+      }
+      const learning = Boolean(snapshot && ACTIVE_SNAPSHOT_STATUSES.has(snapshot.status));
+      const missingMonitor =
+        !learning && Boolean(row?.enabled && !row.monitorId && latest && monitoredResources(latest.resources).length > 0);
+      if (missingMonitor && !lastError) {
+        lastError = {
+          reason: "error",
+          badge: "Not monitored",
+          summary: `Microsoft isn't monitoring ${DRIFT_WORKLOAD_LABEL[pack.workload]} for this pack.`,
+          action: "Try again to create the monitor.",
+          technical: "The pack is on and has saved settings, but no Microsoft monitor.",
+        };
       }
       return {
         id: pack.id,
@@ -120,6 +146,7 @@ export async function getDriftOverview(filterStatus?: "open" | "accepted" | "ign
         severity: pack.severity,
         enabled: row?.enabled ?? false,
         monitorId: row?.monitorId ?? null,
+        missingMonitor,
         baseline: latest
           ? {
               version: latest.version,

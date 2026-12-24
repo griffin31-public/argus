@@ -390,7 +390,7 @@ export function JobsClient({
                   const failed = !learning && Boolean(pack.lastError || pack.snapshot?.status === "failed");
                   const statusTone: BarTone = learning
                     ? "info"
-                    : failed && !pack.baseline
+                    : (failed && !pack.baseline) || pack.missingMonitor
                       ? "danger"
                       : pack.enabled
                         ? "ok"
@@ -399,7 +399,9 @@ export function JobsClient({
                     ? "Learning…"
                     : failed && !pack.baseline
                       ? "Needs setup"
-                      : pack.enabled
+                      : pack.missingMonitor
+                        ? "Not monitored"
+                        : pack.enabled
                         ? "Active"
                         : "Paused";
                   const scheduleLabel =

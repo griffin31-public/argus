@@ -672,7 +672,7 @@ export function groupBaselineResources(resources: DriftBaselineResource[]): Base
 
 export const ACTIVE_SNAPSHOT_STATUSES = new Set(["notStarted", "running", "inProgress"]);
 
-export type DriftFailureReason = "license" | "permissions" | "role" | "unsupported" | "error";
+export type DriftFailureReason = "limit" | "license" | "permissions" | "role" | "unsupported" | "error";
 
 export interface DriftPackFailure {
   reason: DriftFailureReason;
@@ -698,6 +698,23 @@ export function explainDriftFailure(input: {
     ...(input.errorDetails ?? []).map((d) => d.trim()),
   ].filter(Boolean);
   const technical = [...new Set(parts)].join("\n").slice(0, 2000) || "Unknown error";
+
+  const limit = technical.match(/daily resource limit of ([\d,.]+)/i);
+  if (limit) {
+    const count = (raw: string | undefined) => (raw ? String(Math.round(Number(raw.replace(/,/g, "").replace(/\.$/, "")))) : null);
+    const used = count(technical.match(/current usage:\s*([\d,.]+)/i)?.[1]);
+    const needed = count(technical.match(/requested additional:\s*([\d,.]+)/i)?.[1]);
+    return {
+      reason: "limit",
+      badge: "Daily limit reached",
+      summary: "Microsoft isn't monitoring this pack, because it would go over your tenant's daily limit.",
+      action:
+        `Microsoft monitors up to ${count(limit[1])} settings a day in this tenant` +
+        (used && needed ? `. ${used} are in use, and this pack needs ${needed} more` : "") +
+        ". Delete a monitor nobody uses in Microsoft 365, such as one from an old Argus, then try again.",
+      technical,
+    };
+  }
 
   if (
     /licen[cs]e|not entitled|no valid.*(subscription|plan)|subscription.*not found|tenant.*not.*(licensed|enabled)|does not have.*(e5|p2|purview|intune|defender)/i.test(
@@ -801,7 +818,9 @@ export function explainDriftFailure(input: {
   return {
     reason: "error",
     badge: "Setup failed",
-    summary: `Could not read ${workloadLabel} settings from Microsoft.`,
+    summary: /\/configurationMonitors\b/i.test(technical)
+      ? `Microsoft didn't start monitoring ${workloadLabel}.`
+      : `Could not read ${workloadLabel} settings from Microsoft.`,
     action: firstLine ? firstLine.slice(0, 220) : "Check server logs or technical details and try again.",
     technical,
   };
@@ -816,6 +835,11 @@ export function formatElapsedSince(iso: string, nowMs: number): string {
   const min = Math.floor(sec / 60);
   const rem = sec % 60;
   return `${min}m ${rem}s`;
+}
+
+/** On, with saved settings, and with the Microsoft monitor it needs. */
+export function isPackWatching(pack: Pick<DriftPackView, "enabled" | "baseline" | "missingMonitor">): boolean {
+  return pack.enabled && Boolean(pack.baseline) && !pack.missingMonitor;
 }
 
 export interface JobsDriftState {

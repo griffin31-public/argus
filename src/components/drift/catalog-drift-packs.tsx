@@ -7,7 +7,7 @@ import { BarStatus } from "@/components/ui/bar-status";
 import { Button, LinkButton } from "@/components/ui/primitives";
 import { PanelActions, SidePanel } from "@/components/ui/side-panel";
 import { useToast } from "@/components/ui/toast";
-import { ACTIVE_SNAPSHOT_STATUSES, formatElapsedSince } from "@/lib/drift-human";
+import { ACTIVE_SNAPSHOT_STATUSES, formatElapsedSince, isPackWatching } from "@/lib/drift-human";
 import { HighRiskNote } from "@/components/high-risk";
 import { DeployProgress, useDeploySession } from "@/components/deploy-progress";
 import { formatDay, integrationPanelHref } from "@/lib/integration-settings";
@@ -160,7 +160,7 @@ export function CatalogDriftPacks({
         <div className="grid gap-3 @2xl:grid-cols-2" data-testid="catalog-drift-grid">
           {packs.map((pack) => {
             const learning = Boolean(pack.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(pack.snapshot.status));
-            const isActive = pack.enabled && Boolean(pack.baseline);
+            const isActive = isPackWatching(pack);
             const isPaused = !pack.enabled && Boolean(pack.baseline);
             const failed = !learning && Boolean(pack.lastError);
             const elapsed = learning && pack.snapshot ? formatElapsedSince(pack.snapshot.startedAt, nowMs) : null;
@@ -303,7 +303,7 @@ export function CatalogDriftPacks({
                   </Button>
                 )
               )}
-              {configured && isAdmin && !(selected.enabled && selected.baseline) && !neededRole && (
+              {configured && isAdmin && !isPackWatching(selected) && !neededRole && (
                 <Button
                   type="button"
                   variant="solid"
@@ -315,11 +315,13 @@ export function CatalogDriftPacks({
                     ? "Starting…"
                     : selected.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(selected.snapshot.status)
                       ? "Learning setup…"
-                      : selected.baseline
-                        ? "Resume watching"
-                        : selected.lastError
-                          ? "Retry setup"
-                          : "Turn on"}
+                      : selected.missingMonitor
+                        ? "Try again"
+                        : selected.baseline
+                          ? "Resume watching"
+                          : selected.lastError
+                            ? "Retry setup"
+                            : "Turn on"}
                 </Button>
               )}
             </PanelActions>

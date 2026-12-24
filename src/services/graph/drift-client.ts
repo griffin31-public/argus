@@ -208,3 +208,9 @@ export function driftAppChoice(): DriftAppChoice {
 export function activeDriftApp() {
   return driftAppChoice() === "reporting" ? driftOnReportingApp : driftApp;
 }
+
+/** The client ID of the Entra app drift runs on; empty before setup. */
+export function driftClientId(): string {
+  const key = driftAppChoice() === "reporting" ? "clientId" : appVaultKeys(DRIFT_APP).clientId;
+  return vaultService.get(key)?.trim() ?? "";
+}

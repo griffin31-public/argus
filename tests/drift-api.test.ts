@@ -96,7 +96,8 @@ describe("/api/drift routes and RBAC", () => {
     driftBaselinesDao.createNext({
       packId: "identity-core",
       approvedBy: "admin",
-      resources: [{ resourceType: "microsoft.entra.securitydefaults", displayName: "SD", properties: { IsEnabled: true } }],
+      // Checks that Argus runs itself need no Microsoft monitor, so nothing calls Graph here.
+      resources: [{ resourceType: "argus.check.privileged-role-holders", displayName: "Global Administrator", properties: { holders: [] } }],
     });
     driftPacksDao.upsert("identity-core", { enabled: false });
 
@@ -112,6 +113,20 @@ describe("/api/drift routes and RBAC", () => {
     expect(body.data.status).toBe("active");
     expect(body.data.baselineVersion).toBe(1);
     expect(driftPacksDao.findById("identity-core")?.enabled).toBe(true);
+
+    // Without a connection Microsoft can't monitor it: the route says so, and the pack stays paused.
+    driftBaselinesDao.createNext({
+      packId: "identity-core",
+      approvedBy: "admin",
+      resources: [{ resourceType: "microsoft.entra.securitydefaults", displayName: "SD", properties: { IsEnabled: true } }],
+    });
+    driftPacksDao.upsert("identity-core", { enabled: false });
+    const refused = await enableRoute.POST(
+      new Request("http://localhost/api/drift/packs/identity-core/enable", { method: "POST" }),
+      { params: Promise.resolve({ id: "identity-core" }) },
+    );
+    expect(refused.status).toBe(502);
+    expect(driftPacksDao.findById("identity-core")?.enabled).toBe(false);
 
     const unknown = await enableRoute.POST(
       new Request("http://localhost/api/drift/packs/nope/enable", { method: "POST" }),
