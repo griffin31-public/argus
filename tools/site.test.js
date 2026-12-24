@@ -93,7 +93,7 @@ test('the homepage asks for one install action and ends on the app’s brand pan
   const main=html.split('<main')[1].split('</main>')[0];
   for (const text of ['Open source <span aria-hidden="true">·</span> MIT <span aria-hidden="true">·</span> Self-hosted',
     'Microsoft 365 problems in your inbox — <em>before they become incidents.</em>',
-    'role="tablist"','data-copy="hero-docker"','data-copy="hero-bun"','data-copy="hero-prompt"','./install.sh','bun run db:migrate\nbun run db:seed','/assets/argus-catalog-light.webp','/assets/argus-catalog-dark.webp',
+    'role="tablist"','data-copy="hero-docker"','data-copy="hero-bun"','data-copy="hero-prompt"','./install.sh','bun run db:migrate\nbun run db:seed','/assets/argus-catalog-v0-9-3-light.webp','/assets/argus-catalog-v0-9-3-dark.webp',
     'Connect Microsoft 365','Send a test email','Turn on reports','About 5 minutes. You can stop at any step and pick up later.',
     'Nothing needs a look? Go get coffee.','Keep an eye on Microsoft 365. Not on another cloud vendor.','Less clicking, more coffee',
     'Fix it in bulk: dry run first, undo after.','Email only when something actually changed.','Your tenant data stays on your server.',
@@ -108,7 +108,7 @@ test('the homepage asks for one install action and ends on the app’s brand pan
   expect(main).not.toMatch(/sample data|Example email|class="mail/);
   expect(html.split('<footer')[1]).toMatch(/<p class="powered">Powered by <span class="cup"><svg[^>]*class="icon i-cup"[\s\S]*?<\/svg>&nbsp;caffeine<\/span> and questionable life choices\.<\/p>/);
   expect(main).not.toContain('class="item"');
-  for (const name of ['argus-catalog-light','argus-catalog-dark']) {
+  for (const name of ['argus-catalog-v0-9-3-light','argus-catalog-v0-9-3-dark']) {
     expect((await Bun.file(`assets/${name}.webp`).slice(8, 12).text())).toBe('WEBP');
   }
 });
@@ -134,7 +134,7 @@ test('both install panels use the latest stable release in one block', async () 
   for (const [file, prefix] of [['index.html','hero'],['install.html','qs']]) {
     const html = await read(file);
     const code = (/** @type {string} */ key) => html.split('id="'+prefix+'-'+key+'"')[1].split('<code>')[1].split('</code>')[0];
-    expect(code('docker')).toBe(Bun.escapeHTML('git clone --branch '+latestTag+' https://github.com/griffin31-public/argus.git && cd argus && ./install.sh'));
+    expect(code('docker')).toBe(Bun.escapeHTML('git clone --branch '+latestTag+' https://github.com/griffin31-public/argus.git && cd argus && ./install.sh --version '+latestTag));
     expect(code('bun')).toStartWith('git clone --branch '+latestTag+' https://github.com/griffin31-public/argus.git\ncd argus\n');
     expect(code('bun')).not.toContain('&amp;&amp;');
     expect(code('bun')).toEndWith('bun run build\nbun run start');
@@ -143,7 +143,7 @@ test('both install panels use the latest stable release in one block', async () 
 });
 
 test('install requirements describe the signed image, not a server build', async () => {
-  const hosts = ['github.com','api.github.com','ghcr.io','pkg-containers.githubusercontent.com','tuf-repo-cdn.sigstore.dev'];
+  const hosts = ['github.com','release-assets.githubusercontent.com','ghcr.io','pkg-containers.githubusercontent.com','tuf-repo-cdn.sigstore.dev'];
   for (const file of ['install.html','llms.txt']) {
     const text = await read(file);
     for (const host of hosts) expect(text.includes(host),`${file}: ${host}`).toBe(true);
@@ -167,7 +167,7 @@ test('the new Policy.Read.All permission is shown wherever an admin meets it', a
 test('update steps say which versions can use Update now', async () => {
   for (const file of ['install.html','llms.txt','changelog.html']) {
     const text = (await read(file)).replace(/<[^>]+>/g,'');
-    expect(text,file).toMatch(/nstallations on v0\.9\.0 or v0\.9\.1 can use Update now\. From v0\.8\.1, use the manual bridge in INSTALL\.md/);
+    expect(text,file).toMatch(/nstallations on v0\.9\.0, v0\.9\.1 or v0\.9\.2 can use Update now\./);
   }
 });
 
@@ -177,7 +177,7 @@ test('changelog shows current highlights and only the three most recent releases
   expect(await read('index.html')).toContain('/changelog#'+latestId);
   expect(html).toContain('<details id="'+latestId+'" open>');
   expect(html).not.toContain('Coming next');
-  for (const id of ['highlights',latestId,'v0-9-1','v0-9-0']) expect(html.includes(`id="${id}"`), id).toBe(true);
+  for (const id of ['highlights',latestId,'v0-9-2','v0-9-1']) expect(html.includes(`id="${id}"`), id).toBe(true);
   expect(html.match(/<details id="v/g)).toHaveLength(3);
 });
 

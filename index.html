@@ -85,14 +85,14 @@
         </div>
         <div class="tab-panel panel-docker" role="tabpanel" id="hero-docker-panel" aria-labelledby="hero-docker-tab">
           <p class="panel-label">Docker</p>
-          <div class="panel-code"><pre id="hero-docker" tabindex="0" aria-label="Docker install"><code>git clone --branch v0.9.2 https://github.com/griffin31-public/argus.git &amp;&amp; cd argus &amp;&amp; ./install.sh</code></pre>
+          <div class="panel-code"><pre id="hero-docker" tabindex="0" aria-label="Docker install"><code>git clone --branch v0.9.3 https://github.com/griffin31-public/argus.git &amp;&amp; cd argus &amp;&amp; ./install.sh --version v0.9.3</code></pre>
           <button class="js-only copy-btn" type="button" data-copy="hero-docker"><svg aria-hidden="true" class="icon i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8h12v13H8zM4 16V3h11"/></svg><span>Copy</span></button></div>
           <p class="panel-note">Run on a Linux server with Docker, Bun and jq. It checks and downloads the signed release image.</p>
           <p class="copy-live" id="hero-docker-live" role="status"></p>
         </div>
         <div class="tab-panel panel-bun" role="tabpanel" id="hero-bun-panel" aria-labelledby="hero-bun-tab">
           <p class="panel-label">Bun</p>
-          <div class="panel-code"><pre id="hero-bun" tabindex="0" aria-label="Bun install"><code>git clone --branch v0.9.2 https://github.com/griffin31-public/argus.git
+          <div class="panel-code"><pre id="hero-bun" tabindex="0" aria-label="Bun install"><code>git clone --branch v0.9.3 https://github.com/griffin31-public/argus.git
 cd argus
 key=$(openssl rand -hex 32)
 printf &#x27;ARGUS_MASTER_KEY=%s\n&#x27; &quot;$key&quot; &gt; .env
@@ -108,9 +108,9 @@ bun run start</code></pre>
       </div>
       <p class="hero-note">Runs on your server <span aria-hidden="true">·</span> Emails only the people your alerts name <span aria-hidden="true">·</span> <a href="/catalog">Browse the catalog</a></p>
       <figure class="hero-shot">
-        <img class="for-light" src="/assets/argus-catalog-light.webp" width="2000" height="1150" fetchpriority="high" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
-        <img class="for-dark" src="/assets/argus-catalog-dark.webp" width="2000" height="1150" loading="lazy" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
-        <figcaption>The Argus catalog on a fresh install. <a href="/changelog#v0-9-2">What’s new in v0.9.2</a></figcaption>
+        <img class="for-light" src="/assets/argus-catalog-v0-9-3-light.webp" width="2000" height="1150" fetchpriority="high" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
+        <img class="for-dark" src="/assets/argus-catalog-v0-9-3-dark.webp" width="2000" height="1150" loading="lazy" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
+        <figcaption>The Argus catalog, shown with a made-up company. <a href="/changelog#v0-9-3">What’s new in v0.9.3</a></figcaption>
       </figure>
     </div>
   </section>

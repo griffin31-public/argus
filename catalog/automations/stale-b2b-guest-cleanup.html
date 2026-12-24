@@ -75,7 +75,7 @@
       <h1>Review stale Entra B2B guests and invitations</h1><p class="lede">Audit unredeemed B2B invitations and inactive guest accounts before deciding whether to block sign-in or soft-delete a guest.</p>
 
 
-        <h2>What it does</h2><p>Two-stage external guest hygiene: disables unredeemed B2B invitations or accepted guests with no sign-in for N days, or soft-deletes disabled guests to the 30-day Entra recycle bin. Guests whose activity is unknown (no sign-in recorded, or not in the Accepted state) are listed for review, never changed.</p>
+        <h2>What it does</h2><p>Disables guests that never accepted their invitation or stopped signing in, or deletes guests that are already disabled. Two stages: disables unredeemed B2B invitations or accepted guests with no sign-in for N days, or soft-deletes disabled guests to the 30-day Entra recycle bin. Guests whose activity is unknown (no sign-in recorded, or not in the Accepted state) are listed for review, never changed.</p>
         <p>The defaults are 30 days for a pending invitation and 90 days for inactivity. Unknown activity is listed for review, not changed.</p>
 
 

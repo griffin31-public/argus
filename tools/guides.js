@@ -103,7 +103,7 @@ export const guides = [
       topic('What you need','requirements',`<ul><li><strong>For Docker:</strong> Linux (Intel/AMD or ARM, 64-bit), Bash, Git, curl, jq 1.6+, OpenSSL, Bun and Docker with Compose v2.</li>
         <li><strong>For Bun:</strong> Git, Bun 1.4.5, OpenSSL and at least 2 GB of free memory, because it builds from source.</li>
         <li><strong>For Microsoft 365:</strong> a Global Administrator for the first connection and a mailbox to send from.</li></ul>
-        <p>The Docker install downloads a signed image, so allow outbound HTTPS to <code>github.com</code>, <code>api.github.com</code>, <code>ghcr.io</code>, <code>pkg-containers.githubusercontent.com</code> and <code>tuf-repo-cdn.sigstore.dev</code>.</p>`),
+        <p>The Docker install downloads a signed image, so allow outbound HTTPS to <code>github.com</code>, <code>release-assets.githubusercontent.com</code>, <code>ghcr.io</code>, <code>pkg-containers.githubusercontent.com</code> and <code>tuf-repo-cdn.sigstore.dev</code>.</p>`),
       topic('Install','quick-start',`<p>For a new installation, choose one method below. Already running Argus? <a href="#updates">Update instead</a>.</p>
         <p>With Docker, the installer checks that the image was signed for this exact release before it downloads it. If the check fails, nothing is installed.</p>
         ${installTabs('qs')}
@@ -118,8 +118,9 @@ export const guides = [
         <ol><li>Check the job is active and the run finished. A muted run or an unmatched rule isn’t an error.</li><li>Check the sender, the alerts that cover the job and any bounce on the delivery record.</li><li>Add an alert that sends only on failure, so someone hears when a job keeps failing.</li></ol>
         <p>Is Argus up? Run <code>docker compose ps</code>, or open <code>https://localhost:8100/api/health</code> on the host.</p>`),
       topic('Update','updates',`<p>Use <strong>Update now</strong> in Argus, or run <code>./install.sh update</code> in the <code>argus</code> folder.</p>
-        <p><strong>Updating to v0.9.2:</strong> installations on v0.9.0 or v0.9.1 can use Update now. From v0.8.1, use the manual bridge in <code>INSTALL.md</code>: too many files changed since then for its updater to check, so it refuses the update.</p>
-        <p>After the update, open <strong>Settings → Integrations → Microsoft 365</strong> and approve <code>Policy.Read.All</code> once. It is read-only and replaces <code>Policy.Read.ConditionalAccess</code>. Until you approve it, only the report on Conditional Access policies that aren’t enforced fails.</p>
+        <p><strong>Updating to v0.9.3:</strong> installations on v0.9.0, v0.9.1 or v0.9.2 can use Update now. From v0.8.1, use the manual bridge in <code>INSTALL.md</code>.</p>
+        <p><strong>If the update is refused:</strong> versions before v0.9.3 ask GitHub’s API for releases, and GitHub allows 60 such requests an hour for everyone behind the same IP address. Wait an hour and try again. Updates that start from v0.9.3 don’t depend on that limit.</p>
+        <p>If you update from v0.9.0 or v0.9.1, open <strong>Settings → Integrations → Microsoft 365</strong> and approve <code>Policy.Read.All</code> once after the update. It is read-only and replaces <code>Policy.Read.ConditionalAccess</code>. Until you approve it, only the report on Conditional Access policies that aren’t enforced fails.</p>
         <p>Updates that start from v0.9.2 or later check the new image’s signature first. If the check fails, Argus keeps running on its current version.</p>`),
       topic('Back up','backups',`<p>Data lives in <code>./data</code>. Argus keeps seven daily snapshots in <code>./backups</code> and takes one before every migration. Argus checks backup integrity before rotation or recovery. Run history is kept for 90 days by default.</p>
         ${snippet('backup-cmd','Docker Compose', 'docker compose exec argus bun run db:backup\ndocker compose exec argus bun run db:backup --list')}

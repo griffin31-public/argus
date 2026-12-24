@@ -19,9 +19,9 @@ export const home = `<main id="main">
       ${installTabs('hero')}
       <p class="hero-note">Runs on your server <span aria-hidden="true">·</span> Emails only the people your alerts name <span aria-hidden="true">·</span> <a href="/catalog">Browse the catalog</a></p>
       <figure class="hero-shot">
-        <img class="for-light" src="/assets/argus-catalog-light.webp" width="2000" height="1150" fetchpriority="high" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
-        <img class="for-dark" src="/assets/argus-catalog-dark.webp" width="2000" height="1150" loading="lazy" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
-        <figcaption>The Argus catalog on a fresh install. <a href="/changelog#${latestTag.replaceAll('.', '-')}">What’s new in ${latestTag}</a></figcaption>
+        <img class="for-light" src="/assets/argus-catalog-v0-9-3-light.webp" width="2000" height="1150" fetchpriority="high" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
+        <img class="for-dark" src="/assets/argus-catalog-v0-9-3-dark.webp" width="2000" height="1150" loading="lazy" alt="The Argus catalog: reports and automations with search, filters and a card per check.">
+        <figcaption>The Argus catalog, shown with a made-up company. <a href="/changelog#${latestTag.replaceAll('.', '-')}">What’s new in ${latestTag}</a></figcaption>
       </figure>
     </div>
   </section>
