@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The API changes, deletes or tests a webhook only through the integration it belongs to, and answers 404 otherwise. Before, any integration in the address worked, and the audit log recorded the wrong one.
+
 ## [0.9.3] — 2026-12-24
 
 ### Upgrading
