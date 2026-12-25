@@ -9,7 +9,7 @@ import { IconCheck, IconCopy } from "@/components/icons";
 
 interface ApiBody {
   success: boolean;
-  data?: { firstRun?: boolean; containerName?: string; adminUsername?: string };
+  data?: { firstRun?: boolean; logCommand?: string; adminUsername?: string };
   error?: { message?: string; fields?: Record<string, string> };
 }
 
@@ -98,7 +98,7 @@ export function LoginForm() {
               {showHint ? "Hide" : "Where\u2019s the admin password?"}
             </button>
           )}
-          {firstRun && showHint && <AdminPasswordHint containerName={setup?.containerName} adminUsername={setup?.adminUsername ?? "admin"} />}
+          {firstRun && showHint && <AdminPasswordHint logCommand={setup?.logCommand} adminUsername={setup?.adminUsername ?? "admin"} />}
         </div>
         {error && (
           <p id="login-error" role="alert" className="text-xs text-danger">
@@ -115,10 +115,10 @@ export function LoginForm() {
 }
 
 /** First run: where the generated admin password is (the container log, or the terminal running Argus). */
-function AdminPasswordHint({ containerName, adminUsername }: { containerName?: string; adminUsername: string }) {
+function AdminPasswordHint({ logCommand, adminUsername }: { logCommand?: string; adminUsername: string }) {
   const [copied, setCopied] = useState(false);
-  const [intro, command] = containerName
-    ? ["Run on the host:", `docker logs ${containerName} 2>&1 | grep Admin | tail -1`]
+  const [intro, command] = logCommand
+    ? ["Run on the host, in the Argus folder:", logCommand]
     : [
         "It\u2019s in the terminal running Argus (\u201cAdmin password\u201d). Or set a new one in the Argus folder:",
         `bun run auth:reset-password ${adminUsername}`,
@@ -127,7 +127,7 @@ function AdminPasswordHint({ containerName, adminUsername }: { containerName?: s
     <div className="mt-2 rounded-lg border border-border-subtle bg-surface px-3 py-2.5 text-xs text-fg-muted" data-testid="admin-password-hint">
       <p>{intro}</p>
       <div className="mt-1.5 flex items-center gap-1.5">
-        <code className="flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11px] text-fg">{command}</code>
+        <code className="min-w-0 flex-1 break-words font-mono text-[11px] text-fg">{command}</code>
         <button
           type="button"
           aria-label={copied ? "Copied" : "Copy command"}

@@ -119,7 +119,7 @@ Reports are sent from the configured sender address (**Settings → General → 
 
 ## First admin, password recovery and outbound URLs
 
-- **First admin:** set `ARGUS_ADMIN_USERNAME` (default `admin`) and `ARGUS_ADMIN_PASSWORD` (or `ARGUS_ADMIN_PASSWORD_FILE`; Docker Compose uses the `secrets/argus_admin_password` file) before the first start. Leave the password empty and Argus generates one and prints it to its log once (`docker logs argus 2>&1 | grep "Admin password"`). Either way Argus asks for a new one at first sign-in. These only seed an empty database.
+- **First admin:** set `ARGUS_ADMIN_USERNAME` (default `admin`) and `ARGUS_ADMIN_PASSWORD` (or `ARGUS_ADMIN_PASSWORD_FILE`; Docker Compose uses the `secrets/argus_admin_password` file) before the first start. Leave the password empty and Argus generates one and prints it to its log once (`docker compose logs argus 2>&1 | grep "Admin password"`). Either way Argus asks for a new one at first sign-in. These only seed an empty database.
 - **Other users:** an admin adds them under **Users** and passes on the one-time password Argus shows once. A user who forgot their password asks an admin to reset it (a new one-time password, shown once). Nothing is emailed.
 - **Reset a password from the host** (for an admin who forgot theirs; also creates the account if it does not exist, and makes it an enabled admin):
 

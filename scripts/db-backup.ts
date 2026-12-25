@@ -6,7 +6,7 @@
  *   bun run db:backup --list                   # list local snapshots, newest first
  *   bun run db:backup --decrypt <in.enc> <out.db>   # decrypt a downloaded .db.enc copy (needs the same ARGUS_MASTER_KEY)
  *
- * In the container: docker exec argus bun run db:backup
+ * In the container: docker compose exec argus bun run db:backup
  * Restore: stop Argus, copy a snapshot over the database file (and delete any
  * argus.db-wal / argus.db-shm next to it), start Argus with the SAME master key.
  */

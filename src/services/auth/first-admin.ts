@@ -4,6 +4,7 @@ import { auditDao } from "@/db/dao/audit";
 import { getEnv } from "@/config/env";
 import { readSecretFile } from "@/config/master-key-file";
 import { hashPassword, validatePassword, validateUsername } from "./accounts";
+import { resetPasswordCommand } from "./host-commands";
 import { oneTimePassword, resetUserPassword } from "./users";
 import { createEverythingAlertFor } from "@/services/alerts/everything";
 
@@ -50,9 +51,7 @@ function adminPassword(env: ReturnType<typeof getEnv>, read: (path: string) => s
 
 /** Where to reset a lost password: in the container when Argus runs in one. */
 function lostItLine(username: string): string {
-  const cmd = `bun run auth:reset-password ${username}`;
-  const container = getEnv().ARGUS_CONTAINER_NAME;
-  return `[argus] Sign in and choose your own password. Lost it? Run: ${container ? `docker exec ${container} ${cmd}` : cmd}`;
+  return `[argus] Sign in and choose your own password. Lost it? Run in the Argus folder: ${resetPasswordCommand(username)}`;
 }
 
 async function seed(

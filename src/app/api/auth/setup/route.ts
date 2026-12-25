@@ -2,6 +2,7 @@ import { ok, fail } from "@/lib/api";
 import { usersDao, normalizeUsername } from "@/db/dao/users";
 import { getEnv } from "@/config/env";
 import { ensureFirstAdminLogged } from "@/services/auth/first-admin";
+import { adminPasswordLogCommand } from "@/services/auth/host-commands";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +20,9 @@ export async function GET() {
     return ok({
       firstRun,
       // Only until someone signs in: the page fills in the username and says where the
-      // password is (`docker logs <container>`, or no container outside Docker).
+      // password is (a command that reads the container log, or none outside Docker).
       ...(firstRun
-        ? { adminUsername: normalizeUsername(env.ARGUS_ADMIN_USERNAME), containerName: env.ARGUS_CONTAINER_NAME }
+        ? { adminUsername: normalizeUsername(env.ARGUS_ADMIN_USERNAME), logCommand: adminPasswordLogCommand() }
         : {}),
     });
   } catch (err) {

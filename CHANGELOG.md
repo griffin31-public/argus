@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The commands for finding or resetting the admin password, on the sign-in page and in the startup log, work on a Docker Compose install. Before, they named a container `argus`, which Compose now calls something like `argus-argus-1`. If you start Argus with `docker run --name`, set `ARGUS_CONTAINER_NAME` to that name.
+
 ## [0.9.3] — 2026-12-24
 
 ### Upgrading

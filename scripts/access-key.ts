@@ -1,6 +1,6 @@
 /**
  * Print the operator access key for this Argus instance.
- * Usage: bun run auth:access-key   (inside Docker: docker exec argus bun run auth:access-key)
+ * Usage: bun run auth:access-key   (inside Docker: docker compose exec argus bun run auth:access-key)
  *
  * The key is derived from ARGUS_MASTER_KEY, so it never needs to be stored.
  * Treat it like a password: anyone holding it can operate Argus.
