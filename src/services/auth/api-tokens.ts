@@ -1,6 +1,7 @@
 import { apiTokensDao, type ApiTokenSummary } from "@/db/dao/api-tokens";
 import { auditDao } from "@/db/dao/audit";
-import { API_TOKEN_IDENTITY_PREFIX, API_TOKEN_PREFIX, authenticateRequest, hashApiToken } from "@/lib/auth/access";
+import { usersDao } from "@/db/dao/users";
+import { API_TOKEN_IDENTITY_PREFIX, API_TOKEN_PREFIX, authenticateRequest, hashApiToken, isMachineIdentity } from "@/lib/auth/access";
 import type { Role } from "@/lib/auth/roles";
 import { NotFoundError } from "@/lib/errors";
 import { resolveIdentity, type Identity } from "./identity";
@@ -10,7 +11,7 @@ import { resolveIdentity, type Identity } from "./identity";
  *
  * Unlike the machine access key derived from ARGUS_MASTER_KEY, each token has a
  * name, its own role, an optional expiry, and can be revoked without touching
- * the master key. Only a SHA-256 hash is stored; the token is shown once.
+ * the master key. It also stops while the account that created it is disabled or gone. Only a SHA-256 hash is stored; the token is shown once.
  * Tokens work only on the versioned external API (`/api/v1/…`), see `src/proxy.ts`.
  */
 
@@ -19,7 +20,7 @@ const PREFIX_LENGTH = API_TOKEN_PREFIX.length + 8;
 /** Don't write `last_used_at` more than once a minute per token. */
 const TOUCH_INTERVAL_MS = 60_000;
 
-export type ApiTokenStatus = "active" | "expired" | "revoked";
+export type ApiTokenStatus = "active" | "expired" | "revoked" | "creator_inactive";
 
 export interface ApiTokenView extends ApiTokenSummary {
   status: ApiTokenStatus;
@@ -49,13 +50,30 @@ export function statusOf(t: Pick<ApiTokenSummary, "revokedAt" | "expiresAt">, no
   return "active";
 }
 
+/**
+ * Is the account that created this token disabled or deleted? An account created after
+ * the token is someone else with the same name. The access key and auth-off mode are not
+ * accounts, so their tokens have no creator to lose.
+ */
+function creatorInactive(t: Pick<ApiTokenSummary, "createdBy" | "createdAt">): boolean {
+  if (!t.createdBy || isMachineIdentity(t.createdBy)) return false;
+  const creator = usersDao.findByUsername(t.createdBy);
+  return !creator || creator.disabledAt !== null || Date.parse(t.createdAt) < Date.parse(creator.createdAt);
+}
+
+/** `statusOf`, plus the creator's account as it is now. */
+function currentStatus(t: ApiTokenSummary, now: number = Date.now()): ApiTokenStatus {
+  const status = statusOf(t, now);
+  return status === "active" && creatorInactive(t) ? "creator_inactive" : status;
+}
+
 /** The identity an API token acts as, e.g. `token:argus_pat_Ab12Cd34`. */
 export function tokenIdentity(prefix: string): string {
   return API_TOKEN_IDENTITY_PREFIX + prefix;
 }
 
 export function listApiTokens(now: number = Date.now()): ApiTokenView[] {
-  return apiTokensDao.list().map((t) => ({ ...t, status: statusOf(t, now) }));
+  return apiTokensDao.list().map((t) => ({ ...t, status: currentStatus(t, now) }));
 }
 
 /** Create a token. The returned `token` is the only time the secret is available. */
@@ -100,12 +118,12 @@ export function revokeApiToken(id: string, actor: string): ApiTokenView {
 
 /**
  * Check a raw bearer token against the database. Returns the identity it acts as,
- * or null when it is unknown, revoked or expired. Records when it was last used.
+ * or null when it is unknown, revoked or expired, or its creator is disabled or deleted. Records when it was last used.
  */
 export async function resolveApiToken(raw: string, now: number = Date.now()): Promise<Identity | null> {
   if (!raw.startsWith(API_TOKEN_PREFIX)) return null;
   const row = apiTokensDao.findByHash(await hashApiToken(raw));
-  if (!row || statusOf(row, now) !== "active") return null;
+  if (!row || currentStatus(row, now) !== "active") return null;
   if (!row.lastUsedAt || now - Date.parse(row.lastUsedAt) >= TOUCH_INTERVAL_MS) {
     apiTokensDao.touch(row.id, new Date(now).toISOString());
   }

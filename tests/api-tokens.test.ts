@@ -15,6 +15,7 @@ const { runMigrations } = await import("../src/db/migrate");
 const { closeDb, getRawDb } = await import("../src/db/client");
 const { apiTokensDao } = await import("../src/db/dao/api-tokens");
 const { auditDao } = await import("../src/db/dao/audit");
+const { usersDao } = await import("../src/db/dao/users");
 const tokens = await import("../src/services/auth/api-tokens");
 const { deriveAccessKey, hashApiToken, authenticate, USER_HEADER, ROLE_HEADER } = await import("../src/lib/auth/access");
 const { proxy } = await import("../src/proxy");
@@ -28,6 +29,9 @@ afterAll(() => {
 });
 beforeEach(() => {
   getRawDb().run("DELETE FROM api_tokens");
+  getRawDb().run("DELETE FROM users");
+  // The admin who creates the tokens below.
+  usersDao.create("ada", "x", { role: "admin" });
   delete process.env.ARGUS_ACCESS_KEY_MODE;
 });
 
@@ -101,6 +105,55 @@ describe("API token service", () => {
     expect(await tokens.isAuthenticatedRequest(health(revoked.token))).toBe(false);
     const expired = await tokens.createApiToken({ name: "old", role: "admin", expiresInDays: 1 }, "ada", Date.now() - 2 * 86_400_000);
     expect(await tokens.isAuthenticatedRequest(health(expired.token))).toBe(false);
+  });
+});
+
+describe("a token's creator loses access", () => {
+  const ada = () => usersDao.findByUsername("ada")!;
+  const status = (id: string) => tokens.listApiTokens().find((t) => t.id === id)?.status;
+
+  test("disabled: the token stops at once, and works again if the account is enabled", async () => {
+    const { token, apiToken } = await make("admin", null);
+    expect((await bearer("/api/v1/jobs", token)).headers.get("x-middleware-next")).toBe("1");
+    getRawDb().run("UPDATE api_tokens SET last_used_at = NULL");
+
+    usersDao.update(ada().id, { disabledAt: new Date().toISOString() });
+    expect((await bearer("/api/v1/jobs", token)).status).toBe(401);
+    expect(await tokens.isAuthenticatedRequest(new Request("http://x/api/health", { headers: { authorization: `Bearer ${token}` } }))).toBe(false);
+    expect(status(apiToken.id)).toBe("creator_inactive");
+    expect(apiTokensDao.findById(apiToken.id)?.lastUsedAt).toBeNull();
+
+    usersDao.update(ada().id, { disabledAt: null });
+    expect(await tokens.resolveApiToken(token)).not.toBeNull();
+    expect(status(apiToken.id)).toBe("active");
+  });
+
+  test("deleted: the token stops, and a new account with the same name doesn't bring it back", async () => {
+    const { token, apiToken } = await make("admin", null);
+    usersDao.delete(ada().id);
+    expect((await bearer("/api/v1/jobs", token)).status).toBe(401);
+    expect(status(apiToken.id)).toBe("creator_inactive");
+
+    await Bun.sleep(5);
+    usersDao.create("ada", "x", { role: "admin" });
+    expect((await bearer("/api/v1/jobs", token)).status).toBe(401);
+    expect(status(apiToken.id)).toBe("creator_inactive");
+    expect(await tokens.resolveApiToken((await make()).token)).not.toBeNull();
+  });
+
+  test("it can still be revoked, and then shows as revoked", async () => {
+    const { apiToken } = await make();
+    usersDao.delete(ada().id);
+    expect(tokens.revokeApiToken(apiToken.id, "bob").status).toBe("revoked");
+    expect(status(apiToken.id)).toBe("revoked");
+  });
+
+  test("tokens created with the access key or with sign-in off have no account to lose", async () => {
+    for (const actor of ["api-key", "anonymous"]) {
+      const { token, apiToken } = await tokens.createApiToken({ name: actor, role: "viewer", expiresInDays: null }, actor);
+      expect(await tokens.resolveApiToken(token)).not.toBeNull();
+      expect(status(apiToken.id)).toBe("active");
+    }
   });
 });
 
