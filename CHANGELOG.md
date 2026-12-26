@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Security
+
+- **API tokens stop with their creator:** a token no longer works while the account that created it is disabled, or after it is deleted. Settings → API shows it as Stopped. Before upgrading, check that no script depends on a token created by someone who has left.
+
 ## [0.9.3] — 2026-12-24
 
 ### Upgrading

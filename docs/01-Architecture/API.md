@@ -62,6 +62,7 @@ The proxy also answers `403 PasswordChangeRequired` while a user still has a one
   unless a rule says otherwise (your own password and sessions, template preview). Some reads are
   admin only too: users, API tokens, vault, backups and integration setup.
 - **API tokens** (`argus_pat_…`, created on Settings → API) carry their own role and expiry.
+  A token stops while the account that created it is disabled, and for good once it is deleted.
   They work **only** on `/api/v1/…`; the unversioned `/api/…` refuses them with 403.
 - **Cross-site writes** (another site's page sending POST/PUT/PATCH/DELETE) are refused with 403.
 - **Sign-in throttling:** repeated failures slow sign-in down per address instead of locking the
