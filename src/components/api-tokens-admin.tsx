@@ -52,6 +52,12 @@ function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
+/** Why a token has less access than it was created with. */
+function creatorNote(t: TokenRow): string {
+  if (t.status === "creator_inactive") return ", lost access";
+  return t.status === "active" && t.roleLowered ? `, now a ${ROLE_LABEL[t.role]}` : "";
+}
+
 /** Settings → API (admin): create, list and revoke API tokens; link to the OpenAPI spec. */
 export function ApiTokensAdmin() {
   const me = useCurrentUser();
@@ -105,9 +111,7 @@ export function ApiTokensAdmin() {
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-xs text-fg-muted">
-            Tokens let scripts and other systems call the Argus API at <code className="font-mono">/api/v1</code>. Each token
-            has its own role and can be revoked at any time. Send it as{" "}
-            <code className="font-mono">Authorization: Bearer argus_pat_…</code>.
+            For scripts that call Argus. A token never has more access than the person who created it.
           </p>
 
           {adding && (
@@ -159,16 +163,10 @@ export function ApiTokensAdmin() {
                     <tr key={t.id} data-testid={`api-token-row-${t.id}`} className={cn("group transition-colors hover:bg-bg-subtle/70", t.status !== "active" && "opacity-70")}>
                       <td className="px-3 py-2.5">
                         <div className="font-medium text-fg">{t.name}</div>
-                        <div className="text-[12px] text-fg-muted">
-                          <span className="font-mono">{t.prefix}…</span> · created {fmtDate(t.createdAt)}
-                          {t.createdBy ? ` by ${t.createdBy}` : ""}
+                        <div className="text-[12px] text-fg-muted" title={`${t.prefix}… · created ${fmtDate(t.createdAt)}`}>
+                          {creatorNote(t) ? <div>{t.createdBy}{creatorNote(t)}</div> : t.createdBy && `${t.createdBy} · `}
+                          <span className="whitespace-nowrap font-mono">{t.prefix.replace("argus_pat_", "")}…</span>
                         </div>
-                        {t.status === "active" && t.roleLowered && (
-                          <div className="text-[12px] text-fg-muted">Lowered with the account that created it, now a {ROLE_LABEL[t.role]}.</div>
-                        )}
-                        {t.status === "creator_inactive" && (
-                          <div className="text-[12px] text-fg-muted">Stopped because the account that created it is disabled or removed.</div>
-                        )}
                       </td>
                       <td className="px-3 py-2.5 text-xs text-fg" title={ROLE_DESCRIPTION[t.role]}>
                         {ROLE_LABEL[t.role]}
@@ -178,7 +176,7 @@ export function ApiTokensAdmin() {
                           {STATUS_META[t.status].label}
                         </BarStatus>
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-fg-muted">
+                      <td className="whitespace-nowrap px-3 py-2.5 text-xs text-fg-muted">
                         {t.revokedAt ? "—" : t.expiresAt ? fmtDate(t.expiresAt) : "Never"}
                       </td>
                       <td className="px-3 py-2.5 text-xs text-fg-muted">
