@@ -55,7 +55,7 @@ The proxy also answers `403 PasswordChangeRequired` while a user still has a one
 
 - **Who can call:** a signed-in user (session cookie), an API token on
   `/api/v1`, or a script with `Authorization: Bearer <access key>` (print the derived machine key
-  with `bun run --silent auth:access-key`, or `docker exec argus bun run --silent auth:access-key`;
+  with `bun run --silent auth:access-key`, or `docker compose exec argus bun run --silent auth:access-key`;
   set `ARGUS_ACCESS_KEY_MODE=off` once scripts use API tokens). Public paths are sign-in and sign-out,
   the first-run check `GET /api/auth/setup` and the minimal `GET /api/health`.
 - **Roles:** `viewer` < `admin` (`src/lib/auth/roles.ts`). Reads need viewer and writes need admin,
@@ -63,6 +63,7 @@ The proxy also answers `403 PasswordChangeRequired` while a user still has a one
   admin only too: users, API tokens, vault, backups and integration setup.
 - **API tokens** (`argus_pat_…`, created on Settings → API) carry their own role and expiry.
   A token stops while the account that created it is disabled, and for good once it is deleted.
+  It never has more access than that account has now.
   They work **only** on `/api/v1/…`; the unversioned `/api/…` refuses them with 403.
 - **Cross-site writes** (another site's page sending POST/PUT/PATCH/DELETE) are refused with 403.
 - **Sign-in throttling:** repeated failures slow sign-in down per address instead of locking the

@@ -90,7 +90,7 @@ always dropped); sign-ins, failures, setup and password changes are written to t
   database has no account, Argus creates one admin on start (first health probe, sign-in
   page or sign-in): `ARGUS_ADMIN_USERNAME` (default `admin`) with `ARGUS_ADMIN_PASSWORD` or
   `ARGUS_ADMIN_PASSWORD_FILE` (a Compose secret). With no password set it generates a
-  one-time password (14 characters) and prints it to the log (`docker logs argus`). Either way it
+  one-time password (14 characters) and prints it to the log (`docker compose logs argus`). Either way it
   asks for a new password at first sign-in. Until someone signs in, each start replaces it with a new one and
   prints that (a recreated container starts with an empty log); a password from the variables
   is never replaced. The variables only seed an empty database; changing them later
@@ -182,6 +182,8 @@ machine key. A token looks like `argus_pat_<43 chars>` (256 random bits) and is 
   disabled or deleted, and shows as **Stopped** in Settings → API. Enabling the account starts it
   again, so revoke the token too if it should never come back. A new account with the same name
   doesn't. Tokens created with the machine key, or with `ARGUS_AUTH_MODE=off`, have no such account.
+- **Never more than its creator:** an Admin token acts as Viewer while the account that created it is
+  a Viewer, from the next request. It is an Admin token again if the account is an Admin again.
 - **v1 only:** tokens work only on `/api/v1/…`. The proxy forwards `/api/v1/<path>` to the
   existing handler at `/api/<path>` only for operations listed in
   `src/lib/openapi/operations.ts`; anything else under `/api/v1` is `404`/`405`. Tokens can't
