@@ -19,7 +19,7 @@ interface TokenRow {
   expiresAt: string | null;
   lastUsedAt: string | null;
   revokedAt: string | null;
-  status: "active" | "expired" | "revoked";
+  status: "active" | "expired" | "revoked" | "creator_inactive";
 }
 
 type Notice = { tone: "ok" | "error"; text: string } | null;
@@ -28,6 +28,7 @@ const STATUS_META: Record<TokenRow["status"], { label: string; tone: BarTone }> 
   active: { label: "Active", tone: "ok" },
   expired: { label: "Expired", tone: "warn" },
   revoked: { label: "Revoked", tone: "muted" },
+  creator_inactive: { label: "Stopped", tone: "warn" },
 };
 
 const EXPIRY_OPTIONS: { value: string; label: string }[] = [
@@ -161,6 +162,9 @@ export function ApiTokensAdmin() {
                           <span className="font-mono">{t.prefix}…</span> · created {fmtDate(t.createdAt)}
                           {t.createdBy ? ` by ${t.createdBy}` : ""}
                         </div>
+                        {t.status === "creator_inactive" && (
+                          <div className="text-[12px] text-fg-muted">Stopped because the account that created it is disabled or removed.</div>
+                        )}
                       </td>
                       <td className="px-3 py-2.5 text-xs text-fg" title={ROLE_DESCRIPTION[t.role]}>
                         {ROLE_LABEL[t.role]}
@@ -178,7 +182,7 @@ export function ApiTokensAdmin() {
                       </td>
                       <td className="px-3 py-2.5">
                         <div className="flex justify-end whitespace-nowrap text-xs">
-                          {t.status === "active" &&
+                          {(t.status === "active" || t.status === "creator_inactive") &&
                             (confirmRevoke === t.id ? (
                               <button
                                 type="button"
