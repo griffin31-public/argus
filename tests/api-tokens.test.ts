@@ -150,10 +150,30 @@ describe("a token's creator loses access", () => {
 
   test("tokens created with the access key or with sign-in off have no account to lose", async () => {
     for (const actor of ["api-key", "anonymous"]) {
-      const { token, apiToken } = await tokens.createApiToken({ name: actor, role: "viewer", expiresInDays: null }, actor);
-      expect(await tokens.resolveApiToken(token)).not.toBeNull();
-      expect(status(apiToken.id)).toBe("active");
+      const { token, apiToken } = await tokens.createApiToken({ name: actor, role: "admin", expiresInDays: null }, actor);
+      expect((await tokens.resolveApiToken(token))?.role).toBe("admin");
+      expect(tokens.listApiTokens().find((t) => t.id === apiToken.id)).toMatchObject({ status: "active", role: "admin", roleLowered: false });
     }
+  });
+
+  test("lowered to Viewer: an Admin token acts as Viewer, until its creator is an Admin again", async () => {
+    const admin = await make("admin", null);
+    const viewer = await make("viewer", null);
+    const row = (id: string) => tokens.listApiTokens().find((t) => t.id === id);
+    expect((await bearer("/api/v1/jobs", admin.token, "POST")).headers.get("x-middleware-next")).toBe("1");
+
+    usersDao.update(ada().id, { role: "viewer" });
+    expect((await bearer("/api/v1/jobs", admin.token, "POST")).status).toBe(403);
+    const read = await bearer("/api/v1/jobs", admin.token);
+    expect(read.headers.get("x-middleware-next")).toBe("1");
+    expect(read.headers.get(`x-middleware-request-${ROLE_HEADER}`)).toBe("viewer");
+    expect(row(admin.apiToken.id)).toMatchObject({ status: "active", role: "viewer", roleLowered: true });
+    expect(row(viewer.apiToken.id)).toMatchObject({ role: "viewer", roleLowered: false });
+
+    usersDao.update(ada().id, { role: "admin" });
+    expect((await tokens.resolveApiToken(admin.token))?.role).toBe("admin");
+    expect((await tokens.resolveApiToken(viewer.token))?.role).toBe("viewer");
+    expect(row(admin.apiToken.id)).toMatchObject({ role: "admin", roleLowered: false });
   });
 });
 

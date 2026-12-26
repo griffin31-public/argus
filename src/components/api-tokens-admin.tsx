@@ -20,6 +20,7 @@ interface TokenRow {
   lastUsedAt: string | null;
   revokedAt: string | null;
   status: "active" | "expired" | "revoked" | "creator_inactive";
+  roleLowered: boolean;
 }
 
 type Notice = { tone: "ok" | "error"; text: string } | null;
@@ -162,6 +163,9 @@ export function ApiTokensAdmin() {
                           <span className="font-mono">{t.prefix}…</span> · created {fmtDate(t.createdAt)}
                           {t.createdBy ? ` by ${t.createdBy}` : ""}
                         </div>
+                        {t.status === "active" && t.roleLowered && (
+                          <div className="text-[12px] text-fg-muted">Lowered with the account that created it, now a {ROLE_LABEL[t.role]}.</div>
+                        )}
                         {t.status === "creator_inactive" && (
                           <div className="text-[12px] text-fg-muted">Stopped because the account that created it is disabled or removed.</div>
                         )}

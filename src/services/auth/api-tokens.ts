@@ -2,7 +2,8 @@ import { apiTokensDao, type ApiTokenSummary } from "@/db/dao/api-tokens";
 import { auditDao } from "@/db/dao/audit";
 import { usersDao } from "@/db/dao/users";
 import { API_TOKEN_IDENTITY_PREFIX, API_TOKEN_PREFIX, authenticateRequest, hashApiToken, isMachineIdentity } from "@/lib/auth/access";
-import type { Role } from "@/lib/auth/roles";
+import type { User } from "@/db/schema";
+import { hasRole, type Role } from "@/lib/auth/roles";
 import { NotFoundError } from "@/lib/errors";
 import { resolveIdentity, type Identity } from "./identity";
 
@@ -11,7 +12,8 @@ import { resolveIdentity, type Identity } from "./identity";
  *
  * Unlike the machine access key derived from ARGUS_MASTER_KEY, each token has a
  * name, its own role, an optional expiry, and can be revoked without touching
- * the master key. It also stops while the account that created it is disabled or gone. Only a SHA-256 hash is stored; the token is shown once.
+ * the master key. It also stops while the account that created it is disabled or gone,
+ * and never has more rights than that account has now. Only a SHA-256 hash is stored; the token is shown once.
  * Tokens work only on the versioned external API (`/api/v1/…`), see `src/proxy.ts`.
  */
 
@@ -24,6 +26,8 @@ export type ApiTokenStatus = "active" | "expired" | "revoked" | "creator_inactiv
 
 export interface ApiTokenView extends ApiTokenSummary {
   status: ApiTokenStatus;
+  /** `role` is lower than the token was created with, because its creator's role is. */
+  roleLowered: boolean;
 }
 
 export interface CreateApiTokenInput {
@@ -51,20 +55,24 @@ export function statusOf(t: Pick<ApiTokenSummary, "revokedAt" | "expiresAt">, no
 }
 
 /**
- * Is the account that created this token disabled or deleted? An account created after
- * the token is someone else with the same name. The access key and auth-off mode are not
- * accounts, so their tokens have no creator to lose.
+ * The active account that created this token, or null when it is disabled or deleted. An
+ * account created after the token is someone else with the same name. The access key and
+ * auth-off mode are not accounts, so their tokens have no creator to lose ("machine").
  */
-function creatorInactive(t: Pick<ApiTokenSummary, "createdBy" | "createdAt">): boolean {
-  if (!t.createdBy || isMachineIdentity(t.createdBy)) return false;
+function creatorOf(t: Pick<ApiTokenSummary, "createdBy" | "createdAt">): User | "machine" | null {
+  if (!t.createdBy || isMachineIdentity(t.createdBy)) return "machine";
   const creator = usersDao.findByUsername(t.createdBy);
-  return !creator || creator.disabledAt !== null || Date.parse(t.createdAt) < Date.parse(creator.createdAt);
+  if (!creator || creator.disabledAt !== null) return null;
+  return Date.parse(t.createdAt) < Date.parse(creator.createdAt) ? null : creator;
 }
 
-/** `statusOf`, plus the creator's account as it is now. */
-function currentStatus(t: ApiTokenSummary, now: number = Date.now()): ApiTokenStatus {
+/** The token as it works now: its status and role follow the creator's account. */
+function view(t: ApiTokenSummary, now: number = Date.now()): ApiTokenView {
   const status = statusOf(t, now);
-  return status === "active" && creatorInactive(t) ? "creator_inactive" : status;
+  const creator = creatorOf(t);
+  if (!creator) return { ...t, status: status === "active" ? "creator_inactive" : status, roleLowered: false };
+  const roleLowered = creator !== "machine" && !hasRole(creator.role, t.role);
+  return { ...t, status, role: roleLowered ? creator.role : t.role, roleLowered };
 }
 
 /** The identity an API token acts as, e.g. `token:argus_pat_Ab12Cd34`. */
@@ -73,7 +81,7 @@ export function tokenIdentity(prefix: string): string {
 }
 
 export function listApiTokens(now: number = Date.now()): ApiTokenView[] {
-  return apiTokensDao.list().map((t) => ({ ...t, status: currentStatus(t, now) }));
+  return apiTokensDao.list().map((t) => view(t, now));
 }
 
 /** Create a token. The returned `token` is the only time the secret is available. */
@@ -98,7 +106,7 @@ export async function createApiToken(
     outcome: "success",
     detail: { id: row.id, name: row.name, prefix: row.prefix, role: row.role, expiresAt, actor },
   });
-  return { token, apiToken: { ...row, status: statusOf(row, now) } };
+  return { token, apiToken: view(row, now) };
 }
 
 /** Revoke a token; it stops working on the next request. Revoking twice is a no-op. */
@@ -113,7 +121,7 @@ export function revokeApiToken(id: string, actor: string): ApiTokenView {
       detail: { id, name: row.name, prefix: row.prefix, actor },
     });
   }
-  return { ...row, status: statusOf(row) };
+  return view(row);
 }
 
 /**
@@ -123,11 +131,13 @@ export function revokeApiToken(id: string, actor: string): ApiTokenView {
 export async function resolveApiToken(raw: string, now: number = Date.now()): Promise<Identity | null> {
   if (!raw.startsWith(API_TOKEN_PREFIX)) return null;
   const row = apiTokensDao.findByHash(await hashApiToken(raw));
-  if (!row || currentStatus(row, now) !== "active") return null;
+  if (!row) return null;
+  const current = view(row, now);
+  if (current.status !== "active") return null;
   if (!row.lastUsedAt || now - Date.parse(row.lastUsedAt) >= TOUCH_INTERVAL_MS) {
     apiTokensDao.touch(row.id, new Date(now).toISOString());
   }
-  return { username: tokenIdentity(row.prefix), role: row.role, mustChangePassword: false };
+  return { username: tokenIdentity(row.prefix), role: current.role, mustChangePassword: false };
 }
 
 /**
