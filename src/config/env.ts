@@ -53,9 +53,10 @@ const envSchema = z.object({
   ARGUS_ADMIN_PASSWORD: z.string().optional(),
   // Read the first admin's password from this file instead (Compose secret).
   ARGUS_ADMIN_PASSWORD_FILE: z.string().optional(),
-  // Container name for the host commands Argus shows (`docker logs` / `docker exec`). The
-  // Docker image sets it (a Compose file with another container_name overrides it); unset
-  // outside a container, where Argus shows the plain `bun run …` command.
+  // How the host commands Argus shows reach it (src/services/auth/host-commands.ts). The
+  // Docker image sets the Compose service. Set the container name for a container started
+  // with `docker run --name`. Both unset: Argus shows the plain `bun run …` command.
+  ARGUS_COMPOSE_SERVICE: z.string().trim().regex(/^[\w.-]{1,128}$/u).optional(),
   ARGUS_CONTAINER_NAME: z.string().trim().regex(/^[\w.-]{1,128}$/u).optional(),
   // Container HTTPS front (scripts/container-start.ts). "on" serves HTTPS on PORT
   // with a self-signed or provided certificate; "off" serves plain HTTP.

@@ -12,6 +12,7 @@ All notable changes to Argus are documented here. Format follows
 
 ### Fixed
 
+- The commands for finding or resetting the admin password, on the sign-in page and in the startup log, work on a Docker Compose install. Before, they named a container `argus`, which Compose now calls something like `argus-argus-1`. If you start Argus with `docker run --name`, set `ARGUS_CONTAINER_NAME` to that name.
 - The API changes, deletes or tests a webhook only through the integration it belongs to, and answers 404 otherwise. Before, any integration in the address worked, and the audit log recorded the wrong one.
 
 ## [0.9.3] — 2026-12-24
