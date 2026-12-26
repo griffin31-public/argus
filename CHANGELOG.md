@@ -10,6 +10,10 @@ All notable changes to Argus are documented here. Format follows
 
 - **API tokens stop with their creator:** a token no longer works while the account that created it is disabled, or after it is deleted. Settings → API shows it as Stopped. Before upgrading, check that no script depends on a token created by someone who has left.
 
+### Fixed
+
+- The API changes, deletes or tests a webhook only through the integration it belongs to, and answers 404 otherwise. Before, any integration in the address worked, and the audit log recorded the wrong one.
+
 ## [0.9.3] — 2026-12-24
 
 ### Upgrading
