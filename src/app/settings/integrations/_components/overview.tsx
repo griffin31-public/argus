@@ -122,7 +122,7 @@ export function IntegrationOverview() {
                 ? (driftOnReporting ? "Required · Includes security drift watch" : "Required")
                 : "Optional";
               const name = (
-                <span className="flex min-w-0 items-center gap-2.5 sm:w-72 sm:shrink-0">
+                <span className="flex min-w-0 flex-1 items-center gap-2.5 sm:w-72 sm:flex-none">
                   <IconMicrosoft365 className="h-5 w-5 shrink-0" />
                   <span className="min-w-0">
                     <span className="block truncate font-medium text-fg">{integration.title}</span>
@@ -134,7 +134,8 @@ export function IntegrationOverview() {
               );
               const rowCls = "flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-sm";
               const badge = (
-                <span className="min-w-0 flex-1">
+                // On a phone the status takes its own line under the name, so it never meets the action.
+                <span className="order-last basis-full pl-[30px] sm:order-none sm:min-w-0 sm:flex-1 sm:basis-0 sm:pl-0">
                   {data && !error ? <IntegrationStatusBadge configured={configured} health={health} /> : !error && <Skeleton className="h-5 w-24" />}
                 </span>
               );
