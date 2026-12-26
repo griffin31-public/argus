@@ -401,7 +401,11 @@ export function AppShell({
         const aiEnabled = d.ai?.enabled === true;
         if (d.status !== "healthy") {
           setHealth({ label: "Degraded", dotClass: "bg-danger", version: ver, env, authEnabled, aiEnabled });
-        } else if (!d.vault?.masterKeyPresent || !d.vault?.configured || d.integrationStatus !== "connected") {
+        } else if (!d.vault?.masterKeyPresent || !d.vault?.configured) {
+          setHealth({ label: "Setup required", dotClass: "bg-warning", version: ver, env, authEnabled, aiEnabled });
+        } else if (d.integrationStatus === "error") {
+          setHealth({ label: "M365 needs attention", dotClass: "bg-danger", version: ver, env, authEnabled, aiEnabled });
+        } else if (d.integrationStatus !== "connected") {
           setHealth({ label: "Setup required", dotClass: "bg-warning", version: ver, env, authEnabled, aiEnabled });
         } else {
           setHealth({ label: "M365 connected", dotClass: "bg-success", version: ver, env, authEnabled, aiEnabled });
