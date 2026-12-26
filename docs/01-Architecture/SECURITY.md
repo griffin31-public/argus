@@ -182,6 +182,8 @@ machine key. A token looks like `argus_pat_<43 chars>` (256 random bits) and is 
   disabled or deleted, and shows as **Stopped** in Settings → API. Enabling the account starts it
   again, so revoke the token too if it should never come back. A new account with the same name
   doesn't. Tokens created with the machine key, or with `ARGUS_AUTH_MODE=off`, have no such account.
+- **Never more than its creator:** an Admin token acts as Viewer while the account that created it is
+  a Viewer, from the next request. It is an Admin token again if the account is an Admin again.
 - **v1 only:** tokens work only on `/api/v1/…`. The proxy forwards `/api/v1/<path>` to the
   existing handler at `/api/<path>` only for operations listed in
   `src/lib/openapi/operations.ts`; anything else under `/api/v1` is `404`/`405`. Tokens can't
