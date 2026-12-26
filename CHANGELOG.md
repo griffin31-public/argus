@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Security
+
+- **API tokens stop with their creator:** a token no longer works while the account that created it is disabled, or after it is deleted. Settings → API shows it as Stopped. Before upgrading, check that no script depends on a token created by someone who has left.
+
 ### Fixed
 
 - The commands for finding or resetting the admin password, on the sign-in page and in the startup log, work on a Docker Compose install. Before, they named a container `argus`, which Compose now calls something like `argus-argus-1`. If you start Argus with `docker run --name`, set `ARGUS_CONTAINER_NAME` to that name.
