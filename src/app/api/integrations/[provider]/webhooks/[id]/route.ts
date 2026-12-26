@@ -14,6 +14,7 @@ export async function PUT(req: Request, { params }: Ctx) {
   try {
     const { provider, id } = await params;
     const patch = await parseBody(req, webhookUpdateSchema);
+    if (!webhooksDao.findForProvider(provider, id)) throw new NotFoundError(`Webhook ${id} not found`);
     if (patch.url) await assertOutboundUrl(patch.url, "public");
     const updated = webhooksDao.update(id, patch);
     if (!updated) throw new NotFoundError(`Webhook ${id} not found`);
@@ -32,7 +33,7 @@ export async function PUT(req: Request, { params }: Ctx) {
 export async function DELETE(req: Request, { params }: Ctx) {
   try {
     const { provider, id } = await params;
-    const existing = webhooksDao.findById(id);
+    const existing = webhooksDao.findForProvider(provider, id);
     if (!existing) throw new NotFoundError(`Webhook ${id} not found`);
     webhooksDao.delete(id);
     auditDao.record({ action: "webhook.delete", provider, outcome: "success", detail: { actor: actorFrom(req), name: existing.name } });

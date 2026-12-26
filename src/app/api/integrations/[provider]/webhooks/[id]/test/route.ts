@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 /** POST — send a synthetic test payload to a single webhook. */
 export async function POST(_req: Request, { params }: { params: Promise<{ provider: string; id: string }> }) {
   try {
-    const { id } = await params;
-    const wh = webhooksDao.findById(id);
+    const { provider, id } = await params;
+    const wh = webhooksDao.findForProvider(provider, id);
     if (!wh) throw new NotFoundError(`Webhook ${id} not found`);
 
     const [result] = await dispatchWebhooks(
