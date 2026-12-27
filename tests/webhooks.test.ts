@@ -521,4 +521,20 @@ describe("webhook routes", () => {
     expect(webhooksDao.findById(wh.id)).toBeUndefined();
     expect(audited()).toBe(before + 2);
   });
+
+  test("a payloadTemplate from an older client is ignored, not saved or returned", async () => {
+    integrationsDao.upsert("microsoft365", {});
+    const ctx = { params: Promise.resolve({ provider: "microsoft365" }) };
+    const res = await listRoute.POST(req("POST", { name: "Old client", url: "https://93.184.216.34/hook", payloadTemplate: "{{rows}}" }), ctx);
+    expect(res.status).toBe(200);
+    const created = (await res.json()).data;
+    expect(created).toMatchObject({ name: "Old client", hasSecret: false });
+    const idCtx = { params: Promise.resolve({ provider: "microsoft365", id: created.id }) };
+    const changed = await itemRoute.PUT(req("PUT", { name: "Renamed", payloadTemplate: "{{rows}}" }), idCtx);
+    expect(changed.status).toBe(200);
+    expect(webhooksDao.findById(created.id)).toMatchObject({ name: "Renamed", payloadTemplate: null });
+    expect(await (await listRoute.GET(new Request("http://x"), ctx)).text()).not.toContain("payloadTemplate");
+    expect(JSON.stringify([created, await changed.json()])).not.toContain("payloadTemplate");
+    await itemRoute.DELETE(req("DELETE"), idCtx);
+  });
 });

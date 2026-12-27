@@ -21,6 +21,7 @@ All notable changes to Argus are documented here. Format follows
 - On a phone, the status in the Integrations list no longer covers the "Set up" button.
 - Drift says before you turn it on, and before you replace the saved settings, that a setting that is already wrong is saved as normal and isn't reported. **Turn on** on a Catalog card now opens the pack's panel with this warning first.
 - In the Catalog, the links for connecting Drift open the Drift panel, not the list of integrations.
+- The webhook API no longer accepts or returns `payloadTemplate`. Argus saved it but never used it, so nothing changes in what a webhook sends. A request that still includes it works, and the field is ignored.
 
 ## [0.9.3] — 2026-12-24
 
