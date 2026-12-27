@@ -6,10 +6,19 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.4] — 2026-12-27
+
+### Upgrading
+
+**Upgrading from a supported installation:** Back up your database and master key first. Installations on v0.9.0, v0.9.1, v0.9.2 or v0.9.3 can use Update now. From v0.8.1, use the manual bridge in INSTALL.md.
+
+- **Check your API tokens first:** a token stops working if the account that created it is disabled or deleted, and has no more access than that account has now. If a script uses such a token, sign in with an active account that has the access it needs, create a new token and put it in the script.
+- **From v0.9.2 or older,** also read the upgrade notes of v0.9.3 below.
+
 ### Security
 
-- **API tokens stop with their creator:** a token no longer works while the account that created it is disabled, or after it is deleted. Settings → API shows it as Stopped. Before upgrading, check that no script depends on a token created by someone who has left.
-- **API tokens follow their creator's role:** when an Admin is lowered to Viewer, the Admin tokens they created act as Viewer too. If they become an Admin again, so do the tokens. Before upgrading, check that no script needs an Admin token created by someone who is now a Viewer.
+- **API tokens stop with their creator:** a token no longer works while the account that created it is disabled, or after it is deleted. Settings → API shows it as Stopped.
+- **API tokens follow their creator's role:** when an Admin is lowered to Viewer, the Admin tokens they created act as Viewer too. If they become an Admin again, so do the tokens.
 
 ### Fixed
 
