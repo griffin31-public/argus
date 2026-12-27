@@ -26,6 +26,14 @@ test("integration rows separate configuration from health and open in the side p
   await expect(page.getByText("Saved credentials have expired.")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Microsoft 365 AI Agents/ })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // The status and the action never touch, on any row.
+  for (const id of ["reporting", "automation", "drift"]) {
+    const row = page.getByTestId(`${id}-integration-overview`);
+    const status = (await row.getByText(/^(Not set up|Needs attention)$/).boundingBox())!;
+    const action = (await row.getByText(/^(Set up|Manage)$/).boundingBox())!;
+    const apart = status.x + status.width <= action.x || status.y >= action.y + action.height || action.y >= status.y + status.height;
+    expect(apart, `${id}: the status covers the action`).toBe(true);
+  }
 
   await page.getByRole("link", { name: "Manage Microsoft 365 Reporting" }).click();
   await expect(page).toHaveURL(/\/settings\/integrations\?open=reporting$/);
@@ -284,4 +292,17 @@ test("Reporting panel: an expired certificate says what stopped and how to renew
   await expect(page.getByTestId("m365-status")).toContainText("Needs attention");
   await expect(page.getByTestId("reporting-integration-card")).toContainText("The certificate expired on 20 Dec 2020");
   await expect(page.getByTestId("reporting-fix-btn")).toHaveText("Sign in and renew it");
+});
+
+test("the menu says Reporting needs attention when its connection fails", async ({ page }) => {
+  let integrationStatus = "error";
+  await page.route("**/api/health", (route) => route.fulfill({ json: { success: true, data: {
+    status: "healthy", env: "production", version: "0.0.0", auth: { mode: "on" }, ai: { enabled: false },
+    vault: { masterKeyPresent: true, configured: true }, integrationStatus,
+  } } }));
+  await page.goto("/settings/integrations");
+  await expect(page.getByText("M365 needs attention")).toBeVisible();
+  integrationStatus = "connected";
+  await page.goto("/settings/integrations");
+  await expect(page.getByText("M365 connected")).toBeVisible();
 });

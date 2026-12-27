@@ -7,6 +7,7 @@ import { queueStatus } from "@/services/run-queue";
 import { ok, fail } from "@/lib/api";
 import { isAuthenticatedRequest } from "@/services/auth/api-tokens";
 import { ensureFirstAdminLogged } from "@/services/auth/first-admin";
+import { currentStatus } from "@/services/graph/dedicated-apps";
 import { aiConfigService } from "@/services/ai/config";
 import { buildInfo } from "@/services/update/build-info";
 import pkg from "../../../../package.json";
@@ -47,8 +48,8 @@ export async function GET(req: Request) {
         configured: vaultService.isConfigured(),
         automationConfigured: vaultService.isAutomationConfigured(),
       },
-      integrationStatus: m365?.status ?? "disconnected",
-      automationIntegrationStatus: m365Auto?.status ?? "disconnected",
+      integrationStatus: m365 ? currentStatus(m365.provider, m365.status) : "disconnected",
+      automationIntegrationStatus: m365Auto ? currentStatus(m365Auto.provider, m365Auto.status) : "disconnected",
       queue: queueStatus(),
       auth: { mode: env.ARGUS_AUTH_MODE },
       ai: { enabled: aiConfigService.get().enabled },
