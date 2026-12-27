@@ -68,6 +68,13 @@ interface ScheduledTask {
   stop(): unknown;
 }
 
+/** One short line for the log. Printing the error object itself adds a block of minified source in production. */
+function brief(err: unknown): string {
+  const text = err instanceof Error ? err.message || err.name : String(err);
+  const line = text.trim().split(/\r?\n/, 1)[0];
+  return line.length > 300 ? `${line.slice(0, 300)}…` : line;
+}
+
 /**
  * Start an in-process cron task with Bun.cron in the given IANA timezone. A
  * throw inside `fn` is logged, never rethrown: Bun.cron would turn it into an
@@ -82,13 +89,13 @@ function cronTask(expr: string, tz: string, fn: () => void): ScheduledTask | nul
         try {
           fn();
         } catch (err) {
-          console.error(`[argus] scheduled task "${expr}" failed:`, err);
+          console.error(`[argus] scheduled task "${expr}" failed: ${brief(err)}`);
         }
       },
       { tz },
     ).unref();
   } catch (err) {
-    console.error(`[argus] could not schedule "${expr}" (${tz}): ${err instanceof Error ? err.message : String(err)}`);
+    console.error(`[argus] could not schedule "${expr}" (${tz}): ${brief(err)}`);
     return null;
   }
 }
@@ -154,7 +161,7 @@ function scheduleTask(job: Job): boolean {
     try {
       if (enqueueScheduled("job", id, new Date()) === "active") recordSkip(fresh, "previous run still in progress");
     } catch (err) {
-      console.error(`[argus] could not queue scheduled run for ${id}:`, err);
+      console.error(`[argus] could not queue scheduled run for ${id}: ${brief(err)}`);
     }
   });
   return setTask(id, expr, tz, task);
@@ -212,7 +219,7 @@ export function reconcileInterruptedRuns(): number {
     }
     return fixed.length + autoFixed.length + agentFixed.length;
   } catch (err) {
-    console.error("[argus] could not reconcile interrupted runs:", err);
+    console.error(`[argus] could not reconcile interrupted runs: ${brief(err)}`);
     return 0;
   }
 }
@@ -245,7 +252,7 @@ function scheduleAutomationTask(policy: AutomationPolicy): boolean {
           });
         }
       } catch (err) {
-        console.error(`[argus] could not queue scheduled automation for ${id}:`, err);
+        console.error(`[argus] could not queue scheduled automation for ${id}: ${brief(err)}`);
       }
     },
   );
@@ -298,7 +305,7 @@ export function queueScheduledAgent(agentId: string, fireAt: Date = new Date()):
     if (out === "active") skip("previous run still in progress");
     return out === "queued";
   } catch (err) {
-    console.error(`[argus] could not queue scheduled investigation for ${agentId}:`, err);
+    console.error(`[argus] could not queue scheduled investigation for ${agentId}: ${brief(err)}`);
     return false;
   }
 }
@@ -330,7 +337,7 @@ function safeMaintenance(): void {
   if (held()) return;
   pendingSystemTasks++;
   runMaintenance().finally(() => { pendingSystemTasks--; }).catch((err) => {
-    console.error("[argus] maintenance failed:", err);
+    console.error(`[argus] maintenance failed: ${brief(err)}`);
   });
 }
 
@@ -343,7 +350,7 @@ function safeBouncePoll(): void {
   if (held() || bouncePolling || !vaultService.isConfigured()) return;
   bouncePolling = true;
   pollBounces()
-    .catch((err) => console.error("[argus] bounce poll failed:", err))
+    .catch((err) => console.error(`[argus] bounce poll failed: ${brief(err)}`))
     .finally(() => {
       bouncePolling = false;
     });
@@ -360,7 +367,7 @@ const UPDATE_CHECK_CATCHUP_MS = 60_000;
 function safeUpdateCheck(): void {
   if (held()) return;
   pendingSystemTasks++;
-  runUpdateCheck().finally(() => { pendingSystemTasks--; }).catch((err) => console.error("[argus] update check failed:", err));
+  runUpdateCheck().finally(() => { pendingSystemTasks--; }).catch((err) => console.error(`[argus] update check failed: ${brief(err)}`));
 }
 
 const DRIFT_CHECKS_KEY = "system:drift-checks";
@@ -373,7 +380,7 @@ function safeDriftRun(includeTcm: boolean): void {
   driftPolling = true;
   import("@/services/drift/sync")
     .then(({ runAllEnabledDriftChecks }) => runAllEnabledDriftChecks({ includeTcm }))
-    .catch((err) => console.error("[argus] drift check failed:", err))
+    .catch((err) => console.error(`[argus] drift check failed: ${brief(err)}`))
     .finally(() => {
       driftPolling = false;
     });
@@ -518,7 +525,7 @@ export function catchUpMissedFires(now: Date = new Date(), windowMs: number = CA
       for (const agent of agentsDao.active()) tryOne("agent", agent.id, resolveCron(agent), "agent_runs", "agent_id", agent.updatedAt);
     }
   } catch (err) {
-    console.error("[argus] catch-up of missed schedules failed:", err);
+    console.error(`[argus] catch-up of missed schedules failed: ${brief(err)}`);
   }
   return queued;
 }
@@ -573,7 +580,7 @@ function startSyncLoop(): void {
     try {
       syncSchedules();
     } catch (err) {
-      console.error("[argus] schedule sync failed:", err);
+      console.error(`[argus] schedule sync failed: ${brief(err)}`);
     }
   }, SYNC_INTERVAL_MS);
   (state.syncTimer as { unref?: () => void }).unref?.();
@@ -631,6 +638,6 @@ export function ensureSchedulerStarted(): void {
   try {
     startScheduler();
   } catch (err) {
-    console.error("[argus] scheduler failed to start:", err);
+    console.error(`[argus] scheduler failed to start: ${brief(err)}`);
   }
 }
