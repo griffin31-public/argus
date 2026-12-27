@@ -1,6 +1,6 @@
 import { ensureIntegrationRows, integrationsDao } from "@/db/dao/integrations";
 import { webhooksDao } from "@/db/dao/webhooks";
-import { dedicatedApp } from "@/services/graph/dedicated-apps";
+import { currentStatus, dedicatedApp } from "@/services/graph/dedicated-apps";
 import { vaultService } from "@/services/vault/vault";
 import { ok, fail } from "@/lib/api";
 
@@ -19,6 +19,7 @@ export async function GET() {
     ensureIntegrationRows();
     const list = integrationsDao.findAll().map((i) => ({
       ...i,
+      status: currentStatus(i.provider, i.status),
       configured: isConfigured(i.provider),
       webhookCount: webhooksDao.forIntegration(i.id).length,
     }));
