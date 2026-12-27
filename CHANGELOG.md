@@ -19,6 +19,7 @@ All notable changes to Argus are documented here. Format follows
 - A schedule limited to some months names them, such as "Every year on Nov 1 at 3:00 AM". Before, Argus said it ran every month.
 - When an app's certificate has expired, the Integrations list says "Needs attention", like the panel. For Reporting, the menu says "M365 needs attention". Before, both could still say it was connected.
 - On a phone, the status in the Integrations list no longer covers the "Set up" button.
+- The webhook API no longer accepts or returns `payloadTemplate`. Argus saved it but never used it, so nothing changes in what a webhook sends. A request that still includes it works, and the field is ignored.
 
 ## [0.9.3] — 2026-12-24
 

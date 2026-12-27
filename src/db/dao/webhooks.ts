@@ -23,10 +23,10 @@ function open(stored: string | null): string | null {
   return decrypt({ iv: iv ?? "", tag: tag ?? "", value: value ?? "" });
 }
 
-/** A webhook as the API returns it: never the secret, only whether one is set. */
-type PublicWebhook = Omit<Webhook, "secret"> & { hasSecret: boolean };
+/** A webhook as the API returns it: never the secret, only whether one is set, and not the unused template column. */
+type PublicWebhook = Omit<Webhook, "secret" | "payloadTemplate"> & { hasSecret: boolean };
 
-export function publicWebhook({ secret, ...rest }: Webhook): PublicWebhook {
+export function publicWebhook({ secret, payloadTemplate: _unused, ...rest }: Webhook): PublicWebhook {
   return { ...rest, hasSecret: Boolean(secret) };
 }
 

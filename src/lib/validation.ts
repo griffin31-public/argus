@@ -246,7 +246,6 @@ export const webhookInputSchema = z.object({
   url: z.string().url(),
   secret: z.string().nullable().optional(),
   includeFullHtml: z.boolean().default(true),
-  payloadTemplate: z.string().nullable().optional(),
   enabled: z.boolean().default(true),
 });
 export const webhookUpdateSchema = partialPatch(webhookInputSchema);
