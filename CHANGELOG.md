@@ -19,6 +19,8 @@ All notable changes to Argus are documented here. Format follows
 - A schedule limited to some months names them, such as "Every year on Nov 1 at 3:00 AM". Before, Argus said it ran every month.
 - When an app's certificate has expired, the Integrations list says "Needs attention", like the panel. For Reporting, the menu says "M365 needs attention". Before, both could still say it was connected.
 - On a phone, the status in the Integrations list no longer covers the "Set up" button.
+- Drift says before you turn it on, and before you replace the saved settings, that a setting that is already wrong is saved as normal and isn't reported. **Turn on** on a Catalog card now opens the pack's panel with this warning first.
+- In the Catalog, the links for connecting Drift open the Drift panel, not the list of integrations.
 
 ## [0.9.3] — 2026-12-24
 

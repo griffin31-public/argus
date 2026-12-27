@@ -471,4 +471,73 @@ test.describe("Security Drift portal and triage UX", () => {
     await expect(drawer.getByTestId("drift-drawer-retry-monitor")).toHaveCount(0);
     expect(sent).toEqual({ enabled: true });
   });
+
+  test("Turn on in the Catalog first warns that today's settings become normal", async ({ page }) => {
+    // The page gets this from the server, which has no Drift app in E2E.
+    await page.route("**/catalog?type=drift", async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replaceAll('\\"configured\\":false', '\\"configured\\":true') });
+    });
+    let enables = 0;
+    await page.route("**/api/drift/packs/identity-core/enable", (route) => {
+      enables++;
+      const snapshot = { packId: "identity-core", jobId: "s1", status: "running", startedAt: new Date().toISOString(), autoApprove: true };
+      return route.fulfill({ json: { success: true, data: { status: "bootstrapping", snapshot } } });
+    });
+
+    await page.goto("/catalog?type=drift");
+    await page.getByTestId("catalog-drift-enable-identity-core").click();
+    const warning = page.getByTestId("catalog-drift-baseline-warning");
+    await expect(warning).toContainText("If one is already wrong, Argus won't tell you");
+    expect(enables).toBe(0);
+
+    await page.getByTestId("catalog-drift-drawer-enable").click();
+    await expect(warning).toHaveCount(0);
+    expect(enables).toBe(1);
+  });
+
+  test("Replacing the saved settings warns before and at approval", async ({ page }) => {
+    const pack = {
+      id: "identity-core",
+      name: "Identity core",
+      description: "Conditional Access and sign-in settings.",
+      workload: "entra",
+      workloadLabel: "Entra ID",
+      setupNote: null,
+      severity: "high",
+      enabled: true,
+      monitorId: "mon-1",
+      baseline: { version: 1, resourceCount: 1, approvedBy: "admin", approvedAt: "2026-12-24T13:51:25.000Z" },
+      watched: { groups: [], roleDefinitionsCount: 0 },
+      watchTypes: [],
+      snapshot: null as object | null,
+    };
+    const overview = {
+      configured: true, appChoice: "dedicated", provisionedWithReporting: false, lastCheckedAt: null,
+      counts: { open: 0, accepted: 0, ignored: 0, reverted: 0, all: 0 }, packs: [pack], items: [],
+    };
+    await page.route("**/api/drift", (route) => route.fulfill({ json: { success: true, data: overview } }));
+    await page.route("**/api/drift/packs/identity-core/snapshot", (route) => {
+      pack.snapshot = {
+        packId: "identity-core", jobId: "s1", status: "succeeded", startedAt: new Date().toISOString(), resourceCount: 1,
+        groups: [{ id: "auth", title: "Security Defaults", count: 1, defaultOpen: true, items: [{ displayName: "Security Defaults", resourceType: "x" }] }],
+      };
+      return route.fulfill({ json: { success: true, data: pack.snapshot } });
+    });
+
+    await page.goto("/jobs?tab=drift");
+    await page.getByTestId("drift-job-row-identity-core").click();
+    await expect(page.getByTestId("drift-drawer-baseline-warning")).toContainText("including any that are already wrong");
+    await page.getByTestId("drift-drawer-update-baseline").click();
+    await page.getByTestId("drift-drawer-review-baseline").click();
+    await expect(page.getByTestId("drift-approve-warning")).toContainText("including any that are already wrong");
+    await expect(page.getByTestId("drift-approve-baseline")).toBeVisible();
+  });
+
+  test("Catalog links straight to the Drift panel while Drift isn't set up", async ({ page }) => {
+    await page.goto("/catalog?type=drift");
+    await expect(page.getByTestId("catalog-drift-card-identity-core").getByRole("link", { name: "Connect" })).toHaveAttribute("href", "/settings/integrations?open=drift");
+    await page.getByTestId("catalog-drift-unconfigured").getByRole("link").click();
+    await expect(page.getByTestId("drift-integration-detail")).toBeVisible();
+  });
 });

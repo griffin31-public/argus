@@ -52,6 +52,17 @@ export function BaselineDrawer({
         Review these settings grouped by area. Once approved, Argus will alert you whenever any of them change.
       </p>
 
+      <div
+        role="note"
+        data-testid="drift-approve-warning"
+        className="space-y-1.5 rounded-lg border border-warning/40 bg-bg px-3.5 py-3 text-sm leading-relaxed"
+      >
+        <div className="font-medium text-fg">Check these settings first</div>
+        <div className="text-fg-2">
+          Approving saves them as normal, including any that are already wrong. Argus reports only what changes after this.
+        </div>
+      </div>
+
       <div className="space-y-2">
         {groups.map((g) => {
           const isOpen = openGroups.has(g.id);
