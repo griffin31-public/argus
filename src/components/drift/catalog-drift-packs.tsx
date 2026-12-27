@@ -134,6 +134,7 @@ export function CatalogDriftPacks({
 
   const selected = selectedId ? packs.find((p) => p.id === selectedId) ?? null : null;
   const neededRole = selected?.utcmRole && !selected.utcmRole.granted ? selected.utcmRole.name : null;
+  const selectedLearning = Boolean(selected?.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(selected.snapshot.status));
 
   return (
     <section className="space-y-3" data-testid="catalog-drift-packs">
@@ -149,7 +150,7 @@ export function CatalogDriftPacks({
       {!configured && (
         <p className="rounded-lg border border-border-subtle bg-surface px-3.5 py-2.5 text-xs text-fg-muted" data-testid="catalog-drift-unconfigured">
           Drift monitoring needs Microsoft 365 Drift permissions first. An admin can connect it in{" "}
-          <Link href="/settings/integrations" className="font-medium text-primary-press hover:underline">
+          <Link href={integrationPanelHref("drift")} className="font-medium text-primary-press hover:underline">
             Settings → Integrations
           </Link>
           .
@@ -219,7 +220,7 @@ export function CatalogDriftPacks({
 
                   {!configured ? (
                     <Link
-                      href="/settings/integrations"
+                      href={integrationPanelHref("drift")}
                       onClick={(e) => e.stopPropagation()}
                       className="inline-flex items-center gap-1 font-medium text-fg-muted transition-colors hover:text-primary-press group-hover:text-primary-press"
                     >
@@ -247,7 +248,9 @@ export function CatalogDriftPacks({
                       data-testid={`catalog-drift-enable-${pack.id}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        void enablePack(pack);
+                        // The first turn on saves today's settings as normal, so the panel warns first.
+                        if (pack.baseline) void enablePack(pack);
+                        else openPack(pack.id);
                       }}
                       onKeyDown={(e) => e.stopPropagation()}
                       className="inline-flex shrink-0 items-center gap-1 font-medium text-fg-muted transition-colors hover:text-primary-press group-hover:text-primary-press disabled:opacity-50"
@@ -397,6 +400,20 @@ export function CatalogDriftPacks({
               >
                 <span className="font-medium text-fg-2">Tenant role note: </span>
                 {selected.setupNote}
+              </div>
+            )}
+
+            {configured && isAdmin && !neededRole && !selected.baseline && !selectedLearning && (
+              <div
+                role="note"
+                data-testid="catalog-drift-baseline-warning"
+                className="space-y-1.5 rounded-lg border border-warning/40 bg-bg px-3.5 py-3 text-sm leading-relaxed"
+              >
+                <div className="font-medium text-fg">Check your current settings first</div>
+                <div className="text-fg-2">
+                  Turning this on saves today&apos;s settings as normal. If one is already wrong, Argus won&apos;t tell you. It
+                  reports only what changes later.
+                </div>
               </div>
             )}
 
