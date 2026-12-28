@@ -10,6 +10,11 @@ All notable changes to Argus are documented here. Format follows
 
 - The warning before you turn on a drift pack has a short line on how to check your current settings, with a link to Griffin31. The ✕ hides the line for good, and the warning stays.
 
+### Fixed
+
+- While Argus learns a drift pack's settings, the bar keeps moving. Before, it stopped at two thirds and looked stuck.
+- After you turn on a drift pack, the Catalog shows it as active once the settings are saved. Before, the **Turn on** button and its warning could come back until you reloaded the page.
+
 ## [0.9.4] — 2026-12-27
 
 ### Upgrading

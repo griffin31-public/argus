@@ -99,13 +99,13 @@ export async function getDriftOverview(filterStatus?: "open" | "accepted" | "ign
   const catalog = loadDriftPacks()
     .entries.map((e) => e.pack)
     .sort((a, b) => WORKLOAD_ORDER[a.workload] - WORKLOAD_ORDER[b.workload] || a.name.localeCompare(b.name));
-  const rowsById = new Map(driftPacksDao.list().map((r) => [r.id, r]));
 
   const packs: DriftPackView[] = await Promise.all(
     catalog.map(async (pack) => {
-      const row = rowsById.get(pack.id);
-      const latest = driftBaselinesDao.latest(pack.id);
+      // This can save the first baseline and turn the monitor on, so read the pack after it.
       const snapshot = await getPackSnapshotStatus(pack.id).catch(() => null);
+      const row = driftPacksDao.findById(pack.id);
+      const latest = driftBaselinesDao.latest(pack.id);
       let lastError: DriftPackFailure | null = null;
       if (snapshot && ACTIVE_SNAPSHOT_STATUSES.has(snapshot.status)) {
         lastError = null;
