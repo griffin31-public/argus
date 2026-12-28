@@ -9,6 +9,7 @@ All notable changes to Argus are documented here. Format follows
 ### Changed
 
 - The warning before you turn on a drift pack has a short line on how to check your current settings, with a link to Griffin31. The ✕ hides the line for good, and the warning stays.
+- A downloaded run is named after its job and the day it ran, such as `Risky users 2026-12-27.csv`. Before, it was called `argus-execution-` and an ID. If a script looks for the old name, update it.
 
 ### Fixed
 
