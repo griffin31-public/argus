@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BarStatus } from "@/components/ui/bar-status";
+import { LoadingBar } from "@/components/ui/loading-bar";
 import { Button, LinkButton } from "@/components/ui/primitives";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { PanelActions, SidePanel } from "@/components/ui/side-panel";
@@ -199,9 +200,7 @@ export function DriftMonitorDrawer({
                   </span>
                   <span className="font-mono text-fg-muted">{formatElapsedSince(snap.startedAt, nowMs)} elapsed</span>
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-bg">
-                  <div className="h-full w-2/3 animate-pulse rounded-full bg-primary/80" />
-                </div>
+                <LoadingBar label={snap.autoApprove ? "Learning your current setup" : "Reading live settings"} />
               </div>
             )}
 

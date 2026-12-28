@@ -505,9 +505,72 @@ test.describe("Security Drift portal and triage UX", () => {
     await expect(warning).toBeVisible();
     await expect(line).toHaveCount(0);
 
+    // The next poll finds the starting settings saved. The panel shows it without a reload.
+    await page.route("**/api/drift", async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      body.data.configured = true;
+      Object.assign(body.data.packs.find((p: { id: string }) => p.id === "identity-core"), {
+        enabled: true,
+        monitorId: "mon-1",
+        baseline: { version: 1, resourceCount: 1, approvedBy: "admin", approvedAt: new Date().toISOString() },
+        snapshot: { packId: "identity-core", jobId: "s1", status: "approved", startedAt: new Date().toISOString(), autoApprove: true },
+      });
+      await route.fulfill({ response: res, json: body });
+    });
     await page.getByTestId("catalog-drift-drawer-enable").click();
     await expect(warning).toHaveCount(0);
     expect(enables).toBe(1);
+    await expect(page.getByTestId("catalog-drift-card-identity-core")).toContainText("Active in Jobs");
+    await expect(page.getByTestId("catalog-drift-drawer-enable")).toHaveCount(0);
+    await expect(warning).toHaveCount(0);
+  });
+
+  test("The learning bar keeps moving on the Drift page and in the monitor panel, and is still with reduced motion", async ({ page }) => {
+    const snapshot = { packId: "identity-core", jobId: "s1", status: "running", startedAt: new Date().toISOString(), autoApprove: true };
+    const pack = {
+      id: "identity-core",
+      name: "Identity core",
+      description: "Conditional Access and sign-in settings.",
+      workload: "entra",
+      workloadLabel: "Entra ID",
+      setupNote: null,
+      severity: "high",
+      enabled: true,
+      monitorId: null,
+      baseline: null,
+      watched: { groups: [], roleDefinitionsCount: 0 },
+      watchTypes: [],
+      snapshot,
+    };
+    const overview = {
+      configured: true, appChoice: "dedicated", provisionedWithReporting: false, lastCheckedAt: null,
+      counts: { open: 0, accepted: 0, ignored: 0, reverted: 0, all: 0 }, packs: [pack], items: [],
+    };
+    await page.route("**/api/drift", (route) => route.fulfill({ json: { success: true, data: overview } }));
+    await page.route("**/api/drift/packs/identity-core/snapshot", (route) => route.fulfill({ json: { success: true, data: snapshot } }));
+
+    for (const place of ["page", "panel"]) {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(place === "page" ? "/drift" : "/jobs?tab=drift");
+      if (place === "panel") await page.getByTestId("drift-job-row-identity-core").click();
+      const track = page
+        .getByTestId(place === "page" ? "drift-learning-banner" : "drift-drawer-progress")
+        .getByRole("progressbar", { name: "Learning your current setup" });
+      await expect(track).toBeVisible();
+      const bar = track.locator("div");
+      const left = () => bar.evaluate((el) => el.getBoundingClientRect().left);
+      // Still moving after the first full pass (1.6 s).
+      await page.waitForTimeout(2000);
+      const before = await left();
+      await expect.poll(left).not.toBe(before);
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await expect(bar).toHaveCSS("animation-name", "none");
+      // The new width applies a frame later, so wait for it.
+      const trackBox = await track.boundingBox();
+      await expect.poll(() => bar.boundingBox()).toEqual(trackBox);
+    }
   });
 
   test("Replacing the saved settings warns before and at approval", async ({ page }) => {

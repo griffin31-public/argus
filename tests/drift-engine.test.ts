@@ -588,6 +588,19 @@ describe("a monitor Microsoft refuses, and two checks at once", () => {
     expect(row()?.monitorId).toBe("mon-1");
   });
 
+  test("the overview that finishes a first snapshot already shows the pack as active", async () => {
+    await bootstrapPackBaseline(PACK, "admin", deps);
+    // The overview joins this check, which approves the starting settings.
+    const check = getPackSnapshotStatus(PACK, deps);
+    const pack = await view();
+    expect((await check)?.status).toBe("approved");
+    expect(pack.snapshot?.status).toBe("approved");
+    expect(pack.baseline?.version).toBe(1);
+    expect(pack.monitorId).toBe("mon-1");
+    expect(isPackWatching(pack)).toBe(true);
+    expect(pack.lastError).toBeNull();
+  });
+
   test("starting settings that another process saved first aren't saved again", async () => {
     await bootstrapPackBaseline(PACK, "admin", deps);
     driftBaselinesDao.createNext({ packId: PACK, approvedBy: "worker", resources: [] });
