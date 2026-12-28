@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, not, like } from "drizzle-orm";
 import { getDb } from "../client";
-import { webhooks, type Webhook, type NewWebhook } from "../schema";
+import { integrations, webhooks, type Webhook, type NewWebhook } from "../schema";
 import type { WebhookTarget } from "@/services/dispatch/webhook";
 import { encrypt, decrypt } from "@/services/vault/crypto";
 
@@ -23,10 +23,10 @@ function open(stored: string | null): string | null {
   return decrypt({ iv: iv ?? "", tag: tag ?? "", value: value ?? "" });
 }
 
-/** A webhook as the API returns it: never the secret, only whether one is set. */
-type PublicWebhook = Omit<Webhook, "secret"> & { hasSecret: boolean };
+/** A webhook as the API returns it: never the secret, only whether one is set, and not the unused template column. */
+type PublicWebhook = Omit<Webhook, "secret" | "payloadTemplate"> & { hasSecret: boolean };
 
-export function publicWebhook({ secret, ...rest }: Webhook): PublicWebhook {
+export function publicWebhook({ secret, payloadTemplate: _unused, ...rest }: Webhook): PublicWebhook {
   return { ...rest, hasSecret: Boolean(secret) };
 }
 
@@ -37,6 +37,16 @@ export const webhooksDao = {
 
   findById(id: string): Webhook | undefined {
     return getDb().select().from(webhooks).where(eq(webhooks.id, id)).get();
+  },
+
+  /** A webhook by id, only when it belongs to this provider's integration. */
+  findForProvider(provider: string, id: string): Webhook | undefined {
+    return getDb()
+      .select({ webhook: webhooks })
+      .from(webhooks)
+      .innerJoin(integrations, eq(webhooks.integrationId, integrations.id))
+      .where(and(eq(webhooks.id, id), eq(integrations.provider, provider)))
+      .get()?.webhook;
   },
 
   create(input: Omit<NewWebhook, "id" | "createdAt" | "updatedAt"> & { id?: string }): Webhook {

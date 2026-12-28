@@ -30,6 +30,7 @@ docker run -d --name argus-example \
   -v "$PWD/backups":/app/backups \
   -v "$PWD/secrets/argus_master_key":/run/secrets/argus_master_key:ro \
   -e ARGUS_MASTER_KEY_FILE=/run/secrets/argus_master_key \
+  -e ARGUS_CONTAINER_NAME=argus-example \
   argus-example:local
 ```
 

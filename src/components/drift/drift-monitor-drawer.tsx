@@ -226,6 +226,12 @@ export function DriftMonitorDrawer({
               </p>
             ) : null}
 
+            {isAdmin && !snapRunning && !snapReady && (
+              <p className="mt-3 text-xs leading-relaxed text-fg-muted" data-testid="drift-drawer-baseline-warning">
+                {pack.baseline ? "Updating" : "This"} saves today&apos;s settings as normal, including any that are already wrong.
+              </p>
+            )}
+
             {isAdmin && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {snapReady ? (

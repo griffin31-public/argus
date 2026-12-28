@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeAll, afterAll } from "bun:test";
+import { describe, test, expect, beforeAll, afterAll, spyOn } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,6 +19,7 @@ const {
   queueScheduledAgent,
   catchUpMissedFires,
 } = await import("../src/services/scheduler");
+const { aiConfigService } = await import("../src/services/ai/config");
 const { executionsDao } = await import("../src/db/dao/executions");
 const { getRawDb } = await import("../src/db/client");
 const { runQueueDao } = await import("../src/db/dao/run-queue");
@@ -219,6 +220,28 @@ describe("Bun.cron firing", () => {
           }
         }
       }
+    }
+  });
+});
+
+describe("failed background checks", () => {
+  test("log one short line, not the error object with its source code", () => {
+    const config = spyOn(aiConfigService, "get").mockImplementation(() => {
+      throw new Error(`Tenant not found.\r\n${"x".repeat(5000)}`);
+    });
+    const log = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(queueScheduledAgent("agent-1")).toBe(false);
+      config.mockImplementation(() => {
+        throw new Error("y".repeat(5000));
+      });
+      expect(queueScheduledAgent("agent-1")).toBe(false);
+      expect(log.mock.calls[0]).toEqual(["[argus] could not queue scheduled investigation for agent-1: Tenant not found."]);
+      expect(log.mock.calls[1]).toHaveLength(1);
+      expect(String(log.mock.calls[1][0]).length).toBeLessThan(400);
+    } finally {
+      config.mockRestore();
+      log.mockRestore();
     }
   });
 });

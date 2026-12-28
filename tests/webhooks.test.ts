@@ -17,6 +17,7 @@ const { runMigrations } = await import("../src/db/migrate");
 const { closeDb, getRawDb } = await import("../src/db/client");
 const listRoute = await import("../src/app/api/integrations/[provider]/webhooks/route");
 const itemRoute = await import("../src/app/api/integrations/[provider]/webhooks/[id]/route");
+const testRoute = await import("../src/app/api/integrations/[provider]/webhooks/[id]/test/route");
 const { auditDao } = await import("../src/db/dao/audit");
 const { requiredRole } = await import("../src/lib/auth/roles");
 const { VaultError } = await import("../src/lib/errors");
@@ -494,5 +495,46 @@ describe("webhook routes", () => {
     const idCtx = { params: Promise.resolve({ provider: "microsoft365", id: "missing" }) };
     expect((await itemRoute.PUT(req("PUT", { enabled: false }), idCtx)).status).toBe(404);
     expect((await itemRoute.DELETE(req("DELETE"), idCtx)).status).toBe(404);
+  });
+
+  test("a webhook is only reachable through its own integration", async () => {
+    const owner = integrationsDao.upsert("microsoft365", {});
+    integrationsDao.upsert("microsoft365-automation", {});
+    // A private address: the test call would fail to send it, but would record the attempt.
+    const wh = webhooksDao.create({ integrationId: owner.id, name: "Mine", url: "http://127.0.0.1:9/hook", enabled: true });
+    const audited = () => auditDao.list(500).filter((a) => a.action.startsWith("webhook.")).length;
+    const before = audited();
+    for (const provider of ["microsoft365-automation", "no-such-integration"]) {
+      const ctx = { params: Promise.resolve({ provider, id: wh.id }) };
+      expect((await itemRoute.PUT(req("PUT", { enabled: false }), ctx)).status).toBe(404);
+      expect((await testRoute.POST(req("POST"), ctx)).status).toBe(404);
+      expect((await itemRoute.DELETE(req("DELETE"), ctx)).status).toBe(404);
+    }
+    expect(webhooksDao.findById(wh.id)).toEqual(wh);
+    expect(audited()).toBe(before);
+
+    const own = { params: Promise.resolve({ provider: "microsoft365", id: wh.id }) };
+    expect((await itemRoute.PUT(req("PUT", { enabled: false }), own)).status).toBe(200);
+    expect((await testRoute.POST(req("POST"), own)).status).toBe(200);
+    expect(webhooksDao.findById(wh.id)?.lastDeliveryStatus).toBe("failed");
+    expect((await itemRoute.DELETE(req("DELETE"), own)).status).toBe(200);
+    expect(webhooksDao.findById(wh.id)).toBeUndefined();
+    expect(audited()).toBe(before + 2);
+  });
+
+  test("a payloadTemplate from an older client is ignored, not saved or returned", async () => {
+    integrationsDao.upsert("microsoft365", {});
+    const ctx = { params: Promise.resolve({ provider: "microsoft365" }) };
+    const res = await listRoute.POST(req("POST", { name: "Old client", url: "https://93.184.216.34/hook", payloadTemplate: "{{rows}}" }), ctx);
+    expect(res.status).toBe(200);
+    const created = (await res.json()).data;
+    expect(created).toMatchObject({ name: "Old client", hasSecret: false });
+    const idCtx = { params: Promise.resolve({ provider: "microsoft365", id: created.id }) };
+    const changed = await itemRoute.PUT(req("PUT", { name: "Renamed", payloadTemplate: "{{rows}}" }), idCtx);
+    expect(changed.status).toBe(200);
+    expect(webhooksDao.findById(created.id)).toMatchObject({ name: "Renamed", payloadTemplate: null });
+    expect(await (await listRoute.GET(new Request("http://x"), ctx)).text()).not.toContain("payloadTemplate");
+    expect(JSON.stringify([created, await changed.json()])).not.toContain("payloadTemplate");
+    await itemRoute.DELETE(req("DELETE"), idCtx);
   });
 });

@@ -2,7 +2,7 @@
  * Set (or create) an operator account's password from the Argus host.
  *
  *   bun run auth:reset-password <username>            # prints a new random password
- *   docker exec argus bun run auth:reset-password admin
+ *   docker compose exec argus bun run auth:reset-password admin
  *
  * Use it to recover a forgotten password, or to create the first account
  * without the sign-in page.

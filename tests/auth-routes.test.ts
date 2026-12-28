@@ -1,12 +1,12 @@
 import { describe, test, expect, beforeAll, afterAll, spyOn } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const MASTER = "c".repeat(64);
 const dir = mkdtempSync(join(tmpdir(), "argus-auth-"));
 const prev = { key: process.env.ARGUS_MASTER_KEY, db: process.env.ARGUS_DB_PATH, mode: process.env.ARGUS_AUTH_MODE };
-const ADMIN_ENV = ["ARGUS_ADMIN_USERNAME", "ARGUS_ADMIN_PASSWORD", "ARGUS_ADMIN_PASSWORD_FILE", "ARGUS_CONTAINER_NAME"] as const;
+const ADMIN_ENV = ["ARGUS_ADMIN_USERNAME", "ARGUS_ADMIN_PASSWORD", "ARGUS_ADMIN_PASSWORD_FILE", "ARGUS_CONTAINER_NAME", "ARGUS_COMPOSE_SERVICE"] as const;
 for (const k of ADMIN_ENV) delete process.env[k];
 process.env.ARGUS_DB_PATH = join(dir, "test.db");
 process.env.ARGUS_MASTER_KEY = MASTER;
@@ -169,13 +169,38 @@ describe("first admin from the host", () => {
     expect(usersDao.count()).toBe(0);
   });
 
-  test("in a container, the host commands name it (log line and the sign-in page)", async () => {
+  test("under Docker Compose, the commands go through the service, not a container name", async () => {
     reset();
+    process.env.ARGUS_COMPOSE_SERVICE = "argus";
+    await ensureFirstAdmin({ log });
+    expect(lines.join("\n")).toContain("Lost it? Run in the Argus folder: docker compose exec argus bun run auth:reset-password admin");
+    const b = await (await setupRoute.GET()).json();
+    expect(b.data.logCommand).toBe("docker compose logs argus 2>&1 | grep Admin | tail -1");
+  });
+
+  test("a container started by name uses that name", async () => {
+    reset();
+    process.env.ARGUS_COMPOSE_SERVICE = "argus";
     process.env.ARGUS_CONTAINER_NAME = "argus-dev";
     await ensureFirstAdmin({ log });
-    expect(lines.join("\n")).toContain("Lost it? Run: docker exec argus-dev bun run auth:reset-password admin");
+    expect(lines.join("\n")).toContain("docker exec argus-dev bun run auth:reset-password admin");
     const b = await (await setupRoute.GET()).json();
-    expect(b.data.containerName).toBe("argus-dev");
+    expect(b.data.logCommand).toBe("docker logs argus-dev 2>&1 | grep Admin | tail -1");
+  });
+
+  test("outside a container, the commands don't mention Docker", async () => {
+    reset();
+    await ensureFirstAdmin({ log });
+    expect(lines.join("\n")).toContain("Lost it? Run in the Argus folder: bun run auth:reset-password admin");
+    expect(lines.join("\n")).not.toContain("docker");
+    const b = await (await setupRoute.GET()).json();
+    expect(b.data.logCommand).toBeUndefined();
+  });
+
+  test("the image sets the Compose service, and Compose has a service with that name", () => {
+    const service = /ARGUS_COMPOSE_SERVICE=(\S+)/u.exec(readFileSync("container/Dockerfile", "utf8"))?.[1];
+    expect(service).toBe("argus");
+    expect(readFileSync("docker-compose.yml", "utf8")).toMatch(new RegExp(`^  ${service}:$`, "mu"));
   });
 
   test("the sign-in page's setup check creates the admin from ARGUS_ADMIN_PASSWORD and says it's a first run", async () => {
