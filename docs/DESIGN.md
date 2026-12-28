@@ -108,8 +108,9 @@ after a warning, and the panel only reports it.
   not "Send condition: count_gt 0".
 - Things not in this release say **Coming soon** and are not clickable.
 - Griffin31 is mentioned in few places: the sign-in page, the sidebar icon, its section in Settings, and
-  one line in the details of a drift change. A line inside a task can be closed for good. Never put one
-  next to an error or an action button, in the drift list, setup or emails, and never tie it to a feature.
+  one line in two places: the details of a drift change, and the warning before a drift pack is turned on.
+  A line inside a task can be closed for good. Never put one next to an error or an action button, in the
+  drift list, any other setup step or emails, and never tie it to a feature.
 
 ## Text size
 
