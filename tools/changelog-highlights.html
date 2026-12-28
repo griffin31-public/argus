@@ -1,8 +1,8 @@
 <ul class="highlights">
-  <li><a href="/install#updates">Updates no longer fail</a> because of GitHub’s hourly request limit, once you run v0.9.3.</li>
-  <li><a href="/install#requirements">Check your firewall</a>: the server now needs <code>release-assets.githubusercontent.com</code>, and no longer needs GitHub’s API.</li>
-  <li><a href="/drift">Two Argus installations in one tenant</a> each keep their own drift monitors.</li>
-  <li>A drift pack that Microsoft doesn’t monitor says so, with the reason and a <strong>Try again</strong> button.</li>
-  <li>Saved credentials are bound to their name, so a copied one no longer opens.</li>
-  <li>The Catalog and the integration panels show less, and say what to do next.</li>
+  <li><a href="/install#updates">Check your API tokens</a> before you update: a token stops working if the account that created it is disabled or deleted.</li>
+  <li>API tokens follow their creator’s role: when an Admin is lowered to Viewer, the Admin tokens they created act as Viewer too.</li>
+  <li>The commands for finding or resetting the admin password, on the sign-in page and in the startup log, work on a Docker Compose install.</li>
+  <li><a href="/drift">Drift</a> says before you turn it on that a setting that is already wrong is saved as normal and isn’t reported.</li>
+  <li>When an app’s certificate has expired, the Integrations list says “Needs attention”.</li>
+  <li>A schedule limited to some months names them, such as “Every year on Nov 1 at 3:00 AM”.</li>
 </ul>
