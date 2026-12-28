@@ -167,7 +167,7 @@ test('the new Policy.Read.All permission is shown wherever an admin meets it', a
 test('update steps say which versions can use Update now', async () => {
   for (const file of ['install.html','llms.txt','changelog.html']) {
     const text = (await read(file)).replace(/<[^>]+>/g,'');
-    expect(text,file).toMatch(/nstallations on v0\.9\.0, v0\.9\.1 or v0\.9\.2 can use Update now\./);
+    expect(text,file).toMatch(/nstallations on v0\.9\.0, v0\.9\.1, v0\.9\.2 or v0\.9\.3 can use Update now\./);
   }
 });
 
@@ -177,7 +177,7 @@ test('changelog shows current highlights and only the three most recent releases
   expect(await read('index.html')).toContain('/changelog#'+latestId);
   expect(html).toContain('<details id="'+latestId+'" open>');
   expect(html).not.toContain('Coming next');
-  for (const id of ['highlights',latestId,'v0-9-2','v0-9-1']) expect(html.includes(`id="${id}"`), id).toBe(true);
+  for (const id of ['highlights',latestId,'v0-9-3','v0-9-2']) expect(html.includes(`id="${id}"`), id).toBe(true);
   expect(html.match(/<details id="v/g)).toHaveLength(3);
 });
 
