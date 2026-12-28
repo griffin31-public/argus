@@ -8,6 +8,7 @@ import { Button, LinkButton } from "@/components/ui/primitives";
 import { PanelActions, SidePanel } from "@/components/ui/side-panel";
 import { useToast } from "@/components/ui/toast";
 import { ACTIVE_SNAPSHOT_STATUSES, formatElapsedSince, isPackWatching } from "@/lib/drift-human";
+import { Griffin31DriftLine } from "@/components/griffin31";
 import { HighRiskNote } from "@/components/high-risk";
 import { DeployProgress, useDeploySession } from "@/components/deploy-progress";
 import { formatDay, integrationPanelHref } from "@/lib/integration-settings";
@@ -414,6 +415,11 @@ export function CatalogDriftPacks({
                   Turning this on saves today&apos;s settings as normal. If one is already wrong, Argus won&apos;t tell you. It
                   reports only what changes later.
                 </div>
+                <Griffin31DriftLine
+                  userId={me.id}
+                  question="Not sure they're right?"
+                  className="mt-2.5 border-t border-border-subtle pt-2.5"
+                />
               </div>
             )}
 

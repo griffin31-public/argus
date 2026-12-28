@@ -6,6 +6,10 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The warning before you turn on a drift pack has a short line on how to check your current settings, with a link to Griffin31. The ✕ hides the line for good, and the warning stays.
+
 ## [0.9.4] — 2026-12-27
 
 ### Upgrading

@@ -121,6 +121,7 @@ test.describe("Security Drift portal and triage UX", () => {
     await expect(drawer).toBeVisible();
     await expect(page.getByTestId("drift-tech-box")).toHaveCount(0);
     // The Griffin31 line stays hidden after its X, also after a reload.
+    await expect(page.getByTestId("griffin31-drift-line")).toContainText("Not sure this setting is right?");
     await expect(page.getByTestId("griffin31-drift-line").getByRole("link")).toHaveAttribute("href", "https://www.griffin31.com/");
     await page.getByTestId("griffin31-drift-line-hide").click();
     await expect(page.getByTestId("griffin31-drift-line")).toHaveCount(0);
@@ -490,6 +491,19 @@ test.describe("Security Drift portal and triage UX", () => {
     const warning = page.getByTestId("catalog-drift-baseline-warning");
     await expect(warning).toContainText("If one is already wrong, Argus won't tell you");
     expect(enables).toBe(0);
+
+    // The Griffin31 line sits inside the warning. Its X hides only the line, also after a reload.
+    const line = warning.getByTestId("griffin31-drift-line");
+    await expect(line).toContainText("Not sure they're right? Griffin31 checks Microsoft 365 settings");
+    await expect(line.getByRole("link")).toHaveAttribute("href", "https://www.griffin31.com/");
+    await expect(line.getByRole("link")).toHaveAttribute("target", "_blank");
+    await line.getByRole("button", { name: "Hide this line" }).click();
+    await expect(line).toHaveCount(0);
+    await expect(warning).toBeVisible();
+    await page.reload();
+    await page.getByTestId("catalog-drift-enable-identity-core").click();
+    await expect(warning).toBeVisible();
+    await expect(line).toHaveCount(0);
 
     await page.getByTestId("catalog-drift-drawer-enable").click();
     await expect(warning).toHaveCount(0);
