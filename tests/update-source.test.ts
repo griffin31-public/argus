@@ -88,6 +88,16 @@ async function update(answer: string, opts: { portal?: boolean; remote?: string;
   expect(status.source).toBe(opts.portal ? "portal" : "terminal");
   return { err, status, log, started: readdirSync(join(app, ".argus-state")).filter((f) => /^[a-f0-9]{32}$/.test(f)) };
 }
+/** What the portal writes when an admin presses Update now. */
+function approve() {
+  const notesHash = describeUpdate(file, { version: "v1.0.0", commit: from }, "t").notesHash;
+  const request = join(app, "data/update/update-request.json");
+  writeFileSync(
+    request,
+    JSON.stringify({ protocol: 2, id: crypto.randomUUID(), by: "t", requestedAt: new Date().toISOString(), from, target: to, version: "v1.1.0", notesHash }),
+  );
+  chmodSync(request, 0o640);
+}
 const good = () => `Response.json(${JSON.stringify(file)})`;
 const untouched = () => {
   expect(git(app, "rev-parse", "HEAD")).toBe(from);
@@ -113,13 +123,7 @@ for (const [name, answer, message, timed] of [
   ["damaged", `new Response("{")`, "The release information on GitHub is incomplete. Nothing was changed.", false],
 ] as const)
   test(`${name}: an approved portal update says why it stopped and changes nothing`, async () => {
-    const notesHash = describeUpdate(file, { version: "v1.0.0", commit: from }, "t").notesHash;
-    const request = join(app, "data/update/update-request.json");
-    writeFileSync(
-      request,
-      JSON.stringify({ protocol: 2, id: crypto.randomUUID(), by: "t", requestedAt: new Date().toISOString(), from, target: to, version: "v1.1.0", notesHash }),
-    );
-    chmodSync(request, 0o640);
+    approve();
     const r = await update(answer, { portal: true });
     expect(r.status).toMatchObject({ state: "failed", message });
     expect(Boolean(r.status.retryAt)).toBe(timed);
@@ -127,6 +131,33 @@ for (const [name, answer, message, timed] of [
     expect(r.started).toEqual([]);
     untouched();
   });
+
+test("a portal update says it runs before it takes the request, so the last result never shows as its own", async () => {
+  const status = join(app, "data/update/update-status.json");
+  const seen = join(top, "seen.json");
+  const last = { state: "succeeded", step: 5, steps: 5, source: "portal", startedAt: "2026-12-01T10:00:00.000Z", message: "v1.0.0 runs." };
+  // What the portal reads while the updater waits for GitHub.
+  const answer = `(require("node:fs").copyFileSync(${JSON.stringify(status)}, ${JSON.stringify(seen)}), new Response("{"))`;
+  for (const portal of [true, false]) {
+    writeFileSync(status, JSON.stringify(last));
+    if (portal) approve();
+    const r = await update(answer, { portal });
+    const during = JSON.parse(readFileSync(seen, "utf8"));
+    // From the terminal nothing runs before the person there confirms.
+    if (portal) expect(during).toMatchObject({ state: "running", step: 1, steps: 5, source: "portal", startedAt: r.status.startedAt });
+    else expect(during).toEqual(last);
+    expect(r.status.state).toBe("failed");
+  }
+});
+
+test("every status of one update has the same start time", async () => {
+  approve();
+  const seen = join(top, "seen.json");
+  const status = join(app, "data/update/update-status.json");
+  const r = await update(`(require("node:fs").copyFileSync(${JSON.stringify(status)}, ${JSON.stringify(seen)}), ${good()})`, { portal: true });
+  expect(r.started).toHaveLength(1);
+  expect(r.status.startedAt).toBe(JSON.parse(readFileSync(seen, "utf8")).startedAt);
+});
 
 test("GitHub refusing the Git download is named too", async () => {
   const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("", { status: 429 }) });

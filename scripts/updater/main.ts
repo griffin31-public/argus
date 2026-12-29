@@ -45,7 +45,7 @@ export function checkApproval(
 const BAD_REQUEST = "The update request was incomplete or older than ten minutes. Press Update now again.";
 const CHANGED = "The release or its notes changed after the update was approved. Review it and press Update now again.";
 
-async function main(dir: string, note: Note) {
+async function main(dir: string, note: Note, startedAt: string) {
   const [cmd, source, yes, wanted] = process.argv.slice(2);
   const portal = source === "1";
   const root = realpathSync("."),
@@ -81,7 +81,7 @@ async function main(dir: string, note: Note) {
       );
       requireFact(prompt(`Type RESTORE ${pair.from.sha} to confirm:`) === `RESTORE ${pair.from.sha}`);
     };
-    return apply(current, pair.from, consent, false, note, pair);
+    return apply(current, pair.from, consent, false, note, startedAt, pair);
   }
   requireFact(!wanted || (!portal && STABLE_TAG_RE.test(wanted)));
   note("Reading the release information on GitHub");
@@ -118,20 +118,30 @@ async function main(dir: string, note: Note) {
     console.log(`Target: ${release.tag} (${release.sha}). Upgrade notices: ${JSON.stringify(release.notes)}`);
     if (yes !== "1") requireFact(process.stdin.isTTY && prompt("Type the release tag to proceed:") === release.tag);
   };
-  return apply(current, release, consent, portal, note);
+  return apply(current, release, consent, portal, note, startedAt);
 }
 
 if (import.meta.main) {
   const startedAt = new Date().toISOString();
   const dir = join(realpathSync("."), "data/update");
   let note: Note = () => {};
+  const portal = process.argv[3] === "1";
+  const report = (body: object) =>
+    atomic(join(dir, "update-status.json"), { step: 1, steps: 5, source: portal ? "portal" : "terminal", startedAt, ...body });
   // After a recovery that needs help, its status and log stay as they are.
   let ours = false;
   try {
     because("The data/update folder isn't the one install.sh creates.", () => requireFact(realpathSync(dir) === dir));
     ours = !existsSync(join(dir, "maintenance"));
     if (ours) note = openLog(dir);
-    const result = await main(dir, note);
+    // Before the request is claimed, so the portal never shows the last update's result in between.
+    if (ours && portal)
+      try {
+        report({ state: "running", message: "request" });
+      } catch {
+        // A status that can't be written must not leave the request there to start the updater again.
+      }
+    const result = await main(dir, note, startedAt);
     console.log(`Update result: ${result}`);
     if (result !== "succeeded") process.exitCode = 2;
   } catch (e) {
@@ -145,12 +155,8 @@ if (import.meta.main) {
     console.error(e instanceof GitHubError ? explain(e) : message);
     note(e instanceof GitHubError ? explain(e) : message);
     if (ours)
-      atomic(join(dir, "update-status.json"), {
+      report({
         state: "failed",
-        step: 1,
-        steps: 5,
-        source: process.argv[3] === "1" ? "portal" : "terminal",
-        startedAt,
         finishedAt: new Date().toISOString(),
         message,
         retryAt: e instanceof GitHubError ? e.retryAt : undefined,

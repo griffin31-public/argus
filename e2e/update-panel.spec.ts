@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const OLD_COMMIT = "a".repeat(40);
 const NEW_COMMIT = "b".repeat(40);
@@ -292,6 +292,122 @@ test("a failed check keeps the last good answer on screen, without Update now", 
   await expect(panel).toContainText(/Checked 3 ?h/);
   await expect(page.getByTestId("update-now")).toHaveCount(0);
 });
+
+/** A server whose answers the test changes, and every step the panel showed, also across reloads. */
+async function updatingServer(page: Page, previous: Record<string, unknown>) {
+  const server = {
+    /** How many of the next requests get no answer. */
+    silent: 0,
+    view: {
+      build: { version: "v0.7.0", commit: OLD_COMMIT, shortCommit: "aaaaaaa", branch: "main", date: null },
+      admin: true,
+      check: { allowed: true, enabled: true, last: { state: "available", commit: OLD_COMMIT, latestCommit: NEW_COMMIT, latestVersion: "v0.7.1", releasesAhead: 1, checkedAt: new Date().toISOString() } },
+      updater: { installed: true }, status: previous, hasLog: false, requested: false, canUpdate: true,
+    } as Record<string, unknown>,
+    running(step: number) {
+      this.view = { ...this.view, requested: false, canUpdate: false, block: "running", status: { state: "running", step, steps: 5, source: "portal", startedAt: "2026-12-20T10:00:00.000Z", to: NEW_COMMIT } };
+    },
+  };
+  await page.route("**/api/system/update", (route) => {
+    if (server.silent > 0) {
+      server.silent--;
+      return route.abort();
+    }
+    // Update now only writes a request: the last update's result stays until the updater starts.
+    if (route.request().method() === "POST") server.view = { ...server.view, requested: true, canUpdate: false, block: "running" };
+    return route.fulfill({ json: { success: true, data: server.view } });
+  });
+  await page.addInitScript(() => {
+    const seen = JSON.parse(sessionStorage.getItem("steps") ?? "[]") as number[];
+    new MutationObserver(() => {
+      const now = [...document.querySelectorAll<HTMLElement>('[data-testid="update-steps"] > li')].findIndex((li) => li.dataset.state === "now") + 1;
+      if (!now || seen.at(-1) === now) return;
+      seen.push(now);
+      sessionStorage.setItem("steps", JSON.stringify(seen));
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state"] });
+  });
+  await page.clock.install();
+  return server;
+}
+
+for (const [previous, end] of [
+  [{ state: "succeeded", step: 5, steps: 5, source: "portal", to: OLD_COMMIT }, "succeeded"],
+  [{ state: "failed", step: 3, steps: 5, source: "portal", message: "The one before failed." }, "rolled-back"],
+] as const) {
+  test(`after an update that ${previous.state}, the steps of the next one only move forward, until it ${end}`, async ({ page }) => {
+    const server = await updatingServer(page, previous);
+    const panel = page.getByTestId("update-panel");
+    const now = panel.locator('[data-testid="update-steps"] > li[data-state="now"]');
+    const open = () => page.getByTestId("update-line").click();
+    const poll = (times = 1) => page.clock.runFor(times * 2000);
+
+    await page.goto("/dashboard");
+    await open();
+    await page.getByTestId("update-now").click();
+    await expect(now).toContainText("Check the release and this server");
+    await expect(panel).toContainText("step 1 of 5");
+    await expect(panel).not.toContainText("The one before failed.");
+    await page.reload();
+    await open();
+    await expect(now).toContainText("Check the release and this server");
+
+    server.running(2);
+    await poll();
+    await expect(now).toContainText("Download the new version");
+    // One request that fails doesn't mean that Argus is restarting.
+    server.silent = 1;
+    await poll();
+    await expect.poll(() => server.silent).toBe(0);
+    await poll();
+    await expect(now).toContainText("Download the new version");
+    await page.reload();
+    await open();
+    await expect(now).toContainText("Download the new version");
+
+    server.running(3);
+    await poll();
+    await expect(now).toContainText("Stop Argus and back up the database");
+    server.silent = Infinity;
+    await expect(async () => {
+      await poll();
+      await expect(panel).toContainText("Argus is offline while it starts.", { timeout: 200 });
+    }).toPass();
+    await expect(now).toContainText("Start the new version");
+    // Closing and opening it again while Argus is offline doesn't take it back.
+    await panel.getByRole("button", { name: "Close", exact: true }).last().click();
+    await expect(panel).toHaveCount(0);
+    await open();
+    await expect(now).toContainText("Start the new version");
+
+    server.running(5);
+    server.silent = 0;
+    await poll();
+    await expect(now).toContainText("Check Argus is healthy");
+
+    if (end === "succeeded") {
+      server.view = {
+        ...server.view,
+        build: { version: "v0.7.1", commit: NEW_COMMIT, shortCommit: "bbbbbbb", branch: "main", date: null },
+        status: { state: "succeeded", step: 5, steps: 5, source: "portal", to: NEW_COMMIT },
+        block: "not-checked",
+        check: { allowed: true, enabled: true, last: null },
+      };
+      await poll();
+      // The page reloads on the new version, which closes the panel.
+      await expect(panel).toHaveCount(0);
+      await expect(page.getByTestId("update-line")).toContainText("v0.7.1");
+      await expect(page.getByTestId("update-badge")).toHaveCount(0);
+    } else {
+      server.view = { ...server.view, status: { state: "rolled-back", step: 5, steps: 5, source: "portal", message: "The new version didn't start." }, canUpdate: true, block: undefined };
+      await poll();
+      await expect(page.getByTestId("update-failed")).toContainText("Argus went back to v0.7.0");
+      await expect(page.getByTestId("update-failed")).toContainText("The new version didn't start.");
+      await expect(page.getByTestId("update-steps")).toHaveCount(0);
+      await expect(page.getByTestId("update-now")).toHaveText("Try again");
+    }
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("steps")!))).toEqual([1, 2, 3, 4, 5]);
+  });
+}
 
 test("real update endpoint and the panel agree on installed build and check policy", async ({page,request})=>{
   const response=await request.get("/api/system/update");
