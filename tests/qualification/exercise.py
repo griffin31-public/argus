@@ -29,6 +29,7 @@ version = "v" + json.loads(Path("package.json").read_text())["version"]
 # What the starting version's updater can do: check signatures, and say why it stopped.
 signed = Path("scripts/updater/image.ts").exists()
 explains = Path("scripts/updater/log.ts").exists()
+proves = "proveWithoutVault" in Path("scripts/updater/check-db.ts").read_text()
 
 
 def run(*cmd):
@@ -226,6 +227,26 @@ def refused():
     print("Unsigned image refused", flush=True)
 
 
+def roll_back():
+    between_runs()
+    subprocess.run(["script", "-qec", "./install.sh rollback", "/dev/null"],
+                   input="RESTORE " + source + "\n", text=True, check=True, timeout=360)
+
+
+def empty_vault():
+    """Before Microsoft 365 is connected nothing is in the vault. It updates and goes back all the same."""
+    container("bun", "-e", 'import {Database} from "bun:sqlite";new Database("/app/data/argus.db").run("DELETE FROM vault")')
+    for start, commit in ((lambda: follow(cli), target), (roll_back, source)):
+        info = start()
+        assert info is None or info["state"] == "succeeded", info["message"]
+        assert run("git", "rev-parse", "HEAD") == commit == doctor()["runningCommit"]
+        assert api("health")["db"]["connected"] and not records(db)["vault"]
+    container("bun", "-e", vault + 'v.set("qualification",process.argv[1])', project)
+    original["vault"] = records(db)["vault"]
+    check(source)
+    print("Updated and rolled back with an empty vault", flush=True)
+
+
 before = peers()
 initial = doctor()
 # A signed image is built from the tag, so it reports HEAD even when the server follows main.
@@ -267,10 +288,10 @@ check(target)
 receipt = json.loads((state / "previous.json").read_text())["backup"]
 assert hashlib.sha256(Path(receipt["path"]).read_bytes()).hexdigest() == receipt["sha"]
 assert all(original[k] <= rows for k, rows in records(receipt["path"]).items())
-between_runs()
-subprocess.run(["script", "-qec", "./install.sh rollback", "/dev/null"],
-               input="RESTORE " + source + "\n", text=True, check=True, timeout=360)
+roll_back()
 check(source)
+if proves:
+    empty_vault()
 broken_version(cli)
 print(project, "CLI rehearsal passed; independent review required", flush=True)
 
