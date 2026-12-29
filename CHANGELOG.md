@@ -16,6 +16,7 @@ All notable changes to Argus are documented here. Format follows
 - While Argus learns a drift pack's settings, the bar keeps moving. Before, it stopped at two thirds and looked stuck.
 - After you turn on a drift pack, the Catalog shows it as active once the settings are saved. Before, the **Turn on** button and its warning could come back until you reloaded the page.
 - An installation that isn't connected to Microsoft 365 yet can update and roll back. Before, the update stopped and blamed a running job or the database. This works for updates that start from this version. On v0.9.4 or older, connect Microsoft 365 before you update.
+- Only the server user with id 1000 can update Argus. For anyone else, `./install.sh update`, `rollback` and `doctor` now say so and point to the fix in INSTALL.md, and the installer says it when it finishes. Before, the update only sent you to `doctor`, which said the database was missing.
 
 ## [0.9.4] — 2026-12-27
 

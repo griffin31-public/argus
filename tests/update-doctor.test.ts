@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -89,6 +89,9 @@ jq -er --arg k "$key" 'if has($k) then .[$k] // empty else error("unexpected") e
       { mode: 0o700 },
     );
   }
+  // Only uid 1000 can update, and the tests run as anyone.
+  const runAs = (uid: number) => writeFileSync(join(home, "id"), `#!/bin/bash\necho ${uid}\n`, { mode: 0o700 });
+  runAs(1000);
   function snapshot() {
     return readdirSync(root, { recursive: true, encoding: "utf8" })
       .sort()
@@ -103,7 +106,7 @@ jq -er --arg k "$key" 'if has($k) then .[$k] // empty else error("unexpected") e
         ];
       });
   }
-  function doctor(...args: string[]) {
+  function install(...args: string[]) {
     const map = {
       "docker compose config --format json": JSON.stringify(config),
       "docker ps -aq --no-trunc --filter label=com.docker.compose.project=blue": rows.map((r) => r.Id).join("\n"),
@@ -113,7 +116,7 @@ jq -er --arg k "$key" 'if has($k) then .[$k] // empty else error("unexpected") e
     writeFileSync(join(home, "replies"), JSON.stringify(map));
     writeFileSync(calls, "");
     const before = snapshot();
-    const p = Bun.spawnSync(["bash", "install.sh", "doctor", ...args], {
+    const p = Bun.spawnSync(["bash", "install.sh", ...args], {
       cwd: root,
       env: { PATH: `${home}:/usr/bin:/bin`, HOME: home, DOCKER_HOST: `unix://${home}/absent.sock` },
     });
@@ -126,7 +129,8 @@ jq -er --arg k "$key" 'if has($k) then .[$k] // empty else error("unexpected") e
     expect(p.stdout.toString() + p.stderr.toString()).not.toContain(secret);
     return { code: p.exitCode, stdout: p.stdout.toString(), stderr: p.stderr.toString() };
   }
-  return { doctor, root, home, unit, replies, web, config, rows, calls };
+  const doctor = (...args: string[]) => install("doctor", ...args);
+  return { doctor, install, runAs, root, home, unit, replies, web, config, rows, calls };
 }
 
 for (const [branch, version, allowed] of [
@@ -298,6 +302,79 @@ test("doctor says it supports Linux only instead of failing later on another OS"
   expect(result.stdout).toBe("");
   expect(result.stderr).toContain("supports Linux hosts only (this host: Darwin)");
 });
+
+for (const uid of [0, 1001]) {
+  test(`doctor, update and rollback tell the user with id ${uid} who can run them`, () => {
+    const { install, runAs, calls } = fixture();
+    runAs(uid);
+    for (const [args, code] of [
+      [["doctor"], 69],
+      [["update", "--yes"], 1],
+      [["rollback"], 1],
+      [["update", "--from-portal"], 1],
+    ] as const) {
+      const result = install(...args);
+      expect(result.code, args.join(" ")).toBe(code);
+      expect(result.stdout).toBe("");
+      expect(result.stderr.trim().split("\n")).toHaveLength(1);
+      expect(result.stderr).toContain("Only the user with id 1000 can check or update Argus");
+      expect(result.stderr).toContain(`Your id is ${uid},`);
+      expect(readFileSync(calls, "utf8")).toBe("");
+    }
+  });
+}
+
+test("the user message points to a section that INSTALL.md has", () => {
+  const { doctor, runAs } = fixture();
+  runAs(1001);
+  const section = doctor().stderr.match(/INSTALL\.md shows how to fix it, under "(.+)"/)?.[1];
+  expect(readFileSync("INSTALL.md", "utf8").split("\n")).toContain(`### ${section}`);
+});
+
+test("a custom layout is still inspected for any user", () => {
+  const { root, replies, config, doctor, runAs } = fixture();
+  runAs(1001);
+  const profile = join(root, "manual.json");
+  const compose = join(root, "docker-compose.yml");
+  const spec = { mode: "manual", project: "blue", compose, data: join(root, "data"), backups: join(root, "backups") };
+  writeFileSync(profile, JSON.stringify(spec), { mode: 0o600 });
+  replies[`docker compose --project-name blue -f ${compose} config --format json`] = JSON.stringify(config);
+  expect(JSON.parse(doctor("--profile", profile).stdout).blockers).toContain("manual");
+});
+
+// The whole installer, with stand-ins for what it starts. Nothing is built, started or given away.
+for (const [uid, warns] of [
+  [1001, true],
+  [1000, false],
+] as const) {
+  test(`an install by the user with id ${uid} ${warns ? "ends with who can update it" : "has no warning"}`, () => {
+    const { root, home, runAs } = fixture();
+    runAs(uid);
+    rmSync(join(root, "data"), { recursive: true });
+    cpSync(".env.example", join(root, ".env.example"));
+    const config = JSON.stringify({ name: "blue", services: { argus: { environment: { ARGUS_PROCESS_ROLE: "all" } } } });
+    const stub = (cmd: string, body: string) => writeFileSync(join(home, cmd), `#!/bin/bash\n${body}\n`, { mode: 0o700 });
+    for (const cmd of ["sudo", "chown", "systemctl"]) stub(cmd, "exit 0");
+    stub("git", "exit 1");
+    stub(
+      "docker",
+      `case "$*" in
+  *"config --format json") echo '${config}' ;;
+  *"ps -aq --no-trunc argus") echo ${id} ;;
+  inspect*) echo healthy ;;
+esac`,
+    );
+    const p = Bun.spawnSync(["bash", "install.sh", "--edge"], {
+      cwd: root,
+      env: { PATH: `${home}:/usr/bin:/bin`, HOME: home, DOCKER_HOST: `unix://${home}/absent.sock` },
+    });
+    const stderr = p.stderr.toString();
+    expect(p.exitCode, stderr).toBe(0);
+    expect(p.stdout.toString()).toContain("Argus is running");
+    if (warns) expect(stderr.trim().split("\n").at(-1)).toContain("Only the user with id 1000 can check or update Argus");
+    else expect(stderr).not.toContain("id 1000");
+  });
+}
 
 test("readiness modes: systemd is optional, unrelated literal names cannot select a worker", () => {
   const { replies, unit, doctor } = fixture();

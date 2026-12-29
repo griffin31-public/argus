@@ -31,6 +31,11 @@ if (( $# )); then
   [[ -f $file && $data != "$backups" ]] || usage "The profile's compose file must exist, and data and backups must be different folders."
   for p in "$file" "$data" "$backups"; do [[ $(realpath -m -- "$p") == "$p" ]] || usage "The profile's paths must be canonical (no .., no links)."; done
   compose+=(--project-name "$(jq -r .project <<<"$spec")" -f "$file")
+else
+  # Another user can't see into data/, so the checks below would call the database missing.
+  source scripts/updater/instance.sh
+  problem=$(user_problem "$root")
+  [[ -z $problem ]] || { printf '%s\n' "$problem" >&2; exit 69; }
 fi
 unit=argus-updater-$(printf %s "$root" | sha256sum | cut -c1-8)
 # Raw Compose/inspect output may contain secrets. Never emit it, even on errors.
