@@ -110,9 +110,14 @@ test("checkout mismatch and version mismatch never qualify as a published releas
   }
 });
 
-test("preflight refuses an unsafe or unavailable local inspection before mutating the checkout", () => {
+test("preflight refuses an unsafe or unavailable local inspection before mutating the checkout", async () => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  // As the user who can update, so the inspection itself is what refuses.
+  const bin = mkdtempSync(tmpdir() + "/argus-preflight-");
+  writeFileSync(bin + "/id", "#!/bin/bash\necho 1000\n", { mode: 0o700 });
   const p = Bun.spawnSync(["bash", "install.sh", "update", "--yes"], {
-    env: { PATH: "/usr/bin:/bin", DOCKER_HOST: "unix:///nonexistent/argus.sock" },
+    env: { PATH: `${bin}:/usr/bin:/bin`, DOCKER_HOST: "unix:///nonexistent/argus.sock" },
   });
   expect(p.exitCode).not.toBe(0);
   expect(p.stderr.toString()).toContain("Inspect installation");

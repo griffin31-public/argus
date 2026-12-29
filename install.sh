@@ -223,7 +223,8 @@ install_and_start() {
   say "Argus is running -> https://localhost:${PORT}"
   say "Your browser will warn about the self-signed certificate once; accept it to continue."
   say "See the selected project’s local Argus logs for first sign-in. Keep them private."
-  offer_updater
+  local problem; problem=$(user_problem "$ROOT")
+  if [[ -n $problem ]]; then warn "$problem"; else offer_updater; fi
 }
 
 # ── ./install.sh updater on|off|status ────────────────────────────────────────
@@ -231,7 +232,8 @@ updater_unit() { printf 'argus-updater-%s' "$(printf '%s' "$ROOT" | sha256sum | 
 
 updater_on() {
   has_systemd || die "The updater needs Linux with systemd. Update with ./install.sh update instead."
-  [[ $ROOT =~ ^/[a-zA-Z0-9_./-]+$ && -O $ROOT && $(id -u) == 1000 ]] || die "Use a stock path owned by uid 1000."
+  local problem; problem=$(user_problem "$ROOT"); [[ -z $problem ]] || die "$problem"
+  [[ $ROOT =~ ^/[a-zA-Z0-9_./-]+$ ]] || die "The path of the Argus folder can only have letters, numbers and _ . / -"
   [[ -d $UPDATE_DIR && ! -L data && ! -L $UPDATE_DIR && ! -e $REQUEST_FILE ]] || die "Inspect the installation first."
   local probe rc=0 bin marker
   probe=$(bash scripts/updater/doctor.sh) || rc=$?
