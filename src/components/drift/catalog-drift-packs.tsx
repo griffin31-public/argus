@@ -42,10 +42,13 @@ export function driftPackMatches(pack: DriftPackView, query: string): boolean {
 export function CatalogDriftPacks({
   configured,
   packs: initialPacks,
+  query,
   heading = false,
 }: {
   configured: boolean;
+  /** Every pack: the search is applied here, so a pack list loaded by polling stays filtered too. */
   packs: DriftPackView[];
+  query: string;
   heading?: boolean;
 }) {
   const toast = useToast();
@@ -160,7 +163,7 @@ export function CatalogDriftPacks({
 
       <div className="@container">
         <div className="grid gap-3 @2xl:grid-cols-2" data-testid="catalog-drift-grid">
-          {packs.map((pack) => {
+          {packs.filter((p) => driftPackMatches(p, query)).map((pack) => {
             const learning = Boolean(pack.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(pack.snapshot.status));
             const isActive = isPackWatching(pack);
             const isPaused = !pack.enabled && Boolean(pack.baseline);
