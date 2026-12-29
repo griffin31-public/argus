@@ -36,7 +36,7 @@ export type UpdateRunState = "running" | "succeeded" | "failed" | "rolled-back" 
 
 export interface UpdateRunStatus {
   state: UpdateRunState;
-  /** 1-5 while running: download, build, stop and back up, start, health. */
+  /** 1-5 while running: check, download, stop and back up, start, health. */
   step: number;
   steps: number;
   /** From the terminal or the portal. */
@@ -44,6 +44,7 @@ export interface UpdateRunStatus {
   by?: string;
   from?: string;
   to?: string;
+  /** The same in every status of one update. */
   startedAt?: string;
   finishedAt?: string;
   /** Plain sentence for the panel: what failed, or what went back. */

@@ -232,6 +232,7 @@ export async function apply(
   approve: () => Promise<void>,
   portal: boolean,
   note: Note,
+  startedAt: string,
   rollback?: Pair,
 ) {
   const root = realpathSync("."),
@@ -260,7 +261,6 @@ export async function apply(
   ];
   const docker = (...args: string[]) => run("docker", ...args);
   const git = (...args: string[]) => run("git", ...args);
-  const startedAt = new Date().toISOString();
   let receipt: Receipt | undefined,
     image = "",
     refusal = "",
