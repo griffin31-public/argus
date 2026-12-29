@@ -229,6 +229,71 @@ test.describe("Security Drift portal and triage UX", () => {
     await expect(page.getByTestId("catalog-drift-setup-note")).toContainText("Exchange.ManageAsApp");
   });
 
+  test("Searching Everything in the Catalog finds drift packs, and other filters still hide them", async ({ page }) => {
+    await page.goto("/catalog");
+    const packs = page.getByTestId("catalog-drift-packs");
+    const nothing = page.getByText("Nothing in the catalog matches");
+    await expect(packs).toBeVisible();
+
+    await page.getByTestId("catalog-search").fill("Teams governance");
+    await expect(page.getByTestId("catalog-drift-card-teams-governance")).toBeVisible();
+    await expect(page.locator('[data-testid^="catalog-drift-card-"]')).toHaveCount(1);
+    await expect(nothing).toHaveCount(0);
+
+    // Packs have no category, so a category hides them, also during a search.
+    await page.getByTestId("catalog-category").selectOption("security");
+    await expect(packs).toHaveCount(0);
+    await expect(nothing).toBeVisible();
+    await page.getByTestId("catalog-search").fill("");
+    await expect(page.locator('[data-testid^="catalog-card-"]').first()).toBeVisible();
+    await expect(packs).toHaveCount(0);
+    await page.getByTestId("catalog-category").selectOption("all");
+    await expect(packs).toBeVisible();
+
+    await page.getByTestId("catalog-search").fill("zzz-no-such-pack-xyz");
+    await expect(nothing).toBeVisible();
+    await expect(packs).toHaveCount(0);
+
+    // The Reports tab lists reports only.
+    await page.getByTestId("catalog-search").fill("Teams governance");
+    await page.getByTestId("catalog-type-report").click();
+    await expect(packs).toHaveCount(0);
+    await expect(nothing).toBeVisible();
+  });
+
+  test("A Catalog search stays on while a drift pack is learning", async ({ page }) => {
+    // The page gets this from the server, which has no Drift app in E2E.
+    await page.route("**/catalog", async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replaceAll('\\"configured\\":false', '\\"configured\\":true') });
+    });
+    const snapshot = { packId: "identity-core", jobId: "s1", status: "running", startedAt: new Date().toISOString(), autoApprove: true };
+    await page.route("**/api/drift/packs/identity-core/enable", (route) =>
+      route.fulfill({ json: { success: true, data: { status: "bootstrapping", snapshot } } }),
+    );
+    let polls = 0;
+    await page.route("**/api/drift", async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      Object.assign(body.data.packs.find((p: { id: string }) => p.id === "identity-core"), { enabled: true, snapshot });
+      await route.fulfill({ response: res, json: body });
+      polls++;
+    });
+
+    await page.goto("/catalog");
+    await page.getByTestId("catalog-search").fill("Identity core");
+    const cards = page.locator('[data-testid^="catalog-drift-card-"]');
+    await expect(cards).toHaveCount(1);
+    await page.getByTestId("catalog-drift-enable-identity-core").click();
+    await page.getByTestId("catalog-drift-drawer-enable").click();
+    await expect(cards).toContainText("Learning…");
+
+    // Polling loads every pack. The second poll starts after the first one was shown.
+    await expect.poll(() => polls, { timeout: 15_000 }).toBeGreaterThan(1);
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText("Learning…");
+  });
+
   test("Purview retention pack can't turn on until an admin gives the role", async ({ page }) => {
     await page.goto("/catalog?type=drift");
     const card = page.getByTestId("catalog-drift-card-purview-retention");

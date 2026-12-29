@@ -406,9 +406,8 @@ export function CatalogClient({
 
   const selected = selectedKey ? itemByKey.get(selectedKey) ?? null : null;
 
-  // The type filter is the page's mode (deep-linked), so it does not count as a "filter" that hides the packs.
-  const anyFilter =
-    query.trim() !== "" ||
+  /** Filters that only reports and automations have. The type is the page's mode (deep-linked), so it isn't one. */
+  const itemFilter =
     category !== "all" ||
     serviceFilter !== "all" ||
     originFilter !== "all" ||
@@ -416,6 +415,13 @@ export function CatalogClient({
     stateFilter !== "all" ||
     previewOnly ||
     gapOnly;
+  const anyFilter = query.trim() !== "" || itemFilter;
+
+  // Everything also lists drift packs and investigations, which only the search applies to.
+  const everything = typeView === "all" && !itemFilter;
+  const showDrift = everything && driftMatches.length > 0;
+  const showAgents = !ownView && Boolean(agents?.aiEnabled) && agentMatches.length > 0;
+  const nothingMatches = filtered.length === 0 && !(everything && (showDrift || showAgents));
 
   function clearFilters() {
     setQuery("");
@@ -897,11 +903,11 @@ export function CatalogClient({
                 }
               />
             ) : (
-              <CatalogDriftPacks configured={drift.configured} packs={driftMatches} />
+              <CatalogDriftPacks configured={drift.configured} packs={drift.packs} query={query} />
             )
           ) : (
           <>
-      {filtered.length === 0 ? (
+      {nothingMatches ? (
         <EmptyState
           title="Nothing in the catalog matches"
           hint="Try clearing search or filters to see every report and automation."
@@ -913,7 +919,7 @@ export function CatalogClient({
             ) : undefined
           }
         />
-      ) : viewMode === "cards" ? (
+      ) : filtered.length === 0 ? null : viewMode === "cards" ? (
         <div className="@container">
           <div className="grid gap-3 @2xl:grid-cols-2" data-testid="catalog-grid">
           {filtered.map((item) => {
@@ -1034,13 +1040,13 @@ export function CatalogClient({
           </div>
         </div>
       )}
-          {!ownView && typeFilter === "all" && drift && driftMatches.length > 0 && !anyFilter && (
-            <div className="mt-6">
-              <CatalogDriftPacks heading configured={drift.configured} packs={driftMatches} />
+          {showDrift && drift && (
+            <div className="mt-6 first:mt-0">
+              <CatalogDriftPacks heading configured={drift.configured} packs={drift.packs} query={query} />
             </div>
           )}
-          {!ownView && agents?.aiEnabled && agentMatches.length > 0 && (
-            <div className="mt-6">
+          {showAgents && agents && (
+            <div className="mt-6 first:mt-0">
               <CatalogAgents heading aiEnabled templates={agentMatches} addedByTemplate={agents.addedByTemplate} />
             </div>
           )}
