@@ -37,11 +37,12 @@ COPYFILE_DISABLE=1 tar -cf - -C "$scratch" source.bundle -C "$PWD/scripts/update
 # Images of published releases, while ghcr.io is still the real one.
 for tag in "$@"; do
   git cat-file -e "$tag:scripts/updater/image.ts" 2>/dev/null || continue
-  rc=0; vm sudo -Hu qa python3 /var/lib/argus-qa/registry.py fetch "$tag" || rc=$?
+  # colima ssh ends with 1 for every failure, so the guest prints the real exit code.
+  rc=$(vm sudo -Hu qa bash -c 'python3 /var/lib/argus-qa/registry.py fetch "$1" >&2; echo $?' bash "$tag")
   case $rc in
     0) echo "$tag: the published image and its real signature" ;;
     3) echo "$tag isn't published: built here, with a stand-in for its signature" ;;
-    *) exit "$rc" ;;
+    *) echo "Couldn't fetch $tag"; exit 1 ;;
   esac
   for image in $(git show "$tag:scripts/updater/image.ts" | grep -o 'ghcr.io/sigstore/cosign/cosign@sha256:[a-f0-9]*') "$cosign"; do
     vm docker pull -q "$image" >/dev/null

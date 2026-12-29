@@ -23,7 +23,7 @@ function fixture() {
   writeFileSync(keyFile, key.toString("hex"), { mode: 0o600 });
   const db = new Database(file);
   db.exec(`PRAGMA journal_mode=WAL; CREATE TABLE run_queue(status); CREATE TABLE agent_runs(status);
-    CREATE TABLE executions(ended_at); CREATE TABLE automation_runs(ended_at); CREATE TABLE vault(key,value,iv,tag);
+    CREATE TABLE executions(ended_at); CREATE TABLE automation_runs(ended_at); CREATE TABLE vault(key,value,iv,tag); CREATE TABLE webhooks(secret);
     CREATE TABLE __drizzle_migrations(created_at,hash); INSERT INTO __drizzle_migrations VALUES(1,'test');`);
   const iv = randomBytes(12),
     cipher = createCipheriv("aes-256-gcm", key, iv);
@@ -65,6 +65,91 @@ describe("database safety", () => {
     db.close();
     writeFileSync(keyFile, randomBytes(32).toString("hex"));
     expect(inspect()).toBe(2);
+  });
+});
+
+describe("nothing saved in the vault yet", () => {
+  /** An install as it is before Microsoft 365 is connected, with what Argus itself encrypted. */
+  async function fresh(certificate = true) {
+    const made = fixture();
+    made.db.exec("DELETE FROM vault");
+    const { encrypt } = await import("../src/services/vault/crypto");
+    const { ensureTlsCertificate } = await import("../src/services/tls/certificate");
+    const seal = (keyHex: string, work: () => void) => {
+      const before = process.env.ARGUS_MASTER_KEY;
+      process.env.ARGUS_MASTER_KEY = keyHex;
+      try {
+        work();
+      } finally {
+        if (before === undefined) delete process.env.ARGUS_MASTER_KEY;
+        else process.env.ARGUS_MASTER_KEY = before;
+      }
+    };
+    const webhook = (keyHex: string) =>
+      seal(keyHex, () => {
+        const { iv, tag, value } = encrypt("made-up webhook secret");
+        made.db.run("INSERT INTO webhooks VALUES(?)", [`enc:v1:${iv}:${tag}:${value}`]);
+      });
+    const key = readFileSync(made.keyFile, "utf8");
+    if (certificate) seal(key, () => ensureTlsCertificate({ dataDir: made.dir }));
+    return { ...made, key, webhook };
+  }
+  const otherKey = () => randomBytes(32).toString("hex");
+
+  test("the HTTPS certificate proves the key, through a snapshot and a restore", async () => {
+    const { dir, db, file, keyFile, inspect } = await fresh();
+    const { snapshot, restore, verifyCopy } = await import("../scripts/updater/storage");
+    expect(inspect()).toBe(0);
+    const receipt = snapshot(file, keyFile, join(dir, "private"));
+    expect(receipt.vaultRows).toBe(0);
+    verifyCopy(receipt, keyFile);
+    db.close();
+    restore(file, keyFile, receipt);
+    expect(inspect()).toBe(0);
+    writeFileSync(keyFile, otherKey());
+    expect(() => verifyCopy(receipt, keyFile)).toThrow("Changed key");
+  });
+
+  test("a wrong key, or a certificate key that was changed, is refused", async () => {
+    const { dir, keyFile, key, inspect } = await fresh();
+    writeFileSync(keyFile, otherKey());
+    expect(inspect()).toBe(2);
+    writeFileSync(keyFile, key);
+    expect(inspect()).toBe(0);
+    writeFileSync(join(dir, "tls/key.enc.json"), "{}");
+    expect(inspect()).toBe(2);
+  });
+
+  test("a webhook secret from another key is refused, also when the certificate was made again", async () => {
+    const { webhook, key, inspect } = await fresh();
+    webhook(key);
+    expect(inspect()).toBe(0);
+    webhook(otherKey());
+    expect(inspect()).toBe(2);
+  });
+
+  test("without a certificate, a webhook secret proves the key", async () => {
+    const { webhook, key, keyFile, inspect } = await fresh(false);
+    webhook(key);
+    expect(inspect()).toBe(0);
+    writeFileSync(keyFile, otherKey());
+    expect(inspect()).toBe(2);
+  });
+
+  test("with nothing to check the key with, the update says what to do first", async () => {
+    const { file, keyFile } = await fresh(false);
+    const { inspectDb } = await import("../scripts/updater/check-db");
+    const { because } = await import("../scripts/updater/host");
+    const { stepReason } = await import("../scripts/updater/apply");
+    let refusal: unknown;
+    try {
+      because("The database isn't ready.", () => inspectDb(file, keyFile));
+    } catch (e) {
+      refusal = e;
+    }
+    expect(stepReason("preflight", refusal)).toBe(
+      "Argus has nothing saved yet to check the master key with. Connect Microsoft 365 in Settings → Integrations, then try again.",
+    );
   });
 });
 
