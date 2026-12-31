@@ -15,7 +15,7 @@ test("A downloaded run is named after its job and the day it ran", async ({ page
     await page.goto(`/runs/${run.id}`);
     const downloading = page.waitForEvent("download");
     await page.getByTestId("download-csv").click();
-    expect((await downloading).suggestedFilename()).toBe(`משתמשים בסיכון- EU-US ${day}.csv`);
+    expect((await downloading).suggestedFilename()).toBe(`argus-משתמשים-בסיכון-EU-US-${day}.csv`);
   } finally {
     await page.request.delete(`/api/jobs/${job.id}`);
   }

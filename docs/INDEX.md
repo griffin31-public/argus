@@ -1,7 +1,7 @@
 # Argus Documentation
 
-> **Version:** 0.9.4
-> **Last updated:** 2026-12-27
+> **Version:** 0.9.5
+> **Last updated:** 2026-12-31
 
 ---
 

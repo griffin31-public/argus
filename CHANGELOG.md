@@ -6,10 +6,19 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.5] — 2026-12-31
+
+### Upgrading
+
+**Upgrading from a supported installation:** Back up your database and master key first. Installations on v0.9.0, v0.9.1, v0.9.2, v0.9.3 or v0.9.4 can use Update now. From v0.8.1, use the manual bridge in INSTALL.md.
+
+- **If Microsoft 365 isn't connected yet,** connect it before you update from v0.9.4 or older.
+- **From v0.9.3 or older,** also read the upgrade notes of the versions in between below.
+
 ### Changed
 
 - The warning before you turn on a drift pack has a short line on how to check your current settings, with a link to Griffin31. The ✕ hides the line for good, and the warning stays.
-- A downloaded run is named after its job and the day it ran, such as `Risky users 2026-12-27.csv`. Before, it was called `argus-execution-` and an ID. If a script looks for the old name, update it.
+- A downloaded run is named after its job and the day it ran, such as `argus-Risky-users-2026-12-27.csv`. Before, it was called `argus-execution-` and an ID. If a script looks for the old name, update it.
 
 ### Fixed
 
