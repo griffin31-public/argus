@@ -15,6 +15,8 @@ const REPO_URL = "https://github.com/griffin31-public/argus";
 const COMMAND = "./install.sh update";
 /** How often the panel reads the updater's progress while an update runs. */
 const POLL_MS = 2000;
+/** This many polls in a row without an answer mean that Argus is offline, not one request that failed. */
+const OFFLINE_AFTER = 3;
 /** The scheduler looks once a minute whether a retry time has passed. */
 const RETRY_SEEN_MS = 90_000;
 
@@ -47,6 +49,20 @@ export function updateLineLabel(view: UpdateView | null): { text: string; badge:
   return { text, badge: null };
 }
 
+/**
+ * The view to show after `shown`: the steps of a running update never go back. Until the updater
+ * starts, the server still has the last update's result, which isn't progress of the new one.
+ */
+export function onlyForward(shown: UpdateView | null, next: UpdateView): UpdateView {
+  const reported = next.status?.state === "running" ? next.status : null;
+  if (!reported && !next.requested) return next;
+  const running = reported ?? { state: "running" as const, step: 1, steps: STEPS.length, source: "portal" as const };
+  const before = shown?.status?.state === "running" ? shown.status : null;
+  // One update keeps its start time. A request that still waits has none.
+  const same = before && (!before.startedAt || !running.startedAt || before.startedAt === running.startedAt);
+  return { ...next, status: { ...running, step: Math.max(1, running.step, same ? before.step : 1) } };
+}
+
 async function api(body?: object): Promise<UpdateView> {
   const res = await fetch("/api/system/update", body ? {
     method: "POST",
@@ -58,22 +74,21 @@ async function api(body?: object): Promise<UpdateView> {
   return json.data;
 }
 
-const STEPS: { title: (v: UpdateView) => string; hint: (v: UpdateView) => string }[] = [
+const STEPS: { title: string; hint: (v: UpdateView) => string }[] = [
+  { title: "Check the release and this server", hint: () => "Your settings and secrets stay as they are." },
+  { title: "Download the new version", hint: () => "Checks its signature first. Argus keeps running." },
+  { title: "Stop Argus and back up the database", hint: () => "Argus is offline from here, for about a minute." },
   {
-    title: (v) => `Download ${v.check?.last?.latestVersion ?? "the latest release"}`,
-    hint: () => "From GitHub Releases. Your settings and secrets stay as they are.",
-  },
-  { title: () => "Download the new version", hint: () => "Checks its signature first. Argus keeps running." },
-  { title: () => "Stop Argus and back up the database", hint: () => "Argus is offline from here, for about a minute." },
-  {
-    title: () => "Start the new version",
+    title: "Start the new version",
     hint: (v) => {
-      const n = v.check?.last?.migrations ?? 0;
+      // The new version doesn't have the check that the version before made.
+      if (!v.check?.last) return "Updates the database if it needs to.";
+      const n = v.check.last.migrations ?? 0;
       if (n === 0) return "No database changes.";
       return `Updates the database: ${n} ${n === 1 ? "change" : "changes"}, which can't be undone without the backup.`;
     },
   },
-  { title: () => "Check Argus is healthy", hint: () => "The new version answers, and you can sign in." },
+  { title: "Check Argus is healthy", hint: () => "The new version answers, and you can sign in." },
 ];
 
 /** Inline `**bold**` and `code` from the changelog, rendered as text (never as HTML). */
@@ -157,18 +172,18 @@ function StepIcon({ state }: { state: "todo" | "now" | "done" }) {
   return <span className="block h-[18px] w-[18px] rounded-full border-[1.6px] border-border" />;
 }
 
-function Steps({ view, current }: { view: UpdateView; current: number }) {
+function Steps({ view }: { view: UpdateView }) {
+  const current = view.status?.step ?? 1;
   return (
     <ol className="rounded-lg border border-border-subtle bg-surface" data-testid="update-steps">
       {STEPS.map((s, i) => {
         const n = i + 1;
         const state = n < current ? "done" : n === current ? "now" : "todo";
-        const title = s.title(view);
         return (
-          <li key={title} className={cn("flex gap-3 px-4 py-3", i > 0 && "border-t border-border-subtle")} data-state={state}>
+          <li key={s.title} className={cn("flex gap-3 px-4 py-3", i > 0 && "border-t border-border-subtle")} data-state={state}>
             <span className="flex-none pt-0.5"><StepIcon state={state} /></span>
             <div className="min-w-0">
-              <p className={cn("text-sm", state === "now" && "font-medium")}>{title}</p>
+              <p className={cn("text-sm", state === "now" && "font-medium")}>{s.title}</p>
               <p className="text-[13px] text-fg-muted">{s.hint(view)}</p>
             </div>
           </li>
@@ -283,17 +298,21 @@ function ReleaseSummary({
  * an updater (Docker Desktop) it shows the command instead.
  */
 export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateView | null; onClose: () => void; onChange?: (v: UpdateView) => void }) {
-  const [view, setView] = useState<UpdateView | null>(initial);
+  const [view, setView] = useState<UpdateView | null>(() => initial && onlyForward(null, initial));
+  const shown = useRef(view);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"check" | "update" | "switch" | null>(null);
   const [notesRead, setNotesRead] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   /** Argus stopped answering mid-update: it is restarting on the new version. */
   const [restarting, setRestarting] = useState(false);
+  const missed = useRef(0);
   const target = useRef<string | undefined>(undefined);
   const lastCommitRef = useRef(selectionKey(initial));
 
-  const apply = useCallback((v: UpdateView) => {
+  const apply = useCallback((answer: UpdateView) => {
+    const v = onlyForward(shown.current, answer);
+    shown.current = v;
     const nextCommit = selectionKey(v);
     if (nextCommit !== lastCommitRef.current) {
       lastCommitRef.current = nextCommit;
@@ -302,10 +321,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
     }
     // Remember where a running update goes, so the panel reloads once Argus runs it.
     if (v.status?.state === "running" && v.status.to) target.current = v.status.to;
-    else if (
-      !v.requested &&
-      (v.status?.state === "failed" || v.status?.state === "rolled-back" || v.status?.state === "rollback-failed")
-    ) {
+    else if (v.status?.state === "failed" || v.status?.state === "rolled-back" || v.status?.state === "rollback-failed") {
       target.current = undefined;
     }
     setView(v);
@@ -315,6 +331,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   const load = useCallback(async () => {
     try {
       const v = await api();
+      missed.current = 0;
       setRestarting(false);
       apply(v);
       // Back after a restart on the new commit: reload so every page runs the new code.
@@ -323,7 +340,10 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
         window.location.reload();
       }
     } catch {
-      if (target.current) setRestarting(true);
+      const v = shown.current;
+      if (v?.status?.state !== "running" || ++missed.current < OFFLINE_AFTER) return;
+      setRestarting(true);
+      apply({ ...v, status: { ...v.status, step: Math.max(4, v.status.step) } });
     }
   }, [apply]);
 
@@ -339,7 +359,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
     };
   }, [apply]);
 
-  const running = view?.status?.state === "running" || view?.requested === true;
+  const running = view?.status?.state === "running";
 
   useEffect(() => {
     if (!running && !restarting) return;
@@ -410,7 +430,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
   const subtitle = running
     ? restarting
       ? "Argus is restarting on the new version."
-      : `Updating · step ${Math.max(1, status?.step ?? 1)} of ${status?.steps ?? STEPS.length}`
+      : `Updating · step ${status?.step} of ${status?.steps}`
     : failed
       ? "The update didn't finish."
       : `${view.build.version ? `Running ${view.build.version}` : ranDate ? `Updated ${ranDate}` : "Version unknown"} · ${tracksLabel}`;
@@ -521,7 +541,7 @@ export function UpdatePanel({ initial, onClose, onChange }: { initial: UpdateVie
 
       {running ? (
         <PanelSection title="Progress">
-          <Steps view={view} current={restarting ? 4 : Math.max(1, status?.step ?? 1)} />
+          <Steps view={view} />
           <p className="text-[13px] text-fg-muted">
             {restarting
               ? "Argus is offline while it starts. This page reloads when the new version answers."

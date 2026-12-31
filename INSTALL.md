@@ -6,6 +6,8 @@ Argus runs in Docker from a signed release image, or directly from source with B
 
 For the standard installer use Linux, Bash, Git, curl, jq 1.6+, OpenSSL, Docker with Compose v2, and [Bun](https://bun.sh) (tested with 1.4.0). Intel/AMD and ARM 64-bit servers are supported. The host resolver uses only Bun built-ins and repository code. Building from source instead needs at least 2 GB free RAM.
 
+Install as the user with id 1000 (`id -u` shows yours). Argus runs for any user, but only that one can update it later. See [The user with id 1000](#the-user-with-id-1000).
+
 The server needs outbound HTTPS to `github.com`, `release-assets.githubusercontent.com`, `ghcr.io`, `pkg-containers.githubusercontent.com` (image downloads) and `tuf-repo-cdn.sigstore.dev` (the public keys behind the signatures). Behind a proxy, set `HTTPS_PROXY` for the installer and configure Docker's own proxy for the download. The signature is checked inside a container, so a proxy on `127.0.0.1` doesn't work: use an address containers can reach.
 
 ## Install
@@ -104,6 +106,7 @@ Inspect an existing installation first with `./install.sh doctor` (Linux, Bash, 
 It reports the local checkout, selected Compose services, persistent mounts and host updater registration as JSON.
 It never downloads a release, opens the database, prints credentials or changes the installation.
 Exit 0 means local checks passed, 2 lists blockers, 64 means invalid arguments and 65 means inspection failed.
+Exit 69 means it can't run here: the host isn't Linux, a tool is missing, or your user isn't [the one with id 1000](#the-user-with-id-1000).
 `dirty-tree` means staged, unstaged or untracked changes prevent both CLI and portal updates. Preserve them separately and use a clean release checkout.
 Neither a healthy container nor a successful local check proves a backup is restorable or the build is current upstream.
 
@@ -117,11 +120,27 @@ regular file (mode 0600). Supply absolute canonical paths, for example:
 Custom profiles are diagnostic only, never a way to authorize an automatic update. Resolve reported issues
 before changing any service. The `registration` blocker alone means the optional portal updater is unavailable.
 
+### The user with id 1000
+
+Argus runs in its container as the user with id 1000, and only that user can read its `data` folder on the server. So `doctor`, `update`, `rollback` and the portal updater work only for that user, who must also own the Argus folder. If they refuse to run, or the installer ends with this warning:
+
+1. See if the server has that user: `id 1000`. If not, create one: `sudo useradd --create-home --uid 1000 --shell /bin/bash argus`.
+2. Give that user Docker and the Argus folder. Members of the `docker` group have full control of the server.
+
+   ```bash
+   sudo usermod -aG docker "$(id -nu 1000)"
+   sudo chown -R 1000:"$(id -g 1000)" /opt/argus   # your Argus folder
+   ```
+
+3. Switch to that user with `sudo -iu "$(id -nu 1000)"`, install [Bun](https://bun.sh) for them, and run the command again from the Argus folder. From now on, run `docker compose` there as that user too: only they can read `.env`.
+
+That user can't open a folder inside `/root` or another user's home. If Argus is there, stop it with `docker compose down`, move the whole folder, for example to `/opt/argus`, and start it with `docker compose up -d` before step 2. Keep the folder's name, because Docker names the project after it.
+
 ### Managed updates
 
 `./install.sh update` offers the same release and upgrade notes as the portal. Both read the small `update.json` file attached to the newest [GitHub Release](https://github.com/griffin31-public/argus/releases); the updater then takes the notes and the tested paths from the release's own commit in Git. To choose an exact published release instead, add `--version vX.Y.Z`. It requires the exact starting version and target in the **target commit's** `release/upgrade-paths.json` for `stock-bind-v2`. From any version that isn't listed there, use the manual bridge below. Seeing an update is not approval to install it. A missing manifest, unsupported layout, incomplete comparison or unverified key is a stop, not permission to use a floating branch.
 
-The built-in host path is intentionally narrow: local Docker on Linux, checkout owner and container uid 1000, readable Docker storage capacity, Git, Bun, jq, tar, coreutils and `flock`. Use a clean dedicated release checkout, unmodified stock mounts, non-symlink paths, a private `backups` directory, and `secrets/argus_master_key`. The updater checks the vault against that key; an empty vault without independent key evidence needs a manual upgrade. A separate operator backup is still required.
+The built-in host path is intentionally narrow: local Docker on Linux, checkout owner and container uid 1000, readable Docker storage capacity, Git, Bun, jq, tar, coreutils and `flock`. Use a clean dedicated release checkout, unmodified stock mounts, non-symlink paths, a private `backups` directory, and `secrets/argus_master_key`. The updater checks the vault against that key. While the vault is empty, such as before Microsoft 365 is connected, it checks the key with the HTTPS certificate Argus made and any webhook secrets instead. If there is nothing to check the key with, it stops and asks you to connect Microsoft 365 first. A server on v0.9.4 or older makes its next update with the old code, which always stops on an empty vault: connect Microsoft 365 before that update, or use the manual bridge below. A separate operator backup is still required.
 
 For a qualified route the host resolves source, checks out no code before approval, checks the signature of the release image and downloads it, drains work, stops the selected services and takes a verified SQLite snapshot. It checks the replacement's identity, migration ledger, vault and health under a maintenance hold. A failure after reopening is **not** an invitation to restore stale data. Investigate it before allowing another change.
 

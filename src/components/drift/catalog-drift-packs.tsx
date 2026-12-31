@@ -8,6 +8,7 @@ import { Button, LinkButton } from "@/components/ui/primitives";
 import { PanelActions, SidePanel } from "@/components/ui/side-panel";
 import { useToast } from "@/components/ui/toast";
 import { ACTIVE_SNAPSHOT_STATUSES, formatElapsedSince, isPackWatching } from "@/lib/drift-human";
+import { Griffin31DriftLine } from "@/components/griffin31";
 import { HighRiskNote } from "@/components/high-risk";
 import { DeployProgress, useDeploySession } from "@/components/deploy-progress";
 import { formatDay, integrationPanelHref } from "@/lib/integration-settings";
@@ -41,10 +42,13 @@ export function driftPackMatches(pack: DriftPackView, query: string): boolean {
 export function CatalogDriftPacks({
   configured,
   packs: initialPacks,
+  query,
   heading = false,
 }: {
   configured: boolean;
+  /** Every pack: the search is applied here, so a pack list loaded by polling stays filtered too. */
   packs: DriftPackView[];
+  query: string;
   heading?: boolean;
 }) {
   const toast = useToast();
@@ -159,7 +163,7 @@ export function CatalogDriftPacks({
 
       <div className="@container">
         <div className="grid gap-3 @2xl:grid-cols-2" data-testid="catalog-drift-grid">
-          {packs.map((pack) => {
+          {packs.filter((p) => driftPackMatches(p, query)).map((pack) => {
             const learning = Boolean(pack.snapshot && ACTIVE_SNAPSHOT_STATUSES.has(pack.snapshot.status));
             const isActive = isPackWatching(pack);
             const isPaused = !pack.enabled && Boolean(pack.baseline);
@@ -414,6 +418,11 @@ export function CatalogDriftPacks({
                   Turning this on saves today&apos;s settings as normal. If one is already wrong, Argus won&apos;t tell you. It
                   reports only what changes later.
                 </div>
+                <Griffin31DriftLine
+                  userId={me.id}
+                  question="Not sure they're right?"
+                  className="mt-2.5 border-t border-border-subtle pt-2.5"
+                />
               </div>
             )}
 

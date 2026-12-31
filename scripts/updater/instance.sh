@@ -10,6 +10,13 @@ configure_instance() {
   fi
 }
 compose() { docker compose "${COMPOSE_ARGS[@]}" "$@"; }
+# The container runs as uid 1000 and keeps data/ closed to everyone else, so updates run as that user.
+# Says what is wrong with the user or the owner of folder $1. Prints nothing when both are right.
+user_problem() {
+  [[ $(uname -s) != Linux || ( $(id -u) == 1000 && -O $1 ) ]] ||
+    printf 'Only the user with id 1000 can check or update Argus, and that user must own its folder. Your id is %s, and the folder belongs to id %s. INSTALL.md shows how to fix it, under "The user with id 1000".' \
+      "$(id -u)" "$(stat -c %u "$1")"
+}
 service_id() {
   local id
   id=$(compose ps -aq --no-trunc "$1") || return 1

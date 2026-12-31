@@ -56,6 +56,48 @@ export function executionToCsv(e: ExportableExecution): string {
   return toCsv(executionCsvRows(e));
 }
 
+/** The day of an instant in a time zone, as YYYY-MM-DD. A zone Intl doesn't know gives the UTC day. */
+function dayInZone(iso: string, timeZone: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(iso));
+    const get = (type: string) => parts.find((p) => p.type === type)?.value;
+    return `${get("year")}-${get("month")}-${get("day")}`;
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
+/** The most bytes a job's name may take, so the whole file name stays under the usual limit of 255. */
+const MAX_NAME_BYTES = 200;
+
+/**
+ * The file name of a downloaded run without its extension: `argus`, the job's name and the day it
+ * ran, like `argus-Risky-users-2026-12-27`. Spaces and characters that Windows or macOS refuse
+ * become `-`, one for each group of them.
+ */
+export function runFileName(jobName: string, startedAt: string, timeZone: string): string {
+  const chars = Array.from(
+    jobName
+      .replace(/[\p{Zs}\t\r\n]/gu, "-")
+      // Control and invisible characters, such as the ones that reverse the text after them.
+      .replace(/\p{C}/gu, "")
+      .replace(/[<>:"/\\|?*-]+/g, "-")
+      .replace(/^[.-]+/, ""),
+  );
+  while (new TextEncoder().encode(chars.join("")).length > MAX_NAME_BYTES) chars.pop();
+  return `argus-${chars.join("").replace(/-$/, "") || "run"}-${dayInZone(startedAt, timeZone)}`;
+}
+
+/**
+ * A Content-Disposition header that downloads as `fileName`. A header holds only plain ASCII, so
+ * browsers read the full name from `filename*` (RFC 6266), and older tools get `filename`.
+ */
+export function attachmentHeader(fileName: string): string {
+  const ascii = fileName.replace(/[^\x20-\x7e]|["\\%]/gu, "_");
+  const encoded = encodeURIComponent(fileName).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
 /** A report row as stored for a run (execution_rows.row_data). */
 export type ReportRow = Record<string, string | number | boolean | null | undefined>;
 

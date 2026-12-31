@@ -28,7 +28,7 @@ const { readUpdateStatus, writeUpdateRequest, readUpdater, updateDir, readUpdate
 );
 const { blockReason, updateView } = await import("../src/services/update/view");
 const { buildInfo } = await import("../src/services/update/build-info");
-const { updateLineLabel } = await import("../src/components/update-panel");
+const { onlyForward, updateLineLabel } = await import("../src/components/update-panel");
 const route = await import("../src/app/api/system/update/route");
 
 const updDir = updateDir();
@@ -304,6 +304,42 @@ describe("updateLineLabel", () => {
       }),
     ).toEqual({ text: "v0.7.0", badge: "Update" });
     expect(updateLineLabel({ ...baseView, requested: true })).toEqual({ text: "v0.7.0", badge: "Updating" });
+  });
+});
+
+describe("onlyForward", () => {
+  const running = (step: number, startedAt = "2026-12-20T10:00:00.000Z") => ({
+    ...updateView(true),
+    status: { state: "running" as const, step, steps: 5, source: "portal" as const, startedAt },
+  });
+  const step = (v: ReturnType<typeof updateView>) => (v.status?.state === "running" ? v.status.step : v.status?.state);
+
+  test("a waiting request is step 1, whatever the last update did", () => {
+    for (const state of ["succeeded", "failed", "rolled-back"] as const) {
+      writeFileSync(join(updDir, "update-status.json"), JSON.stringify({ state, step: 5, steps: 5, source: "portal", message: "The last one." }));
+      const before = updateView(true);
+      expect(step(onlyForward(null, before))).toBe(state);
+      writeUpdateRequest(NEW, "rohi", updDir, "v0.7.1", "d".repeat(64), OLD);
+      const waiting = updateView(true);
+      expect(waiting.requested).toBe(true);
+      for (const shown of [null, before])
+        expect(onlyForward(shown, waiting).status).toEqual({ state: "running", step: 1, steps: 5, source: "portal" });
+      rmSync(join(updDir, "update-request.json"));
+    }
+  });
+  test("steps of one update never go back, and a new update starts over", () => {
+    let v = onlyForward(null, { ...updateView(true), requested: true });
+    for (const [reported, shown] of [[1, 1], [2, 2], [4, 4], [3, 4], [5, 5]]) {
+      v = onlyForward(v, running(reported));
+      expect(step(v)).toBe(shown);
+    }
+    expect(step(onlyForward(v, running(1, "2026-12-20T11:00:00.000Z")))).toBe(1);
+  });
+  test("how it ended is shown as it is", () => {
+    for (const state of ["succeeded", "failed", "rolled-back", "rollback-failed"] as const) {
+      const ended = { ...updateView(true), status: { state, step: 3, steps: 5, source: "portal" as const } };
+      expect(onlyForward(running(5), ended)).toBe(ended);
+    }
   });
 });
 

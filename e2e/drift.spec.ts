@@ -121,6 +121,7 @@ test.describe("Security Drift portal and triage UX", () => {
     await expect(drawer).toBeVisible();
     await expect(page.getByTestId("drift-tech-box")).toHaveCount(0);
     // The Griffin31 line stays hidden after its X, also after a reload.
+    await expect(page.getByTestId("griffin31-drift-line")).toContainText("Not sure this setting is right?");
     await expect(page.getByTestId("griffin31-drift-line").getByRole("link")).toHaveAttribute("href", "https://www.griffin31.com/");
     await page.getByTestId("griffin31-drift-line-hide").click();
     await expect(page.getByTestId("griffin31-drift-line")).toHaveCount(0);
@@ -226,6 +227,71 @@ test.describe("Security Drift portal and triage UX", () => {
 
     await page.getByTestId("catalog-drift-card-exchange-mail-security").click();
     await expect(page.getByTestId("catalog-drift-setup-note")).toContainText("Exchange.ManageAsApp");
+  });
+
+  test("Searching Everything in the Catalog finds drift packs, and other filters still hide them", async ({ page }) => {
+    await page.goto("/catalog");
+    const packs = page.getByTestId("catalog-drift-packs");
+    const nothing = page.getByText("Nothing in the catalog matches");
+    await expect(packs).toBeVisible();
+
+    await page.getByTestId("catalog-search").fill("Teams governance");
+    await expect(page.getByTestId("catalog-drift-card-teams-governance")).toBeVisible();
+    await expect(page.locator('[data-testid^="catalog-drift-card-"]')).toHaveCount(1);
+    await expect(nothing).toHaveCount(0);
+
+    // Packs have no category, so a category hides them, also during a search.
+    await page.getByTestId("catalog-category").selectOption("security");
+    await expect(packs).toHaveCount(0);
+    await expect(nothing).toBeVisible();
+    await page.getByTestId("catalog-search").fill("");
+    await expect(page.locator('[data-testid^="catalog-card-"]').first()).toBeVisible();
+    await expect(packs).toHaveCount(0);
+    await page.getByTestId("catalog-category").selectOption("all");
+    await expect(packs).toBeVisible();
+
+    await page.getByTestId("catalog-search").fill("zzz-no-such-pack-xyz");
+    await expect(nothing).toBeVisible();
+    await expect(packs).toHaveCount(0);
+
+    // The Reports tab lists reports only.
+    await page.getByTestId("catalog-search").fill("Teams governance");
+    await page.getByTestId("catalog-type-report").click();
+    await expect(packs).toHaveCount(0);
+    await expect(nothing).toBeVisible();
+  });
+
+  test("A Catalog search stays on while a drift pack is learning", async ({ page }) => {
+    // The page gets this from the server, which has no Drift app in E2E.
+    await page.route("**/catalog", async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replaceAll('\\"configured\\":false', '\\"configured\\":true') });
+    });
+    const snapshot = { packId: "identity-core", jobId: "s1", status: "running", startedAt: new Date().toISOString(), autoApprove: true };
+    await page.route("**/api/drift/packs/identity-core/enable", (route) =>
+      route.fulfill({ json: { success: true, data: { status: "bootstrapping", snapshot } } }),
+    );
+    let polls = 0;
+    await page.route("**/api/drift", async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      Object.assign(body.data.packs.find((p: { id: string }) => p.id === "identity-core"), { enabled: true, snapshot });
+      await route.fulfill({ response: res, json: body });
+      polls++;
+    });
+
+    await page.goto("/catalog");
+    await page.getByTestId("catalog-search").fill("Identity core");
+    const cards = page.locator('[data-testid^="catalog-drift-card-"]');
+    await expect(cards).toHaveCount(1);
+    await page.getByTestId("catalog-drift-enable-identity-core").click();
+    await page.getByTestId("catalog-drift-drawer-enable").click();
+    await expect(cards).toContainText("Learning…");
+
+    // Polling loads every pack. The second poll starts after the first one was shown.
+    await expect.poll(() => polls, { timeout: 15_000 }).toBeGreaterThan(1);
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText("Learning…");
   });
 
   test("Purview retention pack can't turn on until an admin gives the role", async ({ page }) => {
@@ -491,9 +557,85 @@ test.describe("Security Drift portal and triage UX", () => {
     await expect(warning).toContainText("If one is already wrong, Argus won't tell you");
     expect(enables).toBe(0);
 
+    // The Griffin31 line sits inside the warning. Its X hides only the line, also after a reload.
+    const line = warning.getByTestId("griffin31-drift-line");
+    await expect(line).toContainText("Not sure they're right? Griffin31 checks Microsoft 365 settings");
+    await expect(line.getByRole("link")).toHaveAttribute("href", "https://www.griffin31.com/");
+    await expect(line.getByRole("link")).toHaveAttribute("target", "_blank");
+    await line.getByRole("button", { name: "Hide this line" }).click();
+    await expect(line).toHaveCount(0);
+    await expect(warning).toBeVisible();
+    await page.reload();
+    await page.getByTestId("catalog-drift-enable-identity-core").click();
+    await expect(warning).toBeVisible();
+    await expect(line).toHaveCount(0);
+
+    // The next poll finds the starting settings saved. The panel shows it without a reload.
+    await page.route("**/api/drift", async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      body.data.configured = true;
+      Object.assign(body.data.packs.find((p: { id: string }) => p.id === "identity-core"), {
+        enabled: true,
+        monitorId: "mon-1",
+        baseline: { version: 1, resourceCount: 1, approvedBy: "admin", approvedAt: new Date().toISOString() },
+        snapshot: { packId: "identity-core", jobId: "s1", status: "approved", startedAt: new Date().toISOString(), autoApprove: true },
+      });
+      await route.fulfill({ response: res, json: body });
+    });
     await page.getByTestId("catalog-drift-drawer-enable").click();
     await expect(warning).toHaveCount(0);
     expect(enables).toBe(1);
+    await expect(page.getByTestId("catalog-drift-card-identity-core")).toContainText("Active in Jobs");
+    await expect(page.getByTestId("catalog-drift-drawer-enable")).toHaveCount(0);
+    await expect(warning).toHaveCount(0);
+  });
+
+  test("The learning bar keeps moving on the Drift page and in the monitor panel, and is still with reduced motion", async ({ page }) => {
+    const snapshot = { packId: "identity-core", jobId: "s1", status: "running", startedAt: new Date().toISOString(), autoApprove: true };
+    const pack = {
+      id: "identity-core",
+      name: "Identity core",
+      description: "Conditional Access and sign-in settings.",
+      workload: "entra",
+      workloadLabel: "Entra ID",
+      setupNote: null,
+      severity: "high",
+      enabled: true,
+      monitorId: null,
+      baseline: null,
+      watched: { groups: [], roleDefinitionsCount: 0 },
+      watchTypes: [],
+      snapshot,
+    };
+    const overview = {
+      configured: true, appChoice: "dedicated", provisionedWithReporting: false, lastCheckedAt: null,
+      counts: { open: 0, accepted: 0, ignored: 0, reverted: 0, all: 0 }, packs: [pack], items: [],
+    };
+    await page.route("**/api/drift", (route) => route.fulfill({ json: { success: true, data: overview } }));
+    await page.route("**/api/drift/packs/identity-core/snapshot", (route) => route.fulfill({ json: { success: true, data: snapshot } }));
+
+    for (const place of ["page", "panel"]) {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(place === "page" ? "/drift" : "/jobs?tab=drift");
+      if (place === "panel") await page.getByTestId("drift-job-row-identity-core").click();
+      const track = page
+        .getByTestId(place === "page" ? "drift-learning-banner" : "drift-drawer-progress")
+        .getByRole("progressbar", { name: "Learning your current setup" });
+      await expect(track).toBeVisible();
+      const bar = track.locator("div");
+      const left = () => bar.evaluate((el) => el.getBoundingClientRect().left);
+      // Still moving after the first full pass (1.6 s).
+      await page.waitForTimeout(2000);
+      const before = await left();
+      await expect.poll(left).not.toBe(before);
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await expect(bar).toHaveCSS("animation-name", "none");
+      // The new width applies a frame later, so wait for it.
+      const trackBox = await track.boundingBox();
+      await expect.poll(() => bar.boundingBox()).toEqual(trackBox);
+    }
   });
 
   test("Replacing the saved settings warns before and at approval", async ({ page }) => {

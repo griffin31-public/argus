@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BarStatus } from "@/components/ui/bar-status";
+import { LoadingBar } from "@/components/ui/loading-bar";
 import { Button, Card, EmptyState, LinkButton } from "@/components/ui/primitives";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { useCurrentUser } from "@/lib/use-current-user";
@@ -192,9 +193,7 @@ export function DriftClient({ initial }: { initial: DriftOverview }) {
             <p className="mb-3 text-xs text-fg-muted">
               Argus is saving your starting settings in the background. You don&apos;t need to stay on this page.
             </p>
-            <div className="h-1.5 overflow-hidden rounded-full bg-bg">
-              <div className="h-full w-2/3 animate-pulse rounded-full bg-primary/80" />
-            </div>
+            <LoadingBar label="Learning your current setup" />
           </Card>
         ) : (
           <EmptyState

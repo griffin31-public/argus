@@ -34,19 +34,30 @@ export function Griffin31Credit() {
   );
 }
 
-/** One short line in the details of a drift change. The X hides it for good for this user, in this browser. */
-export function Griffin31DriftLine({ userId }: { userId: string | null }) {
+/**
+ * One short line in the details of a drift change, and in the warning before a drift pack is turned on.
+ * The X hides it in both places for good for this user, in this browser.
+ */
+export function Griffin31DriftLine({
+  userId,
+  question = "Not sure this setting is right?",
+  className,
+}: {
+  userId: string | null;
+  question?: string;
+  className?: string;
+}) {
   const key = griffin31LineKey(userId);
   // Reading localStorage here is safe: the drawer renders this only once the browser knows the user.
   const [hidden, setHidden] = useState(() => window.localStorage.getItem(key) === "1");
   if (hidden) return null;
 
   return (
-    <div className="flex items-start gap-2 text-xs text-fg-muted" data-testid="griffin31-drift-line">
+    <div className={cn("flex items-start gap-2 text-xs text-fg-muted", className)} data-testid="griffin31-drift-line">
       <Griffin31Mark variant="dark" className="mt-0.5 dark:hidden" />
       <Griffin31Mark variant="light" className="mt-0.5 hidden dark:block" />
       <p className="min-w-0 flex-1">
-        Not sure this setting is right?{" "}
+        {question}{" "}
         <a
           href={GRIFFIN31_URL}
           target="_blank"
