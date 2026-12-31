@@ -6,6 +6,29 @@ All notable changes to Argus are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.5] — 2026-12-31
+
+### Upgrading
+
+**Upgrading from a supported installation:** Back up your database and master key first. Installations on v0.9.0, v0.9.1, v0.9.2, v0.9.3 or v0.9.4 can use Update now. From v0.8.1, use the manual bridge in INSTALL.md.
+
+- **If Microsoft 365 isn't connected yet,** connect it before you update from v0.9.4 or older.
+- **From v0.9.3 or older,** also read the upgrade notes of the versions in between below.
+
+### Changed
+
+- The warning before you turn on a drift pack has a short line on how to check your current settings, with a link to Griffin31. The ✕ hides the line for good, and the warning stays.
+- A downloaded run is named after its job and the day it ran, such as `argus-Risky-users-2026-12-27.csv`. Before, it was called `argus-execution-` and an ID. If a script looks for the old name, update it.
+
+### Fixed
+
+- While Argus learns a drift pack's settings, the bar keeps moving. Before, it stopped at two thirds and looked stuck.
+- After you turn on a drift pack, the Catalog shows it as active once the settings are saved. Before, the **Turn on** button and its warning could come back until you reloaded the page.
+- A search in the Catalog's **Everything** tab finds drift packs too. Before, a search for a pack such as Teams governance said nothing matched.
+- An installation that isn't connected to Microsoft 365 yet can update and roll back. Before, the update stopped and blamed a running job or the database. This works for updates that start from this version. On v0.9.4 or older, connect Microsoft 365 before you update.
+- Only the server user with id 1000 can update Argus. For anyone else, `./install.sh update`, `rollback` and `doctor` now say so and point to the fix in INSTALL.md, and the installer says it when it finishes. Before, the update only sent you to `doctor`, which said the database was missing.
+- The steps in **Update Argus** only move forward. Before, right after **Update now** they could show the last update as almost done, then start over. The first two steps also have different names now. This works for updates that start from this version.
+
 ## [0.9.4] — 2026-12-27
 
 ### Upgrading
