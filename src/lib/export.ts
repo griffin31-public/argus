@@ -71,20 +71,21 @@ function dayInZone(iso: string, timeZone: string): string {
 const MAX_NAME_BYTES = 200;
 
 /**
- * The file name of a downloaded run without its extension: the job's name and the day it ran,
- * like `Risky users 2026-12-27`. Characters that Windows or macOS refuse become `-`.
+ * The file name of a downloaded run without its extension: `argus`, the job's name and the day it
+ * ran, like `argus-Risky-users-2026-12-27`. Spaces and characters that Windows or macOS refuse
+ * become `-`, one for each group of them.
  */
 export function runFileName(jobName: string, startedAt: string, timeZone: string): string {
   const chars = Array.from(
     jobName
-      .replace(/[\p{Zs}\t\r\n]+/gu, " ")
+      .replace(/[\p{Zs}\t\r\n]/gu, "-")
       // Control and invisible characters, such as the ones that reverse the text after them.
       .replace(/\p{C}/gu, "")
-      .replace(/[<>:"/\\|?*]/g, "-")
-      .replace(/^[. ]+/, ""),
+      .replace(/[<>:"/\\|?*-]+/g, "-")
+      .replace(/^[.-]+/, ""),
   );
   while (new TextEncoder().encode(chars.join("")).length > MAX_NAME_BYTES) chars.pop();
-  return `${chars.join("").trim() || "Argus run"} ${dayInZone(startedAt, timeZone)}`;
+  return `argus-${chars.join("").replace(/-$/, "") || "run"}-${dayInZone(startedAt, timeZone)}`;
 }
 
 /**

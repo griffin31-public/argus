@@ -128,10 +128,10 @@ describe("the name of a downloaded run", () => {
     const before = settingsDao.get().timezone;
     try {
       settingsDao.update({ timezone: "UTC" });
-      expect(savedAs(await download(id))).toBe("Risky users 2026-03-04.csv");
+      expect(savedAs(await download(id))).toBe("argus-Risky-users-2026-03-04.csv");
       settingsDao.update({ timezone: "Asia/Jerusalem" });
-      expect(savedAs(await download(id))).toBe("Risky users 2026-03-05.csv");
-      expect(savedAs(await download(id, "html"))).toBe("Risky users 2026-03-05.html");
+      expect(savedAs(await download(id))).toBe("argus-Risky-users-2026-03-05.csv");
+      expect(savedAs(await download(id, "html"))).toBe("argus-Risky-users-2026-03-05.html");
     } finally {
       settingsDao.update({ timezone: before });
     }
@@ -139,18 +139,18 @@ describe("the name of a downloaded run", () => {
 
   test("keeps a Hebrew name, with a plain name for tools that can't read it", async () => {
     const res = await download(runOf("משתמשים בסיכון", "2026-03-04T12:00:00.000Z"));
-    expect(savedAs(res)).toBe("משתמשים בסיכון 2026-03-04.csv");
-    expect(res.headers.get("content-disposition")).toContain('filename="_______ ______ 2026-03-04.csv"');
+    expect(savedAs(res)).toBe("argus-משתמשים-בסיכון-2026-03-04.csv");
+    expect(res.headers.get("content-disposition")).toContain('filename="argus-_______-______-2026-03-04.csv"');
   });
 
   test("has no characters a file name can't have", () => {
     const name = (job: string) => runFileName(job, "2026-03-04T12:00:00.000Z", "UTC");
-    expect(name('A/B\\C: "x" <y>|z?*')).toBe("A-B-C- -x- -y--z-- 2026-03-04");
-    expect(name("..\n hidden\u202e\u0000\ud800")).toBe("hidden 2026-03-04");
-    expect(name("...")).toBe("Argus run 2026-03-04");
+    expect(name('A/B\\C: "x" <y>|z?*')).toBe("argus-A-B-C-x-y-z-2026-03-04");
+    expect(name("..\n hidden\u202e\u0000\ud800")).toBe("argus-hidden-2026-03-04");
+    expect(name("...")).toBe("argus-run-2026-03-04");
     const long = name("😀".repeat(120));
-    expect(Buffer.byteLength(long)).toBeLessThanOrEqual(211);
-    expect(long).toBe(`${"😀".repeat(50)} 2026-03-04`);
+    expect(Buffer.byteLength(long)).toBeLessThanOrEqual(217);
+    expect(long).toBe(`argus-${"😀".repeat(50)}-2026-03-04`);
   });
 
   test("can't break out of the header", () => {
